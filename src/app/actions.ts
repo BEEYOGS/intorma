@@ -22,6 +22,7 @@ import { clientKey, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { normalizeWA, rupiah, tanggalJam } from "@/lib/format";
 import { isValidCode, makeCode, normalizeCode } from "@/lib/codes";
 import { calculateQuote, type QuoteSelection } from "@/lib/pricing";
+import { calculatePromoDiscount } from "@/lib/promo";
 import { minDeadlineDate, deadlineToUtc } from "@/lib/deadline";
 import {
   accessQuery,
@@ -350,13 +351,7 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
     const promo = rows[0];
     if (!promo) return { error: "Kode promo tidak tersedia / kuota habis.", values };
     promoClaimed = true;
-    if (promo.type === "percent") {
-      discountAmount = Math.round((basePrice * Number(promo.value)) / 100);
-      if (promo.max_discount != null) discountAmount = Math.min(discountAmount, Number(promo.max_discount));
-    } else {
-      discountAmount = Math.round(Number(promo.value));
-    }
-    discountAmount = Math.max(0, Math.min(discountAmount, basePrice));
+    discountAmount = calculatePromoDiscount(promo, basePrice);
     promoCode = String(promo.code);
   }
 
