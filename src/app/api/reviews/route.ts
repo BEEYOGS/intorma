@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     const rows = await sql`
-      select r.id, r.name, r.rating, r.comment, r.created_at, o.code as order_code,
+      select r.id, r.name, r.rating, r.comment, r.created_at,
         coalesce(s.name, o.service_label) as service
       from reviews r
       left join orders o on o.id = r.order_id

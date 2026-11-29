@@ -1,0 +1,563 @@
+# Phase 0 — Audit & Architecture Baseline
+
+Status: **complete** (audit + baseline). First hardening module (public PII removal) is
+implemented and verified locally; deploy verification is pending.
+Date: 2026-11-29
+Branch: `intorma-new-ui`
+Production: `https://intorma-psi.vercel.app`
+
+This document is the working reference for the full-stack build-out. It records what
+exists, what was verified, what is risky, and the order in which the platform will be
+changed. It does not authorize destructive database work.
+
+---
+
+## 1. Executive summary
+
+The application is a working production storefront + operations tool, not a prototype.
+The core money paths are already server-authoritative: prices are recalculated on the
+server, promo quotas are claimed atomically, Midtrans webhooks are signature-checked,
+uploads are streamed directly to Google Drive, and order details require an access token,
+an owner session, or an admin session.
+
+The most urgent issue found in Phase 0 was **public exposure of customer identity on the
+homepage**: the “Pesanan terbaru” table rendered the last six order codes and full customer
+names to anonymous visitors. This was confirmed against production HTML. It is fixed in
+this phase by replacing the public feed with service/status/date only.
+
+The next structural gaps are not cosmetic:
+
+1. Admin roles exist in the database but are only enforced for account management.
+2. Customer sessions cannot be revoked and there is no password change/reset flow.
+3. Schema changes are ad-hoc (`schema.sql` + one-off scripts); there is no versioned
+   migration runner or rollback path.
+4. Critical logic (pricing, payment settlement, auth, promo math) has no automated unit
+   tests; only a production smoke test and a live integration script exist.
+5. Several inputs still rely on UI limits rather than server-side maximum lengths.
+
+No database migration, seed, destructive script, or secret rotation was performed in
+Phase 0.
+
+---
+
+## 2. Architecture map
+
+### 2.1 Runtime and rendering
+
+| Layer | Implementation |
+| --- | --- |
+| Framework | Next.js 15 App Router, React 19, TypeScript |
+| Styling | Tailwind 3 + CSS custom properties in `src/app/globals.css` |
+| Server logic | Server Components, Server Actions (`src/app/actions.ts`), Route Handlers (`src/app/api/**`) |
+| Edge | `src/middleware.ts` for admin cookie signature check and order-code path validation |
+| Data access | Raw SQL via `@neondatabase/serverless` (`src/lib/db.ts`), no ORM |
+| PDF/QR | `pdfkit` + `qrcode` (nota PDF, QRIS rendering) |
+| PWA | `public/sw.js`, `public/manifest.webmanifest`, install prompt component |
+| Native | Capacitor Android wrapper; Tauri desktop wrapper; both load production URL |
+
+### 2.2 Pages (27)
+
+Public: `/`, `/katalog`, `/kalkulator`, `/order`, `/lacak`, `/lacak/[kode]`, `/faq`,
+`/contact`, `/privacy`, `/terms`, `/download`, `/install`, `/masuk`.
+Customer: `/portal`, `/portal/files`, `/nota/[kode]`, `/bayar/[kode]`.
+Admin: `/admin`, `/admin/login`, `/admin/analitik`, `/admin/audit`, `/admin/akun`,
+`/admin/layanan`, `/admin/pelanggan`, `/admin/pengaturan`, `/admin/promo`, `/admin/ulasan`.
+Internal: `/dashboard` (admin-only operational view).
+
+### 2.3 API routes (21)
+
+- Payments: `POST /api/payment/webhook`, `GET /api/payment/status`.
+- Orders: `GET /api/lacak/[kode]/status`, `GET /api/nota/[kode]/pdf`.
+- Uploads/files: `POST /api/upload` (retired, 410), `GET /api/upload/token` (retired, 410),
+  `GET /api/upload/[code]`, `POST /api/drive/init-upload`,
+  `POST /api/drive/finalize-upload`, `GET /api/files/zip`.
+- Admin: `GET /api/admin/export/orders`, `GET /api/admin/search`.
+- Messaging: `POST /api/wa/webhook`, `POST /api/wa/webhook/[secret]`,
+  `GET/POST /api/wa/outbox`, `POST /api/wa/test-gateway`.
+- Ops: `GET /api/health`, `POST /api/cron/reminders`, `POST /api/db/migrate`.
+- Commerce: `POST /api/promo/validate`, `GET/POST /api/reviews`.
+
+### 2.4 Data model (Neon Postgres)
+
+Core: `services`, `service_option_groups`, `service_options`, `orders`, `order_events`,
+`order_files`, `payments`, `promo_codes`.
+Identity: `customers`, `admin_accounts`, `auth_rate_limits`.
+Operations: `app_settings`, `wa_outbox`, `audit_log`, `order_code_counters`, `uploads`,
+`reviews`.
+
+Key relationships:
+
+- `orders.service_id → services.id` (nullable; `service_label` preserves history).
+- `orders.customer_id → customers.id` (`on delete set null`).
+- `order_events.order_id → orders.id` (`on delete cascade`).
+- `payments.order_id → orders.id`; one active pending Midtrans payment per order.
+- `uploads.order_id → orders.id` (`on delete set null`); Drive ID is unique.
+- `order_files.order_id → orders.id`; metadata only, bytes live in Drive.
+
+Order codes use `INT-DDMMYY###` via `order_code_counters`; legacy `INT-XXXXXX` remains
+valid in `src/lib/codes.ts` and the Edge middleware.
+
+### 2.5 Authentication and authorization
+
+- **Admin:** DB account (`admin_accounts`) with scrypt hash, role (`owner`/`operator`),
+  `active`, `token_version`. HMAC-signed cookie (`int_admin`) contains id, version, expiry,
+  nonce. Edge verifies signature/expiry; Node re-checks account + `token_version`.
+  Logout increments `token_version`. Env password fallback is disabled by
+  `ADMIN_PASSWORD_ENABLED=0`.
+- **Customer:** `customers` table with scrypt hash; HMAC cookie (`int_customer`) with
+  30-day expiry. No server-side session table or token version.
+- **Order access:** random `orders.access_token`; `hasOrderAccess()` accepts a valid token,
+  an admin session, or the owning customer session. Order codes alone are not proof of
+  ownership.
+
+### 2.6 Payments
+
+- Manual transfer recorded in `payments` (`provider = 'manual'`), synchronized with
+  `orders.paid` through `syncManualPayment()`.
+- Midtrans Core API QRIS/VA, deterministic `order_id_used`, idempotent charge reuse,
+  webhook signature verification, status polling, amount comparison against the payment
+  snapshot, and `finalizePaid()` side effects.
+- Settlement is idempotent; retries repair missing payment rows and do not double-send
+  WhatsApp messages.
+
+### 2.7 Storage and uploads
+
+- Browser creates a Google Drive resumable session through `/api/drive/init-upload`,
+  uploads chunks directly to Google, then finalizes through `/api/drive/finalize-upload`.
+- `finalize-upload` verifies the file exists in the configured folder before inserting
+  metadata into `uploads`.
+- `/api/upload/[code]` streams from Drive with Range support and checks order/upload
+  ownership.
+- Legacy `/api/upload` and `/api/upload/token` return 410.
+
+### 2.8 Messaging
+
+- Active provider: Fonnte. Optional: OpenWA and Meta Cloud API.
+- Outbound messages are written to `wa_outbox` with idempotency keys; direct send is
+  attempted first unless queue-only is configured.
+- Cron `/api/cron/reminders` (Vercel, 02:00 UTC = 09:00 WIB) sends deadline reminders and
+  admin digest; protected by `CRON_SECRET`.
+- Inbound webhooks validate path secret and/or HMAC depending on provider.
+
+### 2.9 Deployment and operations
+
+- Vercel for the web app; Neon for Postgres; GitHub Actions for native installers.
+- `vercel.json` schedules the reminder cron.
+- `scripts/smoke.mjs` checks production status codes.
+- `scripts/test-integrations.ts` performs live Drive/WA checks.
+- `scripts/backup-db.mjs` exists but is manual.
+
+---
+
+## 3. Verified baseline
+
+Run on 2026-11-29 against the current working tree:
+
+| Check | Result |
+| --- | --- |
+| `npx tsc --noEmit --incremental false` | PASS |
+| `npm run build` | PASS — 27 routes generated |
+| `npm run test:smoke` | PASS — 12/12 |
+| Production `/` | 200 |
+| Production `sw.js` cache | `intorma-v29` |
+| Git working tree before audit | clean |
+
+Smoke coverage: health, robots, sitemap, home, retired upload, WA webhook GET rejection,
+cron auth, invalid order code, WA secret path, WA outbox privacy, DB migrate privacy,
+retired upload token.
+
+Production homepage inspection confirmed the public activity table exposed a real order
+code and customer name. The exact values are intentionally not reproduced here.
+
+---
+
+## 4. Findings
+
+Severity reflects production impact and likelihood, not effort.
+
+### F-01 — Public homepage exposed customer names and order codes (Critical) — FIXED
+
+- **Evidence:** server-rendered `/` contained the last six `orders.code` and `orders.name`
+  values in the “Pesanan terbaru” table.
+- **Impact:** anonymous visitors could harvest customer names, order codes, status, and
+  dates. Order codes are also the lookup key for support flows.
+- **Fix:** public feed now selects only `service_label`, `status`, and `created_at`.
+  Customer name and code are no longer rendered. Admin/dashboard views keep the full data.
+  The public `/api/reviews` response also no longer includes `order_code`.
+- **Verification:** local production build rendered 0 order codes and 0 customer names on
+  `/`; `tsc` and `npm run build` pass.
+- **Follow-up:** audit any other public query that selects customer-identifying columns.
+
+### F-02 — Admin role is not enforced outside account management (High)
+
+- **Evidence:** `isAdmin()` gates order, service, promo, and settings mutations. Role is
+  checked only in `createAdminAccount`, `updateAdminAccount`, and `deleteAdminAccount`.
+- **Impact:** an `operator` account can change prices, mark orders paid, edit services,
+  create promos, and change settings — the same powers as `owner`.
+- **Recommendation:** define an explicit permission matrix and enforce it server-side:
+  owner-only for accounts, payment settings, service deletion, and promo deletion;
+  operator for day-to-day order status/notes. Add tests for each mutation.
+- **Phase:** 1.
+
+### F-03 — Customer sessions are irrevocable; no password change/reset (High)
+
+- **Evidence:** `int_customer` is a stateless HMAC cookie valid for 30 days. There is no
+  `token_version`, session table, password-change action, or reset flow.
+- **Impact:** a stolen cookie remains valid until expiry; a compromised password cannot be
+  rotated by the customer. Support must intervene manually.
+- **Recommendation:** add `customers.token_version`, include it in the cookie, verify it in
+  `getCustomer()`, add “logout all devices”, password change (current password required),
+  and a rate-limited reset flow (email/WA delivery decision needed).
+- **Phase:** 2.
+
+### F-04 — No versioned migration runner or rollback path (High)
+
+- **Evidence:** `db/schema.sql` is idempotent DDL plus `ALTER TABLE` statements; one-off
+  scripts (`scripts/migrate-*.mjs`) apply additional changes. There is no migration table,
+  ordering, checksum, or down migration.
+- **Impact:** production and preview databases can drift; a failed deploy is hard to roll
+  back; new contributors cannot know which scripts already ran.
+- **Recommendation:** introduce numbered SQL migrations with a `schema_migrations` table,
+  a dry-run/plan mode, transaction per migration, and a documented backup step. Keep
+  `schema.sql` as the baseline for fresh databases only.
+- **Phase:** 1.
+
+### F-05 — No automated tests for critical logic (High)
+
+- **Evidence:** only `test:smoke` (HTTP status codes) and `test:integrations` (live
+  Drive/WA) exist. No unit tests for pricing, promo math, code generation, auth token
+  parsing, or payment settlement.
+- **Impact:** regressions in money/auth logic are caught only in production.
+- **Recommendation:** add a lightweight test runner (Vitest or `node:test`) with pure
+  function tests first: `calculateQuote`, promo discount, `normalizeCode`/`isValidCode`,
+  session token parse/verify, CSV escaping. Then add DB-backed integration tests against
+  a disposable Neon branch for order creation and settlement.
+- **Phase:** 1.
+
+### F-06 — Order inputs lack server-side maximum lengths (Medium)
+
+- **Evidence:** `createOrder` checks minimum name/brief lengths and URL shape, but not
+  maximum lengths for `name`, `brief`, `ref`, or `file`.
+- **Impact:** oversized payloads can bloat rows/logs and stress WhatsApp/PDF rendering.
+- **Recommendation:** cap name (80), brief (2,000), ref URL (500), file URL (1,000), and
+  reject control characters. Mirror the limits in the form.
+- **Phase:** 1.
+
+### F-07 — Legacy `files` attachment path accepts unowned Drive IDs (Medium)
+
+- **Evidence:** `createOrder` parses `values.files` (`driveId|name|size|mime`) and calls
+  `attachOrderFiles()`. The current form submits `uploadCodes`, not `files`.
+  `attachOrderFiles()` verifies the Drive file exists but does not bind it to an `uploads`
+  row owned by the current session.
+- **Impact:** the path is unused by the UI but still callable with crafted FormData. A
+  known Drive file ID in the inbox could be attached to another order. IDs are random and
+  hard to guess, so likelihood is low.
+- **Recommendation:** remove the legacy path, or require the Drive ID to match an
+  `uploads` row with `order_id is null`, fresh timestamp, and matching customer.
+- **Phase:** 1.
+
+### F-08 — Public reviews API returns order codes (Low)
+
+- **Evidence:** `GET /api/reviews` selects `o.code as order_code`.
+- **Impact:** approved reviews publicly associate a reviewer name with an order code.
+  The homepage review query does not use this endpoint, so removal is low-risk.
+- **Recommendation:** drop `order_code` from the public response; keep it in
+  `/admin/ulasan`.
+- **Phase:** 1.
+
+### F-09 — Audit actor is usually generic “admin” (Medium)
+
+- **Evidence:** `audit()` defaults `actor = "admin"`. Order, service, promo, and payment
+  calls do not pass `currentAdmin().username`; only account-management calls include the
+  actor in metadata.
+- **Impact:** the audit log cannot reliably attribute changes to a specific admin account.
+- **Recommendation:** resolve the actor inside `audit()` when no actor is supplied (or
+  require it), and include the account id/username in metadata. Never let audit failure
+  block the mutation, but log the failure.
+- **Phase:** 1.
+
+### F-10 — Payment reversal reason mismatch; no reconciliation queue (Medium)
+
+- **Evidence:** `settleMidtransPayment()` returns `reason: "reversal_review"` for a
+  post-payment failure notification, while `/api/payment/status` checks
+  `settled.reason !== "reversed"`.
+- **Impact:** the branch always treats the result as “not reversed”. In practice it marks
+  the selected pending payment failed, which is often correct, but the intent is unclear
+  and there is no admin queue for `payment_reversal_review` audits.
+- **Recommendation:** define a typed settlement result, handle `reversal_review`
+  explicitly, and surface flagged orders in admin analytics/payment review.
+- **Phase:** 2/5.
+
+### F-11 — Order-code lookup reveals existence (Low)
+
+- **Evidence:** `lookupOrder` returns “Kode tidak ditemukan” vs redirecting to the access
+  gate. Rate-limited to 12/minute.
+- **Impact:** an attacker can enumerate valid codes, though details remain protected.
+- **Recommendation:** return the same generic message for missing and existing codes, or
+  always redirect to `/lacak/<code>` and let the gate explain. Keep the rate limit.
+- **Phase:** 2.
+
+### F-12 — CSP relies on `'unsafe-inline'` and broad image sources (Low)
+
+- **Evidence:** `next.config.mjs` sets `script-src 'self' 'unsafe-inline'` and
+  `img-src 'self' data: blob: https:`.
+- **Impact:** inline-script injection would not be blocked by CSP; any HTTPS image can be
+  embedded. Other controls (React escaping, no `dangerouslySetInnerHTML` in money paths)
+  reduce likelihood.
+- **Recommendation:** move to nonce-based CSP with middleware if Next.js inline bootstrap
+  allows it; tighten `img-src` to known hosts (`googleusercontent`, payment logos) and use
+  a report-only rollout first.
+- **Phase:** 6.
+
+### F-13 — No web CI workflow (Medium)
+
+- **Evidence:** `.github/workflows/build-native.yml` builds native installers only. Web
+  changes rely on Vercel’s build and manual local checks.
+- **Impact:** type errors, lint regressions, and smoke failures can reach `main` without a
+  required check.
+- **Recommendation:** add a GitHub Actions workflow for `npm ci`, `tsc --noEmit`,
+  `npm run build`, and (on a schedule/manual) `npm run test:smoke`. Require it for merges.
+- **Phase:** 8.
+
+### F-14 — Backup exists but no schedule or restore drill (Medium)
+
+- **Evidence:** `scripts/backup-db.mjs` is manual; no cron/GitHub Action and no documented
+  restore test.
+- **Impact:** recovery time is unknown; a bad migration could cause prolonged downtime.
+- **Recommendation:** schedule encrypted backups outside Vercel, define retention, and run
+  a restore into a disposable branch quarterly. Document RPO/RTO.
+- **Phase:** 8.
+
+### F-15 — SEO and structured-data gaps (Low)
+
+- **Evidence:** metadata, robots, sitemap, and manifest exist. Sitemap covers public pages;
+  `/download` and `/install` are intentionally `noindex`. No Organization/Product/FAQ
+  structured data. `contact` is included; there is no `/tentang` route.
+- **Recommendation:** add JSON-LD for Organization, services, and FAQ; verify canonical
+  URLs; add `/download` and `/install` only if the noindex decision changes.
+- **Phase:** 6.
+
+### F-16 — Accessibility is designed but not systematically verified (Medium)
+
+- **Evidence:** skip link, main landmark, focus styles, 48px targets, labeled inputs, and
+  reduced-motion handling exist. No automated axe/pa11y run or manual screen-reader pass
+  is recorded.
+- **Recommendation:** add axe checks for key pages in CI, then manually test keyboard-only
+  order creation, payment, and admin order editing on mobile.
+- **Phase:** 6.
+
+### F-17 — Admin export has no rate limit (Low)
+
+- **Evidence:** `/api/admin/export/orders` checks `isAdmin()` but not a rate limit; it can
+  export up to 5,000 rows per call.
+- **Recommendation:** add a per-account rate limit and audit export size. Low risk while
+  admin accounts are trusted.
+- **Phase:** 1.
+
+### F-18 — Manual “paid” can coexist with a pending gateway charge (Medium)
+
+- **Evidence:** `updateOrder`/`quickUpdateOrder` can mark an order paid while a Midtrans
+  payment is still pending. `syncManualPayment` only checks for an already-paid gateway
+  row, not a pending one.
+- **Impact:** an admin could mark an order paid manually, then the gateway settles too.
+  Settlement sees `orders.paid = true`, repairs side effects, and returns `already`, but
+  two paid payment rows can exist (manual + Midtrans). Revenue reporting that sums
+  `payments` could double-count.
+- **Recommendation:** when marking paid manually, cancel/flag active gateway charges and
+  record the resolution; make analytics use a single canonical source (orders) or
+  deduplicate payments per order.
+- **Phase:** 5.
+
+### F-19 — Upload claim race can duplicate `order_files` (Low)
+
+- **Evidence:** reference uploads are selected with `order_id is null`, then updated with
+  `order_id is null` guard, but the code inserts `order_files` for every selected row
+  without checking whether the update actually claimed it.
+- **Impact:** two concurrent order submissions using the same upload code could both
+  insert file metadata (bytes remain one Drive file).
+- **Recommendation:** use `update ... returning id` and only insert `order_files` for rows
+  actually claimed.
+- **Phase:** 3.
+
+### F-20 — No email/WhatsApp verification for customer accounts (Medium)
+
+- **Evidence:** registration accepts any email/WA without verification; login is
+  email/password only. Auto-claiming orders by WA is disabled, which mitigates the worst
+  case.
+- **Impact:** typo’d or impersonated contact data; customers cannot recover accounts.
+- **Recommendation:** verify email (or WA OTP via Fonnte) before enabling password reset;
+  keep order claiming manual/admin-mediated until verification exists.
+- **Phase:** 2.
+
+---
+
+## 5. What is already strong (preserve)
+
+- Server-side price calculation is the single source of truth (`src/lib/pricing.ts`).
+- Promo quota claim is atomic and rolled back on insert failure.
+- Order creation is idempotent via `client_request_id`; code generation retries collisions.
+- Midtrans webhook signature verification, amount snapshot comparison, and idempotent
+  settlement are in place.
+- Uploads bypass Vercel body limits and verify Drive folder membership before metadata is
+  recorded.
+- Order details, nota PDF, file downloads, and status polling all enforce ownership.
+- Admin middleware + Node-side session revalidation + `token_version` revocation.
+- Rate limiting is stored in Neon, so it survives serverless instances.
+- CSV export escapes formula injection.
+- WhatsApp outbox has idempotency keys and retry bookkeeping.
+- PWA caches only public pages; admin/API are excluded.
+- Design system is documented and consistently applied.
+
+---
+
+## 6. Prioritized backlog
+
+### P0 — do first
+
+1. F-01 public activity feed PII (fixed in this phase).
+2. F-02 define and enforce RBAC for admin mutations.
+3. F-03 customer session revocation + password change/reset.
+4. F-04 versioned migrations.
+
+### P1 — next
+
+5. F-05 unit tests for pricing/promo/codes/auth; then DB integration tests.
+6. F-06 server-side max lengths.
+7. F-07 remove or bind legacy `files` attachment path.
+8. F-09 audit actor propagation.
+9. F-18 manual/gateway payment conflict handling.
+10. F-10 payment reversal review queue.
+11. F-13 web CI.
+12. F-14 backup schedule + restore drill.
+
+### P2 — polish and growth
+
+13. F-08 public review order-code removal.
+14. F-11 generic lookup response.
+15. F-12 CSP tightening.
+16. F-15 structured data.
+17. F-16 accessibility automation + manual pass.
+18. F-17 export rate limit.
+19. F-19 upload claim race.
+20. F-20 email/WA verification.
+
+---
+
+## 7. Roadmap (Phases 0–9)
+
+Each phase ends with a verification gate: typecheck, build, targeted tests, smoke (where
+deployable), documentation update, and a clean commit.
+
+### Phase 0 — Audit & baseline (this document)
+
+- Architecture map, findings, baseline checks, roadmap.
+- Hotfix public PII leak.
+- Acceptance: audit published; `tsc`, build, smoke pass; no destructive DB changes.
+
+### Phase 1 — Identity, authorization, validation, test foundation
+
+- RBAC matrix + server-side guards for every admin mutation.
+- Audit actor propagation.
+- Server-side input caps and normalization.
+- Remove/bind legacy upload attachment path.
+- Versioned migration runner (no production apply without approval).
+- Unit tests for pricing, promo math, codes, session tokens, CSV escaping.
+- Web CI workflow.
+- Acceptance: unauthorized role attempts fail with tests; migrations dry-run cleanly;
+  CI green.
+
+### Phase 2 — Customer account lifecycle
+
+- `customers.token_version` + session revalidation.
+- Password change, logout-all, reset request (delivery decision required).
+- Email/WA verification strategy.
+- Generic order lookup response.
+- Acceptance: stolen-cookie simulation invalid after password change; reset flow
+  rate-limited and audited.
+
+### Phase 3 — Ordering, uploads, notifications
+
+- Upload claim race fix.
+- Attachment ownership binding.
+- Notification preference model and retry visibility.
+- Order form/server validation parity tests.
+- Acceptance: concurrent claim test passes; no orphaned/duplicate file rows.
+
+### Phase 4 — Admin operations & fulfillment
+
+- Role-aware admin UI (hide unavailable actions).
+- Fulfillment queue, deadline views, bulk action audit.
+- Customer merge/claim tool with explicit confirmation.
+- Acceptance: operator cannot perform owner-only actions in UI or API.
+
+### Phase 5 — Payments & reconciliation
+
+- Typed settlement results; explicit `reversal_review` handling.
+- Manual vs gateway conflict resolution.
+- Payment review queue and reconciliation report.
+- Acceptance: simulated webhook matrix (settle/expire/refund/chargeback/amount mismatch)
+  produces one canonical paid state and no duplicate revenue.
+
+### Phase 6 — SEO, content, PWA, accessibility
+
+- JSON-LD, canonical checks, metadata review.
+- CSP nonce rollout/report-only, image-source tightening.
+- axe checks + manual keyboard/screen-reader pass.
+- PWA cache policy review; bump `sw.js` for every UI change.
+- Acceptance: no critical axe violations on key pages; Lighthouse SEO/PWA checks pass.
+
+### Phase 7 — Analytics & business intelligence
+
+- Canonical revenue definition (orders vs payments).
+- Cohort/retention, service profitability, promo performance, deadline SLA.
+- Exportable reports with audit.
+- Acceptance: dashboard numbers reconcile with a SQL spot-check.
+
+### Phase 8 — Reliability & observability
+
+- Web CI required checks.
+- Scheduled encrypted backups + restore drill.
+- Error tracking/alerting, uptime checks, WA/Drive/payment health alerts.
+- Acceptance: restore succeeds into a disposable branch; alert test fires.
+
+### Phase 9 — Release & operations polish
+
+- Deployment checklist, rollback runbook, incident playbook.
+- Native release signing status (OV/EV pending).
+- Final security review and documentation handoff.
+- Acceptance: runbook reviewed; production smoke and manual checkout pass.
+
+---
+
+## 8. Phase 0 change log
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Public activity feed no longer exposes customer name/order code | `src/lib/data.ts`, `src/app/page.tsx` | typecheck, build, local rendered HTML: 0 order codes, 0 customer names |
+| Public reviews API no longer returns order code | `src/app/api/reviews/route.ts` | typecheck, build |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` check after deploy |
+
+---
+
+## 9. Open questions / decisions needed
+
+1. Should `operator` be allowed to change prices, mark payments paid, and edit services?
+   If yes, document it; if no, Phase 1 enforces owner-only.
+2. Which channel should customer password reset use: email (requires provider) or WhatsApp
+   OTP via Fonnte (already active)?
+3. Is the public “Pesanan terbaru” section still wanted after anonymization? If it adds no
+   value, remove it instead of showing service/status only.
+4. Should analytics revenue use `orders.price` (canonical order value) or `payments`
+   (cash collected)? Pick one before Phase 7.
+5. When can migrations be applied to production? Phase 1 will produce a dry-run plan and
+   wait for explicit approval.
+
+---
+
+## 10. Blocked / external dependencies
+
+- Physical Android testing (back button, notch, camera, PWA install).
+- OV/EV code-signing certificate for Windows SmartScreen.
+- Production confirmation of DB admin login after `ADMIN_PASSWORD_ENABLED=0`.
+- Any migration/seed/Fonnte setup requires explicit safe approval.
+- Email delivery provider (if email reset is chosen).

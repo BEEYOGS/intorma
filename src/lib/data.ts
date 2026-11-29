@@ -42,3 +42,25 @@ export async function getLatestJobs(): Promise<LatestJob[]> {
     limit 6`;
   return (rows as Array<LatestJob>) ?? [];
 }
+
+export type PublicActivity = {
+  id: number;
+  service: string;
+  status: string;
+  created_at: Date | string;
+};
+
+/**
+ * Umpan aktivitas publik sengaja tidak memilih nama pelanggan atau kode pesanan.
+ * Kode pesanan adalah kunci dukungan; menampilkannya ke publik memudahkan
+ * pengumpulan data dan peniruan identitas. Admin tetap memakai getLatestJobs().
+ */
+export async function getPublicActivity(limit = 6): Promise<PublicActivity[]> {
+  const rows = await sql`
+    select id, coalesce(nullif(service_label, ''), 'Pesanan') as service, status, created_at
+    from orders
+    where status <> 'batal'
+    order by id desc
+    limit ${Math.min(12, Math.max(1, limit))}`;
+  return (rows as Array<PublicActivity>) ?? [];
+}

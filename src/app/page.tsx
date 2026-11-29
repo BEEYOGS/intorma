@@ -8,16 +8,16 @@ import { CopyTextButton } from "@/components/CopyTextButton";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
 import { STATUS_META, asStatus } from "@/lib/status";
 import { isAdmin } from "@/lib/auth";
-import { getLatestJobs, getProductStats } from "@/lib/data";
+import { getPublicActivity, getProductStats } from "@/lib/data";
 import { getServices } from "@/lib/db";
 import { sql } from "@/lib/db";
 import { tanggal } from "@/lib/format";
 import { priceLabel } from "@/lib/pricing";
 
 export default async function ProductPage() {
-  const [stats, jobs, admin, services, reviews] = await Promise.all([
+  const [stats, activity, admin, services, reviews] = await Promise.all([
     getProductStats(),
-    getLatestJobs(),
+    getPublicActivity(),
     isAdmin(),
     getServices(),
     sql`
@@ -287,8 +287,9 @@ export default async function ProductPage() {
         </div>
       </section>
 
-      {/* Latest jobs (if any) */}
-      {jobs.length > 0 && (
+      {/* Public activity: layanan, status, dan tanggal saja. Nama pelanggan dan
+          kode pesanan tidak pernah dirender ke pengunjung anonim. */}
+      {activity.length > 0 && (
         <section className="section-sm border-t border-[var(--border)]">
           <div className="wrap">
             <p className="eyebrow mb-2">Aktivitas terbaru</p>
@@ -298,26 +299,24 @@ export default async function ProductPage() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Kode</th>
-                    <th>Nama</th>
+                    <th>Layanan</th>
                     <th>Status</th>
                     <th>Tanggal</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {jobs.map((job) => (
-                    <tr key={job.id}>
-                      <td className="mono text-[var(--text)]">{job.code}</td>
-                      <td>{job.name}</td>
+                  {activity.map((item) => (
+                    <tr key={item.id}>
+                      <td className="text-[var(--text)]">{item.service}</td>
                       <td>
                         <StatusBadge
-                          color={STATUS_META[asStatus(job.status)].color}
-                          label={STATUS_META[asStatus(job.status)].label}
-                          status={asStatus(job.status)}
+                          color={STATUS_META[asStatus(item.status)].color}
+                          label={STATUS_META[asStatus(item.status)].label}
+                          status={asStatus(item.status)}
                           compact
                         />
                       </td>
-                      <td className="mono text-xs">{tanggal(job.created_at)}</td>
+                      <td className="mono text-xs">{tanggal(item.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
