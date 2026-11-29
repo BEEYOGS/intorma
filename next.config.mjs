@@ -26,11 +26,31 @@ const nextConfig = {
       "connect-src 'self' https://*.googleapis.com",
       "worker-src 'self' blob:",
     ].join("; ");
+
+    // Kandidat pembatasan berikut dijalankan sebagai REPORT-ONLY dulu:
+    // tidak memblokir apa pun, tetapi mengungkap inline script/gambar eksternal
+    // yang harus diberi nonce atau dihapus sebelum dipindah ke header utama.
+    const cspReportOnly = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+      "object-src 'none'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "media-src 'self' blob:",
+      "font-src 'self' data:",
+      "connect-src 'self' https://*.googleapis.com",
+      "worker-src 'self' blob:",
+      "upgrade-insecure-requests",
+    ].join("; ");
     return [
       {
         source: "/(.*)",
         headers: [
           { key: "Content-Security-Policy", value: csp },
+          { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

@@ -1,9 +1,9 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through versioned migration
-tooling are implemented, committed, pushed, and verified locally; structured data is
-implemented locally with cache bumped to `intorma-v33`.
-Last module: structured data, canonical URLs, and safe JSON-LD escaping.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through structured data are
+committed, deployed, and verified in production; CSP report-only and accessibility automation
+are implemented locally with cache bumped to `intorma-v34`.
+Last module: CSP report-only rollout and axe-core public-page checks.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -323,16 +323,15 @@ Severity reflects production impact and likelihood, not effort.
   generic message. No database existence check is performed in the lookup action.
 - **Phase:** 2.
 
-### F-12 — CSP relies on `'unsafe-inline'` and broad image sources (Low)
+### F-12 — CSP relies on `'unsafe-inline'` and broad image sources (Low) — REPORT-ONLY ROLLOUT
 
 - **Evidence:** `next.config.mjs` sets `script-src 'self' 'unsafe-inline'` and
   `img-src 'self' data: blob: https:`.
-- **Impact:** inline-script injection would not be blocked by CSP; any HTTPS image can be
-  embedded. Other controls (React escaping, no `dangerouslySetInnerHTML` in money paths)
-  reduce likelihood.
-- **Recommendation:** move to nonce-based CSP with middleware if Next.js inline bootstrap
-  allows it; tighten `img-src` to known hosts (`googleusercontent`, payment logos) and use
-  a report-only rollout first.
+- **Fix:** a stricter candidate CSP (`script-src 'self'`, `img-src 'self' data: blob:`,
+  `upgrade-insecure-requests`) is now delivered as `Content-Security-Policy-Report-Only`.
+  The enforcing header is unchanged, so payment QR/Drive upload cannot break.
+- **Remaining:** collect browser console reports, add a nonce for Next bootstrap and FAQ
+  JSON-LD, then promote the candidate to the enforcing header.
 - **Phase:** 6.
 
 ### F-13 — No web CI workflow (Medium) — FIXED
@@ -368,13 +367,15 @@ Severity reflects production impact and likelihood, not effort.
   `/install` stay `noindex` and out of the sitemap unless that decision changes.
 - **Phase:** 6.
 
-### F-16 — Accessibility is designed but not systematically verified (Medium)
+### F-16 — Accessibility is designed but not systematically verified (Medium) — AUTOMATION ADDED
 
 - **Evidence:** skip link, main landmark, focus styles, 48px targets, labeled inputs, and
-  reduced-motion handling exist. No automated axe/pa11y run or manual screen-reader pass
-  is recorded.
-- **Recommendation:** add axe checks for key pages in CI, then manually test keyboard-only
-  order creation, payment, and admin order editing on mobile.
+  reduced-motion handling existed, but no automated run was recorded.
+- **Fix:** `scripts/a11y.mjs` runs axe-core against rendered public HTML (jsdom), skipping
+  color-contrast because jsdom has no layout. `npm run test:a11y` passed 7/7 public pages
+  with zero serious/critical violations. No production writes.
+- **Remaining:** wire the check into CI with a seeded local database, add authenticated
+  admin/tracking pages, and complete manual keyboard + mobile screen-reader passes.
 - **Phase:** 6.
 
 ### F-17 — Admin export had no rate limit (Low) — FIXED
@@ -657,7 +658,16 @@ created by an explicitly approved `apply`/`baseline` run.
 | Organization/WebSite in layout | `src/app/layout.tsx` | typecheck, build |
 | FAQ + catalog Service + breadcrumbs | `src/app/faq/page.tsx`, `src/app/katalog/page.tsx`, `src/app/order/page.tsx` | typecheck, build |
 | Canonical URLs on public pages | public `page.tsx` files | typecheck, build |
-| Cache version bump | `public/sw.js`, `DESIGN.md` | pending production `intorma-v33` check |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v33`; JSON-LD + canonical confirmed |
+| Deploy + production | commit `e4620ae` | Web CI + Vercel success, smoke 12/12, 0 public order codes |
+
+### Phase 1i — CSP report-only and accessibility automation
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Report-only stricter CSP candidate | `next.config.mjs` | typecheck, build; enforcing header unchanged |
+| axe-core/jsdom public page audit | `scripts/a11y.mjs`, `package.json` | `BASE_URL=https://intorma-psi.vercel.app npm run test:a11y` — 7/7 pass |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | pending production `intorma-v34` check |
 
 ---
 
@@ -684,13 +694,17 @@ created by an explicitly approved `apply`/`baseline` run.
 - Production confirmation of DB admin login after `ADMIN_PASSWORD_ENABLED=0`.
 - Any migration/seed/Fonnte setup requires explicit safe approval.
 - Email delivery provider (if email reset is chosen).
+- `npm audit` reports a high advisory in PostCSS bundled by Next 15; the only offered fix is
+  a breaking Next 16 upgrade. The existing stack is preserved deliberately; monitor and
+  schedule a separate major-version migration with full regression tests.
 
 ---
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1h — structured data and canonical URLs** is implemented locally;
-typecheck, 43 unit tests, and build pass. `sw.js` bumped to `intorma-v33`, pending deploy check.
+Current module: **Phase 1i — CSP report-only and accessibility automation** is implemented
+locally; typecheck, 43 unit tests, build, and 7/7 public-page axe checks pass. `sw.js` bumped
+to `intorma-v34`, pending deploy check.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -700,17 +714,18 @@ Completed modules in this phase:
 5. Customer token version + password change + logout-all-devices (`27435f1`, deployed and verified; docs `0fdefe5`).
 6. Explicit audit actors + payment reversal/conflict handling (`c53bbf8`, deployed and verified).
 7. Centralized promo discount + eligibility helpers (`22e052e`, deployed and verified).
-8. Versioned migration runner tooling (`edd959a`, pushed; no DB writes).
-9. Structured data + canonical URLs (working tree).
+8. Versioned migration runner tooling (`edd959a`, deployed and verified; no DB writes).
+9. Structured data + canonical URLs (`e4620ae`, deployed and verified).
+10. CSP report-only + axe automation (working tree).
 
 Next exact steps:
-1. Commit the Phase 1h working tree, push to `intorma-new-ui` then `main` (merge, never
+1. Commit the Phase 1i working tree, push to `intorma-new-ui` then `main` (merge, never
    rebase, if branches diverge).
-2. Verify Web CI + Vercel success, smoke 12/12, `sw.js` `intorma-v33`, and that homepage
-   still exposes 0 order codes/names.
+2. Verify Web CI + Vercel success, smoke 12/12, `sw.js` `intorma-v34`, report-only CSP header,
+   and 0 public order codes/names.
 3. With explicit approval and a fresh backup, run `npm run db:migrate:baseline -- --all
    --confirm-backup` once to register already-applied historical migrations. Do not re-run old SQL.
 4. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
    reset delivery.
-5. Continue the remaining P1/P2 backlog (CSP report-only rollout, a11y checks), verifying
-   each module before moving on.
+5. Continue the remaining P1/P2 backlog (admin reversal queue, nonce CSP, CI a11y with seeded
+   DB), verifying each module before moving on.
