@@ -1,14 +1,16 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminAccountManager } from "@/components/AdminAccountManager";
-import { envFallbackActive, isAdmin, listAdminAccounts } from "@/lib/auth";
+import { currentAdmin, envFallbackActive, isAdmin, listAdminAccounts } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Akun admin", robots: { index: false } };
 
 export default async function AdminAccountsPage() {
   if (!(await isAdmin())) redirect("/admin/login");
-  const accounts = await listAdminAccounts();
+  const [actor, accounts] = await Promise.all([currentAdmin(), listAdminAccounts()]);
+  const canManageAccounts = can(actor?.role, "accounts.manage");
 
   return (
     <AdminShell active="accounts">
@@ -20,7 +22,12 @@ export default async function AdminAccountsPage() {
         </p>
       </div>
 
-      <AdminAccountManager accounts={accounts} envPasswordActive={envFallbackActive()} />
+      <AdminAccountManager
+        accounts={accounts}
+        envPasswordActive={envFallbackActive()}
+        canManageAccounts={canManageAccounts}
+        currentAdminId={actor?.id ?? null}
+      />
     </AdminShell>
   );
 }

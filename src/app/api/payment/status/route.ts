@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardRate } from "@/lib/api-rate-limit";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { isValidCode, normalizeCode } from "@/lib/codes";
 import { cleanAccessToken, hasOrderAccess } from "@/lib/order-access";
 import { sql } from "@/lib/db";
@@ -39,7 +39,9 @@ export async function GET(req: Request) {
   const code = normalizeCode(url.searchParams.get("code") ?? "");
   const accessToken = cleanAccessToken(url.searchParams.get("t"));
   // Tombol admin "Sync Midtrans" meminta bypass cache 10 detik.
-  const force = url.searchParams.get("force") === "1" && (await isAdmin());
+  const force =
+    url.searchParams.get("force") === "1" &&
+    !("error" in (await requireAdminPermission("finance.manage")));
   if (!isValidCode(code)) {
     return NextResponse.json({ ok: false, error: "Kode tidak valid." }, { status: 400 });
   }

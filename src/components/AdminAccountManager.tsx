@@ -13,6 +13,12 @@ import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { PasswordField } from "@/components/PasswordField";
 import { toast } from "@/components/Toast";
 import type { AdminAccount } from "@/lib/auth";
+import {
+  ADMIN_ROLES,
+  ADMIN_ROLE_LABELS,
+  normalizeAdminRole,
+  type AdminRole,
+} from "@/lib/permissions";
 
 function FormError({ error }: { error?: string }) {
   if (!error) return null;
@@ -20,6 +26,32 @@ function FormError({ error }: { error?: string }) {
     <p role="alert" className="rounded-tag-sm border border-danger/30 bg-danger/[0.06] px-3 py-2 text-xs text-danger">
       {error}
     </p>
+  );
+}
+
+const roleOptions = ADMIN_ROLES.map((role) => ({
+  value: role,
+  label: ADMIN_ROLE_LABELS[role],
+}));
+
+function RoleSelect({
+  name,
+  defaultValue,
+}: {
+  name: string;
+  defaultValue: AdminRole;
+}) {
+  return (
+    <label className="block sm:col-span-2">
+      <span className="eyebrow">Peran / hak akses</span>
+      <select name={name} defaultValue={defaultValue} className="input mt-1.5">
+        {roleOptions.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
@@ -54,6 +86,7 @@ function CreateAccountForm() {
           className="input mt-1.5"
         />
       </label>
+      <RoleSelect name="role" defaultValue="operator" />
       <label className="block sm:col-span-2">
         <span className="eyebrow">Password admin saat ini</span>
         <PasswordField name="current" required className="input mt-1.5" placeholder="Konfirmasi sebelum menambah akun" />
@@ -76,7 +109,17 @@ function CreateAccountForm() {
   );
 }
 
-function AccountRow({ account }: { account: AdminAccount }) {
+function AccountRow({
+  account,
+  canManageAccounts,
+  currentAdminId,
+}: {
+  account: AdminAccount;
+  canManageAccounts: boolean;
+  currentAdminId: number | null;
+}) {
+  const role = normalizeAdminRole(account.role) ?? "operator";
+  const canEditRole = canManageAccounts && account.id !== currentAdminId;
   const [editing, setEditing] = useState(false);
   const [editState, editAction, editPending] = useActionState<ActionResult, FormData>(updateAdminAccount, null);
   const [deleteState, deleteAction, deletePending] = useActionState<ActionResult, FormData>(async (_prev, f) => deleteAdminAccount(f), null);
@@ -116,7 +159,7 @@ function AccountRow({ account }: { account: AdminAccount }) {
             <p className="truncate text-sm font-semibold">
               {account.label || account.username}
               {!account.active ? <span className="ml-2 text-xs font-medium text-danger">Nonaktif</span> : null}
-              {account.role === "owner" ? <span className="mono ml-2 text-xs text-accent">owner</span> : null}
+              <span className="mono ml-2 text-xs text-accent">{ADMIN_ROLE_LABELS[role]}</span>
             </p>
             <p className="mono mt-0.5 truncate text-xs text-mute">
               {account.username}
@@ -145,6 +188,7 @@ function AccountRow({ account }: { account: AdminAccount }) {
               <span className="eyebrow">Nama tampilan</span>
               <input name="label" defaultValue={account.label} maxLength={60} className="input mt-1.5" />
             </label>
+            {canEditRole ? <RoleSelect name="role" defaultValue={role} /> : null}
             <label className="block">
               <span className="eyebrow">Password akun ini</span>
               <PasswordField name="current" required className="input mt-1.5" placeholder="Untuk konfirmasi" />
@@ -157,11 +201,13 @@ function AccountRow({ account }: { account: AdminAccount }) {
               <span className="eyebrow">Ulangi password baru</span>
               <PasswordField name="confirm" minLength={8} autoComplete="new-password" className="input mt-1.5" placeholder="Sama seperti di atas" />
             </label>
-            <label className="flex min-h-12 items-center gap-3 rounded-tag-sm border border-line px-3 sm:col-span-2">
-              <input type="hidden" name="activeForm" value="1" />
-              <input type="checkbox" name="active" defaultChecked={account.active} className="size-4 accent-[var(--accent)]" />
-              <span className="text-xs text-mute">Akun aktif (nonaktif langsung mencabut sesi)</span>
-            </label>
+            {canManageAccounts ? (
+              <label className="flex min-h-12 items-center gap-3 rounded-tag-sm border border-line px-3 sm:col-span-2">
+                <input type="hidden" name="activeForm" value="1" />
+                <input type="checkbox" name="active" defaultChecked={account.active} className="size-4 accent-[var(--accent)]" />
+                <span className="text-xs text-mute">Akun aktif (nonaktif langsung mencabut sesi)</span>
+              </label>
+            ) : null}
             <div className="sm:col-span-2">
               <FormError error={editState?.error ?? undefined} />
               <button type="submit" disabled={editPending} className="btn btn-outline min-h-10 px-4 text-sm">
@@ -170,48 +216,52 @@ function AccountRow({ account }: { account: AdminAccount }) {
             </div>
           </form>
 
-          <form
-            ref={formRef}
-            id={formId}
-            action={deleteAction}
-            onSubmit={(event) => {
-              event.preventDefault();
-              setConfirming(true);
-            }}
-            className="flex flex-wrap items-end gap-3 border-t border-line pt-4"
-          >
-            <input type="hidden" name="id" value={account.id} />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs leading-5 text-mute">
-                Perlu password akun ini untuk menghapus. Kata sandi diminta di dalam dialog konfirmasi.
-              </p>
-            </div>
-            <button type="submit" disabled={deletePending} className="btn btn-ghost min-h-12 px-4 text-sm text-danger sm:min-h-10">
-              <Trash2 aria-hidden className="size-4" /> {deletePending ? "Menghapus..." : "Hapus akun"}
-            </button>
-          </form>
-          <ConfirmSheet
-            open={confirming}
-            onClose={closeConfirm}
-            onConfirm={confirmDelete}
-            title={`Hapus akun ${account.username}?`}
-            description="Akun akan dinonaktifkan permanen dan sesinya dicabut. Tindakan ini tidak bisa dibatalkan."
-            confirmLabel="Hapus akun"
-            pending={deletePending}
-            error={deleteState?.error ?? undefined}
-            initialFocusSelector="input:not([type='hidden'])"
-          >
-            <label className="block">
-              <span className="eyebrow">Password akun ini</span>
-              <PasswordField
-                form={formId}
-                name="current"
-                required
-                className="input mt-1.5"
-                placeholder="Untuk konfirmasi hapus"
-              />
-            </label>
-          </ConfirmSheet>
+          {canManageAccounts ? (
+            <>
+              <form
+                ref={formRef}
+                id={formId}
+                action={deleteAction}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setConfirming(true);
+                }}
+                className="flex flex-wrap items-end gap-3 border-t border-line pt-4"
+              >
+                <input type="hidden" name="id" value={account.id} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs leading-5 text-mute">
+                    Perlu password akun ini untuk menghapus. Kata sandi diminta di dalam dialog konfirmasi.
+                  </p>
+                </div>
+                <button type="submit" disabled={deletePending} className="btn btn-ghost min-h-12 px-4 text-sm text-danger sm:min-h-10">
+                  <Trash2 aria-hidden className="size-4" /> {deletePending ? "Menghapus..." : "Hapus akun"}
+                </button>
+              </form>
+              <ConfirmSheet
+                open={confirming}
+                onClose={closeConfirm}
+                onConfirm={confirmDelete}
+                title={`Hapus akun ${account.username}?`}
+                description="Akun akan dinonaktifkan permanen dan sesinya dicabut. Tindakan ini tidak bisa dibatalkan."
+                confirmLabel="Hapus akun"
+                pending={deletePending}
+                error={deleteState?.error ?? undefined}
+                initialFocusSelector="input:not([type='hidden'])"
+              >
+                <label className="block">
+                  <span className="eyebrow">Password akun ini</span>
+                  <PasswordField
+                    form={formId}
+                    name="current"
+                    required
+                    className="input mt-1.5"
+                    placeholder="Untuk konfirmasi hapus"
+                  />
+                </label>
+              </ConfirmSheet>
+            </>
+          ) : null}
         </div>
       )}
     </li>
@@ -221,20 +271,35 @@ function AccountRow({ account }: { account: AdminAccount }) {
 export function AdminAccountManager({
   accounts,
   envPasswordActive,
+  canManageAccounts,
+  currentAdminId,
 }: {
   accounts: AdminAccount[];
   envPasswordActive: boolean;
+  canManageAccounts: boolean;
+  currentAdminId: number | null;
 }) {
   return (
     <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section className="rounded-tag-lg border border-line bg-panel/40 p-5 sm:p-6">
-        <h2 className="text-lg font-semibold tracking-tight">Tambah akun</h2>
-        <p className="mt-1 text-sm leading-6 text-mute">
-          Tiap akun punya password sendiri. Login tetap satu kolom password—coba password akun mana pun.
-        </p>
-        <div className="mt-6">
-          <CreateAccountForm />
-        </div>
+        <h2 className="text-lg font-semibold tracking-tight">
+          {canManageAccounts ? "Tambah akun" : "Hak akses akun"}
+        </h2>
+        {canManageAccounts ? (
+          <>
+            <p className="mt-1 text-sm leading-6 text-mute">
+              Tiap akun punya password sendiri. Login tetap satu kolom password—coba password akun mana pun.
+            </p>
+            <div className="mt-6">
+              <CreateAccountForm />
+            </div>
+          </>
+        ) : (
+          <p className="mt-2 text-sm leading-6 text-mute">
+            Peran akun Anda hanya bisa mengubah kata sandi sendiri. Hubungi owner untuk menambah akun,
+            mengubah peran, atau mengakses pengaturan sensitif.
+          </p>
+        )}
         <p className="mt-5 rounded-tag-sm border border-line px-3 py-2.5 text-xs leading-5 text-mute">
           {envPasswordActive
             ? "Password cadangan ADMIN_PASSWORD di environment masih aktif dan selalu diterima."
@@ -254,7 +319,12 @@ export function AdminAccountManager({
         ) : (
           <ul className="mt-4 grid gap-3">
             {accounts.map((account) => (
-              <AccountRow key={account.id} account={account} />
+              <AccountRow
+                key={account.id}
+                account={account}
+                canManageAccounts={canManageAccounts}
+                currentAdminId={currentAdminId}
+              />
             ))}
           </ul>
         )}

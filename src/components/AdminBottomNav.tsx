@@ -7,8 +7,6 @@ import { MobileSheet } from "@/components/MobileSheet";
 import { adminTabs, primaryAdminTabKeys, type AdminTab, type AdminTabDefinition } from "@/lib/admin-tabs";
 
 const primaryKeys = new Set<string>(primaryAdminTabKeys);
-const primaryTabs = adminTabs.filter((tab) => primaryKeys.has(tab.key));
-const moreTabs = adminTabs.filter((tab) => !primaryKeys.has(tab.key));
 const SHEET_ID = "admin-more-sheet";
 
 function tabClass(active: boolean) {
@@ -27,7 +25,15 @@ function ActiveMark() {
   return <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-[var(--text)]" />;
 }
 
-export function AdminBottomNav({ active }: { active: AdminTab }) {
+export function AdminBottomNav({
+  active,
+  visibleTabs = adminTabs,
+}: {
+  active: AdminTab;
+  visibleTabs?: readonly AdminTabDefinition[];
+}) {
+  const primaryTabs = visibleTabs.filter((tab) => primaryKeys.has(tab.key));
+  const moreTabs = visibleTabs.filter((tab) => !primaryKeys.has(tab.key));
   const [open, setOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const moreActive = moreTabs.some((tab) => tab.key === active);

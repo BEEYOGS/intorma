@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { sql } from "@/lib/db";
 
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
-  if (!(await isAdmin())) {
-    return NextResponse.json({ error: "Butuh login admin." }, { status: 401 });
+  const guard = await requireAdminPermission("reports.export");
+  if ("error" in guard) {
+    return NextResponse.json({ error: guard.error }, { status: 401 });
   }
   const url = new URL(req.url);
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 60);

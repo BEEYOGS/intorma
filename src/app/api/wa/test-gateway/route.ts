@@ -1,14 +1,15 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { guardRate } from "@/lib/api-rate-limit";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { adminWhatsApp, waDiagnostics, waSendTest } from "@/lib/wa";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 async function authorized(req: Request): Promise<boolean> {
-  if (await isAdmin()) return true;
+  const guard = await requireAdminPermission("settings.manage");
+  if (!("error" in guard)) return true;
   const secret = process.env.ADMIN_SECRET;
   if (!secret) return false;
   const supplied = req.headers.get("x-admin-secret") ?? "";

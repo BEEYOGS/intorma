@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { NextResponse } from "next/server";
 import { guardRate } from "@/lib/api-rate-limit";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { sql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
 export async function POST() {
   const limited = await guardRate("db_migrate", 5);
   if (limited) return limited;
-  if (!(await isAdmin())) return NextResponse.json({ ok: false }, { status: 401 });
+  if ("error" in (await requireAdminPermission("settings.manage"))) {
+    return NextResponse.json({ ok: false }, { status: 401 });
+  }
 
   const statements = readFileSync(`${process.cwd()}/db/schema.sql`, "utf8")
     .split(/;\s*\n/)

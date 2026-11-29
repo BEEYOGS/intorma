@@ -1,3 +1,4 @@
+import { can, type Permission } from "./permissions";
 import {
   BarChart3,
   ClipboardList,
@@ -32,6 +33,23 @@ export const adminTabs = [
 ] as const satisfies readonly AdminTabDefinition[];
 
 export type AdminTab = (typeof adminTabs)[number]["key"];
+
+const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
+  orders: "orders.update",
+  analytics: "reports.export",
+  customers: "reports.export",
+  services: "catalog.manage",
+  audit: "reports.export",
+  reviews: "reviews.moderate",
+  promo: "promos.manage",
+  accounts: "accounts.manage",
+  settings: "settings.manage",
+};
+
+/** Navigasi mengikuti izin, tapi keputusan akhir tetap di server action. */
+export function visibleAdminTabs(role: string | null | undefined) {
+  return adminTabs.filter((tab) => can(role, TAB_PERMISSIONS[tab.key]));
+}
 
 /** Maksimal lima destination di bar sesuai pedoman navigasi bawah platform. */
 export const primaryAdminTabKeys = ["orders", "analytics", "customers", "services"] as const;

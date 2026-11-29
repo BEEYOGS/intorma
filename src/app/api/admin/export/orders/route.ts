@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardRate } from "@/lib/api-rate-limit";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { sql } from "@/lib/db";
 
@@ -15,8 +15,9 @@ function csvEscape(value: unknown): string {
 }
 
 export async function GET(req: Request) {
-  if (!(await isAdmin())) {
-    return NextResponse.json({ error: "Butuh login admin." }, { status: 401 });
+  const guard = await requireAdminPermission("reports.export");
+  if ("error" in guard) {
+    return NextResponse.json({ error: guard.error }, { status: 401 });
   }
   const limited = await guardRate("admin_export_orders", 6);
   if (limited) return limited;
@@ -65,7 +66,11 @@ export async function GET(req: Request) {
     );
   }
 
-  await audit("export", "orders", `${rows.length} baris`, { range, all }).catch(() => undefined);
+  await audit("export", "orders", `${rows.length} baris`, {
+    actor: guard.actor.username,
+    range,
+    all,
+  }).catch(() => undefined);
   const filename = `pesanan-${all ? "semua" : range + "hari"}.csv`;
   // BOM UTF-8 supaya Excel Indonesia membaca karakter lokal dengan benar.
   return new NextResponse(`\uFEFF${lines.join("\n")}`, {

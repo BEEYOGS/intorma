@@ -1,7 +1,8 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). First hardening module (public PII removal) is
-implemented, deployed, and verified in production.
+Status: **complete** (audit + baseline). Phase 1 hardening is in progress: public PII
+removal, input/upload hardening, unit tests, web CI, and admin RBAC are implemented.
+Last module: admin permission matrix with owner-only high-risk actions.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -27,13 +28,14 @@ this phase by replacing the public feed with service/status/date only.
 
 The next structural gaps are not cosmetic:
 
-1. Admin roles exist in the database but are only enforced for account management.
+1. Admin roles existed in the database but were only enforced for account management;
+   a server-side permission matrix is now implemented and tested.
 2. Customer sessions cannot be revoked and there is no password change/reset flow.
 3. Schema changes are ad-hoc (`schema.sql` + one-off scripts); there is no versioned
    migration runner or rollback path.
-4. Critical logic (pricing, payment settlement, auth, promo math) has no automated unit
-   tests; only a production smoke test and a live integration script exist.
-5. Several inputs still rely on UI limits rather than server-side maximum lengths.
+4. Critical logic now has unit coverage for pricing, codes, deadlines, and permissions;
+   payment settlement, promo math, and DB integration tests are still pending.
+5. Input fields now have server-side maximum lengths.
 
 No database migration, seed, destructive script, or secret rotation was performed in
 Phase 0.
@@ -156,7 +158,7 @@ Run on 2026-11-29 against the current working tree:
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit --incremental false` | PASS |
-| `npm run test:unit` | PASS — 16/16 |
+| `npm run test:unit` | PASS — 21/21 |
 | `npm run build` | PASS — 27 routes generated |
 | `npm run test:smoke` | PASS — 12/12 |
 | Production `/` | 200 |
@@ -191,15 +193,21 @@ Severity reflects production impact and likelihood, not effort.
   returned no `order_code` field.
 - **Follow-up:** audit any other public query that selects customer-identifying columns.
 
-### F-02 — Admin role is not enforced outside account management (High)
+### F-02 — Admin role not enforced outside account management (High) — FIXED
 
-- **Evidence:** `isAdmin()` gates order, service, promo, and settings mutations. Role is
-  checked only in `createAdminAccount`, `updateAdminAccount`, and `deleteAdminAccount`.
-- **Impact:** an `operator` account can change prices, mark orders paid, edit services,
+- **Evidence:** `isAdmin()` gated order, service, promo, and settings mutations. Role was
+  checked only in the three admin-account actions.
+- **Impact:** an `operator` account could change prices, mark orders paid, edit services,
   create promos, and change settings — the same powers as `owner`.
-- **Recommendation:** define an explicit permission matrix and enforce it server-side:
-  owner-only for accounts, payment settings, service deletion, and promo deletion;
-  operator for day-to-day order status/notes. Add tests for each mutation.
+- **Fix:** added `src/lib/permissions.ts` with an explicit role → permission matrix and
+  `requireAdminPermission()` in `src/lib/auth.ts`. All admin mutations and sensitive API
+  routes now check a permission server-side. Owner/super-admin keeps every permission;
+  legacy `operator` keeps day-to-day operational permissions but cannot manage accounts,
+  change payment settings, delete orders, or delete services. New roles (admin, CS,
+  designer, production, finance) are supported and assignable by the owner in `/admin/akun`.
+  Unknown roles fail closed. Navigation is filtered by permission, but enforcement remains
+  server-side.
+- **Verification:** 5 new permission unit tests (21/21 total), typecheck, build, smoke.
 - **Phase:** 1.
 
 ### F-03 — Customer sessions are irrevocable; no password change/reset (High)
@@ -231,10 +239,10 @@ Severity reflects production impact and likelihood, not effort.
   Drive/WA) existed. No unit tests for pricing, promo math, code generation, auth token
   parsing, or payment settlement.
 - **Impact:** regressions in money/auth logic are caught only in production.
-- **Fix (Phase 1b):** added `npm run test:unit` with 16 `node:test` cases covering the
-  pricing engine, option math, minimum/rounding rules, code normalization/validation, and
-  WIB deadline conversion. `code-format.ts` was split out so code tests do not import the
-  database client.
+- **Fix (Phase 1b/1c):** `npm run test:unit` now has 21 `node:test` cases covering the
+  pricing engine, option math, minimum/rounding rules, code normalization/validation, WIB
+  deadline conversion, and the admin permission matrix. `code-format.ts` was split out so
+  code tests do not import the database client.
 - **Remaining:** promo discount math, session token parsing, and DB-backed order/settlement
   integration tests.
 - **Phase:** 1.
@@ -270,15 +278,17 @@ Severity reflects production impact and likelihood, not effort.
   `/admin/ulasan`.
 - **Phase:** 1.
 
-### F-09 — Audit actor is usually generic “admin” (Medium)
+### F-09 — Audit actor is usually generic “admin” (Medium) — PARTIALLY FIXED
 
 - **Evidence:** `audit()` defaults `actor = "admin"`. Order, service, promo, and payment
-  calls do not pass `currentAdmin().username`; only account-management calls include the
-  actor in metadata.
-- **Impact:** the audit log cannot reliably attribute changes to a specific admin account.
-- **Recommendation:** resolve the actor inside `audit()` when no actor is supplied (or
-  require it), and include the account id/username in metadata. Never let audit failure
-  block the mutation, but log the failure.
+  calls did not pass `currentAdmin().username`.
+- **Fix:** RBAC guards now return the authenticated actor, so order, bulk order, promo,
+  settings, reminder, service deletion, review, export, and admin-account audit rows
+  include the username in metadata. `createOrder` also labels admin-created orders with the
+  actual username instead of a generic `admin`.
+- **Remaining:** webhook/payment-settlement paths still call `audit()` without a user actor
+  (no human session exists there); they should use an explicit `system` actor. The
+  `audit()` default itself is unchanged to avoid an auth import cycle.
 - **Phase:** 1.
 
 ### F-10 — Payment reversal reason mismatch; no reconciliation queue (Medium)
@@ -420,7 +430,7 @@ Severity reflects production impact and likelihood, not effort.
 ### P0 — do first
 
 1. F-01 public activity feed PII (fixed in this phase).
-2. F-02 define and enforce RBAC for admin mutations.
+2. F-02 define and enforce RBAC for admin mutations (fixed in Phase 1c).
 3. F-03 customer session revocation + password change/reset.
 4. F-04 versioned migrations.
 
@@ -430,7 +440,7 @@ Severity reflects production impact and likelihood, not effort.
    fixed in Phase 1b; promo/auth/DB integration pending).
 6. F-06 server-side max lengths (fixed in Phase 1a).
 7. F-07 remove or bind legacy `files` attachment path (fixed in Phase 1a).
-8. F-09 audit actor propagation.
+8. F-09 audit actor propagation (human actions fixed in Phase 1c; system actor pending).
 9. F-18 manual/gateway payment conflict handling.
 10. F-10 payment reversal review queue.
 11. F-13 web CI (fixed in Phase 1b).
@@ -560,15 +570,28 @@ deployable), documentation update, and a clean commit.
 | Change | Files | Verification |
 | --- | --- | --- |
 | Pure order-code helpers split from DB module | `src/lib/code-format.ts`, `src/lib/codes.ts` | typecheck, unit tests |
-| Pricing, option, code, and deadline unit tests | `tests/*.test.ts`, `package.json` | `npm run test:unit` — 16/16 |
-| Web CI workflow (unit, typecheck, build) | `.github/workflows/web-ci.yml` | workflow added; first run after push |
+| Pricing, option, code, and deadline unit tests | `tests/*.test.ts`, `package.json` | `npm run test:unit` — 16/16 at Phase 1b |
+| Web CI workflow (unit, typecheck, build) | `.github/workflows/web-ci.yml` | workflow passed on first push |
+
+### Phase 1c — admin RBAC & actor attribution
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Permission matrix (owner/admin/operator/cs/designer/production/finance) | `src/lib/permissions.ts`, `tests/permissions.test.ts` | `npm run test:unit` — 21/21 |
+| Server-side permission guards on every admin mutation | `src/lib/auth.ts`, `src/app/actions.ts` | typecheck, build |
+| Permission checks on admin/sensitive API routes | `src/app/api/admin/*`, `src/app/api/db/migrate`, `src/app/api/payment/status`, `src/app/api/wa/test-gateway` | typecheck, build |
+| Owner-only role assignment in account manager | `src/app/admin/akun/page.tsx`, `src/components/AdminAccountManager.tsx` | typecheck, build |
+| Permission-filtered admin navigation | `src/lib/admin-tabs.ts`, `src/components/AdminShell.tsx`, `src/components/AdminBottomNav.tsx` | typecheck, build |
+| Human actor included in audit metadata | `src/app/actions.ts`, `src/app/api/admin/export/orders/route.ts` | typecheck, build |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production check pending after deploy |
 
 ---
 
 ## 9. Open questions / decisions needed
 
-1. Should `operator` be allowed to change prices, mark payments paid, and edit services?
-   If yes, document it; if no, Phase 1 enforces owner-only.
+1. `operator` intentionally keeps price/payment/service-edit permissions for production
+   continuity, but cannot manage accounts, change payment settings, delete orders, or
+   delete services. Revisit if separate finance/catalog roles should be enforced.
 2. Which channel should customer password reset use: email (requires provider) or WhatsApp
    OTP via Fonnte (already active)?
 3. Is the public “Pesanan terbaru” section still wanted after anonymization? If it adds no
@@ -587,3 +610,25 @@ deployable), documentation update, and a clean commit.
 - Production confirmation of DB admin login after `ADMIN_PASSWORD_ENABLED=0`.
 - Any migration/seed/Fonnte setup requires explicit safe approval.
 - Email delivery provider (if email reset is chosen).
+
+---
+
+## 11. Current state & next exact steps
+
+Current module: **Phase 1c — admin RBAC** is implemented and verified locally; commit and
+production verification are pending. No database changes were made.
+
+Completed modules in this phase:
+1. Public PII removal (`d0b053e`, deployed and verified).
+2. Input/upload/lookup/export hardening (`24a3930`, deployed and verified).
+3. Unit tests + web CI (`b6be682`, deployed and verified).
+4. Admin RBAC + actor attribution (working tree, pending commit).
+
+Next exact steps:
+1. Commit the Phase 1c working tree and push to `intorma-new-ui` then `main` (merge, never
+   rebase, if branches diverge).
+2. Verify GitHub status for the new commit: Web CI success + Vercel success.
+3. Confirm production `sw.js` serves `intorma-v31` and smoke tests still pass.
+4. Begin **F-03**: add `customers.token_version`, include it in `int_customer`, enforce it
+   in `getCustomer()`, and add password change + logout-all-devices. Decide the reset
+   channel before enabling reset delivery. Do not run database changes without approval.

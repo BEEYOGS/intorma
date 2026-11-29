@@ -3,15 +3,18 @@ import type { ReactNode } from "react";
 import { ExternalLink, LogOut } from "lucide-react";
 import { adminLogout } from "@/app/actions";
 import { SITE_NAME } from "@/lib/site";
-import { adminTabs, type AdminTab } from "@/lib/admin-tabs";
+import { currentAdmin } from "@/lib/auth";
+import { adminTabs, visibleAdminTabs, type AdminTab } from "@/lib/admin-tabs";
 import { AdminBottomNav } from "@/components/AdminBottomNav";
 import { CommandPaletteLazy } from "@/components/CommandPaletteLazy";
 import { AdminShortcuts } from "@/components/AdminShortcuts";
 
 export type { AdminTab } from "@/lib/admin-tabs";
 
-export function AdminShell({ active, children }: { active: AdminTab; children: ReactNode }) {
-  const current = adminTabs.find((tab) => tab.key === active) ?? adminTabs[0];
+export async function AdminShell({ active, children }: { active: AdminTab; children: ReactNode }) {
+  const actor = await currentAdmin();
+  const tabs = visibleAdminTabs(actor?.role);
+  const current = tabs.find((tab) => tab.key === active) ?? tabs[0] ?? adminTabs[0];
 
   return (
     <div className="min-h-dvh">
@@ -23,7 +26,7 @@ export function AdminShell({ active, children }: { active: AdminTab; children: R
               <img src="/int.svg" alt={SITE_NAME} className="h-6 w-auto" />
             </Link>
             <div className="hidden items-center gap-1 overflow-x-auto sm:flex" aria-label="Navigasi admin">
-              {adminTabs.map((tab) => {
+              {tabs.map((tab) => {
                 const on = active === tab.key;
                 const Icon = tab.icon;
                 return (
@@ -74,7 +77,7 @@ export function AdminShell({ active, children }: { active: AdminTab; children: R
       <CommandPaletteLazy />
       <AdminShortcuts />
 
-      <AdminBottomNav active={active} />
+      <AdminBottomNav active={active} visibleTabs={tabs} />
     </div>
   );
 }

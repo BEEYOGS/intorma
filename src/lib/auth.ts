@@ -4,6 +4,7 @@ import { sql } from "./db";
 import { verifyPasswordAsync } from "./customer-auth";
 import { audit } from "./audit";
 import { clientKey, rateLimit } from "./rate-limit";
+import { can, type Permission } from "./permissions";
 
 const COOKIE = "int_admin";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
@@ -135,6 +136,22 @@ export function sessionTokenValidForEdge(token: string | undefined): boolean {
 
 export async function isAdmin(): Promise<boolean> {
   return (await currentAdmin()) !== null;
+}
+
+export type AdminGuard =
+  | { error: string }
+  | { actor: NonNullable<Awaited<ReturnType<typeof currentAdmin>>> };
+
+/** Guard untuk mutation: autentikasi + izin peran, keduanya dicek di server. */
+export async function requireAdminPermission(permission: Permission): Promise<AdminGuard> {
+  const actor = await currentAdmin();
+  if (!actor) {
+    return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  }
+  if (!can(actor.role, permission)) {
+    return { error: "Akses ditolak. Peran akun ini tidak memiliki izin untuk aksi tersebut." };
+  }
+  return { actor };
 }
 
 export async function login(password: string): Promise<boolean> {

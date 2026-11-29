@@ -4,7 +4,20 @@ import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getServiceWithOptions, sql } from "@/lib/db";
-import { currentAdmin, isAdmin, login, logout, verifyAdminCredential } from "@/lib/auth";
+import {
+  currentAdmin,
+  isAdmin,
+  login,
+  logout,
+  requireAdminPermission,
+  verifyAdminCredential,
+} from "@/lib/auth";
+import {
+  ADMIN_ROLES,
+  can,
+  normalizeAdminRole,
+  type AdminRole,
+} from "@/lib/permissions";
 import { clientKey, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { normalizeWA, rupiah, tanggalJam } from "@/lib/format";
 import { isValidCode, makeCode, normalizeCode } from "@/lib/codes";
@@ -485,21 +498,22 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
     waSent = Boolean(customerSent);
   }
 
-  const adminCreating = await isAdmin();
+  const adminActor = await currentAdmin();
   await audit("create", "order", order.code, {
+    actor: adminActor?.username ?? "customer",
     name: values.name,
     service: svc.name,
     price: finalPrice,
     promo: promoCode,
     discount: discountAmount,
     wa: values.wa,
-  }, adminCreating ? "admin" : "customer");
+  });
 
   redirect(withAccess(`/lacak/${order.code}?baru=1${waSent ? "" : "&wa=0"}`, order.access_token));
 }
 
 export async function approveReview(f: FormData): Promise<void> {
-  if (!(await isAdmin())) return;
+  if ("error" in (await requireAdminPermission("reviews.moderate"))) return;
   const id = Number(f.get("id"));
   if (!id) return;
   await sql`update reviews set approved = true where id = ${id}`;
@@ -508,7 +522,7 @@ export async function approveReview(f: FormData): Promise<void> {
 }
 
 export async function deleteReview(f: FormData): Promise<void> {
-  if (!(await isAdmin())) return;
+  if ("error" in (await requireAdminPermission("reviews.moderate"))) return;
   const id = Number(f.get("id"));
   if (!id) return;
   await sql`delete from reviews where id = ${id}`;
@@ -517,7 +531,8 @@ export async function deleteReview(f: FormData): Promise<void> {
 }
 
 export async function createPromo(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir." };
+  const guard = await requireAdminPermission("promos.manage");
+  if ("error" in guard) return { error: guard.error };
 
   const code = str(f, "code").toUpperCase().replace(/[^A-Z0-9-]/g, "");
   const type = str(f, "type");
@@ -545,16 +560,19 @@ export async function createPromo(_prev: ActionResult, f: FormData): Promise<Act
     return { error: "Kode promo sudah ada atau gagal disimpan." };
   }
 
+  await audit("create", "promo", code, { actor: guard.actor.username, type, value });
   revalidatePath("/admin/promo");
   return { ok: true };
 }
 
 export async function togglePromo(f: FormData): Promise<void> {
-  if (!(await isAdmin())) return;
+  const guard = await requireAdminPermission("promos.manage");
+  if ("error" in guard) return;
   const id = Number(f.get("id"));
   const active = f.get("active") === "on";
   if (!id) return;
   await sql`update promo_codes set active = ${active} where id = ${id}`;
+  await audit("update", "promo", id, { actor: guard.actor.username, active });
   revalidatePath("/admin/promo");
 }
 
@@ -621,7 +639,9 @@ async function verifyOwnAccountPassword(
 export async function createAdminAccount(_prev: ActionResult, f: FormData): Promise<ActionResult> {
   const guard = await adminMutationGuard();
   if ("error" in guard) return { error: guard.error };
-  if (guard.actor.role !== "owner") return { error: "Hanya owner yang bisa menambah akun." };
+  if (!can(guard.actor.role, "accounts.manage")) {
+    return { error: "Hanya owner yang bisa menambah akun." };
+  }
   if (!(await verifyAdminCredential(str(f, "current")))) {
     return { error: "Password admin saat ini salah." };
   }
@@ -631,17 +651,23 @@ export async function createAdminAccount(_prev: ActionResult, f: FormData): Prom
   if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
     return { error: "Username harus 3–32 karakter: huruf, angka, titik, garis bawah, atau tanda hubung." };
   }
+  const role = normalizeAdminRole(str(f, "role")) ?? "operator";
+  if (!ADMIN_ROLES.includes(role)) return { error: "Peran akun tidak dikenal." };
   const password = newAdminPassword(f);
   if ("error" in password) return { error: password.error };
 
   const rows = await sql`
     insert into admin_accounts (username, label, password_hash, role)
-    values (${username}, ${label}, ${hashPassword(password.value)}, 'operator')
+    values (${username}, ${label}, ${hashPassword(password.value)}, ${role})
     on conflict (username) do nothing
     returning id`;
   if (!rows[0]) return { error: "Username itu sudah dipakai." };
 
-  await audit("create", "admin_account", username, { label, actor: guard.actor.username });
+  await audit("create", "admin_account", username, {
+    label,
+    role,
+    actor: guard.actor.username,
+  });
   revalidatePath("/admin/akun");
   return { ok: true };
 }
@@ -657,7 +683,8 @@ export async function updateAdminAccount(_prev: ActionResult, f: FormData): Prom
   `)[0] as { id: number; username: string; role: string; active: boolean } | undefined;
   if (!row) return { error: "Akun tidak ditemukan." };
   const isSelf = guard.actor.id === id;
-  if (!isSelf && guard.actor.role !== "owner") {
+  const canManageAccounts = can(guard.actor.role, "accounts.manage");
+  if (!isSelf && !canManageAccounts) {
     return { error: "Hanya owner yang bisa mengelola akun lain." };
   }
   // Owner mengubah akun lain memakai password owner yang sedang login,
@@ -676,6 +703,16 @@ export async function updateAdminAccount(_prev: ActionResult, f: FormData): Prom
   const label = str(f, "label").slice(0, 60) || row.username;
   const active = f.get("activeForm") === "1" ? f.get("active") === "on" : Boolean(row.active);
   if (isSelf && !active) return { error: "Tidak bisa menonaktifkan akun sendiri." };
+
+  const currentRole = normalizeAdminRole(row.role);
+  const role = canManageAccounts
+    ? normalizeAdminRole(str(f, "role")) ?? currentRole ?? "operator"
+    : currentRole ?? "operator";
+  if (!ADMIN_ROLES.includes(role)) return { error: "Peran akun tidak dikenal." };
+  if (isSelf && role !== currentRole) {
+    return { error: "Tidak bisa mengubah peran akun sendiri." };
+  }
+
   const passwordRaw = String(f.get("password") ?? "");
   let hashSet = "";
   if (passwordRaw) {
@@ -684,10 +721,10 @@ export async function updateAdminAccount(_prev: ActionResult, f: FormData): Prom
     hashSet = hashPassword(password.value);
   }
 
-  const revoke = Boolean(passwordRaw) || active !== Boolean(row.active);
+  const revoke = Boolean(passwordRaw) || active !== Boolean(row.active) || role !== currentRole;
   await sql`
     update admin_accounts
-    set label = ${label}, active = ${active}, updated_at = now(),
+    set label = ${label}, active = ${active}, role = ${role}, updated_at = now(),
       password_hash = case when ${hashSet} = '' then password_hash else ${hashSet} end,
       token_version = case when ${revoke} then token_version + 1 else token_version end
     where id = ${id}`;
@@ -695,6 +732,7 @@ export async function updateAdminAccount(_prev: ActionResult, f: FormData): Prom
   await audit("update", "admin_account", row.username, {
     label,
     active,
+    role,
     passwordChanged: Boolean(passwordRaw),
     actor: guard.actor.username,
   });
@@ -705,7 +743,9 @@ export async function updateAdminAccount(_prev: ActionResult, f: FormData): Prom
 export async function deleteAdminAccount(f: FormData): Promise<ActionResult> {
   const guard = await adminMutationGuard();
   if ("error" in guard) return { error: guard.error };
-  if (guard.actor.role !== "owner") return { error: "Hanya owner yang bisa menghapus akun." };
+  if (!can(guard.actor.role, "accounts.manage")) {
+    return { error: "Hanya owner yang bisa menghapus akun." };
+  }
 
   const id = Number(f.get("id"));
   if (!id) return { error: "Akun tidak ditemukan." };
@@ -730,7 +770,8 @@ export async function deleteAdminAccount(f: FormData): Promise<ActionResult> {
 }
 
 export async function updateOrder(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("orders.update");
+  if ("error" in guard) return { error: guard.error };
 
   const id = Number(f.get("id"));
   const status = str(f, "status");
@@ -796,6 +837,7 @@ export async function updateOrder(_prev: ActionResult, f: FormData): Promise<Act
   }
 
   await audit("update", "order", order.code, {
+    actor: guard.actor.username,
     status,
     price,
     paid,
@@ -829,7 +871,8 @@ export async function quickUpdateOrder(input: {
   kind: "status" | "paid";
   value: string | boolean;
 }): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("orders.update");
+  if ("error" in guard) return { error: guard.error };
 
   const id = Number(input?.id);
   if (!id) return { error: "Pesanan tidak valid." };
@@ -871,6 +914,7 @@ export async function quickUpdateOrder(input: {
   }
 
   await audit("quick_update", "order", prev.code, {
+    actor: guard.actor.username,
     field: input.kind,
     status,
     paid,
@@ -883,7 +927,8 @@ export async function quickUpdateOrder(input: {
 }
 
 export async function deleteOrder(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("orders.delete");
+  if ("error" in guard) return { error: guard.error };
 
   const id = Number(f.get("id"));
   const code = normalizeCode(str(f, "code"));
@@ -899,14 +944,15 @@ export async function deleteOrder(_prev: ActionResult, f: FormData): Promise<Act
   // order_events punya ON DELETE CASCADE, jadi riwayat ikut terhapus.
   await sql`delete from orders where id = ${id}`;
 
-  await audit("delete", "order", code);
+  await audit("delete", "order", code, { actor: guard.actor.username });
 
   revalidatePath("/admin");
   redirect(withQuery(str(f, "returnTo"), { deleted: code }));
 }
 
 export async function saveService(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("catalog.manage");
+  if ("error" in guard) return { error: guard.error };
 
   const mode = str(f, "mode");
   const name = str(f, "name");
@@ -992,7 +1038,8 @@ export async function saveService(_prev: ActionResult, f: FormData): Promise<Act
 }
 
 export async function deleteService(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("catalog.delete");
+  if ("error" in guard) return { error: guard.error };
 
   const id = str(f, "id").toLowerCase();
   const confirm = str(f, "confirm").toLowerCase();
@@ -1009,7 +1056,7 @@ export async function deleteService(_prev: ActionResult, f: FormData): Promise<A
   await sql`update orders set service_id = null where service_id = ${id}`;
   await sql`delete from services where id = ${id}`;
 
-  await audit("delete", "service", id, { name: service.name });
+  await audit("delete", "service", id, { name: service.name, actor: guard.actor.username });
 
   revalidatePath("/admin/layanan");
   revalidatePath("/admin");
@@ -1020,7 +1067,8 @@ export async function deleteService(_prev: ActionResult, f: FormData): Promise<A
 }
 
 export async function saveSettings(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("settings.manage");
+  if ("error" in guard) return { error: guard.error };
 
   const bankName = str(f, "bankName").slice(0, 40) || "BCA";
   const bankAccount = str(f, "bankAccount").replace(/[^\d-]/g, "").slice(0, 32);
@@ -1032,7 +1080,13 @@ export async function saveSettings(_prev: ActionResult, f: FormData): Promise<Ac
 
   await savePaymentSettings({ enabled, bankName, bankAccount, bankHolder, note });
 
-  await audit("update", "settings", "payment", { enabled, bankName, bankAccount, bankHolder });
+  await audit("update", "settings", "payment", {
+    actor: guard.actor.username,
+    enabled,
+    bankName,
+    bankAccount,
+    bankHolder,
+  });
 
   revalidatePath("/admin/pengaturan");
   revalidatePath("/");
@@ -1050,7 +1104,9 @@ function revalidateCatalog() {
 }
 
 export async function saveOptionGroup(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  if ("error" in (await requireAdminPermission("catalog.manage"))) {
+    return { error: "Akses ditolak. Peran akun ini tidak memiliki izin untuk aksi tersebut." };
+  }
 
   const id = Number(str(f, "id")) || 0;
   const serviceId = str(f, "service_id");
@@ -1087,7 +1143,9 @@ export async function saveOptionGroup(_prev: ActionResult, f: FormData): Promise
 }
 
 export async function deleteOptionGroup(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir." };
+  if ("error" in (await requireAdminPermission("catalog.manage"))) {
+    return { error: "Akses ditolak. Peran akun ini tidak memiliki izin untuk aksi tersebut." };
+  }
   const id = Number(str(f, "id")) || 0;
   await sql`delete from service_option_groups where id = ${id}`;
   revalidateCatalog();
@@ -1095,7 +1153,9 @@ export async function deleteOptionGroup(_prev: ActionResult, f: FormData): Promi
 }
 
 export async function saveOption(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  if ("error" in (await requireAdminPermission("catalog.manage"))) {
+    return { error: "Akses ditolak. Peran akun ini tidak memiliki izin untuk aksi tersebut." };
+  }
 
   const id = Number(str(f, "id")) || 0;
   const groupId = Number(str(f, "group_id")) || 0;
@@ -1134,7 +1194,9 @@ export async function saveOption(_prev: ActionResult, f: FormData): Promise<Acti
 }
 
 export async function deleteOption(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir." };
+  if ("error" in (await requireAdminPermission("catalog.manage"))) {
+    return { error: "Akses ditolak. Peran akun ini tidak memiliki izin untuk aksi tersebut." };
+  }
   const id = Number(str(f, "id")) || 0;
   await sql`delete from service_options where id = ${id}`;
   revalidateCatalog();
@@ -1359,7 +1421,8 @@ export async function logoutCustomer() {
 }
 
 export async function bulkUpdateOrders(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("orders.update");
+  if ("error" in guard) return { error: guard.error };
 
   const raw = str(f, "codes");
   const codes = raw
@@ -1414,6 +1477,7 @@ export async function bulkUpdateOrders(_prev: ActionResult, f: FormData): Promis
   }
 
   await audit("bulk_update", "order", codes.join(","), {
+    actor: guard.actor.username,
     status: hasStatus ? status : null,
     paid: setPaid ? paid : null,
     count: rows.length,
@@ -1424,7 +1488,8 @@ export async function bulkUpdateOrders(_prev: ActionResult, f: FormData): Promis
   return { ok: true, reset: true };
 }
 export async function toggleReminders(_prev: ActionResult, f: FormData): Promise<ActionResult> {
-  if (!(await isAdmin())) return { error: "Sesi admin berakhir. Muat ulang halaman lalu masuk lagi." };
+  const guard = await requireAdminPermission("reminders.manage");
+  if ("error" in guard) return { error: guard.error };
   const enabled = f.get("enabled") === "on";
   await sql`
     insert into app_settings (key, value) values ('reminder_enabled', ${enabled ? "1" : "0"})
@@ -1440,7 +1505,7 @@ export async function toggleReminders(_prev: ActionResult, f: FormData): Promise
       on conflict (key) do update set value = excluded.value`;
   }
 
-  await audit("update", "settings", "reminder", { enabled, digest });
+  await audit("update", "settings", "reminder", { actor: guard.actor.username, enabled, digest });
   revalidatePath("/admin/pengaturan");
   return { ok: true };
 }
