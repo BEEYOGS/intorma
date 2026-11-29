@@ -1,8 +1,7 @@
 # Phase 0 — Audit & Architecture Baseline
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through customer session
-revocation are implemented; admin RBAC is deployed and verified, while F-03 is pending
-commit/deploy.
+revocation are implemented, committed, deployed, and verified in production.
 Last module: customer session versioning, password change, and logout-all-devices.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
@@ -606,7 +605,7 @@ deployable), documentation update, and a clean commit.
 | Versioned cookie on login | `src/app/actions.ts` | typecheck, build |
 | Password change + logout-all-devices actions | `src/app/actions.ts` | typecheck, build |
 | Portal security UI and login status banner | `src/components/SecurityForm.tsx`, `src/app/portal/page.tsx`, `src/app/masuk/page.tsx` | typecheck, build |
-| Cache version bump | `public/sw.js`, `DESIGN.md` | production check pending after deploy |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v32` |
 
 ---
 
@@ -638,24 +637,21 @@ deployable), documentation update, and a clean commit.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1d — customer session revocation** is implemented locally and the
-additive Neon migration has been applied. Commit, deploy, and production verification are
-pending.
+Current module: **Phase 1d — customer session revocation** is implemented, committed
+(`27435f1`), deployed, and verified in production. The additive Neon migration was applied
+with the customer row count unchanged.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
 2. Input/upload/lookup/export hardening (`24a3930`, deployed and verified).
 3. Unit tests + web CI (`b6be682`, deployed and verified).
 4. Admin RBAC + actor attribution (`8252529`, deployed and verified; docs `7558d62`).
-5. Customer token version + password change + logout-all-devices (working tree).
+5. Customer token version + password change + logout-all-devices (`27435f1`, deployed and verified).
 
 Next exact steps:
-1. Commit the F-03 working tree and push to `intorma-new-ui` then `main` (merge, never
-   rebase, if branches diverge).
-2. Verify GitHub status: Web CI success + Vercel success.
-3. Confirm production `sw.js` serves `intorma-v32`, smoke tests pass 12/12, and the public
-   homepage still exposes 0 order codes/names.
-4. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
+1. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
    reset delivery.
-5. Begin **F-04**: versioned migration runner with `schema_migrations`, dry-run/plan mode,
+2. Begin **F-04**: versioned migration runner with `schema_migrations`, dry-run/plan mode,
    and an explicit backup step. Do not run additional database changes without approval.
+3. Continue the remaining P1/P2 backlog in `docs/phase-0-audit.md`, verifying each module
+   before moving on.
