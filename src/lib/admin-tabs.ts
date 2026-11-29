@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Star,
   Tag,
+  Wallet,
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
@@ -26,6 +27,7 @@ export const adminTabs = [
   { href: "/admin/pelanggan", label: "Pelanggan", short: "Pelanggan", key: "customers", icon: UsersRound },
   { href: "/admin/layanan", label: "Layanan & harga", short: "Layanan", key: "services", icon: Layers3 },
   { href: "/admin/audit", label: "Log aktivitas", short: "Audit", key: "audit", icon: History },
+  { href: "/admin/pembayaran", label: "Review pembayaran", short: "Bayar", key: "payment_review", icon: Wallet },
   { href: "/admin/ulasan", label: "Ulasan", short: "Ulasan", key: "reviews", icon: Star },
   { href: "/admin/promo", label: "Promo", short: "Promo", key: "promo", icon: Tag },
   { href: "/admin/akun", label: "Akun admin", short: "Akun", key: "accounts", icon: ShieldCheck },
@@ -40,6 +42,7 @@ const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
   customers: "reports.export",
   services: "catalog.manage",
   audit: "reports.export",
+  payment_review: "finance.manage",
   reviews: "reviews.moderate",
   promo: "promos.manage",
   accounts: "accounts.manage",

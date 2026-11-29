@@ -60,6 +60,11 @@ import {
   gatewayPaymentsToResolveOnManualPaid,
   type GatewayPaymentRow,
 } from "@/lib/payment-conflict";
+import {
+  isPaymentReviewDecision,
+  PAYMENT_REVERSAL_RESOLVED_ACTION,
+  PAYMENT_REVERSAL_REVIEW_ACTION,
+} from "@/lib/payment-review";
 import { clientErrorMessage } from "@/lib/error";
 import {
   adminNoticeTemplate,
@@ -1672,4 +1677,64 @@ export async function saveCustomerProfile(_prev: ActionResult, f: FormData): Pro
   // Profil tidak pernah memindahkan pesanan dari nomor WhatsApp lain.
   revalidatePath("/portal");
   return { ok: true };
+}
+
+/**
+ * Menutup satu notifikasi pembalikan gateway. Tidak mengubah status lunas:
+ * refund tetap diproses di luar aplikasi dan keputusan ini hanya menjadi
+ * jejak audit yang bisa diawasi. Satu review hanya bisa ditutup sekali.
+ */
+export async function resolvePaymentReversal(formData: FormData): Promise<void> {
+  const guard = await requireAdminPermission("finance.manage");
+  if ("error" in guard) redirect("/admin/login");
+
+  const reviewError = (message: string) =>
+    `/admin/pembayaran?error=${encodeURIComponent(message)}`;
+  const limited = await actionRate("payment_review_resolve", 10);
+  if (limited) redirect(reviewError(limited.error || "Layanan sedang sibuk."));
+
+  const reviewId = Number(formData.get("reviewId"));
+  const decision = str(formData, "decision");
+  const note = str(formData, "note").slice(0, 300);
+  if (!Number.isSafeInteger(reviewId) || reviewId <= 0 || !isPaymentReviewDecision(decision)) {
+    redirect(reviewError("Data tinjauan tidak valid."));
+  }
+
+  const row = (await sql`
+    select entity_id, meta from audit_log
+    where id = ${reviewId} and action = ${PAYMENT_REVERSAL_REVIEW_ACTION}
+    limit 1
+  `)[0] as { entity_id: string | null; meta: unknown } | undefined;
+  if (!row) redirect(reviewError("Notifikasi pembalikan tidak ditemukan."));
+
+  const code = String(row.entity_id ?? "").slice(0, 64);
+  const meta = row.meta && typeof row.meta === "object" ? (row.meta as Record<string, unknown>) : {};
+  const transaction = String(meta.transaction ?? "").slice(0, 120);
+  const payload = JSON.stringify({
+    review_id: reviewId,
+    decision,
+    transaction,
+    note,
+    status: String(meta.status ?? "").slice(0, 40),
+  });
+
+  // Kunci advisory + pengecekan dalam satu transaksi mencegah dua admin
+  // menutup review yang sama secara bersamaan.
+  await sql.transaction([
+    sql.query(`select pg_advisory_xact_lock(hashtext($1)) as locked`, [`payment-review:${reviewId}`]),
+    sql.query(
+      `insert into audit_log (actor, action, entity, entity_id, meta)
+       select $1, $2, 'order', $3, $4::jsonb
+       where not exists (
+         select 1 from audit_log
+         where action = $2 and meta->>'review_id' = $5
+       )
+       returning id`,
+      [guard.actor.username, PAYMENT_REVERSAL_RESOLVED_ACTION, code, payload, String(reviewId)],
+    ),
+  ]);
+
+  revalidatePath("/admin/pembayaran");
+  revalidatePath("/admin/audit");
+  redirect("/admin/pembayaran?resolved=1");
 }

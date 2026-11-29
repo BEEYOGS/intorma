@@ -1,9 +1,9 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through structured data are
-committed, deployed, and verified in production; CSP report-only and accessibility automation
-are implemented locally with cache bumped to `intorma-v34`.
-Last module: CSP report-only rollout and axe-core public-page checks.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through CSP report-only and
+accessibility automation are committed, deployed, and verified in production; the payment
+reversal review queue is implemented locally with cache bumped to `intorma-v35`.
+Last module: finance-only payment reversal review queue with idempotent decisions.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -302,7 +302,7 @@ Severity reflects production impact and likelihood, not effort.
   now audited with the correct actor, so `/admin/audit` search by actor works.
 - **Phase:** 1.
 
-### F-10 — Payment reversal reason mismatch; no reconciliation queue (Medium) — PARTIALLY FIXED
+### F-10 — Payment reversal reason mismatch; no reconciliation queue (Medium) — FIXED
 
 - **Evidence:** `settleMidtransPayment()` returned `reason: "reversal_review"` for a
   post-payment failure notification, while `/api/payment/status` checked
@@ -311,7 +311,10 @@ Severity reflects production impact and likelihood, not effort.
   `keepPaymentPendingAfterFailure()` and explicitly preserves reversal reviews, and
   `settleMidtransPayment()` no longer marks a pending row failed when the order is already
   paid. All settlement audits use `system:midtrans`.
-- **Remaining:** surface `payment_reversal_review` audits as an admin review queue.
+- **Queue:** `/admin/pembayaran` (finance permission) lists unresolved reversal audits with live
+  order/payment status, links to the order editor, and records one of two decisions
+  (`keep_paid` or `refund_needed`) as `payment_reversal_resolved`. Decisions never flip `paid`
+  silently; the advisory lock + conditional insert make closure idempotent. No schema change.
 - **Phase:** 2/5.
 
 ### F-11 — Order-code lookup revealed existence (Low) — FIXED
@@ -667,7 +670,18 @@ created by an explicitly approved `apply`/`baseline` run.
 | --- | --- | --- |
 | Report-only stricter CSP candidate | `next.config.mjs` | typecheck, build; enforcing header unchanged |
 | axe-core/jsdom public page audit | `scripts/a11y.mjs`, `package.json` | `BASE_URL=https://intorma-psi.vercel.app npm run test:a11y` — 7/7 pass |
-| Cache version bump | `public/sw.js`, `DESIGN.md` | pending production `intorma-v34` check |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v34`; report-only CSP header present |
+| Deploy + production | commit `2bcc146` | Web CI + Vercel success, smoke 12/12, 0 public order codes |
+| Dependency note | `npm audit` | high PostCSS advisory bundled in Next 15; Next 16 migration deferred deliberately |
+
+### Phase 1j — payment reversal review queue
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Typed decisions + shared audit action constants | `src/lib/payment-review.ts`, `tests/payment-review.test.ts` | `npm run test:unit` — 45/45 |
+| Finance-only review page with live order status | `src/app/admin/pembayaran/page.tsx`, `src/lib/admin-tabs.ts` | typecheck, build |
+| Idempotent resolution action (advisory lock) | `src/app/actions.ts` | typecheck, build; no `paid` mutation |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | pending production `intorma-v35` check |
 
 ---
 
@@ -702,9 +716,8 @@ created by an explicitly approved `apply`/`baseline` run.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1i — CSP report-only and accessibility automation** is implemented
-locally; typecheck, 43 unit tests, build, and 7/7 public-page axe checks pass. `sw.js` bumped
-to `intorma-v34`, pending deploy check.
+Current module: **Phase 1j — payment reversal review queue** is implemented locally; typecheck,
+45 unit tests, and build pass. `sw.js` bumped to `intorma-v35`, pending deploy check.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -716,16 +729,16 @@ Completed modules in this phase:
 7. Centralized promo discount + eligibility helpers (`22e052e`, deployed and verified).
 8. Versioned migration runner tooling (`edd959a`, deployed and verified; no DB writes).
 9. Structured data + canonical URLs (`e4620ae`, deployed and verified).
-10. CSP report-only + axe automation (working tree).
+10. CSP report-only + axe automation (`2bcc146`, deployed and verified).
+11. Payment reversal review queue (working tree).
 
 Next exact steps:
-1. Commit the Phase 1i working tree, push to `intorma-new-ui` then `main` (merge, never
+1. Commit the Phase 1j working tree, push to `intorma-new-ui` then `main` (merge, never
    rebase, if branches diverge).
-2. Verify Web CI + Vercel success, smoke 12/12, `sw.js` `intorma-v34`, report-only CSP header,
-   and 0 public order codes/names.
+2. Verify Web CI + Vercel success, smoke 12/12, `sw.js` `intorma-v35`, and report-only CSP header.
 3. With explicit approval and a fresh backup, run `npm run db:migrate:baseline -- --all
    --confirm-backup` once to register already-applied historical migrations. Do not re-run old SQL.
 4. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
    reset delivery.
-5. Continue the remaining P1/P2 backlog (admin reversal queue, nonce CSP, CI a11y with seeded
-   DB), verifying each module before moving on.
+5. Continue the remaining P1/P2 backlog (F-18 analytics deduplication, nonce CSP, CI a11y with
+   seeded DB), verifying each module before moving on.

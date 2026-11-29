@@ -5,6 +5,7 @@ import { rupiah } from "@/lib/format";
 import { withAccess } from "@/lib/order-access";
 import { isSettlement, orderCodeFromId } from "@/lib/payment";
 import { REVERSAL_REVIEW_REASON } from "@/lib/payment-conflict";
+import { PAYMENT_REVERSAL_REVIEW_ACTION } from "@/lib/payment-review";
 import { adminWhatsApp, sendWA, siteUrl, waTemplate } from "@/lib/wa";
 
 export type MidtransSettlement = {
@@ -197,7 +198,7 @@ export async function settleMidtransPayment(
       }
       if (reversalReview) {
         await audit(
-          "payment_reversal_review",
+          PAYMENT_REVERSAL_REVIEW_ACTION,
           "order",
           code,
           {
