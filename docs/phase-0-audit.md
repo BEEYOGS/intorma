@@ -2,10 +2,11 @@
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through the interactive
 operations kanban are deployed and verified at `intorma-v39`; scheduled encrypted backups and a
-restore drill passed Web CI on both branches. The F-04 migration baseline was
-applied after a logical backup with 0 drift. Strict CSP remains report-only because Vercel
-Production strips the CSP request header needed for framework nonce injection.
-Last module: scheduled encrypted backups + restore drill (F-14 tooling).
+restore drill passed Web CI on both branches. Promo-impact and cohort-retention BI sections were
+added with cache version `intorma-v40` and are awaiting deployment verification. The F-04 migration
+baseline was applied after a logical backup with 0 drift. Strict CSP remains report-only because
+Vercel Production strips the CSP request header needed for framework nonce injection.
+Last module: promo impact + customer-retention cohorts (Phase 7 BI).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -803,6 +804,18 @@ consistency, `order_events`, and audit logging on the server.
 No production DB was written and no secret was added to the repository. This closes the tooling
 side of F-14; only secret configuration and the quarterly production drill remain.
 
+### Phase 1r — promo impact and customer-retention cohorts (Phase 7 BI)
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Promo impact section | `src/app/admin/analitik/page.tsx`, `src/lib/analytics.ts` | Aggregates `orders.promo_code` and `orders.discount_amount`; never sums `payments` as revenue |
+| Cohort retention section | `src/app/admin/analitik/page.tsx`, `src/lib/analytics.ts` | Monthly first-order cohorts, repeat-order rate, capped/normalized pure helpers |
+| Pure helper tests | `tests/analytics.test.ts` | 71 unit tests pass; invalid cohorts, negative values, and division by zero are covered |
+| Cache bump | `public/sw.js` | `intorma-v40` so installed clients fetch the new admin assets |
+
+No schema change, seed, migration, or production DB write was needed. Both sections are inside the
+admin-only analytics page and expose aggregated data only.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -839,9 +852,10 @@ side of F-14; only secret configuration and the quarterly production drill remai
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1q — scheduled encrypted backups + restore drill** (`1ec722c`) passed
-typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web CI on both
-branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
+Current module: **Phase 1r — promo impact + customer-retention cohorts** is implemented with
+typecheck, 71 unit tests, and build passing; Web CI/deployment verification is next. Phase 1q
+(`1ec722c`) passed typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web
+CI on both branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
 build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
 production `intorma-v39`. F-04 baseline (`bdd9429`) is complete with 7 migrations registered and
 0 drift.
@@ -868,6 +882,7 @@ Completed modules in this phase:
 18. Responsive rotary time picker (`3a43fd7`, deployed and verified).
 19. Interactive operations kanban (`14f320d`, deployed and verified at `intorma-v39`).
 20. Scheduled encrypted backups + restore drill (`1ec722c`, Web CI verified on both branches).
+21. Promo impact + customer-retention cohorts (`intorma-v40`, awaiting deployment verification).
 
 Next exact steps:
 1. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one

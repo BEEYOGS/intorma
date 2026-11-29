@@ -6,6 +6,7 @@ import { rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { STATUS_META, asStatus } from "@/lib/status";
 import { Download } from "lucide-react";
 import { DailyChart } from "@/components/DailyChart";
+import { normalizePromoRows, normalizeRetentionRows } from "@/lib/analytics";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Analitik", robots: { index: false } };
@@ -41,8 +42,14 @@ export default async function AnalitikPage({
 
   const where = cParam ? "where created_at >= $1" : "";
   const paramsArr = cParam ? [cParam] : [];
+  const promoWhere = cParam
+    ? "where created_at >= $1 and promo_code is not null and promo_code <> ''"
+    : "where promo_code is not null and promo_code <> ''";
+  const cohortWhere = cParam
+    ? "where created_at >= $1 and coalesce(customer_id::text, wa) is not null"
+    : "where coalesce(customer_id::text, wa) is not null";
 
-  const [summary, byDay, byService, byStatus, overdue, unpaidOld, growth, aging, topCustomers] = await Promise.all([
+  const [summary, byDay, byService, byStatus, overdue, unpaidOld, growth, aging, topCustomers, promoRaw, cohortRaw] = await Promise.all([
     sql.query(
       `select
         count(*)::int as total,
@@ -110,6 +117,35 @@ export default async function AnalitikPage({
        limit 6`,
       paramsArr,
     ),
+    sql.query(
+      `select coalesce(upper(promo_code), '') as code,
+         count(*)::int as orders,
+         coalesce(sum(discount_amount), 0)::int as discount,
+         coalesce(sum(price), 0)::int as revenue
+       from orders ${promoWhere}
+       group by 1 order by orders desc, discount desc limit 6`,
+      paramsArr,
+    ),
+    sql.query(
+      `with first_order as (
+         select coalesce(customer_id::text, wa) as customer,
+           date_trunc('month', min(created_at)) as cohort
+         from orders ${cohortWhere}
+         group by 1
+       ), activity as (
+         select coalesce(o.customer_id::text, o.wa) as customer,
+           date_trunc('month', o.created_at) as month
+         from orders o
+         join first_order f on f.customer = coalesce(o.customer_id::text, o.wa)
+       )
+       select to_char(f.cohort, 'YYYY-MM') as cohort,
+         count(distinct f.customer)::int as customers,
+         count(distinct a.customer) filter (where a.month > f.cohort)::int as retained
+       from first_order f
+       left join activity a on a.customer = f.customer
+       group by f.cohort order by f.cohort desc limit 6`,
+      paramsArr,
+    ),
   ]);
 
   const s = (summary[0] ?? {}) as Record<string, number>;
@@ -136,6 +172,8 @@ export default async function AnalitikPage({
   const aging15 = Number(a.d15_plus ?? 0);
 
   const maxSvc = Math.max(1, ...byService.map((r) => Number(r.revenue)));
+  const promoRows = normalizePromoRows(promoRaw as Array<Record<string, unknown>>);
+  const cohortRows = normalizeRetentionRows(cohortRaw as Array<Record<string, unknown>>);
 
   const ranges: { key: RangeKey; label: string }[] = [
     { key: "7", label: "7 hari" },
@@ -281,6 +319,51 @@ export default async function AnalitikPage({
                     <p className="text-xs text-mute">{Number(r.orders)} pesanan</p>
                   </div>
                   <span className="mono shrink-0 text-sm font-semibold">{rupiah(Number(r.revenue))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <section className="rounded-tag-lg border border-line bg-panel/40 p-5">
+          <h2 className="text-sm font-semibold">Kinerja promo</h2>
+          {promoRows.length === 0 ? (
+            <p className="mt-4 text-sm text-mute">Belum ada kode promo dipakai di rentang ini.</p>
+          ) : (
+            <ul className="mt-4 space-y-2">
+              {promoRows.map((r) => (
+                <li key={r.code} className="rounded-tag-sm border border-line px-3 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="mono text-xs font-semibold">{r.code}</span>
+                    <span className="text-xs text-mute">{r.orders} pesanan</span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap justify-between gap-3 text-xs text-mute">
+                    <span>Diskon {rupiah(r.discount)}</span>
+                    <span>Pendapatan {rupiah(r.revenue)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-tag-lg border border-line bg-panel/40 p-5">
+          <h2 className="text-sm font-semibold">Retensi pelanggan per cohort</h2>
+          {cohortRows.length === 0 ? (
+            <p className="mt-4 text-sm text-mute">Belum ada cohort yang bisa dihitung.</p>
+          ) : (
+            <ul className="mt-4 space-y-2">
+              {cohortRows.map((r) => (
+                <li key={r.cohort} className="rounded-tag-sm border border-line px-3 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="mono text-xs font-semibold">{r.cohort}</span>
+                    <span className="text-xs text-mute">{r.rate}% kembali</span>
+                  </div>
+                  <p className="mt-1 text-xs text-mute">
+                    {r.retained} dari {r.customers} pelanggan order lagi setelah bulan pertama
+                  </p>
                 </li>
               ))}
             </ul>
