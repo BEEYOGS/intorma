@@ -49,7 +49,8 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/schema.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/a11y-seed.sql
       - name: Generate CI session cookies
-        run: npm run ci:cookies >> "$GITHUB_ENV"
+        # Tanpa banner npm: $GITHUB_ENV hanya menerima baris NAME=value.
+        run: node scripts/ci-cookies.mjs >> "$GITHUB_ENV"
       - name: Accessibility (public + authenticated)
         env:
           BASE_URL: http://127.0.0.1:3100
