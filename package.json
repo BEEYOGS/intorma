@@ -39,7 +39,8 @@
     "test:unit": "node --import tsx --test \"tests/*.test.ts\"",
     "test:smoke": "node scripts/smoke.mjs",
     "test:a11y": "node scripts/a11y.mjs",
-    "db:backup": "node --env-file=.env.local scripts/backup-db.mjs"
+    "db:backup": "node --env-file=.env.local scripts/backup-db.mjs",
+    "db:backup:logical": "node --env-file=.env.local scripts/backup-logical.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

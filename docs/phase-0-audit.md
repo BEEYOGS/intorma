@@ -1,8 +1,9 @@
 # Phase 0 — Audit & Architecture Baseline
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through the payment reversal
-review queue are committed, deployed, and verified in production at `intorma-v35`.
-Last module: finance-only payment reversal review queue with idempotent decisions.
+review queue are deployed and verified at `intorma-v35`; the F-04 migration baseline was applied
+after a logical backup with 0 drift.
+Last module: migration baseline + logical backup tooling.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -240,8 +241,10 @@ Severity reflects production impact and likelihood, not effort.
   `status`, `plan`, `dry-run`, `verify`, `apply --all|--to <version> --confirm-backup`, and
   `baseline`. Apply/baseline are Neon-only, record `schema_migrations` + `audit_log` in one
   transaction, and fail closed on checksum drift. `POST /api/db/migrate` is now status-only.
-- **Remaining:** explicit approval and backup snapshot before running `baseline` on the
-  existing production database; down migrations/rollback records still need to be authored.
+- **Baseline:** a logical backup (21 tables, 287 rows, checksum recorded) was taken first, then
+  `npm run db:migrate:baseline -- --all --confirm-backup` was run with explicit approval. Status
+  and verify now report 7 applied / 0 pending / 0 drift. No historical SQL was re-executed.
+- **Remaining:** down migrations/rollback records still need to be authored.
 - **Phase:** 1.
 
 ### F-05 — No automated tests for critical logic (High) — PARTIALLY FIXED
@@ -649,8 +652,8 @@ deployable), documentation update, and a clean commit.
 | Admin endpoint no longer executes DDL | `src/app/api/db/migrate/route.ts` | status-only response; smoke still expects 401 |
 | Usage + approval docs | `README.md` | documented backup and `--confirm-backup` gates |
 
-No production schema changes were made in this phase. `schema_migrations` will only be
-created by an explicitly approved `apply`/`baseline` run.
+`schema_migrations` was created later in Phase 1k by an explicitly approved `baseline` run;
+no historical SQL was re-executed. No application schema changes were made in this phase.
 
 ### Phase 1h — structured data and canonical URLs
 
@@ -682,6 +685,15 @@ created by an explicitly approved `apply`/`baseline` run.
 | Idempotent resolution action (advisory lock) | `src/app/actions.ts` | typecheck, build; no `paid` mutation |
 | Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v35` |
 | Deploy + production | commit `96c40db` | Web CI + Vercel success, smoke 12/12, admin review route redirects guests, 0 public order codes |
+
+### Phase 1k — migration baseline and logical backup
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Read-only logical backup tool | `scripts/backup-logical.mjs`, `package.json`, `.gitignore` | backup created: 21 tables / 287 rows / SHA-256 recorded |
+| Register historical migrations | production database | `db:migrate:baseline -- --all --confirm-backup`: 7 recorded |
+| Post-change verification | production database | `db:migrate:status` and `verify`: 7 applied, 0 pending, 0 drift |
+| Docs | `README.md` | backup + baseline approval procedure documented |
 
 ---
 
@@ -716,8 +728,9 @@ created by an explicitly approved `apply`/`baseline` run.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1j — payment reversal review queue** is deployed and verified; typecheck,
-45 unit tests, 28-route build, Web CI, Vercel, smoke 12/12, and production `intorma-v35` pass.
+Current module: **Phase 1k — migration baseline and logical backup** is complete; 7 migrations
+registered with 0 drift after a read-only logical backup. Application code remains at the
+verified `intorma-v35` deployment.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -731,13 +744,12 @@ Completed modules in this phase:
 9. Structured data + canonical URLs (`e4620ae`, deployed and verified).
 10. CSP report-only + axe automation (`2bcc146`, deployed and verified).
 11. Payment reversal review queue (`96c40db`, deployed and verified).
+12. F-04 logical backup + migration baseline (working tree; 7 applied, 0 drift).
 
 Next exact steps:
-1. With explicit approval and a fresh backup, run `npm run db:migrate:baseline -- --all
-   --confirm-backup` once to register already-applied historical migrations. Do not re-run old SQL.
-2. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
-   reset delivery.
-3. Continue the remaining P1/P2 backlog (nonce CSP promotion, CI a11y with seeded DB), verifying
+1. Implement customer password reset via WhatsApp OTP using the already-active Fonnte provider,
+   with rate limits, hashed codes, and audit trail.
+2. Continue the remaining P1/P2 backlog (nonce CSP promotion, CI a11y with seeded DB), verifying
    each module before moving on.
-4. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.

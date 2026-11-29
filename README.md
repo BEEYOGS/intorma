@@ -357,6 +357,11 @@ memiliki migrasi lama tetapi belum punya tabel `schema_migrations` harus menjala
 `baseline` dengan approval eksplisit — jangan mengulang SQL lama. `POST /api/db/migrate`
 sekarang bersifat **status-only** dan tidak lagi mengeksekusi `schema.sql` dari browser.
 
+Bila `pg_dump` atau Neon API key tidak tersedia, `npm run db:backup:logical` membuat backup
+JSON read-only (definisi kolom, constraint, index, dan seluruh baris) di folder `backups/`
+yang sudah di-`.gitignore`. Backup ini dipakai sebelum `baseline`/`apply`; simpan salinan
+offline bila diperlukan.
+
 ### Pembayaran
 
 Dua jalur bisa dipakai berdampingan:
