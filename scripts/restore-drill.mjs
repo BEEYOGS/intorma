@@ -18,7 +18,10 @@ const target = process.env.RESTORE_DATABASE_URL ?? "";
 const allowNeon = process.env.ALLOW_NEON_RESTORE === "1";
 
 function fail(message) {
-  console.error(message);
+  // GitHub Actions menampilkan baris ::error:: sebagai anotasi, jadi sebab
+  // kegagalan tetap terlihat tanpa membuka seluruh log job.
+  const annotation = String(message).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  console.error(`::error::${annotation}`);
   process.exit(1);
 }
 
