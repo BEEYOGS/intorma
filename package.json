@@ -29,6 +29,7 @@
     "wa:cloud:setup": "node scripts/setup-meta-cloud.mjs",
     "wa:cloud:templates": "node scripts/meta-templates.mjs",
     "test:integrations": "tsx scripts/test-integrations.ts",
+    "test:unit": "node --import tsx --test \"tests/*.test.ts\"",
     "test:smoke": "node scripts/smoke.mjs",
     "db:backup": "node --env-file=.env.local scripts/backup-db.mjs"
   },

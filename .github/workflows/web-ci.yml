@@ -1,0 +1,31 @@
+name: Web CI
+
+on:
+  push:
+    branches:
+      - main
+      - intorma-new-ui
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      # Nilai dummy: build tidak boleh menghubungi database produksi.
+      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/intorma_ci
+      ADMIN_SECRET: ci-only-admin-secret
+      ADMIN_PASSWORD_ENABLED: "0"
+      NEXT_PUBLIC_SITE_URL: https://example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npx tsc --noEmit --incremental false
+      - run: npm run build

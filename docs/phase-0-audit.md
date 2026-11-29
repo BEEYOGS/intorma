@@ -156,6 +156,7 @@ Run on 2026-11-29 against the current working tree:
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit --incremental false` | PASS |
+| `npm run test:unit` | PASS — 16/16 |
 | `npm run build` | PASS — 27 routes generated |
 | `npm run test:smoke` | PASS — 12/12 |
 | Production `/` | 200 |
@@ -224,16 +225,18 @@ Severity reflects production impact and likelihood, not effort.
   `schema.sql` as the baseline for fresh databases only.
 - **Phase:** 1.
 
-### F-05 — No automated tests for critical logic (High)
+### F-05 — No automated tests for critical logic (High) — PARTIALLY FIXED
 
 - **Evidence:** only `test:smoke` (HTTP status codes) and `test:integrations` (live
-  Drive/WA) exist. No unit tests for pricing, promo math, code generation, auth token
+  Drive/WA) existed. No unit tests for pricing, promo math, code generation, auth token
   parsing, or payment settlement.
 - **Impact:** regressions in money/auth logic are caught only in production.
-- **Recommendation:** add a lightweight test runner (Vitest or `node:test`) with pure
-  function tests first: `calculateQuote`, promo discount, `normalizeCode`/`isValidCode`,
-  session token parse/verify, CSV escaping. Then add DB-backed integration tests against
-  a disposable Neon branch for order creation and settlement.
+- **Fix (Phase 1b):** added `npm run test:unit` with 16 `node:test` cases covering the
+  pricing engine, option math, minimum/rounding rules, code normalization/validation, and
+  WIB deadline conversion. `code-format.ts` was split out so code tests do not import the
+  database client.
+- **Remaining:** promo discount math, session token parsing, and DB-backed order/settlement
+  integration tests.
 - **Phase:** 1.
 
 ### F-06 — Order inputs lack server-side maximum lengths (Medium) — FIXED
@@ -311,14 +314,15 @@ Severity reflects production impact and likelihood, not effort.
   a report-only rollout first.
 - **Phase:** 6.
 
-### F-13 — No web CI workflow (Medium)
+### F-13 — No web CI workflow (Medium) — FIXED
 
-- **Evidence:** `.github/workflows/build-native.yml` builds native installers only. Web
-  changes rely on Vercel’s build and manual local checks.
-- **Impact:** type errors, lint regressions, and smoke failures can reach `main` without a
+- **Evidence:** `.github/workflows/build-native.yml` built native installers only. Web
+  changes relied on Vercel’s build and manual local checks.
+- **Impact:** type errors, lint regressions, and smoke failures could reach `main` without a
   required check.
-- **Recommendation:** add a GitHub Actions workflow for `npm ci`, `tsc --noEmit`,
-  `npm run build`, and (on a schedule/manual) `npm run test:smoke`. Require it for merges.
+- **Fix (Phase 1b):** added `.github/workflows/web-ci.yml` running `npm ci`,
+  `npm run test:unit`, `tsc --noEmit`, and `npm run build` on pushes to `main` /
+  `intorma-new-ui` and on pull requests, with dummy non-production env values.
 - **Phase:** 8.
 
 ### F-14 — Backup exists but no schedule or restore drill (Medium)
@@ -422,13 +426,14 @@ Severity reflects production impact and likelihood, not effort.
 
 ### P1 — next
 
-5. F-05 unit tests for pricing/promo/codes/auth; then DB integration tests.
+5. F-05 unit tests for pricing/promo/codes/auth; then DB integration tests (unit portion
+   fixed in Phase 1b; promo/auth/DB integration pending).
 6. F-06 server-side max lengths (fixed in Phase 1a).
 7. F-07 remove or bind legacy `files` attachment path (fixed in Phase 1a).
 8. F-09 audit actor propagation.
 9. F-18 manual/gateway payment conflict handling.
 10. F-10 payment reversal review queue.
-11. F-13 web CI.
+11. F-13 web CI (fixed in Phase 1b).
 12. F-14 backup schedule + restore drill.
 
 ### P2 — polish and growth
@@ -549,6 +554,14 @@ deployable), documentation update, and a clean commit.
 | Order lookup no longer checks code existence | `src/app/actions.ts` | typecheck, build |
 | Admin order export rate limit | `src/app/api/admin/export/orders/route.ts` | typecheck, build |
 | Upload claim uses `returning id` before inserting `order_files` | `src/app/actions.ts` | typecheck, build |
+
+### Phase 1b — test foundation & web CI
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Pure order-code helpers split from DB module | `src/lib/code-format.ts`, `src/lib/codes.ts` | typecheck, unit tests |
+| Pricing, option, code, and deadline unit tests | `tests/*.test.ts`, `package.json` | `npm run test:unit` — 16/16 |
+| Web CI workflow (unit, typecheck, build) | `.github/workflows/web-ci.yml` | workflow added; first run after push |
 
 ---
 
