@@ -5,9 +5,10 @@ operations kanban are deployed and verified at `intorma-v39`; scheduled encrypte
 restore drill passed Web CI on both branches. Promo-impact and cohort-retention BI sections are
 deployed and verified at `intorma-v40` with green Web CI and smoke 12/12. Guarded migration
 rollback records passed Web CI on both branches; the F-04 baseline has 7 applied migrations,
-0 drift, and 7 matching down files. Strict CSP remains report-only because Vercel Production
-strips the CSP request header needed for framework nonce injection.
-Last module: guarded migration rollback records (F-04 tooling).
+0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
+at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
+the CSP request header needed for framework nonce injection.
+Last module: admin WhatsApp outbox visibility and controls (Phase 3).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -536,7 +537,7 @@ deployable), documentation update, and a clean commit.
 
 - Upload claim race fix.
 - Attachment ownership binding.
-- Notification preference model and retry visibility.
+- Notification retry visibility (admin outbox dashboard added); preference model still pending.
 - Order form/server validation parity tests.
 - Acceptance: concurrent claim test passes; no orphaned/duplicate file rows.
 
@@ -834,6 +835,18 @@ admin-only analytics page and expose aggregated data only.
 
 No migration was applied or rolled back. This only adds recovery tooling and documentation.
 
+### Phase 1t — admin WhatsApp outbox visibility and controls (Phase 3)
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Outbox dashboard | `src/app/admin/notifikasi/page.tsx`, `src/components/OutboxTable.tsx` | 100 most recent rows, status filter, masked recipient, attempts, error, and next attempt time; admin-only |
+| Retry/discard actions | `src/app/actions.ts` | `reminders.manage` permission, rate limit, integer id validation, `retry` only for non-sent rows, `delete` only for `failed` rows, audit log, and `revalidatePath` |
+| Pure helpers/tests | `src/lib/notification-health.ts`, `tests/notification-health.test.ts` | Masking, retryable status, and overdue summary covered; 75 unit tests pass |
+| Navigation + cache | `src/lib/admin-tabs.ts`, `scripts/a11y.mjs`, `public/sw.js`, `DESIGN.md` | New tab follows RBAC; `/admin/notifikasi` included in CI axe targets; cache bumped to `intorma-v41` |
+
+No WhatsApp message was sent and no outbox row was mutated during verification. CI a11y used only
+the ephemeral seeded database.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -871,9 +884,10 @@ No migration was applied or rolled back. This only adds recovery tooling and doc
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1s — guarded migration rollback records** (`522f9ca`) passed typecheck,
-72 unit tests, build, rollback-plan check, and Web CI on both branches. Phase 1r (`405c4d0`) is
-deployed and verified with 71 unit tests, smoke 12/12, and production `intorma-v40`. Phase 1q
+Current module: **Phase 1t — admin WhatsApp outbox visibility and controls** (`c21947d`) is
+deployed and verified with typecheck, 75 unit tests, build, Web CI on both branches, smoke 12/12,
+and production `intorma-v41`. Phase 1s (`522f9ca`) passed 72 unit tests and Web CI; Phase 1r
+(`405c4d0`) is verified at `intorma-v40`. Phase 1q
 (`1ec722c`) passed typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web
 CI on both branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
 build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
@@ -904,6 +918,7 @@ Completed modules in this phase:
 20. Scheduled encrypted backups + restore drill (`1ec722c`, Web CI verified on both branches).
 21. Promo impact + customer-retention cohorts (`405c4d0`, deployed and verified at `intorma-v40`).
 22. Guarded migration rollback records (`522f9ca`, Web CI verified on both branches).
+23. Admin WhatsApp outbox visibility and controls (`c21947d`, deployed and verified at `intorma-v41`).
 
 Next exact steps:
 1. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
