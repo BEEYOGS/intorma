@@ -2,8 +2,8 @@
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through the interactive
 operations kanban are deployed and verified at `intorma-v39`; scheduled encrypted backups and a
-restore drill passed Web CI on both branches. Promo-impact and cohort-retention BI sections were
-added with cache version `intorma-v40` and are awaiting deployment verification. The F-04 migration
+restore drill passed Web CI on both branches. Promo-impact and cohort-retention BI sections are
+deployed and verified at `intorma-v40` with green Web CI and smoke 12/12. The F-04 migration
 baseline was applied after a logical backup with 0 drift. Strict CSP remains report-only because
 Vercel Production strips the CSP request header needed for framework nonce injection.
 Last module: promo impact + customer-retention cohorts (Phase 7 BI).
@@ -241,13 +241,19 @@ Severity reflects production impact and likelihood, not effort.
   ordering, checksum, or down migration.
 - **Fix:** `src/lib/migrations.ts` computes version/checksum and parses statements
   (`-- STATEMENT` marker or `$$`-aware semicolon split). `scripts/db-migrate.mjs` provides
-  `status`, `plan`, `dry-run`, `verify`, `apply --all|--to <version> --confirm-backup`, and
-  `baseline`. Apply/baseline are Neon-only, record `schema_migrations` + `audit_log` in one
-  transaction, and fail closed on checksum drift. `POST /api/db/migrate` is now status-only.
+  `status`, `plan`, `dry-run`, `verify`, `apply --all|--to <version> --confirm-backup`,
+  `baseline`, `rollback-plan --version <version>`, and
+  `rollback --version <version> --confirm-backup`. Apply/baseline/rollback are Neon-only,
+  record `schema_migrations` + `audit_log` in one transaction, and fail closed on checksum drift.
+  `POST /api/db/migrate` is now status-only.
 - **Baseline:** a logical backup (21 tables, 287 rows, checksum recorded) was taken first, then
   `npm run db:migrate:baseline -- --all --confirm-backup` was run with explicit approval. Status
   and verify now report 7 applied / 0 pending / 0 drift. No historical SQL was re-executed.
-- **Remaining:** down migrations/rollback records still need to be authored.
+- **Rollback records:** each of the 7 baseline migrations now has a matching `*.down.sql` with
+  explicit destructive-operation comments. Rollback is limited to the latest successfully
+  applied version, requires `--confirm-backup`, and is documented in `docs/backup-restore.md`.
+- **Remaining:** perform a dry rollback against a disposable Neon branch only after explicit
+  approval and a fresh backup; never roll back production directly.
 - **Phase:** 1.
 
 ### F-05 — No automated tests for critical logic (High) — PARTIALLY FIXED
@@ -816,6 +822,17 @@ side of F-14; only secret configuration and the quarterly production drill remai
 No schema change, seed, migration, or production DB write was needed. Both sections are inside the
 admin-only analytics page and expose aggregated data only.
 
+### Phase 1s — rollback records and guarded rollback runner (F-04)
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Down migrations | `db/migrations/*.down.sql` | All 7 applied baseline versions have a matching down file; tests assert each parses and comments flag irreversible data loss |
+| Read-only rollback preview | `scripts/db-migrate.mjs`, `package.json` | `npm run db:migrate:rollback-plan -- --version <version>` prints SQL without `DATABASE_URL` or DB access |
+| Guarded rollback command | `scripts/db-migrate.mjs`, `src/lib/migrations.ts` | Only the latest successful migration can be rolled back; Neon host, `--confirm-backup`, checksum drift guard, single transaction, and `audit_log` entry are mandatory |
+| Runbook | `docs/backup-restore.md` | Rollback is approved, backup-first, and targeted at a disposable Neon branch; production rollback is not automated |
+
+No migration was applied or rolled back. This only adds recovery tooling and documentation.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -852,8 +869,9 @@ admin-only analytics page and expose aggregated data only.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1r — promo impact + customer-retention cohorts** is implemented with
-typecheck, 71 unit tests, and build passing; Web CI/deployment verification is next. Phase 1q
+Current module: **Phase 1r — promo impact + customer-retention cohorts** (`405c4d0`) is deployed and
+verified with typecheck, 71 unit tests, build, Web CI on both branches, smoke 12/12, and production
+`intorma-v40`. Phase 1q
 (`1ec722c`) passed typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web
 CI on both branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
 build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
@@ -882,7 +900,7 @@ Completed modules in this phase:
 18. Responsive rotary time picker (`3a43fd7`, deployed and verified).
 19. Interactive operations kanban (`14f320d`, deployed and verified at `intorma-v39`).
 20. Scheduled encrypted backups + restore drill (`1ec722c`, Web CI verified on both branches).
-21. Promo impact + customer-retention cohorts (`intorma-v40`, awaiting deployment verification).
+21. Promo impact + customer-retention cohorts (`405c4d0`, deployed and verified at `intorma-v40`).
 
 Next exact steps:
 1. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one

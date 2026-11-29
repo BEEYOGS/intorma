@@ -87,6 +87,18 @@ export function toMigrationFile(
   };
 }
 
+/** Rollback hanya boleh mencabut migrasi terakhir yang berhasil tercatat. */
+export function canRollbackVersion(
+  version: string,
+  applied: readonly AppliedMigration[],
+): boolean {
+  const appliedVersions = applied
+    .filter((row) => row.success && row.version)
+    .map((row) => row.version)
+    .sort((a, b) => a.localeCompare(b));
+  return appliedVersions.length > 0 && appliedVersions[appliedVersions.length - 1] === version;
+}
+
 export function buildMigrationPlan(
   files: readonly MigrationFile[],
   applied: readonly AppliedMigration[],

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import {
   buildMigrationPlan,
+  canRollbackVersion,
   migrationChecksum,
   normalizeSql,
   splitSqlStatements,
@@ -55,12 +56,35 @@ test("rencana migrasi terurut dan mendeteksi drift", () => {
   );
 });
 
-test("semua migrasi yang ada bisa diparsing", () => {
+test("rollback hanya diizinkan untuk migrasi terakhir yang sukses", () => {
+  const rows = [
+    { version: "2026-01-01-a", checksum: "a", success: true },
+    { version: "2026-02-01-b", checksum: "b", success: true },
+  ];
+  assert.equal(canRollbackVersion("2026-02-01-b", rows), true);
+  assert.equal(canRollbackVersion("2026-01-01-a", rows), false);
+  assert.equal(canRollbackVersion("2026-03-01-c", rows), false);
+  assert.equal(
+    canRollbackVersion("2026-02-01-b", [
+      ...rows,
+      { version: "2026-03-01-c", checksum: "c", success: false },
+    ]),
+    true,
+  );
+});
+
+test("semua migrasi yang ada bisa diparsing dan punya pasangan down", () => {
   const dir = new URL("../db/migrations/", import.meta.url);
-  for (const name of readdirSync(dir).filter((item) => item.endsWith(".sql"))) {
+  const names = readdirSync(dir).filter(
+    (item) => item.endsWith(".sql") && !item.endsWith(".down.sql"),
+  );
+  for (const name of names) {
     const content = readFileSync(new URL(name, dir), "utf8");
     const file = toMigrationFile(name, content);
     assert.ok(file.statements > 0, `${name} tidak menghasilkan statement`);
     assert.match(file.checksum, /^[0-9a-f]{64}$/);
+    const downName = `${file.version}.down.sql`;
+    const down = readFileSync(new URL(downName, dir), "utf8");
+    assert.ok(splitSqlStatements(down).length > 0, `${downName} kosong`);
   }
 });

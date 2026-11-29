@@ -18,6 +18,8 @@
     "db:migrate:verify": "node --import tsx --env-file=.env.local scripts/db-migrate.mjs verify",
     "db:migrate:apply": "node --import tsx --env-file=.env.local scripts/db-migrate.mjs apply",
     "db:migrate:baseline": "node --import tsx --env-file=.env.local scripts/db-migrate.mjs baseline",
+    "db:migrate:rollback-plan": "node --import tsx scripts/db-migrate.mjs rollback-plan",
+    "db:migrate:rollback": "node --import tsx --env-file=.env.local scripts/db-migrate.mjs rollback",
     "db:customer-sessions": "node --env-file=.env.local scripts/migrate-customer-sessions.mjs",
     "db:uploads-to-drive": "tsx scripts/migrate-uploads-to-drive.ts",
     "db:drive-only": "node --env-file=.env.local scripts/migrate-drive-only.mjs",

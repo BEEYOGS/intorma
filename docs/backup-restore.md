@@ -57,3 +57,25 @@ tidak bisa menimpa produksi secara tidak sengaja. Kegagalan juga muncul sebagai 
 
 Jangan pernah menjalankan restore langsung ke database produksi tanpa persetujuan
 eksplisit dan backup segar.
+
+## Rollback migrasi (butuh persetujuan)
+
+Setiap versi di `db/migrations/*.sql` memiliki pasangan `*.down.sql`. Perintah berikut
+hanya membaca file dan tidak membutuhkan koneksi database:
+
+```bash
+npm run db:migrate:rollback-plan -- --version 2026-11-29-customer-session-version
+```
+
+Rollback sungguhan bersifat destruktif dan hanya boleh dijalankan pada branch Neon
+buangan setelah backup segar dan persetujuan eksplisit:
+
+```bash
+npm run db:migrate:rollback -- --version 2026-11-29-customer-session-version --confirm-backup
+```
+
+Runner menolak target yang bukan migrasi sukses terakhir, host non-Neon, checksum drift,
+atau tanpa `--confirm-backup`. Ia menghapus baris `schema_migrations` dan menulis
+`audit_log` dalam satu transaksi yang sama dengan SQL rollback. Beberapa down file
+menyimpan catatan bahwa data lama (misalnya byte upload atau status pembayaran
+duplikat) tidak bisa dikembalikan otomatis; gunakan backup untuk itu.

@@ -1,9 +1,23 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
-import { buildMigrationPlan, splitSqlStatements, toMigrationFile } from "../src/lib/migrations.ts";
+import {
+  buildMigrationPlan,
+  canRollbackVersion,
+  splitSqlStatements,
+  toMigrationFile,
+} from "../src/lib/migrations.ts";
 
 const [command = "status", ...rest] = process.argv.slice(2);
-const COMMANDS = new Set(["status", "plan", "dry-run", "verify", "apply", "baseline"]);
+const COMMANDS = new Set([
+  "status",
+  "plan",
+  "dry-run",
+  "verify",
+  "apply",
+  "baseline",
+  "rollback-plan",
+  "rollback",
+]);
 if (!COMMANDS.has(command)) {
   console.error(`Perintah tidak dikenal: ${command}. Pilih: ${[...COMMANDS].join(", ")}`);
   process.exit(2);
@@ -17,7 +31,7 @@ const arg = (name) => {
 
 const migrationsDir = new URL("../db/migrations/", import.meta.url);
 const files = readdirSync(migrationsDir)
-  .filter((name) => name.endsWith(".sql"))
+  .filter((name) => name.endsWith(".sql") && !name.endsWith(".down.sql"))
   .map((name) =>
     toMigrationFile(name, readFileSync(new URL(name, migrationsDir), "utf8")),
   );
@@ -47,6 +61,25 @@ if (command === "plan" || command === "dry-run") {
   process.exit(0);
 }
 
+if (command === "rollback-plan") {
+  const version = arg("--version");
+  if (!version) {
+    console.error("Tambahkan --version <versi> untuk melihat SQL rollback.");
+    process.exit(2);
+  }
+  const source = `${version}.down.sql`;
+  try {
+    const content = readFileSync(new URL(source, migrationsDir), "utf8");
+    console.log(`--- ${version} rollback (${splitSqlStatements(content).length} statements)`);
+    for (const statement of splitSqlStatements(content)) console.log(`${statement};\n`);
+  } catch {
+    console.error(`Tidak ada catatan rollback untuk ${version} (${source}).`);
+    process.exit(1);
+  }
+  console.log("Mode baca saja: tidak ada perubahan database.");
+  process.exit(0);
+}
+
 if (!process.env.DATABASE_URL) {
   console.error("DATABASE_URL belum diisi. Jalankan dengan --env-file=.env.local");
   process.exit(1);
@@ -54,11 +87,11 @@ if (!process.env.DATABASE_URL) {
 
 const sql = neon(process.env.DATABASE_URL);
 const host = new URL(process.env.DATABASE_URL).hostname;
-const writer = command === "apply" || command === "baseline";
+const writer = command === "apply" || command === "baseline" || command === "rollback";
 
 if (writer) {
   if (!host.endsWith(".neon.tech")) {
-    console.error(`Apply/baseline hanya diizinkan ke Neon (host: ${host}).`);
+    console.error(`Apply/baseline/rollback hanya diizinkan ke Neon (host: ${host}).`);
     process.exit(1);
   }
   if (!has("--confirm-backup")) {
@@ -89,6 +122,45 @@ if (command === "verify") {
     process.exit(1);
   }
   console.log("Verifikasi lulus: seluruh checksum cocok.");
+  process.exit(0);
+}
+
+if (command === "rollback") {
+  const version = arg("--version");
+  if (!version) {
+    console.error("Tambahkan --version <versi> untuk mencabut satu migrasi terakhir.");
+    process.exit(2);
+  }
+  if (plan.mismatches.length) {
+    console.error("Checksum berubah pada migration yang sudah tercatat. Perbaiki dulu, jangan di-rollback.");
+    process.exit(1);
+  }
+  if (!canRollbackVersion(version, rows)) {
+    console.error(`Rollback hanya diizinkan untuk migrasi sukses terakhir (bukan ${version}).`);
+    process.exit(1);
+  }
+  const source = `${version}.down.sql`;
+  let content;
+  try {
+    content = readFileSync(new URL(source, migrationsDir), "utf8");
+  } catch {
+    console.error(`Tidak ada catatan rollback untuk ${version} (${source}).`);
+    process.exit(1);
+  }
+  const statements = splitSqlStatements(content);
+  const actor = process.env.MIGRATION_ACTOR || "operator";
+  const queries = statements.map((statement) => sql.query(statement));
+  queries.push(
+    sql.query(`delete from schema_migrations where version = $1`, [version]),
+    sql.query(
+      `insert into audit_log (actor, action, entity, entity_id, meta)
+       values ('system:migration', 'rollback', 'schema_migration', $1, $2::jsonb)`,
+      [version, JSON.stringify({ statements: statements.length, actor })],
+    ),
+  );
+  await sql.transaction(queries);
+  console.log(`rollback: ${version}`);
+  console.log(`Selesai: 1 migrasi dicabut.`);
   process.exit(0);
 }
 
