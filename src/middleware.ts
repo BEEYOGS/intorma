@@ -74,6 +74,9 @@ export async function middleware(request: NextRequest) {
   const reportOnly = strictReportOnlyCsp(nonce);
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  // Next.js membaca nonce dari header CSP pada request. Header respons tetap
+  // diatur terpisah agar kandidat ini tidak pernah bersifat enforcing.
+  requestHeaders.set("content-security-policy", reportOnly);
   requestHeaders.set("content-security-policy-report-only", reportOnly);
   const withCsp = (response: NextResponse) => {
     response.headers.set("Content-Security-Policy-Report-Only", reportOnly);
