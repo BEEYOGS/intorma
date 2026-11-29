@@ -1,8 +1,9 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through admin RBAC are
-implemented, committed, deployed, and verified in production.
-Last module: admin permission matrix with owner-only high-risk actions.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through customer session
+revocation are implemented; admin RBAC is deployed and verified, while F-03 is pending
+commit/deploy.
+Last module: customer session versioning, password change, and logout-all-devices.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -158,7 +159,7 @@ Run on 2026-11-29 against the current working tree:
 | Check | Result |
 | --- | --- |
 | `npx tsc --noEmit --incremental false` | PASS |
-| `npm run test:unit` | PASS — 21/21 |
+| `npm run test:unit` | PASS — 26/26 |
 | `npm run build` | PASS — 27 routes generated |
 | `npm run test:smoke` | PASS — 12/12 |
 | Production `/` | 200 |
@@ -210,16 +211,25 @@ Severity reflects production impact and likelihood, not effort.
 - **Verification:** 5 new permission unit tests (21/21 total), typecheck, build, smoke.
 - **Phase:** 1.
 
-### F-03 — Customer sessions are irrevocable; no password change/reset (High)
+### F-03 — Customer sessions irrevocable; no password change (High) — FIXED
 
-- **Evidence:** `int_customer` is a stateless HMAC cookie valid for 30 days. There is no
-  `token_version`, session table, password-change action, or reset flow.
-- **Impact:** a stolen cookie remains valid until expiry; a compromised password cannot be
-  rotated by the customer. Support must intervene manually.
-- **Recommendation:** add `customers.token_version`, include it in the cookie, verify it in
-  `getCustomer()`, add “logout all devices”, password change (current password required),
-  and a rate-limited reset flow (email/WA delivery decision needed).
-- **Phase:** 2.
+- **Evidence:** `int_customer` was a stateless three-part HMAC cookie valid for 30 days with
+  no server-side revocation, password-change action, or reset flow.
+- **Impact:** a stolen cookie stayed valid until expiry; a compromised password could not be
+  rotated by the customer.
+- **Fix:** added idempotent `customers.token_version int not null default 0` via
+  `db/migrations/2026-11-29-customer-session-version.sql` and `npm run db:customer-sessions`.
+  New cookies carry the version in the signed payload; `getCustomer()` requires the cookie
+  version to match the database. Legacy three-part cookies are treated as version 0 and keep
+  working until the account is revoked, so existing sessions are not forcibly logged out.
+  `/portal` now has a rate-limited password-change form and a “keluar dari semua perangkat”
+  action; both require the current password, increment `token_version`, clear the current
+  cookie, write an audit row, and redirect to `/masuk` with a status message.
+- **Verification:** migration applied to Neon with row count unchanged (1 -> 1); 5 new
+  session-token tests (26/26 total), typecheck, build.
+- **Remaining:** password reset delivery is deliberately not enabled until the email/WhatsApp
+  channel decision is made.
+- **Phase:** 1d.
 
 ### F-04 — No versioned migration runner or rollback path (High)
 
@@ -239,12 +249,12 @@ Severity reflects production impact and likelihood, not effort.
   Drive/WA) existed. No unit tests for pricing, promo math, code generation, auth token
   parsing, or payment settlement.
 - **Impact:** regressions in money/auth logic are caught only in production.
-- **Fix (Phase 1b/1c):** `npm run test:unit` now has 21 `node:test` cases covering the
+- **Fix (Phase 1b/1c/1d):** `npm run test:unit` now has 26 `node:test` cases covering the
   pricing engine, option math, minimum/rounding rules, code normalization/validation, WIB
-  deadline conversion, and the admin permission matrix. `code-format.ts` was split out so
-  code tests do not import the database client.
-- **Remaining:** promo discount math, session token parsing, and DB-backed order/settlement
-  integration tests.
+  deadline conversion, the admin permission matrix, and customer session token parsing
+  including legacy cookies. `code-format.ts` and `customer-session.ts` were split out so
+  those tests do not import the database client.
+- **Remaining:** promo discount math and DB-backed order/settlement integration tests.
 - **Phase:** 1.
 
 ### F-06 — Order inputs lack server-side maximum lengths (Medium) — FIXED
@@ -431,7 +441,7 @@ Severity reflects production impact and likelihood, not effort.
 
 1. F-01 public activity feed PII (fixed in this phase).
 2. F-02 define and enforce RBAC for admin mutations (fixed in Phase 1c).
-3. F-03 customer session revocation + password change/reset.
+3. F-03 customer session revocation + password change (fixed in Phase 1d; reset channel still undecided).
 4. F-04 versioned migrations.
 
 ### P1 — next
@@ -585,6 +595,19 @@ deployable), documentation update, and a clean commit.
 | Human actor included in audit metadata | `src/app/actions.ts`, `src/app/api/admin/export/orders/route.ts` | typecheck, build |
 | Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v31` |
 
+### Phase 1d — customer session revocation
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Idempotent `customers.token_version` column | `db/schema.sql`, `db/migrations/2026-11-29-customer-session-version.sql` | Neon migration applied; row count 1 -> 1 |
+| Targeted safe migration script | `scripts/migrate-customer-sessions.mjs`, `package.json` | printed column type/default/nullable only |
+| Pure token encode/parse with legacy support | `src/lib/customer-session.ts`, `tests/customer-session.test.ts` | `npm run test:unit` — 26/26 |
+| Version checked against database | `src/lib/customer-auth.ts` | typecheck, build |
+| Versioned cookie on login | `src/app/actions.ts` | typecheck, build |
+| Password change + logout-all-devices actions | `src/app/actions.ts` | typecheck, build |
+| Portal security UI and login status banner | `src/components/SecurityForm.tsx`, `src/app/portal/page.tsx`, `src/app/masuk/page.tsx` | typecheck, build |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production check pending after deploy |
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -598,8 +621,8 @@ deployable), documentation update, and a clean commit.
    value, remove it instead of showing service/status only.
 4. Should analytics revenue use `orders.price` (canonical order value) or `payments`
    (cash collected)? Pick one before Phase 7.
-5. When can migrations be applied to production? Phase 1 will produce a dry-run plan and
-   wait for explicit approval.
+5. The additive F-03 migration was explicitly approved and applied. Future structural
+   changes still wait for explicit approval; F-04 will add dry-run/plan and rollback records.
 
 ---
 
@@ -615,19 +638,24 @@ deployable), documentation update, and a clean commit.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1c — admin RBAC** is implemented, committed (`8252529`), deployed,
-and verified in production. No database changes were made.
+Current module: **Phase 1d — customer session revocation** is implemented locally and the
+additive Neon migration has been applied. Commit, deploy, and production verification are
+pending.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
 2. Input/upload/lookup/export hardening (`24a3930`, deployed and verified).
 3. Unit tests + web CI (`b6be682`, deployed and verified).
-4. Admin RBAC + actor attribution (working tree, pending commit).
+4. Admin RBAC + actor attribution (`8252529`, deployed and verified; docs `7558d62`).
+5. Customer token version + password change + logout-all-devices (working tree).
 
 Next exact steps:
-1. Commit `8252529` was pushed to `intorma-new-ui` and `main`; Web CI and Vercel both
-   succeeded. Production `sw.js` serves `intorma-v31`, homepage PII checks remain clean,
-   and smoke tests pass 12/12.
-2. Begin **F-03**: add `customers.token_version`, include it in `int_customer`, enforce it
-   in `getCustomer()`, and add password change + logout-all-devices. Decide the reset
-   channel before enabling reset delivery. Do not run database changes without approval.
+1. Commit the F-03 working tree and push to `intorma-new-ui` then `main` (merge, never
+   rebase, if branches diverge).
+2. Verify GitHub status: Web CI success + Vercel success.
+3. Confirm production `sw.js` serves `intorma-v32`, smoke tests pass 12/12, and the public
+   homepage still exposes 0 order codes/names.
+4. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
+   reset delivery.
+5. Begin **F-04**: versioned migration runner with `schema_migrations`, dry-run/plan mode,
+   and an explicit backup step. Do not run additional database changes without approval.

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { logoutCustomer } from "@/app/actions";
 import { ProfileForm } from "@/components/ProfileForm";
 import { ReorderButton } from "@/components/ReorderButton";
+import { SecurityForm } from "@/components/SecurityForm";
 import { TopBar } from "@/components/TopBar";
 import { StatusBadge } from "@/components/Chrome";
 import { EmptyState } from "@/components/StateView";
@@ -223,6 +224,14 @@ export default async function PortalPage({
             </p>
           </aside>
         </div>
+
+        <section className="card mt-6 p-5 sm:p-6">
+          <p className="eyebrow mb-1">Keamanan akun</p>
+          <h2 className="text-[15px] font-medium text-[var(--text)]">Kata sandi & perangkat</h2>
+          <div className="mt-5">
+            <SecurityForm />
+          </div>
+        </section>
       </div>
     </div>
   );

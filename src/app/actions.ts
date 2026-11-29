@@ -36,9 +36,14 @@ import {
   clearCustomerSession,
   getCustomer,
   hashPassword,
+  revokeCustomerSessions,
   setCustomerSession,
   verifyPasswordAsync,
 } from "@/lib/customer-auth";
+import {
+  CUSTOMER_PASSWORD_MAX,
+  CUSTOMER_PASSWORD_MIN,
+} from "@/lib/customer-session";
 import {
   cancelCoreCharge,
   createCoreCharge,
@@ -1377,8 +1382,8 @@ export async function registerCustomer(_prev: CustomerState, f: FormData): Promi
   if (name.length < 2) return { error: "Nama minimal 2 karakter." };
   if (!wa) return { error: "Nomor WhatsApp belum valid. Contoh: 0812 3456 7890." };
   if (!EMAIL_RE.test(email)) return { error: "Alamat email belum valid." };
-  if (password.length < 8) return { error: "Password minimal 8 karakter." };
-  if (password.length > 128) return { error: "Password terlalu panjang." };
+  if (password.length < CUSTOMER_PASSWORD_MIN) return { error: "Password minimal 8 karakter." };
+  if (password.length > CUSTOMER_PASSWORD_MAX) return { error: "Password terlalu panjang." };
 
   const existing = (await sql`select 1 from customers where email = ${email}`)[0];
   if (existing) return { error: "Email ini sudah terdaftar. Silakan masuk." };
@@ -1404,20 +1409,93 @@ export async function loginCustomer(_prev: CustomerState, f: FormData): Promise<
   if (!EMAIL_RE.test(email)) return { error: "Alamat email belum valid." };
 
   const rows = (await sql`
-    select id, wa, password_hash from customers where email = ${email}
-  `) as Array<{ id: number; wa: string; password_hash: string }>;
+    select id, wa, password_hash, token_version from customers where email = ${email}
+  `) as Array<{ id: number; wa: string; password_hash: string; token_version: number }>;
   const customer = rows[0];
   if (!customer || !(await verifyPasswordAsync(password, String(customer.password_hash)))) {
     return { error: "Email atau password salah." };
   }
 
-  await setCustomerSession(Number(customer.id));
+  await setCustomerSession(Number(customer.id), Number(customer.token_version));
   redirect(customerNext(f));
 }
 
 export async function logoutCustomer() {
   await clearCustomerSession();
   redirect("/");
+}
+
+async function verifyCustomerCurrentPassword(customerId: number, current: string): Promise<boolean> {
+  if (!current || current.length > CUSTOMER_PASSWORD_MAX) return false;
+  const rows = (await sql`
+    select password_hash from customers where id = ${customerId}
+  `) as Array<{ password_hash: string }>;
+  return Boolean(
+    rows[0] && (await verifyPasswordAsync(current, String(rows[0].password_hash))),
+  );
+}
+
+export async function changeCustomerPassword(_prev: ActionResult, f: FormData): Promise<ActionResult> {
+  const limited = await actionRate("customer_password_change", 5);
+  if (limited) return { error: limited.error };
+
+  const customer = await getCustomer();
+  if (!customer) return { error: "Sesi berakhir. Silakan masuk lagi." };
+
+  const current = String(f.get("current") ?? "");
+  const next = String(f.get("password") ?? "");
+  const confirm = String(f.get("confirm") ?? "");
+  if (next.length < CUSTOMER_PASSWORD_MIN) return { error: "Password baru minimal 8 karakter." };
+  if (next.length > CUSTOMER_PASSWORD_MAX) return { error: "Password baru terlalu panjang." };
+  if (next !== confirm) return { error: "Konfirmasi password tidak sama." };
+  if (!(await verifyCustomerCurrentPassword(customer.id, current))) {
+    return { error: "Password saat ini salah." };
+  }
+  if (next === current) return { error: "Password baru harus berbeda dari password saat ini." };
+
+  const rows = (await sql`
+    update customers
+    set password_hash = ${hashPassword(next)}, token_version = token_version + 1
+    where id = ${customer.id}
+    returning token_version
+  `) as Array<{ token_version: number }>;
+  if (!rows[0]) return { error: "Akun tidak ditemukan. Silakan masuk lagi." };
+
+  await clearCustomerSession();
+  await audit(
+    "password_change",
+    "customer",
+    customer.id,
+    { source: "portal", token_version: Number(rows[0].token_version) },
+    `customer:${customer.id}`,
+  );
+  redirect("/masuk?alasan=password");
+}
+
+export async function logoutCustomerEverywhere(_prev: ActionResult, f: FormData): Promise<ActionResult> {
+  const limited = await actionRate("customer_logout_all", 5);
+  if (limited) return { error: limited.error };
+
+  const customer = await getCustomer();
+  if (!customer) return { error: "Sesi berakhir. Silakan masuk lagi." };
+
+  const current = String(f.get("current") ?? "");
+  if (!(await verifyCustomerCurrentPassword(customer.id, current))) {
+    return { error: "Password saat ini salah." };
+  }
+
+  const version = await revokeCustomerSessions(customer.id);
+  if (version == null) return { error: "Gagal mencabut sesi. Coba lagi." };
+
+  await clearCustomerSession();
+  await audit(
+    "sessions_revoked",
+    "customer",
+    customer.id,
+    { source: "portal", token_version: version },
+    `customer:${customer.id}`,
+  );
+  redirect("/masuk?alasan=sesi");
 }
 
 export async function bulkUpdateOrders(_prev: ActionResult, f: FormData): Promise<ActionResult> {

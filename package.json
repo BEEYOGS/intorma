@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "start": "next start",
     "db:migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "db:customer-sessions": "node --env-file=.env.local scripts/migrate-customer-sessions.mjs",
     "db:uploads-to-drive": "tsx scripts/migrate-uploads-to-drive.ts",
     "db:drive-only": "node --env-file=.env.local scripts/migrate-drive-only.mjs",
     "db:self-service": "node --env-file=.env.local scripts/seed-self-service.mjs",

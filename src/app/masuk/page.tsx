@@ -11,19 +11,31 @@ export const metadata = { title: "Masuk ke portal" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; alasan?: string }>;
 }) {
-  const { next } = await searchParams;
+  const { next, alasan } = await searchParams;
   const destination =
     next?.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
       ? next.slice(0, 240)
       : "/portal";
   if (await getCustomer()) redirect(destination);
 
+  const notice =
+    alasan === "password"
+      ? "Password berhasil diubah. Masuk lagi dengan password baru."
+      : alasan === "sesi"
+        ? "Semua perangkat telah dikeluarkan. Masuk lagi untuk melanjutkan."
+        : null;
+
   return (
     <div className="animate-in">
       <TopBar />
       <div className="wrap grid gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-center">
+        {notice && (
+          <p role="status" className="-mb-4 rounded-tag-sm border border-line bg-panel/40 px-4 py-3 text-sm text-[var(--text-2)] lg:col-span-2">
+            {notice}
+          </p>
+        )}
         <div>
           <p className="eyebrow mb-3">Portal klien</p>
           <h1 className="display text-3xl sm:text-4xl">Semua pesananmu, dalam satu tempat.</h1>

@@ -217,9 +217,12 @@ create table if not exists customers (
   wa text not null,
   email text not null unique,
   password_hash text not null,
+  token_version int not null default 0,
   created_at timestamptz not null default now()
 );
 
+-- Sesi pelanggan bisa dicabut: versi dinaikkan saat password diubah/logout semua perangkat.
+alter table customers add column if not exists token_version int not null default 0;
 alter table orders add column if not exists customer_id int references customers(id) on delete set null;
 create index if not exists orders_customer_idx on orders(customer_id, created_at desc);
 

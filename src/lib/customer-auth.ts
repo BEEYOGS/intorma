@@ -1,11 +1,15 @@
-import { createHash, createHmac, randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
 import { sql } from "./db";
+import {
+  CUSTOMER_COOKIE,
+  CUSTOMER_SESSION_MAX_AGE,
+  createCustomerSessionToken,
+  parseCustomerSessionToken,
+} from "./customer-session";
 
 const scryptAsync = promisify(scrypt);
-const COOKIE = "int_customer";
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const secret = () => process.env.CUSTOMER_SECRET || process.env.ADMIN_SECRET || "";
 const HASH_FORMAT = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 
@@ -15,12 +19,6 @@ export type Customer = {
   wa: string;
   email: string;
 };
-
-function sign(id: number, expiresAt: number): string {
-  return createHmac("sha256", secret())
-    .update(`customer-${id}-${expiresAt}`)
-    .digest("hex");
-}
 
 function sha(value: string): Buffer {
   return createHash("sha256").update(value).digest();
@@ -54,47 +52,44 @@ export async function verifyPasswordAsync(password: string, stored: string): Pro
   return timingSafeEqual(expected, actual);
 }
 
-export async function setCustomerSession(id: number) {
-  const expiresAt = Date.now() + SESSION_MAX_AGE * 1000;
-  (await cookies()).set(COOKIE, `${id}.${expiresAt}.${sign(id, expiresAt)}`, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: SESSION_MAX_AGE,
-    path: "/",
-  });
+export async function setCustomerSession(id: number, tokenVersion = 0) {
+  const expiresAt = Date.now() + CUSTOMER_SESSION_MAX_AGE * 1000;
+  (await cookies()).set(
+    CUSTOMER_COOKIE,
+    createCustomerSessionToken(secret(), id, expiresAt, tokenVersion),
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: CUSTOMER_SESSION_MAX_AGE,
+      path: "/",
+    },
+  );
 }
 
 export async function clearCustomerSession() {
-  (await cookies()).delete(COOKIE);
+  (await cookies()).delete(CUSTOMER_COOKIE);
 }
 
-/** Token customer tanpa expiry tidak lagi diterima (harus 3 bagian). */
-function validSignature(parts: string[]): { id: number } | null {
-  if (parts.length !== 3) return null;
-  const id = Number(parts[0]);
-  const expiresAt = Number(parts[1]);
-  if (!Number.isInteger(id) || id <= 0) return null;
-  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
-  const expected = Buffer.from(sign(id, expiresAt));
-  const actual = Buffer.from(parts[2]);
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
-  return { id };
+/** Menaikkan versi token: semua cookie lama pelanggan ini langsung tidak berlaku. */
+export async function revokeCustomerSessions(id: number): Promise<number | null> {
+  const rows = (await sql`
+    update customers set token_version = token_version + 1
+    where id = ${id} returning token_version
+  `) as Array<Record<string, unknown>>;
+  return rows[0] ? Number(rows[0].token_version) : null;
 }
 
 export async function getCustomer(): Promise<Customer | null> {
-  if (!secret()) return null;
-  const value = (await cookies()).get(COOKIE)?.value;
-  if (!value) return null;
-  const parts = value.split(".");
-  const session = validSignature(parts);
+  const value = (await cookies()).get(CUSTOMER_COOKIE)?.value;
+  const session = parseCustomerSessionToken(secret(), value);
   if (!session) return null;
 
   const rows = (await sql`
-    select id, name, wa, email from customers where id = ${session.id}
+    select id, name, wa, email, token_version from customers where id = ${session.id}
   `) as Array<Record<string, unknown>>;
   const row = rows[0];
-  if (!row) return null;
+  if (!row || Number(row.token_version) !== session.version) return null;
   return {
     id: Number(row.id),
     name: String(row.name),
