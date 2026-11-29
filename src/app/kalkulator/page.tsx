@@ -6,6 +6,7 @@ import { isAdmin } from "@/lib/auth";
 export const metadata: Metadata = {
   title: "Kalkulator cetak",
   description: "Hitung bleed, area aman, resolusi, dan ukuran file sebelum mengirim desain ke produksi.",
+  alternates: { canonical: "/kalkulator" },
 };
 
 export default async function KalkulatorPage() {

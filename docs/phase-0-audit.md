@@ -1,9 +1,9 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through payment safety are
-implemented, committed, deployed, and verified in production; centralized promo math is
-implemented locally with passing unit tests.
-Last module: centralized promo discount logic and eligibility tests.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through versioned migration
+tooling are implemented, committed, pushed, and verified locally; structured data is
+implemented locally with cache bumped to `intorma-v33`.
+Last module: structured data, canonical URLs, and safe JSON-LD escaping.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -355,13 +355,17 @@ Severity reflects production impact and likelihood, not effort.
   a restore into a disposable branch quarterly. Document RPO/RTO.
 - **Phase:** 8.
 
-### F-15 — SEO and structured-data gaps (Low)
+### F-15 — SEO and structured-data gaps (Low) — FIXED
 
-- **Evidence:** metadata, robots, sitemap, and manifest exist. Sitemap covers public pages;
-  `/download` and `/install` are intentionally `noindex`. No Organization/Product/FAQ
-  structured data. `contact` is included; there is no `/tentang` route.
-- **Recommendation:** add JSON-LD for Organization, services, and FAQ; verify canonical
-  URLs; add `/download` and `/install` only if the noindex decision changes.
+- **Evidence:** metadata, robots, sitemap, and manifest existed, but no Organization/Service/
+  FAQ structured data and no canonical URLs.
+- **Fix:** `src/lib/structured-data.ts` + `src/components/JsonLd.tsx` emit escaped JSON-LD
+  for Organization/WebSite (layout), FAQ (existing data retained), catalog Services from
+  live `getServices()` rows, and breadcrumbs on FAQ/catalog/order. Canonical URLs added to
+  public pages. No fabricated ratings/testimonials; inactive services and zero-price offers
+  are filtered.
+- **Remaining:** verify with Google Rich Results Test after deploy; `/download` and
+  `/install` stay `noindex` and out of the sitemap unless that decision changes.
 - **Phase:** 6.
 
 ### F-16 — Accessibility is designed but not systematically verified (Medium)
@@ -645,6 +649,16 @@ deployable), documentation update, and a clean commit.
 No production schema changes were made in this phase. `schema_migrations` will only be
 created by an explicitly approved `apply`/`baseline` run.
 
+### Phase 1h — structured data and canonical URLs
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Safe JSON-LD helpers + server component | `src/lib/structured-data.ts`, `src/components/JsonLd.tsx` | `npm run test:unit` — 43/43 |
+| Organization/WebSite in layout | `src/app/layout.tsx` | typecheck, build |
+| FAQ + catalog Service + breadcrumbs | `src/app/faq/page.tsx`, `src/app/katalog/page.tsx`, `src/app/order/page.tsx` | typecheck, build |
+| Canonical URLs on public pages | public `page.tsx` files | typecheck, build |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | pending production `intorma-v33` check |
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -675,8 +689,8 @@ created by an explicitly approved `apply`/`baseline` run.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1g — versioned migration tooling** is implemented locally; typecheck,
-39 unit tests, and build pass. No production database changes were made.
+Current module: **Phase 1h — structured data and canonical URLs** is implemented locally;
+typecheck, 43 unit tests, and build pass. `sw.js` bumped to `intorma-v33`, pending deploy check.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -686,15 +700,17 @@ Completed modules in this phase:
 5. Customer token version + password change + logout-all-devices (`27435f1`, deployed and verified; docs `0fdefe5`).
 6. Explicit audit actors + payment reversal/conflict handling (`c53bbf8`, deployed and verified).
 7. Centralized promo discount + eligibility helpers (`22e052e`, deployed and verified).
-8. Versioned migration runner tooling (working tree; no DB writes).
+8. Versioned migration runner tooling (`edd959a`, pushed; no DB writes).
+9. Structured data + canonical URLs (working tree).
 
 Next exact steps:
-1. Commit the Phase 1g working tree, push to `intorma-new-ui` then `main` (merge, never
+1. Commit the Phase 1h working tree, push to `intorma-new-ui` then `main` (merge, never
    rebase, if branches diverge).
-2. Verify Web CI + Vercel success, smoke 12/12, and `sw.js` still `intorma-v32`.
+2. Verify Web CI + Vercel success, smoke 12/12, `sw.js` `intorma-v33`, and that homepage
+   still exposes 0 order codes/names.
 3. With explicit approval and a fresh backup, run `npm run db:migrate:baseline -- --all
    --confirm-backup` once to register already-applied historical migrations. Do not re-run old SQL.
 4. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
    reset delivery.
-5. Continue the remaining P1/P2 backlog (CSP, structured data, a11y checks), verifying each
-   module before moving on.
+5. Continue the remaining P1/P2 backlog (CSP report-only rollout, a11y checks), verifying
+   each module before moving on.

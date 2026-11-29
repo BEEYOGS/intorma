@@ -1,6 +1,9 @@
 import { TopBar } from "@/components/TopBar";
 
-export const metadata = { title: "Kebijakan Privasi" };
+export const metadata = {
+  title: "Kebijakan Privasi",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (

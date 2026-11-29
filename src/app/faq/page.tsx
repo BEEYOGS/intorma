@@ -3,11 +3,14 @@ import { TopBar } from "@/components/TopBar";
 import { Footer } from "@/components/Chrome";
 import { FaqBrowser } from "@/components/FaqBrowser";
 import { ArrowRight } from "lucide-react";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, faqJsonLd } from "@/lib/structured-data";
 
 export const metadata = {
   title: "Pertanyaan yang sering diajukan",
   description:
     "Jawaban seputar pemesanan desain dan cetak di in.torma: harga, file, pembayaran, deadline, revisi, dan pelacakan.",
+  alternates: { canonical: "/faq" },
 };
 
 const FAQS = [
@@ -46,16 +49,6 @@ const FAQS = [
 ];
 
 export default function FaqPage() {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: FAQS.map((item) => ({
-      "@type": "Question",
-      name: item.q,
-      acceptedAnswer: { "@type": "Answer", text: item.a },
-    })),
-  };
-
   return (
     <div className="animate-in">
       <TopBar />
@@ -93,7 +86,8 @@ export default function FaqPage() {
         </section>
       </div>
       <Footer />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd data={faqJsonLd(FAQS)} />
+      <JsonLd data={breadcrumbJsonLd([{ name: "Beranda", path: "/" }, { name: "FAQ", path: "/faq" }])} />
     </div>
   );
 }

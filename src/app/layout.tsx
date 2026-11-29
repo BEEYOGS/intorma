@@ -26,6 +26,8 @@ import { ServiceWorkerRegister } from "@/components/PWA";
 import { InstallButtonLazy } from "@/components/InstallButtonLazy";
 import { AppBackHandler } from "@/components/AppBackHandler";
 import { QuickTools } from "@/components/QuickTools";
+import { JsonLd } from "@/components/JsonLd";
+import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://intorma-psi.vercel.app"),
@@ -69,6 +71,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           name="description"
           content="Logo, poster, konten sosial, kemasan, sampai spanduk dan kartu nama. Brief singkat, harga jelas, progres bisa dipantau."
         />
+        <JsonLd data={organizationJsonLd()} />
+        <JsonLd data={websiteJsonLd()} />
       </head>
       <body className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
         <a href="#konten" className="skip-link">Lewati ke konten</a>

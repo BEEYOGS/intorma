@@ -2,6 +2,8 @@ import { ArrowUpRight, Mail } from "lucide-react";
 import { TopBar } from "@/components/TopBar";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
 
+export const metadata = { title: "Kontak", alternates: { canonical: "/contact" } };
+
 export default function ContactPage() {
   return (
     <div className="animate-in">

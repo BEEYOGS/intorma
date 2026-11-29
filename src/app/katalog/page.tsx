@@ -4,6 +4,15 @@ import { CatalogBrowser } from "@/components/CatalogBrowser";
 import { TopBar } from "@/components/TopBar";
 import { isAdmin } from "@/lib/auth";
 import { getServices } from "@/lib/db";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd, servicesJsonLd } from "@/lib/structured-data";
+
+export const metadata = {
+  title: "Katalog layanan",
+  description:
+    "Lihat layanan desain dan cetak in.torma dengan harga awal dan estimasi pengerjaan yang jelas.",
+  alternates: { canonical: "/katalog" },
+};
 
 export default async function KatalogPage() {
   const [services, admin] = await Promise.all([getServices(), isAdmin()]);
@@ -40,6 +49,11 @@ export default async function KatalogPage() {
           <CatalogBrowser services={services} />
         </div>
       </section>
+
+      <JsonLd data={servicesJsonLd(services)} />
+      <JsonLd
+        data={breadcrumbJsonLd([{ name: "Beranda", path: "/" }, { name: "Katalog", path: "/katalog" }])}
+      />
 
       <section className="pb-20">
         <div className="wrap">

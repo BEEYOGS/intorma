@@ -14,6 +14,10 @@ import { sql } from "@/lib/db";
 import { tanggal } from "@/lib/format";
 import { priceLabel } from "@/lib/pricing";
 
+export const metadata = {
+  alternates: { canonical: "/" },
+};
+
 export default async function ProductPage() {
   const [stats, activity, admin, services, reviews] = await Promise.all([
     getProductStats(),

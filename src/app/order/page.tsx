@@ -6,9 +6,14 @@ import { getServicesWithOptions } from "@/lib/db";
 import { driveEnabled } from "@/lib/drive";
 import { getPaymentSettings } from "@/lib/settings";
 import { createUploadToken } from "@/lib/upload-token";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pesan desain & cetak" };
+export const metadata = {
+  title: "Pesan desain & cetak",
+  alternates: { canonical: "/order" },
+};
 
 export default async function OrderPage({
   searchParams,
@@ -77,6 +82,13 @@ export default async function OrderPage({
         </div>
       </div>
       <Footer />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Beranda", path: "/" },
+          { name: "Katalog", path: "/katalog" },
+          { name: "Pesan", path: "/order" },
+        ])}
+      />
     </>
   );
 }

@@ -1,6 +1,9 @@
 import { TopBar } from "@/components/TopBar";
 
-export const metadata = { title: "Syarat & Ketentuan" };
+export const metadata = {
+  title: "Syarat & Ketentuan",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   return (
