@@ -1,10 +1,10 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through Fonnte WhatsApp OTP
-password reset are deployed and verified at `intorma-v37`; the F-04 migration baseline was applied
-after a logical backup with 0 drift. Strict CSP remains report-only because Vercel Production
-strips the CSP request header needed for framework nonce injection.
-Last module: Fonnte WhatsApp OTP password reset + F-18 revenue source audit.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through CI-only authenticated
+accessibility testing are deployed and verified at `intorma-v37`; the F-04 migration baseline was
+applied after a logical backup with 0 drift. Strict CSP remains report-only because Vercel
+Production strips the CSP request header needed for framework nonce injection.
+Last module: CI a11y with ephemeral Postgres + seeded dummy data (no production writes).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -737,6 +737,21 @@ Generic responses are used for unknown emails and delivery failures so the endpo
 for account enumeration. The OTP code is never stored in plaintext: only a salted hash inside an
 HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash changes.
 
+### Phase 1n — CI a11y with seeded database (CI-only)
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Ephemeral Postgres service + dummy schema/data | `.github/workflows/web-ci.yml`, `db/schema.sql`, `scripts/a11y-seed.sql` | CI service `postgres:16-alpine`; schema and seed applied only in the runner |
+| Separate CI database driver | `src/lib/db.ts`, `src/lib/db-local.ts`, `next.config.mjs` | Active only when `DATABASE_DRIVER=pg`; production keeps HTTP Neon |
+| Signed CI session cookies | `scripts/ci-cookies.mjs` | Verified against `sessionTokenValidForEdge` and `parseCustomerSessionToken`; dummy secrets |
+| Authenticated axe targets | `scripts/a11y.mjs` | Public pages without cookies; admin + portal + tracking pages with CI cookies; redirect guard |
+| Local checks | — | typecheck, 51 unit tests, build, 8 public pages axe pass; workflow YAML parses |
+
+No production data, credentials, or WhatsApp messages are used. The CI-only driver is opt-in by
+environment variable, so a missing/incorrect setting cannot silently change production behavior.
+This is a test/CI change only: no public UI changed, so the service-worker cache version remains
+`intorma-v37`.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -748,8 +763,9 @@ HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash 
    already-active Fonnte provider; no new email vendor is needed.
 3. Is the public “Pesanan terbaru” section still wanted after anonymization? If it adds no
    value, remove it instead of showing service/status only.
-4. Should analytics revenue use `orders.price` (canonical order value) or `payments`
-   (cash collected)? Pick one before Phase 7.
+4. ~~Should analytics revenue use `orders.price` (canonical order value) or `payments`
+   (cash collected)? Pick one before Phase 7.~~ **Decided:** canonical revenue source is
+   `orders.price`; `payments` is used only for gateway status and settlement snapshots.
 5. The additive F-03 migration was explicitly approved and applied. Future structural
    changes still wait for explicit approval; F-04 will add dry-run/plan and rollback records.
 
@@ -763,7 +779,7 @@ HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash 
 - OV/EV code-signing certificate for Windows SmartScreen.
 - Production confirmation of DB admin login after `ADMIN_PASSWORD_ENABLED=0`.
 - Any migration/seed/Fonnte setup requires explicit safe approval.
-- No email provider is needed; password reset will use Fonnte WhatsApp OTP.
+- No email provider is needed; password reset already uses Fonnte WhatsApp OTP.
 - `npm audit` reports a high advisory in PostCSS bundled by Next 15; the only offered fix is
   a breaking Next 16 upgrade. The existing stack is preserved deliberately; monitor and
   schedule a separate major-version migration with full regression tests.
@@ -772,9 +788,10 @@ HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash 
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1m — Fonnte WhatsApp OTP password reset** is deployed and verified at
-`intorma-v37`; typecheck, 51 unit tests, build, 8-page axe checks, Web CI, Vercel, and smoke 12/12
-pass. F-04 baseline (`bdd9429`) is complete with 7 migrations registered and 0 drift.
+Current module: **Phase 1n — CI a11y with seeded database** is implemented locally with typecheck,
+51 unit tests, build, 8-page public axe checks, and valid CI cookie signatures. It awaits commit,
+push, and a Web CI run with the ephemeral Postgres service. F-04 baseline (`bdd9429`) is complete
+with 7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -794,11 +811,13 @@ Completed modules in this phase:
     Production due to CDN header stripping).
 15. Fonnte WhatsApp OTP password reset (`76f683e`, deployed and verified).
 16. F-18 analytics source audit: all revenue sums read `orders`, not `payments`.
+17. CI a11y with ephemeral Postgres and authenticated pages (working tree).
 
 Next exact steps:
-1. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+1. Commit and push the CI a11y module, then confirm the new Web CI run passes the seeded
+   Postgres schema/seed, cookie generation, and axe checks for public + authenticated pages.
+2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-2. Run CI a11y with a seeded database and authenticated admin/tracking pages.
 3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.

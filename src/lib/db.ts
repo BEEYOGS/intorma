@@ -1,9 +1,14 @@
-import { neon } from "@neondatabase/serverless";
+import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { localSql } from "./db-local";
 
 if (!process.env.DATABASE_URL) {
   console.warn("DATABASE_URL belum diisi");
 }
-export const sql = neon(process.env.DATABASE_URL ?? "");
+
+/** CI a11y memakai Postgres lokal melalui TCP; produksi selalu memakai HTTP Neon. */
+export const sql = (
+  process.env.DATABASE_DRIVER === "pg" ? localSql : neon(process.env.DATABASE_URL ?? "")
+) as unknown as NeonQueryFunction<false, false>;
 
 export type PricingMode = "flat" | "per_unit" | "area";
 

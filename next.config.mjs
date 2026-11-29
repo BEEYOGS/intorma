@@ -8,7 +8,7 @@ const nextConfig = {
   poweredByHeader: false,
   outputFileTracingRoot: path.dirname(fileURLToPath(import.meta.url)),
   // pdfkit memakai/path dan font bawaan Node; bundling webpack merusak resolusinya.
-  serverExternalPackages: ["pdfkit"],
+  serverExternalPackages: ["pdfkit", "pg"],
   async headers() {
     // Next.js menyisipkan script inline untuk hidrasi; CSP mengunci sumber
     // lainnya. Upload langsung ke Google Drive butuh connect-src ke googleapis.

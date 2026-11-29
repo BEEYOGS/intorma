@@ -8,14 +8,32 @@ import { JSDOM } from "jsdom";
  * Tidak pernah menulis ke database dan tidak mengirim WhatsApp.
  */
 const base = (process.env.BASE_URL || "http://127.0.0.1:3000").replace(/\/$/, "");
-const paths = ["/", "/katalog", "/order", "/faq", "/masuk", "/lupa-password", "/kalkulator", "/contact"];
+const publicPaths = ["/", "/katalog", "/order", "/faq", "/masuk", "/lupa-password", "/kalkulator", "/contact"];
+const adminPaths = ["/admin", "/admin/analitik", "/admin/audit", "/admin/pembayaran"];
+const customerPaths = ["/portal", "/portal/files", "/lacak/INT-290526001"];
+const adminCookie = process.env.A11Y_ADMIN_COOKIE || "";
+const customerCookie = process.env.A11Y_CUSTOMER_COOKIE || "";
+// Cookie hanya dikirim ke halaman yang memang terautentikasi. Memakainya pada
+// /masuk akan memicu redirect ke /portal dan menggagalkan audit publik.
+const targets = [
+  ...publicPaths.map((path) => ({ path })),
+  ...(adminCookie
+    ? adminPaths.map((path) => ({ path, cookie: `int_admin=${adminCookie}` }))
+    : []),
+  ...(customerCookie
+    ? customerPaths.map((path) => ({ path, cookie: `int_customer=${customerCookie}` }))
+    : []),
+];
 
 let failed = false;
-for (const path of paths) {
-  const response = await fetch(`${base}${path}`, { cache: "no-store" });
+for (const { path, cookie } of targets) {
+  const response = await fetch(`${base}${path}`, {
+    cache: "no-store",
+    headers: cookie ? { cookie } : {},
+  });
   const html = await response.text();
-  if (!response.ok) {
-    console.error(`FAIL ${path}: HTTP ${response.status}`);
+  if (!response.ok || (cookie && new URL(response.url).pathname !== path)) {
+    console.error(`FAIL ${path}: HTTP ${response.status} (final ${new URL(response.url).pathname})`);
     failed = true;
     continue;
   }
@@ -45,4 +63,4 @@ if (failed) {
   console.error("Accessibility check gagal.");
   process.exit(1);
 }
-console.log(`Accessibility check lulus untuk ${paths.length} halaman.`);
+console.log(`Accessibility check lulus untuk ${targets.length} halaman.`);
