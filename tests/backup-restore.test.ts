@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isSafeRestoreTarget, isSafeTableName, redactUrls } from "../src/lib/backup-restore";
+import {
+  isSafeRestoreTarget,
+  isSafeTableName,
+  redactUrls,
+  stripUnsupportedSettings,
+} from "../src/lib/backup-restore";
 
 const source = "postgres://ci:ci@127.0.0.1:5432/intorma_ci";
 
@@ -33,4 +38,17 @@ test("nama tabel dibatasi agar tidak bisa disuntik", () => {
 test("redaksi URL menghapus kredensial dari log", () => {
   const log = `pg_dump failed for ${source}`;
   assert.equal(redactUrls(log, [source]), "pg_dump failed for [redacted]");
+});
+
+test("GUC yang tidak didukung server lama dibuang dari dump", () => {
+  const sql = [
+    "SET transaction_timeout = 0;",
+    "SET statement_timeout = 0;",
+    "CREATE TABLE orders (id int);",
+    "",
+  ].join("\n");
+  const result = stripUnsupportedSettings(sql);
+  assert.equal(result.includes("transaction_timeout"), false);
+  assert.equal(result.includes("SET statement_timeout = 0;"), true);
+  assert.equal(result.includes("CREATE TABLE orders"), true);
 });

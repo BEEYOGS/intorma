@@ -1,12 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   isSafeRestoreTarget,
   isSafeTableName,
   redactUrls,
+  stripUnsupportedSettings,
 } from "../src/lib/backup-restore";
 
 /**
@@ -47,7 +48,10 @@ const dump = join(dir, "source.sql");
 
 try {
   run("pg_dump", [source, "-f", dump, "--no-owner", "--no-acl"]);
-  const digest = createHash("sha256").update(readFileSync(dump)).digest("hex");
+  const rawDump = readFileSync(dump, "utf8");
+  const digest = createHash("sha256").update(rawDump).digest("hex");
+  const compatibleDump = join(dir, "source-compatible.sql");
+  writeFileSync(compatibleDump, stripUnsupportedSettings(rawDump));
   console.log(`Dump sumber: sha256=${digest}`);
 
   run("psql", [
@@ -58,7 +62,7 @@ try {
     "-c",
     "drop schema if exists public cascade; create schema public;",
   ]);
-  run("psql", [target, "-v", "ON_ERROR_STOP=1", "-q", "-f", dump]);
+  run("psql", [target, "-v", "ON_ERROR_STOP=1", "-q", "-f", compatibleDump]);
 
   const listed = run("psql", [
     source,

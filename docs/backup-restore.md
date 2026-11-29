@@ -40,10 +40,12 @@ RESTORE_DATABASE_URL=postgres://ci:ci@127.0.0.1:5432/intorma_restore \
 npm run test:restore-drill
 ```
 
-Script melakukan dump `SOURCE`, memulihkan ke `RESTORE` setelah `drop schema public`,
-lalu membandingkan jumlah baris setiap tabel. Ia menolak target yang sama dengan
-sumber atau host Neon tanpa `ALLOW_NEON_RESTORE=1`, sehingga tidak bisa menimpa
-produksi secara tidak sengaja.
+Script melakukan dump `SOURCE`, membuang GUC yang tidak dikenal server lama (misalnya
+`transaction_timeout` dari `pg_dump` client yang lebih baru), memulihkan ke `RESTORE`
+setelah `drop schema public`, lalu membandingkan jumlah baris setiap tabel. Ia menolak
+target yang sama dengan sumber atau host Neon tanpa `ALLOW_NEON_RESTORE=1`, sehingga
+tidak bisa menimpa produksi secara tidak sengaja. Kegagalan juga muncul sebagai anotasi
+`::error::` di halaman job GitHub Actions.
 
 ## Restore produksi (butuh persetujuan)
 
