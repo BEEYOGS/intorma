@@ -1,5 +1,4 @@
 import { createPrivateKey, sign } from "node:crypto";
-import { sql } from "./db";
 
 // Google Drive dipakai HANYA sebagai penyimpanan file. Database tetap Neon.
 //
@@ -23,9 +22,6 @@ export type DriveFileMeta = {
   webContentLink: string | null;
   parents?: string[];
 };
-
-/** Format lampiran yang dikirim lewat hidden field `files`. */
-export type UploadedFile = { id: string; name: string; size: number; mime: string };
 
 function serviceAccount(): ServiceAccount | null {
   const raw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || process.env.GDRIVE_SERVICE_ACCOUNT || "").trim();
@@ -308,84 +304,5 @@ export async function driveDelete(id: string): Promise<void> {
   );
   if (!response.ok && response.status !== 404) {
     throw await googleError(response, "Gagal menghapus file dari Google Drive");
-  }
-}
-
-async function driveApi(
-  token: string,
-  path: string,
-  init: RequestInit = {},
-): Promise<{ status: number; data: any } | null> {
-  const response = await fetch(`https://www.googleapis.com/drive/v3${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (response.status === 204) return null;
-  const text = await response.text().catch(() => "");
-  let data: unknown = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    /* bukan JSON */
-  }
-  return { status: response.status, data };
-}
-
-async function ensureOrderFolder(token: string, code: string): Promise<string | null> {
-  const inbox = inboxFolder();
-  if (!inbox) return null;
-  const safeCode = code.replace(/['\\]/g, "''").slice(0, 120);
-  const safeInbox = inbox.replace(/['\\]/g, "''").slice(0, 500);
-  const query = encodeURIComponent(
-    `name = '${safeCode}' and '${safeInbox}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-  );
-  const found = await driveApi(token, `/files?q=${query}&fields=files(id)&pageSize=1`);
-  const existing = found?.data?.files?.[0]?.id as string | undefined;
-  if (existing) return existing;
-
-  const created = await driveApi(token, `/files?supportsAllDrives=true`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      name: code,
-      mimeType: "application/vnd.google-apps.folder",
-      parents: [inbox],
-    }),
-  });
-  return (created?.data?.id as string | undefined) ?? null;
-}
-
-/** Pindahkan file hasil unggahan ke folder pesanan dan catat di database. */
-export async function attachOrderFiles(
-  orderId: number,
-  code: string,
-  files: UploadedFile[],
-): Promise<void> {
-  if (!files.length || !driveEnabled()) return;
-  const token = await mintAccessToken();
-  if (!token) return;
-
-  const folder = await ensureOrderFolder(token, code);
-  for (const file of files) {
-    try {
-      const check = await driveApi(token, `/files/${encodeURIComponent(file.id)}?fields=id,size`);
-      if (!check || check.status !== 200 || !check.data?.id) continue;
-      const params = new URLSearchParams({ supportsAllDrives: "true" });
-      if (folder) {
-        params.set("addParents", folder);
-        params.set("removeParents", inboxFolder());
-      }
-      await driveApi(token, `/files/${encodeURIComponent(file.id)}?${params}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: "{}",
-      });
-      await sql`
-        insert into order_files (order_id, name, size, mime, drive_id)
-        values (${orderId}, ${file.name.slice(0, 200)}, ${file.size}, ${file.mime || null}, ${file.id})`;
-    } catch {
-      // File tetap aman di inbox; jangan gagalkan order karena Drive bermasalah.
-    }
   }
 }

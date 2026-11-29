@@ -60,24 +60,6 @@ export type CustomerState = { error?: string } | null;
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const digits = (f: FormData, k: string) => str(f, k).replace(/\D/g, "");
 
-type UploadedFile = { id: string; name: string; size: number; mime: string };
-
-/** Hidden field files dari unggahan Drive: "driveId|nama|ukuran|mime;..." */
-function parseUploadedFiles(raw: string): UploadedFile[] {
-  return raw.split(";").flatMap((entry) => {
-    const [id, name, size, mime] = entry.split("|");
-    if (!id || !name || !Number(size)) return [];
-    return [
-      {
-        id: id.slice(0, 120),
-        name: name.slice(0, 200),
-        size: Number(size),
-        mime: (mime ?? "").slice(0, 100),
-      },
-    ];
-  });
-}
-
 /** Hanya terima path admin internal supaya redirect tidak bisa dipakai untuk open redirect. */
 /** Server action wajib fail-closed: DB rate-limit error tidak boleh mematikan pembatasan. */
 async function actionRate(
@@ -184,7 +166,6 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
     height: str(f, "height"),
     selection: str(f, "selection"),
     file: str(f, "file"),
-    files: str(f, "files"),
     uploadCodes: str(f, "uploadCodes"),
     promo: str(f, "promo"),
     requestId: str(f, "requestId"),
@@ -208,6 +189,14 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
   }
 
   if (values.name.length < 2) return { error: "Isi nama kamu dulu.", values };
+  if (values.name.length > 80) return { error: "Nama maksimal 80 karakter.", values };
+  if (values.brief.length > 2000) return { error: "Brief maksimal 2.000 karakter.", values };
+  if (values.ref.length > 500) return { error: "Link referensi maksimal 500 karakter.", values };
+  if (values.file.length > 1000) return { error: "Link file maksimal 1.000 karakter.", values };
+  if (values.promo.length > 32) return { error: "Kode promo maksimal 32 karakter.", values };
+  if (values.selection.length > 20_000 || values.uploadCodes.length > 2_000) {
+    return { error: "Data pesanan terlalu panjang. Muat ulang halaman lalu coba lagi.", values };
+  }
   if (!wa) return { error: "Nomor WhatsApp belum valid. Contoh: 0812 3456 7890.", values };
   if (!values.service) return { error: "Pilih salah satu layanan.", values };
 
@@ -408,25 +397,6 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
         : null);
   }
 
-  // Jalur upload Drive dari main: berkas yang sudah diunggah ke inbox dipindah
-  // ke folder pesanan dan dicatat di order_files. Bersifat tambahan, jadi tidak
-  // boleh menggagalkan order bila Drive belum terkonfigurasi.
-  const uploadedFiles = parseUploadedFiles(values.files);
-  if (uploadedFiles.length) {
-    const drive = (await import("@/lib/drive")) as {
-      attachOrderFiles?: (
-        orderId: number,
-        code: string,
-        files: UploadedFile[],
-      ) => Promise<void>;
-    };
-    if (typeof drive.attachOrderFiles === "function") {
-      await drive.attachOrderFiles(order.id, order.code, uploadedFiles).catch((error) => {
-        console.error("attachOrderFiles failed", error);
-      });
-    }
-  }
-
   // Referensi dari kamera/file picker dikirim sebagai kode baris `uploads`,
   // bukan ID Drive dari form. Nama/ukuran/MIME diambil dari database supaya
   // klien tidak bisa menyisipkan metadata atau file orang lain.
@@ -454,7 +424,11 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
       drive_file_id: string | null;
     }>;
     for (const row of rows) {
-      await sql`update uploads set order_id = ${order.id} where id = ${row.id} and order_id is null`;
+      const claimed = await sql`
+        update uploads set order_id = ${order.id}
+        where id = ${row.id} and order_id is null
+        returning id`;
+      if (!claimed.length) continue;
       if (row.drive_file_id) {
         await sql`
           insert into order_files (order_id, name, size, mime, drive_id)
@@ -588,8 +562,11 @@ export async function lookupOrder(_prev: { error?: string } | null, f: FormData)
   const limited = await actionRate("lookup_order", 12);
   if (limited) return { error: limited.error };
   const full = normalizeCode(str(f, "kode"));
-  const found = (await sql`select code from orders where code = ${full}`)[0];
-  if (!found) return { error: "Kode tidak ditemukan. Cek lagi pesan WhatsApp yang kamu terima." };
+  // Jangan bocorkan apakah sebuah kode terdaftar. Format yang valid selalu
+  // diarahkan ke halaman lacak; gate kepemilikan di sana yang menentukan.
+  if (!isValidCode(full)) {
+    return { error: "Format kode belum valid. Contoh: INT-291126001." };
+  }
   redirect(`/lacak/${full}`);
 }
 

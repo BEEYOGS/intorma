@@ -236,26 +236,26 @@ Severity reflects production impact and likelihood, not effort.
   a disposable Neon branch for order creation and settlement.
 - **Phase:** 1.
 
-### F-06 — Order inputs lack server-side maximum lengths (Medium)
+### F-06 — Order inputs lack server-side maximum lengths (Medium) — FIXED
 
-- **Evidence:** `createOrder` checks minimum name/brief lengths and URL shape, but not
+- **Evidence:** `createOrder` checked minimum name/brief lengths and URL shape, but not
   maximum lengths for `name`, `brief`, `ref`, or `file`.
-- **Impact:** oversized payloads can bloat rows/logs and stress WhatsApp/PDF rendering.
-- **Recommendation:** cap name (80), brief (2,000), ref URL (500), file URL (1,000), and
-  reject control characters. Mirror the limits in the form.
+- **Impact:** oversized payloads could bloat rows/logs and stress WhatsApp/PDF rendering.
+- **Fix:** caps added for name (80), brief (2,000), ref URL (500), file URL (1,000),
+  promo (32), selection payload (20,000), and upload-code list (2,000).
 - **Phase:** 1.
 
-### F-07 — Legacy `files` attachment path accepts unowned Drive IDs (Medium)
+### F-07 — Legacy `files` attachment path accepted unowned Drive IDs (Medium) — FIXED
 
-- **Evidence:** `createOrder` parses `values.files` (`driveId|name|size|mime`) and calls
+- **Evidence:** `createOrder` parsed `values.files` (`driveId|name|size|mime`) and called
   `attachOrderFiles()`. The current form submits `uploadCodes`, not `files`.
-  `attachOrderFiles()` verifies the Drive file exists but does not bind it to an `uploads`
+  `attachOrderFiles()` verified the Drive file exists but did not bind it to an `uploads`
   row owned by the current session.
-- **Impact:** the path is unused by the UI but still callable with crafted FormData. A
+- **Impact:** the path was unused by the UI but still callable with crafted FormData. A
   known Drive file ID in the inbox could be attached to another order. IDs are random and
-  hard to guess, so likelihood is low.
-- **Recommendation:** remove the legacy path, or require the Drive ID to match an
-  `uploads` row with `order_id is null`, fresh timestamp, and matching customer.
+  hard to guess, so likelihood was low.
+- **Fix:** removed the `files` field parsing, `attachOrderFiles()`, and its private Drive
+  helpers. Order attachments now only use verified `uploads` rows through `uploadCodes`.
 - **Phase:** 1.
 
 ### F-08 — Public reviews API returns order codes (Low)
@@ -290,13 +290,13 @@ Severity reflects production impact and likelihood, not effort.
   explicitly, and surface flagged orders in admin analytics/payment review.
 - **Phase:** 2/5.
 
-### F-11 — Order-code lookup reveals existence (Low)
+### F-11 — Order-code lookup revealed existence (Low) — FIXED
 
-- **Evidence:** `lookupOrder` returns “Kode tidak ditemukan” vs redirecting to the access
+- **Evidence:** `lookupOrder` returned “Kode tidak ditemukan” vs redirecting to the access
   gate. Rate-limited to 12/minute.
-- **Impact:** an attacker can enumerate valid codes, though details remain protected.
-- **Recommendation:** return the same generic message for missing and existing codes, or
-  always redirect to `/lacak/<code>` and let the gate explain. Keep the rate limit.
+- **Impact:** an attacker could enumerate valid codes, though details remained protected.
+- **Fix:** valid-format codes always redirect to `/lacak/<code>`; invalid formats get one
+  generic message. No database existence check is performed in the lookup action.
 - **Phase:** 2.
 
 ### F-12 — CSP relies on `'unsafe-inline'` and broad image sources (Low)
@@ -348,12 +348,11 @@ Severity reflects production impact and likelihood, not effort.
   order creation, payment, and admin order editing on mobile.
 - **Phase:** 6.
 
-### F-17 — Admin export has no rate limit (Low)
+### F-17 — Admin export had no rate limit (Low) — FIXED
 
-- **Evidence:** `/api/admin/export/orders` checks `isAdmin()` but not a rate limit; it can
+- **Evidence:** `/api/admin/export/orders` checked `isAdmin()` but not a rate limit; it can
   export up to 5,000 rows per call.
-- **Recommendation:** add a per-account rate limit and audit export size. Low risk while
-  admin accounts are trusted.
+- **Fix:** added `guardRate("admin_export_orders", 6)` after authentication.
 - **Phase:** 1.
 
 ### F-18 — Manual “paid” can coexist with a pending gateway charge (Medium)
@@ -370,15 +369,15 @@ Severity reflects production impact and likelihood, not effort.
   deduplicate payments per order.
 - **Phase:** 5.
 
-### F-19 — Upload claim race can duplicate `order_files` (Low)
+### F-19 — Upload claim race could duplicate `order_files` (Low) — FIXED
 
-- **Evidence:** reference uploads are selected with `order_id is null`, then updated with
-  `order_id is null` guard, but the code inserts `order_files` for every selected row
+- **Evidence:** reference uploads were selected with `order_id is null`, then updated with
+  an `order_id is null` guard, but the code inserted `order_files` for every selected row
   without checking whether the update actually claimed it.
 - **Impact:** two concurrent order submissions using the same upload code could both
   insert file metadata (bytes remain one Drive file).
-- **Recommendation:** use `update ... returning id` and only insert `order_files` for rows
-  actually claimed.
+- **Fix:** the update now uses `returning id`; `order_files` is inserted only for rows
+  actually claimed by this order.
 - **Phase:** 3.
 
 ### F-20 — No email/WhatsApp verification for customer accounts (Medium)
@@ -424,8 +423,8 @@ Severity reflects production impact and likelihood, not effort.
 ### P1 — next
 
 5. F-05 unit tests for pricing/promo/codes/auth; then DB integration tests.
-6. F-06 server-side max lengths.
-7. F-07 remove or bind legacy `files` attachment path.
+6. F-06 server-side max lengths (fixed in Phase 1a).
+7. F-07 remove or bind legacy `files` attachment path (fixed in Phase 1a).
 8. F-09 audit actor propagation.
 9. F-18 manual/gateway payment conflict handling.
 10. F-10 payment reversal review queue.
@@ -434,13 +433,13 @@ Severity reflects production impact and likelihood, not effort.
 
 ### P2 — polish and growth
 
-13. F-08 public review order-code removal.
-14. F-11 generic lookup response.
+13. F-08 public review order-code removal (fixed in Phase 0).
+14. F-11 generic lookup response (fixed in Phase 1a).
 15. F-12 CSP tightening.
 16. F-15 structured data.
 17. F-16 accessibility automation + manual pass.
-18. F-17 export rate limit.
-19. F-19 upload claim race.
+18. F-17 export rate limit (fixed in Phase 1a).
+19. F-19 upload claim race (fixed in Phase 1a).
 20. F-20 email/WA verification.
 
 ---
@@ -531,13 +530,25 @@ deployable), documentation update, and a clean commit.
 
 ---
 
-## 8. Phase 0 change log
+## 8. Change log
+
+### Phase 0 — audit & public PII hotfix
 
 | Change | Files | Verification |
 | --- | --- | --- |
-| Public activity feed no longer exposes customer name/order code | `src/lib/data.ts`, `src/app/page.tsx` | typecheck, build, local rendered HTML: 0 order codes, 0 customer names |
-| Public reviews API no longer returns order code | `src/app/api/reviews/route.ts` | typecheck, build |
-| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` check after deploy |
+| Public activity feed no longer exposes customer name/order code | `src/lib/data.ts`, `src/app/page.tsx` | typecheck, build, local + production HTML: 0 order codes, 0 customer names |
+| Public reviews API no longer returns order code | `src/app/api/reviews/route.ts` | typecheck, build, production API check |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v30` |
+
+### Phase 1a — input, upload, lookup, export hardening
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Server-side maximum lengths for order fields | `src/app/actions.ts` | typecheck, build |
+| Removed legacy `files` Drive attachment path | `src/app/actions.ts`, `src/lib/drive.ts` | typecheck, build |
+| Order lookup no longer checks code existence | `src/app/actions.ts` | typecheck, build |
+| Admin order export rate limit | `src/app/api/admin/export/orders/route.ts` | typecheck, build |
+| Upload claim uses `returning id` before inserting `order_files` | `src/app/actions.ts` | typecheck, build |
 
 ---
 

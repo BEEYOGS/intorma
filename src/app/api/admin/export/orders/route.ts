@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { guardRate } from "@/lib/api-rate-limit";
 import { isAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { sql } from "@/lib/db";
@@ -17,6 +18,8 @@ export async function GET(req: Request) {
   if (!(await isAdmin())) {
     return NextResponse.json({ error: "Butuh login admin." }, { status: 401 });
   }
+  const limited = await guardRate("admin_export_orders", 6);
+  if (limited) return limited;
   const url = new URL(req.url);
   // Default 30 hari: ekspor seluruh riwayat butuh pilihan eksplisit.
   const range = url.searchParams.get("range") ?? "30";
