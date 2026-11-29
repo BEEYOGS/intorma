@@ -1,12 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { Clock, ChevronDown, X } from "lucide-react";
 import { MobileSheet } from "@/components/MobileSheet";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useOverlayRegistration } from "@/hooks/useOverlayRegistration";
+import { DIAL_STEPS, dialAngle, dialIndexFromPoint, dialPosition } from "@/lib/time-dial";
 
-const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
+const MINUTES = Array.from({ length: DIAL_STEPS }, (_, i) => i * 5);
+const HOURS = Array.from({ length: DIAL_STEPS }, (_, i) => i + 1);
 
 function normalize(value: string | undefined): [number, number] {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value ?? "");
@@ -27,19 +37,6 @@ function to12(hour24: number): { hour: number; period: "AM" | "PM" } {
   return { hour: hour24 % 12 || 12, period };
 }
 
-const SIZE = 248;
-const CENTER = SIZE / 2;
-const RADIUS = SIZE / 2 - 30;
-const BTN = 34;
-
-function polar(index: number, total: number) {
-  const angle = (index / total) * Math.PI * 2 - Math.PI / 2;
-  return {
-    x: CENTER + RADIUS * Math.cos(angle),
-    y: CENTER + RADIUS * Math.sin(angle),
-  };
-}
-
 export function TimeField({ name, defaultValue = "17:00" }: { name: string; defaultValue?: string }) {
   const isMobile = useIsMobile();
   const [h24, m] = normalize(defaultValue);
@@ -54,6 +51,9 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
   useOverlayRegistration("time-field", open && !isMobile, close);
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const dialRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
+  const justDraggedRef = useRef(false);
 
   const hour24 = to24(hour12, period);
   const value = `${String(hour24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
@@ -103,18 +103,90 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
     };
   }, [close, isMobile, open]);
 
+  const selectedHourIndex = HOURS.indexOf(hour12);
+  const selectedMinuteIndex = MINUTES.indexOf(minute);
+  const selectedIndex = mode === "hour" ? selectedHourIndex : selectedMinuteIndex;
+  const needleAngle = dialAngle(Math.max(0, selectedIndex), HOURS.length);
+
+  const applyIndex = useCallback(
+    (index: number) => {
+      if (mode === "hour") setHour12(HOURS[index]);
+      else setMinute(MINUTES[index]);
+    },
+    [mode],
+  );
+
+  const indexFromEvent = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = dialRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+    return dialIndexFromPoint(
+      event.clientX,
+      event.clientY,
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+      DIAL_STEPS,
+      rect.width * 0.12,
+    );
+  }, []);
+
+  function onDialDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    draggingRef.current = true;
+    try {
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer sudah dilepas browser (mis. event sintetis); geseran tetap dihitung.
+    }
+    const index = indexFromEvent(event);
+    if (index !== null) applyIndex(index);
+  }
+
+  function onDialMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!draggingRef.current) return;
+    const index = indexFromEvent(event);
+    if (index !== null) applyIndex(index);
+  }
+
+  function onDialUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    const dial = event.currentTarget;
+    try {
+      if (dial.hasPointerCapture?.(event.pointerId)) dial.releasePointerCapture(event.pointerId);
+    } catch {
+      // Capture sudah dilepas; tidak perlu dibersihkan lagi.
+    }
+    // Pointer-up mendahului click; tandai agar click tombol tidak menggandakan aksi.
+    justDraggedRef.current = true;
+    window.setTimeout(() => {
+      justDraggedRef.current = false;
+    }, 0);
+    if (mode === "hour") window.setTimeout(() => setMode("minute"), 180);
+  }
+
+  function onDialKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const step =
+      event.key === "ArrowRight" || event.key === "ArrowUp"
+        ? 1
+        : event.key === "ArrowLeft" || event.key === "ArrowDown"
+          ? -1
+          : 0;
+    if (!step) return;
+    event.preventDefault();
+    const list = mode === "hour" ? HOURS : MINUTES;
+    const current = mode === "hour" ? selectedHourIndex : selectedMinuteIndex;
+    const next = (current + step + list.length) % list.length;
+    applyIndex(next);
+    const label = mode === "hour" ? `Jam ${list[next]}` : `Menit ${String(list[next]).padStart(2, "0")}`;
+    requestAnimationFrame(() => {
+      dialRef.current?.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.focus();
+    });
+  }
+
   function selectHour(next: number) {
     setHour12(next);
     window.setTimeout(() => setMode("minute"), 180);
   }
-
-  const hourNumbers = Array.from({ length: 12 }, (_, i) => i + 1);
-  const minuteNumbers = MINUTES;
-  const selectedHourIndex = hourNumbers.indexOf(hour12);
-  const selectedMinuteIndex = minuteNumbers.indexOf(minute);
-  const hourPos = selectedHourIndex >= 0 ? polar(selectedHourIndex, 12) : null;
-  const minutePos = selectedMinuteIndex >= 0 ? polar(selectedMinuteIndex, 12) : null;
-  const buttonSize = isMobile ? 48 : BTN;
 
   const clock = (
     <>
@@ -123,6 +195,7 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
           <button
             type="button"
             onClick={() => setMode("hour")}
+            aria-pressed={mode === "hour"}
             className={`min-h-12 rounded-tag-sm px-3 text-xs font-semibold transition-colors sm:min-h-10 ${
               mode === "hour" ? "bg-accent text-white" : "text-mute hover:text-ink"
             }`}
@@ -132,6 +205,7 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
           <button
             type="button"
             onClick={() => setMode("minute")}
+            aria-pressed={mode === "minute"}
             className={`min-h-12 rounded-tag-sm px-3 text-xs font-semibold transition-colors sm:min-h-10 ${
               mode === "minute" ? "bg-accent text-white" : "text-mute hover:text-ink"
             }`}
@@ -143,6 +217,7 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
           <button
             type="button"
             onClick={() => setPeriod("AM")}
+            aria-pressed={period === "AM"}
             className={`min-h-12 rounded-tag-sm px-3 text-xs font-semibold transition-colors sm:min-h-10 ${
               period === "AM" ? "bg-accent text-white" : "text-mute hover:text-ink"
             }`}
@@ -152,6 +227,7 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
           <button
             type="button"
             onClick={() => setPeriod("PM")}
+            aria-pressed={period === "PM"}
             className={`min-h-12 rounded-tag-sm px-3 text-xs font-semibold transition-colors sm:min-h-10 ${
               period === "PM" ? "bg-accent text-white" : "text-mute hover:text-ink"
             }`}
@@ -161,49 +237,48 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
         </div>
       </div>
 
-      <div className="relative mx-auto" style={{ width: SIZE, height: SIZE }}>
-        <div className="absolute inset-0 rounded-full border border-line bg-panel/60" />
-        <svg
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          width={SIZE}
-          height={SIZE}
-          viewBox={`0 0 ${SIZE} ${SIZE}`}
+      <div
+        ref={dialRef}
+        role="group"
+        aria-label={mode === "hour" ? "Dial jam, geser atau pakai panah" : "Dial menit, geser atau pakai panah"}
+        onPointerDown={onDialDown}
+        onPointerMove={onDialMove}
+        onPointerUp={onDialUp}
+        onPointerCancel={onDialUp}
+        onKeyDown={onDialKeyDown}
+        className="relative mx-auto aspect-square w-full max-w-[15.5rem] touch-none select-none"
+      >
+        <div className="pointer-events-none absolute inset-0 rounded-full border border-line bg-panel/60" />
+        <div
+          className="pointer-events-none absolute inset-0 transition-transform duration-150 ease-out"
+          style={{
+            transform: `rotate(${needleAngle}deg)`,
+            transitionDuration: draggingRef.current ? "0ms" : undefined,
+          }}
         >
-          {(mode === "hour" ? hourPos : minutePos) && (
-            <line
-              x1={CENTER}
-              y1={CENTER}
-              x2={mode === "hour" ? hourPos!.x : minutePos!.x}
-              y2={mode === "hour" ? hourPos!.y : minutePos!.y}
-              stroke="var(--accent)"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-          )}
-          <circle cx={CENTER} cy={CENTER} r="4" fill="var(--accent)" />
-        </svg>
+          <span className="absolute left-1/2 top-[12%] h-[38%] w-0.5 -translate-x-1/2 rounded-full bg-accent" />
+        </div>
+        <span className="pointer-events-none absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" />
 
-        {(mode === "hour" ? hourNumbers : minuteNumbers).map((num, index, arr) => {
-          const total = arr.length;
-          const pos = polar(index, total);
+        {(mode === "hour" ? HOURS : MINUTES).map((num, index, list) => {
+          const pos = dialPosition(index, list.length);
           const selected = mode === "hour" ? num === hour12 : num === minute;
           const label = mode === "hour" ? String(num) : String(num).padStart(2, "0");
           return (
             <button
               key={label}
               type="button"
-              onClick={() => (mode === "hour" ? selectHour(num) : setMinute(num))}
+              onClick={() => {
+                if (justDraggedRef.current) return;
+                if (mode === "hour") selectHour(num);
+                else setMinute(num);
+              }}
               aria-label={mode === "hour" ? `Jam ${label}` : `Menit ${label}`}
-              className={`absolute grid place-items-center rounded-full text-xs font-semibold transition-colors ${
+              aria-pressed={selected}
+              className={`absolute grid size-12 place-items-center rounded-full text-xs font-semibold transition-colors sm:size-9 ${
                 selected ? "bg-accent text-white" : "text-mute hover:bg-white/[0.06] hover:text-ink"
               }`}
-              style={{
-                width: buttonSize,
-                height: buttonSize,
-                left: pos.x - buttonSize / 2,
-                top: pos.y - buttonSize / 2,
-              }}
+              style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: "translate(-50%, -50%)" }}
             >
               {label}
             </button>
@@ -211,7 +286,11 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
         })}
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
+      <p className="mt-2 text-center text-xs text-mute">
+        Geser atau putar dial, ketuk angka, atau pakai tombol panah.
+      </p>
+
+      <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
         <span className="mono text-sm font-semibold tabular-nums">{value}</span>
         <button type="button" onClick={close} className="btn btn-primary min-h-12 px-4 text-sm sm:min-h-10">
           Selesai
@@ -245,7 +324,7 @@ export function TimeField({ name, defaultValue = "17:00" }: { name: string; defa
           aria-modal="true"
           aria-label="Pilih jam"
           tabIndex={-1}
-          className="absolute left-0 z-30 mt-2 w-[17rem] rounded-tag-sm border border-line bg-panel p-4 shadow-[0_18px_40px_-24px_rgba(11,11,11,0.45)] outline-none"
+          className="absolute left-0 z-30 mt-2 w-[17rem] max-w-[calc(100vw-2rem)] rounded-tag-sm border border-line bg-panel p-4 shadow-[0_18px_40px_-24px_rgba(11,11,11,0.45)] outline-none"
         >
           {clock}
         </div>

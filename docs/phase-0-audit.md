@@ -1,10 +1,11 @@
 # Phase 0 — Audit & Architecture Baseline
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through CI-only authenticated
-accessibility testing are deployed and verified at `intorma-v37`; the F-04 migration baseline was
+accessibility testing are deployed and verified at `intorma-v37`; the responsive rotary time
+picker is implemented locally at `intorma-v38` and awaits deploy. The F-04 migration baseline was
 applied after a logical backup with 0 drift. Strict CSP remains report-only because Vercel
 Production strips the CSP request header needed for framework nonce injection.
-Last module: CI a11y with ephemeral Postgres + seeded dummy data (no production writes).
+Last module: responsive rotary time picker (drag/swipe + keyboard + responsive sizing).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -754,6 +755,19 @@ The first run failed only because npm's banner was written to `$GITHUB_ENV`; cal
 script directly fixed it. This is a test/CI change only: no public UI changed, so the
 service-worker cache version remains `intorma-v37`.
 
+### Phase 1o — responsive rotary time picker
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Rotary dial with pointer drag/swipe | `src/components/TimeField.tsx`, `src/lib/time-dial.ts` | Browser check: drag top→right set 16:00, drag minute dial to bottom set 16:30, needle rotates to 180° |
+| Responsive sizing + 48px targets | `src/components/TimeField.tsx` | Percentage-based positions; 48px buttons on mobile, 36px on desktop; `.field` kept at min-h-12 |
+| Keyboard and a11y parity | `src/components/TimeField.tsx` | Arrow keys adjust by one step; `aria-pressed` on mode/AM-PM/number buttons; axe 8/8 public pages |
+| Pure geometry tests | `tests/time-dial.test.ts` | 55 unit tests pass including angle mapping and center dead-zone |
+| Cache bump | `public/sw.js`, `DESIGN.md` | `intorma-v38` |
+
+Deadline semantics are unchanged: the hidden form value is still `HH:MM` in WIB and the server
+continues to convert it with `deadlineToUtc`. The drag only changes how the value is chosen.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -790,10 +804,10 @@ service-worker cache version remains `intorma-v37`.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1n — CI a11y with seeded database** is pushed and verified: typecheck,
-51 unit tests, build, 8-page public axe checks, valid CI cookie signatures, and two successful
-Web CI runs with ephemeral Postgres and authenticated axe targets. F-04 baseline (`bdd9429`) is
-complete with 7 migrations registered and 0 drift.
+Current module: **Phase 1o — responsive rotary time picker** is implemented locally with
+typecheck, 55 unit tests, build, 8-page public axe checks, and real browser drag/keyboard checks.
+It awaits commit, push, and production verification. F-04 baseline (`bdd9429`) is complete with
+7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -814,11 +828,13 @@ Completed modules in this phase:
 15. Fonnte WhatsApp OTP password reset (`76f683e`, deployed and verified).
 16. F-18 analytics source audit: all revenue sums read `orders`, not `payments`.
 17. CI a11y with ephemeral Postgres and authenticated pages (`f1c4404`, Web CI success).
+18. Responsive rotary time picker (working tree; `intorma-v38`).
 
 Next exact steps:
-1. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+1. Commit and push the time picker, then verify Web CI/Vercel, smoke 12/12, `sw.js` `intorma-v38`,
+   and the drag/keyboard flow in production.
+2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-2. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
-3. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
