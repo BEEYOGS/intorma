@@ -2,7 +2,7 @@
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through the interactive
 operations kanban are deployed and verified at `intorma-v39`; scheduled encrypted backups and a
-restore drill are implemented and awaiting CI verification. The F-04 migration baseline was
+restore drill passed Web CI on both branches. The F-04 migration baseline was
 applied after a logical backup with 0 drift. Strict CSP remains report-only because Vercel
 Production strips the CSP request header needed for framework nonce injection.
 Last module: scheduled encrypted backups + restore drill (F-14 tooling).
@@ -796,7 +796,7 @@ consistency, `order_events`, and audit logging on the server.
 | Change | Files | Verification |
 | --- | --- | --- |
 | Daily encrypted backup outside Vercel | `.github/workflows/db-backup.yml` | Workflow skips with a clear log when `PROD_DATABASE_URL` / `BACKUP_PASSPHRASE` are absent; otherwise AES-256 artifact with 14-day retention and SHA-256 in the build log |
-| Automated restore drill on every CI push | `.github/workflows/web-ci.yml`, `scripts/restore-drill.mjs` | Dumps CI dummy database, restores into a second disposable database, compares row counts for every base table |
+| Automated restore drill on every CI push | `.github/workflows/web-ci.yml`, `scripts/restore-drill.mjs` | Dumps CI dummy database, strips client-only GUCs, restores into a second disposable database, compares row counts for every base table; Web CI passed on both branches |
 | Safety guards | `src/lib/backup-restore.ts`, `tests/backup-restore.test.ts` | Same-source target, malformed URL, and unprotected Neon target are rejected; credentials redacted from logs |
 | Runbook | `docs/backup-restore.md` | RPO 24h, RTO 30–60m, manual quarterly production restore into a disposable Neon database |
 
@@ -839,8 +839,9 @@ side of F-14; only secret configuration and the quarterly production drill remai
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1q — scheduled encrypted backups + restore drill** is implemented and
-awaits CI verification. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
+Current module: **Phase 1q — scheduled encrypted backups + restore drill** (`1ec722c`) passed
+typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web CI on both
+branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
 build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
 production `intorma-v39`. F-04 baseline (`bdd9429`) is complete with 7 migrations registered and
 0 drift.
@@ -866,11 +867,11 @@ Completed modules in this phase:
 17. CI a11y with ephemeral Postgres and authenticated pages (`f1c4404`, Web CI success).
 18. Responsive rotary time picker (`3a43fd7`, deployed and verified).
 19. Interactive operations kanban (`14f320d`, deployed and verified at `intorma-v39`).
-20. Scheduled encrypted backups + restore drill (F-14 tooling; awaiting CI verification).
+20. Scheduled encrypted backups + restore drill (`1ec722c`, Web CI verified on both branches).
 
 Next exact steps:
-1. Verify the new restore drill in Web CI, then configure `PROD_DATABASE_URL` and
-   `BACKUP_PASSPHRASE` repository secrets and confirm one scheduled encrypted artifact.
+1. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+   scheduled encrypted artifact.
 2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
