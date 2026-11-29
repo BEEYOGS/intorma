@@ -1,7 +1,7 @@
 # Phase 0 — Audit & Architecture Baseline
 
 Status: **complete** (audit + baseline). First hardening module (public PII removal) is
-implemented and verified locally; deploy verification is pending.
+implemented, deployed, and verified in production.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -185,7 +185,9 @@ Severity reflects production impact and likelihood, not effort.
   Customer name and code are no longer rendered. Admin/dashboard views keep the full data.
   The public `/api/reviews` response also no longer includes `order_code`.
 - **Verification:** local production build rendered 0 order codes and 0 customer names on
-  `/`; `tsc` and `npm run build` pass.
+  `/`; `tsc` and `npm run build` pass. After deployment, production `/` rendered 0 order
+  codes and 0 customer names, `sw.js` served `intorma-v30`, and `GET /api/reviews`
+  returned no `order_code` field.
 - **Follow-up:** audit any other public query that selects customer-identifying columns.
 
 ### F-02 — Admin role is not enforced outside account management (High)
