@@ -746,11 +746,13 @@ HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash 
 | Signed CI session cookies | `scripts/ci-cookies.mjs` | Verified against `sessionTokenValidForEdge` and `parseCustomerSessionToken`; dummy secrets |
 | Authenticated axe targets | `scripts/a11y.mjs` | Public pages without cookies; admin + portal + tracking pages with CI cookies; redirect guard |
 | Local checks | — | typecheck, 51 unit tests, build, 8 public pages axe pass; workflow YAML parses |
+| Deploy + CI verification | commits `3d388d8`, `f1c4404` | both Web CI runs success with seeded Postgres and axe on public + authenticated pages |
 
 No production data, credentials, or WhatsApp messages are used. The CI-only driver is opt-in by
 environment variable, so a missing/incorrect setting cannot silently change production behavior.
-This is a test/CI change only: no public UI changed, so the service-worker cache version remains
-`intorma-v37`.
+The first run failed only because npm's banner was written to `$GITHUB_ENV`; calling the cookie
+script directly fixed it. This is a test/CI change only: no public UI changed, so the
+service-worker cache version remains `intorma-v37`.
 
 ---
 
@@ -788,10 +790,10 @@ This is a test/CI change only: no public UI changed, so the service-worker cache
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1n — CI a11y with seeded database** is implemented locally with typecheck,
-51 unit tests, build, 8-page public axe checks, and valid CI cookie signatures. It awaits commit,
-push, and a Web CI run with the ephemeral Postgres service. F-04 baseline (`bdd9429`) is complete
-with 7 migrations registered and 0 drift.
+Current module: **Phase 1n — CI a11y with seeded database** is pushed and verified: typecheck,
+51 unit tests, build, 8-page public axe checks, valid CI cookie signatures, and two successful
+Web CI runs with ephemeral Postgres and authenticated axe targets. F-04 baseline (`bdd9429`) is
+complete with 7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -811,13 +813,12 @@ Completed modules in this phase:
     Production due to CDN header stripping).
 15. Fonnte WhatsApp OTP password reset (`76f683e`, deployed and verified).
 16. F-18 analytics source audit: all revenue sums read `orders`, not `payments`.
-17. CI a11y with ephemeral Postgres and authenticated pages (working tree).
+17. CI a11y with ephemeral Postgres and authenticated pages (`f1c4404`, Web CI success).
 
 Next exact steps:
-1. Commit and push the CI a11y module, then confirm the new Web CI run passes the seeded
-   Postgres schema/seed, cookie generation, and axe checks for public + authenticated pages.
-2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+1. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+2. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
+3. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
