@@ -1,8 +1,7 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through CSP report-only and
-accessibility automation are committed, deployed, and verified in production; the payment
-reversal review queue is implemented locally with cache bumped to `intorma-v35`.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through the payment reversal
+review queue are committed, deployed, and verified in production at `intorma-v35`.
 Last module: finance-only payment reversal review queue with idempotent decisions.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
@@ -681,7 +680,8 @@ created by an explicitly approved `apply`/`baseline` run.
 | Typed decisions + shared audit action constants | `src/lib/payment-review.ts`, `tests/payment-review.test.ts` | `npm run test:unit` — 45/45 |
 | Finance-only review page with live order status | `src/app/admin/pembayaran/page.tsx`, `src/lib/admin-tabs.ts` | typecheck, build |
 | Idempotent resolution action (advisory lock) | `src/app/actions.ts` | typecheck, build; no `paid` mutation |
-| Cache version bump | `public/sw.js`, `DESIGN.md` | pending production `intorma-v35` check |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v35` |
+| Deploy + production | commit `96c40db` | Web CI + Vercel success, smoke 12/12, admin review route redirects guests, 0 public order codes |
 
 ---
 
@@ -716,8 +716,8 @@ created by an explicitly approved `apply`/`baseline` run.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1j — payment reversal review queue** is implemented locally; typecheck,
-45 unit tests, and build pass. `sw.js` bumped to `intorma-v35`, pending deploy check.
+Current module: **Phase 1j — payment reversal review queue** is deployed and verified; typecheck,
+45 unit tests, 28-route build, Web CI, Vercel, smoke 12/12, and production `intorma-v35` pass.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -730,15 +730,14 @@ Completed modules in this phase:
 8. Versioned migration runner tooling (`edd959a`, deployed and verified; no DB writes).
 9. Structured data + canonical URLs (`e4620ae`, deployed and verified).
 10. CSP report-only + axe automation (`2bcc146`, deployed and verified).
-11. Payment reversal review queue (working tree).
+11. Payment reversal review queue (`96c40db`, deployed and verified).
 
 Next exact steps:
-1. Commit the Phase 1j working tree, push to `intorma-new-ui` then `main` (merge, never
-   rebase, if branches diverge).
-2. Verify Web CI + Vercel success, smoke 12/12, `sw.js` `intorma-v35`, and report-only CSP header.
-3. With explicit approval and a fresh backup, run `npm run db:migrate:baseline -- --all
+1. With explicit approval and a fresh backup, run `npm run db:migrate:baseline -- --all
    --confirm-backup` once to register already-applied historical migrations. Do not re-run old SQL.
-4. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
+2. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
    reset delivery.
-5. Continue the remaining P1/P2 backlog (F-18 analytics deduplication, nonce CSP, CI a11y with
-   seeded DB), verifying each module before moving on.
+3. Continue the remaining P1/P2 backlog (nonce CSP promotion, CI a11y with seeded DB), verifying
+   each module before moving on.
+4. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+   OV/EV certificate for the Windows installer.
