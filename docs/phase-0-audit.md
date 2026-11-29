@@ -710,6 +710,26 @@ every inline/bootstrap script carrying that nonce (54/54, 35/35, 34/34, 31/31). 
 requests produced different nonces. Invalid code still returns 404, guests are still redirected
 from `/admin`, and `/api/health` keeps only the enforcing header.
 
+Production verification: `d334574` deployed (`intorma-v36`), Web CI + Vercel success, smoke 12/12,
+0 public order codes, and a nonce-bearing report-only header. On Vercel only the JSON-LD scripts
+received the nonce while external scripts did not; because the candidate is report-only this did
+not break anything. `123620c` forwards the nonce through the request CSP header so Next.js can
+tag external scripts too; production promotion was still pending at last check.
+
+### Phase 1m — customer password reset via Fonnte WhatsApp OTP
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Signed one-time OTP state (no schema change) | `src/lib/password-reset.ts` | 51 unit tests pass; tampering, expiry, wrong code, and changed password rejected |
+| Request/confirm server actions | `src/app/actions.ts` | IP + email + per-token rate limits, hashed code, one-time marker, session revocation, audit trail |
+| Public recovery page + login link | `src/app/lupa-password/page.tsx`, `src/components/PasswordResetForm.tsx`, `src/components/CustomerAuthForm.tsx`, `src/app/masuk/page.tsx` | local page renders 200, login links to recovery, axe passes 8 public pages |
+| A11y coverage | `scripts/a11y.mjs` | `/lupa-password` added to automated audit |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | local `intorma-v37`; pending production check |
+
+Generic responses are used for unknown emails and delivery failures so the endpoint cannot be used
+for account enumeration. The OTP code is never stored in plaintext: only a salted hash inside an
+HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash changes.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -743,9 +763,10 @@ from `/admin`, and `/api/health` keeps only the enforcing header.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1l — nonce CSP candidate** is implemented locally with typecheck, 47 unit
-tests, build, and multi-route runtime checks passing. F-04 baseline (`bdd9429`) is complete with
-7 migrations registered and 0 drift.
+Current module: **Phase 1m — Fonnte WhatsApp OTP password reset** is implemented locally with
+typecheck, 51 unit tests, build, and 8-page axe checks passing. F-04 baseline (`bdd9429`) is
+complete with 7 migrations registered and 0 drift; the nonce CSP fix (`123620c`) awaits production
+promotion.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -760,12 +781,16 @@ Completed modules in this phase:
 10. CSP report-only + axe automation (`2bcc146`, deployed and verified).
 11. Payment reversal review queue (`96c40db`, deployed and verified).
 12. F-04 logical backup + migration baseline (`bdd9429`; 7 applied, 0 drift).
-13. Nonce-based strict CSP candidate in report-only mode (working tree; `intorma-v36`).
+13. Nonce-based strict CSP candidate in report-only mode (`d334574`, deployed and verified).
+14. Nonce propagation fix for external scripts (`123620c`, Web CI + Vercel success; production
+    promotion pending).
+15. Fonnte WhatsApp OTP password reset (working tree; `intorma-v37`).
 
 Next exact steps:
-1. Commit and push the nonce CSP module, then verify Web CI/Vercel, smoke 12/12, `sw.js`
-   `intorma-v36`, and the nonce-bearing report-only header in production.
-2. Implement customer password reset via WhatsApp OTP using the already-active Fonnte provider,
-   with rate limits, hashed codes, and audit trail.
+1. Confirm `123620c` is live in production (main-app chunk hash changes from `565f02` to
+   `9357e0`) and external scripts carry the report-only nonce.
+2. Commit and push the OTP password reset module, then verify Web CI/Vercel, smoke 12/12, `sw.js`
+   `intorma-v37`, and the new `/lupa-password` route in production. Do not send real OTP messages
+   during verification.
 3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.

@@ -8,7 +8,7 @@ import { JSDOM } from "jsdom";
  * Tidak pernah menulis ke database dan tidak mengirim WhatsApp.
  */
 const base = (process.env.BASE_URL || "http://127.0.0.1:3000").replace(/\/$/, "");
-const paths = ["/", "/katalog", "/order", "/faq", "/masuk", "/kalkulator", "/contact"];
+const paths = ["/", "/katalog", "/order", "/faq", "/masuk", "/lupa-password", "/kalkulator", "/contact"];
 
 let failed = false;
 for (const path of paths) {

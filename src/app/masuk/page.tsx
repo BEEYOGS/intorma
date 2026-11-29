@@ -25,7 +25,9 @@ export default async function LoginPage({
       ? "Password berhasil diubah. Masuk lagi dengan password baru."
       : alasan === "sesi"
         ? "Semua perangkat telah dikeluarkan. Masuk lagi untuk melanjutkan."
-        : null;
+        : alasan === "reset"
+          ? "Password berhasil diganti. Masuk lagi dengan password baru."
+          : null;
 
   return (
     <div className="animate-in">

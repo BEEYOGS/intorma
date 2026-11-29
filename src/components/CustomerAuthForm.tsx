@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { loginCustomer, registerCustomer, type CustomerState } from "@/app/actions";
 import { PasswordField } from "@/components/PasswordField";
+import Link from "next/link";
 
 export function CustomerAuthForm({ next = "/portal" }: { next?: string }) {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -50,6 +51,12 @@ export function CustomerAuthForm({ next = "/portal" }: { next?: string }) {
               <span className="label">Password</span>
               <PasswordField name="password" autoComplete="current-password" required placeholder="Minimal 8 karakter" aria-invalid={Boolean(loginState?.error)} aria-describedby={loginState?.error ? "login-error" : undefined} />
             </label>
+            <Link
+              href="/lupa-password"
+              className="-mt-2 inline-flex min-h-12 items-center text-xs text-[var(--text-2)] underline underline-offset-4 hover:text-[var(--accent)]"
+            >
+              Lupa password? Pulihkan lewat WhatsApp
+            </Link>
             <p className="text-xs leading-5 text-mute">
               Pesanan lama dibuka lewat tautan pribadi dari WhatsApp. Butuh penggabungan akun? Hubungi admin.
             </p>

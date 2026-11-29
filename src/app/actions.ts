@@ -1,6 +1,7 @@
 "use server";
 
 import { randomBytes } from "node:crypto";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getServiceWithOptions, sql } from "@/lib/db";
@@ -39,6 +40,7 @@ import {
   hashPassword,
   revokeCustomerSessions,
   setCustomerSession,
+  sha256,
   verifyPasswordAsync,
 } from "@/lib/customer-auth";
 import {
@@ -54,7 +56,13 @@ import {
   uniqueOrderId,
   type PaymentMethod,
 } from "@/lib/payment";
-import { siteUrl } from "@/lib/wa";
+import { sendWA, siteUrl } from "@/lib/wa";
+import {
+  RESET_COOKIE,
+  RESET_TTL_MS,
+  issueResetToken,
+  verifyResetToken,
+} from "@/lib/password-reset";
 import { audit, AUDIT_ACTORS, customerActor } from "@/lib/audit";
 import {
   gatewayPaymentsToResolveOnManualPaid,
@@ -84,6 +92,7 @@ export type OrderState = {
 
 export type ActionResult = { ok?: boolean; error?: string; reset?: boolean } | null;
 export type CustomerState = { error?: string } | null;
+export type ResetState = { error?: string; ok?: string } | null;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const digits = (f: FormData, k: string) => str(f, k).replace(/\D/g, "");
@@ -1491,6 +1500,156 @@ export async function loginCustomer(_prev: CustomerState, f: FormData): Promise<
 export async function logoutCustomer() {
   await clearCustomerSession();
   redirect("/");
+}
+
+async function setResetCookie(token: string) {
+  (await cookies()).set(RESET_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: Math.ceil(RESET_TTL_MS / 1000),
+    path: "/",
+  });
+}
+
+async function resetRate(key: string, limit: number, windowMs: number): Promise<string | null> {
+  try {
+    const result = await rateLimit(key, limit, windowMs);
+    return result.ok ? null : rateLimitMessage(result);
+  } catch (error) {
+    console.error(`reset rate limit failed for ${key.split(":")[0]}`, error);
+    return "Layanan sedang sibuk. Coba lagi sebentar.";
+  }
+}
+
+/** Kode OTP dikirim ke WhatsApp yang tersimpan; email yang tidak ada tetap dapat jawaban umum. */
+export async function requestCustomerPasswordReset(
+  _prev: ResetState,
+  f: FormData,
+): Promise<ResetState> {
+  const limited = await actionRate("customer_reset_request", 3, 60 * 60_000);
+  if (limited) return { error: limited.error };
+
+  const email = str(f, "email").toLowerCase();
+  if (!EMAIL_RE.test(email) || email.length > 254) return { error: "Alamat email belum valid." };
+
+  const emailLimit = await resetRate(
+    `customer_reset_email:${sha256(email).slice(0, 24)}`,
+    3,
+    60 * 60_000,
+  );
+  if (emailLimit) return { error: emailLimit };
+
+  const rows = (await sql`
+    select id, wa, password_hash from customers where email = ${email} limit 1
+  `) as Array<{ id: number; wa: string; password_hash: string }>;
+  const customer = rows[0];
+  if (!customer) {
+    return { ok: "Jika email terdaftar, kode OTP dikirim ke WhatsApp pelanggan. Berlaku 10 menit." };
+  }
+
+  let issued: ReturnType<typeof issueResetToken>;
+  try {
+    issued = issueResetToken(Number(customer.id), String(customer.password_hash));
+  } catch {
+    return { error: "Layanan reset belum tersedia. Hubungi admin." };
+  }
+  await setResetCookie(issued.token);
+
+  const message =
+    `Kode reset password in.torma: ${issued.code}\n` +
+    "Berlaku 10 menit. Jangan bagikan kode ini.\n" +
+    "Bukan kamu? Abaikan pesan ini.";
+  const sent = await sendWA(String(customer.wa), message, {
+    idempotencyKey: `reset-${issued.tokenHash.slice(0, 24)}`,
+  });
+  await audit(
+    sent ? "password_reset_requested" : "password_reset_delivery_failed",
+    "customer",
+    customer.id,
+    { channel: "whatsapp" },
+    AUDIT_ACTORS.auth,
+  );
+  if (!sent) {
+    // Jangan bedakan jawaban untuk email tidak terdaftar vs gateway gagal.
+    (await cookies()).delete(RESET_COOKIE);
+    return { ok: "Jika email terdaftar, kode OTP dikirim ke WhatsApp pelanggan. Berlaku 10 menit." };
+  }
+  return { ok: "Jika email terdaftar, kode OTP dikirim ke WhatsApp pelanggan. Berlaku 10 menit." };
+}
+
+export async function confirmCustomerPasswordReset(
+  _prev: ResetState,
+  f: FormData,
+): Promise<ResetState> {
+  const limited = await actionRate("customer_reset_confirm", 5, 10 * 60_000);
+  if (limited) return { error: limited.error };
+
+  const token = (await cookies()).get(RESET_COOKIE)?.value ?? "";
+  if (!token) return { error: "Permintaan reset tidak ditemukan. Minta kode baru." };
+
+  const email = str(f, "email").toLowerCase();
+  const code = str(f, "code");
+  const next = String(f.get("password") ?? "");
+  const confirm = String(f.get("confirm") ?? "");
+  if (!EMAIL_RE.test(email) || email.length > 254) return { error: "Alamat email belum valid." };
+  if (next.length < CUSTOMER_PASSWORD_MIN) return { error: "Password baru minimal 8 karakter." };
+  if (next.length > CUSTOMER_PASSWORD_MAX) return { error: "Password baru terlalu panjang." };
+  if (next !== confirm) return { error: "Konfirmasi password tidak sama." };
+
+  const rows = (await sql`
+    select id, password_hash from customers where email = ${email} limit 1
+  `) as Array<{ id: number; password_hash: string }>;
+  const customer = rows[0];
+  if (!customer) return { error: "Kode atau email tidak sesuai." };
+
+  const verified = verifyResetToken(token, String(customer.password_hash), code);
+  if (!verified.ok) {
+    return {
+      error:
+        verified.reason === "expired"
+          ? "Kode kedaluwarsa. Minta kode baru."
+          : verified.reason === "code"
+            ? "Kode OTP tidak sesuai."
+            : "Permintaan reset tidak valid. Minta kode baru.",
+    };
+  }
+
+  const attempts = await resetRate(
+    `customer_reset_attempt:${verified.tokenHash.slice(0, 32)}`,
+    5,
+    10 * 60_000,
+  );
+  if (attempts) return { error: attempts };
+
+  // Sekali pakai: cookie bisa dipulihkan, tetapi kunci ini tidak bisa dipakai ulang.
+  const usedKey = `customer_reset_used:${verified.tokenHash}`;
+  const used = (await sql`
+    insert into auth_rate_limits (key, count, window_start)
+    values (${usedKey}, 0, now())
+    on conflict (key) do nothing
+    returning key
+  `) as Array<{ key: string }>;
+  if (!used[0]) return { error: "Kode ini sudah dipakai. Minta kode baru." };
+
+  const updated = (await sql`
+    update customers
+    set password_hash = ${hashPassword(next)}, token_version = token_version + 1
+    where id = ${verified.id} and password_hash = ${String(customer.password_hash)}
+    returning token_version
+  `) as Array<{ token_version: number }>;
+  if (!updated[0]) return { error: "Akun berubah saat proses. Minta kode baru." };
+
+  (await cookies()).delete(RESET_COOKIE);
+  await clearCustomerSession();
+  await audit(
+    "password_reset_completed",
+    "customer",
+    verified.id,
+    { channel: "whatsapp", token_version: Number(updated[0].token_version) },
+    AUDIT_ACTORS.auth,
+  );
+  redirect("/masuk?alasan=reset");
 }
 
 async function verifyCustomerCurrentPassword(customerId: number, current: string): Promise<boolean> {
