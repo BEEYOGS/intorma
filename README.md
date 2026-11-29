@@ -334,6 +334,29 @@ Disable-ScheduledTask -TaskName intorma-wa-agent
 > `DATABASE_URL`, ambil backup, dan pastikan skrip memang dimaksudkan. `db:drive-only` menghapus
 > kolom lama `uploads.data` dan bersifat destruktif.
 
+### Migration runner berversi
+
+`db/migrations/*.sql` kini dipantau oleh `scripts/db-migrate.mjs`. Versi = nama file tanpa `.sql`.
+Checksum SHA-256 dihitung dari isi file setelah normalisasi CRLF, jadi perubahan migrated file
+yang sudah terpasang terdeteksi sebagai drift dan tidak akan ditimpa.
+
+```bash
+npm run db:migrate:status    # baca status dari schema_migrations (aman)
+npm run db:migrate:plan      # rencana + checksum tanpa koneksi database (aman)
+npm run db:migrate:dry-run   # tampilkan SQL yang akan dijalankan (aman)
+npm run db:migrate:verify    # pastikan checksum cocok; exit 1 bila drift
+npm run db:backup            # WAJIB sebelum apply; simpan juga Neon branch snapshot
+npm run db:migrate:apply -- --all --confirm-backup
+npm run db:migrate:apply -- --to 2026-11-29-customer-session-version --confirm-backup
+npm run db:migrate:baseline -- --all --confirm-backup   # tandai riwayat tanpa menjalankan SQL
+```
+
+`apply`/`baseline` hanya diizinkan ke host `*.neon.tech`, wajib `--confirm-backup`, dan
+mencatat baris `schema_migrations` + `audit_log` dalam satu transaksi. Database yang sudah
+memiliki migrasi lama tetapi belum punya tabel `schema_migrations` harus menjalankan
+`baseline` dengan approval eksplisit — jangan mengulang SQL lama. `POST /api/db/migrate`
+sekarang bersifat **status-only** dan tidak lagi mengeksekusi `schema.sql` dari browser.
+
 ### Pembayaran
 
 Dua jalur bisa dipakai berdampingan:
@@ -535,7 +558,7 @@ scripts/wa-webhook.mjs   daftar/update webhook OpenWA ke situs publik
 scripts/wa-check.mjs     diagnosa provider/gateway/sesi/webhook/antrean
 scripts/smoke.mjs        pemeriksaan endpoint aman (BASE_URL bisa diubah)
 src/app/actions.ts       server action: order, login, admin CRUD, WA
-src/app/api/db/migrate   eksekutor schema.sql (admin-only + rate limit)
+src/app/api/db/migrate   status migrasi saja (admin-only + rate limit; tidak menjalankan DDL)
 src/app/api/wa/outbox    jembatan antrean untuk agent tanpa DB produksi
 src/app/api/wa/webhook   balasan otomatis "status INT-XXXXXX" (Fonnte/Meta/OpenWA)
 src/components           UI (Chrome, form order, editor admin, WhatsApp link)

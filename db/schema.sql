@@ -1,3 +1,13 @@
+-- Catatan versi migrasi versioned runner (lihat scripts/db-migrate.mjs).
+create table if not exists schema_migrations (
+  version text primary key,
+  checksum text not null,
+  applied_at timestamptz not null default now(),
+  applied_by text not null,
+  statement_count int not null default 0,
+  success boolean not null default true
+);
+
 create table if not exists services (
   id text primary key,
   name text not null,

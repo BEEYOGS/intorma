@@ -231,16 +231,18 @@ Severity reflects production impact and likelihood, not effort.
   channel decision is made.
 - **Phase:** 1d.
 
-### F-04 — No versioned migration runner or rollback path (High)
+### F-04 — No versioned migration runner or rollback path (High) — TOOLING READY
 
 - **Evidence:** `db/schema.sql` is idempotent DDL plus `ALTER TABLE` statements; one-off
   scripts (`scripts/migrate-*.mjs`) apply additional changes. There is no migration table,
   ordering, checksum, or down migration.
-- **Impact:** production and preview databases can drift; a failed deploy is hard to roll
-  back; new contributors cannot know which scripts already ran.
-- **Recommendation:** introduce numbered SQL migrations with a `schema_migrations` table,
-  a dry-run/plan mode, transaction per migration, and a documented backup step. Keep
-  `schema.sql` as the baseline for fresh databases only.
+- **Fix:** `src/lib/migrations.ts` computes version/checksum and parses statements
+  (`-- STATEMENT` marker or `$$`-aware semicolon split). `scripts/db-migrate.mjs` provides
+  `status`, `plan`, `dry-run`, `verify`, `apply --all|--to <version> --confirm-backup`, and
+  `baseline`. Apply/baseline are Neon-only, record `schema_migrations` + `audit_log` in one
+  transaction, and fail closed on checksum drift. `POST /api/db/migrate` is now status-only.
+- **Remaining:** explicit approval and backup snapshot before running `baseline` on the
+  existing production database; down migrations/rollback records still need to be authored.
 - **Phase:** 1.
 
 ### F-05 — No automated tests for critical logic (High) — PARTIALLY FIXED
@@ -444,7 +446,7 @@ Severity reflects production impact and likelihood, not effort.
 1. F-01 public activity feed PII (fixed in this phase).
 2. F-02 define and enforce RBAC for admin mutations (fixed in Phase 1c).
 3. F-03 customer session revocation + password change (fixed in Phase 1d; reset channel still undecided).
-4. F-04 versioned migrations.
+4. F-04 versioned migrations (tooling ready; production baseline needs approval).
 
 ### P1 — next
 
@@ -630,6 +632,19 @@ deployable), documentation update, and a clean commit.
 | Shared by promo endpoint and order creation | `src/app/api/promo/validate/route.ts`, `src/app/actions.ts` | typecheck |
 | Rounding/cap/invalid/eligibility tests | `tests/promo.test.ts` | `npm run test:unit` — 34/34 |
 
+### Phase 1g — versioned migration tooling
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Pure version/checksum/statement planner | `src/lib/migrations.ts`, `tests/migrations.test.ts` | `npm run test:unit` — 39/39 |
+| status/plan/dry-run/verify/apply/baseline CLI | `scripts/db-migrate.mjs`, `package.json` | `npm run db:migrate:plan` and `status` ran without writes |
+| Baseline table for fresh databases | `db/schema.sql` | typecheck, build |
+| Admin endpoint no longer executes DDL | `src/app/api/db/migrate/route.ts` | status-only response; smoke still expects 401 |
+| Usage + approval docs | `README.md` | documented backup and `--confirm-backup` gates |
+
+No production schema changes were made in this phase. `schema_migrations` will only be
+created by an explicitly approved `apply`/`baseline` run.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -660,8 +675,8 @@ deployable), documentation update, and a clean commit.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1f — promo math centralization** is implemented locally; typecheck,
-34 unit tests, and build pass. Commit, deploy, and production verification are pending.
+Current module: **Phase 1g — versioned migration tooling** is implemented locally; typecheck,
+39 unit tests, and build pass. No production database changes were made.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -670,14 +685,16 @@ Completed modules in this phase:
 4. Admin RBAC + actor attribution (`8252529`, deployed and verified; docs `7558d62`).
 5. Customer token version + password change + logout-all-devices (`27435f1`, deployed and verified; docs `0fdefe5`).
 6. Explicit audit actors + payment reversal/conflict handling (`c53bbf8`, deployed and verified).
-7. Centralized promo discount + eligibility helpers (working tree).
+7. Centralized promo discount + eligibility helpers (`22e052e`, deployed and verified).
+8. Versioned migration runner tooling (working tree; no DB writes).
 
 Next exact steps:
-1. Commit the Phase 1f working tree, push to `intorma-new-ui` then `main` (merge, never
+1. Commit the Phase 1g working tree, push to `intorma-new-ui` then `main` (merge, never
    rebase, if branches diverge).
 2. Verify Web CI + Vercel success, smoke 12/12, and `sw.js` still `intorma-v32`.
-3. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
+3. With explicit approval and a fresh backup, run `npm run db:migrate:baseline -- --all
+   --confirm-backup` once to register already-applied historical migrations. Do not re-run old SQL.
+4. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
    reset delivery.
-4. Begin **F-04**: versioned migration runner with `schema_migrations`, dry-run/plan mode,
-   and an explicit backup step. Do not run additional database changes without approval.
-5. Continue the remaining P1/P2 backlog, verifying each module before moving on.
+5. Continue the remaining P1/P2 backlog (CSP, structured data, a11y checks), verifying each
+   module before moving on.
