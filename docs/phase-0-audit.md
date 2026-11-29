@@ -695,6 +695,21 @@ no historical SQL was re-executed. No application schema changes were made in th
 | Post-change verification | production database | `db:migrate:status` and `verify`: 7 applied, 0 pending, 0 drift |
 | Docs | `README.md` | backup + baseline approval procedure documented |
 
+### Phase 1l — nonce-based strict CSP candidate (report-only)
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Per-request nonce + strict CSP candidate | `src/middleware.ts`, `src/lib/csp.ts`, `next.config.mjs` | middleware generates 16-byte CSPRNG nonce, sends `x-nonce` upstream, sets report-only candidate on all non-API routes |
+| Safe JSON-LD nonce propagation | `src/components/JsonLd.tsx` | JSON-LD script receives request nonce via `headers()` |
+| Unit tests | `tests/csp.test.ts` | 47 unit tests pass; malformed nonce rejected |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | local `intorma-v36`; pending production check |
+
+Local verification (`next start` on port 3100): `/`, `/faq`, `/admin/login`, and `/lacak/INT-AB1234`
+all returned 200 with the enforcing CSP intact, a report-only header containing a nonce, and
+every inline/bootstrap script carrying that nonce (54/54, 35/35, 34/34, 31/31). Two consecutive
+requests produced different nonces. Invalid code still returns 404, guests are still redirected
+from `/admin`, and `/api/health` keeps only the enforcing header.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -702,8 +717,8 @@ no historical SQL was re-executed. No application schema changes were made in th
 1. `operator` intentionally keeps price/payment/service-edit permissions for production
    continuity, but cannot manage accounts, change payment settings, delete orders, or
    delete services. Revisit if separate finance/catalog roles should be enforced.
-2. Which channel should customer password reset use: email (requires provider) or WhatsApp
-   OTP via Fonnte (already active)?
+2. ~~Which channel should customer password reset use?~~ **Decided:** WhatsApp OTP via the
+   already-active Fonnte provider; no new email vendor is needed.
 3. Is the public “Pesanan terbaru” section still wanted after anonymization? If it adds no
    value, remove it instead of showing service/status only.
 4. Should analytics revenue use `orders.price` (canonical order value) or `payments`
@@ -719,7 +734,7 @@ no historical SQL was re-executed. No application schema changes were made in th
 - OV/EV code-signing certificate for Windows SmartScreen.
 - Production confirmation of DB admin login after `ADMIN_PASSWORD_ENABLED=0`.
 - Any migration/seed/Fonnte setup requires explicit safe approval.
-- Email delivery provider (if email reset is chosen).
+- No email provider is needed; password reset will use Fonnte WhatsApp OTP.
 - `npm audit` reports a high advisory in PostCSS bundled by Next 15; the only offered fix is
   a breaking Next 16 upgrade. The existing stack is preserved deliberately; monitor and
   schedule a separate major-version migration with full regression tests.
@@ -728,9 +743,9 @@ no historical SQL was re-executed. No application schema changes were made in th
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1k — migration baseline and logical backup** is complete; 7 migrations
-registered with 0 drift after a read-only logical backup. Application code remains at the
-verified `intorma-v35` deployment.
+Current module: **Phase 1l — nonce CSP candidate** is implemented locally with typecheck, 47 unit
+tests, build, and multi-route runtime checks passing. F-04 baseline (`bdd9429`) is complete with
+7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -744,12 +759,13 @@ Completed modules in this phase:
 9. Structured data + canonical URLs (`e4620ae`, deployed and verified).
 10. CSP report-only + axe automation (`2bcc146`, deployed and verified).
 11. Payment reversal review queue (`96c40db`, deployed and verified).
-12. F-04 logical backup + migration baseline (working tree; 7 applied, 0 drift).
+12. F-04 logical backup + migration baseline (`bdd9429`; 7 applied, 0 drift).
+13. Nonce-based strict CSP candidate in report-only mode (working tree; `intorma-v36`).
 
 Next exact steps:
-1. Implement customer password reset via WhatsApp OTP using the already-active Fonnte provider,
+1. Commit and push the nonce CSP module, then verify Web CI/Vercel, smoke 12/12, `sw.js`
+   `intorma-v36`, and the nonce-bearing report-only header in production.
+2. Implement customer password reset via WhatsApp OTP using the already-active Fonnte provider,
    with rate limits, hashed codes, and audit trail.
-2. Continue the remaining P1/P2 backlog (nonce CSP promotion, CI a11y with seeded DB), verifying
-   each module before moving on.
 3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.

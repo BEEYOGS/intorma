@@ -1,5 +1,5 @@
 /* in.torma service worker — hanya aset publik dan halaman publik yang di-cache. */
-const CACHE = "intorma-v35";
+const CACHE = "intorma-v36";
 const SHELL = [
   "/",
   "/?source=installed_app",

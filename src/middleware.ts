@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { strictReportOnlyCsp } from "@/lib/csp";
 
 const COOKIE = "int_admin";
 const CODE_PATTERN = /^INT-(\d{9,}|[A-Z0-9]{6})$/;
@@ -61,8 +62,24 @@ async function adminCookieValid(request: NextRequest): Promise<boolean> {
   );
 }
 
+function createNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes));
+}
+
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  const nonce = createNonce();
+  const reportOnly = strictReportOnlyCsp(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("content-security-policy-report-only", reportOnly);
+  const withCsp = (response: NextResponse) => {
+    response.headers.set("Content-Security-Policy-Report-Only", reportOnly);
+    return response;
+  };
+  const next = () => NextResponse.next({ request: { headers: requestHeaders } });
 
   // Validasi kode di edge: notFound() di halaman yang sudah streaming sering
   // keluar dengan status 200. Middleware memastikan 404 nyata sebelum render.
@@ -70,19 +87,19 @@ export async function middleware(request: NextRequest) {
   if (codeMatch && !validOrderPathCode(codeMatch[1])) {
     const notFoundUrl = request.nextUrl.clone();
     notFoundUrl.pathname = "/not-found";
-    return NextResponse.rewrite(notFoundUrl, { status: 404 });
+    return withCsp(NextResponse.rewrite(notFoundUrl, { status: 404 }));
   }
 
-  if (path !== "/admin" && !path.startsWith("/admin/")) return NextResponse.next();
-  if (path === "/admin/login") return NextResponse.next();
-  if (await adminCookieValid(request)) return NextResponse.next();
+  if (path !== "/admin" && !path.startsWith("/admin/")) return withCsp(next());
+  if (path === "/admin/login") return withCsp(next());
+  if (await adminCookieValid(request)) return withCsp(next());
 
   if (request.method !== "GET" && request.method !== "HEAD") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return withCsp(NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
   }
-  return NextResponse.redirect(new URL("/admin/login", request.url));
+  return withCsp(NextResponse.redirect(new URL("/admin/login", request.url)));
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*", "/lacak/:code", "/nota/:code", "/bayar/:code"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml).*)"],
 };
