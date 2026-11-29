@@ -5,6 +5,7 @@ import { isValidCode, normalizeCode } from "@/lib/codes";
 import { cleanAccessToken, hasOrderAccess } from "@/lib/order-access";
 import { sql } from "@/lib/db";
 import { getCoreStatus, isSettlement } from "@/lib/payment";
+import { keepPaymentPendingAfterFailure } from "@/lib/payment-conflict";
 import { settleMidtransPayment } from "@/lib/payment-settle";
 
 export const runtime = "nodejs";
@@ -132,7 +133,8 @@ export async function GET(req: Request) {
       paymentType: status.paymentType,
       raw: status,
     });
-    if (settled.reason !== "reversed") {
+    const reversalReview = keepPaymentPendingAfterFailure(settled.reason);
+    if (!reversalReview) {
       await sql`update payments set status = 'failed' where id = ${pending.id} and status = 'pending'`;
     }
     const fresh = (await sql`select paid, status from orders where id = ${order.id}`)[0] as

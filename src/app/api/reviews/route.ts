@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { AUDIT_ACTORS, audit, customerActor } from "@/lib/audit";
 import { guardRate } from "@/lib/api-rate-limit";
 import { getCustomer } from "@/lib/customer-auth";
 import { sql } from "@/lib/db";
@@ -107,6 +108,13 @@ export async function POST(req: Request) {
         false
       )
     `;
+    await audit(
+      "create",
+      "review",
+      order?.id ?? null,
+      { rating, source: order ? "order" : "public", code: code ?? null },
+      customer ? customerActor(customer.id) : AUDIT_ACTORS.unknown,
+    );
     return NextResponse.json({ ok: true, pending: true });
   } catch (error) {
     return NextResponse.json(

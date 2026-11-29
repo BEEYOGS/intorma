@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { cookies } from "next/headers";
 import { sql } from "./db";
 import { verifyPasswordAsync } from "./customer-auth";
-import { audit } from "./audit";
+import { audit, AUDIT_ACTORS } from "./audit";
 import { clientKey, rateLimit } from "./rate-limit";
 import { can, type Permission } from "./permissions";
 
@@ -165,7 +165,13 @@ export async function login(password: string): Promise<boolean> {
 
   const credential = await verifyAdminCredential(password).catch(() => null);
   if (!credential) {
-    await audit("login_failed", "admin_session", null, { source: "password" }).catch(() => undefined);
+    await audit(
+      "login_failed",
+      "admin_session",
+      null,
+      { source: "password" },
+      AUDIT_ACTORS.auth,
+    ).catch(() => undefined);
     return false;
   }
   let version = 0;
@@ -183,7 +189,13 @@ export async function login(password: string): Promise<boolean> {
     maxAge: SESSION_MAX_AGE,
     path: "/",
   });
-  await audit("login", "admin_session", credential.username, { source: credential.source });
+  await audit(
+    "login",
+    "admin_session",
+    credential.username,
+    { source: credential.source },
+    credential.username,
+  );
   return true;
 }
 

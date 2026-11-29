@@ -66,11 +66,13 @@ export async function GET(req: Request) {
     );
   }
 
-  await audit("export", "orders", `${rows.length} baris`, {
-    actor: guard.actor.username,
-    range,
-    all,
-  }).catch(() => undefined);
+  await audit(
+    "export",
+    "orders",
+    `${rows.length} baris`,
+    { range, all },
+    guard.actor.username,
+  ).catch(() => undefined);
   const filename = `pesanan-${all ? "semua" : range + "hari"}.csv`;
   // BOM UTF-8 supaya Excel Indonesia membaca karakter lokal dengan benar.
   return new NextResponse(`\uFEFF${lines.join("\n")}`, {

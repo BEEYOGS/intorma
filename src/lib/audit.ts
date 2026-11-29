@@ -1,11 +1,25 @@
 import { sql } from "./db";
 
+/** Actor eksplisit untuk aksi tanpa sesi admin (webhook, cron, auth, pelanggan). */
+export const AUDIT_ACTORS = {
+  admin: "admin",
+  auth: "system:auth",
+  gateway: "system:gateway",
+  midtrans: "system:midtrans",
+  cron: "system:cron",
+  unknown: "anonymous",
+} as const;
+
+export function customerActor(id: number | string): string {
+  return `customer:${id}`;
+}
+
 export async function audit(
   action: string,
   entity: string,
   entityId?: string | number | null,
   meta?: Record<string, unknown>,
-  actor = "admin",
+  actor: string = AUDIT_ACTORS.admin,
 ): Promise<void> {
   try {
     await sql`

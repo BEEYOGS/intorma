@@ -54,7 +54,11 @@ import {
   type PaymentMethod,
 } from "@/lib/payment";
 import { siteUrl } from "@/lib/wa";
-import { audit } from "@/lib/audit";
+import { audit, AUDIT_ACTORS, customerActor } from "@/lib/audit";
+import {
+  gatewayPaymentsToResolveOnManualPaid,
+  type GatewayPaymentRow,
+} from "@/lib/payment-conflict";
 import { clientErrorMessage } from "@/lib/error";
 import {
   adminNoticeTemplate,
@@ -138,6 +142,7 @@ async function syncManualPayment(
   paid: boolean,
   paidAt: Date | null,
   proofUrl?: string | null,
+  actor = "admin",
 ): Promise<void> {
   if (price !== null) {
     await sql`
@@ -154,6 +159,39 @@ async function syncManualPayment(
       where order_id = ${id} and provider <> 'manual' and status = 'paid'
       limit 1`)[0];
     if (gatewayPaid) return;
+
+    // Tagihan gateway yang masih aktif dibatalkan lebih dulu. Tanpa ini admin
+    // bisa menandai lunas manual lalu Midtrans settle dan membuat dua baris paid.
+    const activeRows = (await sql`
+      select id, status,
+        coalesce(raw->>'order_id_used', raw->>'orderIdUsed') as order_id_used
+      from payments
+      where order_id = ${id} and provider = 'midtrans'
+        and status in ('pending', 'challenge')
+      order by id desc
+    `) as GatewayPaymentRow[];
+    for (const resolution of gatewayPaymentsToResolveOnManualPaid(activeRows)) {
+      if (resolution.orderIdUsed) {
+        await cancelCoreCharge(resolution.orderIdUsed).catch((error) =>
+          console.error("cancelCoreCharge failed", error),
+        );
+      }
+      await sql`
+        update payments
+        set status = 'failed',
+          raw = coalesce(raw, '{}'::jsonb) || jsonb_build_object(
+            'resolution', 'manual_paid',
+            'resolved_at', now()
+          )
+        where id = ${resolution.paymentId} and status in ('pending', 'challenge')`;
+      await audit(
+        "payment_resolved",
+        "order",
+        id,
+        { reason: "manual_paid", payment_id: resolution.paymentId },
+        actor,
+      );
+    }
     const updated = await sql`
       update payments set status = 'paid', paid_at = ${paidAt}
       where order_id = ${id} and provider = 'manual' and status in ('pending', 'paid')
@@ -504,33 +542,43 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
   }
 
   const adminActor = await currentAdmin();
-  await audit("create", "order", order.code, {
-    actor: adminActor?.username ?? "customer",
-    name: values.name,
-    service: svc.name,
-    price: finalPrice,
-    promo: promoCode,
-    discount: discountAmount,
-    wa: values.wa,
-  });
+  const orderActor = adminActor?.username ?? customerActor(customer?.id ?? "guest");
+  await audit(
+    "create",
+    "order",
+    order.code,
+    {
+      name: values.name,
+      service: svc.name,
+      price: finalPrice,
+      promo: promoCode,
+      discount: discountAmount,
+      wa: values.wa,
+    },
+    orderActor,
+  );
 
   redirect(withAccess(`/lacak/${order.code}?baru=1${waSent ? "" : "&wa=0"}`, order.access_token));
 }
 
 export async function approveReview(f: FormData): Promise<void> {
-  if ("error" in (await requireAdminPermission("reviews.moderate"))) return;
+  const guard = await requireAdminPermission("reviews.moderate");
+  if ("error" in guard) return;
   const id = Number(f.get("id"));
   if (!id) return;
   await sql`update reviews set approved = true where id = ${id}`;
+  await audit("approve", "review", id, {}, guard.actor.username);
   revalidatePath("/admin/ulasan");
   revalidatePath("/");
 }
 
 export async function deleteReview(f: FormData): Promise<void> {
-  if ("error" in (await requireAdminPermission("reviews.moderate"))) return;
+  const guard = await requireAdminPermission("reviews.moderate");
+  if ("error" in guard) return;
   const id = Number(f.get("id"));
   if (!id) return;
   await sql`delete from reviews where id = ${id}`;
+  await audit("delete", "review", id, {}, guard.actor.username);
   revalidatePath("/admin/ulasan");
   revalidatePath("/");
 }
@@ -565,7 +613,7 @@ export async function createPromo(_prev: ActionResult, f: FormData): Promise<Act
     return { error: "Kode promo sudah ada atau gagal disimpan." };
   }
 
-  await audit("create", "promo", code, { actor: guard.actor.username, type, value });
+  await audit("create", "promo", code, { type, value }, guard.actor.username);
   revalidatePath("/admin/promo");
   return { ok: true };
 }
@@ -577,7 +625,7 @@ export async function togglePromo(f: FormData): Promise<void> {
   const active = f.get("active") === "on";
   if (!id) return;
   await sql`update promo_codes set active = ${active} where id = ${id}`;
-  await audit("update", "promo", id, { actor: guard.actor.username, active });
+  await audit("update", "promo", id, { active }, guard.actor.username);
   revalidatePath("/admin/promo");
 }
 
@@ -668,11 +716,7 @@ export async function createAdminAccount(_prev: ActionResult, f: FormData): Prom
     returning id`;
   if (!rows[0]) return { error: "Username itu sudah dipakai." };
 
-  await audit("create", "admin_account", username, {
-    label,
-    role,
-    actor: guard.actor.username,
-  });
+  await audit("create", "admin_account", username, { label, role }, guard.actor.username);
   revalidatePath("/admin/akun");
   return { ok: true };
 }
@@ -734,13 +778,13 @@ export async function updateAdminAccount(_prev: ActionResult, f: FormData): Prom
       token_version = case when ${revoke} then token_version + 1 else token_version end
     where id = ${id}`;
 
-  await audit("update", "admin_account", row.username, {
-    label,
-    active,
-    role,
-    passwordChanged: Boolean(passwordRaw),
-    actor: guard.actor.username,
-  });
+  await audit(
+    "update",
+    "admin_account",
+    row.username,
+    { label, active, role, passwordChanged: Boolean(passwordRaw) },
+    guard.actor.username,
+  );
   revalidatePath("/admin/akun");
   return { ok: true };
 }
@@ -769,7 +813,7 @@ export async function deleteAdminAccount(f: FormData): Promise<ActionResult> {
     console.error("deleteAdminAccount failed", error);
     return { error: "Gagal menghapus akun. Pastikan masih ada akun admin lain." };
   }
-  await audit("delete", "admin_account", row.username, { actor: guard.actor.username });
+  await audit("delete", "admin_account", row.username, {}, guard.actor.username);
   revalidatePath("/admin/akun");
   return { ok: true };
 }
@@ -805,7 +849,7 @@ export async function updateOrder(_prev: ActionResult, f: FormData): Promise<Act
   const order = rows[0];
   if (!order) return { error: "Pesanan tidak ditemukan." };
 
-  await syncManualPayment(id, price, paid, paidAt, proofUrl);
+  await syncManualPayment(id, price, paid, paidAt, proofUrl, guard.actor.username);
 
   const statusChanged = prev.status !== status;
   const noteChanged = (prev.note ?? "") !== note;
@@ -841,19 +885,24 @@ export async function updateOrder(_prev: ActionResult, f: FormData): Promise<Act
     );
   }
 
-  await audit("update", "order", order.code, {
-    actor: guard.actor.username,
-    status,
-    price,
-    paid,
-    note: note || null,
-    statusChanged,
-    priceChanged,
-    paidChanged,
-    noteChanged,
-    internalNoteChanged,
-    proofUrlChanged: Boolean(proofUrl),
-  });
+  await audit(
+    "update",
+    "order",
+    order.code,
+    {
+      status,
+      price,
+      paid,
+      note: note || null,
+      statusChanged,
+      priceChanged,
+      paidChanged,
+      noteChanged,
+      internalNoteChanged,
+      proofUrlChanged: Boolean(proofUrl),
+    },
+    guard.actor.username,
+  );
 
   revalidatePath("/admin");
   revalidatePath(`/lacak/${order.code}`);
@@ -912,18 +961,19 @@ export async function quickUpdateOrder(input: {
     update orders set status = ${status}, paid = ${paid}, paid_at = ${paidAt},
       payment_status = ${paymentStatus}, updated_at = now()
     where id = ${id}`;
-  await syncManualPayment(id, price, paid, paidAt);
+  await syncManualPayment(id, price, paid, paidAt, null, guard.actor.username);
 
   if (status !== prev.status) {
     await sql`insert into order_events (order_id, status, note) values (${id}, ${status}, null)`;
   }
 
-  await audit("quick_update", "order", prev.code, {
-    actor: guard.actor.username,
-    field: input.kind,
-    status,
-    paid,
-  });
+  await audit(
+    "quick_update",
+    "order",
+    prev.code,
+    { field: input.kind, status, paid },
+    guard.actor.username,
+  );
 
   revalidatePath("/admin");
   revalidatePath(`/lacak/${prev.code}`);
@@ -949,7 +999,7 @@ export async function deleteOrder(_prev: ActionResult, f: FormData): Promise<Act
   // order_events punya ON DELETE CASCADE, jadi riwayat ikut terhapus.
   await sql`delete from orders where id = ${id}`;
 
-  await audit("delete", "order", code, { actor: guard.actor.username });
+  await audit("delete", "order", code, {}, guard.actor.username);
 
   revalidatePath("/admin");
   redirect(withQuery(str(f, "returnTo"), { deleted: code }));
@@ -1019,8 +1069,14 @@ export async function saveService(_prev: ActionResult, f: FormData): Promise<Act
     revalidatePath("/admin/layanan");
     revalidatePath("/");
     revalidatePath("/order");
-         await audit("create", "service", id, { name, price, pricingModel, active });
-     return { ok: true, reset: true };
+    await audit(
+      "create",
+      "service",
+      id,
+      { name, price, pricingModel, active },
+      guard.actor.username,
+    );
+    return { ok: true, reset: true };
   }
 
   const id = str(f, "id");
@@ -1034,7 +1090,13 @@ export async function saveService(_prev: ActionResult, f: FormData): Promise<Act
     where id = ${id} returning id`;
   if (!rows[0]) return { error: "Layanan tidak ditemukan." };
 
-  await audit("update", "service", id, { name, price, pricingModel, active });
+  await audit(
+    "update",
+    "service",
+    id,
+    { name, price, pricingModel, active },
+    guard.actor.username,
+  );
 
   revalidatePath("/admin/layanan");
   revalidatePath("/");
@@ -1061,7 +1123,7 @@ export async function deleteService(_prev: ActionResult, f: FormData): Promise<A
   await sql`update orders set service_id = null where service_id = ${id}`;
   await sql`delete from services where id = ${id}`;
 
-  await audit("delete", "service", id, { name: service.name, actor: guard.actor.username });
+  await audit("delete", "service", id, { name: service.name }, guard.actor.username);
 
   revalidatePath("/admin/layanan");
   revalidatePath("/admin");
@@ -1085,13 +1147,13 @@ export async function saveSettings(_prev: ActionResult, f: FormData): Promise<Ac
 
   await savePaymentSettings({ enabled, bankName, bankAccount, bankHolder, note });
 
-  await audit("update", "settings", "payment", {
-    actor: guard.actor.username,
-    enabled,
-    bankName,
-    bankAccount,
-    bankHolder,
-  });
+  await audit(
+    "update",
+    "settings",
+    "payment",
+    { enabled, bankName, bankAccount, bankHolder },
+    guard.actor.username,
+  );
 
   revalidatePath("/admin/pengaturan");
   revalidatePath("/");
@@ -1361,7 +1423,13 @@ export async function chargePayment(_prev: ActionResult, f: FormData): Promise<A
     // Charge sudah dibuat di Midtrans dengan ID deterministik. Percobaan
     // berikutnya memakai ID/Idempotency-Key yang sama, bukan tagihan baru.
     console.error("chargePayment save failed", error);
-    await audit("payment_charge_unsaved", "order", order.code, { order_id: charge.orderIdUsed });
+    await audit(
+      "payment_charge_unsaved",
+      "order",
+      order.code,
+      { order_id: charge.orderIdUsed },
+      order.customer_id ? customerActor(order.customer_id) : AUDIT_ACTORS.unknown,
+    );
     return { error: "Tagihan sedang diproses. Muat ulang halaman pembayaran." };
   }
 
@@ -1467,7 +1535,7 @@ export async function changeCustomerPassword(_prev: ActionResult, f: FormData): 
     "customer",
     customer.id,
     { source: "portal", token_version: Number(rows[0].token_version) },
-    `customer:${customer.id}`,
+    customerActor(customer.id),
   );
   redirect("/masuk?alasan=password");
 }
@@ -1493,7 +1561,7 @@ export async function logoutCustomerEverywhere(_prev: ActionResult, f: FormData)
     "customer",
     customer.id,
     { source: "portal", token_version: version },
-    `customer:${customer.id}`,
+    customerActor(customer.id),
   );
   redirect("/masuk?alasan=sesi");
 }
@@ -1548,18 +1616,21 @@ export async function bulkUpdateOrders(_prev: ActionResult, f: FormData): Promis
     const orderPaid = Boolean(o.paid);
     const paidAt = orderPaid ? (o.paid_at ? new Date(o.paid_at) : new Date()) : null;
     // Aksi massah hanya mengubah status: jangan menyentuh pembayaran.
-    if (setPaid) await syncManualPayment(Number(o.id), orderPrice, orderPaid, paidAt);
+    if (setPaid) {
+      await syncManualPayment(Number(o.id), orderPrice, orderPaid, paidAt, null, guard.actor.username);
+    }
     if (hasStatus) {
       await sql`insert into order_events (order_id, status, note) values (${o.id}, ${o.status}, null)`;
     }
   }
 
-  await audit("bulk_update", "order", codes.join(","), {
-    actor: guard.actor.username,
-    status: hasStatus ? status : null,
-    paid: setPaid ? paid : null,
-    count: rows.length,
-  });
+  await audit(
+    "bulk_update",
+    "order",
+    codes.join(","),
+    { status: hasStatus ? status : null, paid: setPaid ? paid : null, count: rows.length },
+    guard.actor.username,
+  );
 
   revalidatePath("/admin");
   revalidatePath("/admin/pelanggan");
@@ -1583,7 +1654,7 @@ export async function toggleReminders(_prev: ActionResult, f: FormData): Promise
       on conflict (key) do update set value = excluded.value`;
   }
 
-  await audit("update", "settings", "reminder", { actor: guard.actor.username, enabled, digest });
+  await audit("update", "settings", "reminder", { enabled, digest }, guard.actor.username);
   revalidatePath("/admin/pengaturan");
   return { ok: true };
 }

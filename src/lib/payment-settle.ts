@@ -1,9 +1,10 @@
 import { revalidatePath } from "next/cache";
-import { audit } from "@/lib/audit";
+import { audit, AUDIT_ACTORS } from "@/lib/audit";
 import { sql } from "@/lib/db";
 import { rupiah } from "@/lib/format";
 import { withAccess } from "@/lib/order-access";
 import { isSettlement, orderCodeFromId } from "@/lib/payment";
+import { REVERSAL_REVIEW_REASON } from "@/lib/payment-conflict";
 import { adminWhatsApp, sendWA, siteUrl, waTemplate } from "@/lib/wa";
 
 export type MidtransSettlement = {
@@ -34,7 +35,26 @@ type PaymentRow = {
   raw: unknown;
 };
 
+const SYSTEM_ACTOR = AUDIT_ACTORS.midtrans;
+
 const TERMINAL_FAILED = ["expire", "cancel", "deny", "chargeback", "refund", "partial_refund", "failure"];
+
+export const SETTLEMENT_REASONS = [
+  "order_not_found",
+  "fraud_deny",
+  "fraud_challenge",
+  "not_settled",
+  REVERSAL_REVIEW_REASON,
+  "amount_mismatch",
+  "paid",
+] as const;
+export type SettlementReason = (typeof SETTLEMENT_REASONS)[number];
+export type SettlementResult = {
+  ok: boolean;
+  code?: string;
+  reason?: SettlementReason;
+  already?: boolean;
+};
 
 async function findPayment(orderId: number, payload: MidtransSettlement): Promise<PaymentRow | undefined> {
   const byReference = (await sql`
@@ -114,12 +134,18 @@ async function finalizePaid(
   revalidatePath(`/lacak/${order.code}`);
   revalidatePath(`/bayar/${order.code}`);
   revalidatePath("/admin");
-  await audit("payment", "order", order.code, {
-    amount,
-    provider: "midtrans",
-    method: payload.paymentType ?? null,
-    transaction: payload.transactionId ?? payload.orderId,
-  });
+  await audit(
+    "payment",
+    "order",
+    order.code,
+    {
+      amount,
+      provider: "midtrans",
+      method: payload.paymentType ?? null,
+      transaction: payload.transactionId ?? payload.orderId,
+    },
+    SYSTEM_ACTOR,
+  );
 }
 
 /**
@@ -129,7 +155,7 @@ async function finalizePaid(
  */
 export async function settleMidtransPayment(
   payload: MidtransSettlement,
-): Promise<{ ok: boolean; code?: string; reason?: string; already?: boolean }> {
+): Promise<SettlementResult> {
   const code = orderCodeFromId(payload.orderId);
   const order = (await sql`
     select id, code, name, wa, price, paid, status, access_token from orders where code = ${code}
@@ -142,25 +168,46 @@ export async function settleMidtransPayment(
   if (payload.fraudStatus === "deny" || payload.fraudStatus === "challenge") {
     if (payment && payment.status !== String(payload.fraudStatus)) {
       await sql`update payments set status = ${payload.fraudStatus} where id = ${payment.id}`;
-      await audit("payment_fraud", "order", code, { status: payload.fraudStatus });
+      await audit(
+        "payment_fraud",
+        "order",
+        code,
+        { status: payload.fraudStatus },
+        SYSTEM_ACTOR,
+      );
     }
-    return { ok: true, code, reason: "fraud_" + payload.fraudStatus };
+    return {
+      ok: true,
+      code,
+      reason: payload.fraudStatus === "deny" ? "fraud_deny" : "fraud_challenge",
+    };
   }
 
   if (!isSettlement(payload.transactionStatus)) {
     if (TERMINAL_FAILED.includes(payload.transactionStatus)) {
-      if (payment && payment.status === "pending") {
-        await sql`update payments set status = 'failed' where id = ${payment.id}`;
-      }
       // Notifikasi gagal yang usang tidak boleh membalik order yang sudah lunas.
       // Tandai untuk review admin; pembatalan final lah yang memutuskan status.
-      if (order.paid && ["deny", "chargeback", "refund", "partial_refund", "failure"].includes(payload.transactionStatus)) {
-        await audit("payment_reversal_review", "order", code, {
-          status: payload.transactionStatus,
-          transaction: payload.transactionId ?? null,
-        });
+      const reversalReview =
+        order.paid &&
+        ["deny", "chargeback", "refund", "partial_refund", "failure"].includes(
+          payload.transactionStatus,
+        );
+      if (payment && payment.status === "pending" && !reversalReview) {
+        await sql`update payments set status = 'failed' where id = ${payment.id}`;
+      }
+      if (reversalReview) {
+        await audit(
+          "payment_reversal_review",
+          "order",
+          code,
+          {
+            status: payload.transactionStatus,
+            transaction: payload.transactionId ?? null,
+          },
+          SYSTEM_ACTOR,
+        );
         revalidatePath(`/admin`);
-        return { ok: true, code, reason: "reversal_review" };
+        return { ok: true, code, reason: REVERSAL_REVIEW_REASON };
       }
     }
     return { ok: true, code, reason: "not_settled" };
@@ -170,12 +217,18 @@ export async function settleMidtransPayment(
     console.warn(
       `[payment] nominal tidak cocok untuk ${order.code}: gateway=${payload.grossAmount}, snapshot=${amount}`,
     );
-    await audit("payment_rejected", "order", code, {
-      amount: payload.grossAmount,
-      expected: amount,
-      provider: "midtrans",
-      order_id: payload.orderId,
-    });
+    await audit(
+      "payment_rejected",
+      "order",
+      code,
+      {
+        amount: payload.grossAmount,
+        expected: amount,
+        provider: "midtrans",
+        order_id: payload.orderId,
+      },
+      SYSTEM_ACTOR,
+    );
     return { ok: true, code, reason: "amount_mismatch" };
   }
 

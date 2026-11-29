@@ -1,8 +1,9 @@
 # Phase 0 — Audit & Architecture Baseline
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through customer session
-revocation are implemented, committed, deployed, and verified in production.
-Last module: customer session versioning, password change, and logout-all-devices.
+revocation are implemented, committed, deployed, and verified in production; the payment
+actor/reversal/conflict module is implemented locally and awaiting deploy verification.
+Last module: explicit audit actors, payment reversal handling, and manual/gateway conflict.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -287,29 +288,28 @@ Severity reflects production impact and likelihood, not effort.
   `/admin/ulasan`.
 - **Phase:** 1.
 
-### F-09 — Audit actor is usually generic “admin” (Medium) — PARTIALLY FIXED
+### F-09 — Audit actor is usually generic “admin” (Medium) — FIXED
 
 - **Evidence:** `audit()` defaults `actor = "admin"`. Order, service, promo, and payment
   calls did not pass `currentAdmin().username`.
-- **Fix:** RBAC guards now return the authenticated actor, so order, bulk order, promo,
-  settings, reminder, service deletion, review, export, and admin-account audit rows
-  include the username in metadata. `createOrder` also labels admin-created orders with the
-  actual username instead of a generic `admin`.
-- **Remaining:** webhook/payment-settlement paths still call `audit()` without a user actor
-  (no human session exists there); they should use an explicit `system` actor. The
-  `audit()` default itself is unchanged to avoid an auth import cycle.
+- **Fix:** `src/lib/audit.ts` exports `AUDIT_ACTORS` (`system:auth`, `system:midtrans`,
+  `system:cron`, `anonymous`) and `customerActor(id)`. Every call site now passes an
+  explicit 5th argument: admins use `guard.actor.username`, customers use `customer:<id>`,
+  webhooks/cron/auth use system actors. `createOrder` labels admin-created orders with the
+  real username. Admin reviews, public review submission, cron runs, and CSV export are
+  now audited with the correct actor, so `/admin/audit` search by actor works.
 - **Phase:** 1.
 
-### F-10 — Payment reversal reason mismatch; no reconciliation queue (Medium)
+### F-10 — Payment reversal reason mismatch; no reconciliation queue (Medium) — PARTIALLY FIXED
 
-- **Evidence:** `settleMidtransPayment()` returns `reason: "reversal_review"` for a
-  post-payment failure notification, while `/api/payment/status` checks
+- **Evidence:** `settleMidtransPayment()` returned `reason: "reversal_review"` for a
+  post-payment failure notification, while `/api/payment/status` checked
   `settled.reason !== "reversed"`.
-- **Impact:** the branch always treats the result as “not reversed”. In practice it marks
-  the selected pending payment failed, which is often correct, but the intent is unclear
-  and there is no admin queue for `payment_reversal_review` audits.
-- **Recommendation:** define a typed settlement result, handle `reversal_review`
-  explicitly, and surface flagged orders in admin analytics/payment review.
+- **Fix:** `SettlementReason`/`SettlementResult` are now typed, the polling path uses
+  `keepPaymentPendingAfterFailure()` and explicitly preserves reversal reviews, and
+  `settleMidtransPayment()` no longer marks a pending row failed when the order is already
+  paid. All settlement audits use `system:midtrans`.
+- **Remaining:** surface `payment_reversal_review` audits as an admin review queue.
 - **Phase:** 2/5.
 
 ### F-11 — Order-code lookup revealed existence (Low) — FIXED
@@ -387,9 +387,12 @@ Severity reflects production impact and likelihood, not effort.
   Settlement sees `orders.paid = true`, repairs side effects, and returns `already`, but
   two paid payment rows can exist (manual + Midtrans). Revenue reporting that sums
   `payments` could double-count.
-- **Recommendation:** when marking paid manually, cancel/flag active gateway charges and
-  record the resolution; make analytics use a single canonical source (orders) or
-  deduplicate payments per order.
+- **Fix:** `syncManualPayment()` now finds active Midtrans rows (`pending`/`challenge`),
+  cancels their charges, marks them `failed` with a `manual_paid` resolution, and audits
+  each one with the admin actor. The rule is pure in `src/lib/payment-conflict.ts` and
+  covered by unit tests.
+- **Remaining:** deduplicate payments in analytics if revenue charts sum `payments`
+  directly; canonical source should remain `orders`.
 - **Phase:** 5.
 
 ### F-19 — Upload claim race could duplicate `order_files` (Low) — FIXED
@@ -449,9 +452,9 @@ Severity reflects production impact and likelihood, not effort.
    fixed in Phase 1b; promo/auth/DB integration pending).
 6. F-06 server-side max lengths (fixed in Phase 1a).
 7. F-07 remove or bind legacy `files` attachment path (fixed in Phase 1a).
-8. F-09 audit actor propagation (human actions fixed in Phase 1c; system actor pending).
-9. F-18 manual/gateway payment conflict handling.
-10. F-10 payment reversal review queue.
+8. F-09 audit actor propagation (fixed; explicit human/system/customer actors).
+9. F-18 manual/gateway payment conflict handling (fixed; unit tested).
+10. F-10 payment reversal handling (fixed; admin review queue still pending).
 11. F-13 web CI (fixed in Phase 1b).
 12. F-14 backup schedule + restore drill.
 
@@ -607,6 +610,17 @@ deployable), documentation update, and a clean commit.
 | Portal security UI and login status banner | `src/components/SecurityForm.tsx`, `src/app/portal/page.tsx`, `src/app/masuk/page.tsx` | typecheck, build |
 | Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v32` |
 
+### Phase 1e — audit actors and payment safety
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Explicit audit actor constants + helper | `src/lib/audit.ts` | all 27 `audit()` call sites pass a 5th argument |
+| Review/export/cron/auth actors | `src/app/actions.ts`, `src/app/api/reviews/route.ts`, `src/app/api/admin/export/orders/route.ts`, `src/app/api/cron/reminders/route.ts`, `src/lib/auth.ts` | typecheck, build |
+| Typed settlement result + Midtrans actors | `src/lib/payment-settle.ts` | typecheck, build |
+| Reversal review no longer fails a paid order | `src/lib/payment-settle.ts`, `src/app/api/payment/status/route.ts` | typecheck, build |
+| Manual paid cancels active gateway charges | `src/app/actions.ts`, `src/lib/payment-conflict.ts` | typecheck, build |
+| Payment conflict unit tests | `tests/payment-conflict.test.ts` | `npm run test:unit` — 29/29 |
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -637,21 +651,24 @@ deployable), documentation update, and a clean commit.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1d — customer session revocation** is implemented, committed
-(`27435f1`), deployed, and verified in production. The additive Neon migration was applied
-with the customer row count unchanged.
+Current module: **Phase 1e — audit actors and payment safety** is implemented locally;
+typecheck, 29 unit tests, and build pass. Commit, deploy, and production verification are
+pending.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
 2. Input/upload/lookup/export hardening (`24a3930`, deployed and verified).
 3. Unit tests + web CI (`b6be682`, deployed and verified).
 4. Admin RBAC + actor attribution (`8252529`, deployed and verified; docs `7558d62`).
-5. Customer token version + password change + logout-all-devices (`27435f1`, deployed and verified).
+5. Customer token version + password change + logout-all-devices (`27435f1`, deployed and verified; docs `0fdefe5`).
+6. Explicit audit actors + payment reversal/conflict handling (working tree).
 
 Next exact steps:
-1. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
+1. Commit the Phase 1e working tree, push to `intorma-new-ui` then `main` (merge, never
+   rebase, if branches diverge).
+2. Verify Web CI + Vercel success, smoke 12/12, and `sw.js` still `intorma-v32`.
+3. Decide the password-reset channel (email provider or Fonnte WhatsApp OTP) before adding
    reset delivery.
-2. Begin **F-04**: versioned migration runner with `schema_migrations`, dry-run/plan mode,
+4. Begin **F-04**: versioned migration runner with `schema_migrations`, dry-run/plan mode,
    and an explicit backup step. Do not run additional database changes without approval.
-3. Continue the remaining P1/P2 backlog in `docs/phase-0-audit.md`, verifying each module
-   before moving on.
+5. Continue the remaining P1/P2 backlog, verifying each module before moving on.

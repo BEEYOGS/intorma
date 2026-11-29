@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { AUDIT_ACTORS, audit } from "@/lib/audit";
 import { sql } from "@/lib/db";
 import { normalizeWA, rupiah, tanggal, tanggalHariIni, tanggalJam } from "@/lib/format";
 import { withAccess } from "@/lib/order-access";
@@ -265,6 +266,14 @@ export async function GET(req: Request) {
       }
     }
   }
+
+  await audit(
+    "run",
+    "reminders",
+    new Date().toISOString().slice(0, 10),
+    { candidates, sent, reorderSent, skipped, digest },
+    AUDIT_ACTORS.cron,
+  ).catch(() => undefined);
 
   return NextResponse.json({
     ok: true,
