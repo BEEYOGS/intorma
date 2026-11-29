@@ -1,7 +1,7 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening is in progress: public PII
-removal, input/upload hardening, unit tests, web CI, and admin RBAC are implemented.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through admin RBAC are
+implemented, committed, deployed, and verified in production.
 Last module: admin permission matrix with owner-only high-risk actions.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
@@ -583,7 +583,7 @@ deployable), documentation update, and a clean commit.
 | Owner-only role assignment in account manager | `src/app/admin/akun/page.tsx`, `src/components/AdminAccountManager.tsx` | typecheck, build |
 | Permission-filtered admin navigation | `src/lib/admin-tabs.ts`, `src/components/AdminShell.tsx`, `src/components/AdminBottomNav.tsx` | typecheck, build |
 | Human actor included in audit metadata | `src/app/actions.ts`, `src/app/api/admin/export/orders/route.ts` | typecheck, build |
-| Cache version bump | `public/sw.js`, `DESIGN.md` | production check pending after deploy |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v31` |
 
 ---
 
@@ -615,8 +615,8 @@ deployable), documentation update, and a clean commit.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1c — admin RBAC** is implemented and verified locally; commit and
-production verification are pending. No database changes were made.
+Current module: **Phase 1c — admin RBAC** is implemented, committed (`8252529`), deployed,
+and verified in production. No database changes were made.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -625,10 +625,9 @@ Completed modules in this phase:
 4. Admin RBAC + actor attribution (working tree, pending commit).
 
 Next exact steps:
-1. Commit the Phase 1c working tree and push to `intorma-new-ui` then `main` (merge, never
-   rebase, if branches diverge).
-2. Verify GitHub status for the new commit: Web CI success + Vercel success.
-3. Confirm production `sw.js` serves `intorma-v31` and smoke tests still pass.
-4. Begin **F-03**: add `customers.token_version`, include it in `int_customer`, enforce it
+1. Commit `8252529` was pushed to `intorma-new-ui` and `main`; Web CI and Vercel both
+   succeeded. Production `sw.js` serves `intorma-v31`, homepage PII checks remain clean,
+   and smoke tests pass 12/12.
+2. Begin **F-03**: add `customers.token_version`, include it in `int_customer`, enforce it
    in `getCustomer()`, and add password change + logout-all-devices. Decide the reset
    channel before enabling reset delivery. Do not run database changes without approval.
