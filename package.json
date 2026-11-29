@@ -37,6 +37,7 @@
     "wa:cloud:templates": "node scripts/meta-templates.mjs",
     "test:integrations": "tsx scripts/test-integrations.ts",
     "test:unit": "node --import tsx --test \"tests/*.test.ts\"",
+    "test:restore-drill": "node --import tsx scripts/restore-drill.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "test:a11y": "node scripts/a11y.mjs",
     "ci:cookies": "node scripts/ci-cookies.mjs",

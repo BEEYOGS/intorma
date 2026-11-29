@@ -64,3 +64,10 @@ jobs:
           done
           curl -sf http://127.0.0.1:3100/api/health > /dev/null || { cat /tmp/intorma-next.log; exit 1; }
           npm run test:a11y
+      - name: Restore drill (dummy data only)
+        env:
+          SOURCE_DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/intorma_ci
+          RESTORE_DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/intorma_restore
+        run: |
+          psql "$SOURCE_DATABASE_URL" -v ON_ERROR_STOP=1 -q -c 'create database intorma_restore'
+          npm run test:restore-drill

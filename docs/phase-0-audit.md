@@ -1,10 +1,11 @@
 # Phase 0 — Audit & Architecture Baseline
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through the interactive
-operations kanban are deployed and verified at `intorma-v39`. The F-04 migration baseline was
+operations kanban are deployed and verified at `intorma-v39`; scheduled encrypted backups and a
+restore drill are implemented and awaiting CI verification. The F-04 migration baseline was
 applied after a logical backup with 0 drift. Strict CSP remains report-only because Vercel
 Production strips the CSP request header needed for framework nonce injection.
-Last module: interactive operations kanban (drag/drop, filters, optimistic updates).
+Last module: scheduled encrypted backups + restore drill (F-14 tooling).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -351,13 +352,18 @@ Severity reflects production impact and likelihood, not effort.
   `intorma-new-ui` and on pull requests, with dummy non-production env values.
 - **Phase:** 8.
 
-### F-14 — Backup exists but no schedule or restore drill (Medium)
+### F-14 — Backup exists but no schedule or restore drill (Medium) — SCHEDULE + DRILL ADDED
 
-- **Evidence:** `scripts/backup-db.mjs` is manual; no cron/GitHub Action and no documented
+- **Evidence:** `scripts/backup-db.mjs` was manual; no cron/GitHub Action and no documented
   restore test.
-- **Impact:** recovery time is unknown; a bad migration could cause prolonged downtime.
-- **Recommendation:** schedule encrypted backups outside Vercel, define retention, and run
-  a restore into a disposable branch quarterly. Document RPO/RTO.
+- **Fix:** `.github/workflows/db-backup.yml` dumps daily at 03:00 UTC (10:00 WIB), encrypts with
+  AES-256/GPG, stores the artifact for 14 days, and skips safely when `PROD_DATABASE_URL` /
+  `BACKUP_PASSPHRASE` secrets are absent. `scripts/restore-drill.mjs` runs on every CI push with
+  disposable Postgres + dummy data, restores a dump into a second database, and compares row
+  counts per table. See `docs/backup-restore.md` for RPO/RTO and the manual production restore
+  procedure.
+- **Remaining:** configure the two repository secrets, then perform one quarterly production
+  restore into a disposable Neon database.
 - **Phase:** 8.
 
 ### F-15 — SEO and structured-data gaps (Low) — FIXED
@@ -471,7 +477,7 @@ Severity reflects production impact and likelihood, not effort.
 9. F-18 manual/gateway payment conflict handling (fixed; unit tested).
 10. F-10 payment reversal handling (fixed; admin review queue still pending).
 11. F-13 web CI (fixed in Phase 1b).
-12. F-14 backup schedule + restore drill.
+12. F-14 backup schedule + restore drill (tooling added; secrets + quarterly drill remaining).
 
 ### P2 — polish and growth
 
@@ -785,6 +791,18 @@ No migration, seed, WhatsApp message, or destructive DB change was needed. All m
 through `quickUpdateOrder`, which re-checks authentication, permission, expected state, payment
 consistency, `order_events`, and audit logging on the server.
 
+### Phase 1q — scheduled encrypted backups + restore drill
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Daily encrypted backup outside Vercel | `.github/workflows/db-backup.yml` | Workflow skips with a clear log when `PROD_DATABASE_URL` / `BACKUP_PASSPHRASE` are absent; otherwise AES-256 artifact with 14-day retention and SHA-256 in the build log |
+| Automated restore drill on every CI push | `.github/workflows/web-ci.yml`, `scripts/restore-drill.mjs` | Dumps CI dummy database, restores into a second disposable database, compares row counts for every base table |
+| Safety guards | `src/lib/backup-restore.ts`, `tests/backup-restore.test.ts` | Same-source target, malformed URL, and unprotected Neon target are rejected; credentials redacted from logs |
+| Runbook | `docs/backup-restore.md` | RPO 24h, RTO 30–60m, manual quarterly production restore into a disposable Neon database |
+
+No production DB was written and no secret was added to the repository. This closes the tooling
+side of F-14; only secret configuration and the quarterly production drill remain.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -821,10 +839,11 @@ consistency, `order_events`, and audit logging on the server.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1p — interactive operations kanban** (`14f320d`) is deployed and verified
-with typecheck, 61 unit tests, build, 13-page axe checks (including the board view), real browser
-drag/filter checks, Web CI, Vercel, smoke 12/12, and production `intorma-v39`. F-04 baseline
-(`bdd9429`) is complete with 7 migrations registered and 0 drift.
+Current module: **Phase 1q — scheduled encrypted backups + restore drill** is implemented and
+awaits CI verification. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
+build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
+production `intorma-v39`. F-04 baseline (`bdd9429`) is complete with 7 migrations registered and
+0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -847,11 +866,14 @@ Completed modules in this phase:
 17. CI a11y with ephemeral Postgres and authenticated pages (`f1c4404`, Web CI success).
 18. Responsive rotary time picker (`3a43fd7`, deployed and verified).
 19. Interactive operations kanban (`14f320d`, deployed and verified at `intorma-v39`).
+20. Scheduled encrypted backups + restore drill (F-14 tooling; awaiting CI verification).
 
 Next exact steps:
-1. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+1. Verify the new restore drill in Web CI, then configure `PROD_DATABASE_URL` and
+   `BACKUP_PASSPHRASE` repository secrets and confirm one scheduled encrypted artifact.
+2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-2. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
-3. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+4. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
