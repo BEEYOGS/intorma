@@ -1,9 +1,9 @@
 # Phase 0 — Audit & Architecture Baseline
 
 Status: **complete** (audit + baseline). Phase 1 hardening modules through the interactive
-operations kanban are implemented locally at `intorma-v39` and await deploy. The F-04 migration
-baseline was applied after a logical backup with 0 drift. Strict CSP remains report-only because
-Vercel Production strips the CSP request header needed for framework nonce injection.
+operations kanban are deployed and verified at `intorma-v39`. The F-04 migration baseline was
+applied after a logical backup with 0 drift. Strict CSP remains report-only because Vercel
+Production strips the CSP request header needed for framework nonce injection.
 Last module: interactive operations kanban (drag/drop, filters, optimistic updates).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
@@ -779,6 +779,7 @@ continues to convert it with `deadlineToUtc`. The drag only changes how the valu
 | RSC-safe props | `src/lib/board.ts`, `src/app/admin/page.tsx`, `src/lib/admin-tabs.ts`, `src/components/AdminShell.tsx`, `src/components/AdminBottomNav.tsx` | DB `Date` values serialized to strings; lucide icon components replaced by serializable keys so the admin shell hydrates |
 | A11y expansion | `scripts/a11y.mjs` | `/admin?view=board` added; 13 pages pass axe with signed admin/customer cookies |
 | Cache bump | `public/sw.js`, `DESIGN.md` | `intorma-v39` |
+| Production rollout | commit `14f320d` on both branches | Web CI `verify` success, Vercel success, smoke 12/12, production `sw.js` `intorma-v39`, production admin chunk contains `Papan produksi` / `Filter SLA papan` / `Lepas di`, public axe 8/8 |
 
 No migration, seed, WhatsApp message, or destructive DB change was needed. All mutations still go
 through `quickUpdateOrder`, which re-checks authentication, permission, expected state, payment
@@ -820,10 +821,10 @@ consistency, `order_events`, and audit logging on the server.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1p — interactive operations kanban** is implemented locally with typecheck,
-61 unit tests, build, 13-page axe checks (including the board view), and real browser drag/filter
-checks. It awaits commit, push, and production verification. F-04 baseline (`bdd9429`) is complete
-with 7 migrations registered and 0 drift.
+Current module: **Phase 1p — interactive operations kanban** (`14f320d`) is deployed and verified
+with typecheck, 61 unit tests, build, 13-page axe checks (including the board view), real browser
+drag/filter checks, Web CI, Vercel, smoke 12/12, and production `intorma-v39`. F-04 baseline
+(`bdd9429`) is complete with 7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -845,14 +846,12 @@ Completed modules in this phase:
 16. F-18 analytics source audit: all revenue sums read `orders`, not `payments`.
 17. CI a11y with ephemeral Postgres and authenticated pages (`f1c4404`, Web CI success).
 18. Responsive rotary time picker (`3a43fd7`, deployed and verified).
-19. Interactive operations kanban (working tree; `intorma-v39`).
+19. Interactive operations kanban (`14f320d`, deployed and verified at `intorma-v39`).
 
 Next exact steps:
-1. Commit and push the kanban, then verify Web CI/Vercel, smoke 12/12, `sw.js` `intorma-v39`,
-   and the board in production.
-2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+1. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+2. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
-4. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+3. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
