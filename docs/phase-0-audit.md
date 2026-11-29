@@ -3,10 +3,11 @@
 Status: **complete** (audit + baseline). Phase 1 hardening modules through the interactive
 operations kanban are deployed and verified at `intorma-v39`; scheduled encrypted backups and a
 restore drill passed Web CI on both branches. Promo-impact and cohort-retention BI sections are
-deployed and verified at `intorma-v40` with green Web CI and smoke 12/12. The F-04 migration
-baseline was applied after a logical backup with 0 drift. Strict CSP remains report-only because
-Vercel Production strips the CSP request header needed for framework nonce injection.
-Last module: promo impact + customer-retention cohorts (Phase 7 BI).
+deployed and verified at `intorma-v40` with green Web CI and smoke 12/12. Guarded migration
+rollback records passed Web CI on both branches; the F-04 baseline has 7 applied migrations,
+0 drift, and 7 matching down files. Strict CSP remains report-only because Vercel Production
+strips the CSP request header needed for framework nonce injection.
+Last module: guarded migration rollback records (F-04 tooling).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -848,7 +849,8 @@ No migration was applied or rolled back. This only adds recovery tooling and doc
    (cash collected)? Pick one before Phase 7.~~ **Decided:** canonical revenue source is
    `orders.price`; `payments` is used only for gateway status and settlement snapshots.
 5. The additive F-03 migration was explicitly approved and applied. Future structural
-   changes still wait for explicit approval; F-04 will add dry-run/plan and rollback records.
+   changes still wait for explicit approval; F-04 now has dry-run/plan baseline, checksum
+   verification, and 7 down-migration records, but applying a rollback still needs approval.
 
 ---
 
@@ -869,9 +871,9 @@ No migration was applied or rolled back. This only adds recovery tooling and doc
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1r — promo impact + customer-retention cohorts** (`405c4d0`) is deployed and
-verified with typecheck, 71 unit tests, build, Web CI on both branches, smoke 12/12, and production
-`intorma-v40`. Phase 1q
+Current module: **Phase 1s — guarded migration rollback records** (`522f9ca`) passed typecheck,
+72 unit tests, build, rollback-plan check, and Web CI on both branches. Phase 1r (`405c4d0`) is
+deployed and verified with 71 unit tests, smoke 12/12, and production `intorma-v40`. Phase 1q
 (`1ec722c`) passed typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web
 CI on both branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
 build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
@@ -901,13 +903,16 @@ Completed modules in this phase:
 19. Interactive operations kanban (`14f320d`, deployed and verified at `intorma-v39`).
 20. Scheduled encrypted backups + restore drill (`1ec722c`, Web CI verified on both branches).
 21. Promo impact + customer-retention cohorts (`405c4d0`, deployed and verified at `intorma-v40`).
+22. Guarded migration rollback records (`522f9ca`, Web CI verified on both branches).
 
 Next exact steps:
 1. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
-2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+2. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+   branch; never run it directly on production.
+3. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+4. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
-4. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+5. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
