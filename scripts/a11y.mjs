@@ -13,6 +13,7 @@ const adminPaths = [
   "/admin",
   "/admin?view=board",
   "/admin/analitik",
+  "/admin/notifikasi",
   "/admin/audit",
   "/admin/pembayaran",
 ];

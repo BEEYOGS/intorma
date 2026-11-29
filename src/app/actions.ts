@@ -638,6 +638,53 @@ export async function togglePromo(f: FormData): Promise<void> {
   revalidatePath("/admin/promo");
 }
 
+export async function retryWaOutbox(f: FormData): Promise<void> {
+  const guard = await requireAdminPermission("reminders.manage");
+  if ("error" in guard) return;
+  const limited = await actionRate("wa_outbox_admin", 30);
+  if (limited) return;
+  const id = Number(f.get("id"));
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+
+  const rows = (await sql`
+    select id, status, attempts from wa_outbox where id = ${id} limit 1
+  `) as Array<{ id: number | string; status: string; attempts: number | string }>;
+  const row = rows[0];
+  if (!row || row.status === "sent") return;
+
+  await sql`
+    update wa_outbox
+    set status = 'pending', attempts = 0, next_attempt_at = now(), last_error = null
+    where id = ${id}
+  `;
+  await audit(
+    "retry",
+    "wa_outbox",
+    id,
+    { from: row.status, previousAttempts: Number(row.attempts) || 0 },
+    guard.actor.username,
+  );
+  revalidatePath("/admin/notifikasi");
+}
+
+export async function discardWaOutbox(f: FormData): Promise<void> {
+  const guard = await requireAdminPermission("reminders.manage");
+  if ("error" in guard) return;
+  const limited = await actionRate("wa_outbox_admin", 30);
+  if (limited) return;
+  const id = Number(f.get("id"));
+  if (!Number.isSafeInteger(id) || id <= 0) return;
+
+  const deleted = (await sql`
+    delete from wa_outbox where id = ${id} and status = 'failed' returning id, status
+  `) as Array<{ id: number | string; status: string }>;
+  const row = deleted[0];
+  if (!row) return;
+
+  await audit("delete", "wa_outbox", id, { from: row.status }, guard.actor.username);
+  revalidatePath("/admin/notifikasi");
+}
+
 export async function lookupOrder(_prev: { error?: string } | null, f: FormData) {
   const limited = await actionRate("lookup_order", 12);
   if (limited) return { error: limited.error };

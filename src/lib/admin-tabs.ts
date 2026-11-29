@@ -4,6 +4,7 @@ import {
   ClipboardList,
   History,
   Layers3,
+  MessageCircle,
   Settings2,
   ShieldCheck,
   Star,
@@ -27,6 +28,7 @@ export const ADMIN_ICONS = {
   payment_review: Wallet,
   reviews: Star,
   promo: Tag,
+  notifications: MessageCircle,
   accounts: ShieldCheck,
   settings: Settings2,
 } as const satisfies Record<string, LucideIcon>;
@@ -49,6 +51,7 @@ export const adminTabs = [
   { href: "/admin/pembayaran", label: "Review pembayaran", short: "Bayar", key: "payment_review" },
   { href: "/admin/ulasan", label: "Ulasan", short: "Ulasan", key: "reviews" },
   { href: "/admin/promo", label: "Promo", short: "Promo", key: "promo" },
+  { href: "/admin/notifikasi", label: "Notifikasi", short: "WA", key: "notifications" },
   { href: "/admin/akun", label: "Akun admin", short: "Akun", key: "accounts" },
   { href: "/admin/pengaturan", label: "Pengaturan", short: "Setelan", key: "settings" },
 ] as const satisfies readonly AdminTabDefinition[];
@@ -62,6 +65,7 @@ const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
   payment_review: "finance.manage",
   reviews: "reviews.moderate",
   promo: "promos.manage",
+  notifications: "reminders.manage",
   accounts: "accounts.manage",
   settings: "settings.manage",
 };
