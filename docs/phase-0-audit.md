@@ -1,9 +1,10 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through the payment reversal
-review queue are deployed and verified at `intorma-v35`; the F-04 migration baseline was applied
-after a logical backup with 0 drift.
-Last module: migration baseline + logical backup tooling.
+Status: **complete** (audit + baseline). Phase 1 hardening modules through Fonnte WhatsApp OTP
+password reset are deployed and verified at `intorma-v37`; the F-04 migration baseline was applied
+after a logical backup with 0 drift. Strict CSP remains report-only because Vercel Production
+strips the CSP request header needed for framework nonce injection.
+Last module: Fonnte WhatsApp OTP password reset + F-18 revenue source audit.
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -403,8 +404,10 @@ Severity reflects production impact and likelihood, not effort.
   cancels their charges, marks them `failed` with a `manual_paid` resolution, and audits
   each one with the admin actor. The rule is pure in `src/lib/payment-conflict.ts` and
   covered by unit tests.
-- **Remaining:** deduplicate payments in analytics if revenue charts sum `payments`
-  directly; canonical source should remain `orders`.
+- **Analytics verification:** every revenue KPI and chart reads `orders.price`
+  (`admin/analitik`, `admin` dashboard, cron reminder snippet, CSV export). The `payments`
+  table is only read for gateway status, proof, and settlement snapshots, never as a revenue
+  sum, so duplicate payment rows cannot double-count revenue. Canonical source remains `orders`.
 - **Phase:** 5.
 
 ### F-19 — Upload claim race could duplicate `order_files` (Low) — FIXED
@@ -710,11 +713,14 @@ every inline/bootstrap script carrying that nonce (54/54, 35/35, 34/34, 31/31). 
 requests produced different nonces. Invalid code still returns 404, guests are still redirected
 from `/admin`, and `/api/health` keeps only the enforcing header.
 
-Production verification: `d334574` deployed (`intorma-v36`), Web CI + Vercel success, smoke 12/12,
-0 public order codes, and a nonce-bearing report-only header. On Vercel only the JSON-LD scripts
-received the nonce while external scripts did not; because the candidate is report-only this did
-not break anything. `123620c` forwards the nonce through the request CSP header so Next.js can
-tag external scripts too; production promotion was still pending at last check.
+Production verification: `d334574` deployed (`intorma-v36`) with Web CI + Vercel success, smoke
+12/12, 0 public order codes, and a nonce-bearing report-only header. `123620c` also deployed, but
+Vercel Production strips response-only `Content-Security-Policy` from the request pipeline, so
+Next.js does not auto-nonce framework scripts there even though `x-nonce` reaches the renderer.
+Only app-authored JSON-LD scripts carry the nonce; 39 framework inline scripts remain bare.
+Because the strict policy is report-only, nothing breaks. **Promotion to enforcing CSP is blocked**
+until the framework-nonce path works on Vercel (upstream Next.js limitation; breaking Next 16
+migration is deferred). The extra request header is harmless and kept for non-Vercel hosts.
 
 ### Phase 1m — customer password reset via Fonnte WhatsApp OTP
 
@@ -724,7 +730,8 @@ tag external scripts too; production promotion was still pending at last check.
 | Request/confirm server actions | `src/app/actions.ts` | IP + email + per-token rate limits, hashed code, one-time marker, session revocation, audit trail |
 | Public recovery page + login link | `src/app/lupa-password/page.tsx`, `src/components/PasswordResetForm.tsx`, `src/components/CustomerAuthForm.tsx`, `src/app/masuk/page.tsx` | local page renders 200, login links to recovery, axe passes 8 public pages |
 | A11y coverage | `scripts/a11y.mjs` | `/lupa-password` added to automated audit |
-| Cache version bump | `public/sw.js`, `DESIGN.md` | local `intorma-v37`; pending production check |
+| Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v37` |
+| Deploy + production | commit `76f683e` | Web CI + Vercel success, smoke 12/12, `/lupa-password` 200, 0 public order codes |
 
 Generic responses are used for unknown emails and delivery failures so the endpoint cannot be used
 for account enumeration. The OTP code is never stored in plaintext: only a salted hash inside an
@@ -750,6 +757,8 @@ HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash 
 
 ## 10. Blocked / external dependencies
 
+- Strict CSP enforcement: Vercel Production strips the CSP request header, so Next.js cannot
+  auto-nonce framework scripts there. Keep report-only until upstream/platform behavior changes.
 - Physical Android testing (back button, notch, camera, PWA install).
 - OV/EV code-signing certificate for Windows SmartScreen.
 - Production confirmation of DB admin login after `ADMIN_PASSWORD_ENABLED=0`.
@@ -763,10 +772,9 @@ HMAC-signed httpOnly cookie, and it is invalidated as soon as the password hash 
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1m — Fonnte WhatsApp OTP password reset** is implemented locally with
-typecheck, 51 unit tests, build, and 8-page axe checks passing. F-04 baseline (`bdd9429`) is
-complete with 7 migrations registered and 0 drift; the nonce CSP fix (`123620c`) awaits production
-promotion.
+Current module: **Phase 1m — Fonnte WhatsApp OTP password reset** is deployed and verified at
+`intorma-v37`; typecheck, 51 unit tests, build, 8-page axe checks, Web CI, Vercel, and smoke 12/12
+pass. F-04 baseline (`bdd9429`) is complete with 7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -782,15 +790,15 @@ Completed modules in this phase:
 11. Payment reversal review queue (`96c40db`, deployed and verified).
 12. F-04 logical backup + migration baseline (`bdd9429`; 7 applied, 0 drift).
 13. Nonce-based strict CSP candidate in report-only mode (`d334574`, deployed and verified).
-14. Nonce propagation fix for external scripts (`123620c`, Web CI + Vercel success; production
-    promotion pending).
-15. Fonnte WhatsApp OTP password reset (working tree; `intorma-v37`).
+14. Nonce propagation fix for external scripts (`123620c`, deployed; ineffective on Vercel
+    Production due to CDN header stripping).
+15. Fonnte WhatsApp OTP password reset (`76f683e`, deployed and verified).
+16. F-18 analytics source audit: all revenue sums read `orders`, not `payments`.
 
 Next exact steps:
-1. Confirm `123620c` is live in production (main-app chunk hash changes from `565f02` to
-   `9357e0`) and external scripts carry the report-only nonce.
-2. Commit and push the OTP password reset module, then verify Web CI/Vercel, smoke 12/12, `sw.js`
-   `intorma-v37`, and the new `/lupa-password` route in production. Do not send real OTP messages
-   during verification.
+1. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+   per-request nonces for framework scripts on production, or after a separately tested Next 16
+   migration.
+2. Run CI a11y with a seeded database and authenticated admin/tracking pages.
 3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
