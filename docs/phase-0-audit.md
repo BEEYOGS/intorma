@@ -1,10 +1,10 @@
 # Phase 0 — Audit & Architecture Baseline
 
-Status: **complete** (audit + baseline). Phase 1 hardening modules through the responsive rotary
-time picker are deployed and verified at `intorma-v38`. The F-04 migration baseline was applied
-after a logical backup with 0 drift. Strict CSP remains report-only because Vercel Production
-strips the CSP request header needed for framework nonce injection.
-Last module: responsive rotary time picker (drag/swipe + keyboard + responsive sizing).
+Status: **complete** (audit + baseline). Phase 1 hardening modules through the interactive
+operations kanban are implemented locally at `intorma-v39` and await deploy. The F-04 migration
+baseline was applied after a logical backup with 0 drift. Strict CSP remains report-only because
+Vercel Production strips the CSP request header needed for framework nonce injection.
+Last module: interactive operations kanban (drag/drop, filters, optimistic updates).
 Date: 2026-11-29
 Branch: `intorma-new-ui`
 Production: `https://intorma-psi.vercel.app`
@@ -768,6 +768,22 @@ service-worker cache version remains `intorma-v37`.
 Deadline semantics are unchanged: the hidden form value is still `HH:MM` in WIB and the server
 continues to convert it with `deadlineToUtc`. The drag only changes how the value is chosen.
 
+### Phase 1p — interactive operations kanban
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Drag/drop board with ghost card and drop-target highlight | `src/components/ProductionBoard.tsx` | Browser check on local admin board: dragging a card over another column shows `Lepas di Menunggu` and highlights the target; Escape cancels without mutation |
+| Keyboard alternative + optimistic updates | `src/components/ProductionBoard.tsx`, `src/app/actions.ts` | Arrow keys move across columns via `boardColumnShift`; `expectedStatus`/`expectedPaid` reject stale updates; rollback on error |
+| Local search, SLA and payment filters | `src/lib/board.ts`, `src/components/ProductionBoard.tsx` | Browser check: query `tidak-ada` and payment `paid` both show 0 of 1 card; pure filter/SLA tests pass |
+| Existing bulk-selection integration in board | `src/components/ProductionBoard.tsx` | `AdminSelectCode` reused on each card; no new DB table or action |
+| RSC-safe props | `src/lib/board.ts`, `src/app/admin/page.tsx`, `src/lib/admin-tabs.ts`, `src/components/AdminShell.tsx`, `src/components/AdminBottomNav.tsx` | DB `Date` values serialized to strings; lucide icon components replaced by serializable keys so the admin shell hydrates |
+| A11y expansion | `scripts/a11y.mjs` | `/admin?view=board` added; 13 pages pass axe with signed admin/customer cookies |
+| Cache bump | `public/sw.js`, `DESIGN.md` | `intorma-v39` |
+
+No migration, seed, WhatsApp message, or destructive DB change was needed. All mutations still go
+through `quickUpdateOrder`, which re-checks authentication, permission, expected state, payment
+consistency, `order_events`, and audit logging on the server.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -804,10 +820,10 @@ continues to convert it with `deadlineToUtc`. The drag only changes how the valu
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1o — responsive rotary time picker** is deployed and verified at
-`intorma-v38`: typecheck, 55 unit tests, build, 8-page public axe checks, real browser
-drag/keyboard checks, Web CI, Vercel, smoke 12/12, and production dial interaction. F-04 baseline
-(`bdd9429`) is complete with 7 migrations registered and 0 drift.
+Current module: **Phase 1p — interactive operations kanban** is implemented locally with typecheck,
+61 unit tests, build, 13-page axe checks (including the board view), and real browser drag/filter
+checks. It awaits commit, push, and production verification. F-04 baseline (`bdd9429`) is complete
+with 7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -829,11 +845,14 @@ Completed modules in this phase:
 16. F-18 analytics source audit: all revenue sums read `orders`, not `payments`.
 17. CI a11y with ephemeral Postgres and authenticated pages (`f1c4404`, Web CI success).
 18. Responsive rotary time picker (`3a43fd7`, deployed and verified).
+19. Interactive operations kanban (working tree; `intorma-v39`).
 
 Next exact steps:
-1. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+1. Commit and push the kanban, then verify Web CI/Vercel, smoke 12/12, `sw.js` `intorma-v39`,
+   and the board in production.
+2. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-2. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+3. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
-3. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+4. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.

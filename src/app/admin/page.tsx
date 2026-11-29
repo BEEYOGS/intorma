@@ -15,6 +15,7 @@ import { isAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { deadlineLabel, deadlineWib, jam, normalizeWA, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { STATUSES, STATUS_META, isStatus, type Status } from "@/lib/status";
+import { serializeBoardOrder } from "@/lib/board";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Admin", robots: { index: false } };
@@ -527,7 +528,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
           )}
         </div>
       ) : boardView ? (
-        <ProductionBoard orders={orders as any} returnTo={returnTo} />
+        <ProductionBoard orders={orders.map((row: any) => serializeBoardOrder(row))} returnTo={returnTo} />
       ) : (
         <>
           <div className="mt-4 hidden grid-cols-[7rem_minmax(0,1.2fr)_minmax(0,.85fr)_10rem_7rem_7rem_1.25rem] gap-4 border-b border-line px-3 pb-2 text-xs font-semibold uppercase tracking-[0.14em] text-mute md:grid">

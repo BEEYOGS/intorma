@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MoreHorizontal, X } from "lucide-react";
 import { MobileSheet } from "@/components/MobileSheet";
-import { adminTabs, primaryAdminTabKeys, type AdminTab, type AdminTabDefinition } from "@/lib/admin-tabs";
+import { ADMIN_ICONS, adminTabs, primaryAdminTabKeys, type AdminTab, type AdminTabDefinition } from "@/lib/admin-tabs";
 
 const primaryKeys = new Set<string>(primaryAdminTabKeys);
 const SHEET_ID = "admin-more-sheet";
@@ -49,7 +49,7 @@ export function AdminBottomNav({
 
   const renderTab = (tab: AdminTabDefinition) => {
     const on = active === tab.key;
-    const Icon = tab.icon;
+    const Icon = ADMIN_ICONS[tab.key];
     return (
       <li key={tab.key} className="min-w-0">
         <Link href={tab.href} aria-current={on ? "page" : undefined} className={tabClass(on)}>
@@ -118,7 +118,7 @@ export function AdminBottomNav({
           <ul className="grid grid-cols-2 gap-2">
             {moreTabs.map((tab) => {
               const on = active === tab.key;
-              const Icon = tab.icon;
+              const Icon = ADMIN_ICONS[tab.key];
               return (
                 <li key={tab.key}>
                   <Link

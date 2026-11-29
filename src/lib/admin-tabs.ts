@@ -13,28 +13,45 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+/**
+ * Nama ikon sengaja dipakai sebagai data, bukan komponen. AdminShell adalah
+ * Server Component dan AdminBottomNav adalah Client Component; mengirim fungsi
+ * ikon lintas boundary akan gagal di React Server Components.
+ */
+export const ADMIN_ICONS = {
+  orders: ClipboardList,
+  analytics: BarChart3,
+  customers: UsersRound,
+  services: Layers3,
+  audit: History,
+  payment_review: Wallet,
+  reviews: Star,
+  promo: Tag,
+  accounts: ShieldCheck,
+  settings: Settings2,
+} as const satisfies Record<string, LucideIcon>;
+
+export type AdminTab = keyof typeof ADMIN_ICONS;
+
 export type AdminTabDefinition = {
   href: string;
   label: string;
   short: string;
-  key: string;
-  icon: LucideIcon;
+  key: AdminTab;
 };
 
 export const adminTabs = [
-  { href: "/admin", label: "Pesanan", short: "Pesanan", key: "orders", icon: ClipboardList },
-  { href: "/admin/analitik", label: "Analitik", short: "Analitik", key: "analytics", icon: BarChart3 },
-  { href: "/admin/pelanggan", label: "Pelanggan", short: "Pelanggan", key: "customers", icon: UsersRound },
-  { href: "/admin/layanan", label: "Layanan & harga", short: "Layanan", key: "services", icon: Layers3 },
-  { href: "/admin/audit", label: "Log aktivitas", short: "Audit", key: "audit", icon: History },
-  { href: "/admin/pembayaran", label: "Review pembayaran", short: "Bayar", key: "payment_review", icon: Wallet },
-  { href: "/admin/ulasan", label: "Ulasan", short: "Ulasan", key: "reviews", icon: Star },
-  { href: "/admin/promo", label: "Promo", short: "Promo", key: "promo", icon: Tag },
-  { href: "/admin/akun", label: "Akun admin", short: "Akun", key: "accounts", icon: ShieldCheck },
-  { href: "/admin/pengaturan", label: "Pengaturan", short: "Setelan", key: "settings", icon: Settings2 },
+  { href: "/admin", label: "Pesanan", short: "Pesanan", key: "orders" },
+  { href: "/admin/analitik", label: "Analitik", short: "Analitik", key: "analytics" },
+  { href: "/admin/pelanggan", label: "Pelanggan", short: "Pelanggan", key: "customers" },
+  { href: "/admin/layanan", label: "Layanan & harga", short: "Layanan", key: "services" },
+  { href: "/admin/audit", label: "Log aktivitas", short: "Audit", key: "audit" },
+  { href: "/admin/pembayaran", label: "Review pembayaran", short: "Bayar", key: "payment_review" },
+  { href: "/admin/ulasan", label: "Ulasan", short: "Ulasan", key: "reviews" },
+  { href: "/admin/promo", label: "Promo", short: "Promo", key: "promo" },
+  { href: "/admin/akun", label: "Akun admin", short: "Akun", key: "accounts" },
+  { href: "/admin/pengaturan", label: "Pengaturan", short: "Setelan", key: "settings" },
 ] as const satisfies readonly AdminTabDefinition[];
-
-export type AdminTab = (typeof adminTabs)[number]["key"];
 
 const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
   orders: "orders.update",

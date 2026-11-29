@@ -4,7 +4,7 @@ import { ExternalLink, LogOut } from "lucide-react";
 import { adminLogout } from "@/app/actions";
 import { SITE_NAME } from "@/lib/site";
 import { currentAdmin } from "@/lib/auth";
-import { adminTabs, visibleAdminTabs, type AdminTab } from "@/lib/admin-tabs";
+import { ADMIN_ICONS, adminTabs, visibleAdminTabs, type AdminTab } from "@/lib/admin-tabs";
 import { AdminBottomNav } from "@/components/AdminBottomNav";
 import { CommandPaletteLazy } from "@/components/CommandPaletteLazy";
 import { AdminShortcuts } from "@/components/AdminShortcuts";
@@ -28,7 +28,7 @@ export async function AdminShell({ active, children }: { active: AdminTab; child
             <div className="hidden items-center gap-1 overflow-x-auto sm:flex" aria-label="Navigasi admin">
               {tabs.map((tab) => {
                 const on = active === tab.key;
-                const Icon = tab.icon;
+                const Icon = ADMIN_ICONS[tab.key];
                 return (
                   <Link
                     key={tab.key}

@@ -933,6 +933,9 @@ export async function quickUpdateOrder(input: {
   id: number;
   kind: "status" | "paid";
   value: string | boolean;
+  /** Optimistic UI mengirim nilai lama supaya geseran basi tidak menimpa update lain. */
+  expectedStatus?: string;
+  expectedPaid?: boolean;
 }): Promise<ActionResult> {
   const guard = await requireAdminPermission("orders.update");
   if ("error" in guard) return { error: guard.error };
@@ -946,6 +949,17 @@ export async function quickUpdateOrder(input: {
     | { code: string; status: string; price: number | null; paid: boolean; paid_at: Date | null }
     | undefined;
   if (!prev) return { error: "Pesanan tidak ditemukan." };
+
+  if (
+    input.expectedStatus !== undefined &&
+    isStatus(input.expectedStatus) &&
+    prev.status !== input.expectedStatus
+  ) {
+    return { error: "Status berubah sejak kartu dimuat. Segarkan halaman lalu coba lagi." };
+  }
+  if (input.expectedPaid !== undefined && Boolean(prev.paid) !== input.expectedPaid) {
+    return { error: "Pembayaran berubah sejak kartu dimuat. Segarkan halaman lalu coba lagi." };
+  }
 
   const price = prev.price == null ? null : Number(prev.price);
   let status = prev.status;

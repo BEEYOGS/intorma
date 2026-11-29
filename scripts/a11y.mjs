@@ -9,7 +9,13 @@ import { JSDOM } from "jsdom";
  */
 const base = (process.env.BASE_URL || "http://127.0.0.1:3000").replace(/\/$/, "");
 const publicPaths = ["/", "/katalog", "/order", "/faq", "/masuk", "/lupa-password", "/kalkulator", "/contact"];
-const adminPaths = ["/admin", "/admin/analitik", "/admin/audit", "/admin/pembayaran"];
+const adminPaths = [
+  "/admin",
+  "/admin?view=board",
+  "/admin/analitik",
+  "/admin/audit",
+  "/admin/pembayaran",
+];
 const customerPaths = ["/portal", "/portal/files", "/lacak/INT-290526001"];
 const adminCookie = process.env.A11Y_ADMIN_COOKIE || "";
 const customerCookie = process.env.A11Y_CUSTOMER_COOKIE || "";
@@ -32,8 +38,12 @@ for (const { path, cookie } of targets) {
     headers: cookie ? { cookie } : {},
   });
   const html = await response.text();
-  if (!response.ok || (cookie && new URL(response.url).pathname !== path)) {
-    console.error(`FAIL ${path}: HTTP ${response.status} (final ${new URL(response.url).pathname})`);
+  const wanted = new URL(`${base}${path}`);
+  const finalUrl = new URL(response.url);
+  const redirected =
+    finalUrl.pathname !== wanted.pathname || (wanted.search && finalUrl.search !== wanted.search);
+  if (!response.ok || (cookie && redirected)) {
+    console.error(`FAIL ${path}: HTTP ${response.status} (final ${finalUrl.pathname}${finalUrl.search})`);
     failed = true;
     continue;
   }
