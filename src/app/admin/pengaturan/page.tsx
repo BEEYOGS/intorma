@@ -29,6 +29,8 @@ export default async function SettingsAdmin() {
   const reminderEnabled = String(reminderRow?.value ?? "0") === "1";
   const digestRow = (await sql`select value from app_settings where key = 'admin_digest_enabled'`)[0];
   const digestEnabled = String(digestRow?.value ?? "1") !== "0";
+  const reorderRow = (await sql`select value from app_settings where key = 'reorder_enabled'`)[0];
+  const reorderEnabled = String(reorderRow?.value ?? "1") !== "0";
 
   return (
     <AdminShell active="settings">
@@ -79,9 +81,11 @@ export default async function SettingsAdmin() {
           <li>• Deadline H-2 atau sudah lewat: maksimal satu pengingat per pesanan per hari.</li>
           <li>• Belum dibayar: pengingat pada hari ke-2, 7, dan 14 sejak pesanan dibuat.</li>
           <li>• Rangkuman admin: sekali sehari, hanya kalau ada pesanan baru, menunggu konfirmasi, atau deadline dekat.</li>
+          <li>• Penawaran ulang: hanya untuk pelanggan dengan pesanan selesai dan bisa dimatikan di sini.</li>
         </ul>
         <form action={toggleRemindersAction} className="mt-5 space-y-3">
           <input type="hidden" name="digestForm" value="1" />
+          <input type="hidden" name="reorderForm" value="1" />
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block cursor-pointer">
               <input
@@ -110,6 +114,21 @@ export default async function SettingsAdmin() {
                 <span>
                   <span className="block text-sm font-semibold">Rangkuman admin</span>
                   <span className="mt-0.5 block text-xs text-mute">Sekali sehari ke WhatsApp admin</span>
+                </span>
+              </span>
+            </label>
+            <label className="block cursor-pointer">
+              <input
+                type="checkbox"
+                name="reorder"
+                defaultChecked={reorderEnabled}
+                className="peer sr-only"
+              />
+              <span className="check-tile peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+                <span aria-hidden className="check-box">✓</span>
+                <span>
+                  <span className="block text-sm font-semibold">Penawaran ulang</span>
+                  <span className="mt-0.5 block text-xs text-mute">Otomatis ke pelanggan aktif</span>
                 </span>
               </span>
             </label>

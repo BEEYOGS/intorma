@@ -102,3 +102,16 @@ test("private pages are noindex and tracking has a canonical URL", () => {
   assert.match(source("src/app/lacak/page.tsx"), /canonical: "\/lacak"/);
   assert.match(actions, /actionRate\("start_payment", 20\)/);
 });
+
+test("reorder reminders can be disabled from the settings page", () => {
+  const settings = source("src/app/admin/pengaturan/page.tsx");
+  const cron = source("src/app/api/cron/reminders/route.ts");
+  assert.match(settings, /reorder_enabled/);
+  assert.match(settings, /name="reorderForm" value="1"/);
+  assert.match(settings, /name="reorder"/);
+  assert.match(actions, /f\.get\("reorderForm"\) === "1"/);
+  assert.match(actions, /values \('reorder_enabled'/);
+  assert.match(actions, /reorder \}, guard\.actor\.username/);
+  assert.match(cron, /key = 'reorder_enabled'/);
+  assert.match(cron, /reorderEnabled/);
+});

@@ -8,8 +8,9 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: session-based chat console at `intorma.dev` (Phase 1x; commit `a704ae3`; deployed and
-verified with `intorma-v45`, Web CI green on both branches, smoke 15/15). Phase 1w (`373b51c`/`43e8d27`) is deployed and
+Last module: reorder reminder control in Pengaturan (Phase 1y; typecheck, 110 unit tests, and build
+green; pending deploy with cache `intorma-v46`). Phase 1x (`a704ae3`) is deployed and verified with
+`intorma-v45`, Web CI green on both branches, smoke 15/15. Phase 1w (`373b51c`/`43e8d27`) is deployed and
 verified with `intorma-v44`, Web CI green on both branches, smoke 15/15. Phase 1v is deployed and
 verified with `intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches,
 smoke 15/15.
@@ -909,6 +910,15 @@ CI sets `NEXT_PUBLIC_SITE_URL=https://example.com`; commit `43e8d27` made the as
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 The daemon still needs server-only `OPENCODE_BASE_URL` plus one gateway secret before chat can dispatch.
 
+### Phase 1y — reorder reminder control
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Owner control for reorder offers | `src/app/admin/pengaturan/page.tsx`, `src/app/actions.ts` | The existing `reorder_enabled` cron flag is now visible as a checkbox in Pengaturan. A `reorderForm` marker keeps older submissions compatible, unchecked boxes save `0`, and the change is written to the audit log with the other reminder toggles. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/platform-hardening.test.ts` | `intorma-v46`; typecheck clean, 110 unit tests pass, production build succeeds; CI/deploy/smoke pending this commit. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -953,8 +963,10 @@ The daemon still needs server-only `OPENCODE_BASE_URL` plus one gateway secret b
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1x — session-based chat at `intorma.dev`** is deployed and verified with
-commit `a704ae3`, Web CI green on both branches, production cache `intorma-v45`, canonical
+Current module: **Phase 1y — reorder reminder control** is implemented in the working tree with
+typecheck, 110 unit tests, and a successful production build; it is pending commit, Web CI on both
+branches, deployment with cache `intorma-v46`, and production smoke. Phase 1x (`a704ae3`) is deployed
+and verified with Web CI green on both branches, production cache `intorma-v45`, canonical
 `in-torma.vercel.app`, and smoke 15/15. Phase 1w
 (`373b51c`/`43e8d27`) is deployed and verified with Web CI green on both branches, production cache
 `intorma-v44`, canonical `in-torma.vercel.app`, and smoke 15/15. Phase 1v (`273700f`) is deployed
@@ -1003,6 +1015,8 @@ Completed modules in this phase:
 27. Session-based chat at `intorma.dev`: real OpenCode session list/history, stable message keys,
     session titles from prompts, response hygiene, and one mobile-first composer (Phase 1x, commit
     `a704ae3`, deployed and verified at `intorma-v45` with smoke 15/15).
+28. Reorder reminder control in Pengaturan, backed by audited `reorder_enabled` writes (Phase 1y,
+    pending deploy with cache `intorma-v46`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1019,18 +1033,20 @@ Next exact steps:
 5. ~~Push Phase 1x, confirm Web CI, deployment, `intorma-v45`, and rerun production smoke.~~ Done:
    commit `a704ae3`, Web CI 46420244162/46420251133 green, `sw.js` serves `intorma-v45`, canonical
    metadata still `in-torma.vercel.app`, smoke 15/15.
-6. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+6. Push Phase 1y to both branches, confirm Web CI, deployment, `intorma-v46` in production `sw.js`,
+   and rerun production smoke; then record the verification in this document.
+7. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
-7. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+8. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
    branch; never run it directly on production.
-8. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+9. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-9. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
-   using `/admin/dev`; never expose the daemon or paste its secret into chat.
-10. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+10. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+    using `/admin/dev`; never expose the daemon or paste its secret into chat.
+11. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
     OV/EV certificate for the Windows installer.
-11. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+12. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
 11. Remaining master-prompt gaps: bind anonymous uploads to an httpOnly session cookie, wrap promo
     claim + order insert in one transaction, expose `reorder_enabled` in settings, add real-browser
     contrast/Lighthouse CI, and configure server-only OpenCode env vars.
