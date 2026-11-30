@@ -1,25 +1,17 @@
 import Link from "next/link";
-import {
-  Calculator,
-  FolderOpen,
-  LayoutDashboard,
-  LayoutGrid,
-  LogIn,
-  LogOut,
-  PenLine,
-  Search,
-  UserRound,
-} from "lucide-react";
-import { logoutCustomer } from "@/app/actions";
+import { Calculator, LayoutGrid, LogIn, PenLine, Search } from "lucide-react";
 import { MobileNav } from "@/components/MobileNav";
-import { InstallNavButton } from "@/components/PWA";
-import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
 import { getCustomer } from "@/lib/customer-auth";
 
+/**
+ * Empat tujuan utama tetap terlihat di desktop; sisanya masuk satu menu grup.
+ * Di mobile, header hanya logo + aksi masuk + menu karena bottom nav sudah
+ * memegang empat tujuan yang sama.
+ */
 export async function TopBar({ isAdmin = false }: { isAdmin?: boolean }) {
   const customer = await getCustomer();
   const linkClass =
-    "inline-flex min-h-12 items-center gap-1.5 px-3 py-1.5 text-sm text-[var(--text-2)] hover:text-[var(--text)] transition-colors rounded-[var(--radius-sharp)] hover:bg-[var(--panel)]";
+    "inline-flex min-h-12 items-center gap-1.5 px-2.5 py-1.5 text-sm text-[var(--text-2)] transition-colors rounded-[var(--radius-sharp)] hover:bg-[var(--panel)] hover:text-[var(--text)] lg:px-3";
   const iconClass = "size-3.5 shrink-0 opacity-70";
 
   return (
@@ -28,7 +20,7 @@ export async function TopBar({ isAdmin = false }: { isAdmin?: boolean }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/int.svg" alt="in.torma" className="h-6 w-auto" />
       </Link>
-      <nav className="hidden items-center gap-1 sm:flex">
+      <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
         <Link href="/katalog" className={linkClass}>
           <LayoutGrid aria-hidden className={iconClass} /> Katalog
         </Link>
@@ -41,39 +33,15 @@ export async function TopBar({ isAdmin = false }: { isAdmin?: boolean }) {
         <Link href="/lacak" className={linkClass}>
           <Search aria-hidden className={iconClass} /> Lacak
         </Link>
-        <InstallNavButton className={`${linkClass} hidden md:inline-flex`} />
-        <WhatsAppLink
-          text="Halo in.torma, saya mau tanya soal layanan desain dan cetak."
-          className={linkClass}
-        >
-          <WhatsAppIcon aria-hidden className={iconClass} /> WhatsApp
-        </WhatsAppLink>
-        {customer ? (
-          <>
-            <Link href="/portal" className={`${linkClass} !text-[var(--text)]`}>
-              <UserRound aria-hidden className={iconClass} /> Portal
-            </Link>
-            <Link href="/portal/files" className={linkClass}>
-              <FolderOpen aria-hidden className={iconClass} /> File
-            </Link>
-            <form action={logoutCustomer} className="ml-1">
-              <button className="btn btn-ghost !h-12 !px-3 text-xs">
-                <LogOut aria-hidden className="size-3.5" /> Keluar
-              </button>
-            </form>
-          </>
-        ) : (
-          <Link href="/masuk" className="ml-1 btn btn-ghost !h-12 !px-3 text-xs">
+      </nav>
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {customer ? null : (
+          <Link href="/masuk" className="btn btn-ghost !h-12 !px-3 text-xs">
             <LogIn aria-hidden className="size-3.5" /> Masuk
           </Link>
         )}
-        {isAdmin && (
-          <Link href="/dashboard" className={`${linkClass} ml-2 !text-[var(--accent-2)]`}>
-            <LayoutDashboard aria-hidden className={iconClass} /> Dashboard
-          </Link>
-        )}
-      </nav>
-      <MobileNav loggedIn={Boolean(customer)} />
+        <MobileNav loggedIn={Boolean(customer)} isAdmin={isAdmin} />
+      </div>
     </header>
   );
 }

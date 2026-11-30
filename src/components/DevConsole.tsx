@@ -4,22 +4,22 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Check,
   ChevronDown,
-  ExternalLink,
   MessageSquare,
   Plus,
   RefreshCw,
   Send,
-  TerminalSquare,
   X,
 } from "lucide-react";
 import { toast } from "@/components/Toast";
 
+/** Status integrasi dihitung di server dari environment; tidak ada query DB baru. */
 export type DevContextCard = {
   key: string;
   title: string;
-  description: string;
+  role: string;
   href: string;
   configured: boolean;
+  hint: string;
 };
 
 type ModelOption = { id: string; label: string; available: boolean };
@@ -133,7 +133,7 @@ function BooleanBadge({ label, value }: { label: string; value: boolean }) {
   );
 }
 
-export function DevConsole({ contexts }: { contexts: DevContextCard[] }) {
+export function DevConsole() {
   const [status, setStatus] = useState<StatusState>(INITIAL_STATUS);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -521,31 +521,13 @@ export function DevConsole({ contexts }: { contexts: DevContextCard[] }) {
             )}
           </div>
 
-          <details className="mt-4 hidden border-t border-line pt-3 lg:block">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-semibold text-[var(--text)]">
-              <TerminalSquare aria-hidden className="size-4 text-accent" strokeWidth={1.8} />
-              Lingkungan kerja
-            </summary>
-            <div className="mt-2 space-y-1.5">
-              {contexts.map((context) => (
-                <a
-                  key={context.key}
-                  href={context.href}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="flex min-h-11 items-center justify-between gap-2 rounded-tag-sm px-2 text-xs text-mute hover:bg-white/[0.04] hover:text-[var(--text)]"
-                >
-                  <span className="truncate">{context.title}</span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    <span className={context.configured ? "text-accent" : ""}>
-                      {context.configured ? "Siap" : "Kosong"}
-                    </span>
-                    <ExternalLink aria-hidden className="size-3.5" />
-                  </span>
-                </a>
-              ))}
-            </div>
-          </details>
+          <a
+            href="#koneksi"
+            className="mt-4 flex min-h-11 items-center justify-between gap-2 border-t border-line pt-3 text-xs text-mute transition-colors hover:text-[var(--text)]"
+          >
+            Lihat peta koneksi aplikasi
+            <span aria-hidden className="text-accent">↑</span>
+          </a>
         </aside>
 
         <section className="card flex min-h-[34rem] flex-col overflow-hidden rounded-tag-lg lg:min-h-[calc(100vh-15rem)]" aria-label="Percakapan OpenCode">

@@ -8,9 +8,11 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: atomic promo/order writes and httpOnly upload-session binding (Phase 1z; commit
-`500947c`; deployed and verified with `intorma-v47`, Web CI 46423637751/46423645886 green on both
-branches, smoke 15/15 and a11y 8/8). Phase 1y (`35bdc6e`) is deployed and verified with
+Last module: grouped navigation on every device and a server-computed connection map for the owner
+console (Phase 2a; typecheck, 118 unit tests, build, local browser interaction, and local a11y 8/8
+green; pending deploy with cache `intorma-v48`). Phase 1z (`500947c`) is deployed and verified with
+`intorma-v47`, Web CI 46423637751/46423645886 green on both branches, smoke 15/15 and a11y 8/8.
+Phase 1y (`35bdc6e`) is deployed and verified with
 `intorma-v46`, Web CI green on both branches, smoke 15/15. Phase 1x (`a704ae3`) is deployed and verified with
 `intorma-v45`, Web CI green on both branches, smoke 15/15. Phase 1w (`373b51c`/`43e8d27`) is deployed and
 verified with `intorma-v44`, Web CI green on both branches, smoke 15/15. Phase 1v is deployed and
@@ -933,6 +935,17 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 The new route uses the existing rate limiter and never returns cookie contents to the browser.
 
+### Phase 2a — grouped navigation and owner console connection map
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| One information architecture for every device | `src/lib/admin-tabs.ts`, `src/components/AdminNavGroups.tsx`, `src/components/AdminMenu.tsx`, `src/components/AdminShell.tsx`, `src/components/AdminBottomNav.tsx` | The twelve admin destinations keep their routes, permissions, and shortcut order, but are grouped as Operasional / Pertumbuhan / Pengelolaan. Desktop shows four primary links plus one Menu popover; mobile shows the same four links plus the same grouped sheet. No horizontal scrolling or flat dumping ground remains. |
+| Storefront header consolidation | `src/components/TopBar.tsx`, `src/components/MobileNav.tsx` | Four primary links stay visible on desktop; account, help, install, and admin entry move into one keyboard-accessible menu available at every width. "Hitung cetak" is now reachable from the menu on mobile too. |
+| Clear owner console | `src/app/admin/dev/page.tsx`, `src/components/DevConsole.tsx` | A server-rendered connection map explains the flow Pelanggan → in.torma → layanan → console and shows six real integration states with public links and missing-config hints. Status comes from environment only; the console adds no DB query, no polling, and no secret to the client. Only the logo is the wordmark reading. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/nav-ux.test.ts` | `intorma-v48`; typecheck clean, 118 unit tests pass, production build succeeds, local browser check shows 4 header links, working focus-trapped menu with Escape restore, and no horizontal overflow; local a11y 8/8. CI/deploy/smoke pending this commit. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -977,9 +990,12 @@ The new route uses the existing rate limiter and never returns cookie contents t
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1z — atomic promo/order writes and httpOnly upload binding** is deployed and
-verified with commit `500947c`, Web CI 46423637751/46423645886 green on both branches, production
-cache `intorma-v47`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 1y
+Current module: **Phase 2a — grouped navigation and owner console connection map** is implemented
+in the working tree with typecheck, 118 unit tests, a successful production build, a local browser
+interaction check, and local a11y 8/8; it is pending commit, Web CI on both branches, deployment with
+cache `intorma-v48`, and production smoke. Phase 1z (`500947c`) is deployed and verified with Web CI
+46423637751/46423645886 green, production cache `intorma-v47`, canonical `in-torma.vercel.app`,
+smoke 15/15, and a11y 8/8. Phase 1y
 (`35bdc6e`) is deployed and verified with Web CI green on both branches, production cache
 `intorma-v46`, canonical `in-torma.vercel.app`, and smoke 15/15. Phase 1x (`a704ae3`) is deployed
 and verified with Web CI green on both branches, production cache `intorma-v45`, canonical
@@ -1035,6 +1051,8 @@ Completed modules in this phase:
     commit `35bdc6e`, deployed and verified at `intorma-v46` with smoke 15/15).
 29. Atomic promo claim + order insert, plus httpOnly session-bound uploads and session-tagged upload
     codes (Phase 1z, commit `500947c`, deployed and verified at `intorma-v47` with smoke 15/15).
+30. Grouped admin/storefront navigation and a server-computed owner connection map (Phase 2a, pending
+    deploy with cache `intorma-v48`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1058,17 +1076,19 @@ Next exact steps:
    and rerun production smoke; then record the verification in this document.~~ Done: commit
    `500947c`, Web CI 46423637751/46423645886 green, `sw.js` serves `intorma-v47`, canonical metadata
    still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
-8. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+8. Push Phase 2a to both branches, confirm Web CI, deployment, `intorma-v48` in production `sw.js`,
+   and rerun production smoke; then record the verification in this document.
+9. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
-9. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
-   branch; never run it directly on production.
-10. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+10. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+    branch; never run it directly on production.
+11. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
     per-request nonces for framework scripts on production, or after a separately tested Next 16
     migration.
-11. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+12. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
     using `/admin/dev`; never expose the daemon or paste its secret into chat.
-12. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+13. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
     OV/EV certificate for the Windows installer.
-13. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
-14. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
+14. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+15. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
     vars.

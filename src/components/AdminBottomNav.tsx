@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MoreHorizontal, X } from "lucide-react";
 import { MobileSheet } from "@/components/MobileSheet";
+import { AdminNavGroups } from "@/components/AdminNavGroups";
 import { ADMIN_ICONS, adminTabs, primaryAdminTabKeys, type AdminTab, type AdminTabDefinition } from "@/lib/admin-tabs";
 
 const primaryKeys = new Set<string>(primaryAdminTabKeys);
@@ -85,7 +86,7 @@ export function AdminBottomNav({
               <span aria-hidden className={iconClass(open || moreActive)}>
                 <MoreHorizontal className="size-[18px]" strokeWidth={open || moreActive ? 2 : 1.7} />
               </span>
-              <span className="max-w-full truncate">Lainnya</span>
+              <span className="max-w-full truncate">Menu</span>
             </button>
           </li>
         </ul>
@@ -102,7 +103,7 @@ export function AdminBottomNav({
             <div className="flex items-center justify-between gap-3 px-4 pb-1 pt-2">
               <div>
                 <p className="eyebrow">Navigasi admin</p>
-                <h2 id={SHEET_ID} className="mt-1 text-base font-semibold">Lainnya</h2>
+                <h2 id={SHEET_ID} className="mt-1 text-base font-semibold">Menu admin</h2>
               </div>
               <button
                 type="button"
@@ -115,28 +116,12 @@ export function AdminBottomNav({
             </div>
           }
         >
-          <ul className="grid grid-cols-2 gap-2">
-            {moreTabs.map((tab) => {
-              const on = active === tab.key;
-              const Icon = ADMIN_ICONS[tab.key];
-              return (
-                <li key={tab.key}>
-                  <Link
-                    href={tab.href}
-                    aria-current={on ? "page" : undefined}
-                    className={`flex min-h-14 items-center gap-3 rounded-[var(--radius-sharp)] border px-3 py-2 text-sm font-medium transition-colors ${
-                      on
-                        ? "border-[var(--border-2)] bg-[var(--panel-2)] text-[var(--text)]"
-                        : "border-[var(--border)] text-[var(--text-2)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={on ? 2 : 1.7} />
-                    <span className="truncate">{tab.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <AdminNavGroups
+            tabs={moreTabs}
+            active={active}
+            idPrefix="admin-mobile"
+            onNavigate={() => close(true)}
+          />
         </MobileSheet>
       )}
     </>
