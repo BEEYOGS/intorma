@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { cookies } from "next/headers";
 import "./globals.css";
 
 const fontSerifItalic = localFont({
@@ -19,6 +20,8 @@ import { InstallButtonLazy } from "@/components/InstallButtonLazy";
 import { AppBackHandler } from "@/components/AppBackHandler";
 import { QuickTools } from "@/components/QuickTools";
 import { JsonLd } from "@/components/JsonLd";
+import { AgeGate } from "@/components/AgeGate";
+import { AGE_CHOICE_COOKIE, comfortAttribute, isAgeChoice } from "@/lib/comfort";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { SITE_URL } from "@/lib/site";
 
@@ -57,8 +60,16 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const storedChoice = (await cookies()).get(AGE_CHOICE_COOKIE)?.value;
+  const ageChoice = isAgeChoice(storedChoice) ? storedChoice : undefined;
+
   return (
-    <html lang="id" className={fontSerifItalic.variable}>
+    <html
+      lang="id"
+      className={fontSerifItalic.variable}
+      data-comfort={comfortAttribute(ageChoice)}
+      data-age-gate={ageChoice ? "done" : "pending"}
+    >
       <head>
         <meta
           name="description"
@@ -69,6 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-dvh bg-[var(--bg)] text-[var(--text)]">
         <a href="#konten" className="skip-link">Lewati ke konten</a>
+        {ageChoice ? null : <AgeGate />}
         <ScrollProgress />
         <PageFade>
           {/* Satu main landmark untuk semua halaman; target skip link. */}

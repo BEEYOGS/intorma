@@ -2,6 +2,7 @@ import Link from "next/link";
 import { TopBar } from "@/components/TopBar";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
 import { IconForStatus } from "@/components/StatusIcon";
+import { ComfortToggle } from "@/components/ComfortToggle";
 import { STATUS_META, type Status } from "@/lib/status";
 import { CONTACT_EMAIL, SITE_NAME, TAGLINE, waDisplay } from "@/lib/site";
 
@@ -20,6 +21,7 @@ export function Footer() {
           <Link href="/#layanan" className="inline-flex min-h-12 items-center transition-colors hover:text-[var(--text)]">Layanan &amp; harga</Link>
           <Link href="/#pembayaran" className="inline-flex min-h-12 items-center transition-colors hover:text-[var(--text)]">Pembayaran</Link>
           <Link href="/faq" className="inline-flex min-h-12 items-center transition-colors hover:text-[var(--text)]">FAQ</Link>
+          <ComfortToggle className="text-sm text-[var(--text-3)]" />
           <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-12 items-center transition-colors hover:text-[var(--text)]">{CONTACT_EMAIL}</a>
           <WhatsAppLink
             text="Halo in.torma, saya mau tanya soal layanan desain dan cetak."

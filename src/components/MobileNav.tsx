@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { logoutCustomer } from "@/app/actions";
 import { InstallNavButton } from "@/components/PWA";
+import { ComfortToggle } from "@/components/ComfortToggle";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
 
 type NavLink = { href: string; label: string; icon: LucideIcon };
@@ -155,6 +156,9 @@ export function MobileNav({ loggedIn, isAdmin = false }: { loggedIn: boolean; is
 
             <p className="eyebrow mt-2 border-t border-[var(--border)] px-3 pb-2 pt-3">Akun</p>
             {accountLinks.map(renderLink)}
+
+            <p className="eyebrow mt-2 border-t border-[var(--border)] px-3 pb-2 pt-3">Tampilan</p>
+            <ComfortToggle className={rowClass} />
 
             <p className="eyebrow mt-2 border-t border-[var(--border)] px-3 pb-2 pt-3">Bantuan</p>
             <WhatsAppLink

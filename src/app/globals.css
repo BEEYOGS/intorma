@@ -880,10 +880,79 @@ button,
   }
 }
 
+/* Tampilan nyaman (40 tahun ke atas): tetap monokrom, hanya lebih besar dan kontras. */
+html[data-comfort="1"] {
+  --text-2: #d4d4d8;
+  --text-3: #b8b8c0;
+  --border-2: #52525b;
+  --fs-2xs: 13px;
+  --fs-xs: 14px;
+  --fs-sm: 16px;
+  --fs-base: 18px;
+  --fs-lg: 20px;
+  --fs-xl: 22px;
+  --fs-2xl: 26px;
+  --fs-3xl: 32px;
+  --topbar-height: 64px;
+  --bottom-bar-height: 64px;
+  --catalog-compact-height: 148px;
+}
+
+html[data-comfort="1"] body {
+  font-size: var(--fs-base);
+  line-height: 1.65;
+}
+
+html[data-comfort="1"] .btn,
+html[data-comfort="1"] .field,
+html[data-comfort="1"] .input,
+html[data-comfort="1"] .check-tile,
+html[data-comfort="1"] button,
+html[data-comfort="1"] [role="button"] {
+  min-height: 56px;
+  font-size: var(--fs-base);
+}
+
+html[data-comfort="1"] .btn {
+  min-height: 56px !important;
+  height: auto;
+  padding: 0 20px;
+  font-size: var(--fs-base);
+}
+
+html[data-comfort="1"] .field,
+html[data-comfort="1"] .input,
+html[data-comfort="1"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),
+html[data-comfort="1"] select,
+html[data-comfort="1"] textarea {
+  min-height: 56px;
+  padding: 12px 16px;
+  font-size: var(--fs-base);
+}
+
+html[data-comfort="1"] .label,
+html[data-comfort="1"] .eyebrow,
+html[data-comfort="1"] .tag,
+html[data-comfort="1"] .chip {
+  font-size: var(--fs-sm);
+}
+
 @media print {
   @page {
     size: A4;
     margin: 0;
+  }
+
+  /* Nota tetap memakai skala cetak asli meski tampilan layar diperbesar. */
+  html[data-comfort="1"] {
+    --fs-2xs: 11px;
+    --fs-xs: 12px;
+    --fs-sm: 14px;
+    --fs-base: 16px;
+    --fs-lg: 18px;
+    --fs-xl: 20px;
+    --fs-2xl: 24px;
+    --fs-3xl: 30px;
   }
 
   html,

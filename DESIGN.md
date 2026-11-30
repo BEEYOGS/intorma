@@ -80,6 +80,19 @@ and explicit errors may leave the monochrome palette; no glows are added.
 - Data voice: system monospace stack for codes, prices, labels, eyebrows,
   barcodes captions — uppercase, tracked, tabular-nums.
 
+### Age confirmation and comfort mode
+
+- The first visit shows one modal with exactly two large choices: "Ya, 40 tahun ke atas"
+  and "Belum, di bawah 40 tahun". No birth date or personal data is collected.
+- The server reads the `intorma_age_choice` cookie before rendering, so there is no
+  flash and returning visitors never see the modal again. Escape selects the
+  standard view; focus stays inside the dialog while it is open.
+- Comfort mode is a monochrome-only CSS override on `html[data-comfort="1"]`:
+  body 18px, small text 16px, controls 56px, stronger secondary text, and taller
+  top/bottom bars. The semantic status hues are unchanged.
+- `ComfortToggle` is reachable in the desktop header, mobile menu, and footer so
+  the choice can be reversed at any time. Print styles reset the type scale.
+
 ### Signature elements (komponen yang benar-benar ada)
 
 - `ScrollProgress` — 2px progress bar di atas halaman.
@@ -118,5 +131,5 @@ and explicit errors may leave the monochrome palette; no glows are added.
   customer logos, metrics, testimonials, or delivery promises.
 - Keep pages responsive, keyboard accessible, and readable at high contrast.
   Descriptive alt text for meaningful images; visible ink focus states.
-- PWA: public pages cached by `sw.js` (cache name `intorma-v51`); `/admin` and
+- PWA: public pages cached by `sw.js` (cache name `intorma-v52`); `/admin` and
   `/api` are never cached. Theme color memakai obsidian `#09090b`.
