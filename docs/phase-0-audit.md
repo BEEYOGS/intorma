@@ -8,8 +8,8 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: fixed mobile chrome and WebKit parity (Phase 1v; typecheck, 96 unit tests, and build
-green; browser-verified fixed nav/action bar at scroll; pending deploy with cache `intorma-v43`).
+Last module: fixed mobile chrome and WebKit parity (Phase 1v; deployed and verified with
+`intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches, smoke 15/15).
 Date: 2026-11-30
 Branch: `intorma-new-ui`
 Production: `https://in-torma.vercel.app`
@@ -873,7 +873,7 @@ attempting to start a server.
 | Print chrome selectors repaired | `StorefrontBottomNav.tsx`, `AdminBottomNav.tsx`, `globals.css` | navs now carry `storefront-bottom-nav`/`admin-bottom-nav` classes used by the existing print hide rules |
 | WebKit controls themed consistently | `src/app/globals.css` | global scrollbar, autofill, placeholder, number spinners, search icons, date/time indicators, file button, progress, checkbox/radio accent, and global tap highlight match the dark palette |
 | Offline shell aligned | `public/offline.html` | same `#09090b` canvas, `#0070f3` dot, `8px 8px 8px 0` corners, 48px targets, safe areas, and WebKit tap/scrollbar rules |
-| Cache bump and regression tests | `public/sw.js`, `DESIGN.md`, `tests/mobile-chrome.test.ts` | `intorma-v43`; typecheck clean, 96 unit tests pass, production build succeeds; CI/browser/deploy checks pending this commit |
+| Cache bump and regression tests | `public/sw.js`, `DESIGN.md`, `tests/mobile-chrome.test.ts` | `intorma-v43`; typecheck clean, 96 unit tests pass, production build succeeds; Web CI 46410710831/46410718347 green, browser-checked fixed bars, production smoke 15/15 |
 
 No schema, migration, seed, production DB, WhatsApp, or secret change was made.
 
@@ -961,15 +961,17 @@ Completed modules in this phase:
 24. Canonical domain, download UX restoration, and owner-only `intorma.dev` console (Phase 1u,
     commits `5e16d8a`/`cbb92ce`; Web CI green on both branches, canonical `in-torma.vercel.app`,
     smoke 15/15).
-25. Fixed mobile chrome and WebKit parity (Phase 1v, pending deploy with cache `intorma-v43`).
+25. Fixed mobile chrome and WebKit parity (Phase 1v, commit `273700f`, deployed and verified at
+    `intorma-v43` with smoke 15/15).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
    Done: commits `5e16d8a` and `cbb92ce`; all four Web CI runs succeeded.
 2. ~~Confirm the Vercel production alias and run production smoke.~~ Done: `in-torma.vercel.app`
    is public, canonical, and smoke is 15/15; `intorma-psi.vercel.app` remains active.
-3. Push Phase 1v to both branches, confirm Web CI, deployment, `intorma-v43` in production
-   `sw.js`, and rerun production smoke.
+3. ~~Push Phase 1v, confirm Web CI, deployment, `intorma-v43`, and rerun production smoke.~~ Done:
+   commit `273700f`, Web CI 46410710831/46410718347 green, `sw.js` serves `intorma-v43`, smoke
+   15/15, canonical metadata still `in-torma.vercel.app`.
 4. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
 5. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
