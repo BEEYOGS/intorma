@@ -50,6 +50,8 @@ export function OrderInspection({
         onClose={close}
         side="right"
         titleId={titleId}
+        initialFocusSelector="[data-inspection-close]"
+        panelClassName="!h-dvh !max-h-none !rounded-none sm:!rounded-tl-[12px]"
         header={
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="min-w-0">
@@ -60,6 +62,7 @@ export function OrderInspection({
             </div>
             <button
               type="button"
+              data-inspection-close
               onClick={close}
               aria-label="Tutup inspeksi"
               className="grid size-12 shrink-0 place-items-center rounded-[var(--radius-sharp)] text-ink/50 transition-colors hover:bg-white/[0.06] hover:text-ink sm:size-10"

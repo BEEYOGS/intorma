@@ -138,8 +138,13 @@ export function OrderEditor({
       </label>
 
       <div className="mt-5 grid gap-3">
-        <label className="block cursor-pointer">
-          <input type="checkbox" name="paid" defaultChecked={order.paid} className="peer sr-only" />
+        <label className="relative block cursor-pointer">
+          <input
+            type="checkbox"
+            name="paid"
+            defaultChecked={order.paid}
+            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+          />
           <span className="check-tile peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
             <span aria-hidden className="check-box">✓</span>
             <span>
@@ -149,8 +154,12 @@ export function OrderEditor({
           </span>
         </label>
 
-        <label className="block cursor-pointer">
-          <input type="checkbox" name="notify" className="peer sr-only" />
+        <label className="relative block cursor-pointer">
+          <input
+            type="checkbox"
+            name="notify"
+            className="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
+          />
           <span className="check-tile peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink">
             <span aria-hidden className="check-box">✓</span>
             <span>

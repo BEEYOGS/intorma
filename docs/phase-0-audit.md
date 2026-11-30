@@ -8,11 +8,12 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: grouped navigation on every device, a server-computed connection map for the owner
-console, and the supplied owner logo in navigation (Phase 2a; commit `aa62836`; deployed and verified
-with `intorma-v49`, Web CI 46426220456/46426227446 green on both branches, smoke 15/15 and a11y
-8/8). Phase 1z (`500947c`) is deployed and verified with `intorma-v47`, Web CI
-46423637751/46423645886 green on both branches, smoke 15/15 and a11y 8/8. Phase 1y (`35bdc6e`) is deployed and verified with
+Last module: stable order inspection with a full-height sheet, top-focused close control, and visible
+checkbox focus targets (Phase 2b; typecheck, 121 unit tests, build, and local browser interaction green;
+pending deploy with cache `intorma-v50`). Phase 2a (`aa62836`) is deployed and verified with
+`intorma-v49`, Web CI 46426220456/46426227446 green on both branches, smoke 15/15 and a11y 8/8.
+Phase 1z (`500947c`) is deployed and verified with `intorma-v47`, Web CI 46423637751/46423645886
+green on both branches, smoke 15/15 and a11y 8/8. Phase 1y (`35bdc6e`) is deployed and verified with
 `intorma-v46`, Web CI green on both branches, smoke 15/15. Phase 1x (`a704ae3`) is deployed and verified with
 `intorma-v45`, Web CI green on both branches, smoke 15/15. Phase 1w (`373b51c`/`43e8d27`) is deployed and
 verified with `intorma-v44`, Web CI green on both branches, smoke 15/15. Phase 1v is deployed and
@@ -947,6 +948,17 @@ The new route uses the existing rate limiter and never returns cookie contents t
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 
+### Phase 2b — stable order inspection sheet
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Full-height inspection drawer | `src/components/OrderInspection.tsx`, `src/components/MobileSheet.tsx` | The right-side inspection sheet now uses the full viewport height at every width instead of `92dvh`, so the clipped black strip at the bottom is gone. The scrollable body keeps safe-area padding and the swipe handle remains available. |
+| Predictable initial focus | `src/components/OrderInspection.tsx` | The dialog focuses its close button instead of the first hidden status radio, so opening an inspection no longer jumps the body scroll position. Escape, focus trap, and restore focus still come from `MobileSheet`. |
+| Visible checkbox targets | `src/components/OrderEditor.tsx` | The payment and WhatsApp checkboxes now cover their whole tile with a transparent native input, so the focus ring is visible on the tile and clicking the label cannot leave focus on a clipped control. The existing `Kabari klien lewat WhatsApp` message is unchanged. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/order-inspection.test.ts` | `intorma-v50`; typecheck clean, 121 unit tests pass, production build succeeds, local browser check shows full-height drawer, initial focus on close, body scroll 0, and checked-accent styling after toggling WhatsApp. CI/deploy/smoke pending this commit. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -991,8 +1003,10 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 2a — grouped navigation and owner console connection map** is deployed and
-verified with commit `aa62836`, Web CI 46426220456/46426227446 green on both branches, production
+Current module: **Phase 2b — stable order inspection sheet** is implemented in the working tree with
+typecheck, 121 unit tests, a successful production build, and a local browser interaction check; it is
+pending commit, Web CI on both branches, deployment with cache `intorma-v50`, and production smoke.
+Phase 2a (`aa62836`) is deployed and verified with Web CI 46426220456/46426227446 green, production
 cache `intorma-v49`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 1z
 (`500947c`) is deployed and verified with Web CI 46423637751/46423645886 green, production cache
 `intorma-v47`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 1y
@@ -1054,6 +1068,8 @@ Completed modules in this phase:
 30. Grouped admin/storefront navigation, a server-computed owner connection map, and the supplied
     owner logo in navigation (Phase 2a, commit `aa62836`, deployed and verified at `intorma-v49`
     with smoke 15/15).
+31. Full-height order inspection, top-focused close control, and visible checkbox focus targets
+    (Phase 2b, pending deploy with cache `intorma-v50`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1081,17 +1097,19 @@ Next exact steps:
    and rerun production smoke; then record the verification in this document.~~ Done: commit
    `aa62836`, Web CI 46426220456/46426227446 green, `sw.js` serves `intorma-v49`, canonical metadata
    still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
-9. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
-   scheduled encrypted artifact.
-10. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+9. Push Phase 2b to both branches, confirm Web CI, deployment, `intorma-v50` in production `sw.js`,
+   and rerun production smoke; then record the verification in this document.
+10. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+    scheduled encrypted artifact.
+11. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
     branch; never run it directly on production.
-11. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+12. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
     per-request nonces for framework scripts on production, or after a separately tested Next 16
     migration.
-12. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+13. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
     using `/admin/dev`; never expose the daemon or paste its secret into chat.
-13. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+14. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
     OV/EV certificate for the Windows installer.
-14. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
-15. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
+15. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+16. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
     vars.
