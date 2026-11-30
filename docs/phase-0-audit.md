@@ -10,8 +10,9 @@ at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel
 the CSP request header needed for framework nonce injection.
 Last module: design-package awareness with server-validated acknowledgment, a guarded OpenCode
 owner console with more read-only gateway views, and installer/PWA icons from the supplied logo
-(Phase 2e/2f; typecheck, 139 unit tests, build, local browser package callout and console tab/keyboard
-checks green; pending deploy with cache `intorma-v53`). Previous module: a first-visit age confirmation
+(Phase 2e/2f, commit `c34290d`, Web CI 46441299913/46441308788 green on both branches, production
+cache `intorma-v53`, canonical `in-torma.vercel.app`, smoke 15/15, a11y 8/8; typecheck, 139 unit tests,
+build, and local browser package callout/console tab checks green). Previous module: a first-visit age confirmation
 (40-year threshold) with a monochrome comfort view (Phase 2d, commit `4cc7158`, Web CI
 46433147364/46433155782 green, production cache `intorma-v52`, canonical `in-torma.vercel.app`,
 smoke 15/15, a11y 8/8). Earlier module: one Drive-folder destination for
@@ -997,7 +998,7 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 | --- | --- | --- |
 | Early package explanation | `src/components/OrderForm.tsx`, `DESIGN.md` | A blue monochrome callout appears as soon as a design service is selected, before option configuration. It derives package labels, descriptions, and price deltas from the selected service's `paket` option group, so no package amount is hardcoded. Copy covers concept/revision/posting coverage and warns that larger packages cost more while still being changeable before checkout. |
 | Explicit acknowledgment | `src/components/OrderForm.tsx`, `src/app/actions.ts` | A 48px `design_ack` checkbox is required for design services, saved/restored with the draft, reset on service change, and submitted through desktop, mobile, and Ctrl/Cmd+Enter paths. The server rechecks the acknowledgment before pricing and order creation, so bypassing the client cannot skip it. |
-| Tests | `tests/package-awareness.test.ts` | Dynamic package data, no hardcoded amounts, acknowledgment UI/field/draft behavior, and server validation are covered. Typecheck clean, 139 unit tests pass, production build succeeds. Local browser confirms the callout with real package rows and the required checkbox. |
+| Tests | `tests/package-awareness.test.ts` | Dynamic package data, no hardcoded amounts, acknowledgment UI/field/draft behavior, and server validation are covered. Typecheck clean, 139 unit tests pass, production build succeeds. Local browser confirms the callout with real package rows and the required checkbox. Deployed as `c34290d` with Web CI 46441299913/46441308788 green, production page showing the notice, `sw.js` serving `intorma-v53`, smoke 15/15, and a11y 8/8. |
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 
@@ -1008,7 +1009,7 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 | More OpenCode read views | `src/app/api/admin/opencode/route.ts`, `src/lib/opencode-gateway.ts` | Owner-only guarded GET now exposes allowlisted `agents`, `providers`, `plugins`, `location`, `stats`, and `server` views alongside status/sessions/messages. Upstream bodies are parsed, normalized, bounded, and sanitized; raw paths, URLs, keys, and secrets never reach the browser. POST dispatch, rate limits, and metadata-only audit are unchanged; no prompt/reply or tool output is stored in the app database. |
 | Console UX | `src/app/admin/dev/page.tsx`, `src/components/DevConsole.tsx`, `public/brand/opencode.svg` | Four ARIA tabs (Ringkasan, Sesi, Agen/Model, Percakapan), connected counts, quick actions, setup guidance for unconfigured state, real sessions/model list/composer, supplied `intorma.dev` wordmark as the only reading, and the official OpenCode logo asset. All targets are 48px, inputs remain 16px, Arial is used, and `#koneksi` appears once in the console. |
 | App icons | `public/icons/*`, `public/brand/app-logo*`, `src-tauri/icons/*`, `android/app/src/main/res/mipmap-*`, `public/manifest.webmanifest`, `src/app/layout.tsx` | The logo supplied for EXE/MSI/APK now generates PWA, Tauri, ico, and Android launcher/mipmap assets. Manifest and metadata icon URLs are version-bumped, and the service worker cache moves to `intorma-v53`. |
-| Tests and local check | `tests/dev-console-expanded.test.ts`, `public/sw.js` | Allowlisted views, safe normalization, no raw forwarding, no chat DB writes, accessible tabs, logos, 48px targets, and no mocks are covered. Typecheck clean, 139 unit tests pass, production build succeeds. Local browser confirms the package callout and console tabs with ArrowRight focus/panel changes; 503 unconfigured state renders useful guidance. CI/deploy/smoke pending this commit. |
+| Tests and local check | `tests/dev-console-expanded.test.ts`, `public/sw.js` | Allowlisted views, safe normalization, no raw forwarding, no chat DB writes, accessible tabs, logos, 48px targets, and no mocks are covered. Typecheck clean, 139 unit tests pass, production build succeeds. Local browser confirms the package callout and console tabs with ArrowRight focus/panel changes; 503 unconfigured state renders useful guidance. Deployed as `c34290d` with Web CI 46441299913/46441308788 green, production `sw.js` serving `intorma-v53`, `/admin/dev` redirecting unauthenticated visitors to login, dev gateway still 401, smoke 15/15, and a11y 8/8. |
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 
@@ -1057,10 +1058,10 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 ## 11. Current state & next exact steps
 
 Current module: **Phase 2e/2f — design package awareness, OpenCode owner console, and app icons** is
-implemented in the working tree with typecheck, 139 unit tests, a successful production build, local
-browser package callout and console tab/keyboard checks; it is pending commit, Web CI on both
-branches, deployment with cache `intorma-v53`, and production smoke/a11y. Phase 2d (**first-visit age
-confirmation and comfort view**) is deployed as `4cc7158` with Web CI 46433147364/46433155782 green,
+deployed and verified with commit `c34290d`, Web CI 46441299913/46441308788 green on both branches,
+production cache `intorma-v53`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Typecheck,
+139 unit tests, production build, local browser package callout, and console tab/keyboard checks are
+green. Phase 2d (**first-visit age confirmation and comfort view**) is deployed as `4cc7158` with Web CI 46433147364/46433155782 green,
 production cache `intorma-v52`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 2c
 (**one file destination, Arial type ladder, semantic statuses**) is deployed as `daa12f6` with Web CI
 46430838876/46430846589 green and production cache `intorma-v51`. Phase 2b (**stable order inspection sheet**) is deployed and verified with commit
@@ -1135,9 +1136,9 @@ Completed modules in this phase:
 33. First-visit age confirmation with a monochrome comfort view for visitors aged 40+ (Phase 2d,
     commit `4cc7158`, deployed and verified at `intorma-v52` with smoke 15/15).
 34. Early design-package explanation with dynamic package rows and server-validated acknowledgment
-    (Phase 2e, pending deploy with cache `intorma-v53`).
+    (Phase 2e, commit `c34290d`, deployed and verified at `intorma-v53` with smoke 15/15).
 35. Guarded OpenCode owner console with more read-only gateway views, tabs, real logos, and supplied
-    EXE/MSI/APK icons (Phase 2f, pending deploy with cache `intorma-v53`).
+    EXE/MSI/APK icons (Phase 2f, commit `c34290d`, deployed and verified at `intorma-v53`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1177,8 +1178,10 @@ Next exact steps:
     `sw.js`, and rerun production smoke/a11y; then record the verification in this document.~~ Done:
     commit `4cc7158`, Web CI 46433147364/46433155782 green, `sw.js` serves `intorma-v52`, canonical
     metadata still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
-12. Push Phase 2e/2f to both branches, confirm Web CI, deployment, `intorma-v53` in production
-    `sw.js`, and rerun production smoke/a11y; then record the verification in this document.
+12. ~~Push Phase 2e/2f to both branches, confirm Web CI, deployment, `intorma-v53` in production
+    `sw.js`, and rerun production smoke/a11y; then record the verification in this document.~~ Done:
+    commit `c34290d`, Web CI 46441299913/46441308788 green, `sw.js` serves `intorma-v53`, canonical
+    metadata still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
 13. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
     scheduled encrypted artifact.
 14. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
