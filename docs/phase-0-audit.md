@@ -9,8 +9,8 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
 Last module: a first-visit age confirmation (40-year threshold) with a monochrome comfort view for
-older visitors (Phase 2d; typecheck, 132 unit tests, build, local browser interaction, and local a11y
-8/8 green; pending deploy with cache `intorma-v52`). Previous module: one Drive-folder destination for
+older visitors (Phase 2d, commit `4cc7158`, Web CI 46433147364/46433155782 green on both branches,
+production cache `intorma-v52`, canonical `in-torma.vercel.app`, smoke 15/15, a11y 8/8). Previous module: one Drive-folder destination for
 uploaded and linked print files, Arial with a single type ladder, and semantic status colors (Phase 2c,
 commit `daa12f6`, Web CI 46430838876/46430846589 green on both branches, production cache
 `intorma-v51`). Stable order inspection (Phase 2b, commit `034c067`, Web CI
@@ -983,7 +983,7 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 | Age confirmation | `src/app/layout.tsx`, `src/components/AgeGate.tsx`, `src/lib/comfort.ts` | The server reads the `intorma_age_choice` cookie before rendering the shell, so the first visit shows a single modal with two large choices and returning visitors see no flash. The 40+ choice stores only a `standard`/`comfort` preference — no birth date or personal data. Focus starts on the first button, Tab is trapped, Escape selects standard, and body scroll is restored after a choice. |
 | Monochrome comfort view | `src/app/globals.css`, `DESIGN.md` | `html[data-comfort="1"]` raises the type ladder (body 18px, small text 16px), buttons and fields to 56px, darkens secondary text, and grows top/bottom bars. Status hues are untouched and print styles reset the type scale. |
 | Toggle everywhere | `src/components/TopBar.tsx`, `src/components/MobileNav.tsx`, `src/components/Chrome.tsx`, `src/components/ComfortToggle.tsx` | The same accessible toggle is available in the desktop header, mobile menu, and footer with `aria-pressed`, so the choice can be reversed without clearing data. |
-| Cache bump and tests | `public/sw.js`, `tests/age-gate.test.ts` | `intorma-v52`; typecheck clean, 132 unit tests pass, production build succeeds, local browser confirms the modal, first focus, cookie persistence, Arial 18px body in comfort mode, 56px targets, scroll restoration, and no modal on reload. Local a11y 8/8 with 0 minor violations. CI/deploy/smoke pending this commit. |
+| Cache bump and tests | `public/sw.js`, `tests/age-gate.test.ts` | `intorma-v52`; typecheck clean, 132 unit tests pass, production build succeeds, local browser confirms the modal, first focus, cookie persistence, Arial 18px body in comfort mode, 56px targets, scroll restoration, and no modal on reload. Deployed as `4cc7158` with Web CI 46433147364/46433155782 green, production `sw.js` serving `intorma-v52`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8 with 0 minor violations. |
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 
@@ -1031,12 +1031,11 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 2d — first-visit age confirmation and comfort view** is implemented in the
-working tree with typecheck, 132 unit tests, a successful production build, local browser interaction
-checks, and local a11y 8/8; it is pending commit, Web CI on both branches, deployment with cache
-`intorma-v52`, and production smoke. Phase 2c (**one file destination, Arial type ladder, semantic
-statuses**) is deployed as `daa12f6` with Web CI 46430838876/46430846589 green and production cache
-`intorma-v51`. Phase 2b (**stable order inspection sheet**) is deployed and verified with commit
+Current module: **Phase 2d — first-visit age confirmation and comfort view** is deployed and verified
+with commit `4cc7158`, Web CI 46433147364/46433155782 green on both branches, production cache
+`intorma-v52`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 2c (**one file
+destination, Arial type ladder, semantic statuses**) is deployed as `daa12f6` with Web CI
+46430838876/46430846589 green and production cache `intorma-v51`. Phase 2b (**stable order inspection sheet**) is deployed and verified with commit
 `034c067`, Web CI 46428137955/46428145400 green on both branches, production cache `intorma-v50`,
 canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 2a (`aa62836`) is deployed and verified
 with Web CI 46426220456/46426227446 green, production
@@ -1106,7 +1105,7 @@ Completed modules in this phase:
 32. One folder-sharing destination for uploaded and pasted print files, Arial with a single type
     ladder, and semantic status colors (Phase 2c, commit `daa12f6`, deployed at `intorma-v51`).
 33. First-visit age confirmation with a monochrome comfort view for visitors aged 40+ (Phase 2d,
-    pending deploy with cache `intorma-v52`).
+    commit `4cc7158`, deployed and verified at `intorma-v52` with smoke 15/15).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1142,8 +1141,10 @@ Next exact steps:
     `sw.js`, and rerun production smoke; then record the verification in this document.~~ Done:
     commit `daa12f6`, Web CI 46430838876/46430846589 green, `sw.js` serves `intorma-v51`, canonical
     metadata still `in-torma.vercel.app`.
-11. Push Phase 2d to both branches, confirm Web CI, deployment, `intorma-v52` in production `sw.js`,
-    and rerun production smoke/a11y; then record the verification in this document.
+11. ~~Push Phase 2d to both branches, confirm Web CI, deployment, `intorma-v52` in production
+    `sw.js`, and rerun production smoke/a11y; then record the verification in this document.~~ Done:
+    commit `4cc7158`, Web CI 46433147364/46433155782 green, `sw.js` serves `intorma-v52`, canonical
+    metadata still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
 12. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
     scheduled encrypted artifact.
 13. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
