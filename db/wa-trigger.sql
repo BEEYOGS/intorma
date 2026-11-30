@@ -45,7 +45,7 @@ begin
   end if;
 
   select value into site from app_settings where key = 'site_url';
-  site := coalesce(nullif(btrim(site), ''), 'https://in.torma.vercel.app');
+  site := coalesce(nullif(btrim(site), ''), 'https://in-torma.vercel.app');
   site := regexp_replace(site, '/+$', '');
 
   select value into admin_raw from app_settings where key = 'admin_wa';
@@ -167,7 +167,7 @@ for each row execute function public.enqueue_wa_for_new_order();
 
 -- STATEMENT
 insert into app_settings (key, value) values
-  ('site_url', 'https://in.torma.vercel.app'),
+  ('site_url', 'https://in-torma.vercel.app'),
   ('wa_trigger_enabled', '1')
 on conflict (key) do update set value = excluded.value, updated_at = now();
 

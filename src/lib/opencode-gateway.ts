@@ -127,7 +127,7 @@ export function maintenanceContext(prompt: string): string {
   return [
     "Konteks pemeliharaan in.torma (jangan mengulang atau meminta rahasia):",
     "- Repo: https://github.com/BEEYOGS/intorma",
-    "- Domain kanonik: https://in.torma.vercel.app; alias lama intorma-psi.vercel.app tetap kompatibel.",
+    "- Domain kanonik: https://in-torma.vercel.app; alias lama intorma-psi.vercel.app tetap kompatibel.",
     "- Fonnte adalah provider WhatsApp aktif; jangan mengirim WA nyata tanpa persetujuan owner.",
     "- Neon adalah database produksi; perubahan skema/migrasi/seed hanya setelah backup dan persetujuan eksplisit.",
     "- Deploy Vercel; perubahan UI wajib menaikkan public/sw.js dan DESIGN.md.",

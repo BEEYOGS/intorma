@@ -7,14 +7,19 @@ export const CONTACT_EMAIL = "lucky77ag@gmail.com";
 /**
  * Satu sumber URL kanonik. Alias lama sengaja tidak dihapus agar tautan,
  * wrapper terpasang, dan webhook lama tetap berfungsi; semua keluaran baru
- * memakai domain ini.
+ * memakai domain ini. Namespace `*.torma.vercel.app` milik akun lain, jadi
+ * bentuk titik juga diabaikan walau masih tersimpan di environment lama.
  */
+const CANONICAL_SITE_URL = "https://in-torma.vercel.app";
 const LEGACY_SITE_URL = "https://intorma-psi.vercel.app";
-const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
-export const SITE_URL =
-  configuredSiteUrl && configuredSiteUrl !== LEGACY_SITE_URL
-    ? configuredSiteUrl
-    : "https://in.torma.vercel.app";
+const RESERVED_SITE_URL = "https://in.torma.vercel.app";
+export function resolveSiteUrl(configured?: string): string {
+  const value = configured?.trim().replace(/\/$/, "");
+  return value && value !== LEGACY_SITE_URL && value !== RESERVED_SITE_URL
+    ? value
+    : CANONICAL_SITE_URL;
+}
+export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 
 /**
  * Nomor WhatsApp studio. Bisa diubah lewat NEXT_PUBLIC_WA_NUMBER tanpa

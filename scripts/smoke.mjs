@@ -1,4 +1,4 @@
-const base = (process.env.BASE_URL || "https://in.torma.vercel.app").replace(/\/$/, "");
+const base = (process.env.BASE_URL || "https://in-torma.vercel.app").replace(/\/$/, "");
 
 const checks = [
   { name: "health", path: "/api/health", expect: 200 },

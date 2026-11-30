@@ -47,7 +47,7 @@ const webhookUrl = String(
 
 if (!webhookUrl || webhookUrl === "/api/wa/webhook") {
   console.error(
-    "[wa-webhook] URL situs kosong. Isi NEXT_PUBLIC_SITE_URL atau SITE_WEBHOOK_URL, mis. https://in.torma.vercel.app",
+    "[wa-webhook] URL situs kosong. Isi NEXT_PUBLIC_SITE_URL atau SITE_WEBHOOK_URL, mis. https://in-torma.vercel.app",
   );
   process.exit(1);
 }

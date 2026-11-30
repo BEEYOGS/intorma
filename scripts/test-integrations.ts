@@ -69,7 +69,7 @@ async function main() {
         name,
         mime: "text/plain",
         size: content.length,
-        origin: process.env.NEXT_PUBLIC_SITE_URL || "https://in.torma.vercel.app",
+        origin: process.env.NEXT_PUBLIC_SITE_URL || "https://in-torma.vercel.app",
       });
       record("Sesi resumable", "PASS", session.uploadUrl.slice(0, 72) + "…");
 

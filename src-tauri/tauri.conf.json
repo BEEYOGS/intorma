@@ -14,7 +14,7 @@
       {
         "title": "in.torma",
         "label": "main",
-        "url": "https://in.torma.vercel.app/?source=installed_app",
+        "url": "https://in-torma.vercel.app/?source=installed_app",
         "width": 1280,
         "height": 800,
         "minWidth": 1024,
@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' tauri: asset:; connect-src 'self' ipc: http://ipc.localhost https://in.torma.vercel.app https://*.googleapis.com; img-src 'self' asset: data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'"
+      "csp": "default-src 'self' tauri: asset:; connect-src 'self' ipc: http://ipc.localhost https://in-torma.vercel.app https://*.googleapis.com; img-src 'self' asset: data: blob: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'"
     }
   },
   "bundle": {

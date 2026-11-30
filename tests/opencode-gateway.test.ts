@@ -77,7 +77,7 @@ test("model refs map to provider + id and status only exposes console labels", (
 test("maintenance context injects safe repo, provider and safety facts", () => {
   const text = maintenanceContext("Perbaiki alur download");
   assert.match(text, /BEEYOGS\/intorma/);
-  assert.match(text, /in\.torma\.vercel\.app/);
+  assert.match(text, /in-torma\.vercel\.app/);
   assert.match(text, /Fonnte/);
   assert.match(text, /Neon/);
   assert.match(text, /Vercel/);
