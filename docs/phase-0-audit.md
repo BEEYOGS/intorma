@@ -8,10 +8,10 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: atomic promo/order writes and httpOnly upload-session binding (Phase 1z; typecheck,
-114 unit tests, and build green; pending deploy with cache `intorma-v47`). Phase 1y (`35bdc6e`) is
-deployed and verified with `intorma-v46`, Web CI green on both branches, smoke 15/15. Phase 1x
-(`a704ae3`) is deployed and verified with
+Last module: atomic promo/order writes and httpOnly upload-session binding (Phase 1z; commit
+`500947c`; deployed and verified with `intorma-v47`, Web CI 46423637751/46423645886 green on both
+branches, smoke 15/15 and a11y 8/8). Phase 1y (`35bdc6e`) is deployed and verified with
+`intorma-v46`, Web CI green on both branches, smoke 15/15. Phase 1x (`a704ae3`) is deployed and verified with
 `intorma-v45`, Web CI green on both branches, smoke 15/15. Phase 1w (`373b51c`/`43e8d27`) is deployed and
 verified with `intorma-v44`, Web CI green on both branches, smoke 15/15. Phase 1v is deployed and
 verified with `intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches,
@@ -928,7 +928,7 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 | Atomic promo claim + order insert | `src/app/actions.ts` | One parameterized statement now claims `promo_codes`, computes the authoritative discount, adds the promo line to the order snapshot, and inserts the order. A bad or exhausted code creates no order; a colliding order code refunds only a claim that actually happened; duplicate `client_request_id` still redirects to the existing order. |
 | Anonymous upload session | `src/lib/upload-session.ts`, `src/app/api/upload/session/route.ts`, `src/lib/upload-token.ts` | A signed 6-hour httpOnly cookie is issued on demand and included in the upload token signature. Tokens from another browser or account no longer pass init/finalize. New upload codes carry a session tag; untagged legacy codes remain valid only for logged-in customers. |
 | Browser upload flow | `src/lib/upload-client.ts`, `src/components/OrderForm.tsx`, `src/components/FileLibrary.tsx`, `src/app/order/page.tsx`, `src/app/portal/files/page.tsx` | The browser asks `/api/upload/session` for a scoped token with same-origin credentials; no token or session is rendered into the page or stored in JS. Order submission verifies the session tag for reference files too. |
-| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/upload-session.test.ts`, `tests/platform-hardening.test.ts` | `intorma-v47`; typecheck clean, 114 unit tests pass, production build succeeds; CI/deploy/smoke pending this commit. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/upload-session.test.ts`, `tests/platform-hardening.test.ts` | `intorma-v47`; typecheck clean, 114 unit tests pass, production build succeeds; Web CI 46423637751/46423645886 green, production `sw.js` serves `intorma-v47`, canonical metadata still `in-torma.vercel.app`, smoke 15/15, a11y 8/8. |
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 The new route uses the existing rate limiter and never returns cookie contents to the browser.
@@ -977,9 +977,9 @@ The new route uses the existing rate limiter and never returns cookie contents t
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1z — atomic promo/order writes and httpOnly upload binding** is implemented
-in the working tree with typecheck, 114 unit tests, and a successful production build; it is pending
-commit, Web CI on both branches, deployment with cache `intorma-v47`, and production smoke. Phase 1y
+Current module: **Phase 1z — atomic promo/order writes and httpOnly upload binding** is deployed and
+verified with commit `500947c`, Web CI 46423637751/46423645886 green on both branches, production
+cache `intorma-v47`, canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 1y
 (`35bdc6e`) is deployed and verified with Web CI green on both branches, production cache
 `intorma-v46`, canonical `in-torma.vercel.app`, and smoke 15/15. Phase 1x (`a704ae3`) is deployed
 and verified with Web CI green on both branches, production cache `intorma-v45`, canonical
@@ -1034,7 +1034,7 @@ Completed modules in this phase:
 28. Reorder reminder control in Pengaturan, backed by audited `reorder_enabled` writes (Phase 1y,
     commit `35bdc6e`, deployed and verified at `intorma-v46` with smoke 15/15).
 29. Atomic promo claim + order insert, plus httpOnly session-bound uploads and session-tagged upload
-    codes (Phase 1z, pending deploy with cache `intorma-v47`).
+    codes (Phase 1z, commit `500947c`, deployed and verified at `intorma-v47` with smoke 15/15).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1054,8 +1054,10 @@ Next exact steps:
 6. ~~Push Phase 1y, confirm Web CI, deployment, `intorma-v46`, and rerun production smoke.~~ Done:
    commit `35bdc6e`, Web CI 46421263284/46421270062 green, `sw.js` serves `intorma-v46`, canonical
    metadata still `in-torma.vercel.app`, smoke 15/15.
-7. Push Phase 1z to both branches, confirm Web CI, deployment, `intorma-v47` in production `sw.js`,
-   and rerun production smoke; then record the verification in this document.
+7. ~~Push Phase 1z to both branches, confirm Web CI, deployment, `intorma-v47` in production `sw.js`,
+   and rerun production smoke; then record the verification in this document.~~ Done: commit
+   `500947c`, Web CI 46423637751/46423645886 green, `sw.js` serves `intorma-v47`, canonical metadata
+   still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
 8. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
 9. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
