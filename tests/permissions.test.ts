@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { can, normalizeAdminRole, permissionsFor } from "../src/lib/permissions";
+import { ADMIN_ROLES, can, normalizeAdminRole, permissionsFor } from "../src/lib/permissions";
 
 test("normalizes legacy and super-admin role names", () => {
   assert.equal(normalizeAdminRole(" owner "), "owner");
@@ -18,6 +18,16 @@ test("owner has every permission", () => {
   assert.equal(can("owner", "accounts.manage"), true);
   assert.equal(can("owner", "settings.manage"), true);
   assert.equal(can("owner", "orders.delete"), true);
+});
+
+test("dev.console is owner-only", () => {
+  assert.equal(can("owner", "dev.console"), true);
+  assert.equal(can("super_admin", "dev.console"), true);
+  for (const role of ADMIN_ROLES) {
+    if (role === "owner") continue;
+    assert.equal(can(role, "dev.console"), false, `${role} tidak boleh mengakses console dev`);
+    assert.equal(permissionsFor(role).includes("dev.console"), false);
+  }
 });
 
 test("legacy operator keeps day-to-day permissions but not owner-only actions", () => {

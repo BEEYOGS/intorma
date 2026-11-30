@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { can } from "@/lib/permissions";
 
 export const runtime = "nodejs";
 
@@ -19,8 +20,14 @@ export async function GET(req: Request) {
     { title: "Layanan & harga", url: "/admin/layanan" },
     { title: "Log aktivitas", url: "/admin/audit" },
     { title: "Pengaturan", url: "/admin/pengaturan" },
+    { title: "intorma.dev", url: "/admin/dev" },
     { title: "Lihat situs", url: "/" },
-  ].filter((p) => !q || p.title.toLowerCase().includes(q.toLowerCase()));
+  ].filter(
+    // Halaman lain sudah dilindungi izin reports.export dari guard.route ini.
+    (p) =>
+      (p.url !== "/admin/dev" || can(guard.actor.role, "dev.console")) &&
+      (!q || p.title.toLowerCase().includes(q.toLowerCase())),
+  );
 
   if (!q) {
     return NextResponse.json({ pages, orders: [], services: [] });

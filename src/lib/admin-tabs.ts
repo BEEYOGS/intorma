@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Star,
   Tag,
+  TerminalSquare,
   Wallet,
   UsersRound,
   type LucideIcon,
@@ -31,6 +32,7 @@ export const ADMIN_ICONS = {
   notifications: MessageCircle,
   accounts: ShieldCheck,
   settings: Settings2,
+  dev: TerminalSquare,
 } as const satisfies Record<string, LucideIcon>;
 
 export type AdminTab = keyof typeof ADMIN_ICONS;
@@ -54,6 +56,8 @@ export const adminTabs = [
   { href: "/admin/notifikasi", label: "Notifikasi", short: "WA", key: "notifications" },
   { href: "/admin/akun", label: "Akun admin", short: "Akun", key: "accounts" },
   { href: "/admin/pengaturan", label: "Pengaturan", short: "Setelan", key: "settings" },
+  // Ditambahkan paling akhir: shortcut 1–5 memakai posisi array ini.
+  { href: "/admin/dev", label: "intorma.dev", short: "Dev", key: "dev" },
 ] as const satisfies readonly AdminTabDefinition[];
 
 const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
@@ -68,6 +72,7 @@ const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
   notifications: "reminders.manage",
   accounts: "accounts.manage",
   settings: "settings.manage",
+  dev: "dev.console",
 };
 
 /** Navigasi mengikuti izin, tapi keputusan akhir tetap di server action. */

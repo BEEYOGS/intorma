@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
   appName: "in.torma",
   webDir: "public",
   server: {
-    url: "https://intorma-psi.vercel.app/?source=installed_app",
+    url: "https://in.torma.vercel.app/?source=installed_app",
     cleartext: false,
   },
   android: {

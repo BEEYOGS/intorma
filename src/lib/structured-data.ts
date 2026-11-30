@@ -1,7 +1,7 @@
-import { SITE_NAME, WA_NUMBER, waLink } from "./site";
+import { SITE_NAME, SITE_URL, WA_NUMBER, waLink } from "./site";
 
 export function publicUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || "https://intorma-psi.vercel.app").replace(/\/$/, "");
+  return SITE_URL;
 }
 
 /** Amankan JSON-LD dari tag penutup yang berasal dari teks database. */

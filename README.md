@@ -10,9 +10,10 @@ biru `#0070f3`; hijau tidak dipakai, merah hanya untuk kondisi berbahaya. Logo r
 mempertahankan warna aslinya. Detail visual ada di `DESIGN.md`; font di-host lokal lewat
 `next/font/local`.
 
-> URL produksi yang aktif: **https://intorma-psi.vercel.app**. Domain `torma-psi.vercel.app`
-> (tanpa `in`) bukan alias deployment ini dan akan menampilkan 404 Vercel sampai alias/dns
-> diperbaiki di pengaturan project Vercel.
+> URL produksi yang aktif: **https://in.torma.vercel.app**. Alias lama
+> `intorma-psi.vercel.app` sengaja dipertahankan agar tautan, webhook, dan wrapper yang sudah
+> terpasang tetap berfungsi; semua keluaran dan metadata baru memakai domain `in.torma`.
+> Domain `torma-psi.vercel.app` (tanpa `in`) bukan alias deployment ini.
 
 Halaman utama: `/` · order: `/order` · lacak: `/lacak` · portal: `/masuk`
 · admin: `/admin/login` · unduh aplikasi: `/download`.
@@ -155,7 +156,7 @@ sertifikat + chain sebagai `.pfx` dan perbarui `PFX_FILE`/`PFX_PASSWORD` sebelum
 Workflow CI tetap bisa memakai secret
 `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, dan `KEY_PASSWORD` bila dipakai.
 
-Tauri dan Capacitor adalah **wrapper online** ke `https://intorma-psi.vercel.app`, bukan static
+Tauri dan Capacitor adalah **wrapper online** ke `https://in.torma.vercel.app`, bukan static
 export Next.js (SSR/API/server action tidak bisa diekspor ke `public`). Konsekuensinya:
 
 - Butuh koneksi untuk first load; halaman offline PWA tidak membantu saat aplikasi native pertama
@@ -239,7 +240,7 @@ Langkah Fonnte:
 2. Isi `FONNTE_TOKEN` di `.env.local` (atau Environment Variables Vercel). `npm run wa:fonnte:setup`
    adalah **opsional** dan akan menimpa Environment Variables produksi di Vercel, bukan hanya `.env.local`.
 3. Di dashboard Fonnte → Device → Edit, set Webhook URL ke
-   `https://intorma-psi.vercel.app/api/wa/webhook/<WA_WEBHOOK_SECRET>` dan aktifkan **auto read**.
+   `https://in.torma.vercel.app/api/wa/webhook/<WA_WEBHOOK_SECRET>` dan aktifkan **auto read**.
    `WA_WEBHOOK_SECRET` jatuh ke `OPENWA_WEBHOOK_SECRET` bila kosong. Secret hanya lewat segmen path,
    bukan query string. Jangan menempelkan URL lengkap di chat.
 4. Deploy ulang: `npx --no-install vercel --prod --yes`.
@@ -264,7 +265,7 @@ Langkah Meta:
 
 1. Buat Meta App dengan use case WhatsApp, lalu daftarkan nomor bisnis (bukan nomor pribadi).
 2. Pakai **system user token** permanen, bukan token sementara dari App Dashboard.
-3. Daftarkan webhook `https://intorma-psi.vercel.app/api/wa/webhook` dengan verify token yang sama
+3. Daftarkan webhook `https://in.torma.vercel.app/api/wa/webhook` dengan verify token yang sama
    dengan `META_WA_VERIFY_TOKEN`, lalu subscribe field `messages`.
 4. Buat dan ajukan enam template body berikut. Nama default bisa diganti lewat env
    `META_TPL_ORDER`, `META_TPL_ADMIN`, `META_TPL_STATUS`, `META_TPL_PAYMENT`,
@@ -460,7 +461,7 @@ SOP OpenWA + worker:
 4. Daftarkan webhook ke URL publik agar balasan `status INT-DDMMYY001` masuk ke situs produksi:
 
    ```bash
-   SITE_WEBHOOK_URL=https://intorma-psi.vercel.app npm run wa:webhook
+   SITE_WEBHOOK_URL=https://in.torma.vercel.app npm run wa:webhook
    ```
 
    Webhook memakai header `x-webhook-secret` / HMAC; **secret tidak boleh dikirim lewat query
@@ -477,6 +478,42 @@ SOP OpenWA + worker:
 Jika Next.js dan OpenWA berjalan di mesin yang sama, `npm run gateway` menjalankan
 tunnel/app/gateway/webhook lokal sekaligus worker antrean (lihat `scripts/gateway.mjs`).
 Sesuaikan path OpenWA di `scripts/openwa.mjs` bila perlu.
+
+### Konsol maintenance intorma.dev (owner only)
+
+`/admin/dev` adalah konsol maintenance berbrand `intorma.dev`. Hanya peran `owner` yang
+memiliki izin `dev.console`; halaman dan gateway `/api/admin/opencode` sama-sama
+memeriksa izin itu di server. Browser tidak pernah menerima password, token, URL
+internal, atau path workspace — semua permintaan diteruskan oleh route handler/server.
+
+Jalankan OpenCode V2 hanya di loopback mesin aplikasi:
+
+```bash
+OPENCODE_PASSWORD=ganti-dengan-secret-panjang opencode serve --hostname 127.0.0.1 --port 4096
+```
+
+Variabel server-only yang dipakai gateway:
+
+| Variabel | Arti |
+| --- | --- |
+| `OPENCODE_BASE_URL` | Alamat server loopback, mis. `http://127.0.0.1:4096` |
+| `OPENCODE_GATEWAY_PASSWORD` | Password/token yang dipakai (diutamakan) |
+| `OPENCODE_PAIRING_TOKEN` | Fallback pairing token V2 |
+| `OPENCODE_SERVER_PASSWORD` | Fallback legacy `OPENCODE_SERVER_PASSWORD` |
+| `OPENCODE_TIMEOUT_MS` | Timeout per permintaan upstream, default `10000` ms |
+| `OPENCODE_WORKSPACE` | Opsional; workspace yang di-pin server-side, tidak diterima dari klien |
+
+Sebelum perintah dikirim, gateway menyuntikkan konteks tetap berisi repo, domain kanonik,
+Fonnte, Neon, Vercel, dan aturan keamanan OpenCode. Konteks ini tidak memuat secret atau
+path workspace. HTTP Basic memakai username tetap `opencode` dan secret dari env di atas.
+Gateway membatasi status menjadi 20 permintaan/menit dan pengiriman perintah menjadi 8
+permintaan/menit per IP. Setiap pengiriman dicatat di `audit_log` sebagai aksi
+`dispatch` pada entitas `opencode` (model, jumlah karakter prompt, status, latency) —
+isi prompt tidak pernah disimpan.
+
+**Peringatan:** OpenCode adalah eksekusi kode, bukan API chat pasif. Jangan
+mengekspos server OpenCode ke internet/publik, jangan menjalankannya sebagai
+root, dan jangan menempelkan secret, token, atau kredensial produksi ke chat.
 
 ### Catatan penting
 
@@ -529,7 +566,7 @@ Sesuaikan path OpenWA di `scripts/openwa.mjs` bila perlu.
 1. Hubungkan repo/project ke Vercel (`beeyogs-projects/in.torma`).
 2. Isi Environment Variables (Production/Preview sesuai kebutuhan): `DATABASE_URL`,
    `ADMIN_SECRET`, `ADMIN_PASSWORD_ENABLED=0`, `CRON_SECRET`,
-   `NEXT_PUBLIC_SITE_URL=https://intorma-psi.vercel.app`, `NEXT_PUBLIC_WA_NUMBER`,
+   `NEXT_PUBLIC_SITE_URL=https://in.torma.vercel.app`, `NEXT_PUBLIC_WA_NUMBER`,
    `ADMIN_WHATSAPP_NUMBER`, `WA_PROVIDER=fonnte`, `FONNTE_TOKEN`, `WA_WEBHOOK_SECRET`,
    variabel Drive/Midtrans (termasuk `MIDTRANS_SIGNATURE_SECRET_KEY` bila berbeda), dll.
    **Jangan** mengaktifkan fallback `ADMIN_PASSWORD`, dan **jangan** set
@@ -545,7 +582,9 @@ Sesuaikan path OpenWA di `scripts/openwa.mjs` bila perlu.
    lain. Setelah deploy, jalankan `npm run test:smoke` untuk memeriksa health, robots, sitemap,
    dan endpoint privat tanpa mengirim pesan.
 
-4. Pastikan domain/alias Vercel mengarah ke deployment yang benar (`intorma-psi.vercel.app`).
+4. Pastikan alias Vercel `in.torma.vercel.app` mengarah ke deployment produksi yang benar dan
+   `NEXT_PUBLIC_SITE_URL` di dashboard Vercel sudah memakai domain tersebut. Alias lama
+   `intorma-psi.vercel.app` tetap aktif sebagai kompatibilitas, bukan kanonik baru.
 5. Fonnte adalah jalur aktif: daftarkan webhook dengan secret di path (lihat bagian WhatsApp).
    Bila memakai fallback OpenWA, jalankan `npm run wa:agent` di mesin dengan OpenWA aktif dan
    daftarkan webhook publik (`npm run wa:webhook`). Jangan menjalankan skrip pengirim WA nyata

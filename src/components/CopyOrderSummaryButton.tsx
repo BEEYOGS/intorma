@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ClipboardCopy } from "lucide-react";
 import { rupiah, tanggalJam } from "@/lib/format";
+import { SITE_URL } from "@/lib/site";
 import { toast } from "@/components/Toast";
 
 export function CopyOrderSummaryButton({
@@ -35,7 +36,7 @@ export function CopyOrderSummaryButton({
       deadlineDate && !Number.isNaN(deadlineDate.getTime())
         ? `Target selesai: ${tanggalJam(deadlineDate)}`
         : null,
-      `Lacak: https://intorma-psi.vercel.app/lacak/${code}`,
+      `Lacak: ${SITE_URL}/lacak/${code}`,
     ].filter(Boolean) as string[];
 
     try {

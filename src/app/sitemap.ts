@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://intorma-psi.vercel.app";
+import { SITE_URL } from "@/lib/site";
 
 const ROUTES = [
   "",

@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarPlus } from "lucide-react";
+import { SITE_URL } from "@/lib/site";
 import { toast } from "@/components/Toast";
 
 function icsDate(value: Date) {
@@ -24,7 +25,7 @@ export function CalendarButton({
     const end = new Date(start.getTime() + 60 * 60 * 1000);
     const now = new Date();
     const summary = `Deadline pesanan ${code}`;
-    const description = `Pesanan ${code}${title ? ` · ${title}` : ""}. Buka lacak: https://intorma-psi.vercel.app/lacak/${code}`;
+    const description = `Pesanan ${code}${title ? ` · ${title}` : ""}. Buka lacak: ${SITE_URL}/lacak/${code}`;
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",

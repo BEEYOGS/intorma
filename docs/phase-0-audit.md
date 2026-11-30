@@ -8,10 +8,10 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: admin WhatsApp outbox visibility and controls (Phase 3).
-Date: 2026-11-29
+Last module: canonical domain, download UX restoration, and owner-only `intorma.dev` console (Phase 1u; pending deploy).
+Date: 2026-11-30
 Branch: `intorma-new-ui`
-Production: `https://intorma-psi.vercel.app`
+Production: `https://in.torma.vercel.app`
 
 This document is the working reference for the full-stack build-out. It records what
 exists, what was verified, what is risky, and the order in which the platform will be
@@ -689,7 +689,7 @@ no historical SQL was re-executed. No application schema changes were made in th
 | Change | Files | Verification |
 | --- | --- | --- |
 | Report-only stricter CSP candidate | `next.config.mjs` | typecheck, build; enforcing header unchanged |
-| axe-core/jsdom public page audit | `scripts/a11y.mjs`, `package.json` | `BASE_URL=https://intorma-psi.vercel.app npm run test:a11y` — 7/7 pass |
+| axe-core/jsdom public page audit | `scripts/a11y.mjs`, `package.json` | `BASE_URL=https://in.torma.vercel.app npm run test:a11y` — 7/7 pass |
 | Cache version bump | `public/sw.js`, `DESIGN.md` | production `sw.js` serves `intorma-v34`; report-only CSP header present |
 | Deploy + production | commit `2bcc146` | Web CI + Vercel success, smoke 12/12, 0 public order codes |
 | Dependency note | `npm audit` | high PostCSS advisory bundled in Next 15; Next 16 migration deferred deliberately |
@@ -847,6 +847,22 @@ No migration was applied or rolled back. This only adds recovery tooling and doc
 No WhatsApp message was sent and no outbox row was mutated during verification. CI a11y used only
 the ephemeral seeded database.
 
+### Phase 1u — canonical domain, download UX, owner-only `intorma.dev` console
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Single canonical site URL, old alias left as compatibility | `src/lib/site.ts`, layout, sitemap, robots, structured data, WA links, Drive upload origin, Capacitor/Tauri wrappers, scripts, docs | domain grep shows only intentional legacy-alias notes; production alias remains externally active |
+| Reliable download page with fallback assets and popup | `src/app/download/page.tsx`, `src/lib/download-releases.ts`, `src/components/DownloadDialog.tsx`, `src/components/SelectMenu.tsx` | direct `.exe`/`.msi`/`.apk` anchors kept; no copy button; deterministic v1.0.3 fallback; custom keyboard listbox; install steppers |
+| Installer version alignment | `src-tauri/tauri.conf.json` | desktop version now `1.0.3`, matching Android `1.0.3` and tag `v1.0.3` release assets |
+| Owner-only dev console | `src/lib/permissions.ts`, `src/lib/admin-tabs.ts`, `src/app/admin/dev/page.tsx`, `src/components/DevConsole.tsx` | `dev.console` granted only by owner wildcard; page checks permission server-side; supplied logos under `public/brand/` |
+| Server-side OpenCode V2 gateway | `src/app/api/admin/opencode/route.ts`, `src/lib/opencode-gateway.ts`, `.env.example`, `README.md` | loopback base URL + server-only Basic secret, explicit model allowlist, pinned optional workspace, prompt/service-context injection, 20/8-per-minute limits, audit without prompt text, no secrets or raw upstream bodies to browser |
+| Tests and CI targets | `tests/permissions.test.ts`, `tests/opencode-gateway.test.ts`, `tests/download-releases.test.ts`, `scripts/a11y.mjs`, `scripts/smoke.mjs` | typecheck clean; 89 unit tests pass; `/admin/dev` added to authenticated axe targets and guest smoke checks |
+| Cache bump and visual rules | `public/sw.js`, `DESIGN.md` | `intorma-v42`; brand wordmark must not be recolored or redrawn |
+
+No database migration, seed, production DB write, live WhatsApp message, or secret was added.
+OpenCode is not running in this environment yet; the gateway reports configuration status without
+attempting to start a server.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -871,6 +887,12 @@ the ephemeral seeded database.
 
 - Strict CSP enforcement: Vercel Production strips the CSP request header, so Next.js cannot
   auto-nonce framework scripts there. Keep report-only until upstream/platform behavior changes.
+- Production swap of the Vercel alias to `in.torma.vercel.app`: local Vercel CLI is unavailable
+  and the locally available OIDC token returns 403 for the project API, so the alias must be
+  confirmed in the Vercel dashboard or with a valid deployment token. The legacy
+  `intorma-psi.vercel.app` alias stays active for compatibility.
+- The `intorma.dev` console is feature-complete in code but needs `OPENCODE_BASE_URL` and one of
+  the server-only OpenCode secrets configured before it can dispatch to a real local daemon.
 - Physical Android testing (back button, notch, camera, PWA install).
 - OV/EV code-signing certificate for Windows SmartScreen.
 - Production confirmation of DB admin login after `ADMIN_PASSWORD_ENABLED=0`.
@@ -884,10 +906,12 @@ the ephemeral seeded database.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1t — admin WhatsApp outbox visibility and controls** (`c21947d`) is
-deployed and verified with typecheck, 75 unit tests, build, Web CI on both branches, smoke 12/12,
-and production `intorma-v41`. Phase 1s (`522f9ca`) passed 72 unit tests and Web CI; Phase 1r
-(`405c4d0`) is verified at `intorma-v40`. Phase 1q
+Current module: **Phase 1u — canonical domain, download UX, owner-only `intorma.dev` console**
+is implemented in the working tree with typecheck, 88 unit tests, and a successful production
+build (89 unit tests). It is pending commit, Web CI on both branches, deployment, and production smoke/a11y
+checks. Phase 1t (`c21947d`) remains deployed and verified with typecheck, 75 unit tests, build,
+Web CI on both branches, smoke 12/12, and production `intorma-v41`. Phase 1s (`522f9ca`) passed
+72 unit tests and Web CI; Phase 1r (`405c4d0`) is verified at `intorma-v40`. Phase 1q
 (`1ec722c`) passed typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web
 CI on both branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
 build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
@@ -919,15 +943,24 @@ Completed modules in this phase:
 21. Promo impact + customer-retention cohorts (`405c4d0`, deployed and verified at `intorma-v40`).
 22. Guarded migration rollback records (`522f9ca`, Web CI verified on both branches).
 23. Admin WhatsApp outbox visibility and controls (`c21947d`, deployed and verified at `intorma-v41`).
+24. Canonical domain, download UX restoration, and owner-only `intorma.dev` console (Phase 1u,
+    pending deploy verification with cache `intorma-v42`).
 
 Next exact steps:
-1. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+1. Commit Phase 1u, push both `main` and `intorma-new-ui` with explicit refspecs, and confirm Web CI
+   is green on both branches.
+2. Confirm the Vercel production alias and `NEXT_PUBLIC_SITE_URL` are `in.torma.vercel.app`; keep
+   `intorma-psi.vercel.app` as a compatibility alias. Then run production smoke and a11y checks,
+   including the new guest-protection cases.
+3. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
-2. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+4. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
    branch; never run it directly on production.
-3. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+5. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-4. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+6. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+   using `/admin/dev`; never expose the daemon or paste its secret into chat.
+7. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
-5. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+8. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.

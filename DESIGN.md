@@ -5,6 +5,8 @@
 - in.torma is an Indonesian design & print studio for identity, posters, social content, packaging, spanduk, kartu nama, and related creative work.
 - Use `public/int.svg` as the full wordmark (light artwork, for dark backgrounds) and `public/icon.svg` as the symbol (dark gradient artwork, place on a light chip). Do not redraw, crop, recolor, or typeset a substitute logo.
 - Preserve the tagline “Creative without idea” wherever the full wordmark appears.
+- The owner-only `intorma.dev` maintenance console uses the supplied wordmark set in
+  `public/brand/`: black on light surfaces, white on dark surfaces. Do not recolor or redraw it.
 
 ## Art direction: monochrome press
 
@@ -109,5 +111,5 @@ defining per-page colors. Patterns, not new hues, separate adjacent tones.
   customer logos, metrics, testimonials, or delivery promises.
 - Keep pages responsive, keyboard accessible, and readable at high contrast.
   Descriptive alt text for meaningful images; visible ink focus states.
-- PWA: public pages cached by `sw.js` (cache name `intorma-v41`); `/admin` and
+- PWA: public pages cached by `sw.js` (cache name `intorma-v42`); `/admin` and
   `/api` are never cached. Theme color memakai obsidian `#09090b`.

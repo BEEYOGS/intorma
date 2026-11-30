@@ -39,6 +39,8 @@ export const ADMIN_PERMISSIONS = [
   "finance.manage",
   "reminders.manage",
   "reports.export",
+  // Akses ke console maintenance intorma.dev: owner saja (wildcard owner).
+  "dev.console",
 ] as const;
 
 export type Permission = (typeof ADMIN_PERMISSIONS)[number];
@@ -68,6 +70,7 @@ const PERMISSIONS = {
   designer: ["orders.update"],
   production: ["orders.update"],
   finance: ["finance.manage", "orders.update", "reports.export"],
+  // Sengaja tidak ada: dev.console memberi akses eksekusi kode lewat OpenCode.
 } satisfies Record<Exclude<AdminRole, "owner">, readonly Permission[]>;
 
 const ROLE_PERMISSIONS: Record<Exclude<AdminRole, "owner">, ReadonlySet<Permission>> = {

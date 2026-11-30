@@ -1,4 +1,5 @@
 import { normalizeWA } from "./format";
+import { SITE_URL } from "./site";
 import { sql } from "./db";
 
 const MAX_LENGTH = 4000;
@@ -911,5 +912,5 @@ export const siteUrl = () => {
   if (configured) return configured;
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
   if (vercel) return `https://${vercel.replace(/^https?:\/\//, "").replace(/\/+$/, "")}`;
-  return "https://intorma-psi.vercel.app";
+  return SITE_URL;
 };

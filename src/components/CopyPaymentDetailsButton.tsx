@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ClipboardCopy } from "lucide-react";
 import { rupiah, tanggalJam } from "@/lib/format";
+import { SITE_URL } from "@/lib/site";
 import { toast } from "@/components/Toast";
 
 export function CopyPaymentDetailsButton({
@@ -33,7 +34,7 @@ export function CopyPaymentDetailsButton({
       bank ? `Bank: ${bank}` : null,
       vaNumber ? `Nomor VA: ${vaNumber}` : null,
       expiresAt ? `Berlaku sampai: ${tanggalJam(expiresAt)}` : null,
-      `Lacak: https://intorma-psi.vercel.app/lacak/${code}`,
+      `Lacak: ${SITE_URL}/lacak/${code}`,
     ].filter(Boolean) as string[];
 
     try {

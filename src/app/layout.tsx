@@ -28,9 +28,10 @@ import { AppBackHandler } from "@/components/AppBackHandler";
 import { QuickTools } from "@/components/QuickTools";
 import { JsonLd } from "@/components/JsonLd";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://intorma-psi.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   title: { default: "in.torma — Studio desain & cetak", template: "%s — in.torma" },
   applicationName: "in.torma",
   manifest: "/manifest.webmanifest?v=5",

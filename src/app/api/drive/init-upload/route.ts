@@ -10,6 +10,7 @@ import {
 } from "@/lib/upload-rules";
 import { verifyUploadToken } from "@/lib/upload-token";
 import { clientErrorMessage } from "@/lib/error";
+import { SITE_URL } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -93,7 +94,7 @@ export async function POST(req: Request) {
   const origin =
     originHeader && /^https?:\/\//i.test(originHeader)
       ? originHeader
-      : process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://intorma-psi.vercel.app";
+      : SITE_URL;
 
   try {
     const session = await driveInitResumable({

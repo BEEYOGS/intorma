@@ -82,7 +82,7 @@ for (const [key, value] of Object.entries(values)) {
 }
 
 console.log("\nSelesai. Langkah berikutnya di Meta Business Manager:");
-console.log("1. Webhook: https://intorma-psi.vercel.app/api/wa/webhook");
+console.log("1. Webhook: https://in.torma.vercel.app/api/wa/webhook");
 console.log("2. Verify token: sama dengan META_WA_VERIFY_TOKEN");
 console.log("3. Subscribe field: messages");
 console.log("4. Setujui 6 template yang ada di README.md / .env.example");

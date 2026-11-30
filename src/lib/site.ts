@@ -5,6 +5,18 @@ export const TAGLINE = "CREATIVE WITHOUT IDEA";
 export const CONTACT_EMAIL = "lucky77ag@gmail.com";
 
 /**
+ * Satu sumber URL kanonik. Alias lama sengaja tidak dihapus agar tautan,
+ * wrapper terpasang, dan webhook lama tetap berfungsi; semua keluaran baru
+ * memakai domain ini.
+ */
+const LEGACY_SITE_URL = "https://intorma-psi.vercel.app";
+const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
+export const SITE_URL =
+  configuredSiteUrl && configuredSiteUrl !== LEGACY_SITE_URL
+    ? configuredSiteUrl
+    : "https://in.torma.vercel.app";
+
+/**
  * Nomor WhatsApp studio. Bisa diubah lewat NEXT_PUBLIC_WA_NUMBER tanpa
  * menyentuh kode: 0896..., 896..., atau +62 896... semuanya dinormalisasi.
  */

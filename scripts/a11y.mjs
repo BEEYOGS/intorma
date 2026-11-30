@@ -16,6 +16,7 @@ const adminPaths = [
   "/admin/notifikasi",
   "/admin/audit",
   "/admin/pembayaran",
+  "/admin/dev",
 ];
 const customerPaths = ["/portal", "/portal/files", "/lacak/INT-290526001"];
 const adminCookie = process.env.A11Y_ADMIN_COOKIE || "";

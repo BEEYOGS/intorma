@@ -1,6 +1,13 @@
-import { TopBar } from "@/components/TopBar";
+import { DownloadDialog } from "@/components/DownloadDialog";
 import { InstallNavButton } from "@/components/PWA";
-import { CopyTextButton } from "@/components/CopyTextButton";
+import { TopBar } from "@/components/TopBar";
+import {
+  fallbackRelease,
+  formatAssetSize,
+  pickInstallerAssets,
+  type Release,
+  type ReleaseAsset,
+} from "@/lib/download-releases";
 import { CheckCircle2, Clock3, Download, ExternalLink, Monitor, Smartphone } from "lucide-react";
 
 export const metadata = { title: "Download aplikasi", robots: { index: false } };
@@ -13,123 +20,92 @@ function releasesApi() {
   return `https://api.github.com/repos/BEEYOGS/intorma/releases?per_page=20&t=${bucket}`;
 }
 
-type ReleaseAsset = {
-  name: string;
-  browser_download_url: string;
-  size: number;
-  digest?: string;
-};
-
-type Release = {
-  tag_name: string;
-  html_url: string;
-  draft?: boolean;
-  prerelease?: boolean;
-  assets: ReleaseAsset[];
-};
-
-function versionValue(tag: string) {
-  const match = tag.match(/(\d+)\.(\d+)\.(\d+)/);
-  if (!match) return 0;
-  return Number(match[1]) * 1_000_000 + Number(match[2]) * 1_000 + Number(match[3]);
-}
-
-/** Cache singkat per instance serverless: cukup segar, tapi tidak boros kuota GitHub API. */
-let releaseCache: { at: number; release: Release | null } | null = null;
-const RELEASE_TTL_MS = 5 * 60 * 1000;
-
-async function getLatestRelease(): Promise<Release | null> {
-  if (releaseCache && Date.now() - releaseCache.at < RELEASE_TTL_MS) {
-    return releaseCache.release;
-  }
+async function getReleases(): Promise<Release[]> {
   try {
+    const token = process.env.GITHUB_TOKEN?.trim();
     const res = await fetch(releasesApi(), {
       headers: {
         Accept: "application/vnd.github+json",
         "User-Agent": "in.torma-download-page",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       next: { revalidate: 300 },
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) return releaseCache?.release ?? null;
-    const releases = (await res.json()) as Release[];
-    const published = releases.filter(
-      (release) => release?.tag_name && !release.draft && !release.prerelease,
-    );
-    published.sort((a, b) => versionValue(b.tag_name) - versionValue(a.tag_name));
-    const latest = published[0] ?? null;
-    releaseCache = { at: Date.now(), release: latest };
-    return latest;
+    if (!res.ok) return [];
+    const data: unknown = await res.json();
+    return Array.isArray(data) ? (data as Release[]) : [];
   } catch {
-    return releaseCache?.release ?? null;
+    return [];
   }
 }
 
-function fileSize(bytes: number) {
-  if (!bytes) return "";
-  const mb = bytes / (1024 * 1024);
-  return `${mb.toFixed(1)} MB`;
+function AssetButton({ asset, label }: { asset: ReleaseAsset; label: string }) {
+  const size = formatAssetSize(asset.size);
+  const checksum = asset.digest?.replace(/^sha256:/i, "") ?? "";
+  return (
+    <a
+      href={asset.browser_download_url}
+      download={asset.name}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={checksum ? `SHA-256: ${checksum}` : undefined}
+      className="btn btn-primary min-h-12 px-4 text-base sm:min-h-10 sm:text-sm"
+    >
+      <Download aria-hidden className="size-4" />
+      {label}
+      {size && <span className="text-xs font-normal text-white/70">{size}</span>}
+    </a>
+  );
 }
 
-function AssetButton({ asset, label }: { asset: ReleaseAsset; label: string }) {
-  const checksum = asset.digest?.replace(/^sha256:/, "") ?? "";
-  const short = checksum.slice(0, 12);
+function MissingAsset({ label }: { label: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <a
-        href={asset.browser_download_url}
-        target="_blank"
-        className="btn btn-primary min-h-10 px-4 text-sm"
-        rel="noreferrer"
-        title={checksum ? `SHA-256: ${checksum}` : undefined}
-      >
-        <Download aria-hidden className="size-4" />
-        {label}
-        {asset.size > 0 && <span className="text-xs font-normal opacity-70">{fileSize(asset.size)}</span>}
-        {short && <span className="font-mono text-xs font-normal opacity-60">{short}</span>}
-      </a>
-      {checksum && <CopyTextButton value={checksum} label={`Salin SHA-256 ${asset.name}`} />}
-      <CopyTextButton
-        value={asset.browser_download_url}
-        label={`Salin tautan ${asset.name}`}
-      />
-    </div>
+    <span className="inline-flex min-h-12 items-center gap-2 rounded-tag-sm border border-line bg-white/[0.02] px-3.5 py-2.5 text-sm text-mute">
+      <Clock3 aria-hidden className="size-4" /> {label} tidak tersedia
+    </span>
   );
 }
 
 export default async function DownloadPage() {
-  const release = await getLatestRelease();
-  const assets = release?.assets ?? [];
-  const exe = assets.find((asset) => asset.name.toLowerCase().endsWith(".exe"));
-  const msi = assets.find((asset) => asset.name.toLowerCase().endsWith(".msi"));
-  const apk = assets.find((asset) => asset.name.toLowerCase().endsWith(".apk"));
-  // APK 1.0.1 masih memakai splash bawaan Capacitor; mulai 1.0.2 sudah memakai ikon in.torma.
-  const apkReady = Boolean(apk) && versionValue(release?.tag_name ?? "") >= 1_000_002;
-  const apkDebug = Boolean(apk && /debug/i.test(apk.name));
-  const releaseUrl = release?.html_url ?? RELEASES_URL;
+  const picked = pickInstallerAssets(await getReleases());
+  // Fallback deterministik mengisi aset yang hilang tanpa menyembunyikan yang lain.
+  const fallback = pickInstallerAssets([fallbackRelease()]);
+  const assets = {
+    exe: picked.exe ?? fallback.exe,
+    msi: picked.msi ?? fallback.msi,
+    apk: picked.apk ?? fallback.apk,
+  };
+  const version = picked.version || fallback.version;
+  const releaseUrl = picked.htmlUrl || fallback.htmlUrl || RELEASES_URL;
+  const apkDebug = Boolean(assets.apk && /debug/i.test(assets.apk.name));
 
   return (
     <div className="animate-in">
       <TopBar />
       <div className="wrap py-10 sm:py-16">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-end justify-between gap-5">
+          <div className="min-w-0">
             <p className="eyebrow mb-2">Aplikasi</p>
             <h1 className="display text-3xl sm:text-4xl mb-3">Download in.torma</h1>
             <p className="max-w-2xl text-sm leading-6 text-[var(--text-2)]">
               Pilih cara pasang yang paling nyaman. Web app bisa dipasang langsung dari browser;
               installer native tersedia untuk Windows dan Android.
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="tag">Versi {version || "terbaru"}</span>
+              <a
+                href={releaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tag hover:border-accent/50 hover:text-ink"
+              >
+                Catatan rilis
+                <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            </div>
           </div>
-          <a
-            href={releaseUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="tag inline-flex min-h-12 items-center hover:border-accent/50 hover:text-ink"
-          >
-            {release ? `Rilis ${release.tag_name}` : "Semua rilis"}
-            <ExternalLink aria-hidden className="size-3.5" />
-          </a>
+          <DownloadDialog version={version} htmlUrl={releaseUrl} assets={assets} />
         </div>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -143,11 +119,19 @@ export default async function DownloadPage() {
               pemasangan cepat atau <span className="text-ink">.msi</span> untuk deploy terkelola.
             </p>
             <div className="mt-auto flex flex-wrap gap-2">
-              {exe && <AssetButton asset={exe} label="Unduh .exe" />}
-              {msi && <AssetButton asset={msi} label="Unduh .msi" />}
-              {!exe && !msi && (
-                <a href={releaseUrl} target="_blank" rel="noreferrer" className="btn btn-ghost min-h-10 px-4 text-sm">
-                  <Download aria-hidden className="size-4" /> Buka halaman rilis
+              {assets.exe ? (
+                <AssetButton asset={assets.exe} label="Unduh .exe" />
+              ) : (
+                <MissingAsset label=".exe" />
+              )}
+              {assets.msi ? (
+                <AssetButton asset={assets.msi} label="Unduh .msi" />
+              ) : (
+                <MissingAsset label=".msi" />
+              )}
+              {(!assets.exe || !assets.msi) && (
+                <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost min-h-12 px-4 text-sm">
+                  <ExternalLink aria-hidden className="size-4" /> Buka halaman rilis
                 </a>
               )}
             </div>
@@ -162,27 +146,21 @@ export default async function DownloadPage() {
               Pasang langsung di Android. Izinkan pemasangan dari sumber tidak dikenal saat diminta.
               {apkDebug && (
                 <span className="mt-2 block text-xs text-[var(--text-2)]">
-                  Aset rilis saat ini masih build debug (debug-signed). Rilis berikutnya memakai APK
-                  signed; untuk distribusi luas, tunggu aset berlabel release.
+                  Aset rilis saat ini berlabel debug (debug-signed). Untuk distribusi luas, tunggu aset
+                  berlabel release.
                 </span>
               )}
             </p>
             <div className="mt-auto flex flex-wrap gap-2">
-              {apkReady && apk ? (
-                <AssetButton asset={apk} label={apkDebug ? "Unduh APK (debug)" : "Unduh APK"} />
+              {assets.apk ? (
+                <AssetButton asset={assets.apk} label={apkDebug ? "Unduh APK (debug)" : "Unduh APK"} />
               ) : (
-                <div className="rounded-tag-sm border border-line bg-white/[0.02] px-3.5 py-2.5 text-xs leading-5 text-mute">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-                    <Clock3 aria-hidden className="size-3.5" /> APK sedang disiapkan
-                  </span>
-                  <br />
-                  Build Android berjalan otomatis lewat GitHub Actions. Cek halaman rilis untuk file terbaru.
-                </div>
-              )}
-              {!apkReady && (
-                <a href={releaseUrl} target="_blank" rel="noreferrer" className="btn btn-ghost min-h-10 px-4 text-sm">
-                  <ExternalLink aria-hidden className="size-4" /> Halaman rilis
-                </a>
+                <>
+                  <MissingAsset label="APK" />
+                  <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="btn btn-ghost min-h-12 px-4 text-sm">
+                    <ExternalLink aria-hidden className="size-4" /> Halaman rilis
+                  </a>
+                </>
               )}
             </div>
           </div>
@@ -209,11 +187,11 @@ export default async function DownloadPage() {
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
               <InstallNavButton
-                className="btn btn-primary min-h-10 px-4 text-sm"
+                className="btn btn-primary min-h-12 px-4 text-base sm:min-h-10 sm:text-sm"
                 label="Install dari browser"
                 iconClassName="size-4"
               />
-              <a href="/install" className="btn btn-ghost min-h-10 px-4 text-sm">
+              <a href="/install" className="btn btn-ghost min-h-12 px-4 text-base sm:min-h-10 sm:text-sm">
                 Lihat panduan pasang
               </a>
             </div>
