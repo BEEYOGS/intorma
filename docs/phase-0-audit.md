@@ -8,9 +8,10 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: operational hardening from the master-prompt gap audit (Phase 1w; typecheck, 103 unit
-tests, and build green; pending deploy with cache `intorma-v44`). Phase 1v is deployed and verified
-with `intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches, smoke 15/15.
+Last module: operational hardening from the master-prompt gap audit (Phase 1w; commits `373b51c`
+and `43e8d27`; deployed and verified with `intorma-v44`, Web CI green on both branches, smoke 15/15).
+Phase 1v is deployed and verified with `intorma-v43`, browser-checked fixed nav/action bar, Web CI
+green on both branches, smoke 15/15.
 Date: 2026-11-30
 Branch: `intorma-new-ui`
 Production: `https://in-torma.vercel.app`
@@ -888,9 +889,12 @@ No schema, migration, seed, production DB, WhatsApp, or secret change was made.
 | Upload abuse limits | `src/lib/upload-rules.ts`, `src/lib/site.ts`, `src/app/api/drive/init-upload/route.ts`, `finalize-upload/route.ts` | Declared and actual Drive file sizes are capped at 200 MB; `Origin` is allowlisted to canonical/legacy origins instead of forwarded verbatim. |
 | WhatsApp outbox durability | `src/lib/wa.ts`, `src/app/api/wa/outbox/route.ts`, `src/app/actions.ts` | Every send is queued before dispatch, order-created/status notices use deterministic idempotency keys, the agent claims rows with `FOR UPDATE SKIP LOCKED`, stale leases recover, and completion reports only update claimable rows. |
 | SEO and rate-limit details | `src/app/masuk/page.tsx`, `portal` pages, `lacak/page.tsx`, `src/app/actions.ts` | Private surfaces are explicitly `noindex`; tracking has a canonical URL; `startPayment` now has the same action rate limit as `chargePayment`. |
-| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/platform-hardening.test.ts` | `intorma-v44`; typecheck clean, 103 unit tests pass, production build succeeds; CI/deploy/smoke pending this commit. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/platform-hardening.test.ts` | `intorma-v44`; typecheck clean, 103 unit tests pass, production build succeeds; Web CI 46417904844/46417912725 green, production `sw.js` serves `intorma-v44`, canonical metadata still `in-torma.vercel.app`, smoke 15/15 |
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+The first CI run of `373b51c` failed only because the new test hardcoded the canonical origin while
+CI sets `NEXT_PUBLIC_SITE_URL=https://example.com`; commit `43e8d27` made the assertion read
+`SITE_URL`. No application code changed in that fix.
 
 ---
 
@@ -936,9 +940,9 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1w — operational hardening** is implemented in the working tree with
-typecheck, 103 unit tests, and a successful production build; it is pending commit, Web CI on both
-branches, deployment with cache `intorma-v44`, and production smoke. Phase 1v (`273700f`) is deployed
+Current module: **Phase 1w — operational hardening** is deployed and verified with commits
+`373b51c`/`43e8d27`, Web CI green on both branches, production cache `intorma-v44`, canonical
+`in-torma.vercel.app`, and smoke 15/15. Phase 1v (`273700f`) is deployed
 and verified with Web CI green on both branches, production cache `intorma-v43`, browser-checked fixed
 nav/action bar, and smoke 15/15. Phase 1u (`5e16d8a`/`cbb92ce`) is likewise deployed with the
 canonical `in-torma.vercel.app` URL and owner-only `intorma.dev` console. Phase 1t (`c21947d`)
@@ -979,8 +983,8 @@ Completed modules in this phase:
 25. Fixed mobile chrome and WebKit parity (Phase 1v, commit `273700f`, deployed and verified at
     `intorma-v43` with smoke 15/15).
 26. Operational hardening: server-side status state machine, admin page RBAC, review eligibility,
-    upload limits, durable WhatsApp outbox, SEO/rate-limit details (Phase 1w, pending deploy with
-    cache `intorma-v44`).
+    upload limits, durable WhatsApp outbox, SEO/rate-limit details (Phase 1w, commits `373b51c`/
+    `43e8d27`, deployed and verified at `intorma-v44` with smoke 15/15).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -990,8 +994,10 @@ Next exact steps:
 3. ~~Push Phase 1v, confirm Web CI, deployment, `intorma-v43`, and rerun production smoke.~~ Done:
    commit `273700f`, Web CI 46410710831/46410718347 green, `sw.js` serves `intorma-v43`, smoke
    15/15, canonical metadata still `in-torma.vercel.app`.
-4. Push Phase 1w to both branches, confirm Web CI, deployment, `intorma-v44` in production
-   `sw.js`, and rerun production smoke; then update this document with the verification result.
+4. ~~Push Phase 1w, confirm Web CI, deployment, `intorma-v44`, and rerun production smoke.~~ Done:
+   commits `373b51c`/`43e8d27`, Web CI 46417904844/46417912725 green, `sw.js` serves `intorma-v44`,
+   canonical metadata still `in-torma.vercel.app`, smoke 15/15. The earlier 373b51c CI failure was
+   an environment-dependent test assertion, fixed by `43e8d27` without application changes.
 5. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
 6. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
