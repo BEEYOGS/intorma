@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: "in.torma — Studio desain & cetak", template: "%s — in.torma" },
   applicationName: "in.torma",
-  manifest: "/manifest.webmanifest?v=5",
+  manifest: "/manifest.webmanifest?v=6",
   openGraph: {
     type: "website",
     locale: "id_ID",
@@ -39,11 +39,11 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png?v=4", sizes: "192x192", type: "image/png" },
-      { url: "/icon.svg?v=4", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png?v=5", sizes: "192x192", type: "image/png" },
+      { url: "/icon.svg?v=5", type: "image/svg+xml" },
     ],
-    shortcut: "/icons/icon-192.png?v=4",
-    apple: [{ url: "/icons/apple-touch-icon.png?v=4", sizes: "180x180", type: "image/png" }],
+    shortcut: "/icons/icon-192.png?v=5",
+    apple: [{ url: "/icons/apple-touch-icon.png?v=5", sizes: "180x180", type: "image/png" }],
   },
   appleWebApp: {
     capable: true,

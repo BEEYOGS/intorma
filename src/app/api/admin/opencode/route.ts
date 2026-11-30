@@ -4,16 +4,22 @@ import { requireAdminPermission } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { clientErrorMessage } from "@/lib/error";
 import {
+  agentSummaries,
   assistantSnapshot,
   chatMessages,
   infoVersion,
+  locationSummary,
   maintenanceContext,
   modelRequest,
   modelStatus,
   opencodeAuthHeader,
+  pluginSummaries,
+  providerSummaries,
   readOpencodeConfig,
+  serverSummary,
   sessionSummaries,
   sessionTitle,
+  statsSummary,
   validateDispatchInput,
   OPENCODE_SESSION_ID_PATTERN,
   type OpencodeConfig,
@@ -27,6 +33,19 @@ export const maxDuration = 30;
 const NO_STORE = { "Cache-Control": "private, no-store" } as const;
 const NOT_CONFIGURED = "Console OpenCode belum dikonfigurasi pada server.";
 const UPSTREAM_FAILED = "Gateway OpenCode tidak dapat dihubungi atau merespons.";
+const READ_VIEWS = new Set([
+  "status",
+  "sessions",
+  "messages",
+  "agents",
+  "providers",
+  "plugins",
+  "location",
+  "stats",
+  "server",
+]);
+
+type ReadView = "status" | "sessions" | "messages" | "agents" | "providers" | "plugins" | "location" | "stats" | "server";
 
 type GatewayResponse = { status: number; data: unknown | null };
 
@@ -69,10 +88,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: guard.error }, { status: 401, headers: NO_STORE });
   }
   const params = new URL(req.url).searchParams;
-  const view = params.get("view") ?? "status";
-  if (view !== "status" && view !== "sessions" && view !== "messages") {
+  const rawView = params.get("view") ?? "status";
+  if (!READ_VIEWS.has(rawView)) {
     return NextResponse.json({ error: "Tampilan tidak dikenal." }, { status: 400, headers: NO_STORE });
   }
+  const view = rawView as ReadView;
   const sessionID = view === "messages" ? params.get("sessionID") ?? "" : "";
   if (view === "messages" && !OPENCODE_SESSION_ID_PATTERN.test(sessionID)) {
     return NextResponse.json({ error: "ID sesi tidak valid." }, { status: 400, headers: NO_STORE });
@@ -93,6 +113,12 @@ export async function GET(req: Request) {
         models: modelStatus(null),
         sessions: [],
         messages: [],
+        agents: [],
+        providers: [],
+        plugins: [],
+        location: locationSummary(null),
+        stats: statsSummary(null),
+        server: serverSummary(null),
         error: NOT_CONFIGURED,
       },
       { status: 503, headers: NO_STORE },
@@ -116,10 +142,66 @@ export async function GET(req: Request) {
         { headers: NO_STORE },
       );
     }
-    const [info, models] = await Promise.all([
+    if (view === "agents") {
+      const upstream = await gatewayRequest(config, "/api/agent");
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, agents: agentSummaries(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
+    if (view === "providers") {
+      const upstream = await gatewayRequest(config, "/api/provider");
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, providers: providerSummaries(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
+    if (view === "plugins") {
+      const upstream = await gatewayRequest(config, "/api/plugin");
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, plugins: pluginSummaries(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
+    if (view === "location") {
+      const upstream = await gatewayRequest(config, "/api/location");
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, location: locationSummary(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
+    if (view === "stats") {
+      const upstream = await gatewayRequest(config, "/api/experimental/session/stats");
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, stats: statsSummary(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
+    if (view === "server") {
+      const upstream = await gatewayRequest(config, "/api/info");
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, server: serverSummary(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
+
+    const [info, models, sessions, agents, providers, plugins, location, stats] = await Promise.all([
       gatewayRequest(config, "/api/info"),
       gatewayRequest(config, "/api/model"),
+      gatewayRequest(config, "/api/session"),
+      gatewayRequest(config, "/api/agent"),
+      gatewayRequest(config, "/api/provider"),
+      gatewayRequest(config, "/api/plugin"),
+      gatewayRequest(config, "/api/location"),
+      gatewayRequest(config, "/api/experimental/session/stats"),
     ]);
+    // Status inti wajib; data tambahan boleh gagal agar UI tetap berguna.
     if (info.status >= 400 || models.status >= 400 || !info.data || !models.data) {
       throw new Error(UPSTREAM_FAILED);
     }
@@ -129,6 +211,13 @@ export async function GET(req: Request) {
         baseUrlConfigured: true,
         models: modelStatus(models.data),
         info: { version: infoVersion(info.data) ?? "unknown" },
+        sessions: sessions.status < 400 && sessions.data ? sessionSummaries(sessions.data) : [],
+        agents: agents.status < 400 && agents.data ? agentSummaries(agents.data) : [],
+        providers: providers.status < 400 && providers.data ? providerSummaries(providers.data) : [],
+        plugins: plugins.status < 400 && plugins.data ? pluginSummaries(plugins.data) : [],
+        location: location.status < 400 && location.data ? locationSummary(location.data) : locationSummary(null),
+        stats: stats.status < 400 && stats.data ? statsSummary(stats.data) : statsSummary(null),
+        server: serverSummary(info.data),
       },
       { headers: NO_STORE },
     );
@@ -140,6 +229,12 @@ export async function GET(req: Request) {
         models: modelStatus(null),
         sessions: [],
         messages: [],
+        agents: [],
+        providers: [],
+        plugins: [],
+        location: locationSummary(null),
+        stats: statsSummary(null),
+        server: serverSummary(null),
         error: clientErrorMessage(error, UPSTREAM_FAILED),
       },
       { status: 502, headers: NO_STORE },

@@ -1,5 +1,5 @@
 /* in.torma service worker — hanya aset publik dan halaman publik yang di-cache. */
-const CACHE = "intorma-v52";
+const CACHE = "intorma-v53";
 const SHELL = [
   "/",
   "/?source=installed_app",
@@ -8,12 +8,14 @@ const SHELL = [
   "/lacak",
   "/offline.html",
   "/icon.svg?v=4",
+  "/icons/icon-192.png?v=5",
+  "/icons/icon-512.png?v=5",
   "/logos/qris.svg",
   "/logos/bca.svg",
   "/logos/bni.svg",
   "/logos/bri.svg",
   "/logos/permata.svg",
-  "/manifest.webmanifest?v=5",
+  "/manifest.webmanifest?v=6",
 ];
 
 // Halaman yang memuat data pelanggan tidak boleh tersimpan di Cache Storage,

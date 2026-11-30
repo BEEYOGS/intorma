@@ -119,6 +119,7 @@ and explicit errors may leave the monochrome palette; no glows are added.
   `data-tone` (`solid` / `dashed` / `strike`); checked state lewat `color-mix`.
 - Service radio cards: aksen biru untuk Desain, garis putus-putus untuk Cetak.
 - Quantity stepper: ± ber-48px di mobile, total langsung di ringkasan dan bar bawah.
+- Order form: saat layanan desain dipilih, callout biru menampilkan label, deskripsi, dan delta harga dari opsi `paket` sebelum opsi diatur; konfirmasi `design_ack` wajib dicentang dan divalidasi juga di server.
 - Destructive actions: konfirmasi jelas dengan teks danger; tidak memakai hijau.
 - Error/alert blocks: merah hanya untuk danger/error; teks pendukung tetap monokrom.
 - Target sentuh ≥48px dan input ≥16px di ≤640px; semua motion mati dengan

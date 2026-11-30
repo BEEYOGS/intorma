@@ -242,6 +242,7 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
     width: str(f, "width"),
     height: str(f, "height"),
     selection: str(f, "selection"),
+    designAck: str(f, "design_ack"),
     file: str(f, "file"),
     uploadCodes: str(f, "uploadCodes"),
     promo: str(f, "promo"),
@@ -280,6 +281,15 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
 
   const svc = await getServiceWithOptions(values.service);
   if (!svc || !svc.active) return { error: "Layanan tidak ditemukan. Pilih layanan lain.", values };
+
+  const designAcknowledged = ["1", "on", "true", "yes"].includes(values.designAck.toLowerCase());
+  if (svc.category === "design" && !designAcknowledged) {
+    return {
+      error:
+        "Centang konfirmasi paket desain: kamu harus memilih paket dan memahami jumlah konsep, revisi, serta harganya sebelum membuat pesanan.",
+      values,
+    };
+  }
 
   const briefMin = svc.category === "print" ? 10 : 15;
   if (values.brief.length < briefMin) {

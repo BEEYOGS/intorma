@@ -321,6 +321,183 @@ export type OpencodeChatMessage = {
   createdAt: string;
 };
 
+export type OpencodeAgentSummary = {
+  id: string;
+  name: string;
+  description: string;
+  mode: string;
+  model: string;
+};
+
+export type OpencodeProviderSummary = {
+  id: string;
+  name: string;
+  models: number;
+};
+
+export type OpencodePluginSummary = {
+  id: string;
+  name: string;
+  state: string;
+  version: string;
+};
+
+export type OpencodeLocationSummary = {
+  project: string;
+  vcs: string;
+  workspaces: number;
+};
+
+export type OpencodeStatsSummary = {
+  sessions: number;
+  messages: number;
+  promptTokens: number;
+  completionTokens: number;
+  cost: number;
+};
+
+export type OpencodeServerSummary = {
+  version: string;
+  hostname: string;
+};
+
+function safeText(value: unknown, max = 120): string {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+function safeCount(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(1_000_000_000, Math.round(value)) : 0;
+}
+
+function safeCost(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.min(1_000_000_000, Math.round(value * 1_000_000) / 1_000_000) : 0;
+}
+
+/** Hanya metadata aman agen; prompt/path/tool internals tidak dikirim. */
+export function agentSummaries(payload: unknown, limit = 60): OpencodeAgentSummary[] {
+  const data = payloadData(payload);
+  if (!Array.isArray(data)) return [];
+  const items: OpencodeAgentSummary[] = [];
+  for (const entry of data) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    const id = safeText(record.id ?? record.name, 80);
+    if (!id) continue;
+    items.push({
+      id,
+      name: safeText(record.name, 80) || id,
+      description: safeText(record.description, 180),
+      mode: safeText(record.mode, 40),
+      model: modelLabel(record.model ?? record.modelID),
+    });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+/** Hanya id/nama/jumlah model provider; key, base URL, dan opsi rahasia dibuang. */
+export function providerSummaries(payload: unknown, limit = 60): OpencodeProviderSummary[] {
+  const data = payloadData(payload);
+  const rows = Array.isArray(data)
+    ? data
+    : data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).providers)
+      ? ((data as Record<string, unknown>).providers as unknown[])
+      : data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).all)
+        ? ((data as Record<string, unknown>).all as unknown[])
+        : [];
+  const items: OpencodeProviderSummary[] = [];
+  for (const entry of rows) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    const id = safeText(record.id ?? record.providerID, 80);
+    if (!id) continue;
+    const models = record.models;
+    const modelCount = Array.isArray(models)
+      ? models.length
+      : models && typeof models === "object"
+        ? Object.keys(models as Record<string, unknown>).length
+        : 0;
+    items.push({
+      id,
+      name: safeText(record.name, 80) || id,
+      models: Math.max(0, Math.min(5000, modelCount)),
+    });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+/** Hanya status plugin yang aman; path lokal, config, dan error mentah dibuang. */
+export function pluginSummaries(payload: unknown, limit = 60): OpencodePluginSummary[] {
+  const data = payloadData(payload);
+  const rows = Array.isArray(data)
+    ? data
+    : data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).plugins)
+      ? ((data as Record<string, unknown>).plugins as unknown[])
+      : [];
+  const items: OpencodePluginSummary[] = [];
+  for (const entry of rows) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    const id = safeText(record.id ?? record.name, 120);
+    if (!id) continue;
+    items.push({
+      id,
+      name: safeText(record.name, 120) || id,
+      state: safeText(record.state ?? record.status, 40),
+      version: safeText(record.version, 40),
+    });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+/** Lokasi disanitasi: tidak ada path workspace absolut, URL internal, atau token. */
+export function locationSummary(payload: unknown): OpencodeLocationSummary {
+  if (!payload || typeof payload !== "object") return { project: "", vcs: "", workspaces: 0 };
+  const record = payload as Record<string, unknown>;
+  const data = payloadData(payload);
+  const source = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : record;
+  const project = source.project;
+  const projectName =
+    project && typeof project === "object"
+      ? safeText((project as Record<string, unknown>).name ?? (project as Record<string, unknown>).id, 80)
+      : safeText(project, 80);
+  const vcs = source.vcs;
+  const vcsName = vcs && typeof vcs === "object" ? safeText((vcs as Record<string, unknown>).type ?? (vcs as Record<string, unknown>).name, 40) : safeText(vcs, 40);
+  const workspaces = Array.isArray(source.workspaces) ? source.workspaces.length : Array.isArray(source.worktree) ? source.worktree.length : 0;
+  return { project: projectName, vcs: vcsName, workspaces: Math.max(0, Math.min(500, workspaces)) };
+}
+
+/** Statistik sesi diagregasi ke angka aman saja. */
+export function statsSummary(payload: unknown): OpencodeStatsSummary {
+  if (!payload || typeof payload !== "object") return { sessions: 0, messages: 0, promptTokens: 0, completionTokens: 0, cost: 0 };
+  const record = payload as Record<string, unknown>;
+  const data = payloadData(payload);
+  const source = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : record;
+  const tokens = source.tokens && typeof source.tokens === "object" ? (source.tokens as Record<string, unknown>) : source;
+  return {
+    sessions: safeCount(source.sessions ?? source.sessionCount ?? source.totalSessions),
+    messages: safeCount(source.messages ?? source.messageCount ?? source.totalMessages),
+    promptTokens: safeCount(tokens.prompt ?? tokens.input ?? tokens.promptTokens),
+    completionTokens: safeCount(tokens.completion ?? tokens.output ?? tokens.completionTokens),
+    cost: safeCost(source.cost ?? source.totalCost ?? tokens.cost),
+  };
+}
+
+/** Info server dibatasi ke field aman untuk tampilan status. */
+export function serverSummary(payload: unknown): OpencodeServerSummary {
+  const version = infoVersion(payload) ?? "";
+  if (!payload || typeof payload !== "object") return { version, hostname: "" };
+  const record = payload as Record<string, unknown>;
+  const data = payloadData(payload);
+  const source = data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : record;
+  const hostname = safeText(source.hostname ?? source.host ?? source.name, 80);
+  // Jangan kirim hostname yang terlihat seperti path/URL/internal address mentah.
+  const safeHost = /^(https?:|\/|\\|\d+\.\d+\.\d+\.\d+|localhost|127\.|0\.0\.0\.0)/i.test(hostname) ? "" : hostname;
+  return { version, hostname: safeHost };
+}
+
 function messageText(record: Record<string, unknown>, index: number): string {
   const content = record.content;
   const parts: string[] = [];

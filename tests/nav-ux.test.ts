@@ -63,10 +63,10 @@ test("owner console nav entry uses the supplied logo instead of an icon and text
 });
 
 test("intorma.dev shows a server-computed connection map without new DB work", () => {
-  assert.match(devPage, /id="koneksi"/);
+  assert.match(devConsole, /id="koneksi"/);
   assert.match(devPage, /driveEnabled\(\)/);
   assert.match(devPage, /readOpencodeConfig\(\)\.configured/);
-  assert.match(devPage, /\{connected\}\/\{contexts\.length\} terhubung/);
+  assert.match(devPage, /\$\{connected\}\/\$\{contexts\.length\} terhubung/);
   assert.doesNotMatch(devPage, /\bsql\b|db\.query|executeQuery/);
   assert.match(devConsole, /href="#koneksi"/);
   assert.doesNotMatch(devConsole, /contexts/);

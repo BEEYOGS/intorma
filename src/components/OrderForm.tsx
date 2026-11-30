@@ -56,6 +56,7 @@ type OrderDraft = {
   width: string;
   height: string;
   selection: Selection;
+  designAck?: boolean;
   at: number;
 };
 
@@ -121,7 +122,10 @@ export function OrderForm({
     if (v.deadlineTime) setDeadlineTime(v.deadlineTime);
     if (typeof v.name === "string") setNameValue(v.name);
     if (typeof v.wa === "string") setWaValue(v.wa);
-  }, [v.deadline, v.deadlineTime, v.name, v.wa]);
+    if (typeof v.designAck === "string") {
+      setDesignAck(v.designAck === "1" || v.designAck === "on" || v.designAck === "true");
+    }
+  }, [v.deadline, v.deadlineTime, v.name, v.wa, v.designAck]);
   const initial = services.find((service) => service.id === (v.service ?? preselect)) ?? services[0];
   const [selectedId, setSelectedId] = useState(initial?.id ?? "");
   const [qty, setQty] = useState(v.qty || String(initial?.min_qty ?? 1));
@@ -147,6 +151,9 @@ export function OrderForm({
   const [filter, setFilter] = useState<"all" | "design" | "print" | "other">("all");
   const [brief, setBrief] = useState(v.brief || "");
   const [promoCode, setPromoCode] = useState(initialPromo);
+  const [designAck, setDesignAck] = useState(
+    v.designAck === "1" || v.designAck === "on" || v.designAck === "true",
+  );
 
   useEffect(() => {
     if (initialPromo) return;
@@ -225,6 +232,7 @@ export function OrderForm({
             width,
             height,
             selection,
+            designAck,
             at: Date.now(),
           } satisfies OrderDraft),
         );
@@ -233,7 +241,7 @@ export function OrderForm({
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [interacted, selectedId, qty, width, height, selection]);
+  }, [interacted, selectedId, qty, width, height, selection, designAck]);
 
   const [submitted, setSubmitted] = useState(false);
   // Idempotency submit: double klik/retry jaringan tidak membuat dua pesanan.
@@ -288,6 +296,7 @@ export function OrderForm({
     setWidth(draft.width);
     setHeight(draft.height);
     setSelection(draft.selection ?? defaultSelection(next));
+    setDesignAck(Boolean(draft.designAck));
     setInteracted(true);
     setDraft(null);
   }
@@ -318,6 +327,10 @@ export function OrderForm({
   const chosen = services.find((service) => service.id === selectedId);
   const isArea = chosen?.pricing_model === "area";
   const isPerUnit = chosen?.pricing_model === "per_unit";
+  const isDesign = chosen?.category === "design";
+  const packageGroup = isDesign
+    ? chosen?.option_groups.find((group) => group.code === "paket")
+    : undefined;
   // Sama persis dengan aturan di server: hari kalender WIB, bukan 24 jam berjalan.
   const minDays = chosen?.days ?? 3;
   const minDeadlineISO = chosen ? minDeadlineDateWIB(minDays) : undefined;
@@ -364,6 +377,7 @@ export function OrderForm({
     setWidth("");
     setHeight("");
     setSelection(defaultSelection(next));
+    setDesignAck(false);
     setInteracted(true);
   }
 
@@ -679,6 +693,7 @@ export function OrderForm({
           <input type="hidden" name="width" value={isArea ? width : ""} />
           <input type="hidden" name="height" value={isArea ? height : ""} />
           <input type="hidden" name="selection" value={JSON.stringify(selection)} />
+          <input type="hidden" name="design_ack" value={isDesign && designAck ? "1" : ""} />
           <input type="hidden" name="promo" value={promoCode} />
           <input type="hidden" name="requestId" value={requestId} />
 
@@ -821,6 +836,63 @@ export function OrderForm({
               )}
             </div>
           </fieldset>
+
+          {chosen && isDesign && (
+            <section aria-labelledby="design-package-notice" className="rounded-tag border border-accent/40 bg-accent/[0.06] p-5">
+              <div className="flex items-start gap-3">
+                <span aria-hidden className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-tag-sm border border-accent/40 bg-panel/70 text-xs font-bold text-accent">
+                  i
+                </span>
+                <div className="min-w-0">
+                  <h2 id="design-package-notice" className="text-lg font-semibold tracking-tight text-ink">
+                    Harga desain mengikuti paket yang kamu pilih
+                  </h2>
+                  <p className="mt-1 text-sm leading-6 text-ink/80">
+                    Biaya desain ditentukan paket: jumlah konsep, revisi, atau postingan. Cakupan yang
+                    lebih besar biasanya lebih mahal daripada paket dasar. Pilih paket di bawah, lalu
+                    centang konfirmasi—paket masih bisa diganti sebelum checkout.
+                  </p>
+                </div>
+              </div>
+              {packageGroup ? (
+                <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                  {packageGroup.options.map((option) => (
+                    <li key={option.code} className="rounded-tag-sm border border-line bg-panel/60 p-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="text-sm font-semibold leading-5 text-ink">{option.label}</p>
+                        <span className="mono shrink-0 text-xs font-semibold text-accent">
+                          {optionPriceLabel(chosen, option)}
+                        </span>
+                      </div>
+                      {option.description && (
+                        <p className="mt-1 text-xs leading-5 text-mute">{option.description}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 rounded-tag-sm border border-dashed border-line p-3 text-sm leading-5 text-mute">
+                  Rincian paket belum tersedia untuk layanan ini. Tanya kami lewat WhatsApp sebelum memesan.
+                </p>
+              )}
+              <label className="check-tile mt-4 flex min-h-12 cursor-pointer items-center gap-3 rounded-tag-sm border border-accent/35 bg-panel/60 p-3.5 transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+                <input
+                  type="checkbox"
+                  checked={designAck}
+                  onChange={(event) => {
+                    setDesignAck(event.target.checked);
+                    setInteracted(true);
+                  }}
+                  required={isDesign}
+                  aria-describedby="design-package-notice"
+                  className="size-5 shrink-0 accent-[var(--accent)]"
+                />
+                <span className="text-sm font-medium leading-5 text-ink">
+                  Saya sudah memilih paket desain dan memahami jumlah konsep/revisi serta harganya.
+                </span>
+              </label>
+            </section>
+          )}
 
           {chosen && (
             <fieldset>

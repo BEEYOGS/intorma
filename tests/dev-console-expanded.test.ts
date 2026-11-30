@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+function source(path: string): string {
+  return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+}
+
+const page = source("src/app/admin/dev/page.tsx");
+const consoleUI = source("src/components/DevConsole.tsx");
+const route = source("src/app/api/admin/opencode/route.ts");
+const gateway = source("src/lib/opencode-gateway.ts");
+
+test("dev gateway exposes allowlisted read views and keeps POST dispatch", () => {
+  assert.match(route, /requireAdminPermission\("dev\.console"\)/);
+  assert.match(route, /"agents"/);
+  assert.match(route, /"providers"/);
+  assert.match(route, /"plugins"/);
+  assert.match(route, /"location"/);
+  assert.match(route, /"stats"/);
+  assert.match(route, /"server"/);
+  assert.match(route, /\/api\/agent/);
+  assert.match(route, /\/api\/provider/);
+  assert.match(route, /\/api\/plugin/);
+  assert.match(route, /\/api\/location/);
+  assert.match(route, /\/api\/experimental\/session\/stats/);
+  assert.match(route, /export async function POST/);
+  assert.match(route, /validateDispatchInput\(body\)/);
+  assert.match(route, /chatMessages\(upstream\.data\)/);
+  assert.match(route, /sessionSummaries\(upstream\.data\)/);
+  assert.doesNotMatch(route, /res\.text\(\)|upstream\.body|raw body/i);
+});
+
+test("dev gateway normalizes read data and avoids raw upstream forwarding or DB chat writes", () => {
+  assert.match(route, /agentSummaries\(upstream\.data\)/);
+  assert.match(route, /providerSummaries\(upstream\.data\)/);
+  assert.match(route, /pluginSummaries\(upstream\.data\)/);
+  assert.match(route, /locationSummary\(upstream\.data\)/);
+  assert.match(route, /statsSummary\(upstream\.data\)/);
+  assert.match(route, /serverSummary\(upstream\.data\)/);
+  assert.match(gateway, /export function agentSummaries/);
+  assert.match(gateway, /export function providerSummaries/);
+  assert.match(gateway, /export function pluginSummaries/);
+  assert.match(gateway, /export function locationSummary/);
+  assert.match(gateway, /export function statsSummary/);
+  assert.match(gateway, /export function serverSummary/);
+  assert.match(gateway, /tidak ada path workspace absolut|path lokal, config, dan error mentah dibuang|key, base URL, dan opsi rahasia dibuang/);
+  assert.doesNotMatch(route, /prisma|INSERT INTO|UPDATE .*SET|createMany|upsert\(|db\./i);
+  assert.doesNotMatch(route, /prompt:\s*prompt|text:\s*prompt|reply:\s*snapshot\.text/i);
+  // Audit metadata only, no chat content persisted.
+  assert.match(route, /promptChars:\s*auditPromptChars/);
+  assert.doesNotMatch(route, /promptChars:\s*prompt\.length,\s*prompt/);
+});
+
+test("dev console has accessible tabs, wordmark, official logo asset, and no mock data", () => {
+  assert.match(page, /requireAdminPermission\("dev\.console"\)/);
+  assert.match(page, /<DevConsole cards=\{contexts\} \/>/);
+  assert.doesNotMatch(consoleUI, /function DevLogo\(\)/);
+  assert.doesNotMatch(consoleUI, /intorma\.dev/);
+  assert.match(page, /alt="intorma\.dev"/);
+  assert.match(consoleUI, /\/brand\/opencode\.svg/);
+  assert.match(consoleUI, /Official OpenCode logo asset fetched from https:\/\/opencode\.ai\/brand\/files\/opencode-logo-dark\.svg/);
+  assert.match(consoleUI, /role="tablist"/);
+  assert.match(consoleUI, /role="tab"/);
+  assert.match(consoleUI, /role="tabpanel"/);
+  assert.match(consoleUI, /aria-controls=/);
+  assert.match(consoleUI, /aria-labelledby=/);
+  assert.match(consoleUI, /ArrowRight|ArrowLeft|Home|End/);
+  assert.match(consoleUI, /Ringkasan/);
+  assert.match(consoleUI, /Sesi/);
+  assert.match(consoleUI, /Agen\/Model/);
+  assert.match(consoleUI, /Percakapan/);
+  assert.match(consoleUI, /Setup dibutuhkan|Gateway belum siap/);
+  assert.match(consoleUI, /min-h-12/);
+  assert.match(consoleUI, /text-base/); // 16px input
+  assert.match(consoleUI, /safe-area-inset-bottom/);
+  assert.doesNotMatch(consoleUI, /mock|dummy|fake|contoh data|lorem ipsum/i);
+});
+
+test("dev console keeps real session/message behavior and owner-only boundaries", () => {
+  assert.match(consoleUI, /view=status/);
+  assert.match(consoleUI, /view=sessions/);
+  assert.match(consoleUI, /view=messages&sessionID=/);
+  assert.match(consoleUI, /method: "POST"/);
+  assert.match(consoleUI, /messageID/);
+  assert.match(consoleUI, /sessionID/);
+  assert.match(route, /status:\s*503/);
+  assert.match(route, /NOT_CONFIGURED/);
+  assert.doesNotMatch(consoleUI, /DATABASE_URL|OPENCODE_GATEWAY_PASSWORD|OPENCODE_SERVER_PASSWORD|OPENCODE_PAIRING_TOKEN|Authorization:\s*Bearer/);
+});

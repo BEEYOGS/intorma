@@ -2,12 +2,19 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
+  Activity,
+  Bot,
+  Boxes,
   Check,
   ChevronDown,
+  Clock3,
   MessageSquare,
+  Plug,
   Plus,
   RefreshCw,
   Send,
+  Server,
+  Terminal,
   X,
 } from "lucide-react";
 import { toast } from "@/components/Toast";
@@ -23,6 +30,12 @@ export type DevContextCard = {
 };
 
 type ModelOption = { id: string; label: string; available: boolean };
+type AgentItem = { id: string; name: string; description: string; mode: string; model: string };
+type ProviderItem = { id: string; name: string; models: number };
+type PluginItem = { id: string; name: string; state: string; version: string };
+type LocationItem = { project: string; vcs: string; workspaces: number };
+type StatsItem = { sessions: number; messages: number; promptTokens: number; completionTokens: number; cost: number };
+type ServerItem = { version: string; hostname: string };
 
 type StatusState = {
   loading: boolean;
@@ -30,6 +43,13 @@ type StatusState = {
   baseUrlConfigured: boolean;
   reachable: boolean;
   models: ModelOption[];
+  agents: AgentItem[];
+  providers: ProviderItem[];
+  plugins: PluginItem[];
+  sessions: SessionItem[];
+  location: LocationItem;
+  stats: StatsItem;
+  server: ServerItem;
   version: string;
   error: string;
 };
@@ -48,6 +68,15 @@ type ChatMessage = {
   createdAt: string;
 };
 
+type TabID = "ringkasan" | "sesi" | "agen" | "percakapan";
+
+const TABS: Array<{ id: TabID; label: string }> = [
+  { id: "ringkasan", label: "Ringkasan" },
+  { id: "sesi", label: "Sesi" },
+  { id: "agen", label: "Agen/Model" },
+  { id: "percakapan", label: "Percakapan" },
+];
+
 const MODEL_OPTIONS = [
   { id: "opencode/big-pickle", label: "Big Pickle" },
   { id: "opencode/beam-free", label: "Beam Free" },
@@ -61,12 +90,23 @@ const PRESETS = [
   "Rencanakan perubahan aman",
 ] as const;
 
+const EMPTY_LOCATION: LocationItem = { project: "", vcs: "", workspaces: 0 };
+const EMPTY_STATS: StatsItem = { sessions: 0, messages: 0, promptTokens: 0, completionTokens: 0, cost: 0 };
+const EMPTY_SERVER: ServerItem = { version: "", hostname: "" };
+
 const INITIAL_STATUS: StatusState = {
   loading: true,
   configured: false,
   baseUrlConfigured: false,
   reachable: false,
   models: [],
+  agents: [],
+  providers: [],
+  plugins: [],
+  sessions: [],
+  location: EMPTY_LOCATION,
+  stats: EMPTY_STATS,
+  server: EMPTY_SERVER,
   version: "",
   error: "",
 };
@@ -79,6 +119,10 @@ function text(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value.slice(0, 500) : fallback;
 }
 
+function num(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
+}
+
 function formatTime(iso: string): string {
   if (!iso) return "";
   const date = new Date(iso);
@@ -89,6 +133,30 @@ function formatTime(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
+}
+
+function OpenCodeMark() {
+  // Official OpenCode logo asset fetched from https://opencode.ai/brand/files/opencode-logo-dark.svg
+  // and saved locally. It is not redrawn by hand. If the asset is unavailable at runtime,
+  // the neutral terminal glyph below remains understandable.
+  return (
+    <span className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-tag-sm border border-line bg-panel-2 sm:size-11">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/opencode.svg"
+        alt=""
+        aria-hidden="true"
+        width={20}
+        height={24}
+        className="h-6 w-auto opacity-95"
+        onError={(e) => {
+          e.currentTarget.style.display = "none";
+          e.currentTarget.nextElementSibling?.removeAttribute("hidden");
+        }}
+      />
+      <span hidden aria-hidden="true"><Terminal className="size-5 text-accent" strokeWidth={1.8} /></span>
+    </span>
+  );
 }
 
 function MessageText({ value }: { value: string }) {
@@ -108,11 +176,23 @@ function MessageText({ value }: { value: string }) {
           );
         }
         return (
-          <p key={index} className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text)] sm:text-sm">
+          <p key={index} className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text)]">
             {part}
           </p>
         );
       })}
+    </div>
+  );
+}
+
+function StatCard({ label, value, icon: Icon }: { label: string; value: string | number; icon: typeof Activity }) {
+  return (
+    <div className="min-w-0 rounded-[var(--radius-sharp)] border border-line bg-panel/40 px-3 py-3">
+      <div className="flex items-center gap-2 text-mute">
+        <Icon aria-hidden className="size-4 shrink-0" strokeWidth={1.8} />
+        <p className="truncate text-2xs uppercase tracking-[0.14em]">{label}</p>
+      </div>
+      <p className="mt-2 truncate text-lg font-semibold text-[var(--text)]">{value}</p>
     </div>
   );
 }
@@ -133,9 +213,9 @@ function BooleanBadge({ label, value }: { label: string; value: boolean }) {
   );
 }
 
-export function DevConsole() {
+export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
+  const [tab, setTab] = useState<TabID>("ringkasan");
   const [status, setStatus] = useState<StatusState>(INITIAL_STATUS);
-  const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [model, setModel] = useState<string>(MODEL_OPTIONS[0].id);
   const [prompt, setPrompt] = useState("");
@@ -145,6 +225,7 @@ export function DevConsole() {
   const [sending, setSending] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listRef = useRef<HTMLUListElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -159,19 +240,63 @@ export function DevConsole() {
   const availableCount = options.filter((option) => option.available).length;
   const backendReady = !status.loading && status.configured && availableCount > 0;
   const selected = options.find((option) => option.id === model) ?? options[0];
-  const activeSession = sessions.find((session) => session.id === sessionID);
+  const activeSession = status.sessions.find((session) => session.id === sessionID);
+  const connectedContexts = cards.filter((c) => c.configured).length;
+
+  function parseSessions(value: unknown): SessionItem[] {
+    const rows = Array.isArray(value) ? value : [];
+    return rows.flatMap((item): SessionItem[] => {
+      if (!item || typeof item !== "object") return [];
+      const row = item as Record<string, unknown>;
+      if (typeof row.id !== "string" || !row.id.startsWith("ses_")) return [];
+      return [{
+        id: row.id.slice(0, 80),
+        title: text(row.title, row.id).slice(0, 80),
+        updatedAt: text(row.updatedAt),
+        model: text(row.model).slice(0, 80),
+      }];
+    });
+  }
+
+  function parseAgents(value: unknown): AgentItem[] {
+    return Array.isArray(value) ? value.flatMap((item): AgentItem[] => {
+      if (!item || typeof item !== "object") return [];
+      const r = item as Record<string, unknown>;
+      const id = text(r.id, text(r.name));
+      if (!id) return [];
+      return [{ id, name: text(r.name, id), description: text(r.description), mode: text(r.mode), model: text(r.model) }];
+    }) : [];
+  }
+
+  function parseProviders(value: unknown): ProviderItem[] {
+    return Array.isArray(value) ? value.flatMap((item): ProviderItem[] => {
+      if (!item || typeof item !== "object") return [];
+      const r = item as Record<string, unknown>;
+      const id = text(r.id);
+      if (!id) return [];
+      return [{ id, name: text(r.name, id), models: num(r.models) }];
+    }) : [];
+  }
+
+  function parsePlugins(value: unknown): PluginItem[] {
+    return Array.isArray(value) ? value.flatMap((item): PluginItem[] => {
+      if (!item || typeof item !== "object") return [];
+      const r = item as Record<string, unknown>;
+      const id = text(r.id, text(r.name));
+      if (!id) return [];
+      return [{ id, name: text(r.name, id), state: text(r.state), version: text(r.version) }];
+    }) : [];
+  }
 
   async function loadStatus() {
     setStatus((current) => ({ ...current, loading: true, error: "" }));
     try {
-      const result = await fetch("/api/admin/opencode", { cache: "no-store" });
-      const data = (await result.json().catch(() => ({}))) as {
-        configured?: unknown;
-        baseUrlConfigured?: unknown;
-        models?: unknown;
-        info?: { version?: unknown };
-        error?: unknown;
-      };
+      const result = await fetch("/api/admin/opencode?view=status", { cache: "no-store" });
+      const data = (await result.json().catch(() => ({}))) as Record<string, unknown>;
+      const info = data.info && typeof data.info === "object" ? (data.info as Record<string, unknown>) : {};
+      const location = data.location && typeof data.location === "object" ? (data.location as Record<string, unknown>) : {};
+      const stats = data.stats && typeof data.stats === "object" ? (data.stats as Record<string, unknown>) : {};
+      const server = data.server && typeof data.server === "object" ? (data.server as Record<string, unknown>) : {};
       const models = Array.isArray(data.models)
         ? data.models.flatMap((item): ModelOption[] => {
             if (!item || typeof item !== "object") return [];
@@ -187,10 +312,23 @@ export function DevConsole() {
         baseUrlConfigured: data.baseUrlConfigured === true,
         reachable: result.ok,
         models,
-        version: text(data.info?.version).slice(0, 80),
+        agents: parseAgents(data.agents),
+        providers: parseProviders(data.providers),
+        plugins: parsePlugins(data.plugins),
+        sessions: parseSessions(data.sessions),
+        location: { project: text(location.project), vcs: text(location.vcs), workspaces: num(location.workspaces) },
+        stats: {
+          sessions: num(stats.sessions),
+          messages: num(stats.messages),
+          promptTokens: num(stats.promptTokens),
+          completionTokens: num(stats.completionTokens),
+          cost: typeof stats.cost === "number" && Number.isFinite(stats.cost) ? stats.cost : 0,
+        },
+        server: { version: text(server.version), hostname: text(server.hostname) },
+        version: text(info.version).slice(0, 80) || text(server.version).slice(0, 80),
         error: message,
       });
-      if (message) toast(message, "error");
+      if (message && result.status !== 503) toast(message, "error");
     } catch {
       setStatus({ ...INITIAL_STATUS, loading: false, error: "Status OpenCode tidak dapat dibaca." });
       toast("Status OpenCode tidak dapat dibaca.", "error");
@@ -206,20 +344,7 @@ export function DevConsole() {
         setSessionError(safeError(data.error, "Daftar sesi tidak dapat dibaca."));
         return;
       }
-      const rows = Array.isArray(data.sessions) ? data.sessions : [];
-      setSessions(
-        rows.flatMap((item): SessionItem[] => {
-          if (!item || typeof item !== "object") return [];
-          const row = item as Record<string, unknown>;
-          if (typeof row.id !== "string" || !row.id.startsWith("ses_")) return [];
-          return [{
-            id: row.id.slice(0, 80),
-            title: text(row.title, row.id).slice(0, 80),
-            updatedAt: text(row.updatedAt),
-            model: text(row.model).slice(0, 80),
-          }];
-        }),
-      );
+      setStatus((current) => ({ ...current, sessions: parseSessions(data.sessions) }));
     } catch {
       setSessionError("Daftar sesi tidak dapat dibaca.");
     }
@@ -261,7 +386,6 @@ export function DevConsole() {
 
   useEffect(() => {
     void loadStatus();
-    void loadSessions();
   }, []);
 
   useEffect(() => {
@@ -302,7 +426,22 @@ export function DevConsole() {
     const area = scrollRef.current;
     if (!area) return;
     area.scrollTo({ top: area.scrollHeight });
-  }, [messages, sending]);
+  }, [messages, sending, tab]);
+
+  function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    event.preventDefault();
+    const current = TABS.findIndex((item) => item.id === tab);
+    let next = current;
+    if (event.key === "ArrowRight") next = (current + 1) % TABS.length;
+    if (event.key === "ArrowLeft") next = (current - 1 + TABS.length) % TABS.length;
+    if (event.key === "Home") next = 0;
+    if (event.key === "End") next = TABS.length - 1;
+    const nextTab = TABS[next];
+    setTab(nextTab.id);
+    tabRefs.current[next]?.focus();
+  }
 
   function openList() {
     if (!backendReady || sending) return;
@@ -353,12 +492,14 @@ export function DevConsole() {
     setMessages([]);
     setPrompt("");
     setError("");
+    setTab("percakapan");
     textareaRef.current?.focus();
   }
 
   function usePreset(value: string) {
     if (sending || !backendReady) return;
     setPrompt(value);
+    setTab("percakapan");
     textareaRef.current?.focus();
   }
 
@@ -429,275 +570,412 @@ export function DevConsole() {
   }
 
   const statusText = status.loading
-    ? "Memeriksa koneksi gateway…"
+    ? "Memeriksa gateway OpenCode…"
     : status.error
       ? status.error
       : backendReady
         ? `Terhubung · ${status.version ? `v${status.version} · ` : ""}${availableCount} model siap`
         : status.configured
-          ? "Server terkonfigurasi, tetapi belum ada model yang tersedia."
+          ? "Server terkonfigurasi, tetapi model belum tersedia."
           : "OpenCode belum dikonfigurasi pada server.";
 
+  const setupNeeded = !status.loading && !status.configured;
+
   return (
-    <div className="mt-6 space-y-4">
-      <section className="card rounded-tag-lg p-4" aria-label="Status gateway OpenCode">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="eyebrow">Gateway</span>
-            <p className="text-sm text-[var(--text)]" aria-live="polite">{statusText}</p>
+    <div className="mt-6 space-y-4 pb-[env(safe-area-inset-bottom)]">
+      <section className="card overflow-hidden rounded-[var(--radius-sharp)] border-line bg-panel/50 p-4 sm:p-5" aria-label="Ringkasan console">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-3">
+              <OpenCodeMark />
+              <div className="min-w-0">
+                <p className="eyebrow text-accent">Owner console</p>
+                <p className="mt-1 text-lg font-semibold tracking-tight text-[var(--text)]">Terhubung ke OpenCode</p>
+              </div>
+            </div>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-mute">
+              Console pemeliharaan owner yang terhubung ke OpenCode lewat gateway server. Prompt dan hasil tampil di sini; eksekusi terjadi di OpenCode.
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+              <span className={`inline-flex min-h-8 items-center gap-2 rounded-tag-sm border px-3 ${backendReady ? "border-accent/40 text-accent" : "border-line text-mute"}`}>
+                <span className={`size-2 rounded-full ${backendReady ? "bg-accent" : "bg-[var(--text-3)]"}`} aria-hidden />
+                {backendReady ? "Gateway terhubung" : "Gateway belum siap"}
+              </span>
+              <span className="inline-flex min-h-8 items-center rounded-tag-sm border border-line px-3 text-mute" aria-live="polite">{statusText}</span>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              void loadStatus();
-              void loadSessions();
-            }}
-            disabled={status.loading}
-            className="btn btn-outline min-h-12 px-3 text-xs sm:min-h-10"
-          >
-            <RefreshCw aria-hidden className={`size-4 ${status.loading ? "animate-spin" : ""}`} />
-            Muat ulang
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => { void loadStatus(); void loadSessions(); }}
+              disabled={status.loading}
+              className="btn btn-outline min-h-12 px-4 text-sm sm:min-h-12"
+            >
+              <RefreshCw aria-hidden className={`size-4 ${status.loading ? "animate-spin" : ""}`} />
+              Muat ulang
+            </button>
+            <button type="button" onClick={newSession} disabled={sending} className="btn min-h-12 bg-accent px-4 text-sm text-white hover:bg-accent-strong sm:min-h-12">
+              <Plus aria-hidden className="size-4" />
+              Sesi baru
+            </button>
+          </div>
         </div>
-        <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <BooleanBadge label="Dikonfigurasi" value={status.configured} />
-          <BooleanBadge label="URL server" value={status.baseUrlConfigured} />
-          <BooleanBadge label="Dapat dihubungi" value={status.reachable} />
-          <BooleanBadge label="Model tersedia" value={availableCount > 0} />
+
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
+          <StatCard label="Sesi" value={status.sessions.length || status.stats.sessions} icon={MessageSquare} />
+          <StatCard label="Model" value={status.models.length || MODEL_OPTIONS.length} icon={Boxes} />
+          <StatCard label="Agen" value={status.agents.length} icon={Bot} />
+          <StatCard label="Plugin" value={status.plugins.length} icon={Plug} />
+          <StatCard label="Provider" value={status.providers.length} icon={Server} />
+          <StatCard label="Pesan" value={status.stats.messages} icon={Activity} />
         </dl>
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)]">
-        <aside className="card flex min-h-0 flex-col rounded-tag-lg p-4" aria-label="Sesi OpenCode">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="eyebrow">Sesi</p>
-              <p className="mt-1 text-xs text-mute">{sessions.length} percakapan terakhir</p>
-            </div>
-            <button
-              type="button"
-              onClick={newSession}
-              disabled={sending}
-              className="btn btn-outline min-h-12 shrink-0 px-3 text-xs sm:min-h-10"
-            >
-              <Plus aria-hidden className="size-4" />
-              Baru
-            </button>
-          </div>
+      {setupNeeded ? (
+        <section className="card rounded-[var(--radius-sharp)] border-accent/30 bg-accent/[0.04] p-4 sm:p-5" aria-label="Panduan setup OpenCode">
+          <p className="eyebrow text-accent">Setup dibutuhkan</p>
+          <h2 className="mt-2 text-lg font-semibold text-[var(--text)]">Hubungkan OpenCode gateway</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-mute">
+            UI ini tetap aman saat belum dikonfigurasi. Atur environment server saja; browser tidak pernah menerima secret.
+          </p>
+          <ul className="mt-3 grid gap-2 text-sm text-[var(--text)] sm:grid-cols-3">
+            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">1</span><p className="mt-1">Set <span className="mono">OPENCODE_BASE_URL</span> di server.</p></li>
+            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">2</span><p className="mt-1">Set secret gateway atau token pairing di server.</p></li>
+            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">3</span><p className="mt-1">Muat ulang status; data read-only akan muncul otomatis.</p></li>
+          </ul>
+        </section>
+      ) : null}
 
-          {sessionError ? (
-            <p role="alert" className="mt-3 rounded-tag-sm border border-[var(--red)]/40 p-2.5 text-xs text-[var(--text)]">
-              {sessionError}
-            </p>
-          ) : null}
-
-          <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2 lg:mx-0 lg:max-h-[26rem] lg:flex-col lg:overflow-y-auto lg:px-0 lg:pb-0">
-            {sessions.length ? (
-              sessions.map((session) => (
-                <button
-                  key={session.id}
-                  type="button"
-                  aria-current={session.id === sessionID ? "true" : undefined}
-                  onClick={() => {
-                    setSessionID(session.id);
-                    setError("");
-                  }}
-                  className={`min-h-12 w-56 shrink-0 rounded-tag-sm border px-3 py-2 text-left transition-colors lg:w-full ${
-                    session.id === sessionID
-                      ? "border-accent bg-white/[0.05]"
-                      : "border-line bg-white/[0.02] hover:border-accent/60"
-                  }`}
-                >
-                  <span className="block truncate text-xs font-semibold text-[var(--text)]">{session.title}</span>
-                  <span className="mono mt-1 block truncate text-2xs text-mute">
-                    {session.model || formatTime(session.updatedAt) || session.id}
-                  </span>
-                </button>
-              ))
-            ) : (
-              <p className="w-full rounded-tag-sm border border-dashed border-line p-3 text-xs leading-5 text-mute">
-                Belum ada sesi. Sesi dibuat otomatis saat perintah pertama dikirim.
-              </p>
-            )}
-          </div>
-
-          <a
-            href="#koneksi"
-            className="mt-4 flex min-h-11 items-center justify-between gap-2 border-t border-line pt-3 text-xs text-mute transition-colors hover:text-[var(--text)]"
-          >
-            Lihat peta koneksi aplikasi
-            <span aria-hidden className="text-accent">↑</span>
-          </a>
-        </aside>
-
-        <section className="card flex min-h-[34rem] flex-col overflow-hidden rounded-tag-lg lg:min-h-[calc(100vh-15rem)]" aria-label="Percakapan OpenCode">
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-            <div className="min-w-0">
-              <p className="eyebrow">Percakapan</p>
-              <h2 className="mt-1 truncate text-base font-semibold text-[var(--text)]">
-                {activeSession?.title ?? "Sesi baru"}
-              </h2>
-              <p className="mono mt-0.5 truncate text-2xs text-mute">
-                {sessionID || "Belum disimpan · akan dibuat saat kirim pertama"}
-              </p>
-            </div>
-            <div className="relative">
-              <p id="dev-model-label" className="sr-only">Model OpenCode</p>
+      <section className="card rounded-[var(--radius-sharp)] p-3 sm:p-4" aria-label="Console OpenCode">
+        <div
+          role="tablist"
+          aria-label="Bagian console OpenCode"
+          className="flex gap-2 overflow-x-auto pb-1"
+          onKeyDown={onTabKeyDown}
+        >
+          {TABS.map((item, index) => {
+            const active = item.id === tab;
+            return (
               <button
-                ref={triggerRef}
+                key={item.id}
+                ref={(node) => { tabRefs.current[index] = node; }}
+                id={`dev-tab-${item.id}`}
+                role="tab"
                 type="button"
-                disabled={!backendReady || sending}
-                aria-haspopup="listbox"
-                aria-expanded={modelOpen}
-                aria-controls={modelOpen ? "dev-model-listbox" : undefined}
-                aria-labelledby="dev-model-label dev-model-value"
-                onClick={() => (modelOpen ? setModelOpen(false) : openList())}
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-                    event.preventDefault();
-                    openList();
-                  }
-                }}
-                className="field flex min-h-12 items-center justify-between gap-3 px-3 text-xs disabled:opacity-50 sm:min-h-10"
+                aria-selected={active}
+                aria-controls={`dev-panel-${item.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setTab(item.id)}
+                className={`min-h-12 shrink-0 rounded-tag-sm border px-4 text-sm font-medium transition-colors sm:min-h-12 ${
+                  active ? "border-accent bg-accent/[0.08] text-[var(--text)]" : "border-line text-mute hover:border-accent/50 hover:text-[var(--text)]"
+                }`}
               >
-                <span id="dev-model-value" className="min-w-0 truncate">
-                  {selected.label}
-                  <span className="ml-2 text-2xs text-mute">
-                    {selected.available ? "Siap" : "Off"}
-                  </span>
-                </span>
-                <ChevronDown aria-hidden className={`size-4 shrink-0 text-mute transition-transform ${modelOpen ? "rotate-180" : ""}`} />
+                {item.label}
               </button>
-              {modelOpen && (
-                <ul
-                  ref={listRef}
-                  id="dev-model-listbox"
-                  role="listbox"
-                  tabIndex={0}
-                  aria-labelledby="dev-model-label"
-                  aria-activedescendant={`dev-model-option-${activeIndex}`}
-                  onKeyDown={onListKeyDown}
-                  className="absolute right-0 z-30 mt-2 w-56 max-h-64 overflow-auto rounded-tag border border-line bg-panel p-1.5 shadow-lg"
-                >
-                  {options.map((option, index) => (
-                    <li
-                      key={option.id}
-                      id={`dev-model-option-${index}`}
-                      role="option"
-                      aria-selected={option.id === model}
-                      aria-disabled={!option.available}
-                      onClick={() => selectOption(option)}
-                      className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-tag-sm px-3 text-xs ${
-                        index === activeIndex ? "bg-panel-2 text-[var(--text)]" : "text-mute"
-                      } ${option.available ? "" : "opacity-50"}`}
-                    >
-                      <span className="min-w-0 truncate">{option.label}</span>
-                      <span className="shrink-0 font-mono text-2xs uppercase">
-                        {option.available ? "Siap" : "Off"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </header>
+            );
+          })}
+        </div>
 
-          <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5" aria-live="polite">
-            {messages.length ? (
-              messages.map((message) => (
-                <article
-                  key={message.id}
-                  className={`flex gap-2.5 ${message.role === "user" ? "flex-row-reverse" : ""}`}
-                >
-                  <span
-                    aria-hidden
-                    className={`mt-1 grid size-7 shrink-0 place-items-center rounded-tag-sm border text-2xs font-semibold ${
-                      message.role === "user" ? "border-accent/50 text-accent" : "border-line text-mute"
-                    }`}
-                  >
-                    {message.role === "user" ? "OWNER" : "OC"}
-                  </span>
-                  <div
-                    className={`min-w-0 max-w-full rounded-tag border px-3.5 py-3 sm:max-w-[85%] ${
-                      message.role === "user" ? "border-accent/40 bg-accent/[0.06]" : "border-line bg-panel/50"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-3 text-2xs uppercase tracking-[0.12em] text-mute">
-                      <span>{message.role === "user" ? "Owner" : "OpenCode"}</span>
-                      {formatTime(message.createdAt) ? (
-                        <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
-                      ) : null}
-                    </div>
-                    <MessageText value={message.text} />
-                  </div>
-                </article>
-              ))
-            ) : (
-              <div className="flex min-h-full flex-col justify-center gap-5 py-8">
-                <div className="mx-auto max-w-lg text-center">
-                  <MessageSquare aria-hidden className="mx-auto size-7 text-accent" strokeWidth={1.6} />
-                  <p className="display mt-3 text-xl">Minta OpenCode mengerjakan sesuatu</p>
-                  <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-mute">
-                    Sesi tersimpan di server OpenCode. Jangan kirim password, token, atau connection string.
-                  </p>
+        <div className="mt-4">
+          <div id="dev-panel-ringkasan" role="tabpanel" aria-labelledby="dev-tab-ringkasan" hidden={tab !== "ringkasan"} className="space-y-4">
+            <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
+              <div className="rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
+                <p className="eyebrow">Status gateway</p>
+                <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <BooleanBadge label="Dikonfigurasi" value={status.configured} />
+                  <BooleanBadge label="URL server" value={status.baseUrlConfigured} />
+                  <BooleanBadge label="Dapat dihubungi" value={status.reachable} />
+                  <BooleanBadge label="Model siap" value={availableCount > 0} />
+                </dl>
+                <div className="mt-4 grid gap-2 text-xs text-mute sm:grid-cols-2">
+                  <div className="rounded-tag-sm border border-line px-3 py-2"><span className="text-2xs uppercase tracking-[0.12em]">Server</span><p className="mt-1 text-sm text-[var(--text)]">{status.server.version ? `v${status.server.version}` : status.version ? `v${status.version}` : "—"}</p></div>
+                  <div className="rounded-tag-sm border border-line px-3 py-2"><span className="text-2xs uppercase tracking-[0.12em]">Lokasi</span><p className="mt-1 truncate text-sm text-[var(--text)]">{status.location.project || status.location.vcs || "—"}</p></div>
                 </div>
-                <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2">
+              </div>
+              <div className="rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
+                <p className="eyebrow">Aksi cepat</p>
+                <div className="mt-3 grid gap-2">
                   {PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      disabled={!backendReady || sending}
-                      onClick={() => usePreset(preset)}
-                      className="btn btn-outline min-h-12 px-3 text-xs sm:min-h-10"
-                    >
-                      {preset}
+                    <button key={preset} type="button" disabled={!backendReady || sending} onClick={() => usePreset(preset)} className="btn btn-outline min-h-12 justify-start px-4 text-left text-sm sm:min-h-12">
+                      <Terminal aria-hidden className="size-4 text-accent" />
+                      <span className="truncate">{preset}</span>
                     </button>
                   ))}
                 </div>
               </div>
-            )}
-            {sending ? (
-              <div className="flex items-center gap-2 text-xs text-mute" aria-live="polite">
-                <RefreshCw aria-hidden className="size-3.5 animate-spin" />
-                OpenCode sedang memproses…
+            </div>
+
+            {cards.length > 0 ? (
+              <div id="koneksi" className="scroll-mt-24 rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="eyebrow">Peta koneksi</p>
+                    <h3 className="mt-1 text-base font-semibold text-[var(--text)]">Integrasi aplikasi</h3>
+                  </div>
+                  <p className="mono rounded-tag-sm border border-line px-3 py-1.5 text-xs text-mute">{connectedContexts}/{cards.length} terhubung</p>
+                </div>
+                <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  <li className="hidden"><a href="#koneksi">Koneksi</a></li>
+                  {cards.map((context) => (
+                    <li key={context.key}>
+                      <a href={context.href} target="_blank" rel="noreferrer noopener" className="flex min-h-24 flex-col justify-between rounded-[var(--radius-sharp)] border border-line bg-panel/40 p-3 transition-colors hover:border-accent/40">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-sm font-semibold text-[var(--text)]">{context.title}</span>
+                          <span className={`mono rounded-tag-sm border px-2 py-0.5 text-2xs ${context.configured ? "border-accent/40 text-accent" : "border-line text-[var(--text-3)]"}`}>{context.configured ? "Terhubung" : "Perlu diatur"}</span>
+                        </div>
+                        <span className="mt-2 text-xs leading-5 text-mute">{context.role}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
             ) : null}
           </div>
 
-          <footer className="border-t border-line bg-panel/30 px-4 py-3 sm:px-5">
-            {error ? (
-              <p role="alert" className="mb-2 rounded-tag-sm border border-[var(--red)]/40 p-2.5 text-xs text-[var(--text)]">
-                {error}
-              </p>
-            ) : null}
-            <label className="sr-only" htmlFor="dev-prompt">Prompt OpenCode</label>
-            <textarea
-              ref={textareaRef}
-              id="dev-prompt"
-              value={prompt}
-              maxLength={8000}
-              rows={2}
-              disabled={!backendReady || sending}
-              onChange={(event) => setPrompt(event.target.value)}
-              onKeyDown={onComposerKeyDown}
-              placeholder={backendReady ? "Tulis perintah… Enter untuk kirim, Shift+Enter untuk baris baru" : "Gateway belum siap"}
-              className="field min-h-12 w-full resize-none p-3 text-base leading-relaxed sm:text-sm disabled:opacity-50"
-            />
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-2xs leading-4 text-mute">Maksimal 8.000 karakter · jangan masukkan secret.</p>
-              <button
-                type="button"
-                onClick={() => void send()}
-                disabled={!backendReady || sending || !prompt.trim()}
-                className="btn min-h-12 bg-accent px-5 text-sm text-white hover:bg-accent-strong sm:min-h-10"
-              >
-                <Send aria-hidden className="size-4" />
-                {sending ? "Mengirim…" : "Kirim"}
+          <div id="dev-panel-sesi" role="tabpanel" aria-labelledby="dev-tab-sesi" hidden={tab !== "sesi"}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="eyebrow">Sesi OpenCode</p>
+                <p className="mt-1 text-sm text-mute">{status.sessions.length} percakapan terakhir dari server.</p>
+              </div>
+              <button type="button" onClick={() => void loadSessions()} className="btn btn-outline min-h-12 px-4 text-sm sm:min-h-12">
+                <RefreshCw aria-hidden className="size-4" />Muat sesi
               </button>
             </div>
-          </footer>
-        </section>
-      </div>
+            {sessionError ? <p role="alert" className="mt-3 rounded-tag-sm border border-[var(--red)]/40 p-3 text-sm text-[var(--text)]">{sessionError}</p> : null}
+            <div className="mt-4 grid gap-2 md:grid-cols-2">
+              {status.sessions.length ? status.sessions.map((session) => (
+                <button
+                  key={session.id}
+                  type="button"
+                  onClick={() => { setSessionID(session.id); setError(""); setTab("percakapan"); }}
+                  className={`min-h-14 rounded-[var(--radius-sharp)] border p-3 text-left transition-colors ${session.id === sessionID ? "border-accent bg-accent/[0.06]" : "border-line bg-panel/30 hover:border-accent/40"}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="block truncate text-sm font-semibold text-[var(--text)]">{session.title}</span>
+                    <span className="mono shrink-0 text-2xs text-mute">{formatTime(session.updatedAt)}</span>
+                  </div>
+                  <span className="mono mt-1 block truncate text-2xs text-mute">{session.model || session.id}</span>
+                </button>
+              )) : (
+                <p className="rounded-[var(--radius-sharp)] border border-dashed border-line p-4 text-sm text-mute">Belum ada sesi. Sesi dibuat otomatis saat perintah pertama dikirim.</p>
+              )}
+            </div>
+          </div>
+
+          <div id="dev-panel-agen" role="tabpanel" aria-labelledby="dev-tab-agen" hidden={tab !== "agen"} className="space-y-4">
+            <div className="grid gap-4 xl:grid-cols-2">
+              <div className="rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
+                <p className="eyebrow">Model</p>
+                <ul className="mt-3 space-y-2">
+                  {options.map((option) => (
+                    <li key={option.id} className="flex min-h-12 items-center justify-between gap-3 rounded-tag-sm border border-line px-3 py-2">
+                      <div className="min-w-0"><p className="truncate text-sm font-medium text-[var(--text)]">{option.label}</p><p className="mono truncate text-2xs text-mute">{option.id}</p></div>
+                      <span className={`mono rounded-tag-sm border px-2 py-1 text-2xs ${option.available ? "border-accent/40 text-accent" : "border-line text-[var(--text-3)]"}`}>{option.available ? "Siap" : "Off"}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
+                <p className="eyebrow">Agen</p>
+                <ul className="mt-3 space-y-2">
+                  {status.agents.length ? status.agents.map((agent) => (
+                    <li key={agent.id} className="rounded-tag-sm border border-line px-3 py-2">
+                      <div className="flex items-center justify-between gap-2"><p className="truncate text-sm font-medium text-[var(--text)]">{agent.name}</p>{agent.mode ? <span className="mono text-2xs text-mute">{agent.mode}</span> : null}</div>
+                      {agent.description ? <p className="mt-1 text-xs leading-5 text-mute">{agent.description}</p> : null}
+                    </li>
+                  )) : <li className="rounded-tag-sm border border-dashed border-line px-3 py-3 text-sm text-mute">Data agen belum tersedia.</li>}
+                </ul>
+              </div>
+            </div>
+            <div className="grid gap-4 xl:grid-cols-2">
+              <div className="rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
+                <p className="eyebrow">Provider</p>
+                <ul className="mt-3 space-y-2">
+                  {status.providers.length ? status.providers.map((provider) => (
+                    <li key={provider.id} className="flex min-h-12 items-center justify-between gap-3 rounded-tag-sm border border-line px-3 py-2">
+                      <span className="truncate text-sm text-[var(--text)]">{provider.name}</span>
+                      <span className="mono shrink-0 text-2xs text-mute">{provider.models} model</span>
+                    </li>
+                  )) : <li className="rounded-tag-sm border border-dashed border-line px-3 py-3 text-sm text-mute">Data provider belum tersedia.</li>}
+                </ul>
+              </div>
+              <div className="rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
+                <p className="eyebrow">Plugin</p>
+                <ul className="mt-3 space-y-2">
+                  {status.plugins.length ? status.plugins.map((plugin) => (
+                    <li key={plugin.id} className="flex min-h-12 items-center justify-between gap-3 rounded-tag-sm border border-line px-3 py-2">
+                      <div className="min-w-0"><p className="truncate text-sm text-[var(--text)]">{plugin.name}</p>{plugin.version ? <p className="mono text-2xs text-mute">v{plugin.version}</p> : null}</div>
+                      <span className="mono shrink-0 text-2xs text-mute">{plugin.state || "aktif"}</span>
+                    </li>
+                  )) : <li className="rounded-tag-sm border border-dashed border-line px-3 py-3 text-sm text-mute">Data plugin belum tersedia.</li>}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <div id="dev-panel-percakapan" role="tabpanel" aria-labelledby="dev-tab-percakapan" hidden={tab !== "percakapan"}>
+            <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]">
+              <aside className="card flex min-h-0 flex-col rounded-[var(--radius-sharp)] p-4" aria-label="Sesi OpenCode">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="eyebrow">Sesi</p>
+                    <p className="mt-1 text-xs text-mute">{status.sessions.length} percakapan terakhir</p>
+                  </div>
+                  <button type="button" onClick={newSession} disabled={sending} className="btn btn-outline min-h-12 shrink-0 px-3 text-xs sm:min-h-12">
+                    <Plus aria-hidden className="size-4" />Baru
+                  </button>
+                </div>
+                {sessionError ? <p role="alert" className="mt-3 rounded-tag-sm border border-[var(--red)]/40 p-2.5 text-xs text-[var(--text)]">{sessionError}</p> : null}
+                <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2 xl:mx-0 xl:max-h-[28rem] xl:flex-col xl:overflow-y-auto xl:px-0 xl:pb-0">
+                  {status.sessions.length ? status.sessions.map((session) => (
+                    <button
+                      key={session.id}
+                      type="button"
+                      aria-current={session.id === sessionID ? "true" : undefined}
+                      onClick={() => { setSessionID(session.id); setError(""); }}
+                      className={`min-h-12 w-56 shrink-0 rounded-tag-sm border px-3 py-2 text-left transition-colors xl:w-full ${session.id === sessionID ? "border-accent bg-white/[0.05]" : "border-line bg-white/[0.02] hover:border-accent/60"}`}
+                    >
+                      <span className="block truncate text-xs font-semibold text-[var(--text)]">{session.title}</span>
+                      <span className="mono mt-1 block truncate text-2xs text-mute">{session.model || formatTime(session.updatedAt) || session.id}</span>
+                    </button>
+                  )) : (
+                    <p className="w-full rounded-tag-sm border border-dashed border-line p-3 text-xs leading-5 text-mute">Belum ada sesi. Sesi dibuat otomatis saat perintah pertama dikirim.</p>
+                  )}
+                </div>
+              </aside>
+
+              <section className="card flex min-h-[34rem] flex-col overflow-hidden rounded-[var(--radius-sharp)] xl:min-h-[calc(100vh-18rem)]" aria-label="Percakapan OpenCode">
+                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+                  <div className="min-w-0">
+                    <p className="eyebrow">Percakapan</p>
+                    <h2 className="mt-1 truncate text-base font-semibold text-[var(--text)]">{activeSession?.title ?? "Sesi baru"}</h2>
+                    <p className="mono mt-0.5 truncate text-2xs text-mute">{sessionID || "Belum disimpan · akan dibuat saat kirim pertama"}</p>
+                  </div>
+                  <div className="relative">
+                    <p id="dev-model-label" className="sr-only">Model OpenCode</p>
+                    <button
+                      ref={triggerRef}
+                      type="button"
+                      disabled={!backendReady || sending}
+                      aria-haspopup="listbox"
+                      aria-expanded={modelOpen}
+                      aria-controls={modelOpen ? "dev-model-listbox" : undefined}
+                      aria-labelledby="dev-model-label dev-model-value"
+                      onClick={() => (modelOpen ? setModelOpen(false) : openList())}
+                      onKeyDown={(event) => {
+                        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                          event.preventDefault();
+                          openList();
+                        }
+                      }}
+                      className="field flex min-h-12 items-center justify-between gap-3 px-3 text-xs disabled:opacity-50 sm:min-h-12"
+                    >
+                      <span id="dev-model-value" className="min-w-0 truncate">
+                        {selected.label}
+                        <span className="ml-2 text-2xs text-mute">{selected.available ? "Siap" : "Off"}</span>
+                      </span>
+                      <ChevronDown aria-hidden className={`size-4 shrink-0 text-mute transition-transform ${modelOpen ? "rotate-180" : ""}`} />
+                    </button>
+                    {modelOpen && (
+                      <ul
+                        ref={listRef}
+                        id="dev-model-listbox"
+                        role="listbox"
+                        tabIndex={0}
+                        aria-labelledby="dev-model-label"
+                        aria-activedescendant={`dev-model-option-${activeIndex}`}
+                        onKeyDown={onListKeyDown}
+                        className="absolute right-0 z-30 mt-2 max-h-64 w-56 overflow-auto rounded-tag border border-line bg-panel p-1.5 shadow-lg"
+                      >
+                        {options.map((option, index) => (
+                          <li
+                            key={option.id}
+                            id={`dev-model-option-${index}`}
+                            role="option"
+                            aria-selected={option.id === model}
+                            aria-disabled={!option.available}
+                            onClick={() => selectOption(option)}
+                            className={`flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-tag-sm px-3 text-xs ${index === activeIndex ? "bg-panel-2 text-[var(--text)]" : "text-mute"} ${option.available ? "" : "opacity-50"}`}
+                          >
+                            <span className="min-w-0 truncate">{option.label}</span>
+                            <span className="shrink-0 font-mono text-2xs uppercase">{option.available ? "Siap" : "Off"}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </header>
+
+                <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5" aria-live="polite">
+                  {messages.length ? (
+                    messages.map((message) => (
+                      <article key={message.id} className={`flex gap-2.5 ${message.role === "user" ? "flex-row-reverse" : ""}`}>
+                        <span aria-hidden className={`mt-1 grid size-7 shrink-0 place-items-center rounded-tag-sm border text-2xs font-semibold ${message.role === "user" ? "border-accent/50 text-accent" : "border-line text-mute"}`}>
+                          {message.role === "user" ? "OWNER" : "OC"}
+                        </span>
+                        <div className={`min-w-0 max-w-full rounded-tag border px-3.5 py-3 sm:max-w-[85%] ${message.role === "user" ? "border-accent/40 bg-accent/[0.06]" : "border-line bg-panel/50"}`}>
+                          <div className="flex items-center justify-between gap-3 text-2xs uppercase tracking-[0.12em] text-mute">
+                            <span>{message.role === "user" ? "Owner" : "OpenCode"}</span>
+                            {formatTime(message.createdAt) ? <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time> : null}
+                          </div>
+                          <MessageText value={message.text} />
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <div className="flex min-h-full flex-col justify-center gap-5 py-8">
+                      <div className="mx-auto max-w-lg text-center">
+                        <MessageSquare aria-hidden className="mx-auto size-7 text-accent" strokeWidth={1.6} />
+                        <p className="display mt-3 text-xl">Minta OpenCode mengerjakan sesuatu</p>
+                        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-mute">
+                          Sesi tersimpan di server OpenCode. Jangan kirim password, token, atau connection string.
+                        </p>
+                      </div>
+                      <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2">
+                        {PRESETS.map((preset) => (
+                          <button key={preset} type="button" disabled={!backendReady || sending} onClick={() => usePreset(preset)} className="btn btn-outline min-h-12 px-3 text-xs sm:min-h-12">
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {sending ? (
+                    <div className="flex items-center gap-2 text-xs text-mute" aria-live="polite">
+                      <RefreshCw aria-hidden className="size-3.5 animate-spin" />
+                      OpenCode sedang memproses…
+                    </div>
+                  ) : null}
+                </div>
+
+                <footer className="border-t border-line bg-panel/30 px-4 py-3 sm:px-5">
+                  {error ? <p role="alert" className="mb-2 rounded-tag-sm border border-[var(--red)]/40 p-2.5 text-xs text-[var(--text)]">{error}</p> : null}
+                  <label className="sr-only" htmlFor="dev-prompt">Prompt OpenCode</label>
+                  <textarea
+                    ref={textareaRef}
+                    id="dev-prompt"
+                    value={prompt}
+                    maxLength={8000}
+                    rows={2}
+                    disabled={!backendReady || sending}
+                    onChange={(event) => setPrompt(event.target.value)}
+                    onKeyDown={onComposerKeyDown}
+                    placeholder={backendReady ? "Tulis perintah… Enter untuk kirim, Shift+Enter untuk baris baru" : "Gateway belum siap"}
+                    className="field min-h-12 w-full resize-none p-3 text-base leading-relaxed sm:text-sm disabled:opacity-50"
+                  />
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-2xs leading-4 text-mute"><Clock3 aria-hidden className="mr-1 inline size-3 align-[-2px]" />Maksimal 8.000 karakter · jangan masukkan secret.</p>
+                    <button type="button" onClick={() => void send()} disabled={!backendReady || sending || !prompt.trim()} className="btn min-h-12 bg-accent px-5 text-sm text-white hover:bg-accent-strong sm:min-h-12">
+                      <Send aria-hidden className="size-4" />{sending ? "Mengirim…" : "Kirim"}
+                    </button>
+                  </div>
+                </footer>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
