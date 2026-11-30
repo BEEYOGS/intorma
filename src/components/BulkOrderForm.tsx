@@ -90,6 +90,12 @@ export function BulkOrderForm() {
           </button>
           {state?.ok && <span className="text-sm font-medium text-ink">Berhasil diperbarui.</span>}
           {state?.error && <span role="alert" className="text-sm text-danger">{state.error}</span>}
+          {Boolean(state?.skipped?.length) && (
+            <span role="status" className="text-xs leading-5 text-mute">
+              {state?.skipped?.length} pesanan dilewati: {state?.skipped?.slice(0, 3).join("; ")}
+              {(state?.skipped?.length ?? 0) > 3 ? "…" : ""}
+            </span>
+          )}
         </div>
       </form>
     </details>

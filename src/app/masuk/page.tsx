@@ -6,7 +6,10 @@ import { TopBar } from "@/components/TopBar";
 import { getCustomer } from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Masuk ke portal" };
+export const metadata = {
+  title: "Masuk ke portal",
+  robots: { index: false, follow: false },
+};
 
 export default async function LoginPage({
   searchParams,

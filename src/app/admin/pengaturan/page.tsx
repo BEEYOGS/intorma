@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { SettingsForm } from "@/components/SettingsForm";
 import { WhatsAppStatus } from "@/components/WhatsAppStatus";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { getPaymentSettings } from "@/lib/settings";
 import { waDisplay } from "@/lib/site";
 import { adminWhatsApp, waDiagnostics, waProvider } from "@/lib/wa";
@@ -18,7 +19,8 @@ async function toggleRemindersAction(formData: FormData) {
 }
 
 export default async function SettingsAdmin() {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.settings);
+  if ("error" in guard) redirect("/admin/login");
   const [payment, wa] = await Promise.all([
     getPaymentSettings(),
     waDiagnostics().catch(() => null),

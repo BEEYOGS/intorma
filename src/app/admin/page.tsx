@@ -11,7 +11,8 @@ import { OrderInspection } from "@/components/OrderInspection";
 import { AdminSelectCode, AdminSelectionProvider } from "@/components/AdminSelection";
 import { CopySpecButton, SyncPaymentButton } from "@/components/AdminOrderActions";
 import { ChevronRight, ClipboardCheck, Clock, Eye, MessageCircle, Printer, RotateCcw, Search, Wallet, X, type LucideIcon } from "lucide-react";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
 import { deadlineLabel, deadlineWib, jam, normalizeWA, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { STATUSES, STATUS_META, isStatus, type Status } from "@/lib/status";
@@ -116,7 +117,8 @@ function snapshotSummary(value: unknown): string | null {
 }
 
 export default async function Admin({ searchParams }: { searchParams: Promise<Params> }) {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.orders);
+  if ("error" in guard) redirect("/admin/login");
   const params = await searchParams;
   const filter = params.s && isStatus(params.s) ? params.s : null;
   const special: Special | null =

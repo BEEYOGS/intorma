@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
 import { rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { STATUS_META, asStatus } from "@/lib/status";
@@ -32,7 +33,8 @@ export default async function AnalitikPage({
 }: {
   searchParams: Promise<{ range?: string }>;
 }) {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.analytics);
+  if ("error" in guard) redirect("/admin/login");
   const params = await searchParams;
   const range = (["7", "30", "90", "all"].includes(params.range ?? "")
     ? (params.range as RangeKey)

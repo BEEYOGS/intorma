@@ -3,14 +3,14 @@ import { guardRate } from "@/lib/api-rate-limit";
 import { getCustomer } from "@/lib/customer-auth";
 import { driveEnabled, driveInitResumable } from "@/lib/drive";
 import {
+  APP_UPLOAD_MAX_BYTES,
   DRIVE_CHUNK_BYTES,
-  DRIVE_UPLOAD_MAX_BYTES,
   formatDriveFileName,
   isAllowedUpload,
 } from "@/lib/upload-rules";
 import { verifyUploadToken } from "@/lib/upload-token";
 import { clientErrorMessage } from "@/lib/error";
-import { SITE_URL } from "@/lib/site";
+import { trustedUploadOrigin } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -77,9 +77,9 @@ export async function POST(req: Request) {
   if (!Number.isFinite(fileSize) || fileSize <= 0) {
     return NextResponse.json({ error: "Ukuran file tidak valid." }, { status: 400 });
   }
-  if (fileSize > DRIVE_UPLOAD_MAX_BYTES) {
+  if (fileSize > APP_UPLOAD_MAX_BYTES) {
     return NextResponse.json(
-      { error: "Ukuran file melebihi batas Google Drive (5 TB)." },
+      { error: "Ukuran file melebihi batas 200 MB per file. Kompres atau bagi file lalu coba lagi." },
       { status: 400 },
     );
   }
@@ -90,11 +90,7 @@ export async function POST(req: Request) {
     originalName: fileName,
   });
 
-  const originHeader = req.headers.get("origin");
-  const origin =
-    originHeader && /^https?:\/\//i.test(originHeader)
-      ? originHeader
-      : SITE_URL;
+  const origin = trustedUploadOrigin(req.headers.get("origin"));
 
   try {
     const session = await driveInitResumable({

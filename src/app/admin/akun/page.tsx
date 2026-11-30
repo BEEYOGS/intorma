@@ -1,14 +1,16 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminAccountManager } from "@/components/AdminAccountManager";
-import { currentAdmin, envFallbackActive, isAdmin, listAdminAccounts } from "@/lib/auth";
+import { currentAdmin, envFallbackActive, listAdminAccounts, requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { can } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Akun admin", robots: { index: false } };
 
 export default async function AdminAccountsPage() {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.accounts);
+  if ("error" in guard) redirect("/admin/login");
   const [actor, accounts] = await Promise.all([currentAdmin(), listAdminAccounts()]);
   const canManageAccounts = can(actor?.role, "accounts.manage");
 

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { Search, UsersRound, X } from "lucide-react";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
 import { rupiah } from "@/lib/format";
 import { CustomerList, type CustomerHistoryRow, type CustomerRow } from "@/components/CustomerList";
@@ -14,7 +15,8 @@ type Customer = CustomerRow;
 type HistoryRow = CustomerHistoryRow;
 
 export default async function Pelanggan({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.customers);
+  if ("error" in guard) redirect("/admin/login");
   const q = (await searchParams).q?.trim().slice(0, 80) ?? "";
 
   const conditions = ["o.wa is not null", "o.wa <> ''"];

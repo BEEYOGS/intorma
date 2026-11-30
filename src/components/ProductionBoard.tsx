@@ -26,7 +26,7 @@ import {
   type PaymentFilter,
   type SlaFilter,
 } from "@/lib/board";
-import { STATUS_META, STATUSES, type Status } from "@/lib/status";
+import { STATUS_META, STATUSES, canTransition, type Status } from "@/lib/status";
 import { rupiah, tanggalJam } from "@/lib/format";
 
 const COLUMNS: Status[] = [...STATUSES];
@@ -97,6 +97,11 @@ export function ProductionBoard({ orders, returnTo }: { orders: BoardOrder[]; re
     async (order: BoardOrder, next: Status) => {
       const from = boardStatus(order.status);
       if (from === next || busyRef.current.has(order.id)) return;
+      if (!canTransition(from, next)) {
+        toast(`Transisi ${STATUS_META[from].short} → ${STATUS_META[next].short} tidak diizinkan.`, "error");
+        setAnnouncement(`Transisi ${order.code} tidak diizinkan.`);
+        return;
+      }
       setBusy(order.id, true);
       setItems((current) =>
         current.map((item) => (item.id === order.id ? { ...item, status: next } : item)),

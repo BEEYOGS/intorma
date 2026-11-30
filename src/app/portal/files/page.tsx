@@ -8,7 +8,10 @@ import { driveEnabled } from "@/lib/drive";
 import { createUploadToken } from "@/lib/upload-token";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "File saya" };
+export const metadata = {
+  title: "File saya",
+  robots: { index: false, follow: false },
+};
 
 type UploadRow = {
   id: number;

@@ -8,8 +8,9 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: fixed mobile chrome and WebKit parity (Phase 1v; deployed and verified with
-`intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches, smoke 15/15).
+Last module: operational hardening from the master-prompt gap audit (Phase 1w; typecheck, 103 unit
+tests, and build green; pending deploy with cache `intorma-v44`). Phase 1v is deployed and verified
+with `intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches, smoke 15/15.
 Date: 2026-11-30
 Branch: `intorma-new-ui`
 Production: `https://in-torma.vercel.app`
@@ -877,6 +878,20 @@ attempting to start a server.
 
 No schema, migration, seed, production DB, WhatsApp, or secret change was made.
 
+### Phase 1w — operational hardening from the master prompt gap audit
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Order status state machine | `src/lib/status.ts`, `src/app/actions.ts`, `ProductionBoard.tsx`, `OrderEditor.tsx`, `BulkOrderForm.tsx` | `canTransition`/`allowedStatuses` are the single source; full editor, quick actions, drag board, and bulk update all validate against the freshly read status before writing. Bulk now skips invalid codes with a visible reason, writes no no-op events, and revalidates each affected `/lacak/<code>`. |
+| Admin page read RBAC | `src/lib/admin-tabs.ts`, 10 `src/app/admin/**/page.tsx` files | `TAB_PERMISSIONS` is exported and every admin page calls `requireAdminPermission(...)` instead of login-only `isAdmin()`; hidden tab URLs no longer expose customer PII, audit, or settings to low-privilege roles. |
+| Review eligibility and privacy | `src/app/api/reviews/route.ts` | Reviews require an order code, `hasOrderAccess`, and status `selesai`; the public name is derived from the order/customer record, never the browser. Advisory lock + conditional insert prevent duplicate reviews under concurrency. |
+| Upload abuse limits | `src/lib/upload-rules.ts`, `src/lib/site.ts`, `src/app/api/drive/init-upload/route.ts`, `finalize-upload/route.ts` | Declared and actual Drive file sizes are capped at 200 MB; `Origin` is allowlisted to canonical/legacy origins instead of forwarded verbatim. |
+| WhatsApp outbox durability | `src/lib/wa.ts`, `src/app/api/wa/outbox/route.ts`, `src/app/actions.ts` | Every send is queued before dispatch, order-created/status notices use deterministic idempotency keys, the agent claims rows with `FOR UPDATE SKIP LOCKED`, stale leases recover, and completion reports only update claimable rows. |
+| SEO and rate-limit details | `src/app/masuk/page.tsx`, `portal` pages, `lacak/page.tsx`, `src/app/actions.ts` | Private surfaces are explicitly `noindex`; tracking has a canonical URL; `startPayment` now has the same action rate limit as `chargePayment`. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/platform-hardening.test.ts` | `intorma-v44`; typecheck clean, 103 unit tests pass, production build succeeds; CI/deploy/smoke pending this commit. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -921,17 +936,17 @@ No schema, migration, seed, production DB, WhatsApp, or secret change was made.
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1u — canonical domain, download UX, owner-only `intorma.dev` console**
-is implemented in the working tree with typecheck, 88 unit tests, and a successful production
-build (89 unit tests). It is pending commit, Web CI on both branches, deployment, and production smoke/a11y
-checks. Phase 1t (`c21947d`) remains deployed and verified with typecheck, 75 unit tests, build,
-Web CI on both branches, smoke 12/12, and production `intorma-v41`. Phase 1s (`522f9ca`) passed
-72 unit tests and Web CI; Phase 1r (`405c4d0`) is verified at `intorma-v40`. Phase 1q
-(`1ec722c`) passed typecheck, 68 unit tests, build, YAML validation, safety-guard checks, and Web
-CI on both branches. Phase 1p remains deployed and verified with typecheck, 61 unit tests,
-build, 13-page axe checks, real browser drag/filter checks, Web CI, Vercel, smoke 12/12, and
-production `intorma-v39`. F-04 baseline (`bdd9429`) is complete with 7 migrations registered and
-0 drift.
+Current module: **Phase 1w — operational hardening** is implemented in the working tree with
+typecheck, 103 unit tests, and a successful production build; it is pending commit, Web CI on both
+branches, deployment with cache `intorma-v44`, and production smoke. Phase 1v (`273700f`) is deployed
+and verified with Web CI green on both branches, production cache `intorma-v43`, browser-checked fixed
+nav/action bar, and smoke 15/15. Phase 1u (`5e16d8a`/`cbb92ce`) is likewise deployed with the
+canonical `in-torma.vercel.app` URL and owner-only `intorma.dev` console. Phase 1t (`c21947d`)
+remains verified at `intorma-v41`; Phase 1s (`522f9ca`) passed 72 unit tests and Web CI; Phase 1r
+(`405c4d0`) is verified at `intorma-v40`. Phase 1q (`1ec722c`) passed typecheck, 68 unit tests,
+build, YAML validation, safety-guard checks, and Web CI on both branches. Phase 1p remains verified
+with 61 unit tests, 13-page axe checks, real browser drag/filter checks, smoke 12/12, and production
+`intorma-v39`. F-04 baseline (`bdd9429`) is complete with 7 migrations registered and 0 drift.
 
 Completed modules in this phase:
 1. Public PII removal (`d0b053e`, deployed and verified).
@@ -963,6 +978,9 @@ Completed modules in this phase:
     smoke 15/15).
 25. Fixed mobile chrome and WebKit parity (Phase 1v, commit `273700f`, deployed and verified at
     `intorma-v43` with smoke 15/15).
+26. Operational hardening: server-side status state machine, admin page RBAC, review eligibility,
+    upload limits, durable WhatsApp outbox, SEO/rate-limit details (Phase 1w, pending deploy with
+    cache `intorma-v44`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -972,15 +990,20 @@ Next exact steps:
 3. ~~Push Phase 1v, confirm Web CI, deployment, `intorma-v43`, and rerun production smoke.~~ Done:
    commit `273700f`, Web CI 46410710831/46410718347 green, `sw.js` serves `intorma-v43`, smoke
    15/15, canonical metadata still `in-torma.vercel.app`.
-4. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+4. Push Phase 1w to both branches, confirm Web CI, deployment, `intorma-v44` in production
+   `sw.js`, and rerun production smoke; then update this document with the verification result.
+5. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
-5. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+6. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
    branch; never run it directly on production.
-6. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+7. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-7. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+8. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
    using `/admin/dev`; never expose the daemon or paste its secret into chat.
-8. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+9. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
    OV/EV certificate for the Windows installer.
-9. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+10. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+11. Remaining master-prompt gaps: bind anonymous uploads to an httpOnly session cookie, wrap promo
+    claim + order insert in one transaction, expose `reorder_enabled` in settings, add real-browser
+    contrast/Lighthouse CI, and configure server-only OpenCode env vars.

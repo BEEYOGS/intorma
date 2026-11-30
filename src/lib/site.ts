@@ -22,6 +22,26 @@ export function resolveSiteUrl(configured?: string): string {
 export const SITE_URL = resolveSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
 
 /**
+ * Origin yang diperbolehkan untuk upload langsung ke Google Drive. Jangan
+ * meneruskan header `Origin` sembarangan ke trusted URL Google.
+ */
+export function trustedUploadOrigin(value: string | null | undefined): string {
+  const fallback = new URL(SITE_URL).origin;
+  if (!value) return fallback;
+  try {
+    const given = new URL(value).origin;
+    const allowed = new Set([fallback, new URL(LEGACY_SITE_URL).origin]);
+    if (process.env.NODE_ENV !== "production") {
+      allowed.add("http://localhost:3000");
+      allowed.add("http://127.0.0.1:3000");
+    }
+    return allowed.has(given) ? given : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
  * Nomor WhatsApp studio. Bisa diubah lewat NEXT_PUBLIC_WA_NUMBER tanpa
  * menyentuh kode: 0896..., 896..., atau +62 896... semuanya dinormalisasi.
  */

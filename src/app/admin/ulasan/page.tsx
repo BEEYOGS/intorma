@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
 import { ReviewModeration, type ReviewRow } from "@/components/ReviewModeration";
 
@@ -9,7 +10,8 @@ export const metadata = { title: "Ulasan", robots: { index: false } };
 
 
 export default async function ReviewsPage() {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.reviews);
+  if ("error" in guard) redirect("/admin/login");
 
   const reviews = (await sql`
     select r.id, r.name, r.rating, r.comment, r.approved, r.created_at,

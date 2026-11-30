@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
 import { PromoForm } from "@/components/PromoForm";
 import { PromoTable } from "@/components/PromoTable";
@@ -23,7 +24,8 @@ type Promo = {
 };
 
 export default async function PromoPage() {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.promo);
+  if ("error" in guard) redirect("/admin/login");
 
   const promos = (await sql`
     select * from promo_codes order by created_at desc limit 100

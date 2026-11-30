@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { CopyTextButton } from "@/components/CopyTextButton";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
 import { tanggal } from "@/lib/format";
 
@@ -13,7 +14,8 @@ export default async function AuditPage({
 }: {
   searchParams: Promise<{ q?: string; page?: string }>;
 }) {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.audit);
+  if ("error" in guard) redirect("/admin/login");
   const params = await searchParams;
   const q = (params.q ?? "").trim().slice(0, 80);
   const page = Math.max(1, Number(params.page ?? "1") || 1);

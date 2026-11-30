@@ -3,7 +3,7 @@ import { guardRate } from "@/lib/api-rate-limit";
 import { getCustomer } from "@/lib/customer-auth";
 import { sql } from "@/lib/db";
 import { driveEnabled, driveFileMeta, driveFolderId } from "@/lib/drive";
-import { isAllowedUpload, sanitizeFileName } from "@/lib/upload-rules";
+import { APP_UPLOAD_MAX_BYTES, isAllowedUpload, sanitizeFileName } from "@/lib/upload-rules";
 import { verifyUploadToken } from "@/lib/upload-token";
 
 export const runtime = "nodejs";
@@ -61,6 +61,13 @@ export async function POST(req: Request) {
   if (!isAllowedUpload(meta.name, meta.mimeType)) {
     return NextResponse.json({ error: "Format file tidak didukung." }, { status: 400 });
   }
+  const actualSize = Math.max(0, Math.floor(Number(meta.size) || 0));
+  if (actualSize > APP_UPLOAD_MAX_BYTES) {
+    return NextResponse.json(
+      { error: "Ukuran file melebihi batas 200 MB per file." },
+      { status: 400 },
+    );
+  }
 
   // Kalau finalize dipanggil ulang (retry jaringan), kembalikan baris yang sama.
   const existing = (await sql`
@@ -85,7 +92,7 @@ export async function POST(req: Request) {
 
   const code = uploadCode();
   const safeName = sanitizeFileName(meta.name, 200);
-  const size = Math.max(0, Math.floor(meta.size));
+  const size = actualSize;
 
   try {
     const rows = (await sql`

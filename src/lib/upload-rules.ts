@@ -13,6 +13,8 @@ export type UploadProgress = {
 /** Batas file kecil yang dikirim lewat API (tetap masuk Google Drive). */
 export const SERVER_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 export const DRIVE_UPLOAD_MAX_BYTES = 5 * 1024 * 1024 * 1024 * 1024; // 5 TB (batas Google Drive)
+/** Batas aplikasi: Drive bisa menampung jauh lebih besar, tapi operasi studio tidak perlu. */
+export const APP_UPLOAD_MAX_BYTES = 200 * 1024 * 1024; // 200 MB per file
 export const DRIVE_CHUNK_BYTES = 8 * 1024 * 1024; // kelipatan 256 KB
 
 const ALLOWED_MIME = new Set([

@@ -32,7 +32,7 @@ import {
   newOrderAccessToken,
   withAccess,
 } from "@/lib/order-access";
-import { STATUS_META, isStatus, type Status } from "@/lib/status";
+import { STATUS_META, canTransition, isStatus, type Status } from "@/lib/status";
 import { getPaymentSettings, paymentLines, savePaymentSettings } from "@/lib/settings";
 import {
   clearCustomerSession,
@@ -90,7 +90,12 @@ export type OrderState = {
   values?: Record<string, string>;
 } | null;
 
-export type ActionResult = { ok?: boolean; error?: string; reset?: boolean } | null;
+export type ActionResult = {
+  ok?: boolean;
+  error?: string;
+  reset?: boolean;
+  skipped?: string[];
+} | null;
 export type CustomerState = { error?: string } | null;
 export type ResetState = { error?: string; ok?: string } | null;
 
@@ -535,14 +540,14 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
       sendStudioMessage(
         wa,
         orderCreatedCustomerMessage(customerNotice),
-        undefined,
+        `order-created:${order.code}:customer`,
         customerOrderTemplate(customerNotice),
       ),
       adminWa
         ? sendStudioMessage(
             adminWa,
             orderCreatedAdminMessage(adminNotice),
-            undefined,
+            `order-created:${order.code}:admin`,
             adminNoticeTemplate(`Pesanan baru ${order.code}`, orderCreatedAdminMessage(adminNotice)),
           )
         : Promise.resolve(false),
@@ -894,6 +899,9 @@ export async function updateOrder(_prev: ActionResult, f: FormData): Promise<Act
   const prev = (await sql`
     select status, note, internal_note, price, paid, paid_at from orders where id = ${id}`)[0];
   if (!prev) return { error: "Pesanan tidak ditemukan." };
+  if (!canTransition(prev.status, status)) {
+    return { error: `Transisi ${prev.status} → ${status} tidak diizinkan. Segarkan halaman.` };
+  }
 
   const paidAt = paid ? (prev.paid_at ?? new Date()) : null;
   const paymentStatus = paid ? "paid" : price !== null ? "unpaid" : "waiting";
@@ -913,8 +921,12 @@ export async function updateOrder(_prev: ActionResult, f: FormData): Promise<Act
   const priceChanged = (prev.price ?? null) !== price;
   const paidChanged = Boolean(prev.paid) !== paid;
 
+  let statusEventId: number | null = null;
   if (statusChanged || noteChanged) {
-    await sql`insert into order_events (order_id, status, note) values (${id}, ${status}, ${note || null})`;
+    const events = await sql`
+      insert into order_events (order_id, status, note) values (${id}, ${status}, ${note || null})
+      returning id`;
+    statusEventId = Number(events[0]?.id ?? 0) || null;
   }
 
   let waSent = true;
@@ -935,7 +947,9 @@ export async function updateOrder(_prev: ActionResult, f: FormData): Promise<Act
       await sendStudioMessage(
         order.wa,
         orderStatusMessage(statusNotice),
-        undefined,
+        statusEventId
+          ? `order-status:${statusEventId}`
+          : `order-status:${order.code}:${status}:${paid ? "paid" : "unpaid"}:${price ?? "tbd"}`,
         orderStatusTemplate(statusNotice),
       ),
     );
@@ -1015,6 +1029,9 @@ export async function quickUpdateOrder(input: {
   if (input.kind === "status") {
     const next = String(input.value);
     if (!isStatus(next)) return { error: "Status tidak valid." };
+    if (!canTransition(prev.status, next)) {
+      return { error: `Transisi ${prev.status} → ${next} tidak diizinkan. Segarkan halaman.` };
+    }
     status = next;
   } else {
     if (typeof input.value === "boolean") paid = input.value;
@@ -1341,6 +1358,8 @@ export async function deleteOption(_prev: ActionResult, f: FormData): Promise<Ac
 }
 
 export async function startPayment(_prev: ActionResult, f: FormData): Promise<ActionResult> {
+  const limited = await actionRate("start_payment", 20);
+  if (limited) return { error: limited.error };
   const code = normalizeCode(str(f, "code"));
   const accessToken = cleanAccessToken(f.get("accessToken"));
   if (!isValidCode(code)) return { error: "Kode pesanan tidak valid." };
@@ -1805,8 +1824,32 @@ export async function bulkUpdateOrders(_prev: ActionResult, f: FormData): Promis
   const paid = paidMode === "paid";
   if (!hasStatus && !setPaid) return { error: "Pilih status atau pembayaran." };
 
-  const placeholders = codes.map((_, i) => `$${i + 1}`).join(",");
-  const values: Array<string | boolean> = [...codes];
+  // Validasi sebelum menulis: satu kode dengan transisi basi tidak boleh
+  // membuat kode lain ikut berubah tanpa pemberitahuan.
+  const currentRows = (await sql.query(
+    `select code, status from orders where code in (${codes.map((_, i) => `$${i + 1}`).join(",")})`,
+    codes,
+  )) as Array<{ code: string; status: string }>;
+  const before = new Map(currentRows.map((row) => [String(row.code), String(row.status)]));
+  const skipped: string[] = [];
+  const allowedCodes = codes.filter((code) => {
+    const from = before.get(code);
+    if (!from) {
+      skipped.push(`${code} (tidak ditemukan)`);
+      return false;
+    }
+    if (hasStatus && !canTransition(from, status)) {
+      skipped.push(`${code} (${from} → ${status} tidak diizinkan)`);
+      return false;
+    }
+    return true;
+  });
+  if (!allowedCodes.length) {
+    return { error: `Tidak ada pesanan yang bisa diubah. ${skipped.slice(0, 5).join("; ")}` };
+  }
+
+  const placeholders = allowedCodes.map((_, i) => `$${i + 1}`).join(",");
+  const values: Array<string | boolean> = [...allowedCodes];
   const setClauses: string[] = [];
   if (hasStatus) {
     values.push(status);
@@ -1828,33 +1871,40 @@ export async function bulkUpdateOrders(_prev: ActionResult, f: FormData): Promis
 
   // Jalur lama hanya menyentuh orders. Sekarang baris payments dan event ikut sinkron.
   const affected = await sql.query(
-    `select id, status, price, paid, paid_at from orders where code in (${placeholders})`,
-    codes,
+    `select id, code, status, price, paid, paid_at from orders where code in (${placeholders})`,
+    allowedCodes,
   );
   for (const o of affected) {
+    const code = String(o.code);
     const orderPrice = o.price == null ? null : Number(o.price);
     const orderPaid = Boolean(o.paid);
     const paidAt = orderPaid ? (o.paid_at ? new Date(o.paid_at) : new Date()) : null;
-    // Aksi massah hanya mengubah status: jangan menyentuh pembayaran.
     if (setPaid) {
       await syncManualPayment(Number(o.id), orderPrice, orderPaid, paidAt, null, guard.actor.username);
     }
-    if (hasStatus) {
+    // Event hanya untuk perubahan status nyata, bukan no-op.
+    if (hasStatus && before.get(code) !== status) {
       await sql`insert into order_events (order_id, status, note) values (${o.id}, ${o.status}, null)`;
     }
+    revalidatePath(`/lacak/${code}`);
   }
 
   await audit(
     "bulk_update",
     "order",
-    codes.join(","),
-    { status: hasStatus ? status : null, paid: setPaid ? paid : null, count: rows.length },
+    allowedCodes.join(","),
+    {
+      status: hasStatus ? status : null,
+      paid: setPaid ? paid : null,
+      count: rows.length,
+      skipped,
+    },
     guard.actor.username,
   );
 
   revalidatePath("/admin");
   revalidatePath("/admin/pelanggan");
-  return { ok: true, reset: true };
+  return { ok: true, reset: true, skipped };
 }
 export async function toggleReminders(_prev: ActionResult, f: FormData): Promise<ActionResult> {
   const guard = await requireAdminPermission("reminders.manage");

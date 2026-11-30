@@ -5,7 +5,8 @@ import { ServiceForm } from "@/components/ServiceForm";
 import { ServiceIconTile } from "@/components/ServiceIcon";
 import { DeleteServiceButton } from "@/components/DeleteServiceButton";
 import { ChevronRight, Layers3, Plus } from "lucide-react";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { getAllServicesWithOptions, sql } from "@/lib/db";
 import { priceLabel } from "@/lib/pricing";
 
@@ -13,7 +14,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Layanan", robots: { index: false } };
 
 export default async function ServicesAdmin() {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.services);
+  if ("error" in guard) redirect("/admin/login");
   const [services, usage] = await Promise.all([
     getAllServicesWithOptions(),
     sql`select service_id, count(*)::int as n from orders where service_id is not null group by service_id`,

@@ -60,7 +60,7 @@ export const adminTabs = [
   { href: "/admin/dev", label: "intorma.dev", short: "Dev", key: "dev" },
 ] as const satisfies readonly AdminTabDefinition[];
 
-const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
+export const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
   orders: "orders.update",
   analytics: "reports.export",
   customers: "reports.export",

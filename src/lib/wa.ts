@@ -853,6 +853,51 @@ async function enqueue(
   }
 }
 
+/**
+ * Antrean adalah sumber kebenaran: pesan selalu dicatat sebelum dikirim.
+ * Klaim memakai kunci idempotensi supaya retry server action atau agent tidak
+ * mengirim teks yang sama dua kali.
+ */
+async function claimOutbox(idempotencyKey: string): Promise<boolean> {
+  try {
+    const rows = await sql.query(
+      `update wa_outbox
+       set status = 'sending', attempts = attempts + 1,
+           next_attempt_at = now() + interval '2 minutes'
+       where idempotency_key = $1 and status = 'pending'
+       returning id`,
+      [idempotencyKey],
+    );
+    return Boolean(rows[0]);
+  } catch (error) {
+    console.error("[wa] gagal mengklaim antrean", error);
+    return false;
+  }
+}
+
+async function finishOutbox(idempotencyKey: string, ok: boolean, error?: string): Promise<void> {
+  try {
+    if (ok) {
+      await sql.query(
+        `update wa_outbox
+         set status = 'sent', sent_at = now(), last_error = null, next_attempt_at = now()
+         where idempotency_key = $1 and status = 'sending'`,
+        [idempotencyKey],
+      );
+      return;
+    }
+    await sql.query(
+      `update wa_outbox
+       set status = 'pending', last_error = $2,
+           next_attempt_at = now() + interval '30 seconds'
+       where idempotency_key = $1 and status = 'sending'`,
+      [idempotencyKey, String(error ?? "").slice(0, 500)],
+    );
+  } catch (writeError) {
+    console.error("[wa] gagal memperbarui antrean", writeError);
+  }
+}
+
 function newIdempotencyKey(): string {
   const random =
     typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.randomUUID === "function"
@@ -884,27 +929,46 @@ export async function sendWA(
       : idempotency?.idempotencyKey) || newIdempotencyKey();
   const provider = waProvider();
 
+  // Selalu catat dulu. Kalau provider langsung berhasil, baris antrean ditutup;
+  // kalau gagal, baris tetap menunggu agent.
+  if (!(await enqueue(recipient, content, key))) return false;
+
   if (waConfigured()) {
+    const claimed = await claimOutbox(key);
+    // Baris sudah diklaim agent/sudah terkirim: jangan mengirim duplikat.
+    if (!claimed) return true;
+
     if (provider === "openwa") {
       const base = gatewayBase();
       if (canReachDirectly(base)) {
         const chatId = recipient.chatId ?? `${recipient.number}@c.us`;
         const result = await sendDirect(chatId, content, key, base, gatewayKey());
-        if (result.ok) return true;
+        if (result.ok) {
+          await finishOutbox(key, true);
+          return true;
+        }
         console.warn(`[wa] kirim langsung gagal (${result.error}); pesan masuk antrean`);
+        await finishOutbox(key, false, result.error);
+        return true;
       }
-    } else {
-      const result =
-        provider === "cloud" && template
-          ? await waSendTemplate(recipient.number, template)
-          : await waSendTest(recipient.number, content);
-      if (result.ok) return true;
-      console.warn(
-        `[wa] ${result.provider ?? provider} gagal (${result.status || "network"}): ${result.error ?? "unknown"}; masuk antrean database.`,
-      );
+      await finishOutbox(key, false, "gateway tidak terjangkau dari serverless");
+      return true;
     }
+
+    const result =
+      provider === "cloud" && template
+        ? await waSendTemplate(recipient.number, template)
+        : await waSendTest(recipient.number, content);
+    if (result.ok) {
+      await finishOutbox(key, true);
+      return true;
+    }
+    console.warn(
+      `[wa] ${result.provider ?? provider} gagal (${result.status || "network"}): ${result.error ?? "unknown"}; masuk antrean database.`,
+    );
+    await finishOutbox(key, false, result.error);
   }
-  return enqueue(recipient, content, key);
+  return true;
 }
 
 export const siteUrl = () => {

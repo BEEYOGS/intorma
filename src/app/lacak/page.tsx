@@ -3,7 +3,10 @@ import { LacakForm } from "@/components/LacakForm";
 import { RecentOrders } from "@/components/RecentOrders";
 import { WhatsAppLink } from "@/components/WhatsApp";
 
-export const metadata = { title: "Lacak pesanan" };
+export const metadata = {
+  title: "Lacak pesanan",
+  alternates: { canonical: "/lacak" },
+};
 
 export default function LacakPage() {
   return (

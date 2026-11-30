@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { OutboxTable } from "@/components/OutboxTable";
-import { isAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
+import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
 import { summarizeOutbox } from "@/lib/notification-health";
 
@@ -21,7 +22,8 @@ type OutboxRow = {
 };
 
 export default async function NotifikasiPage() {
-  if (!(await isAdmin())) redirect("/admin/login");
+  const guard = await requireAdminPermission(TAB_PERMISSIONS.notifications);
+  if ("error" in guard) redirect("/admin/login");
 
   const rows = (await sql`
     select id::text as id,

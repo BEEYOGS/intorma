@@ -68,7 +68,7 @@ export const isStatus = (s: string): s is Status => (STATUSES as readonly string
 
 export const asStatus = (s: string): Status => (isStatus(s) ? s : "menunggu");
 
-/** Pilihan status lanjutan untuk aksi cepat. Editor penuh tetap boleh memilih semua status. */
+/** Transisi lanjutan yang diizinkan. Sumber tunggal untuk UI dan server action. */
 export const NEXT_STATUS: Record<Status, readonly Status[]> = {
   menunggu: ["dikerjakan", "batal"],
   dikerjakan: ["selesai", "revisi"],
@@ -76,3 +76,19 @@ export const NEXT_STATUS: Record<Status, readonly Status[]> = {
   selesai: ["dikerjakan"],
   batal: ["menunggu"],
 };
+
+/**
+ * Validasi transisi dipakai ulang oleh aksi cepat, editor penuh, bulk update,
+ * dan board. Status yang tidak berubah sengaja diizinkan supaya edit catatan,
+ * harga, atau pembayaran tidak tertolak.
+ */
+export function canTransition(from: string, to: string): boolean {
+  if (!isStatus(from) || !isStatus(to)) return false;
+  return from === to || NEXT_STATUS[from].includes(to);
+}
+
+/** Opsi yang boleh dipilih untuk suatu status saat ini (termasuk status itu sendiri). */
+export function allowedStatuses(current: string): readonly Status[] {
+  if (!isStatus(current)) return STATUSES;
+  return [current, ...NEXT_STATUS[current].filter((status) => status !== current)];
+}

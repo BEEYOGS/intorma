@@ -13,7 +13,10 @@ import { rupiah, tanggal } from "@/lib/format";
 import { STATUS_META, isStatus, type Status } from "@/lib/status";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Portal klien" };
+export const metadata = {
+  title: "Portal klien",
+  robots: { index: false, follow: false },
+};
 
 type PortalOrder = {
   id: number;

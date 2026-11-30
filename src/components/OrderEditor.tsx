@@ -6,7 +6,7 @@ import { updateOrder, type ActionResult } from "@/app/actions";
 import { rupiah } from "@/lib/format";
 import { priceBreakdown } from "@/lib/pricing";
 import { IconForStatus } from "@/components/StatusIcon";
-import { STATUSES, STATUS_META, type Status } from "@/lib/status";
+import { STATUSES, STATUS_META, allowedStatuses, type Status } from "@/lib/status";
 
 type Order = {
   id: number;
@@ -37,6 +37,7 @@ export function OrderEditor({
     if (state?.error) toast(state.error, "error");
   }, [state]);
   const status = (STATUSES as readonly string[]).includes(order.status) ? (order.status as Status) : "menunggu";
+  const statusOptions = allowedStatuses(order.status);
 
   return (
     <form action={action} className="rounded-tag-lg border border-line bg-panel/60 p-5">
@@ -46,7 +47,7 @@ export function OrderEditor({
       <fieldset>
         <legend className="label">Status pesanan</legend>
         <div className="flex flex-wrap gap-2">
-          {STATUSES.map((s) => (
+          {statusOptions.map((s) => (
             <label key={s} className="cursor-pointer">
               <input type="radio" name="status" value={s} defaultChecked={status === s} className="peer sr-only" />
               <span
