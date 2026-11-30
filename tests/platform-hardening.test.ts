@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { allowedStatuses, canTransition, STATUSES } from "../src/lib/status";
-import { trustedUploadOrigin } from "../src/lib/site";
+import { SITE_URL, trustedUploadOrigin } from "../src/lib/site";
 
 function source(path: string): string {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -77,10 +77,7 @@ test("upload size and origin are enforced on the server", () => {
   assert.match(initUpload, /fileSize > APP_UPLOAD_MAX_BYTES/);
   assert.match(finalizeUpload, /actualSize > APP_UPLOAD_MAX_BYTES/);
   assert.match(initUpload, /trustedUploadOrigin\(req\.headers\.get\("origin"\)\)/);
-  assert.equal(
-    trustedUploadOrigin("https://evil.example"),
-    new URL("https://in-torma.vercel.app").origin,
-  );
+  assert.equal(trustedUploadOrigin("https://evil.example"), new URL(SITE_URL).origin);
   assert.equal(
     trustedUploadOrigin("https://intorma-psi.vercel.app"),
     "https://intorma-psi.vercel.app",
