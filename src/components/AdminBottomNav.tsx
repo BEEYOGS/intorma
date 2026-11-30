@@ -68,7 +68,7 @@ export function AdminBottomNav({
       <nav
         data-mobile-chrome
         aria-label="Navigasi admin bawah"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--bg)]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md sm:hidden"
+        className="admin-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--bg)]/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur-md sm:hidden"
       >
         <ul className="grid grid-cols-5">
           {primaryTabs.map(renderTab)}

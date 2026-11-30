@@ -38,11 +38,34 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   scrollbar-width: thin;
   scrollbar-color: #3a3a3a transparent;
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--topbar-offset) + 28px);
   overscroll-behavior-x: none;
+}
+
+/* WebKit belum mendukung scrollbar-color, jadi samakan sendiri tampilannya. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a3a3a;
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-2);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 h1, h2, h3, h4 {
@@ -79,6 +102,67 @@ input,
 textarea,
 select {
   caret-color: var(--accent);
+}
+
+/* Kontrol native WebKit mengikuti palet gelap aplikasi, bukan putih bawaan. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--panel) inset;
+  caret-color: var(--accent);
+  transition: background-color 9999s ease-out;
+}
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--accent);
+}
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
+}
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) opacity(0.7);
+  cursor: pointer;
+}
+input[type="file"]::file-selector-button,
+input[type="file"]::-webkit-file-upload-button {
+  min-height: 44px;
+  margin-right: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sharp);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+progress::-webkit-progress-bar {
+  background: var(--panel-2);
+  border-radius: 999px;
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
 }
 
 img,
@@ -355,6 +439,7 @@ body::after {
 .time-picker-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--border-2) transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
 .time-picker-scroll::-webkit-scrollbar {
@@ -516,10 +601,11 @@ kbd {
   .flow-line { animation: none; }
 }
 
-/* Halaman: fade + naik halus saat navigasi antar halaman. */
+/* Halaman: fade halus. Sengaja tanpa transform karena elemen `position: fixed`
+   di dalam subtree (nav/action bar) harus tetap menempel ke viewport saat scroll. */
 @keyframes page-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .page-fade {
@@ -628,9 +714,6 @@ button,
 
 /* Mobile: target sentuh minimal 48px, teks 16px agar iOS tidak zoom otomatis. */
 @media (max-width: 640px) {
-  html {
-    -webkit-tap-highlight-color: transparent;
-  }
   .input,
   .field,
   textarea.input,
