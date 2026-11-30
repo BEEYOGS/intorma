@@ -5,7 +5,6 @@ import { TopBar } from "@/components/TopBar";
 import { getCustomer } from "@/lib/customer-auth";
 import { sql } from "@/lib/db";
 import { driveEnabled } from "@/lib/drive";
-import { createUploadToken } from "@/lib/upload-token";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -68,7 +67,6 @@ export default async function FilesPage() {
           <FileLibrary
             files={files}
             driveReady={driveEnabled()}
-            uploadToken={createUploadToken(customer.id)}
             customerName={customer.name}
           />
         </div>

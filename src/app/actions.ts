@@ -23,8 +23,9 @@ import { clientKey, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { normalizeWA, rupiah, tanggalJam } from "@/lib/format";
 import { isValidCode, makeCode, normalizeCode } from "@/lib/codes";
 import { calculateQuote, type QuoteSelection } from "@/lib/pricing";
-import { calculatePromoDiscount } from "@/lib/promo";
 import { minDeadlineDate, deadlineToUtc } from "@/lib/deadline";
+import { readUploadSessionId } from "@/lib/upload-session";
+import { isSessionTaggedUploadCode, isSessionUploadCode } from "@/lib/upload-token";
 import {
   accessQuery,
   cleanAccessToken,
@@ -250,6 +251,7 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
   if (limited) return { error: limited.error, values };
   const wa = normalizeWA(values.wa);
   const customer = await getCustomer();
+  const uploadSessionId = await readUploadSessionId();
 
   // Idempotency submit: retry jaringan/double klik mengembalikan order yang sama.
   const requestId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -324,14 +326,23 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
     return { error: "Kode file tidak valid. Unggah ulang file kamu.", values };
   }
   // Kode upload bukan capability bearer: harus milik sesi ini, belum dipakai,
-  // dan masih segar (token upload hanya berlaku 6 jam).
+  // dan masih segar (token upload hanya berlaku 6 jam). Kode baru memakai cap
+  // sesi httpOnly; kode lama tanpa cap tetap diterima untuk pelanggan login.
   if (uploadCode) {
+    const tagged = isSessionTaggedUploadCode(uploadCode);
+    const sessionOwned = tagged && isSessionUploadCode(uploadCode, uploadSessionId);
+    if (tagged && !sessionOwned) {
+      return { error: "File upload tidak valid atau sudah dipakai. Unggah ulang file kamu.", values };
+    }
     const owned = (await sql`
       select 1 from uploads
       where code = ${uploadCode}
         and order_id is null
         and created_at >= now() - interval '6 hours'
-        and customer_id is not distinct from ${customer?.id ?? null}
+        and (
+          ${sessionOwned}
+          or (${!tagged} and customer_id is not distinct from ${customer?.id ?? null})
+        )
       limit 1`) as Array<{ "?column?": number }>;
     if (!owned.length) {
       return { error: "File upload tidak valid atau sudah dipakai. Unggah ulang file kamu.", values };
@@ -349,69 +360,160 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
   });
   if (quote.error) return { error: quote.error, values };
 
-  let promoCode: string | null = null;
-  let discountAmount = 0;
-  let promoClaimed = false;
+  const promoCodeForClaim = values.promo ? values.promo.toUpperCase().slice(0, 32) : null;
   const basePrice = quote.price ?? 0;
-  if (values.promo) {
-    const code = values.promo.toUpperCase();
-    // Klaim kuota bersifat atomik: dua submit paralel tidak bisa sama-sama
-    // memakai potongan terakhir.
-    const rows = (await sql`
-      update promo_codes
-      set used_count = used_count + 1
-      where code = ${code}
-        and active = true
-        and (expires_at is null or expires_at > now())
-        and (usage_limit is null or used_count < usage_limit)
-        and min_order <= ${basePrice}
-      returning code, type, value, max_discount
-    `) as Array<Record<string, unknown>>;
-    const promo = rows[0];
-    if (!promo) return { error: "Kode promo tidak tersedia / kuota habis.", values };
-    promoClaimed = true;
-    discountAmount = calculatePromoDiscount(promo, basePrice);
-    promoCode = String(promo.code);
-  }
-
-  const snapshotValue = quote.snapshot
-    ? {
-        ...quote.snapshot,
-        lines: promoCode
-          ? [
-              ...quote.snapshot.lines,
-              { label: `Promo ${promoCode}`, detail: "Diskon", amount: -discountAmount },
-            ]
-          : quote.snapshot.lines,
-      }
-    : null;
-  const snapshot = snapshotValue ? JSON.stringify(snapshotValue) : null;
-  const finalPrice = quote.price != null ? quote.price - discountAmount : null;
-  const paymentStatus = finalPrice != null ? "unpaid" : "waiting";
+  const baseSnapshot = quote.snapshot ? JSON.stringify(quote.snapshot) : null;
   const widthCm = quote.snapshot?.width_cm ?? null;
   const heightCm = quote.snapshot?.height_cm ?? null;
 
-  let order: { id: number; code: string; access_token: string } | undefined;
+  // Klaim kuota dan insert order berada dalam satu statement transaksional.
+  // Dua submit paralel tidak bisa sama-sama memakai potongan terakhir, dan
+  // tidak ada order yang tersimpan tanpa kuota yang benar-benar diklaim.
+  const orderInsertSql = `
+    with claimed as (
+      update promo_codes
+         set used_count = used_count + 1
+       where $1::text is not null
+         and code = $1
+         and active = true
+         and (expires_at is null or expires_at > now())
+         and (usage_limit is null or used_count < usage_limit)
+         and min_order <= $2::numeric
+      returning code as promo_code, type, value, max_discount
+    ), priced as (
+      select
+        case when $1::text is null then null::text else (select promo_code from claimed) end as promo_code,
+        case when $1::text is null then 0::numeric else (
+          select least(
+            $2::numeric,
+            greatest(
+              0::numeric,
+              case
+                when type = 'percent' then least(
+                  coalesce(
+                    case when max_discount::text ~ '^-?[0-9]+(\\.[0-9]+)?$' then max_discount::numeric else null end,
+                    $2::numeric
+                  ),
+                  round(
+                    $2::numeric * least(
+                      100::numeric,
+                      greatest(0::numeric, case when value::text ~ '^-?[0-9]+(\\.[0-9]+)?$' then value::numeric else 0 end)
+                    ) / 100::numeric
+                  )
+                )
+                when type = 'fixed' then round(
+                  greatest(0::numeric, case when value::text ~ '^-?[0-9]+(\\.[0-9]+)?$' then value::numeric else 0 end)
+                )
+                else 0::numeric
+              end
+            )
+          )
+          from claimed
+        ) end as discount
+    ), inserted as (
+      insert into orders (
+        code, name, wa, service_id, service_label, customer_id, brief, ref_link, deadline, deadline_at,
+        qty, unit_rate, price, width_cm, height_cm, options, subtotal,
+        file_url, payment_method, payment_status, promo_code, discount_amount, client_request_id,
+        access_token
+      )
+      select
+        $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+        $13, $14,
+        case when $15::numeric is null then null else $15::numeric - priced.discount end,
+        $16, $17,
+        case
+          when $1::text is null then $18::jsonb
+          else coalesce($18::jsonb, '{}'::jsonb) || jsonb_build_object(
+            'lines',
+            coalesce($18::jsonb->'lines', '[]'::jsonb) || jsonb_build_array(
+              jsonb_build_object(
+                'label', 'Promo ' || priced.promo_code,
+                'detail', 'Diskon',
+                'amount', -priced.discount
+              )
+            )
+          )
+        end,
+        $19, $20, 'transfer',
+        case when $15::numeric is null then 'waiting' else 'unpaid' end,
+        priced.promo_code, priced.discount, $21::uuid, $22
+      from priced
+      where $1::text is null or priced.promo_code is not null
+      on conflict (code) do nothing
+      returning id, code, access_token, price
+    )
+    select p.promo_code, p.discount as discount_amount, i.id, i.code, i.access_token, i.price
+    from priced p left join inserted i on true`;
+
+  const refundPromo = async () => {
+    if (!promoCodeForClaim) return;
+    await sql`update promo_codes set used_count = greatest(0, used_count - 1) where code = ${promoCodeForClaim}`.catch(
+      () => undefined,
+    );
+  };
+
+  type OrderInsertRow = {
+    id: number | null;
+    code: string | null;
+    access_token: string | null;
+    price: string | number | null;
+    promo_code: string | null;
+    discount_amount: string | number | null;
+  };
+  let order:
+    | {
+        id: number;
+        code: string;
+        access_token: string;
+        price: number | null;
+        promo_code: string | null;
+        discount_amount: number;
+      }
+    | undefined;
   try {
     for (let i = 0; i < 5 && !order; i++) {
-      const rows = await sql`
-        insert into orders (
-          code, name, wa, service_id, service_label, customer_id, brief, ref_link, deadline, deadline_at,
-          qty, unit_rate, price, width_cm, height_cm, options, subtotal,
-          file_url, payment_method, payment_status, promo_code, discount_amount, client_request_id,
-          access_token
-        )
-        values (
-          ${await makeCode()}, ${values.name}, ${wa}, ${svc.id}, ${svc.name}, ${customer?.id ?? null}, ${values.brief},
-          ${values.ref || null}, ${values.deadline}, ${deadlineAt},
-          ${quote.qty}, ${quote.unitRate}, ${finalPrice},
-          ${widthCm}, ${heightCm}, ${snapshot}::jsonb, ${quote.subtotal},
-          ${fileUrl}, 'transfer', ${paymentStatus}, ${promoCode}, ${discountAmount}, ${requestId}::uuid,
-          ${accessToken}
-        )
-        on conflict (code) do nothing
-        returning id, code, access_token`;
-      order = rows[0] as { id: number; code: string; access_token: string } | undefined;
+      const rows = (await sql.query(orderInsertSql, [
+        promoCodeForClaim,
+        basePrice,
+        await makeCode(),
+        values.name,
+        wa,
+        svc.id,
+        svc.name,
+        customer?.id ?? null,
+        values.brief,
+        values.ref || null,
+        values.deadline,
+        deadlineAt,
+        quote.qty,
+        quote.unitRate,
+        quote.price,
+        widthCm,
+        heightCm,
+        baseSnapshot,
+        quote.subtotal,
+        fileUrl,
+        requestId,
+        accessToken,
+      ])) as OrderInsertRow[];
+      const row = rows[0];
+      if (promoCodeForClaim && !row?.promo_code) {
+        return { error: "Kode promo tidak tersedia / kuota habis.", values };
+      }
+      if (row?.id) {
+        order = {
+          id: Number(row.id),
+          code: String(row.code),
+          access_token: String(row.access_token ?? ""),
+          price: row.price == null ? null : Number(row.price),
+          promo_code: row.promo_code ? String(row.promo_code) : null,
+          discount_amount: Number(row.discount_amount ?? 0),
+        };
+      } else if (promoCodeForClaim && row?.promo_code) {
+        // Kode order bentrok; kuota sudah diklaim pada statement ini.
+        await refundPromo();
+      }
     }
   } catch (error) {
     // Duplicate client_request_id berarti request yang sama sudah berhasil.
@@ -420,25 +522,19 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
         | { code: string; access_token: string | null }
         | undefined;
       if (prior) {
-      // Kuota sudah diklaim sebelum insert; kembalikan sebelum redirect.
-      if (promoClaimed && promoCode) {
-        await sql`update promo_codes set used_count = greatest(0, used_count - 1) where code = ${promoCode}`.catch(
-          () => undefined,
-        );
+        await refundPromo();
+        redirect(withAccess(`/lacak/${prior.code}?baru=1`, prior.access_token));
       }
-      redirect(withAccess(`/lacak/${prior.code}?baru=1`, prior.access_token));
-    }
     }
     console.error("createOrder insert failed", error);
   }
   if (!order) {
-    if (promoClaimed && promoCode) {
-      await sql`update promo_codes set used_count = greatest(0, used_count - 1) where code = ${promoCode}`.catch(
-        () => undefined,
-      );
-    }
+    await refundPromo();
     return { error: "Gagal menyimpan pesanan. Coba kirim lagi.", values };
   }
+  const finalPrice = order.price;
+  const promoCode = order.promo_code;
+  const discountAmount = order.discount_amount;
 
   await sql`insert into order_events (order_id, status, note) values (${order.id}, 'menunggu', 'Pesanan diterima')`;
   if (finalPrice != null) {
@@ -454,7 +550,10 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
       where code = ${uploadCode}
         and order_id is null
         and created_at >= now() - interval '6 hours'
-        and customer_id is not distinct from ${customer?.id ?? null}
+        and (
+          ${isSessionUploadCode(uploadCode, uploadSessionId)}
+          or (${!isSessionTaggedUploadCode(uploadCode)} and customer_id is not distinct from ${customer?.id ?? null})
+        )
       returning drive_file_id, drive_web_link`) as Array<{
       drive_file_id: string | null;
       drive_web_link: string | null;
@@ -478,14 +577,22 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
         .filter((code) => /^[A-Za-z0-9]{20,80}$/.test(code)),
     ),
   ).slice(0, 12);
-  if (referenceCodes.length) {
+  const sessionReferenceCodes = referenceCodes.filter(
+    (code) => isSessionTaggedUploadCode(code) && isSessionUploadCode(code, uploadSessionId),
+  );
+  const legacyReferenceCodes = customer
+    ? referenceCodes.filter((code) => !isSessionTaggedUploadCode(code))
+    : [];
+  if (sessionReferenceCodes.length || legacyReferenceCodes.length) {
     const rows = (await sql`
       select id, file_name, mime, size, drive_file_id
       from uploads
-      where code = any(${referenceCodes})
-        and order_id is null
+      where order_id is null
         and created_at >= now() - interval '6 hours'
-        and customer_id is not distinct from ${customer?.id ?? null}
+        and (
+          code = any(${sessionReferenceCodes})
+          or (code = any(${legacyReferenceCodes}) and customer_id = ${customer?.id ?? null})
+        )
       limit 12`) as Array<{
       id: number;
       file_name: string;

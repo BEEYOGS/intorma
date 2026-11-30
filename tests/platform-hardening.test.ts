@@ -95,6 +95,15 @@ test("WhatsApp outbox claims work atomically and reports only claimable rows", (
   assert.match(actions, /`order-status:\$\{statusEventId\}`/);
 });
 
+test("promo claim and order insert share one atomic statement", () => {
+  assert.match(actions, /with claimed as \([\s\S]*?update promo_codes[\s\S]*?inserted as \([\s\S]*?insert into orders/);
+  assert.match(actions, /from priced[\s\S]*?on conflict \(code\) do nothing/);
+  assert.match(actions, /left join inserted i on true/);
+  assert.match(actions, /if \(promoCodeForClaim && !row\?\.promo_code\)/);
+  assert.doesNotMatch(actions, /promoClaimed/);
+  assert.doesNotMatch(actions, /calculatePromoDiscount/);
+});
+
 test("private pages are noindex and tracking has a canonical URL", () => {
   for (const page of ["src/app/masuk/page.tsx", "src/app/portal/page.tsx", "src/app/portal/files/page.tsx"]) {
     assert.match(source(page), /robots: \{ index: false, follow: false \}/, page);

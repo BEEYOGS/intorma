@@ -94,7 +94,6 @@ export function OrderForm({
   payment,
   customer,
   driveReady = false,
-  uploadToken = "",
   initialPromo = "",
 }: {
   services: Service[];
@@ -102,7 +101,6 @@ export function OrderForm({
   payment: PaymentInfo;
   customer?: { name: string; wa: string };
   driveReady?: boolean;
-  uploadToken?: string;
   initialPromo?: string;
 }) {
   const [state, action, pending] = useActionState<OrderState, FormData>(createOrder, null);
@@ -403,7 +401,6 @@ export function OrderForm({
     try {
       const data = await uploadFileToStorage(file, {
         customerName: formName || customer?.name || "",
-        uploadToken,
         onProgress: setUploadProgress,
         signal: controller.signal,
       });
@@ -482,7 +479,6 @@ export function OrderForm({
         // Sesi resumable dibuat server; token Google tidak pernah dikirim ke browser.
         const result = await uploadFileToStorage(file, {
           customerName: formName || customer?.name || "",
-          uploadToken,
           signal: controller.signal,
         });
         codes.push(result.code);

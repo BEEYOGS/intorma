@@ -74,12 +74,10 @@ function FileThumb({ file }: { file: FileItem }) {
 export function FileLibrary({
   files,
   driveReady = false,
-  uploadToken = "",
   customerName = "",
 }: {
   files: FileItem[];
   driveReady?: boolean;
-  uploadToken?: string;
   customerName?: string;
 }) {
   const router = useRouter();
@@ -159,7 +157,6 @@ export function FileLibrary({
     try {
       await uploadFileToStorage(file, {
         customerName,
-        uploadToken,
         onProgress: setProgress,
       });
       setProgress(null);

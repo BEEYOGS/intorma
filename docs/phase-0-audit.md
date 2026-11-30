@@ -8,8 +8,10 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: reorder reminder control in Pengaturan (Phase 1y; commit `35bdc6e`; deployed and
-verified with `intorma-v46`, Web CI green on both branches, smoke 15/15). Phase 1x (`a704ae3`) is deployed and verified with
+Last module: atomic promo/order writes and httpOnly upload-session binding (Phase 1z; typecheck,
+114 unit tests, and build green; pending deploy with cache `intorma-v47`). Phase 1y (`35bdc6e`) is
+deployed and verified with `intorma-v46`, Web CI green on both branches, smoke 15/15. Phase 1x
+(`a704ae3`) is deployed and verified with
 `intorma-v45`, Web CI green on both branches, smoke 15/15. Phase 1w (`373b51c`/`43e8d27`) is deployed and
 verified with `intorma-v44`, Web CI green on both branches, smoke 15/15. Phase 1v is deployed and
 verified with `intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches,
@@ -919,6 +921,18 @@ The daemon still needs server-only `OPENCODE_BASE_URL` plus one gateway secret b
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 
+### Phase 1z — atomic promo/order writes and httpOnly upload binding
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Atomic promo claim + order insert | `src/app/actions.ts` | One parameterized statement now claims `promo_codes`, computes the authoritative discount, adds the promo line to the order snapshot, and inserts the order. A bad or exhausted code creates no order; a colliding order code refunds only a claim that actually happened; duplicate `client_request_id` still redirects to the existing order. |
+| Anonymous upload session | `src/lib/upload-session.ts`, `src/app/api/upload/session/route.ts`, `src/lib/upload-token.ts` | A signed 6-hour httpOnly cookie is issued on demand and included in the upload token signature. Tokens from another browser or account no longer pass init/finalize. New upload codes carry a session tag; untagged legacy codes remain valid only for logged-in customers. |
+| Browser upload flow | `src/lib/upload-client.ts`, `src/components/OrderForm.tsx`, `src/components/FileLibrary.tsx`, `src/app/order/page.tsx`, `src/app/portal/files/page.tsx` | The browser asks `/api/upload/session` for a scoped token with same-origin credentials; no token or session is rendered into the page or stored in JS. Order submission verifies the session tag for reference files too. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/upload-session.test.ts`, `tests/platform-hardening.test.ts` | `intorma-v47`; typecheck clean, 114 unit tests pass, production build succeeds; CI/deploy/smoke pending this commit. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+The new route uses the existing rate limiter and never returns cookie contents to the browser.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -963,9 +977,11 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1y — reorder reminder control** is deployed and verified with commit
-`35bdc6e`, Web CI green on both branches, production cache `intorma-v46`, canonical `in-torma.vercel.app`,
-and smoke 15/15. Phase 1x (`a704ae3`) is deployed
+Current module: **Phase 1z — atomic promo/order writes and httpOnly upload binding** is implemented
+in the working tree with typecheck, 114 unit tests, and a successful production build; it is pending
+commit, Web CI on both branches, deployment with cache `intorma-v47`, and production smoke. Phase 1y
+(`35bdc6e`) is deployed and verified with Web CI green on both branches, production cache
+`intorma-v46`, canonical `in-torma.vercel.app`, and smoke 15/15. Phase 1x (`a704ae3`) is deployed
 and verified with Web CI green on both branches, production cache `intorma-v45`, canonical
 `in-torma.vercel.app`, and smoke 15/15. Phase 1w
 (`373b51c`/`43e8d27`) is deployed and verified with Web CI green on both branches, production cache
@@ -1017,6 +1033,8 @@ Completed modules in this phase:
     `a704ae3`, deployed and verified at `intorma-v45` with smoke 15/15).
 28. Reorder reminder control in Pengaturan, backed by audited `reorder_enabled` writes (Phase 1y,
     commit `35bdc6e`, deployed and verified at `intorma-v46` with smoke 15/15).
+29. Atomic promo claim + order insert, plus httpOnly session-bound uploads and session-tagged upload
+    codes (Phase 1z, pending deploy with cache `intorma-v47`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1036,18 +1054,19 @@ Next exact steps:
 6. ~~Push Phase 1y, confirm Web CI, deployment, `intorma-v46`, and rerun production smoke.~~ Done:
    commit `35bdc6e`, Web CI 46421263284/46421270062 green, `sw.js` serves `intorma-v46`, canonical
    metadata still `in-torma.vercel.app`, smoke 15/15.
-7. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+7. Push Phase 1z to both branches, confirm Web CI, deployment, `intorma-v47` in production `sw.js`,
+   and rerun production smoke; then record the verification in this document.
+8. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
-8. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+9. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
    branch; never run it directly on production.
-9. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
-   per-request nonces for framework scripts on production, or after a separately tested Next 16
-   migration.
-10. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+10. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+    per-request nonces for framework scripts on production, or after a separately tested Next 16
+    migration.
+11. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
     using `/admin/dev`; never expose the daemon or paste its secret into chat.
-11. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+12. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
     OV/EV certificate for the Windows installer.
-12. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
-13. Remaining master-prompt gaps: bind anonymous uploads to an httpOnly session cookie, wrap promo
-    claim + order insert in one transaction, add real-browser contrast/Lighthouse CI, and configure
-    server-only OpenCode env vars.
+13. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+14. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
+    vars.

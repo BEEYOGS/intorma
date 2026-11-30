@@ -8,6 +8,7 @@ import {
   formatDriveFileName,
   isAllowedUpload,
 } from "@/lib/upload-rules";
+import { readUploadSessionId } from "@/lib/upload-session";
 import { verifyUploadToken } from "@/lib/upload-token";
 import { clientErrorMessage } from "@/lib/error";
 import { trustedUploadOrigin } from "@/lib/site";
@@ -41,8 +42,16 @@ export async function POST(req: Request) {
     );
   }
 
-  const customer = await getCustomer().catch(() => null);
-  if (!verifyUploadToken(req.headers.get("x-upload-token"), customer?.id ?? null)) {
+  const [customer, sessionId] = await Promise.all([
+    getCustomer().catch(() => null),
+    readUploadSessionId(),
+  ]);
+  if (
+    !verifyUploadToken(req.headers.get("x-upload-token"), {
+      customerId: customer?.id ?? null,
+      sessionId,
+    })
+  ) {
     return NextResponse.json(
       { error: "Sesi upload kedaluwarsa. Muat ulang halaman lalu coba lagi.", drive: true },
       { status: 401 },

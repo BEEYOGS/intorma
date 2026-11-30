@@ -5,7 +5,6 @@ import { getCustomer } from "@/lib/customer-auth";
 import { getServicesWithOptions } from "@/lib/db";
 import { driveEnabled } from "@/lib/drive";
 import { getPaymentSettings } from "@/lib/settings";
-import { createUploadToken } from "@/lib/upload-token";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
 
@@ -75,7 +74,6 @@ export default async function OrderPage({
               payment={payment}
               customer={customer ? { name: customer.name, wa: customer.wa } : undefined}
               driveReady={driveEnabled()}
-              uploadToken={createUploadToken(customer?.id ?? null)}
               initialPromo={initialPromo}
             />
           )}

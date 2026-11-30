@@ -4,16 +4,13 @@ import { getCustomer } from "@/lib/customer-auth";
 import { sql } from "@/lib/db";
 import { driveEnabled, driveFileMeta, driveFolderId } from "@/lib/drive";
 import { APP_UPLOAD_MAX_BYTES, isAllowedUpload, sanitizeFileName } from "@/lib/upload-rules";
-import { verifyUploadToken } from "@/lib/upload-token";
+import { readUploadSessionId } from "@/lib/upload-session";
+import { formatSessionUploadCode, sessionTag, verifyUploadToken } from "@/lib/upload-token";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
 type Body = { driveFileId?: unknown };
-
-function uploadCode(): string {
-  return crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
-}
 
 export async function POST(req: Request) {
   const limited = await guardRate("drive_finalize", 30);
@@ -21,8 +18,23 @@ export async function POST(req: Request) {
   if (!driveEnabled()) {
     return NextResponse.json({ error: "Google Drive belum aktif.", drive: false }, { status: 503 });
   }
-  const customer = await getCustomer().catch(() => null);
-  if (!verifyUploadToken(req.headers.get("x-upload-token"), customer?.id ?? null)) {
+  const [customer, sessionId] = await Promise.all([
+    getCustomer().catch(() => null),
+    readUploadSessionId(),
+  ]);
+  if (
+    !verifyUploadToken(req.headers.get("x-upload-token"), {
+      customerId: customer?.id ?? null,
+      sessionId,
+    })
+  ) {
+    return NextResponse.json(
+      { error: "Sesi upload kedaluwarsa. Muat ulang halaman lalu coba lagi." },
+      { status: 401 },
+    );
+  }
+
+  if (!sessionId) {
     return NextResponse.json(
       { error: "Sesi upload kedaluwarsa. Muat ulang halaman lalu coba lagi." },
       { status: 401 },
@@ -70,12 +82,16 @@ export async function POST(req: Request) {
   }
 
   // Kalau finalize dipanggil ulang (retry jaringan), kembalikan baris yang sama.
+  // Upload anonim dikenali dari cap sesi pada kodenya, bukan dari customer_id.
+  const sessionCodePattern = sessionId ? `u${sessionTag(sessionId)}%` : "";
   const existing = (await sql`
     select id, code, file_name, mime, size from uploads
     where drive_file_id = ${driveFileId}
       and created_at >= now() - interval '6 hours'
-      and ${customer?.id ?? null} is not null
-      and customer_id = ${customer?.id ?? null}
+      and (
+        (${Boolean(sessionId)} and code like ${sessionCodePattern})
+        or (${Boolean(customer)} and customer_id = ${customer?.id ?? null})
+      )
     limit 1`) as Array<{ id: number; code: string; file_name: string; mime: string; size: string | number }>;
   if (existing[0]) {
     const row = existing[0];
@@ -90,7 +106,7 @@ export async function POST(req: Request) {
     });
   }
 
-  const code = uploadCode();
+  const code = formatSessionUploadCode(sessionId);
   const safeName = sanitizeFileName(meta.name, 200);
   const size = actualSize;
 

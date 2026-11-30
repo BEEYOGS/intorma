@@ -19,10 +19,24 @@ export type UploadResult = {
 type Options = {
   orderCode?: string;
   customerName?: string;
-  uploadToken?: string;
   onProgress?: (progress: UploadProgress) => void;
   signal?: AbortSignal;
 };
+
+/** Token diambil dari cookie httpOnly; JS tidak pernah menyimpan sesi upload. */
+async function requestUploadToken(signal?: AbortSignal): Promise<string> {
+  const response = await fetch("/api/upload/session", {
+    credentials: "same-origin",
+    signal,
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error("Sesi upload belum siap. Muat ulang halaman lalu coba lagi.");
+  const data = (await response.json().catch(() => null)) as { token?: string; error?: string } | null;
+  if (!data?.token) {
+    throw new Error(data?.error || "Sesi upload belum siap. Muat ulang halaman lalu coba lagi.");
+  }
+  return data.token;
+}
 
 type InitResponse = {
   uploadUrl?: string;
@@ -104,6 +118,7 @@ async function putChunk(
 
 async function finalizeDrive(
   driveFileId: string,
+  token: string,
   options: Options,
 ): Promise<UploadResult> {
   let lastError: unknown = null;
@@ -113,7 +128,7 @@ async function finalizeDrive(
         method: "POST",
         headers: {
           "content-type": "application/json",
-          ...(options.uploadToken ? { "x-upload-token": options.uploadToken } : {}),
+          "x-upload-token": token,
         },
         body: JSON.stringify({ driveFileId }),
         signal: options.signal,
@@ -140,13 +155,22 @@ async function finalizeDrive(
 export async function uploadFileToStorage(file: File, options: Options = {}): Promise<UploadResult> {
   if (!file || file.size === 0) throw new Error("File kosong.");
 
+  let token: string;
+  try {
+    token = await requestUploadToken(options.signal);
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    if (error instanceof Error && /sesi upload|muat ulang/i.test(error.message)) throw error;
+    throw new Error("Tidak bisa menyiapkan sesi upload. Cek koneksi lalu coba lagi.");
+  }
+
   let initResponse: Response;
   try {
     initResponse = await fetch("/api/drive/init-upload", {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        ...(options.uploadToken ? { "x-upload-token": options.uploadToken } : {}),
+        "x-upload-token": token,
       },
       body: JSON.stringify({
         fileName: file.name,
@@ -214,7 +238,7 @@ export async function uploadFileToStorage(file: File, options: Options = {}): Pr
     throw new Error("Google Drive tidak mengembalikan ID file setelah upload selesai.");
   }
 
-  const result = await finalizeDrive(finalFile.id, options);
+  const result = await finalizeDrive(finalFile.id, token, options);
   report(options, file.size, file.size, startedAt);
   return result;
 }
