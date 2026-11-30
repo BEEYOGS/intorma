@@ -51,6 +51,17 @@ test("storefront keeps four primary links and one secondary menu", () => {
   }
 });
 
+test("owner console nav entry uses the supplied logo instead of an icon and text", () => {
+  const logo = source("src/components/DevLogo.tsx");
+  assert.match(logo, /\/brand\/intorma-dev-white\.svg/);
+  assert.match(logo, /\/brand\/intorma-dev-black\.svg/);
+  assert.match(logo, /alt="intorma\.dev"/);
+  assert.match(groupsUI, /tab\.key === "dev"/);
+  assert.match(groupsUI, /<DevLogo \/>/);
+  assert.match(bottomNav, /<DevLogo className="block max-w-full" \/>/);
+  assert.doesNotMatch(groupsUI, /sr-only.*tab\.label/);
+});
+
 test("intorma.dev shows a server-computed connection map without new DB work", () => {
   assert.match(devPage, /id="koneksi"/);
   assert.match(devPage, /driveEnabled\(\)/);

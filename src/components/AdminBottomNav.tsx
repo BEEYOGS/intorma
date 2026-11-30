@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MoreHorizontal, X } from "lucide-react";
 import { MobileSheet } from "@/components/MobileSheet";
 import { AdminNavGroups } from "@/components/AdminNavGroups";
+import { DevLogo } from "@/components/DevLogo";
 import { ADMIN_ICONS, adminTabs, primaryAdminTabKeys, type AdminTab, type AdminTabDefinition } from "@/lib/admin-tabs";
 
 const primaryKeys = new Set<string>(primaryAdminTabKeys);
@@ -55,10 +56,16 @@ export function AdminBottomNav({
       <li key={tab.key} className="min-w-0">
         <Link href={tab.href} aria-current={on ? "page" : undefined} className={tabClass(on)}>
           {on && <ActiveMark />}
-          <span aria-hidden className={iconClass(on)}>
-            <Icon className="size-[18px]" strokeWidth={on ? 2 : 1.7} />
-          </span>
-          <span className="max-w-full truncate">{tab.short}</span>
+          {tab.key === "dev" ? (
+            <DevLogo className="block max-w-full" />
+          ) : (
+            <>
+              <span aria-hidden className={iconClass(on)}>
+                <Icon className="size-[18px]" strokeWidth={on ? 2 : 1.7} />
+              </span>
+              <span className="max-w-full truncate">{tab.short}</span>
+            </>
+          )}
         </Link>
       </li>
     );

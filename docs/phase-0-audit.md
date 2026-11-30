@@ -9,8 +9,8 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
 Last module: grouped navigation on every device and a server-computed connection map for the owner
-console (Phase 2a; typecheck, 118 unit tests, build, local browser interaction, and local a11y 8/8
-green; pending deploy with cache `intorma-v48`). Phase 1z (`500947c`) is deployed and verified with
+console (Phase 2a; typecheck, 119 unit tests, build, local browser interaction, and local a11y 8/8
+green; pending deploy with cache `intorma-v49`). The owner console nav entry now uses the supplied logo instead of an icon and text. Phase 1z (`500947c`) is deployed and verified with
 `intorma-v47`, Web CI 46423637751/46423645886 green on both branches, smoke 15/15 and a11y 8/8.
 Phase 1y (`35bdc6e`) is deployed and verified with
 `intorma-v46`, Web CI green on both branches, smoke 15/15. Phase 1x (`a704ae3`) is deployed and verified with
@@ -940,9 +940,10 @@ The new route uses the existing rate limiter and never returns cookie contents t
 | Change | Files | Verification |
 | --- | --- | --- |
 | One information architecture for every device | `src/lib/admin-tabs.ts`, `src/components/AdminNavGroups.tsx`, `src/components/AdminMenu.tsx`, `src/components/AdminShell.tsx`, `src/components/AdminBottomNav.tsx` | The twelve admin destinations keep their routes, permissions, and shortcut order, but are grouped as Operasional / Pertumbuhan / Pengelolaan. Desktop shows four primary links plus one Menu popover; mobile shows the same four links plus the same grouped sheet. No horizontal scrolling or flat dumping ground remains. |
+| Owner logo in navigation | `src/components/DevLogo.tsx`, `src/components/AdminNavGroups.tsx`, `src/components/AdminBottomNav.tsx` | The owner console entry no longer renders the terminal icon or the `intorma.dev` text. Both the desktop menu and the mobile sheet use the supplied logo asset with one accessible reading; active state is shown by the container only. |
 | Storefront header consolidation | `src/components/TopBar.tsx`, `src/components/MobileNav.tsx` | Four primary links stay visible on desktop; account, help, install, and admin entry move into one keyboard-accessible menu available at every width. "Hitung cetak" is now reachable from the menu on mobile too. |
 | Clear owner console | `src/app/admin/dev/page.tsx`, `src/components/DevConsole.tsx` | A server-rendered connection map explains the flow Pelanggan → in.torma → layanan → console and shows six real integration states with public links and missing-config hints. Status comes from environment only; the console adds no DB query, no polling, and no secret to the client. Only the logo is the wordmark reading. |
-| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/nav-ux.test.ts` | `intorma-v48`; typecheck clean, 118 unit tests pass, production build succeeds, local browser check shows 4 header links, working focus-trapped menu with Escape restore, and no horizontal overflow; local a11y 8/8. CI/deploy/smoke pending this commit. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/nav-ux.test.ts` | `intorma-v49`; typecheck clean, 119 unit tests pass, production build succeeds, local browser check shows 4 header links, working focus-trapped menu with Escape restore, and no horizontal overflow; local a11y 8/8. CI/deploy/smoke pending this commit. |
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 
@@ -991,9 +992,9 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 ## 11. Current state & next exact steps
 
 Current module: **Phase 2a — grouped navigation and owner console connection map** is implemented
-in the working tree with typecheck, 118 unit tests, a successful production build, a local browser
+in the working tree with typecheck, 119 unit tests, a successful production build, a local browser
 interaction check, and local a11y 8/8; it is pending commit, Web CI on both branches, deployment with
-cache `intorma-v48`, and production smoke. Phase 1z (`500947c`) is deployed and verified with Web CI
+cache `intorma-v49`, and production smoke. Phase 1z (`500947c`) is deployed and verified with Web CI
 46423637751/46423645886 green, production cache `intorma-v47`, canonical `in-torma.vercel.app`,
 smoke 15/15, and a11y 8/8. Phase 1y
 (`35bdc6e`) is deployed and verified with Web CI green on both branches, production cache
@@ -1052,7 +1053,7 @@ Completed modules in this phase:
 29. Atomic promo claim + order insert, plus httpOnly session-bound uploads and session-tagged upload
     codes (Phase 1z, commit `500947c`, deployed and verified at `intorma-v47` with smoke 15/15).
 30. Grouped admin/storefront navigation and a server-computed owner connection map (Phase 2a, pending
-    deploy with cache `intorma-v48`).
+    deploy with cache `intorma-v49`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1076,7 +1077,7 @@ Next exact steps:
    and rerun production smoke; then record the verification in this document.~~ Done: commit
    `500947c`, Web CI 46423637751/46423645886 green, `sw.js` serves `intorma-v47`, canonical metadata
    still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
-8. Push Phase 2a to both branches, confirm Web CI, deployment, `intorma-v48` in production `sw.js`,
+8. Push Phase 2a to both branches, confirm Web CI, deployment, `intorma-v49` in production `sw.js`,
    and rerun production smoke; then record the verification in this document.
 9. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.

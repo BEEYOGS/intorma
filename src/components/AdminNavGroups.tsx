@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { DevLogo } from "@/components/DevLogo";
 import { ADMIN_ICONS, groupedAdminTabs, type AdminGroup, type AdminTab, type AdminTabDefinition } from "@/lib/admin-tabs";
 
 /**
@@ -33,6 +34,7 @@ export function AdminNavGroups({
             {group.tabs.map((tab) => {
               const on = active === tab.key;
               const Icon = ADMIN_ICONS[tab.key];
+              const isDev = tab.key === "dev";
               return (
                 <li key={tab.key}>
                   <Link
@@ -45,10 +47,16 @@ export function AdminNavGroups({
                         : "border-[var(--border)] text-[var(--text-2)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]"
                     }`}
                   >
-                    <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={on ? 2 : 1.7} />
-                    <span className="min-w-0 flex-1 truncate">{tab.label}</span>
-                    {on ? <span className="mono shrink-0 text-[10px] text-accent"> Aktif</span> : null}
-                    <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-mute" />
+                    {isDev ? (
+                      <DevLogo />
+                    ) : (
+                      <>
+                        <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={on ? 2 : 1.7} />
+                        <span className="min-w-0 flex-1 truncate">{tab.label}</span>
+                        {on ? <span className="mono shrink-0 text-[10px] text-accent"> Aktif</span> : null}
+                        <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-mute" />
+                      </>
+                    )}
                   </Link>
                 </li>
               );
