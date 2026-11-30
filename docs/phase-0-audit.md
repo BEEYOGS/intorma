@@ -8,10 +8,11 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: operational hardening from the master-prompt gap audit (Phase 1w; commits `373b51c`
-and `43e8d27`; deployed and verified with `intorma-v44`, Web CI green on both branches, smoke 15/15).
-Phase 1v is deployed and verified with `intorma-v43`, browser-checked fixed nav/action bar, Web CI
-green on both branches, smoke 15/15.
+Last module: session-based chat console at `intorma.dev` (Phase 1x; typecheck, 109 unit tests, and
+build green; pending deploy with cache `intorma-v45`). Phase 1w (`373b51c`/`43e8d27`) is deployed and
+verified with `intorma-v44`, Web CI green on both branches, smoke 15/15. Phase 1v is deployed and
+verified with `intorma-v43`, browser-checked fixed nav/action bar, Web CI green on both branches,
+smoke 15/15.
 Date: 2026-11-30
 Branch: `intorma-new-ui`
 Production: `https://in-torma.vercel.app`
@@ -896,6 +897,18 @@ The first CI run of `373b51c` failed only because the new test hardcoded the can
 CI sets `NEXT_PUBLIC_SITE_URL=https://example.com`; commit `43e8d27` made the assertion read
 `SITE_URL`. No application code changed in that fix.
 
+### Phase 1x — session-based chat at `intorma.dev`
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| Chat session UI | `src/components/DevConsole.tsx`, `src/app/admin/dev/page.tsx` | Real OpenCode sessions are listed and switchable, history renders owner/assistant bubbles, the composer keeps one shared textarea with Enter-to-send, quick prompts, model selector, and a fresh-session action. The supplied wordmark is the only `intorma.dev` reading: the logo itself is the `h1` instead of repeating the same text next to it. |
+| Real gateway session reads | `src/app/api/admin/opencode/route.ts`, `src/lib/opencode-gateway.ts` | `GET ?view=sessions` and `?view=messages&sessionID=...` use guarded, rate-limited gateway calls; new sessions get their title from the first prompt; assistant message IDs are returned for stable history keys. |
+| Response hygiene | `src/lib/opencode-gateway.ts` | Session summaries expose only id/title/update/model; chat history exposes only role/text/time. Injected maintenance context is stripped from user bubbles, and tool-only entries never reach the browser. No raw upstream body, workspace path, or secret is forwarded. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/opencode-gateway.test.ts`, `tests/dev-chat.test.ts` | `intorma-v45`; typecheck clean, 109 unit tests pass, production build succeeds; CI/deploy/smoke pending this commit. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+The daemon still needs server-only `OPENCODE_BASE_URL` plus one gateway secret before chat can dispatch.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -940,9 +953,11 @@ CI sets `NEXT_PUBLIC_SITE_URL=https://example.com`; commit `43e8d27` made the as
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 1w — operational hardening** is deployed and verified with commits
-`373b51c`/`43e8d27`, Web CI green on both branches, production cache `intorma-v44`, canonical
-`in-torma.vercel.app`, and smoke 15/15. Phase 1v (`273700f`) is deployed
+Current module: **Phase 1x — session-based chat at `intorma.dev`** is implemented in the working
+tree with typecheck, 109 unit tests, and a successful production build; it is pending commit, Web CI
+on both branches, deployment with cache `intorma-v45`, and production smoke. Phase 1w
+(`373b51c`/`43e8d27`) is deployed and verified with Web CI green on both branches, production cache
+`intorma-v44`, canonical `in-torma.vercel.app`, and smoke 15/15. Phase 1v (`273700f`) is deployed
 and verified with Web CI green on both branches, production cache `intorma-v43`, browser-checked fixed
 nav/action bar, and smoke 15/15. Phase 1u (`5e16d8a`/`cbb92ce`) is likewise deployed with the
 canonical `in-torma.vercel.app` URL and owner-only `intorma.dev` console. Phase 1t (`c21947d`)
@@ -985,6 +1000,9 @@ Completed modules in this phase:
 26. Operational hardening: server-side status state machine, admin page RBAC, review eligibility,
     upload limits, durable WhatsApp outbox, SEO/rate-limit details (Phase 1w, commits `373b51c`/
     `43e8d27`, deployed and verified at `intorma-v44` with smoke 15/15).
+27. Session-based chat at `intorma.dev`: real OpenCode session list/history, stable message keys,
+    session titles from prompts, response hygiene, and one mobile-first composer (Phase 1x, pending
+    deploy with cache `intorma-v45`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -998,18 +1016,20 @@ Next exact steps:
    commits `373b51c`/`43e8d27`, Web CI 46417904844/46417912725 green, `sw.js` serves `intorma-v44`,
    canonical metadata still `in-torma.vercel.app`, smoke 15/15. The earlier 373b51c CI failure was
    an environment-dependent test assertion, fixed by `43e8d27` without application changes.
-5. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+5. Push Phase 1x to both branches, confirm Web CI, deployment, `intorma-v45` in production `sw.js`,
+   and rerun production smoke; then record the verification in this document.
+6. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
    scheduled encrypted artifact.
-6. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+7. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
    branch; never run it directly on production.
-7. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+8. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
    per-request nonces for framework scripts on production, or after a separately tested Next 16
    migration.
-8. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+9. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
    using `/admin/dev`; never expose the daemon or paste its secret into chat.
-9. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
-   OV/EV certificate for the Windows installer.
-10. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+10. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+    OV/EV certificate for the Windows installer.
+11. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
 11. Remaining master-prompt gaps: bind anonymous uploads to an httpOnly session cookie, wrap promo
     claim + order insert in one transaction, expose `reorder_enabled` in settings, add real-browser
     contrast/Lighthouse CI, and configure server-only OpenCode env vars.

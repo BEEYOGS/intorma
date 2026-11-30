@@ -62,21 +62,22 @@ export default async function DevPage() {
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="eyebrow">Owner only · maintenance</p>
-            <h1 className="display mt-4 text-4xl sm:text-5xl">intorma.dev</h1>
+            <h1 className="mt-4">
+              <picture className="block">
+                <source media="(prefers-color-scheme: light)" srcSet="/brand/intorma-dev-black.svg" />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/brand/intorma-dev-white.svg"
+                  alt="intorma.dev"
+                  className="w-44 max-w-full sm:w-56"
+                />
+              </picture>
+            </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-mute sm:text-base">
-              Konsol pemeliharaan untuk memeriksa alur kerja dan merencanakan perubahan aman.
-              OpenCode dijalankan sebagai eksekusi kode di server, bukan sekadar chat.
+              Sesi kerja untuk memeriksa alur aplikasi dan merencanakan perubahan aman.
+              Perintah dijalankan sebagai eksekusi kode di server, bukan sekadar obrolan.
             </p>
           </div>
-          <picture className="shrink-0">
-            <source media="(prefers-color-scheme: light)" srcSet="/brand/intorma-dev-black.svg" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand/intorma-dev-white.svg"
-              alt="intorma.dev"
-              className="w-44 max-w-full sm:w-56"
-            />
-          </picture>
         </div>
       </section>
 

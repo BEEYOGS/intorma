@@ -5,12 +5,15 @@ import { audit } from "@/lib/audit";
 import { clientErrorMessage } from "@/lib/error";
 import {
   assistantSnapshot,
+  chatMessages,
   infoVersion,
   maintenanceContext,
   modelRequest,
   modelStatus,
   opencodeAuthHeader,
   readOpencodeConfig,
+  sessionSummaries,
+  sessionTitle,
   validateDispatchInput,
   OPENCODE_SESSION_ID_PATTERN,
   type OpencodeConfig,
@@ -60,12 +63,25 @@ function waitPath(sessionID: string): string {
   return `/api/experimental/session/${encodeURIComponent(sessionID)}/wait`;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   const guard = await requireAdminPermission("dev.console");
   if ("error" in guard) {
     return NextResponse.json({ error: guard.error }, { status: 401, headers: NO_STORE });
   }
-  const limited = await guardRate("admin_opencode_status", 20, 60_000);
+  const params = new URL(req.url).searchParams;
+  const view = params.get("view") ?? "status";
+  if (view !== "status" && view !== "sessions" && view !== "messages") {
+    return NextResponse.json({ error: "Tampilan tidak dikenal." }, { status: 400, headers: NO_STORE });
+  }
+  const sessionID = view === "messages" ? params.get("sessionID") ?? "" : "";
+  if (view === "messages" && !OPENCODE_SESSION_ID_PATTERN.test(sessionID)) {
+    return NextResponse.json({ error: "ID sesi tidak valid." }, { status: 400, headers: NO_STORE });
+  }
+  const limited = await guardRate(
+    view === "status" ? "admin_opencode_status" : `admin_opencode_${view}`,
+    view === "status" ? 20 : 30,
+    60_000,
+  );
   if (limited) return limited;
 
   const config = readOpencodeConfig();
@@ -75,6 +91,8 @@ export async function GET() {
         configured: false,
         baseUrlConfigured: config.baseUrlConfigured,
         models: modelStatus(null),
+        sessions: [],
+        messages: [],
         error: NOT_CONFIGURED,
       },
       { status: 503, headers: NO_STORE },
@@ -82,6 +100,22 @@ export async function GET() {
   }
 
   try {
+    if (view === "sessions") {
+      const upstream = await gatewayRequest(config, "/api/session");
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, sessions: sessionSummaries(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
+    if (view === "messages") {
+      const upstream = await gatewayRequest(config, `${sessionPath(sessionID)}/message`);
+      if (upstream.status >= 400 || !upstream.data) throw new Error(UPSTREAM_FAILED);
+      return NextResponse.json(
+        { configured: true, messages: chatMessages(upstream.data) },
+        { headers: NO_STORE },
+      );
+    }
     const [info, models] = await Promise.all([
       gatewayRequest(config, "/api/info"),
       gatewayRequest(config, "/api/model"),
@@ -104,6 +138,8 @@ export async function GET() {
         configured: true,
         baseUrlConfigured: true,
         models: modelStatus(null),
+        sessions: [],
+        messages: [],
         error: clientErrorMessage(error, UPSTREAM_FAILED),
       },
       { status: 502, headers: NO_STORE },
@@ -168,7 +204,7 @@ export async function POST(req: Request) {
         {
           method: "POST",
           body: JSON.stringify({
-            title: "intorma.dev console",
+            title: sessionTitle(prompt),
             model: request,
             ...(config.workspace ? { location: { directory: config.workspace } } : {}),
           }),
@@ -243,6 +279,7 @@ export async function POST(req: Request) {
       {
         ok: true,
         sessionID: activeSessionID,
+        messageID: snapshot.id,
         text: snapshot.text,
         model,
         latencyMs: Date.now() - started,

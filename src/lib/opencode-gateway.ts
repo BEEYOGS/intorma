@@ -238,3 +238,129 @@ export function assistantSnapshot(payload: unknown): AssistantSnapshot {
   }
   return { id: null, text: "" };
 }
+
+export const MAINTENANCE_PROMPT_MARKER = "\n\nPermintaan owner:\n";
+
+/** Sembunyikan konteks sistem yang disuntikkan server dari gelembung user. */
+export function visiblePrompt(text: string): string {
+  const marker = text.indexOf(MAINTENANCE_PROMPT_MARKER);
+  return (marker >= 0 ? text.slice(marker + MAINTENANCE_PROMPT_MARKER.length) : text).trim();
+}
+
+/** Judul sesi berasal dari prompt pertama, bukan dari browser atau data asing. */
+export function sessionTitle(prompt: string): string {
+  const firstLine = prompt.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? "Sesi baru";
+  return firstLine.replace(/\s+/g, " ").slice(0, 60);
+}
+
+export type OpencodeSessionSummary = {
+  id: string;
+  title: string;
+  updatedAt: string;
+  model: string;
+};
+
+function timestampValue(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const ms = value < 1_000_000_000_000 ? value * 1000 : value;
+    return new Date(ms).toISOString();
+  }
+  if (typeof value === "string" && value.trim()) return value.trim().slice(0, 40);
+  return "";
+}
+
+function recordTime(record: Record<string, unknown>): string {
+  const time = record.time;
+  const nested = time && typeof time === "object" ? (time as Record<string, unknown>) : {};
+  return timestampValue(nested.updated ?? nested.created ?? record.updatedAt ?? record.createdAt);
+}
+
+function modelLabel(value: unknown): string {
+  if (typeof value === "string") return value.replace(/#.*$/, "").slice(0, 80);
+  if (!value || typeof value !== "object") return "";
+  const record = value as Record<string, unknown>;
+  const provider = modelLabel(record.providerID ?? record.provider);
+  const id = modelLabel(record.modelID ?? record.id);
+  return id && provider && !id.includes("/") ? `${provider}/${id}` : id || provider;
+}
+
+/** Hanya field tampilan sesi yang dikirim ke browser; path dan metadata lain dibuang. */
+export function sessionSummaries(payload: unknown, limit = 40): OpencodeSessionSummary[] {
+  const data = payloadData(payload);
+  const raw = Array.isArray(data)
+    ? data
+    : data && typeof data === "object" && Array.isArray((data as Record<string, unknown>).sessions)
+      ? ((data as Record<string, unknown>).sessions as unknown[])
+      : [];
+  const sessions: OpencodeSessionSummary[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    const id = record.id;
+    if (typeof id !== "string" || !OPENCODE_SESSION_ID_PATTERN.test(id)) continue;
+    const titleValue = record.title ?? record.name;
+    const title = typeof titleValue === "string" && titleValue.trim()
+      ? titleValue.trim().slice(0, 80)
+      : id;
+    sessions.push({
+      id,
+      title,
+      updatedAt: recordTime(record),
+      model: modelLabel(record.model ?? record.modelID),
+    });
+  }
+  return sessions
+    .sort((a, b) => Date.parse(b.updatedAt || "0") - Date.parse(a.updatedAt || "0"))
+    .slice(0, Math.max(1, Math.min(100, limit)));
+}
+
+export type OpencodeChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  createdAt: string;
+};
+
+function messageText(record: Record<string, unknown>, index: number): string {
+  const content = record.content;
+  const parts: string[] = [];
+  if (typeof content === "string") parts.push(content);
+  else if (Array.isArray(content)) {
+    for (const part of content) {
+      if (typeof part === "string") parts.push(part);
+      else if (part && typeof part === "object") {
+        const item = part as Record<string, unknown>;
+        if ((item.type === "text" || item.type === undefined) && typeof item.text === "string") {
+          parts.push(item.text);
+        }
+      }
+    }
+  }
+  if (!parts.length && typeof record.text === "string") parts.push(record.text);
+  const text = parts.join("\n").trim();
+  return text || `Pesan ${index + 1}`;
+}
+
+/** Riwayat sesi dipangkas menjadi peran + teks + waktu; tool metadata tidak dikirim. */
+export function chatMessages(payload: unknown): OpencodeChatMessage[] {
+  const data = payloadData(payload);
+  if (!Array.isArray(data)) return [];
+  const messages: OpencodeChatMessage[] = [];
+  data.forEach((entry, index) => {
+    if (!entry || typeof entry !== "object") return;
+    const record = entry as Record<string, unknown>;
+    if (record.role !== "user" && record.role !== "assistant") return;
+    const rawText = messageText(record, index);
+    const text = record.role === "user" ? visiblePrompt(rawText) : rawText;
+    if (!text || (record.role === "user" && text === rawText && rawText.startsWith("Konteks pemeliharaan"))) {
+      return;
+    }
+    messages.push({
+      id: typeof record.id === "string" ? record.id.slice(0, 80) : `${record.role}-${index}`,
+      role: record.role,
+      text: text.slice(0, 20_000),
+      createdAt: recordTime(record),
+    });
+  });
+  return messages;
+}

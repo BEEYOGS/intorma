@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   assistantSnapshot,
+  chatMessages,
   isAllowedModel,
   infoVersion,
   maintenanceContext,
@@ -9,7 +10,10 @@ import {
   modelStatus,
   opencodeAuthHeader,
   readOpencodeConfig,
+  sessionSummaries,
+  sessionTitle,
   validateDispatchInput,
+  visiblePrompt,
 } from "../src/lib/opencode-gateway";
 
 test("config reads server-only env with password precedence and safe default timeout", () => {
@@ -101,4 +105,55 @@ test("assistant snapshot returns last assistant text only", () => {
   };
   assert.deepEqual(assistantSnapshot(payload), { id: "m3", text: "jawaban akhir\nbaris dua" });
   assert.deepEqual(assistantSnapshot({ data: [] }), { id: null, text: "" });
+});
+
+test("session summaries only expose display fields and sort by update time", () => {
+  const payload = {
+    data: [
+      {
+        id: "ses_aaaaaaaa",
+        title: "Lama",
+        time: { updated: 1_700_000_000 },
+        model: { providerID: "opencode", modelID: "big-pickle#quick" },
+        directory: "/secret/workspace",
+      },
+      {
+        id: "ses_bbbbbbbb",
+        name: "Baru",
+        updatedAt: "2026-11-30T10:00:00.000Z",
+        model: "opencode/beam-free",
+      },
+      { id: "bad" },
+    ],
+  };
+  const sessions = sessionSummaries(payload);
+  assert.deepEqual(sessions.map((session) => session.title), ["Baru", "Lama"]);
+  assert.equal(sessions[0].model, "opencode/beam-free");
+  assert.equal(sessions[1].model, "opencode/big-pickle");
+  assert.ok(!JSON.stringify(sessions).includes("/secret"));
+  assert.deepEqual(sessionSummaries({ data: { sessions: payload.data } }).length, 2);
+});
+
+test("chat history strips injected context and drops tool-only entries", () => {
+  const injected = maintenanceContext("Cek build");
+  const payload = {
+    data: [
+      { id: "u1", role: "user", content: [{ type: "text", text: injected }], time: { created: 1_700_000_000_000 } },
+      { id: "t1", role: "tool", content: [{ type: "text", text: "rahasia" }] },
+      { id: "a1", role: "assistant", content: [{ type: "step-start" }, { type: "text", text: "Build hijau." }] },
+    ],
+  };
+  const messages = chatMessages(payload);
+  assert.deepEqual(messages.map((message) => message.role), ["user", "assistant"]);
+  assert.equal(messages[0].text, "Cek build");
+  assert.equal(messages[1].text, "Build hijau.");
+  assert.ok(!JSON.stringify(messages).includes("Konteks pemeliharaan"));
+  assert.ok(!JSON.stringify(messages).includes("rahasia"));
+  assert.equal(visiblePrompt(injected), "Cek build");
+});
+
+test("session title is derived from the first prompt only", () => {
+  assert.equal(sessionTitle("  Cek alur download\nbaris kedua  "), "Cek alur download");
+  assert.equal(sessionTitle("   "), "Sesi baru");
+  assert.equal(sessionTitle("x".repeat(120)).length, 60);
 });
