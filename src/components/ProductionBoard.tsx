@@ -490,7 +490,7 @@ export function ProductionBoard({ orders, returnTo }: { orders: BoardOrder[]; re
                             >
                               {order.code}
                             </Link>
-                            <span className="shrink-0 rounded-tag-sm border border-line px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase text-mute">
+                            <span className="shrink-0 rounded-tag-sm border border-line px-1.5 py-0.5 text-2xs font-semibold uppercase text-mute">
                               {order.paid ? "Lunas" : order.price != null ? "Belum bayar" : "Harga tbd"}
                             </span>
                           </div>

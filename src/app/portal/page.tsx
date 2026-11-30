@@ -142,7 +142,7 @@ export default async function PortalPage({
           <section className="card overflow-hidden">
             <div className="border-b border-[var(--border)] px-5 py-4">
               <p className="eyebrow">Riwayat</p>
-              <h2 className="mt-1 text-[15px] font-medium text-[var(--text)]">Pesanan kamu</h2>
+              <h2 className="mt-1 text-base font-medium text-[var(--text)]">Pesanan kamu</h2>
             </div>
             {filteredOrders.length === 0 ? (
               <div className="p-4 sm:p-6">
@@ -183,7 +183,7 @@ export default async function PortalPage({
                           </Link>
                           <StatusBadge color={STATUS_META[st].color} label={STATUS_META[st].label} status={st} compact />
                         </div>
-                        <p className="mt-1 text-[13px] text-mute">
+                        <p className="mt-1 text-sm text-mute">
                           {order.service ?? "Layanan"} · {tanggal(order.created_at)}
                         </p>
                       </div>
@@ -230,7 +230,7 @@ export default async function PortalPage({
 
         <section className="card mt-6 p-5 sm:p-6">
           <p className="eyebrow mb-1">Keamanan akun</p>
-          <h2 className="text-[15px] font-medium text-[var(--text)]">Kata sandi & perangkat</h2>
+          <h2 className="text-base font-medium text-[var(--text)]">Kata sandi & perangkat</h2>
           <div className="mt-5">
             <SecurityForm />
           </div>

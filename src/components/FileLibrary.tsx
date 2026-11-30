@@ -360,7 +360,7 @@ export function FileLibrary({
                   <button type="button" onClick={() => setPreview(file)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                     <FileThumb file={file} />
                     <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium text-[var(--text)]">
+                      <span className="block truncate text-sm font-medium text-[var(--text)]">
                         {file.name}
                       </span>
                       <span className="mt-0.5 block truncate text-xs text-mute">

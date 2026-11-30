@@ -88,10 +88,10 @@ export default async function NotaPage({
             alt="in.torma"
             className="mx-auto h-auto w-[160mm] max-w-full object-contain"
           />
-          <p className="mt-3 text-[10px] font-light uppercase tracking-[0.35em] text-[#111]">
+          <p className="mt-3 text-2xs font-light uppercase tracking-[0.35em] text-[#111]">
             CREATIVE WITHOUT IDEA
           </p>
-          <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-[11px] font-light text-[#111]">
+          <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-2xs font-light text-[#111]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/wa.svg" alt="WhatsApp" className="size-3.5 shrink-0" />
             <span className="whitespace-nowrap">0896 1760 7952</span>
@@ -103,7 +103,7 @@ export default async function NotaPage({
         </header>
 
         <div className="mt-6 text-center">
-          <h1 className="text-[22px] font-bold uppercase tracking-[0.24em]">Nota pesanan</h1>
+          <h1 className="text-2xl font-bold uppercase tracking-[0.24em]">Nota pesanan</h1>
           <p className="mt-1 font-mono text-xs tracking-[0.16em]">{order.code}</p>
         </div>
 
@@ -207,7 +207,7 @@ export default async function NotaPage({
           </div>
         </section>
 
-        <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#c9c9c9] pt-3 text-[10px] uppercase tracking-[0.14em] text-[#555]">
+        <footer className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t border-[#c9c9c9] pt-3 text-2xs uppercase tracking-[0.14em] text-[#555]">
           <span>CREATIVE WITHOUT IDEA</span>
           <span>{order.code}</span>
         </footer>

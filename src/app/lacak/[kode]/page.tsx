@@ -213,7 +213,7 @@ export default async function TrackPage({
             </section>
 
             <section aria-label="Langkah berikutnya" className="mt-4 flex gap-3 rounded-tag-sm border border-accent/20 bg-accent/[0.05] px-4 py-3.5">
-              <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-[12px] font-bold text-white">
+              <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-white">
                 →
               </span>
               <div>
@@ -298,7 +298,7 @@ export default async function TrackPage({
                           <p className="text-sm font-semibold">
                             Transfer {payment.bankName} {payment.bankAccount}
                           </p>
-                          {payment.bankHolder && <p className="mt-0.5 text-[13px] text-mute">a.n. {payment.bankHolder}</p>}
+                          {payment.bankHolder && <p className="mt-0.5 text-sm text-mute">a.n. {payment.bankHolder}</p>}
                           <p className="mt-3 text-xs text-mute">
                             Berita transfer: <span className="font-mono font-semibold text-ink/70">{order.code}</span>
                           </p>

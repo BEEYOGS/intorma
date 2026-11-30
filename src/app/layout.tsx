@@ -2,14 +2,6 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
-const fontSans = localFont({
-  src: "./fonts/instrument-sans-latin.woff2",
-  weight: "400 700",
-  variable: "--font-sans",
-  display: "swap",
-  fallback: ["system-ui", "sans-serif"],
-});
-
 const fontSerifItalic = localFont({
   src: "./fonts/instrument-serif-italic-latin.woff2",
   weight: "400",
@@ -66,7 +58,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${fontSans.variable} ${fontSerifItalic.variable}`}>
+    <html lang="id" className={fontSerifItalic.variable}>
       <head>
         <meta
           name="description"

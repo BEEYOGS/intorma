@@ -31,8 +31,20 @@ export default {
         danger: "rgb(239 68 68 / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        sans: ["Arial", "Helvetica Neue", "Helvetica", "sans-serif"],
         mono: ["ui-monospace", "Cascadia Mono", "SFMono-Regular", "Consolas", "monospace"],
+      },
+      // Satu tangga ukuran untuk seluruh UI. Hindari text-[px] di komponen:
+      // 11 / 12 / 14 / 16 / 18 / 20 / 24 / 30 mengikuti CSS vars di globals.css.
+      fontSize: {
+        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
+        xs: ["0.75rem", { lineHeight: "1.125rem" }],
+        sm: ["0.875rem", { lineHeight: "1.25rem" }],
+        base: ["1rem", { lineHeight: "1.5rem" }],
+        lg: ["1.125rem", { lineHeight: "1.75rem" }],
+        xl: ["1.25rem", { lineHeight: "1.75rem" }],
+        "2xl": ["1.5rem", { lineHeight: "2rem" }],
+        "3xl": ["1.875rem", { lineHeight: "2.25rem" }],
       },
       // Semua kartu, tombol, input, dan tag memakai sudut kiri bawah tajam.
       // Dot/progress/radio tetap memakai rounded-full sesuai kebutuhan.

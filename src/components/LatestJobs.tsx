@@ -16,7 +16,7 @@ export function LatestJobs({ jobs }: { jobs: LatestJob[] }) {
     <div className="card overflow-hidden">
       <div className="px-5 py-4 border-b border-[var(--border)]">
         <p className="eyebrow">Aktivitas terbaru</p>
-        <h2 className="text-[15px] font-medium text-[var(--text)] mt-1">Pesanan terbaru</h2>
+        <h2 className="text-base font-medium text-[var(--text)] mt-1">Pesanan terbaru</h2>
       </div>
       <div className="overflow-x-auto">
       <table className="table">

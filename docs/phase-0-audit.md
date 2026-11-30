@@ -8,7 +8,10 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: stable order inspection with a full-height sheet, top-focused close control, and visible
+Last module: one Drive-folder destination for uploaded and linked print files, Arial with a single
+type ladder, and semantic status colors (Phase 2c; typecheck, 127 unit tests, build, and local browser
+check green; pending deploy with cache `intorma-v51`). Stable order inspection (Phase 2b, `034c067`) is
+deployed and verified. Previous module: stable order inspection with a full-height sheet, top-focused close control, and visible
 checkbox focus targets (Phase 2b; commit `034c067`, Web CI 46428137955/46428145400 green on both
 branches, production cache `intorma-v50`, canonical `in-torma.vercel.app`, smoke 15/15, a11y 8/8).
 Phase 2a (`aa62836`) is deployed and verified with
@@ -960,6 +963,17 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 
+### Phase 2c — one file destination, Arial type ladder, semantic statuses
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| One destination for print files | `src/components/OrderForm.tsx`, `src/lib/drive-links.ts`, `src/lib/upload-client.ts`, `src/app/api/drive/index-link/route.ts`, `src/lib/drive.ts`, `src/app/actions.ts` | Upload and pasted links now promise the same folder sharing outcome. A Google Drive link is registered as a Drive shortcut when the studio account can read it; any other provider is indexed as a `.txt` file containing the URL. Indexing is rate-limited, session-bound, and runs at submit; changing the link clears the indexed state. No DB schema or order payload changed. |
+| Arial + one type ladder | `src/app/layout.tsx`, `src/app/globals.css`, `tailwind.config.ts` | The app shell loads Arial to match the supplied wordmark; Instrument Sans is no longer loaded. All font sizes come from `--fs-*` / Tailwind `fontSize` tokens (11/12/14/16/18/20/24/30), and ad-hoc `text-[px]` utilities are gone. Inputs remain 16px on mobile and touch targets remain 48px. |
+| Semantic status tones | `src/lib/status.ts`, `DESIGN.md` | menunggu=amber, dikerjakan=blue, revisi=violet, selesai=green, batal=red; each has a darker print-safe variant. Every badge/dot/stepper still reads from `STATUS_META`. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/file-input.test.ts`, `tests/design-system.test.ts` | `intorma-v51`; typecheck clean, 127 unit tests pass, production build succeeds, local browser shows Arial 16px body, 14px buttons, 20px fieldset legend, the unified file copy, and the pending-link status. CI/deploy/smoke pending this commit. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+
 ---
 
 ## 9. Open questions / decisions needed
@@ -1004,7 +1018,10 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 
 ## 11. Current state & next exact steps
 
-Current module: **Phase 2b — stable order inspection sheet** is deployed and verified with commit
+Current module: **Phase 2c — one file destination, Arial type ladder, semantic statuses** is
+implemented in the working tree with typecheck, 127 unit tests, a successful production build, and a
+local browser interaction check; it is pending commit, Web CI on both branches, deployment with cache
+`intorma-v51`, and production smoke. Phase 2b (**stable order inspection sheet**) is deployed and verified with commit
 `034c067`, Web CI 46428137955/46428145400 green on both branches, production cache `intorma-v50`,
 canonical `in-torma.vercel.app`, smoke 15/15, and a11y 8/8. Phase 2a (`aa62836`) is deployed and verified
 with Web CI 46426220456/46426227446 green, production
@@ -1071,6 +1088,8 @@ Completed modules in this phase:
     with smoke 15/15).
 31. Full-height order inspection, top-focused close control, and visible checkbox focus targets
     (Phase 2b, commit `034c067`, deployed and verified at `intorma-v50` with smoke 15/15).
+32. One folder-sharing destination for uploaded and pasted print files, Arial with a single type
+    ladder, and semantic status colors (Phase 2c, pending deploy with cache `intorma-v51`).
 
 Next exact steps:
 1. ~~Commit Phase 1u, push both branches with explicit refspecs, and confirm Web CI is green.~~
@@ -1102,17 +1121,19 @@ Next exact steps:
    and rerun production smoke; then record the verification in this document.~~ Done: commit
    `034c067`, Web CI 46428137955/46428145400 green, `sw.js` serves `intorma-v50`, canonical metadata
    still `in-torma.vercel.app`, smoke 15/15, a11y 8/8.
-10. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
+10. Push Phase 2c to both branches, confirm Web CI, deployment, `intorma-v51` in production `sw.js`,
+    and rerun production smoke; then record the verification in this document.
+11. Configure `PROD_DATABASE_URL` and `BACKUP_PASSPHRASE` repository secrets and confirm one
     scheduled encrypted artifact.
-11. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
+12. After explicit approval and a fresh backup, test one `db:migrate:rollback` on a disposable Neon
     branch; never run it directly on production.
-12. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
+13. Keep strict CSP in report-only mode; revisit enforcement only after Next.js/Vercel support
     per-request nonces for framework scripts on production, or after a separately tested Next 16
     migration.
-13. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
+14. Configure server-only OpenCode env vars on the app host and start the daemon on loopback before
     using `/admin/dev`; never expose the daemon or paste its secret into chat.
-14. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
+15. Complete physical Android checks (back button, notch, camera, PWA install) and arrange an
     OV/EV certificate for the Windows installer.
-15. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
-16. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
+16. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
+17. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
     vars.

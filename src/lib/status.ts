@@ -1,5 +1,5 @@
-// Warna status sengaja dibedakan supaya tahap pesanan mudah dibaca sekilas.
-// Merah hanya dipakai untuk "batal"; warna lain memakai padanan yang lebih tenang.
+// Warna status memakai padanan semantik (title case) di atas tema monokrom.
+// `printColor` adalah versi gelap yang tetap terbaca di atas kertas putih.
 export const STATUSES = ["menunggu", "dikerjakan", "revisi", "selesai", "batal"] as const;
 export type Status = (typeof STATUSES)[number];
 export type StatusIconName = "clock" | "brush" | "rotate" | "check" | "ban";
@@ -20,9 +20,9 @@ export const STATUS_META: Record<
   menunggu: {
     label: "Menunggu konfirmasi",
     short: "Menunggu",
-    color: "#a1a1aa",
-    printColor: "#52525b",
-    soft: "rgba(161, 161, 170, 0.13)",
+    color: "#f59e0b",
+    printColor: "#92400e",
+    soft: "rgba(245, 158, 11, 0.14)",
     icon: "clock",
     wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal harga dan jadwal.`,
   },
@@ -38,18 +38,18 @@ export const STATUS_META: Record<
   revisi: {
     label: "Revisi",
     short: "Revisi",
-    color: "#c7c7c7",
-    printColor: "#3f3f46",
-    soft: "rgba(199, 199, 199, 0.14)",
+    color: "#a78bfa",
+    printColor: "#6d28d9",
+    soft: "rgba(167, 139, 250, 0.14)",
     icon: "rotate",
     wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`,
   },
   selesai: {
     label: "Selesai",
     short: "Selesai",
-    color: "#ffffff",
-    printColor: "#171717",
-    soft: "rgba(255, 255, 255, 0.10)",
+    color: "#22c55e",
+    printColor: "#15803d",
+    soft: "rgba(34, 197, 94, 0.14)",
     icon: "check",
     wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final dikirim lewat chat ini.`,
   },

@@ -44,7 +44,7 @@ export async function AdminShell({ active, children }: { active: AdminTab; child
                       key={tab.key}
                       href={tab.href}
                       aria-current={on ? "page" : undefined}
-                      className={`inline-flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--radius-sharp)] px-2.5 text-[13px] font-medium transition-colors lg:px-3 ${
+                      className={`inline-flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-[var(--radius-sharp)] px-2.5 text-sm font-medium transition-colors lg:px-3 ${
                         on
                           ? "bg-[var(--panel-2)] text-[var(--text)]"
                           : "text-[var(--text-3)] hover:bg-[var(--panel)] hover:text-[var(--text)]"
@@ -65,7 +65,7 @@ export async function AdminShell({ active, children }: { active: AdminTab; child
             <Link
               href="/"
               aria-label="Lihat situs"
-              className="hidden px-3 py-1.5 text-[13px] text-[var(--text-3)] transition-colors hover:text-[var(--text)] lg:inline-flex"
+              className="hidden px-3 py-1.5 text-sm text-[var(--text-3)] transition-colors hover:text-[var(--text)] lg:inline-flex"
             >
               Lihat situs <ExternalLink aria-hidden className="ml-1.5 size-3.5" />
             </Link>

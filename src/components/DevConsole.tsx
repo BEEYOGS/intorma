@@ -108,7 +108,7 @@ function MessageText({ value }: { value: string }) {
           );
         }
         return (
-          <p key={index} className="whitespace-pre-wrap break-words text-[13px] leading-6 text-[var(--text)] sm:text-sm">
+          <p key={index} className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text)] sm:text-sm">
             {part}
           </p>
         );
@@ -120,7 +120,7 @@ function MessageText({ value }: { value: string }) {
 function BooleanBadge({ label, value }: { label: string; value: boolean }) {
   return (
     <div className="min-w-0 rounded-tag-sm border border-line bg-white/[0.02] px-2.5 py-2">
-      <dt className="truncate text-[10px] uppercase tracking-[0.12em] text-mute">{label}</dt>
+      <dt className="truncate text-2xs uppercase tracking-[0.12em] text-mute">{label}</dt>
       <dd className="mt-1 flex items-center gap-1 text-xs font-semibold text-[var(--text)]">
         {value ? (
           <Check aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={2} />
@@ -509,7 +509,7 @@ export function DevConsole() {
                   }`}
                 >
                   <span className="block truncate text-xs font-semibold text-[var(--text)]">{session.title}</span>
-                  <span className="mono mt-1 block truncate text-[10px] text-mute">
+                  <span className="mono mt-1 block truncate text-2xs text-mute">
                     {session.model || formatTime(session.updatedAt) || session.id}
                   </span>
                 </button>
@@ -537,7 +537,7 @@ export function DevConsole() {
               <h2 className="mt-1 truncate text-base font-semibold text-[var(--text)]">
                 {activeSession?.title ?? "Sesi baru"}
               </h2>
-              <p className="mono mt-0.5 truncate text-[10px] text-mute">
+              <p className="mono mt-0.5 truncate text-2xs text-mute">
                 {sessionID || "Belum disimpan · akan dibuat saat kirim pertama"}
               </p>
             </div>
@@ -562,7 +562,7 @@ export function DevConsole() {
               >
                 <span id="dev-model-value" className="min-w-0 truncate">
                   {selected.label}
-                  <span className="ml-2 text-[10px] text-mute">
+                  <span className="ml-2 text-2xs text-mute">
                     {selected.available ? "Siap" : "Off"}
                   </span>
                 </span>
@@ -592,7 +592,7 @@ export function DevConsole() {
                       } ${option.available ? "" : "opacity-50"}`}
                     >
                       <span className="min-w-0 truncate">{option.label}</span>
-                      <span className="shrink-0 font-mono text-[10px] uppercase">
+                      <span className="shrink-0 font-mono text-2xs uppercase">
                         {option.available ? "Siap" : "Off"}
                       </span>
                     </li>
@@ -611,7 +611,7 @@ export function DevConsole() {
                 >
                   <span
                     aria-hidden
-                    className={`mt-1 grid size-7 shrink-0 place-items-center rounded-tag-sm border text-[10px] font-semibold ${
+                    className={`mt-1 grid size-7 shrink-0 place-items-center rounded-tag-sm border text-2xs font-semibold ${
                       message.role === "user" ? "border-accent/50 text-accent" : "border-line text-mute"
                     }`}
                   >
@@ -622,7 +622,7 @@ export function DevConsole() {
                       message.role === "user" ? "border-accent/40 bg-accent/[0.06]" : "border-line bg-panel/50"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-3 text-[10px] uppercase tracking-[0.12em] text-mute">
+                    <div className="flex items-center justify-between gap-3 text-2xs uppercase tracking-[0.12em] text-mute">
                       <span>{message.role === "user" ? "Owner" : "OpenCode"}</span>
                       {formatTime(message.createdAt) ? (
                         <time dateTime={message.createdAt}>{formatTime(message.createdAt)}</time>
@@ -684,7 +684,7 @@ export function DevConsole() {
               className="field min-h-12 w-full resize-none p-3 text-base leading-relaxed sm:text-sm disabled:opacity-50"
             />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[10px] leading-4 text-mute">Maksimal 8.000 karakter · jangan masukkan secret.</p>
+              <p className="text-2xs leading-4 text-mute">Maksimal 8.000 karakter · jangan masukkan secret.</p>
               <button
                 type="button"
                 onClick={() => void send()}

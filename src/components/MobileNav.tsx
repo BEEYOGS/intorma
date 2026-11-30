@@ -132,7 +132,7 @@ export function MobileNav({ loggedIn, isAdmin = false }: { loggedIn: boolean; is
         aria-expanded={open}
         aria-controls={MENU_ID}
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-sharp)] border px-3 text-[13px] font-medium transition-colors ${
+        className={`inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-sharp)] border px-3 text-sm font-medium transition-colors ${
           open
             ? "border-[var(--border-2)] bg-[var(--panel-2)] text-[var(--text)]"
             : "border-[var(--border)] text-[var(--text-2)] hover:bg-[var(--panel)] hover:text-[var(--text)]"

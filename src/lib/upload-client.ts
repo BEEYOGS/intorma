@@ -242,3 +242,67 @@ export async function uploadFileToStorage(file: File, options: Options = {}): Pr
   report(options, file.size, file.size, startedAt);
   return result;
 }
+
+export type LinkIndexResult = {
+  indexed: true;
+  kind: "shortcut" | "link";
+  name: string;
+  driveFileId?: string;
+};
+
+export type LinkIndexOptions = {
+  customerName?: string;
+  signal?: AbortSignal;
+};
+
+/**
+ * Pastikan tautan yang ditempel tetap punya entri di folder sharing Drive.
+ * Google Drive dibuatkan shortcut; penyedia lain dicatat sebagai berkas .txt.
+ */
+export async function indexLinkToDrive(
+  link: string,
+  options: LinkIndexOptions = {},
+): Promise<LinkIndexResult> {
+  let token: string;
+  try {
+    token = await requestUploadToken(options.signal);
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    throw new Error("Sesi upload belum siap. Muat ulang halaman lalu coba lagi.");
+  }
+
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let response: Response;
+    try {
+      response = await fetch("/api/drive/index-link", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-upload-token": token,
+        },
+        body: JSON.stringify({ url: link, customerName: options.customerName ?? "" }),
+        signal: options.signal,
+      });
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      lastError = new Error("Tautan belum bisa disimpan. Cek koneksi lalu coba lagi.");
+      continue;
+    }
+    const data = (await response.json().catch(() => null)) as
+      | (LinkIndexResult & { error?: string })
+      | null;
+    if (response.ok && data?.indexed && (data.kind === "shortcut" || data.kind === "link")) {
+      return data;
+    }
+    const error = new Error(errorMessage(data, "Tautan belum bisa disimpan ke folder Drive."));
+    if (response.status === 429 || response.status >= 500) {
+      lastError = error;
+      continue;
+    }
+    throw error;
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Tautan belum bisa disimpan ke folder Drive.");
+}

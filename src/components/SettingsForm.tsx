@@ -132,7 +132,7 @@ export function SettingsForm({ initial, waNumber }: { initial: PaymentSettings; 
           </p>
           {form.bankHolder && <p className={`mt-1 text-sm ${form.enabled ? "text-mute" : "text-mute"}`}>a.n. {form.bankHolder}</p>}
           {form.note && (
-            <p className="mt-4 border-t border-line pt-3 text-[13px] leading-5 text-mute">
+            <p className="mt-4 border-t border-line pt-3 text-sm leading-5 text-mute">
               {form.note}
             </p>
           )}

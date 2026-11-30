@@ -44,7 +44,7 @@ export default async function LoginPage({
         <div>
           <p className="eyebrow mb-3">Portal klien</p>
           <h1 className="display text-3xl sm:text-4xl">Semua pesananmu, dalam satu tempat.</h1>
-          <p className="mt-4 max-w-lg text-[15px] leading-7 text-[var(--text-2)]">
+          <p className="mt-4 max-w-lg text-base leading-7 text-[var(--text-2)]">
             Masuk untuk melihat status, total, dan riwayat pesanan tanpa perlu mengingat kode satu per satu.
             Membuat akun juga menghubungkan pesanan lama yang memakai nomor WhatsApp yang sama.
           </p>

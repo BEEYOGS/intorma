@@ -12,7 +12,7 @@ export default function ContactPage() {
         <div className="max-w-xl">
           <p className="eyebrow mb-2">Kontak</p>
           <h1 className="display text-2xl sm:text-3xl mb-4">Hubungi kami.</h1>
-          <p className="text-[15px] text-[var(--text-2)] mb-8">
+          <p className="text-base text-[var(--text-2)] mb-8">
             Pertanyaan tentang layanan atau pesanan? Hubungi lewat channel di bawah.
           </p>
 

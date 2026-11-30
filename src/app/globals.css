@@ -20,6 +20,17 @@
   --quiet: #a1a1aa;
   --red: #ef4444;
   --radius: 8px;
+  /* Arial dipakai supaya UI selaras dengan wordmark "creative without idea". */
+  --font-sans: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  /* Skala tipografi tunggal: jangan menulis ukuran font ad-hoc di komponen. */
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-base: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 30px;
   /* Sudut khas in.torma: tiga sudut membulat, kiri bawah tajam. */
   --radius-sharp: 8px 8px 8px 0;
   /* Bottom bar: satu ukuran untuk nav, action bar, toast, dan kartu install. */
@@ -212,7 +223,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   overflow-x: clip;
 }
@@ -308,7 +319,7 @@ body::after {
 
 .eyebrow {
   font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -324,7 +335,7 @@ body::after {
   gap: 6px;
   height: 36px;
   padding: 0 14px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
@@ -408,7 +419,7 @@ body::after {
   color: var(--text);
   border-radius: var(--radius-sharp);
   padding: 8px 12px;
-  font-size: 16px;
+  font-size: var(--fs-base);
   outline: none;
   transition: border-color 0.15s ease;
   width: 100%;
@@ -425,7 +436,7 @@ body::after {
 /* Cegah auto-zoom paksa pada iOS Safari saat mengetik di input mobile. */
 @media (max-width: 768px) {
   .input {
-    font-size: 16px;
+    font-size: var(--fs-base);
   }
   /* Target sentuh minimum 48px di mobile, mengikuti panduan platform. */
   .btn {
@@ -474,13 +485,13 @@ input[type="search"]::-webkit-search-cancel-button {
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .table th {
   text-align: left;
   padding: 10px 12px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -529,7 +540,7 @@ kbd {
   height: 20px;
   padding: 0 5px;
   font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   color: var(--text-3);
   background: var(--bg-2);
@@ -555,7 +566,7 @@ kbd {
 
 .stat-value {
   font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
-  font-size: 28px;
+  font-size: var(--fs-3xl);
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -563,7 +574,7 @@ kbd {
 }
 
 .stat-label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-3);
   margin-top: 6px;
 }
@@ -719,14 +730,14 @@ button,
   textarea.input,
   textarea.field {
     min-height: 48px;
-    font-size: 16px;
+    font-size: var(--fs-base);
   }
   /* Menyamakan semua input yang bisa difokus, termasuk palette dan field admin,
      supaya Safari tidak memperbesar halaman saat keyboard muncul. */
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),
   select,
   textarea {
-    font-size: 16px;
+    font-size: var(--fs-base);
   }
   /* Utilitas seperti !h-10 atau min-h-9 tidak boleh mengalahkan target 48px. */
   .btn {
@@ -822,7 +833,7 @@ button,
   border-radius: var(--radius-sharp);
   background: var(--text);
   color: var(--bg);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   transition: top 0.15s ease;
 }
@@ -842,7 +853,7 @@ button,
 }
 
 .nota-caption {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -865,7 +876,7 @@ button,
     min-width: 30rem;
   }
   .nota-caption {
-    font-size: 12px;
+    font-size: var(--fs-xs);
   }
 }
 

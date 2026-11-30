@@ -15,7 +15,7 @@ export function OrderAccessGate({ code }: { code: string }) {
         <div>
           <p className="eyebrow">Akses pesanan</p>
           <h1 className="display mt-3 text-3xl sm:text-4xl">Detail pesanan dilindungi.</h1>
-          <p className="mt-4 max-w-xl text-[15px] leading-7 text-[var(--text-2)]">
+          <p className="mt-4 max-w-xl text-base leading-7 text-[var(--text-2)]">
             Kode <span className="mono font-semibold text-[var(--text)]">{code}</span> dikenali, tetapi
             rincian pelanggan, brief, harga, dan instruksi pembayaran hanya ditampilkan kepada pemilik
             pesanan. Gunakan tautan pribadi yang kami kirim lewat WhatsApp, atau masuk ke portal klien.

@@ -47,7 +47,7 @@ export default async function ProductPage() {
             <h1 className="display gradient-text text-[clamp(2.5rem,5.5vw,4.25rem)] mb-6">
               Ide kamu, dibikin kelihatan.
             </h1>
-            <p className="text-[17px] leading-relaxed text-[var(--text-2)] max-w-xl mb-8">
+            <p className="text-lg leading-relaxed text-[var(--text-2)] max-w-xl mb-8">
               Logo, poster, konten sosial, kemasan, sampai spanduk dan kartu nama. Pilih layanan, isi jumlahnya, harga langsung terhitung. Tanpa tanya-tanya dulu.
             </p>
             <div className="flex flex-wrap items-center gap-3">
@@ -102,7 +102,7 @@ export default async function ProductPage() {
               Semua layanan <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
-          <p className="text-[15px] text-[var(--text-2)] max-w-2xl mb-10">
+          <p className="text-base text-[var(--text-2)] max-w-2xl mb-10">
             Pilih bahan, ukuran, finishing, dan jumlah—total dihitung otomatis sebelum kamu membayar.
           </p>
 
@@ -125,7 +125,7 @@ export default async function ProductPage() {
                   <ProductIllustration service={svc} className="relative h-24 w-full max-w-[220px]" />
                   <ArrowUpRight aria-hidden className="absolute right-3 top-3 size-4 text-[var(--text-3)] transition-colors group-hover:text-[var(--accent-2)]" />
                 </div>
-                <h3 className="text-[15px] font-medium text-[var(--text)] mb-1">{svc.name}</h3>
+                <h3 className="text-base font-medium text-[var(--text)] mb-1">{svc.name}</h3>
                 <p className="text-xs text-[var(--text-3)] leading-relaxed min-h-[2.5rem]">{svc.blurb}</p>
                 <div className="flex items-center justify-between mt-4">
                   <span className="mono text-sm text-[var(--accent-2)]">{priceLabel(svc)}</span>
@@ -160,7 +160,7 @@ export default async function ProductPage() {
             ].map((step) => (
               <div key={step.num} className="bg-[var(--panel)] p-6">
                 <span className="mono text-xs text-[var(--text-3)] mb-4 block">{step.num}</span>
-                <h3 className="text-[15px] font-medium text-[var(--text)] mb-2">{step.title}</h3>
+                <h3 className="text-base font-medium text-[var(--text)] mb-2">{step.title}</h3>
                 <p className="text-sm text-[var(--text-2)] leading-relaxed">{step.desc}</p>
               </div>
             ))}
@@ -175,7 +175,7 @@ export default async function ProductPage() {
             <div>
               <p className="eyebrow mb-2">Pembayaran</p>
               <h2 className="display text-2xl sm:text-3xl mb-4">Transfer bank, tanpa ribet.</h2>
-              <p className="text-[15px] text-[var(--text-2)] leading-relaxed max-w-md">
+              <p className="text-base text-[var(--text-2)] leading-relaxed max-w-md">
                 Total sudah tertera di halaman pesanan. Transfer sesuai nominal tersebut, lalu konfirmasi lewat WhatsApp supaya pesanan segera diproses.
               </p>
               <ul className="mt-6 space-y-2 text-sm text-[var(--text-2)]">
@@ -227,7 +227,7 @@ export default async function ProductPage() {
               { q: "Bagaimana pembayarannya?", a: "Transfer bank sesuai total di halaman pesanan. Konfirmasi via WhatsApp, lalu admin menandai pesanan lunas." },
             ].map((faq) => (
               <details key={faq.q} className="bg-[var(--panel)] group">
-                <summary className="flex items-center justify-between p-5 cursor-pointer text-[15px] font-medium text-[var(--text)] hover:bg-[var(--panel-2)] transition-colors list-none">
+                <summary className="flex items-center justify-between p-5 cursor-pointer text-base font-medium text-[var(--text)] hover:bg-[var(--panel-2)] transition-colors list-none">
                   {faq.q}
                   <span className="text-[var(--text-3)] group-open:rotate-45 transition-transform text-lg">+</span>
                 </summary>
@@ -276,7 +276,7 @@ export default async function ProductPage() {
         <div className="wrap">
           <div className="card p-8 sm:p-12 text-center">
             <h2 className="display text-2xl sm:text-3xl mb-3">Mulai dari ceritamu.</h2>
-            <p className="text-[15px] text-[var(--text-2)] max-w-md mx-auto mb-6">
+            <p className="text-base text-[var(--text-2)] max-w-md mx-auto mb-6">
               Brief belum rapi? Nggak masalah. Pilih layanan dan isi yang sudah kamu tahu. Sisanya bisa dibicarakan setelahnya.
             </p>
             <div className="flex flex-wrap justify-center gap-3">

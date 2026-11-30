@@ -24,7 +24,7 @@ export function CustomerAuthForm({ next = "/portal" }: { next?: string }) {
             role="tab"
             aria-selected={mode === value}
             onClick={() => setMode(value)}
-            className={`min-h-12 text-[13px] font-medium transition-colors ${
+            className={`min-h-12 text-sm font-medium transition-colors ${
               mode === value
                 ? "bg-[var(--panel-2)] text-[var(--text)]"
                 : "text-[var(--text-3)] hover:text-[var(--text)]"

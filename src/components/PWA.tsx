@@ -272,7 +272,7 @@ export function InstallButton() {
               <div className="min-w-0 pt-0.5">
                 <p className="eyebrow">PWA · in.torma</p>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight">Pasang in.torma</h2>
-                <p className="mt-1 text-[13px] leading-5 text-mute">
+                <p className="mt-1 text-sm leading-5 text-mute">
                   Pesan desain dan cek status pesanan langsung dari ikon di layar utama.
                 </p>
               </div>
@@ -296,7 +296,7 @@ export function InstallButton() {
               </div>
             ) : (
               <div className="mt-4 space-y-3" aria-live="polite">
-                <p className="rounded-[var(--radius-sharp)] border border-line bg-[var(--panel)] px-3 py-2.5 text-[12px] leading-5 text-mute">
+                <p className="rounded-[var(--radius-sharp)] border border-line bg-[var(--panel)] px-3 py-2.5 text-xs leading-5 text-mute">
                   {platform === "ios" ? (
                     <>
                       Di iPhone/iPad: ketuk <span className="font-semibold text-ink">Share</span> lalu pilih{" "}

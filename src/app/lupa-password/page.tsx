@@ -12,7 +12,7 @@ export default function ForgotPasswordPage() {
         <div>
           <p className="eyebrow mb-3">Portal klien</p>
           <h1 className="display text-3xl sm:text-4xl">Lupa password? Pulihkan dengan OTP.</h1>
-          <p className="mt-4 max-w-lg text-[15px] leading-7 text-[var(--text-2)]">
+          <p className="mt-4 max-w-lg text-base leading-7 text-[var(--text-2)]">
             Masukkan email akun. Kami kirim kode 6 digit ke nomor WhatsApp yang tersimpan, lalu kamu
             bisa membuat password baru. Kode berlaku 10 menit dan hanya bisa dipakai sekali.
           </p>

@@ -204,6 +204,40 @@ export async function driveUpload(file: {
 }
 
 /**
+ * Shortcut membuat tautan Drive ikut terlihat di folder sharing tanpa
+ * menyalin isi file. Bila target tidak bisa diakses akun studio, pemanggil
+ * jatuh ke berkas .txt berisi URL tersebut.
+ */
+export async function driveCreateShortcut(targetId: string, name: string): Promise<{ id: string; name: string }> {
+  const token = await getDriveAccessToken();
+  const folder = driveFolderId();
+  if (!folder) throw new Error("Folder Google Drive belum diisi.");
+  if (!/^[A-Za-z0-9_-]{10,200}$/.test(targetId)) throw new Error("ID file Google Drive tidak valid.");
+
+  const response = await fetch(
+    "https://www.googleapis.com/drive/v3/files?fields=id,name&supportsAllDrives=true",
+    {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": "application/json; charset=UTF-8",
+      },
+      body: JSON.stringify({
+        name,
+        mimeType: "application/vnd.google-apps.shortcut",
+        parents: [folder],
+        shortcutDetails: { targetId },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    },
+  );
+  if (!response.ok) throw await googleError(response, "Gagal membuat shortcut Google Drive");
+  const data = (await response.json()) as { id?: string; name?: string };
+  if (!data.id) throw new Error("Google Drive tidak mengembalikan ID shortcut.");
+  return { id: data.id, name: data.name ?? name };
+}
+
+/**
  * Buat sesi resumable upload. Browser akan PUT chunk langsung ke `uploadUrl`.
  * `origin` diteruskan agar Google mengembalikan header CORS untuk origin situs.
  */

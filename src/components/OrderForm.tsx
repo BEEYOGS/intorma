@@ -16,7 +16,7 @@ import { BriefAssistant } from "@/components/BriefAssistant";
 import { TimeField } from "@/components/TimeField";
 import { ServiceIcon } from "@/components/ServiceIcon";
 import { ArrowRight, Camera, Check } from "lucide-react";
-import { uploadFileToStorage, type UploadProgress } from "@/lib/upload-client";
+import { indexLinkToDrive, uploadFileToStorage, type UploadProgress } from "@/lib/upload-client";
 import { haptic } from "@/lib/haptics";
 import { ACCEPT_ATTR } from "@/lib/upload-rules";
 import { CameraCapture } from "@/components/CameraCapture";
@@ -129,6 +129,10 @@ export function OrderForm({
   const [height, setHeight] = useState(v.height || "");
   const [selection, setSelection] = useState<Selection>(() => parseSelection(v.selection, initial));
   const [fileLink, setFileLink] = useState(v.file || "");
+  const linkIndexedRef = useRef("");
+  const [linkIndexing, setLinkIndexing] = useState(false);
+  const [linkIndexError, setLinkIndexError] = useState("");
+  const [linkIndexKind, setLinkIndexKind] = useState<"shortcut" | "link" | null>(null);
   const [uploadedName, setUploadedName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -456,8 +460,42 @@ export function OrderForm({
       setSubmitted(true);
       return;
     }
+    if (formRef.current && !formRef.current.reportValidity()) return;
+
+    const link = fileLink.trim();
+    const externalLink = /^https?:\/\//i.test(link) && !link.startsWith("/api/upload/");
+    let prevented = false;
+    if (driveReady && externalLink && linkIndexedRef.current !== link) {
+      event.preventDefault();
+      prevented = true;
+      setLinkIndexing(true);
+      setLinkIndexError("");
+      const formName = formRef.current
+        ? String(new FormData(formRef.current).get("name") ?? "").trim()
+        : "";
+      try {
+        const result = await indexLinkToDrive(link, {
+          customerName: formName || customer?.name || "",
+        });
+        linkIndexedRef.current = link;
+        setLinkIndexKind(result.kind);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Tautan belum bisa disimpan ke folder Drive.";
+        setLinkIndexError(message);
+        toast(message, "error");
+        return;
+      } finally {
+        setLinkIndexing(false);
+      }
+    }
+
     if (!refFiles.length) {
       setSubmitted(true);
+      if (prevented) {
+        bypassRef.current = true;
+        formRef.current?.requestSubmit();
+      }
       return;
     }
 
@@ -583,7 +621,7 @@ export function OrderForm({
           >
             <ServiceIcon service={service} className="size-4" />
           </span>
-          <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{service.name}</span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">{service.name}</span>
           <span className="mono shrink-0 text-xs text-[var(--text-3)]">{priceLabel(service)}</span>
           <span
             aria-hidden
@@ -644,7 +682,7 @@ export function OrderForm({
           <input type="hidden" name="promo" value={promoCode} />
           <input type="hidden" name="requestId" value={requestId} />
 
-          <ol className="flex flex-wrap items-center gap-2 border-b border-line pb-5 text-[12px]">
+          <ol className="flex flex-wrap items-center gap-2 border-b border-line pb-5 text-xs">
             {[
               ["01", "Pilih layanan"],
               ["02", "Atur spesifikasi"],
@@ -912,7 +950,7 @@ setInteracted(true);
                               className="peer sr-only"
                             />
                             <span
-                              className={`flex h-full items-start justify-between gap-3 rounded-tag-sm border p-3.5 text-[13px] transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent ${
+                              className={`flex h-full items-start justify-between gap-3 rounded-tag-sm border p-3.5 text-sm transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent ${
                                 active
                                   ? "border-accent/55 bg-accent/[0.08]"
                                   : "border-line bg-white/[0.02] hover:border-accent/30"
@@ -1072,9 +1110,9 @@ setInteracted(true);
             <fieldset>
               <legend className="mb-1 text-xl font-semibold tracking-tight">File siap cetak</legend>
               <p className="mb-5 text-sm text-mute">
-                {driveReady
-                  ? "Upload langsung di sini—semua file (kecil maupun besar) tersimpan di Google Drive, jadi database tidak penuh. Bisa juga tempel link Google Drive/WeTransfer."
-                  : "Google Drive belum aktif, jadi unggah dinonaktifkan. Hubungi admin atau tempel link Google Drive/WeTransfer."}{" "}
+                Satu folder sharing untuk semua pesanan. Unggah dari perangkat atau tempel link yang
+                sudah ada—saat pesanan dikirim, tautannya juga dicatat ke folder yang sama.
+                {!driveReady && " Google Drive belum aktif, jadi unggah dinonaktifkan dan link dipakai apa adanya."}{" "}
                 Format aman: PDF, JPG, PNG, AI, PSD, CDR, TIFF, atau ZIP.
               </p>
               <div
@@ -1098,7 +1136,7 @@ setInteracted(true);
                 } ${!driveReady ? "opacity-50" : ""}`}
               >
                 <label className="block rounded-[var(--radius-sharp)] focus-within:ring-2 focus-within:ring-accent/60 focus-within:ring-offset-2 focus-within:ring-offset-[var(--bg)]">
-                  <span className="label">Upload dari perangkat</span>
+                  <span className="label">Unggah dari perangkat · otomatis masuk folder sharing</span>
                   <input
                     type="file"
                     onChange={(e) => uploadFile(e)}
@@ -1152,6 +1190,9 @@ setInteracted(true);
                       setUploadedName("");
                       setUploadProgress(null);
                       setUploadError("");
+                      linkIndexedRef.current = "";
+                      setLinkIndexKind(null);
+                      setLinkIndexError("");
                     }}
                     className="mt-1 text-xs font-medium text-mute underline underline-offset-4 hover:text-ink"
                   >
@@ -1161,17 +1202,39 @@ setInteracted(true);
                 {uploadError && <span role="alert" className="mt-1 block text-xs text-danger">{uploadError}</span>}
               </div>
                 <label className="block">
-                  <span className="label">Link file</span>
+                  <span className="label">Atau tempel link yang sudah ada</span>
                   <input
                     name="file"
                     value={fileLink}
-                    onChange={(event) => setFileLink(event.target.value)}
-                    placeholder="https://drive.google.com/... atau hasil upload"
+                    onChange={(event) => {
+                      setFileLink(event.target.value);
+                      linkIndexedRef.current = "";
+                      setLinkIndexKind(null);
+                      setLinkIndexError("");
+                    }}
+                    placeholder="https://drive.google.com/... atau link penyedia lain"
                     className="field"
                     required={Boolean(chosen?.requires_file)}
                   />
                   <span className="mt-1.5 block text-xs text-mute">
-                    Pastikan admin bisa membuka link ini. Belum punya file? Chat kami dulu lewat WhatsApp.
+                    Link Google Drive dibuatkan shortcut di folder sharing. Link penyedia lain dicatat
+                    sebagai berkas .txt berisi tautannya; file aslinya tetap dibuka dari link ini.
+                  </span>
+                  <span aria-live="polite" className="mt-2 block text-xs">
+                    {linkIndexError ? (
+                      <span role="alert" className="font-medium text-danger">{linkIndexError}</span>
+                    ) : linkIndexing ? (
+                      <span className="text-mute">Menyimpan tautan ke folder sharing…</span>
+                    ) : linkIndexedRef.current === fileLink.trim() && linkIndexKind ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-accent">
+                        <Check aria-hidden className="size-4" />
+                        {linkIndexKind === "shortcut"
+                          ? "Shortcut tersimpan di folder sharing."
+                          : "Tautan dicatat di folder sharing."}
+                      </span>
+                    ) : driveReady && /^https?:\/\//i.test(fileLink.trim()) ? (
+                      <span className="text-mute">Tautan akan disimpan ke folder sharing saat pesanan dikirim.</span>
+                    ) : null}
                   </span>
                 </label>
             </fieldset>
@@ -1463,7 +1526,7 @@ setInteracted(true);
             )}
 
             {payment.enabled && (payment.bankAccount || payment.note) && (
-              <div className="mt-5 rounded-tag-sm border border-line bg-sand/60 px-4 py-3 text-[13px] leading-5 text-ink/70">
+              <div className="mt-5 rounded-tag-sm border border-line bg-sand/60 px-4 py-3 text-sm leading-5 text-ink/70">
                 {hasBankLogo(payment.bankName) && (
                   <span className="mb-2 inline-flex rounded-[0.5rem] border border-line bg-ink px-2.5 py-1.5 align-middle">
                     <BankLogo bank={payment.bankName} className="h-5 w-auto" />

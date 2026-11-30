@@ -25,7 +25,7 @@ export function ServiceForm({ service }: { service?: Service }) {
 
       {edit ? (
         <p className="text-xs text-mute">
-          ID: <span className="font-mono text-[12px] text-ink/70">{service!.id}</span>
+          ID: <span className="font-mono text-xs text-ink/70">{service!.id}</span>
         </p>
       ) : (
         <label className="block">

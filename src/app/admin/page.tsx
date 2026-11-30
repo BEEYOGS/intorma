@@ -556,7 +556,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
                   closeHref={returnTo}
                   trigger={
                   <span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-5 text-left transition-colors hover:bg-white/[0.02] md:grid-cols-[7rem_minmax(0,1.2fr)_minmax(0,.85fr)_10rem_7rem_7rem_1.25rem] md:gap-4 md:px-3">
-                    <span className="font-mono text-[13px] font-semibold tracking-wide">{o.code}</span>
+                    <span className="font-mono text-sm font-semibold tracking-wide">{o.code}</span>
                     <span className="flex items-center gap-2 justify-self-end md:hidden">
                       <StatusBadge color={STATUS_META[st].color} label={STATUS_META[st].label} status={st} compact />
                       <ChevronRight aria-hidden className="size-4 text-ink/30" />
@@ -838,7 +838,7 @@ function FilterLink({ href, active, children }: { href: string; active: boolean;
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-12 shrink-0 items-center rounded-tag-sm border px-3.5 text-[13px] font-semibold transition-colors sm:min-h-10 sm:shrink ${
+      className={`inline-flex min-h-12 shrink-0 items-center rounded-tag-sm border px-3.5 text-sm font-semibold transition-colors sm:min-h-10 sm:shrink ${
         active ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-ink/60 hover:border-accent/30 hover:text-ink"
       }`}
     >
@@ -873,7 +873,7 @@ function FocusLink({
         <Icon className="size-4" strokeWidth={1.8} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold">{label}</span>
+        <span className="block truncate text-sm font-semibold">{label}</span>
         <span className="block text-xs text-mute">{value} pesanan</span>
       </span>
       <ChevronRight

@@ -99,7 +99,7 @@ function ProductCard({
         <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-3)]">
           {CATEGORY_LABEL[service.category] ?? "Layanan"}
         </p>
-        <h2 className="text-[15px] font-medium leading-snug text-[var(--text)]">
+        <h2 className="text-base font-medium leading-snug text-[var(--text)]">
           <Highlight text={service.name} query={query} />
         </h2>
         <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-3)]">

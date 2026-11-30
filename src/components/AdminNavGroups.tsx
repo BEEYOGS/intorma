@@ -28,7 +28,7 @@ export function AdminNavGroups({
         <section key={group.key} aria-labelledby={`${idPrefix}-group-${group.key}`}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1">
             <h3 id={`${idPrefix}-group-${group.key}`} className="eyebrow">{group.label}</h3>
-            <p className="text-[10px] text-mute">{group.hint}</p>
+            <p className="text-2xs text-mute">{group.hint}</p>
           </div>
           <ul className="mt-2 grid gap-2 sm:grid-cols-2">
             {group.tabs.map((tab) => {
@@ -53,7 +53,7 @@ export function AdminNavGroups({
                       <>
                         <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={on ? 2 : 1.7} />
                         <span className="min-w-0 flex-1 truncate">{tab.label}</span>
-                        {on ? <span className="mono shrink-0 text-[10px] text-accent"> Aktif</span> : null}
+                        {on ? <span className="mono shrink-0 text-2xs text-accent"> Aktif</span> : null}
                         <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-mute" />
                       </>
                     )}

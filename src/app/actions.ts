@@ -308,7 +308,7 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
     };
   }
   if (svc.requires_file && !values.file) {
-    return { error: "Tempel link file siap cetak dulu (Google Drive/WeTransfer).", values };
+    return { error: "Unggah file atau tempel link file siap cetak dulu.", values };
   }
   if (values.file && !/^https?:\/\//i.test(values.file) && !values.file.startsWith("/api/upload/")) {
     return { error: "Link file harus diawali http:// atau https://.", values };

@@ -105,7 +105,7 @@ export function OptionEditor({ service }: { service: Service }) {
                               type="button"
                               onClick={() => setOpenOption(optionOpen ? null : option.id)}
                               aria-expanded={optionOpen}
-                              className="flex w-full flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-left text-[13px] transition-colors hover:bg-white/[0.02]"
+                              className="flex w-full flex-wrap items-center justify-between gap-3 px-3 py-2.5 text-left text-sm transition-colors hover:bg-white/[0.02]"
                             >
                               <span className="text-[var(--text)]">
                                 {option.label}

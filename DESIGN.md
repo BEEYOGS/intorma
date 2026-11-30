@@ -59,14 +59,21 @@ Keduanya merujuk ke warna yang sama; jangan menambah hex baru di komponen.
 | `accent.strong` | `#3291ff` | small text on dark panels |
 | `danger` | `#ef4444` | cancellation and errors only |
 
-Status tones have one source of truth in `src/lib/status.ts`: menunggu=gray,
-dikerjakan=blue, revisi=light gray, selesai=white, batal=red. Badges, dots,
-steppers, timelines, and admin views must read from `STATUS_META` instead of
-defining per-page colors. Patterns, not new hues, separate adjacent tones.
+Status tones have one source of truth in `src/lib/status.ts`: menunggu=amber,
+dikerjakan=blue, revisi=violet, selesai=green, batal=red. Each tone has a darker
+`printColor` for white paper. Badges, dots, steppers, timelines, and admin views
+must read from `STATUS_META` instead of defining per-page colors. Only statuses
+and explicit errors may leave the monochrome palette; no glows are added.
 
 ### Typography
 
-- Display/body: Instrument Sans (variable, local `next/font/local`).
+- Display/body: Arial (`Arial, "Helvetica Neue", Helvetica, sans-serif`) so the UI
+  matches the supplied "creative without idea" wordmark. Instrument Sans is no
+  longer loaded by the app shell.
+- One size ladder only: `2xs=11`, `xs=12`, `sm=14`, `base=16`, `lg=18`, `xl=20`,
+  `2xl=24`, `3xl=30` px. Define it once in `globals.css` (`--fs-*`) and
+  `tailwind.config.ts` (`fontSize`); do not write ad-hoc `text-[13px]` utilities.
+  Inputs stay at 16px on mobile to prevent iOS zoom, and touch targets stay 48px.
 - Editorial accent: Instrument Serif italic for one emphasized word per heading
   ("kelihatan.", "Nggak masalah.", "tanpa ribet.") with a grayscale underline
   rule; the hero word uses a white→silver→steel gradient clip.
@@ -111,5 +118,5 @@ defining per-page colors. Patterns, not new hues, separate adjacent tones.
   customer logos, metrics, testimonials, or delivery promises.
 - Keep pages responsive, keyboard accessible, and readable at high contrast.
   Descriptive alt text for meaningful images; visible ink focus states.
-- PWA: public pages cached by `sw.js` (cache name `intorma-v50`); `/admin` and
+- PWA: public pages cached by `sw.js` (cache name `intorma-v51`); `/admin` and
   `/api` are never cached. Theme color memakai obsidian `#09090b`.

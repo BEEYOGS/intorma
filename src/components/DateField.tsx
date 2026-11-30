@@ -201,7 +201,7 @@ export function DateField({
               aria-pressed={selected}
               aria-current={isToday ? "date" : undefined}
               aria-label={`${day} ${MONTHS[view.month]} ${view.year}${blocked ? " (belum tersedia)" : ""}`}
-              className={`flex h-12 w-full min-w-0 items-center justify-center rounded-tag-sm text-[13px] font-medium tabular-nums transition-colors ${
+              className={`flex h-12 w-full min-w-0 items-center justify-center rounded-tag-sm text-sm font-medium tabular-nums transition-colors ${
                 blocked
                   ? "cursor-not-allowed text-ink/25"
                   : selected

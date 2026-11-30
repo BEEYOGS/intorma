@@ -129,7 +129,7 @@ export default async function DevPage() {
               key={item.step}
               className="rounded-tag-sm border border-line bg-panel/40 px-3 py-3"
             >
-              <p className="mono text-[10px] text-accent">{item.step}</p>
+              <p className="mono text-2xs text-accent">{item.step}</p>
               <p className="mt-1 text-sm font-semibold text-[var(--text)]">{item.title}</p>
               <p className="mt-0.5 text-xs leading-5 text-mute">{item.detail}</p>
               {index < FLOW.length - 1 ? (
@@ -151,7 +151,7 @@ export default async function DevPage() {
                 <span className="flex items-start justify-between gap-2">
                   <span className="text-sm font-semibold text-[var(--text)]">{context.title}</span>
                   <span
-                    className={`mono shrink-0 rounded-tag-sm border px-2 py-0.5 text-[10px] ${
+                    className={`mono shrink-0 rounded-tag-sm border px-2 py-0.5 text-2xs ${
                       context.configured
                         ? "border-accent/50 text-accent"
                         : "border-line text-[var(--text-3)]"
@@ -161,7 +161,7 @@ export default async function DevPage() {
                   </span>
                 </span>
                 <span className="block text-xs leading-5 text-[var(--text-2)]">{context.role}</span>
-                <span className="text-[10px] leading-4 text-mute">
+                <span className="text-2xs leading-4 text-mute">
                   {context.configured ? "Buka layanan ↗" : context.hint}
                 </span>
               </a>
