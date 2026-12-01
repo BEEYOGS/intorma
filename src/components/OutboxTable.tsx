@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { discardWaOutbox, retryWaOutbox } from "@/app/actions";
 import { tanggalJam } from "@/lib/format";
 import { isRetryable, maskRecipient } from "@/lib/notification-health";
+import { SelectMenu } from "@/components/SelectMenu";
 
 type OutboxRow = {
   id: string;
@@ -36,9 +37,9 @@ export function OutboxTable({ rows }: { rows: OutboxRow[] }) {
       <div data-motion="reveal" className="card mb-4 flex flex-wrap items-end gap-3 p-4">
         <label className="w-full sm:w-auto">
           <span className="label">Status</span>
-          <select
+          <SelectMenu
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={setFilter}
             className="field cursor-pointer"
           >
             {FILTERS.map((item) => (
@@ -46,7 +47,7 @@ export function OutboxTable({ rows }: { rows: OutboxRow[] }) {
                 {item.label}
               </option>
             ))}
-          </select>
+          </SelectMenu>
         </label>
         <span className="text-xs text-mute">{visible.length} dari {rows.length} entri</span>
       </div>

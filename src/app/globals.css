@@ -1162,6 +1162,27 @@ button,
   scroll-snap-align: start;
 }
 
+/* Dev workspace hides scrollbar chrome while retaining native page and panel scrolling. */
+html:has(.dev-console),
+html:has(.dev-console) body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html:has(.dev-console)::-webkit-scrollbar,
+html:has(.dev-console) body::-webkit-scrollbar {
+  display: none;
+}
+
+.dev-console,
+.dev-console * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dev-console::-webkit-scrollbar,
+.dev-console *::-webkit-scrollbar {
+  display: none;
+}
+
 /* Daftar panjang: browser boleh melewati render kartu di luar viewport. */
 .cv-auto {
   content-visibility: auto;

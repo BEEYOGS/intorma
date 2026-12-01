@@ -14,6 +14,7 @@ import Link from "next/link";
 import { GripVertical, Search, X } from "lucide-react";
 import { toast } from "@/components/Toast";
 import { AdminSelectCode } from "@/components/AdminSelection";
+import { SelectMenu } from "@/components/SelectMenu";
 import { quickUpdateOrder } from "@/app/actions";
 import {
   boardColumnShift,
@@ -362,30 +363,32 @@ export function ProductionBoard({ orders, returnTo }: { orders: BoardOrder[]; re
           </span>
         </label>
         <div className="flex flex-wrap gap-2">
-          <select
+          <SelectMenu
             value={sla}
-            onChange={(event) => setSla(event.target.value as SlaFilter)}
+            onChange={(value) => setSla(value as SlaFilter)}
             aria-label="Filter SLA papan"
             className="field min-h-12 flex-1 text-sm sm:min-h-10 lg:w-44"
+            containerClassName="min-w-0 flex-1"
           >
             {SLA_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
-          <select
+          </SelectMenu>
+          <SelectMenu
             value={payment}
-            onChange={(event) => setPayment(event.target.value as PaymentFilter)}
+            onChange={(value) => setPayment(value as PaymentFilter)}
             aria-label="Filter pembayaran papan"
             className="field min-h-12 flex-1 text-sm sm:min-h-10 lg:w-40"
+            containerClassName="min-w-0 flex-1"
           >
             {PAYMENT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </SelectMenu>
         </div>
       </div>
 
@@ -513,14 +516,14 @@ export function ProductionBoard({ orders, returnTo }: { orders: BoardOrder[]; re
                       </p>
 
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <select
+                        <SelectMenu
                           value={current}
                           disabled={busy}
-                          onChange={(event) => {
-                            const next = event.target.value;
+                          onChange={(next) => {
                             if (STATUSES.includes(next as Status)) void move(order, next as Status);
                           }}
                           className="field min-h-12 flex-1 text-sm sm:min-h-10"
+                          containerClassName="min-w-0 flex-1"
                           aria-label={`Ubah status ${order.code}`}
                         >
                           {STATUSES.map((option) => (
@@ -528,7 +531,7 @@ export function ProductionBoard({ orders, returnTo }: { orders: BoardOrder[]; re
                               {STATUS_META[option].short}
                             </option>
                           ))}
-                        </select>
+                        </SelectMenu>
                         <button
                           type="button"
                           disabled={busy || (order.price == null && !order.paid)}

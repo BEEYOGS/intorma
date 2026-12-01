@@ -73,6 +73,8 @@ test("intorma.dev shows a server-computed connection map without new DB work", (
   assert.match(devConsole, /fetch\("\/api\/dev-agent\/actions\/quick-check"/);
   assert.match(devConsole, /Cek semua koneksi/);
   assert.match(devConsole, /"Terkonfigurasi"/);
+  assert.match(devConsole, /Settings2 aria-hidden/);
+  assert.match(devConsole, /aria-label=\{configuredUntested \? label : undefined\}/);
   assert.match(devConsole, /"Online"/);
   assert.match(devConsole, /const connectionSummary = healthCheckedAt/);
   assert.match(devConsole, /label="Model siap" value=\{availableCount\}/);

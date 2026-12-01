@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Clipboard, Download, Minus, Ruler } from "lucide-react";
 import { toast } from "@/components/Toast";
+import { SelectMenu } from "@/components/SelectMenu";
 
 type ColorMode = "CMYK" | "RGB";
 
@@ -361,18 +362,18 @@ export function PrintCalculator() {
               <label htmlFor="warna" className="mb-2 block text-xs font-medium text-[var(--text-2)]">
                 Mode warna
               </label>
-              <select
+              <SelectMenu
                 id="warna"
                 className="input field"
                 value={color}
-                onChange={(event) => {
-                  setColor(event.target.value as ColorMode);
+                onChange={(value) => {
+                  setColor(value as ColorMode);
                   setPresetId("custom");
                 }}
               >
                 <option value="CMYK">CMYK · standar cetak</option>
                 <option value="RGB">RGB · perlu konversi</option>
-              </select>
+              </SelectMenu>
             </div>
           </div>
 

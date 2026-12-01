@@ -6,6 +6,7 @@ import { ArrowRight, ArrowUpRight, Clock3, Link2, RotateCcw, Search, Star, X } f
 import { toast } from "@/components/Toast";
 import { EmptyState } from "@/components/StateView";
 import { ProductIllustration } from "@/components/ProductIllustration";
+import { SelectMenu } from "@/components/SelectMenu";
 import type { Service } from "@/lib/db";
 import { priceLabel } from "@/lib/pricing";
 import { highlightTerms, searchServices, searchSuggestions } from "@/lib/catalog-search";
@@ -465,22 +466,22 @@ export function CatalogBrowser({ services }: { services: Service[] }) {
           </label>
           <label className="block">
             <span className="label">Anggaran</span>
-            <select
+            <SelectMenu
               value={budget}
-              onChange={(event) => setBudget(event.target.value as "all" | "low" | "mid" | "high")}
+              onChange={(value) => setBudget(value as "all" | "low" | "mid" | "high")}
               className="field cursor-pointer"
             >
               <option value="all">Semua harga</option>
               <option value="low">Di bawah Rp100rb</option>
               <option value="mid">Rp100rb – Rp300rb</option>
               <option value="high">Di atas Rp300rb</option>
-            </select>
+            </SelectMenu>
           </label>
           <label className="block">
             <span className="label">Urutkan</span>
-            <select
+            <SelectMenu
               value={sort}
-              onChange={(event) => setSort(event.target.value as SortKey)}
+              onChange={(value) => setSort(value as SortKey)}
               className="field cursor-pointer"
             >
               <option value="recommended">Rekomendasi</option>
@@ -489,7 +490,7 @@ export function CatalogBrowser({ services }: { services: Service[] }) {
               <option value="name">Nama A–Z</option>
               <option value="days-asc">Paling cepat selesai</option>
               <option value="days-desc">Paling lama selesai</option>
-            </select>
+            </SelectMenu>
           </label>
         </div>
 

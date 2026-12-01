@@ -11,6 +11,7 @@ import {
 } from "@/app/actions";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
 import { PasswordField } from "@/components/PasswordField";
+import { SelectMenu } from "@/components/SelectMenu";
 import { toast } from "@/components/Toast";
 import type { AdminAccount } from "@/lib/auth";
 import {
@@ -44,13 +45,13 @@ function RoleSelect({
   return (
     <label className="block sm:col-span-2">
       <span className="eyebrow">Peran / hak akses</span>
-      <select name={name} defaultValue={defaultValue} className="input mt-1.5">
+      <SelectMenu name={name} defaultValue={defaultValue} className="input mt-1.5">
         {roleOptions.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
-      </select>
+      </SelectMenu>
     </label>
   );
 }

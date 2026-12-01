@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { createPromo } from "@/app/actions";
+import { SelectMenu } from "@/components/SelectMenu";
 import { rupiah } from "@/lib/format";
 
 function tanggalCepat(hari: number) {
@@ -39,15 +40,15 @@ export function PromoForm() {
         </label>
         <label className="block">
           <span className="label">Tipe</span>
-          <select
+          <SelectMenu
             name="type"
             value={type}
-            onChange={(event) => setType(event.target.value)}
+            onChange={setType}
             className="field cursor-pointer"
           >
             <option value="percent">Persen</option>
             <option value="fixed">Nominal (Rp)</option>
-          </select>
+          </SelectMenu>
         </label>
         <label className="block">
           <span className="label">Nilai</span>

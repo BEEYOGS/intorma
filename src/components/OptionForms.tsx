@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { ConfirmSheet } from "@/components/ConfirmSheet";
+import { SelectMenu } from "@/components/SelectMenu";
 import {
   saveOption,
   saveOptionGroup,
@@ -42,10 +43,10 @@ export function GroupForm({ serviceId, group }: { serviceId: string; group?: Ser
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block">
           <span className={labelClass}>Pilihan</span>
-          <select name="select_type" defaultValue={group?.select_type ?? "single"} className={input}>
+          <SelectMenu name="select_type" defaultValue={group?.select_type ?? "single"} className={input}>
             <option value="single">Satu saja</option>
             <option value="multi">Boleh banyak</option>
-          </select>
+          </SelectMenu>
         </label>
         <label className="block">
           <span className={labelClass}>Urutan</span>
@@ -97,10 +98,10 @@ export function OptionForm({ groupId, option }: { groupId: number; option?: Serv
         </label>
         <label className="block">
           <span className={labelClass}>Dihitung</span>
-          <select name="delta_basis" defaultValue={option?.delta_basis ?? "unit"} className={input}>
+          <SelectMenu name="delta_basis" defaultValue={option?.delta_basis ?? "unit"} className={input}>
             <option value="unit">Per item / per m²</option>
             <option value="order">Sekali pesanan</option>
-          </select>
+          </SelectMenu>
         </label>
         <label className="block">
           <span className={labelClass}>Urutan</span>

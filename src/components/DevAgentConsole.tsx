@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { requiresProductionConfirmation } from "@/lib/dev-agent-guards";
+import { SelectMenu } from "@/components/SelectMenu";
 
 type Scope = "FRONTEND" | "API_BACKEND" | "NEON_DB" | "FONNTE" | "GDRIVE" | "VERCEL_DEPLOY";
 type Session = {
@@ -344,9 +345,9 @@ export function DevAgentConsole() {
               </label>
               <label className="grid gap-1.5 text-sm">
                 <span className="text-mute">Kategori</span>
-                <select value={scope} onChange={(event) => setScope(event.target.value as Scope)} className="field min-h-10 px-3 py-2 text-sm">
+                <SelectMenu value={scope} onChange={(value) => setScope(value as Scope)} className="field min-h-10 px-3 py-2 text-sm">
                   {scopes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-                </select>
+                </SelectMenu>
               </label>
               <button className="btn-primary min-h-10 px-4 text-sm">Buat sesi</button>
             </form>

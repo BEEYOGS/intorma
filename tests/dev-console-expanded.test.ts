@@ -10,6 +10,7 @@ const page = source("src/app/admin/dev/page.tsx");
 const consoleUI = source("src/components/DevConsole.tsx");
 const route = source("src/app/api/admin/opencode/route.ts");
 const gateway = source("src/lib/opencode-gateway.ts");
+const globalStyles = source("src/app/globals.css");
 
 test("dev gateway exposes allowlisted read views and keeps POST dispatch", () => {
   assert.match(route, /requireAdminPermission\("dev\.console"\)/);
@@ -75,6 +76,16 @@ test("dev console has accessible tabs, wordmark, official logo asset, and no moc
   assert.match(consoleUI, /text-base/); // 16px input
   assert.match(consoleUI, /safe-area-inset-bottom/);
   assert.doesNotMatch(consoleUI, /mock|dummy|fake|contoh data|lorem ipsum/i);
+});
+
+test("dev workspace opens on conversation and hides scrollbar visuals only within the console", () => {
+  assert.match(consoleUI, /useState<TabID>\("percakapan"\)/);
+  assert.match(consoleUI, /className="dev-console /);
+  assert.match(consoleUI, /overflow-y-auto/);
+  assert.match(consoleUI, /aria-label="Riwayat percakapan"/);
+  assert.match(globalStyles, /\.dev-console,\s*\.dev-console \*/);
+  assert.match(globalStyles, /html:has\(\.dev-console\)/);
+  assert.match(globalStyles, /\.dev-console::\-webkit-scrollbar,\s*\.dev-console \*::\-webkit-scrollbar\s*\{\s*display:\s*none;/);
 });
 
 test("integration map uses local brand logos with accessible names", () => {

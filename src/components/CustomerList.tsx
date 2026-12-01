@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, MessageCircle, UsersRound } from "lucide-react";
 import { normalizeWA, rupiah, tanggal } from "@/lib/format";
 import { STATUS_META, isStatus } from "@/lib/status";
+import { SelectMenu } from "@/components/SelectMenu";
 
 export type CustomerRow = {
   wa: string;
@@ -59,12 +60,12 @@ export function CustomerList({
       <div data-motion="reveal" className="card mb-4 flex flex-wrap items-end gap-3 p-4">
         <label className="w-full sm:w-auto">
           <span className="label">Urutkan</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value as Sort)} className="field cursor-pointer">
+          <SelectMenu value={sort} onChange={(value) => setSort(value as Sort)} className="field cursor-pointer">
             <option value="last">Terakhir order</option>
             <option value="spent">Omzet terbesar</option>
             <option value="due">Piutang terbesar</option>
             <option value="orders">Paling sering order</option>
-          </select>
+          </SelectMenu>
         </label>
         <button
           type="button"

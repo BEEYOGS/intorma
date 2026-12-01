@@ -18,6 +18,7 @@ import {
   Search,
   Send,
   Server,
+  Settings2,
   Terminal,
   X,
 } from "lucide-react";
@@ -291,7 +292,7 @@ function BooleanBadge({ label, value }: { label: string; value: boolean }) {
 }
 
 export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
-  const [tab, setTab] = useState<TabID>("ringkasan");
+  const [tab, setTab] = useState<TabID>("percakapan");
   const [status, setStatus] = useState<StatusState>(INITIAL_STATUS);
   const [health, setHealth] = useState<HealthMap>({});
   const [healthLoading, setHealthLoading] = useState(false);
@@ -741,26 +742,26 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const setupNeeded = !status.loading && !status.configured;
 
   return (
-    <div className="mt-6 space-y-4 pb-[env(safe-area-inset-bottom)]">
-      <section id="gateway" className="card overflow-hidden rounded-[var(--radius-sharp)] border-line bg-panel/50 p-4 sm:p-5" aria-label="Ringkasan console">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div className="dev-console mt-4 space-y-3 pb-[env(safe-area-inset-bottom)]">
+      <section id="gateway" className="card overflow-hidden rounded-[var(--radius-sharp)] border-line bg-panel/50 p-3 sm:p-4" aria-label="Status workspace OpenCode">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
               <OpenCodeMark />
               <div className="min-w-0">
-                <p className="eyebrow text-accent">Owner console</p>
-                <p className="mt-1 text-lg font-semibold tracking-tight text-[var(--text)]">OpenCode gateway</p>
+                <p className="eyebrow text-accent">Owner console · OpenCode</p>
+                <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-[var(--text)]">Developer workspace</h2>
               </div>
             </div>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-mute">
-              Kirim tugas ke workspace OpenCode melalui gateway server. Perintah hanya aktif saat koneksi dan model tersedia; kredensial tidak pernah dikirim ke browser.
+            <p className="mt-2 max-w-2xl text-sm leading-5 text-mute">
+              Ruang kerja maintenance in.torma. Prompt dan sesi berjalan melalui gateway server yang terlindungi.
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
               <span className={`inline-flex min-h-8 items-center gap-2 rounded-tag-sm border px-3 ${backendReady ? "border-accent/40 text-accent" : "border-line text-mute"}`}>
                 <span className={`size-2 rounded-full ${backendReady ? "bg-accent" : "bg-[var(--text-3)]"}`} aria-hidden />
                 {backendReady ? "Gateway terhubung" : "Gateway belum siap"}
               </span>
-              <span className="inline-flex min-h-8 items-center rounded-tag-sm border border-line px-3 text-mute" aria-live="polite">{statusText}</span>
+              <span className="inline-flex min-h-8 items-center text-mute" aria-live="polite">{statusText}</span>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -790,37 +791,19 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
             </button>
           </div>
         </div>
-
-        <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
-          <StatCard label="Sesi" value={status.sessions.length || status.stats.sessions} icon={MessageSquare} />
-          <StatCard label="Model siap" value={availableCount} icon={Boxes} />
-          <StatCard label="Agen" value={status.agents.length} icon={Bot} />
-          <StatCard label="Plugin" value={status.plugins.length} icon={Plug} />
-          <StatCard label="Provider" value={status.providers.length} icon={Server} />
-          <StatCard label="Pesan" value={status.stats.messages} icon={Activity} />
-        </dl>
       </section>
 
       {setupNeeded ? (
-        <section className="card rounded-[var(--radius-sharp)] border-accent/30 bg-accent/[0.04] p-4 sm:p-5" aria-label="Panduan setup OpenCode">
-          <p className="eyebrow text-accent">Setup dibutuhkan</p>
-          <h2 className="mt-2 text-lg font-semibold text-[var(--text)]">Hubungkan OpenCode gateway</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-mute">
-            UI ini tetap aman saat belum dikonfigurasi. Atur environment server saja; browser tidak pernah menerima secret. Jika memakai Vercel, URL harus HTTPS dan dapat dijangkau dari runtime server—bukan localhost.
-          </p>
-          <ul className="mt-3 grid gap-2 text-sm text-[var(--text)] sm:grid-cols-3">
-            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">1</span><p className="mt-1">Jalankan OpenCode pada host persisten; <span className="mono">opencode.json</span> otomatis memilih agent maintenance.</p></li>
-            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">2</span><p className="mt-1">Simpan secret autentikasi di host OpenCode dan secret server Vercel dengan nilai sama; jangan pernah masukkan ke browser.</p></li>
-            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">3</span><p className="mt-1">Isi <span className="mono">OPENCODE_BASE_URL</span> dengan URL HTTPS yang terjangkau Vercel, lalu cek ulang status.</p></li>
-          </ul>
-        </section>
+        <p role="status" className="rounded-tag-sm border border-[var(--red)]/30 bg-[var(--red)]/[0.04] px-3 py-2 text-xs text-mute">
+          Gateway belum siap. Buka tab <button type="button" onClick={() => setTab("ringkasan")} className="font-semibold text-[var(--text)] underline underline-offset-4">Ringkasan</button> untuk panduan koneksi.
+        </p>
       ) : null}
 
       <section className="card rounded-[var(--radius-sharp)] p-3 sm:p-4" aria-label="Console OpenCode">
         <div
           role="tablist"
           aria-label="Bagian console OpenCode"
-          className="flex gap-2 overflow-x-auto pb-1"
+          className="chip-scroll flex gap-2 overflow-x-auto pb-1"
           onKeyDown={onTabKeyDown}
         >
           {TABS.map((item, index) => {
@@ -848,6 +831,28 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
 
         <div className="mt-4">
           <div id="dev-panel-ringkasan" role="tabpanel" aria-labelledby="dev-tab-ringkasan" hidden={tab !== "ringkasan"} className="space-y-4">
+            <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+              <StatCard label="Sesi" value={status.sessions.length || status.stats.sessions} icon={MessageSquare} />
+              <StatCard label="Model siap" value={availableCount} icon={Boxes} />
+              <StatCard label="Agen" value={status.agents.length} icon={Bot} />
+              <StatCard label="Plugin" value={status.plugins.length} icon={Plug} />
+              <StatCard label="Provider" value={status.providers.length} icon={Server} />
+              <StatCard label="Pesan" value={status.stats.messages} icon={Activity} />
+            </dl>
+            {setupNeeded ? (
+              <section className="card rounded-[var(--radius-sharp)] border-accent/30 bg-accent/[0.04] p-4 sm:p-5" aria-label="Panduan setup OpenCode">
+                <p className="eyebrow text-accent">Setup dibutuhkan</p>
+                <h2 className="mt-2 text-lg font-semibold text-[var(--text)]">Hubungkan OpenCode gateway</h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-mute">
+                  Atur environment server saja; browser tidak pernah menerima secret. Jika memakai Vercel, URL harus HTTPS dan dapat dijangkau dari runtime server—bukan localhost.
+                </p>
+                <ul className="mt-3 grid gap-2 text-sm text-[var(--text)] sm:grid-cols-3">
+                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">1</span><p className="mt-1">Jalankan OpenCode pada host persisten; <span className="mono">opencode.json</span> otomatis memilih agent maintenance.</p></li>
+                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">2</span><p className="mt-1">Simpan secret autentikasi di host OpenCode dan secret server Vercel dengan nilai sama; jangan pernah masukkan ke browser.</p></li>
+                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">3</span><p className="mt-1">Isi <span className="mono">OPENCODE_BASE_URL</span> dengan URL HTTPS yang terjangkau Vercel, lalu cek ulang status.</p></li>
+                </ul>
+              </section>
+            ) : null}
             <div className="grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
               <div className="rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
                 <p className="eyebrow">Status gateway</p>
@@ -923,6 +928,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                       : context.configured
                         ? "Terkonfigurasi"
                         : "Belum diatur";
+                    const configuredUntested = !check && context.configured;
                     const statusClass =
                       check?.status === "online"
                         ? "border-accent/40 text-accent"
@@ -945,7 +951,14 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                               height={32}
                               className="size-8 shrink-0 rounded-tag-sm bg-black p-1.5 object-contain"
                             />
-                            <span className={`mono rounded-tag-sm border px-2 py-0.5 text-2xs ${statusClass}`}>{label}</span>
+                            <span
+                              className={`mono rounded-tag-sm border px-2 py-0.5 text-2xs ${statusClass}`}
+                              role={configuredUntested ? "img" : undefined}
+                              aria-label={configuredUntested ? label : undefined}
+                              title={configuredUntested ? label : undefined}
+                            >
+                              {configuredUntested ? <Settings2 aria-hidden className="size-3.5" /> : label}
+                            </span>
                           </div>
                           <span className="mt-2 text-xs leading-5 text-mute">{context.role}</span>
                           <span className="mt-2 text-2xs leading-4 text-[var(--text-3)]">
@@ -1055,7 +1068,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   </button>
                 </div>
                 {sessionError ? <p role="alert" className="mt-3 rounded-tag-sm border border-[var(--red)]/40 p-2.5 text-xs text-[var(--text)]">{sessionError}</p> : null}
-                <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2 xl:mx-0 xl:max-h-[28rem] xl:flex-col xl:overflow-y-auto xl:px-0 xl:pb-0">
+                <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2 xl:mx-0 xl:min-h-0 xl:flex-1 xl:flex-col xl:overflow-y-auto xl:px-0 xl:pb-0">
                   {status.sessions.length ? status.sessions.map((session) => (
                     <button
                       key={session.id}
@@ -1073,7 +1086,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                 </div>
               </aside>
 
-              <section className="card flex min-h-[34rem] flex-col overflow-hidden rounded-[var(--radius-sharp)] xl:min-h-[calc(100vh-18rem)]" aria-label="Percakapan OpenCode">
+              <section className="card flex min-h-[34rem] flex-col overflow-hidden rounded-[var(--radius-sharp)] xl:h-[calc(100dvh-16rem)] xl:min-h-[32rem] xl:max-h-[58rem]" aria-label="Percakapan OpenCode">
                 <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
                   <div className="min-w-0">
                     <p className="eyebrow">Percakapan</p>
@@ -1135,7 +1148,13 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   </div>
                 </header>
 
-                <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5" aria-live="polite">
+                <div
+                  ref={scrollRef}
+                  tabIndex={0}
+                  aria-label="Riwayat percakapan"
+                  className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5"
+                  aria-live="polite"
+                >
                   {messages.length ? (
                     messages.map((message) => (
                       <article key={message.id} className={`flex gap-2.5 ${message.role === "user" ? "flex-row-reverse" : ""}`}>

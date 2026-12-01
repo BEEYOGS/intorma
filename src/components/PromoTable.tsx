@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { togglePromo } from "@/app/actions";
 import { CopyTextButton } from "@/components/CopyTextButton";
+import { SelectMenu } from "@/components/SelectMenu";
 import { tanggal } from "@/lib/format";
 
 type Promo = {
@@ -57,15 +58,15 @@ export function PromoTable({ promos }: { promos: Promo[] }) {
         </label>
         <label className="w-full sm:w-auto">
           <span className="label">Urutkan</span>
-          <select
+          <SelectMenu
             value={sort}
-            onChange={(event) => setSort(event.target.value as Sort)}
+            onChange={(value) => setSort(value as Sort)}
             className="field cursor-pointer"
           >
             <option value="newest">Terbaru</option>
             <option value="expires">Kedaluwarsa terdekat</option>
             <option value="used">Paling sering dipakai</option>
-          </select>
+          </SelectMenu>
         </label>
         <span className="text-xs text-mute">{rows.length} dari {promos.length} kode</span>
       </div>

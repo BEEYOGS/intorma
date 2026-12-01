@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { bulkUpdateOrders, type ActionResult } from "@/app/actions";
 import { STATUSES, STATUS_META } from "@/lib/status";
+import { SelectMenu } from "@/components/SelectMenu";
 
 const CODE_PATTERN = /^INT-(\d{9,}|[A-Z0-9]{6})$/;
 
@@ -63,22 +64,22 @@ export function BulkOrderForm() {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
             <span className="label">Status baru (opsional)</span>
-            <select name="status" className="field">
+            <SelectMenu name="status" defaultValue="" className="field">
               <option value="">— tidak diubah —</option>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {STATUS_META[s].label}
                 </option>
               ))}
-            </select>
+            </SelectMenu>
           </label>
           <label className="block">
             <span className="label">Pembayaran (opsional)</span>
-            <select name="paidMode" className="field">
+            <SelectMenu name="paidMode" defaultValue="" className="field">
               <option value="">— tidak diubah —</option>
               <option value="paid">Tandai lunas</option>
               <option value="unpaid">Tandai belum dibayar</option>
-            </select>
+            </SelectMenu>
           </label>
         </div>
         <p className="text-xs leading-5 text-mute">

@@ -4,6 +4,7 @@ import { logoutCustomer } from "@/app/actions";
 import { ProfileForm } from "@/components/ProfileForm";
 import { ReorderButton } from "@/components/ReorderButton";
 import { SecurityForm } from "@/components/SecurityForm";
+import { SelectMenu } from "@/components/SelectMenu";
 import { TopBar } from "@/components/TopBar";
 import { StatusBadge } from "@/components/Chrome";
 import { EmptyState } from "@/components/StateView";
@@ -126,12 +127,17 @@ export default async function PortalPage({
           </label>
           <label className="w-full sm:w-auto">
             <span className="label">Status</span>
-            <select name="status" defaultValue={status ?? "all"} className="field cursor-pointer">
-              <option value="all">Semua</option>
-              <option value="unpaid">Belum dibayar</option>
-              <option value="done">Selesai</option>
-              <option value="pending">Menunggu</option>
-            </select>
+            <SelectMenu
+              name="status"
+              defaultValue={status ?? "all"}
+              className="field cursor-pointer"
+              options={[
+                { value: "all", label: "Semua" },
+                { value: "unpaid", label: "Belum dibayar" },
+                { value: "done", label: "Selesai" },
+                { value: "pending", label: "Menunggu" },
+              ]}
+            />
           </label>
           <button type="submit" className="btn btn-ghost min-h-12 px-4 text-sm">Filter</button>
           {(q || (status && status !== "all")) && (

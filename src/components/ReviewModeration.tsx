@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Star } from "lucide-react";
 import { approveReview, deleteReview } from "@/app/actions";
+import { SelectMenu } from "@/components/SelectMenu";
 import { tanggal } from "@/lib/format";
 
 export type ReviewRow = {
@@ -122,27 +123,27 @@ export function ReviewModeration({ reviews }: { reviews: ReviewRow[] }) {
         </label>
         <label className="w-full sm:w-auto">
           <span className="label">Rating</span>
-          <select value={rating} onChange={(event) => setRating(event.target.value)} className="field cursor-pointer">
+          <SelectMenu value={rating} onChange={setRating} className="field cursor-pointer">
             <option value="all">Semua</option>
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>{n} bintang</option>
             ))}
-          </select>
+          </SelectMenu>
         </label>
         <label className="w-full sm:w-auto">
           <span className="label">Status</span>
-          <select value={status} onChange={(event) => setStatus(event.target.value)} className="field cursor-pointer">
+          <SelectMenu value={status} onChange={setStatus} className="field cursor-pointer">
             <option value="all">Semua</option>
             <option value="pending">Menunggu</option>
             <option value="approved">Sudah tampil</option>
-          </select>
+          </SelectMenu>
         </label>
         <label className="w-full sm:w-auto">
           <span className="label">Urutan</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value)} className="field cursor-pointer">
+          <SelectMenu value={sort} onChange={setSort} className="field cursor-pointer">
             <option value="newest">Terbaru</option>
             <option value="oldest">Terlama</option>
-          </select>
+          </SelectMenu>
         </label>
         <span className="text-xs text-mute">{rows.length} dari {reviews.length} ulasan</span>
       </div>

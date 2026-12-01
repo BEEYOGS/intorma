@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { saveService, type ActionResult } from "@/app/actions";
+import { SelectMenu } from "@/components/SelectMenu";
 import type { PricingMode, Service } from "@/lib/db";
 
 export function ServiceForm({ service }: { service?: Service }) {
@@ -67,16 +68,17 @@ export function ServiceForm({ service }: { service?: Service }) {
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block">
           <span className="label">Kategori</span>
-          <select
+          <SelectMenu
             name="category"
+            defaultValue={service?.category ?? "design"}
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
+            onChange={setCategory}
             className="field"
           >
             <option value="design">Desain & branding</option>
             <option value="print">Cetak</option>
             <option value="other">Lainnya / custom</option>
-          </select>
+          </SelectMenu>
           <span className="mt-1.5 block text-xs text-mute">Menentukan kelompok di halaman pesan.</span>
         </label>
         <div className="flex items-end pb-1">
