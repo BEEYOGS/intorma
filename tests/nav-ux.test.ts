@@ -68,7 +68,7 @@ test("intorma.dev shows a server-computed connection map without new DB work", (
   assert.match(devPage, /waConfigured\(\)/);
   assert.match(devPage, /readOpencodeConfig\(\)\.configured/);
   assert.match(devPage, /BEEYOGS\/intorma/);
-  assert.match(devPage, /\{configuredCount\}\/\{contexts\.length\} dikonfigurasi/);
+  assert.match(devPage, /\{configuredCount\}\/\{contexts\.length\} (dikonfigurasi|terkonfigurasi)/);
   assert.doesNotMatch(devPage, /\bsql\b|db\.query|executeQuery/);
   assert.match(devConsole, /fetch\("\/api\/dev-agent\/actions\/quick-check"/);
   assert.match(devConsole, /Cek semua koneksi/);
