@@ -777,6 +777,7 @@ export function OrderForm({
             </div>
           )}
 
+          {currentStep === 0 && (
           <fieldset id="step-service">
             <legend className="mb-1 text-xl font-semibold tracking-tight">Pilih layanan</legend>
             <p className="mb-4 text-sm text-mute">
@@ -865,6 +866,7 @@ export function OrderForm({
               )}
             </div>
           </fieldset>
+          )}
 
           {chosen && isDesign && currentStep === 1 && (
             <section aria-labelledby="design-package-notice" className="rounded-tag border border-accent/40 bg-accent/[0.06] p-5">
