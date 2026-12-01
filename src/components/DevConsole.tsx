@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
 import {
   Activity,
@@ -24,6 +24,11 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "@/components/Toast";
+import { gsap } from "gsap";
+import { Flip } from "gsap/Flip";
+import { MOTION_EASE, motionEnabled, setupMotion } from "@/lib/motion";
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** Metadata integrasi nonrahasia; status koneksi diuji manual lewat endpoint server. */
 export type DevContextCard = {
@@ -345,6 +350,8 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const panelWrapRef = useRef<HTMLDivElement>(null);
+  const panelFlipState = useRef<Flip.FlipState | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const commandDialogRef = useRef<HTMLDialogElement>(null);
@@ -614,6 +621,48 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
     area.scrollTo({ top: area.scrollHeight });
   }, [messages, sending, tab]);
 
+  useIsoLayoutEffect(() => {
+    setupMotion();
+    const state = panelFlipState.current;
+    const wrap = panelWrapRef.current;
+    if (!state || !wrap || !motionEnabled()) return;
+    panelFlipState.current = null;
+
+    const flip = Flip.from(state, {
+      duration: 0.42,
+      ease: MOTION_EASE,
+      props: "height",
+      overwrite: true,
+      onComplete: () => gsap.set(wrap, { clearProps: "height,width,transform" }),
+    });
+    const active = wrap.querySelector<HTMLElement>("[role='tabpanel']:not([hidden])");
+    const fade = active
+      ? gsap.fromTo(
+          active,
+          { autoAlpha: 0, y: 8 },
+          { autoAlpha: 1, y: 0, duration: 0.3, ease: MOTION_EASE },
+        )
+      : null;
+
+    return () => {
+      flip.kill();
+      fade?.kill();
+      gsap.set(wrap, { clearProps: "height,width,transform" });
+      gsap.set(active ?? [], { clearProps: "opacity,visibility,transform" });
+    };
+  }, [tab]);
+
+  function activateTab(next: TabID) {
+    if (next === tab) return;
+    if (panelWrapRef.current && motionEnabled()) {
+      setupMotion();
+      panelFlipState.current = Flip.getState(panelWrapRef.current);
+    } else {
+      panelFlipState.current = null;
+    }
+    setTab(next);
+  }
+
   function onTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
     if (!keys.includes(event.key)) return;
@@ -625,7 +674,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
     if (event.key === "Home") next = 0;
     if (event.key === "End") next = TABS.length - 1;
     const nextTab = TABS[next];
-    setTab(nextTab.id);
+    activateTab(nextTab.id);
     tabRefs.current[next]?.focus();
   }
 
@@ -678,14 +727,14 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
     setMessages([]);
     setPrompt("");
     setError("");
-    setTab("percakapan");
+    activateTab("percakapan");
     textareaRef.current?.focus();
   }
 
   function usePreset(value: string) {
     if (sending || !backendReady) return;
     setPrompt(value);
-    setTab("percakapan");
+    activateTab("percakapan");
     textareaRef.current?.focus();
   }
 
@@ -852,8 +901,8 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                 aria-selected={active}
                 aria-controls={`dev-panel-${item.id}`}
                 tabIndex={active ? 0 : -1}
-                onClick={() => setTab(item.id)}
-                className={`min-h-11 shrink-0 rounded-tag-sm border px-3.5 text-sm font-medium transition-colors sm:min-h-11 ${
+                onClick={() => activateTab(item.id)}
+                className={`min-h-12 shrink-0 rounded-tag-sm border px-4 text-sm font-medium transition-colors sm:min-h-12 ${
                   active ? "border-accent bg-accent/[0.08] text-[var(--text)]" : "border-line text-mute hover:border-accent/50 hover:text-[var(--text)]"
                 }`}
               >
@@ -863,7 +912,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
           })}
         </div>
 
-        <div className="mt-3">
+        <div ref={panelWrapRef} className="mt-4">
           <div id="dev-panel-ringkasan" role="tabpanel" aria-labelledby="dev-tab-ringkasan" hidden={tab !== "ringkasan"} className="space-y-4">
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
               <StatCard label="Sesi" value={status.sessions.length || status.stats.sessions} icon={MessageSquare} />

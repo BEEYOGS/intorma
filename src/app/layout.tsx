@@ -14,6 +14,7 @@ const fontSerifItalic = localFont({
 import { ToastHost } from "@/components/Toast";
 import { PageFade } from "@/components/PageFade";
 import { ScrollProgress } from "@/components/ScrollProgress";
+import { MotionEffects } from "@/components/MotionEffects";
 import { StorefrontBottomNav } from "@/components/StorefrontBottomNav";
 import { ServiceWorkerRegister } from "@/components/PWA";
 import { InstallButtonLazy } from "@/components/InstallButtonLazy";
@@ -82,6 +83,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a href="#konten" className="skip-link">Lewati ke konten</a>
         {ageChoice ? null : <AgeGate />}
         <ScrollProgress />
+        <MotionEffects />
         <PageFade>
           {/* Satu main landmark untuk semua halaman; target skip link. */}
           <main id="konten" tabIndex={-1} className="main-content">{children}</main>

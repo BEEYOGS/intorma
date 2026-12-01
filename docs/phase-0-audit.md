@@ -8,11 +8,15 @@ rollback records passed Web CI on both branches; the F-04 baseline has 7 applied
 0 drift, and 7 matching down files. The admin WhatsApp outbox dashboard is deployed and verified
 at `intorma-v41` with smoke 12/12. Strict CSP remains report-only because Vercel Production strips
 the CSP request header needed for framework nonce injection.
-Last module: design-package awareness with server-validated acknowledgment, a guarded OpenCode
-owner console with more read-only gateway views, and installer/PWA icons from the supplied logo
+Current module: a GSAP-based motion system with SplitText hero reveal, drawn SVG and MotionPath
+orbit, pointer parallax, scroll reveals/stagger, server-data counters, ScrollTo anchors, magnetic
+pointer feedback, and Flip panel transitions in the guarded console (Phase 2g, cache `intorma-v54`;
+typecheck, 170 unit tests, build, and local browser motion/a11y checks green). Previous module:
+design-package awareness with server-validated acknowledgment, a guarded OpenCode owner console
+with more read-only gateway views, and installer/PWA icons from the supplied logo
 (Phase 2e/2f, commit `c34290d`, Web CI 46441299913/46441308788 green on both branches, production
 cache `intorma-v53`, canonical `in-torma.vercel.app`, smoke 15/15, a11y 8/8; typecheck, 139 unit tests,
-build, and local browser package callout/console tab checks green). Previous module: a first-visit age confirmation
+build, and local browser package callout/console tab checks green). Earlier module: a first-visit age confirmation
 (40-year threshold) with a monochrome comfort view (Phase 2d, commit `4cc7158`, Web CI
 46433147364/46433155782 green, production cache `intorma-v52`, canonical `in-torma.vercel.app`,
 smoke 15/15, a11y 8/8). Earlier module: one Drive-folder destination for
@@ -1010,6 +1014,17 @@ No schema, migration, seed, production DB write, live WhatsApp send, or secret c
 | Console UX | `src/app/admin/dev/page.tsx`, `src/components/DevConsole.tsx`, `public/brand/opencode.svg` | Four ARIA tabs (Ringkasan, Sesi, Agen/Model, Percakapan), connected counts, quick actions, setup guidance for unconfigured state, real sessions/model list/composer, supplied `intorma.dev` wordmark as the only reading, and the official OpenCode logo asset. All targets are 48px, inputs remain 16px, Arial is used, and `#koneksi` appears once in the console. |
 | App icons | `public/icons/*`, `public/brand/app-logo*`, `src-tauri/icons/*`, `android/app/src/main/res/mipmap-*`, `public/manifest.webmanifest`, `src/app/layout.tsx` | The logo supplied for EXE/MSI/APK now generates PWA, Tauri, ico, and Android launcher/mipmap assets. Manifest and metadata icon URLs are version-bumped, and the service worker cache moves to `intorma-v53`. |
 | Tests and local check | `tests/dev-console-expanded.test.ts`, `public/sw.js` | Allowlisted views, safe normalization, no raw forwarding, no chat DB writes, accessible tabs, logos, 48px targets, and no mocks are covered. Typecheck clean, 139 unit tests pass, production build succeeds. Local browser confirms the package callout and console tabs with ArrowRight focus/panel changes; 503 unconfigured state renders useful guidance. Deployed as `c34290d` with Web CI 46441299913/46441308788 green, production `sw.js` serving `intorma-v53`, `/admin/dev` redirecting unauthenticated visitors to login, dev gateway still 401, smoke 15/15, and a11y 8/8. |
+
+No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
+
+### Phase 2g — GSAP motion system
+
+| Change | Files | Verification |
+| --- | --- | --- |
+| One client motion layer | `src/lib/motion.ts`, `src/components/MotionEffects.tsx`, `src/app/layout.tsx` | `gsap@3.15.1` registers only CustomEase, ScrollTrigger, ScrollToPlugin, SplitText, DrawSVGPlugin, MotionPathPlugin, Flip, and Observer. ScrollSmoother, drag/inertia, physics, scramble, MotionPathHelper, and dev tools are intentionally omitted. All timelines live in one client component, wait for streamed `[data-motion]` content via `MutationObserver`, and are reverted with `gsap.matchMedia()` on route change or reduced-motion change. No window access during SSR. |
+| Homepage choreography | `src/app/page.tsx`, `src/components/HeroMotionArt.tsx`, `src/app/globals.css` | Hero headline reveals per word with SplitText masking and `aria: "auto"`; hero copy/buttons stagger; decorative SVG lines draw and a dot follows MotionPath; precise pointers add restrained parallax and magnetic CTA movement; sections/cards reveal on scroll; the existing real catalog counts in "Menampilkan X dari Y layanan" animate from the server-rendered value and restore the exact original text. A real `#layanan` anchor uses ScrollTo and keeps a 48px target. GSAP takes over the CSS scroll-driven fallback through a scoped `gsap-motion` class so reveals never stack. No component reads secrets and no field is mutated. |
+| Console panel transition | `src/components/DevConsole.tsx` | Tab clicks and ArrowRight/ArrowLeft/Home/End use one `activateTab()` helper. Flip animates the panel container height and the active panel fades in; ARIA tabs, focus movement, session selection, and all 48px targets stay unchanged. |
+| Cache bump and tests | `public/sw.js`, `DESIGN.md`, `tests/motion.test.ts` | `intorma-v54`; typecheck clean, 170 unit tests pass, production build succeeds. Local browser confirms SplitText words/masks, non-empty SVG `stroke-dasharray`, orbit transform, counters returning to real server values, ScrollTo hash updates, scroll reveals, no GSAP target warnings, and no new console errors beyond the known report-only CSP notice. Deploy/CI/production smoke results will be recorded in the final verification pass. |
 
 No schema, migration, seed, production DB write, live WhatsApp send, or secret change was made.
 

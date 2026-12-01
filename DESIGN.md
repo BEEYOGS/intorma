@@ -104,6 +104,9 @@ and explicit errors may leave the monochrome palette; no glows are added.
   scroll lock, dan konsumsi tombol back Android lewat `useOverlayRegistration`.
 - `Toast` — notifikasi `aria-live` dengan swipe-to-dismiss; posisinya mengikuti
   tinggi action bar aktif, bukan asumsi 56px.
+- `MotionEffects` — satu lapisan klien untuk GSAP. Semua target memakai
+  `data-motion`, konten tetap dirender server, dan `gsap.matchMedia()` mematikan
+  seluruh efek saat `prefers-reduced-motion: reduce`.
 - `CameraCapture` — panduan + contoh baik/buruk, izin setelah tap, galeri sebagai
   fallback utama, pratinjau sebelum pakai foto.
 - `StateView` — `EmptyState`, `ErrorState`, `LoadingState`: satu ritme untuk
@@ -125,6 +128,28 @@ and explicit errors may leave the monochrome palette; no glows are added.
 - Target sentuh ≥48px dan input ≥16px di ≤640px; semua motion mati dengan
   `prefers-reduced-motion`.
 
+### Motion system (GSAP)
+
+- Librari: `gsap@3.15.1` dengan CustomEase, ScrollTrigger, ScrollToPlugin,
+  SplitText, DrawSVGPlugin, MotionPathPlugin, Flip, dan Observer. Plugin yang
+  mengubah scroll asli, drag/inersia, physics, scramble, atau dev tools sengaja tidak
+  dipakai karena mengganggu form, aksesibilitas, dan prediktabilitas aplikasi.
+- Urutan gerak: hero timeline (SplitText per kata + stagger), SVG garis tergambar
+  dan titik mengikuti jalur, parallax pointer halus pada ilustrasi dekoratif,
+  reveal/stagger saat scroll, counter dari angka server yang sudah dirender,
+  CTA `magnetic` hanya untuk mouse/pen, anchor internal lewat ScrollTo, dan Flip
+  untuk perubahan tinggi panel tab `intorma.dev`.
+- Tidak ada teks, angka, status, atau data pelanggan yang dibuat oleh animasi.
+  Counter membaca `textContent` yang sudah ada dan mengembalikannya persis setelah
+  selesai atau saat animasi diinterupsi.
+- Semua animasi dijalankan di `useLayoutEffect` hanya di browser, dibungkus
+  `gsap.context`/`gsap.matchMedia`, dan dibersihkan saat route berubah atau
+  preferensi reduced-motion aktif. Tidak ada `window` saat SSR, tidak ada
+  inline style yang mengunci konten saat JS gagal, dan tidak ada perubahan pada
+  input, checkbox, radio, atau state React.
+- `skip-link` tetap memindahkan fokus ke `main`; ScrollTo hanya menambah gerakan
+  scroll, bukan menggantikan navigasi keyboard.
+
 ## Interface
 
 - Lead with clear Indonesian copy and direct paths to order or track a job.
@@ -132,5 +157,5 @@ and explicit errors may leave the monochrome palette; no glows are added.
   customer logos, metrics, testimonials, or delivery promises.
 - Keep pages responsive, keyboard accessible, and readable at high contrast.
   Descriptive alt text for meaningful images; visible ink focus states.
-- PWA: public pages cached by `sw.js` (cache name `intorma-v52`); `/admin` and
+- PWA: public pages cached by `sw.js` (cache name `intorma-v54`); `/admin` and
   `/api` are never cached. Theme color memakai obsidian `#09090b`.

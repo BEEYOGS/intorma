@@ -5,8 +5,8 @@ import test from "node:test";
 const homepage = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
 
 test("homepage separates browsing the catalog from starting an order", () => {
-  assert.match(homepage, /<Link href="\/katalog" className="btn btn-ghost text-sm">\s*Semua layanan/);
-  assert.match(homepage, /<Link href="\/order" className="btn btn-primary">\s*Mulai pesan/);
+  assert.match(homepage, /href="\/katalog"[^>]*className="btn btn-ghost text-sm"[^>]*>\s*Semua layanan/);
+  assert.match(homepage, /href="\/order"[^>]*className="btn btn-primary"[^>]*>\s*Mulai pesan/);
 });
 
 test("homepage highlights real capabilities instead of public operational counts", () => {

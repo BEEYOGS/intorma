@@ -879,6 +879,12 @@ kbd {
 [data-motion-stagger] > [data-motion^="reveal"]:nth-child(5) { animation-delay: 220ms; }
 [data-motion-stagger] > [data-motion^="reveal"]:nth-child(6) { animation-delay: 275ms; }
 
+/* Saat lapisan GSAP hidup, CSS scroll-driven di atas hanya menjadi fallback. */
+.gsap-motion .hero-copy > *,
+.gsap-motion [data-motion^="reveal"] {
+  animation: none !important;
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .hero-showcase:hover,
   .hero-showcase:focus-visible {
@@ -925,6 +931,17 @@ kbd {
     box-shadow: none;
     transform: none;
   }
+}
+
+/* SplitText membungkus tiap kata; mask menjaga reveal tetap rapi saat wrap. */
+.motion-word,
+.motion-word-mask {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.motion-word-mask {
+  overflow: clip;
 }
 
 /* Garis alur: gradasi warna status mengalir halus dari atas ke bawah. */
