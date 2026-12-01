@@ -292,12 +292,12 @@ export function ProductIllustration({
     <svg
       aria-hidden="true"
       viewBox="0 0 120 90"
-      className={className}
       fill="none"
       stroke="currentColor"
       strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
+      className={`${className} catalog-service-art`}
     >
       <defs>
         <linearGradient id={`${paintId}-main`} x1="20" y1="12" x2="100" y2="78" gradientUnits="userSpaceOnUse">
@@ -310,7 +310,9 @@ export function ProductIllustration({
           <stop offset="1" stopColor={palette.start} />
         </linearGradient>
       </defs>
-      <g vectorEffect="non-scaling-stroke">{artwork(service.id, mainFill, accentFill)}</g>
+      <g className="catalog-service-art__shape" vectorEffect="non-scaling-stroke">
+        {artwork(service.id, mainFill, accentFill)}
+      </g>
     </svg>
   );
 }

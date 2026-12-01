@@ -6,6 +6,7 @@ const source = readFileSync(new URL("../src/components/CatalogBrowser.tsx", impo
 const productCard = source.slice(source.indexOf("function ProductCard("), source.indexOf("export function CatalogBrowser("));
 const illustration = readFileSync(new URL("../src/components/ProductIllustration.tsx", import.meta.url), "utf8");
 const schema = readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8");
+const styles = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 
 test("catalog card controls are not nested inside navigation links", () => {
   const links = productCard.match(/<Link\b[\s\S]*?<\/Link>/g) ?? [];
@@ -35,4 +36,14 @@ test("every seeded catalog service has a colorful illustration palette", () => {
   assert.match(illustration, /const paintId = `product-art-\$\{useId\(\)/);
   assert.match(illustration, /<linearGradient id=\{\`\$\{paintId\}-main\`\}/);
   assert.match(illustration, /<linearGradient id=\{\`\$\{paintId\}-accent\`\}/);
+});
+
+test("catalog illustration motion is subtle and respects reduced-motion preferences", () => {
+  const hoverMotionStart = styles.indexOf("@media (hover: hover) and (prefers-reduced-motion: no-preference)");
+  const hoverMotionEnd = styles.indexOf("\n@media", hoverMotionStart + 1);
+  const hoverMotion = styles.slice(hoverMotionStart, hoverMotionEnd);
+
+  assert.notEqual(hoverMotionStart, -1);
+  assert.match(hoverMotion, /\.card-lift:hover \.catalog-service-art/);
+  assert.match(hoverMotion, /animation: catalog-art-settle 0\.42s/);
 });

@@ -419,6 +419,16 @@ body::after {
   transform: scale(0.99);
 }
 
+.catalog-service-art {
+  transition: transform 0.45s var(--motion-ease);
+}
+
+@keyframes catalog-art-settle {
+  0% { transform: translateY(2px) rotate(0deg); }
+  65% { transform: translateY(-2px) rotate(1.5deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
 .service-option__surface,
 .preset-tile {
   transition:
@@ -437,6 +447,18 @@ body::after {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-lift:hover .catalog-service-art,
+  .card-lift:focus-within .catalog-service-art {
+    transform: scale(1.04);
+  }
+
+  .card-lift:hover .catalog-service-art__shape,
+  .card-lift:focus-within .catalog-service-art__shape {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: catalog-art-settle 0.42s var(--motion-ease) both;
+  }
+
   .service-option:hover .service-option__surface,
   .preset-tile:hover {
     transform: translateY(-2px);
