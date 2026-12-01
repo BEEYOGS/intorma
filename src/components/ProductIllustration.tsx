@@ -1,27 +1,27 @@
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-type ArtPalette = { start: string; end: string; accent: string };
+type ArtPalette = { main: string; accent: string };
 
 const PALETTES: Record<string, ArtPalette> = {
-  logo: { start: "#34D399", end: "#3B82F6", accent: "#F472B6" },
-  poster: { start: "#FB7185", end: "#F97316", accent: "#FDE047" },
-  feed: { start: "#F472B6", end: "#8B5CF6", accent: "#FDBA74" },
-  kemasan: { start: "#2DD4BF", end: "#65A30D", accent: "#FACC15" },
-  thumbnail: { start: "#F59E0B", end: "#EC4899", accent: "#A78BFA" },
-  lain: { start: "#38BDF8", end: "#6366F1", accent: "#F472B6" },
-  "spanduk-flexi": { start: "#FB923C", end: "#F43F5E", accent: "#FDE047" },
-  "poster-a3": { start: "#F43F5E", end: "#FB7185", accent: "#FDE047" },
-  "kartu-nama": { start: "#38BDF8", end: "#4F46E5", accent: "#F0ABFC" },
-  "stiker-vinyl": { start: "#22D3EE", end: "#A3E635", accent: "#F472B6" },
-  "kaos-dtf": { start: "#A78BFA", end: "#EC4899", accent: "#38BDF8" },
-  "x-banner": { start: "#F97316", end: "#FACC15", accent: "#EC4899" },
-  "poster-a2": { start: "#818CF8", end: "#EC4899", accent: "#FB923C" },
-  "kartu-pos": { start: "#34D399", end: "#0EA5E9", accent: "#FDBA74" },
-  "stiker-label": { start: "#4ADE80", end: "#14B8A6", accent: "#FB7185" },
-  "foto-produk": { start: "#FBBF24", end: "#F472B6", accent: "#38BDF8" },
-  "desain-web": { start: "#38BDF8", end: "#6366F1", accent: "#F472B6" },
-  copywriting: { start: "#FB923C", end: "#F43F5E", accent: "#FDE047" },
-  default: { start: "#38BDF8", end: "#8B5CF6", accent: "#F472B6" },
+  logo: { main: "#34D399", accent: "#F472B6" },
+  poster: { main: "#FB7185", accent: "#FDE047" },
+  feed: { main: "#C084FC", accent: "#FDBA74" },
+  kemasan: { main: "#2DD4BF", accent: "#FACC15" },
+  thumbnail: { main: "#F59E0B", accent: "#A78BFA" },
+  lain: { main: "#38BDF8", accent: "#F472B6" },
+  "spanduk-flexi": { main: "#FB923C", accent: "#FDE047" },
+  "poster-a3": { main: "#F43F5E", accent: "#FDE047" },
+  "kartu-nama": { main: "#38BDF8", accent: "#F0ABFC" },
+  "stiker-vinyl": { main: "#22D3EE", accent: "#F472B6" },
+  "kaos-dtf": { main: "#A78BFA", accent: "#38BDF8" },
+  "x-banner": { main: "#F97316", accent: "#EC4899" },
+  "poster-a2": { main: "#818CF8", accent: "#FB923C" },
+  "kartu-pos": { main: "#34D399", accent: "#FDBA74" },
+  "stiker-label": { main: "#4ADE80", accent: "#FB7185" },
+  "foto-produk": { main: "#FBBF24", accent: "#38BDF8" },
+  "desain-web": { main: "#38BDF8", accent: "#F472B6" },
+  copywriting: { main: "#FB923C", accent: "#FDE047" },
+  default: { main: "#38BDF8", accent: "#F472B6" },
 };
 
 function artwork(id: string, mainFill: string, accentFill: string): ReactNode {
@@ -29,11 +29,10 @@ function artwork(id: string, mainFill: string, accentFill: string): ReactNode {
     case "logo":
       return (
         <>
-          <circle cx={48} cy={43} r={21} fill={mainFill} fillOpacity={0.3} />
-          <path d="M48 27 60 43 48 59 36 43Z" fill={accentFill} fillOpacity={0.9} />
-          <circle cx={73} cy={51} r={17} fill={mainFill} fillOpacity={0.28} opacity={0.7} />
-          <path d="M86 14v13M79.5 20.5h13" stroke={accentFill} opacity={0.9} />
-          <path d="M20 72h80" opacity={0.22} strokeDasharray="3 5" />
+          <rect x={24} y={14} width={72} height={62} rx={4} fill="currentColor" fillOpacity={0.05} />
+          <path d="m60 23 17 30H68l-8-15-8 15H43Z" fill={mainFill} />
+          <path d="M55 44h10l5 9H50Z" fill={accentFill} />
+          <path d="M39 62h8M56 62h8M73 62h8" stroke={accentFill} strokeWidth={3} />
         </>
       );
 
@@ -51,24 +50,13 @@ function artwork(id: string, mainFill: string, accentFill: string): ReactNode {
     case "feed":
       return (
         <>
-          <g opacity={0.42}>
-            <rect x={17} y={20} width={26} height={50} rx={3} fill={accentFill} fillOpacity={0.34} />
-            <circle cx={27} cy={31} r={2.5} />
-            <path d="m22 49 6-7 5 5 4-4 4 6" />
-            <path d="M23 62h14" opacity={0.6} />
-          </g>
-          <g>
-            <rect x={47} y={12} width={26} height={58} rx={3} fill={mainFill} fillOpacity={0.7} />
-            <circle cx={57} cy={24} r={2.5} />
-            <path d="m52 43 6-7 5 5 4-4 4 6" />
-            <path d="M53 56h14" opacity={0.55} />
-          </g>
-          <g opacity={0.42}>
-            <rect x={77} y={20} width={26} height={50} rx={3} fill={mainFill} fillOpacity={0.34} />
-            <circle cx={87} cy={31} r={2.5} />
-            <path d="m82 49 6-7 5 5 4-4 4 6" />
-            <path d="M83 62h14" opacity={0.6} />
-          </g>
+          <rect x={24} y={16} width={72} height={58} rx={4} fill="currentColor" fillOpacity={0.05} />
+          <rect x={30} y={23} width={25} height={20} rx={2} fill={mainFill} />
+          <rect x={65} y={23} width={25} height={20} rx={2} fill={accentFill} />
+          <rect x={30} y={48} width={25} height={20} rx={2} fill={accentFill} />
+          <rect x={65} y={48} width={25} height={20} rx={2} fill={mainFill} />
+          <circle cx={42.5} cy={32} r={4} fill="currentColor" fillOpacity={0.65} stroke="none" />
+          <path d="m67 39 7-8 8 8Z" fill="currentColor" fillOpacity={0.65} stroke="none" />
         </>
       );
 
@@ -153,11 +141,10 @@ function artwork(id: string, mainFill: string, accentFill: string): ReactNode {
     case "stiker-vinyl":
       return (
         <>
-          <rect x={23} y={16} width={74} height={58} rx={4} fill={mainFill} fillOpacity={0.35} />
-          <rect x={29} y={22} width={62} height={46} rx={3} strokeDasharray="4 4" opacity={0.5} />
-          <circle cx={60} cy={42} r={14} fill={accentFill} fillOpacity={0.72} />
-          <path d="m50 47 7-8 6 5 5-6 6 9" stroke="white" />
-          <path d="M83 69c8-2 12-7 12-15" opacity={0.5} />
+          <path d="M35 17h50v42c0 8-6 14-14 14H35c-7 0-12-5-12-12V29c0-7 5-12 12-12Z" fill={mainFill} />
+          <path d="M35 23h50v35c-8-1-12 3-13 12H35c-4 0-7-3-7-7V29c0-3 3-6 7-6Z" fill="none" stroke="currentColor" strokeDasharray="3 3" opacity={0.7} />
+          <path d="m55 31 5 7 8-2-2 8 7 5-8 3-2 8-6-6-8 2 3-8-6-6 8-2Z" fill={accentFill} />
+          <path d="M72 59v11c0-7 5-11 13-12" fill="currentColor" fillOpacity={0.22} />
         </>
       );
 
@@ -187,12 +174,12 @@ function artwork(id: string, mainFill: string, accentFill: string): ReactNode {
     case "kartu-pos":
       return (
         <>
-          <rect x={22} y={26} width={76} height={48} rx={2} fill={mainFill} fillOpacity={0.4} />
-          <path d="M22 26 60 55 98 26" opacity={0.42} />
-          <rect x={76} y={32} width={14} height={12} rx={1} fill={accentFill} fillOpacity={0.85} strokeDasharray="2 2" opacity={0.9} />
-          <path d="M82 38h3" opacity={0.4} />
-          <path d="M32 63h26" opacity={0.35} />
-          <path d="M32 69h16" opacity={0.2} />
+          <rect x={22} y={24} width={76} height={50} rx={3} fill={mainFill} />
+          <rect x={29} y={31} width={39} height={29} rx={2} fill={accentFill} />
+          <circle cx={57} cy={37} r={4} fill="currentColor" fillOpacity={0.7} stroke="none" />
+          <path d="m32 55 10-10 8 7 6-5 9 10" fill="currentColor" fillOpacity={0.7} stroke="none" />
+          <rect x={77} y={31} width={13} height={13} rx={1} fill={accentFill} strokeDasharray="2 2" />
+          <path d="M76 51h14M76 57h14M76 63h10" stroke="currentColor" opacity={0.7} />
         </>
       );
 
@@ -214,26 +201,31 @@ function artwork(id: string, mainFill: string, accentFill: string): ReactNode {
     case "foto-produk":
       return (
         <>
-          <rect x={21} y={30} width={53} height={36} rx={4} fill={mainFill} fillOpacity={0.42} />
-          <path d="m33 30 4-7h21l4 7" />
-          <circle cx={47.5} cy={48} r={10} fill={accentFill} fillOpacity={0.88} />
-          <circle cx={47.5} cy={48} r={4} fill={mainFill} opacity={0.95} />
-          <path d="M66 36h6" opacity={0.5} />
-          <path d="M87 21v53M79 74h16" opacity={0.55} />
-          <path d="M79 21h16l-8 12Z" fill={accentFill} fillOpacity={0.92} />
+          <rect x={23} y={31} width={67} height={43} rx={5} fill={mainFill} />
+          <path d="m37 31 5-9h24l5 9" fill={mainFill} />
+          <circle cx={56} cy={52} r={15} fill="currentColor" fillOpacity={0.12} />
+          <circle cx={56} cy={52} r={10} fill={accentFill} />
+          <circle cx={56} cy={52} r={4} fill="currentColor" fillOpacity={0.75} stroke="none" />
+          <path d="m98 22 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" fill={accentFill} stroke="none" />
+          <path d="m98 53 2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="currentColor" fillOpacity={0.6} stroke="none" />
         </>
       );
 
     case "desain-web":
       return (
         <>
-          <rect x={18} y={18} width={84} height={54} rx={3} fill={mainFill} fillOpacity={0.38} />
-          <path d="M18 30h84" />
-          <circle cx={26} cy={24} r={1.6} fill={accentFill} stroke="none" />
-          <circle cx={33} cy={24} r={1.6} fill={accentFill} stroke="none" opacity={0.72} />
-          <rect x={26} y={38} width={30} height={26} rx={2} fill={accentFill} fillOpacity={0.72} opacity={0.9} />
-          <path d="M64 40h28M64 48h20M64 56h24" opacity={0.45} />
-          <path d="m77 57 3 13 4-4 5 8 3-2-5-8 6-1Z" fill={accentFill} fillOpacity={0.95} />
+          <rect x={13} y={13} width={67} height={45} rx={3} fill={mainFill} />
+          <rect x={18} y={18} width={57} height={35} rx={1} fill="currentColor" fillOpacity={0.08} />
+          <path d="M18 25h57" stroke="currentColor" opacity={0.55} />
+          <circle cx={23} cy={21.5} r={1.3} fill={accentFill} stroke="none" />
+          <circle cx={28} cy={21.5} r={1.3} fill="currentColor" fillOpacity={0.55} stroke="none" />
+          <rect x={23} y={31} width={21} height={16} rx={1} fill={accentFill} />
+          <path d="M49 33h20M49 38h16M49 43h19" stroke="currentColor" opacity={0.65} />
+          <path d="M37 58v7M55 58v7M29 65h34" />
+          <rect x={79} y={23} width={24} height={48} rx={4} fill={accentFill} />
+          <rect x={82} y={28} width={18} height={36} rx={2} fill="currentColor" fillOpacity={0.12} />
+          <path d="M86 35h10M86 40h10M86 45h7" stroke="currentColor" opacity={0.75} />
+          <circle cx={91} cy={67} r={1.5} fill="currentColor" stroke="none" />
         </>
       );
 
@@ -283,10 +275,9 @@ export function ProductIllustration({
   service: { id: string };
   className?: string;
 }) {
-  const paintId = `product-art-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const palette = PALETTES[service.id] ?? PALETTES.default;
-  const mainFill = `url(#${paintId}-main)`;
-  const accentFill = `url(#${paintId}-accent)`;
+  const mainFill = palette.main;
+  const accentFill = palette.accent;
 
   return (
     <svg
@@ -299,17 +290,6 @@ export function ProductIllustration({
       strokeLinejoin="round"
       className={`${className} catalog-service-art`}
     >
-      <defs>
-        <linearGradient id={`${paintId}-main`} x1="20" y1="12" x2="100" y2="78" gradientUnits="userSpaceOnUse">
-          <stop stopColor={palette.start} />
-          <stop offset="0.52" stopColor={palette.end} />
-          <stop offset="1" stopColor={palette.accent} />
-        </linearGradient>
-        <linearGradient id={`${paintId}-accent`} x1="30" y1="18" x2="90" y2="74" gradientUnits="userSpaceOnUse">
-          <stop stopColor={palette.accent} />
-          <stop offset="1" stopColor={palette.start} />
-        </linearGradient>
-      </defs>
       <g className="catalog-service-art__shape" vectorEffect="non-scaling-stroke">
         {artwork(service.id, mainFill, accentFill)}
       </g>

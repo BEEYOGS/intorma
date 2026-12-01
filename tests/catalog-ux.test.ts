@@ -30,12 +30,23 @@ test("every seeded catalog service has a colorful illustration palette", () => {
 
   assert.ok(serviceIds.length > 0, "catalog seed should define services");
   for (const id of serviceIds) {
-    assert.match(illustration, new RegExp(`(?:^|\\n)\\s*"?${id}"?: \\{ start: "#[\\da-f]{6}", end: "#[\\da-f]{6}", accent: "#[\\da-f]{6}" \\}`, "i"));
+    assert.match(illustration, new RegExp(`(?:^|\\n)\\s*"?${id}"?: \\{ main: "#[\\da-f]{6}", accent: "#[\\da-f]{6}" \\}`, "i"));
     assert.ok(illustration.includes(`case "${id}"`), `${id} should have a dedicated illustration`);
   }
-  assert.match(illustration, /const paintId = `product-art-\$\{useId\(\)/);
-  assert.match(illustration, /<linearGradient id=\{\`\$\{paintId\}-main\`\}/);
-  assert.match(illustration, /<linearGradient id=\{\`\$\{paintId\}-accent\`\}/);
+  assert.match(illustration, /const mainFill = palette\.main/);
+  assert.match(illustration, /const accentFill = palette\.accent/);
+});
+
+test("service artwork uses recognizable objects for web, photo, and postcard design", () => {
+  const webArtwork = illustration.slice(illustration.indexOf('case "desain-web":'), illustration.indexOf('case "copywriting":'));
+  const photoArtwork = illustration.slice(illustration.indexOf('case "foto-produk":'), illustration.indexOf('case "desain-web":'));
+  const postcardArtwork = illustration.slice(illustration.indexOf('case "kartu-pos":'), illustration.indexOf('case "stiker-label":'));
+
+  assert.match(webArtwork, /rect x=\{13\} y=\{13\} width=\{67\} height=\{45\}/);
+  assert.match(webArtwork, /rect x=\{79\} y=\{23\} width=\{24\} height=\{48\}/);
+  assert.match(photoArtwork, /circle cx=\{56\} cy=\{52\} r=\{10\}/);
+  assert.match(postcardArtwork, /rect x=\{22\} y=\{24\} width=\{76\} height=\{50\}/);
+  assert.match(postcardArtwork, /rect x=\{77\} y=\{31\} width=\{13\} height=\{13\}/);
 });
 
 test("catalog illustration motion is subtle and respects reduced-motion preferences", () => {
