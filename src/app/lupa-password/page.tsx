@@ -10,8 +10,8 @@ export default function ForgotPasswordPage() {
       <TopBar />
       <div data-motion-stagger className="wrap grid gap-10 py-12 sm:py-16 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-center">
         <div data-motion="reveal-left">
-          <p className="eyebrow mb-3">Portal klien</p>
-          <h1 className="display text-3xl sm:text-4xl">Lupa password? Pulihkan dengan OTP.</h1>
+          <p data-motion="hero-item" className="eyebrow mb-3">Portal klien</p>
+          <h1 data-motion="headline" className="display text-3xl sm:text-4xl">Lupa password? Pulihkan dengan OTP.</h1>
           <p className="mt-4 max-w-lg text-base leading-7 text-[var(--text-2)]">
             Masukkan email akun. Kami kirim kode 6 digit ke nomor WhatsApp yang tersimpan, lalu kamu
             bisa membuat password baru. Kode berlaku 10 menit dan hanya bisa dipakai sekali.

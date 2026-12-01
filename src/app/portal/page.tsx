@@ -75,7 +75,7 @@ export default async function PortalPage({
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
             <p className="eyebrow mb-1">Portal klien</p>
-            <h1 className="display text-2xl sm:text-3xl">Halo, {customer.name.split(" ")[0]}.</h1>
+            <h1 data-motion="headline" className="display text-2xl sm:text-3xl">Halo, {customer.name.split(" ")[0]}.</h1>
             <p className="mt-1 text-sm text-mute">Pantau dan kelola pesananmu dari sini.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
