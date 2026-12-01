@@ -363,7 +363,7 @@ export function DevAgentConsole() {
                   <div className={`rounded-tag-sm border p-3 ${selectedId === session.opencode_session_id ? "border-ink/50 bg-ink/[0.06]" : "border-transparent hover:border-line"}`}>
                     <button type="button" onClick={() => setSelectedId(session.opencode_session_id)} className="w-full text-left">
                       <span className="block truncate text-sm font-medium">{session.title}</span>
-                      <span className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] text-mute">
+                      <span className="mt-1 flex items-center justify-between gap-2 font-mono text-2xs text-mute">
                         <span>{session.target_scope}</span><span>{session.status}</span>
                       </span>
                     </button>
@@ -437,7 +437,7 @@ export function DevAgentConsole() {
               {messages.map((message) => (
                 <article key={message.key} className="rounded-tag-sm border border-line bg-black/10 p-4">
                   <div className="flex items-center justify-between gap-3">
-                    <p className="font-mono text-[10px] uppercase tracking-widest text-mute">{message.role === "assistant" ? "Agen" : "Admin"}</p>
+                    <p className="font-mono text-2xs uppercase tracking-widest text-mute">{message.role === "assistant" ? "Agen" : "Admin"}</p>
                     <button type="button" onClick={() => void navigator.clipboard.writeText(message.text)} className="text-xs text-mute underline underline-offset-2 hover:text-ink">Salin</button>
                   </div>
                   <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-sm leading-6 text-ink/90">{message.text}</pre>
