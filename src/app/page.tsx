@@ -1,5 +1,15 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Calculator,
+  Check,
+  CreditCard,
+  Layers3,
+  MessageCircle,
+  Palette,
+  Search,
+} from "lucide-react";
 import { TopBar } from "@/components/TopBar";
 import { ProductIllustration } from "@/components/ProductIllustration";
 import { StatusBadge } from "@/components/Chrome";
@@ -8,7 +18,7 @@ import { CopyTextButton } from "@/components/CopyTextButton";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
 import { STATUS_META, asStatus } from "@/lib/status";
 import { isAdmin } from "@/lib/auth";
-import { getPublicActivity, getProductStats } from "@/lib/data";
+import { getPublicActivity } from "@/lib/data";
 import { getServices } from "@/lib/db";
 import { sql } from "@/lib/db";
 import { tanggal } from "@/lib/format";
@@ -18,9 +28,15 @@ export const metadata = {
   alternates: { canonical: "/" },
 };
 
+const WORKFLOW_STEPS = [
+  { num: "01", title: "Pilih & atur", desc: "Pilih layanan, lalu tentukan paket atau spesifikasi yang tersedia.", icon: Palette },
+  { num: "02", title: "Lihat total", desc: "Total dihitung dari pilihanmu dan terlihat sebelum pesanan dibuat.", icon: Calculator },
+  { num: "03", title: "Bayar & konfirmasi", desc: "Transfer sesuai total, lalu kirim bukti transfer lewat WhatsApp.", icon: CreditCard },
+  { num: "04", title: "Lacak & terima", desc: "Pantau status lewat halaman lacak. File final dikirim setelah produksi.", icon: Search },
+] as const;
+
 export default async function ProductPage() {
-  const [stats, activity, admin, services, reviews] = await Promise.all([
-    getProductStats(),
+  const [activity, admin, services, reviews] = await Promise.all([
     getPublicActivity(),
     isAdmin(),
     getServices(),
@@ -35,6 +51,28 @@ export default async function ProductPage() {
     `.then((rows) => rows as Array<{ name: string; rating: number; comment: string; created_at: string | Date; service: string | null }>),
   ]);
   const featuredServices = services.slice(0, 9);
+  const serviceHighlights = [
+    {
+      icon: Layers3,
+      title: `${services.length} layanan aktif`,
+      description: "Desain, cetak, dan kebutuhan kreatif dalam satu katalog.",
+    },
+    {
+      icon: Calculator,
+      title: "Harga transparan",
+      description: "Atur paket atau spesifikasi; total terlihat sebelum pesanan dibuat.",
+    },
+    {
+      icon: Search,
+      title: "Progres dapat dilacak",
+      description: "Pantau pesanan menggunakan kode yang kamu terima.",
+    },
+    {
+      icon: MessageCircle,
+      title: "Bantuan langsung",
+      description: "Tanyakan spesifikasi lewat WhatsApp sebelum memesan.",
+    },
+  ];
 
   return (
     <div className="animate-in">
@@ -48,44 +86,31 @@ export default async function ProductPage() {
               Ide kamu, dibikin kelihatan.
             </h1>
             <p className="text-lg leading-relaxed text-[var(--text-2)] max-w-xl mb-8">
-              Logo, poster, konten sosial, kemasan, sampai spanduk dan kartu nama. Pilih layanan, isi jumlahnya, harga langsung terhitung. Tanpa tanya-tanya dulu.
+              Logo, poster, konten sosial, kemasan, sampai spanduk dan kartu nama. Pilih layanan, atur paket atau spesifikasinya, lalu lihat total sebelum membuat pesanan.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Link href="/order" className="btn btn-primary">
-                Mulai pesan
+                Mulai pesan <ArrowRight aria-hidden className="size-4" />
               </Link>
               <Link href="/lacak" className="btn btn-ghost">
-                Lacak pesanan
+                <Search aria-hidden className="size-4" /> Lacak pesanan
               </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Stats bar */}
-      <section className="border-y border-[var(--border)]">
+      {/* Service highlights */}
+      <section aria-label="Keunggulan layanan" className="border-y border-[var(--border)]">
         <div className="wrap">
-          <div className="stat-grid">
-            <div className="stat-cell">
-              <div className="stat-value">{stats.services}</div>
-              <div className="stat-label">Layanan aktif</div>
-            </div>
-            <div className="stat-cell">
-              <div className="stat-value">{stats.orders}</div>
-              <div className="stat-label">Total pesanan</div>
-            </div>
-            <div className="stat-cell">
-              <div className="stat-value">{stats.menunggu}</div>
-              <div className="stat-label">Menunggu</div>
-            </div>
-            <div className="stat-cell">
-              <div className="stat-value">{stats.dikerjakan}</div>
-              <div className="stat-label">Dikerjakan</div>
-            </div>
-            <div className="stat-cell">
-              <div className="stat-value">{stats.selesi}</div>
-              <div className="stat-label">Selesai</div>
-            </div>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-sharp)] border border-[var(--border)] bg-[var(--border)] lg:grid-cols-4">
+            {serviceHighlights.map(({ icon: Icon, title, description }) => (
+              <article key={title} className="bg-[var(--panel)] p-4 sm:p-5">
+                <Icon aria-hidden className="size-5 text-[var(--accent-2)]" />
+                <h2 className="mt-3 text-sm font-semibold text-[var(--text)]">{title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--text-3)]">{description}</p>
+              </article>
+            ))}
           </div>
         </div>
       </section>
@@ -98,7 +123,7 @@ export default async function ProductPage() {
               <p className="eyebrow mb-2">Layanan & harga</p>
               <h2 className="display text-2xl sm:text-3xl">Pilih bentuk yang kamu butuhkan.</h2>
             </div>
-            <Link href="/order" className="btn btn-ghost text-sm">
+            <Link href="/katalog" className="btn btn-ghost text-sm">
               Semua layanan <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
@@ -152,16 +177,16 @@ export default async function ProductPage() {
           <h2 className="display text-2xl sm:text-3xl mb-10">Jelas dari awal sampai akhir.</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--border)] border border-[var(--border)] rounded-[var(--radius-sharp)] overflow-hidden">
-            {[
-              { num: "01", title: "Pilih & atur", desc: "Pilih layanan, lalu tentukan bahan, ukuran, finishing, dan jumlah." },
-              { num: "02", title: "Lihat total", desc: "Harga dihitung otomatis dan langsung terlihat sebelum kamu memesan." },
-              { num: "03", title: "Bayar", desc: "Transfer sesuai total, lalu kirim bukti transfer lewat WhatsApp." },
-              { num: "04", title: "Selesai", desc: "Status dipantau lewat halaman lacak. File final dikirim setelah produksi." },
-            ].map((step) => (
-              <div key={step.num} className="bg-[var(--panel)] p-6">
-                <span className="mono text-xs text-[var(--text-3)] mb-4 block">{step.num}</span>
-                <h3 className="text-base font-medium text-[var(--text)] mb-2">{step.title}</h3>
-                <p className="text-sm text-[var(--text-2)] leading-relaxed">{step.desc}</p>
+            {WORKFLOW_STEPS.map(({ num, title, desc, icon: Icon }) => (
+              <div key={num} className="bg-[var(--panel)] p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <span className="mono text-xs text-[var(--text-3)]">{num}</span>
+                  <span className="grid size-9 place-items-center rounded-tag-sm border border-line bg-white/[0.03]">
+                    <Icon aria-hidden className="size-4 text-[var(--accent-2)]" />
+                  </span>
+                </div>
+                <h3 className="text-base font-medium text-[var(--text)] mb-2">{title}</h3>
+                <p className="text-sm text-[var(--text-2)] leading-relaxed">{desc}</p>
               </div>
             ))}
           </div>
@@ -180,15 +205,15 @@ export default async function ProductPage() {
               </p>
               <ul className="mt-6 space-y-2 text-sm text-[var(--text-2)]">
                 <li className="flex items-start gap-2">
-                  <span className="text-[var(--accent-2)] mt-0.5">—</span>
+                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-[var(--accent-2)]" />
                   Nominal sesuai total di halaman pesanan.
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-[var(--accent-2)] mt-0.5">—</span>
+                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-[var(--accent-2)]" />
                   Status pembayaran ditandai lunas oleh admin.
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-[var(--accent-2)] mt-0.5">—</span>
+                  <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-[var(--accent-2)]" />
                   Bukti transfer bisa dikirim langsung di WhatsApp.
                 </li>
               </ul>
