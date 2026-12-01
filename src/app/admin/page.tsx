@@ -346,7 +346,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
         </Link>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-motion-stagger className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Baru" value={count("menunggu")} hint="menunggu konfirmasi" href={keepSearch("/admin?s=menunggu")} />
         <Stat label="Dikerjakan" value={count("dikerjakan") + count("revisi")} hint="termasuk revisi" />
         <Stat label="Selesai" value={count("selesai")} hint="total pesanan selesai" />
@@ -361,7 +361,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
           <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">SLA produksi</h2>
           <p className="text-xs text-mute">Dihitung dari deadline pesanan aktif</p>
         </div>
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <div data-motion-stagger className="mt-3 grid gap-2 sm:grid-cols-3">
           <SlaStat
             label="OVERDUE"
             value={Number(slaRows?.overdue ?? 0)}
@@ -393,7 +393,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
               {focusItems.reduce((sum, item) => sum + item.value, 0)} hal perlu dicek
             </p>
           </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div data-motion-stagger className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {focusItems.map((item) => (
               <FocusLink key={item.label} {...item} />
             ))}
@@ -793,11 +793,11 @@ function Stat({ label, value, hint, href }: { label: string; value: number; hint
   );
   const className = "block rounded-tag-lg border border-line bg-panel/50 p-4 transition-colors sm:p-5";
   return href ? (
-    <Link href={href} className={`${className} hover:border-accent/30`}>
+    <Link data-motion="reveal" href={href} className={`${className} hover:border-accent/30`}>
       {body}
     </Link>
   ) : (
-    <div className={className}>{body}</div>
+    <div data-motion="reveal" className={className}>{body}</div>
   );
 }
 
@@ -825,17 +825,18 @@ function SlaStat({
   );
   const className = "block rounded-tag-sm border border-line bg-panel/60 px-3 py-3 transition-colors";
   return href ? (
-    <Link href={href} className={`${className} hover:border-accent/30`}>
+    <Link data-motion="reveal" href={href} className={`${className} hover:border-accent/30`}>
       {body}
     </Link>
   ) : (
-    <div className={className}>{body}</div>
+    <div data-motion="reveal" className={className}>{body}</div>
   );
 }
 
 function FilterLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
   return (
     <Link
+      data-motion="reveal"
       href={href}
       aria-current={active ? "page" : undefined}
       className={`inline-flex min-h-12 shrink-0 items-center rounded-tag-sm border px-3.5 text-sm font-semibold transition-colors sm:min-h-10 sm:shrink ${
@@ -862,6 +863,7 @@ function FocusLink({
 }) {
   return (
     <Link
+      data-motion="reveal"
       href={href}
       className="group flex items-center gap-3 rounded-tag-sm border border-line bg-panel/60 p-3 transition-colors hover:border-[var(--border-2)]"
     >

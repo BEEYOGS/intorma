@@ -218,14 +218,14 @@ export default async function AnalitikPage({
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-motion-stagger className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Total pesanan" value={total} hint={`${paidCount} lunas`} />
         <Kpi label="Pendapatan" value={rupiah(revenue)} hint={`rata-rata ${rupiah(avgPrice)}`} />
         <Kpi label="Selesai" value={done} hint={`${cancelled} batal`} />
         <Kpi label="Belum dibayar" value={unpaid} hint="harga sudah disepakati" />
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+      <div data-motion-stagger className="mt-8 grid gap-6 lg:grid-cols-2">
         <DailyChart
           rows={byDay.map((r) => ({
             day: String(r.day),
@@ -234,7 +234,7 @@ export default async function AnalitikPage({
           }))}
         />
 
-        <section className="rounded-tag-lg border border-line bg-panel/40 p-5">
+        <section data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/40 p-5">
           <h2 className="text-sm font-semibold">Pendapatan per layanan</h2>
           {byService.length === 0 ? (
             <p className="mt-6 text-sm text-mute">Belum ada data.</p>
@@ -261,7 +261,7 @@ export default async function AnalitikPage({
         </section>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div data-motion-stagger className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-tag-lg border border-line bg-panel/40 p-5">
           <h2 className="text-sm font-semibold">Pertumbuhan & operasional</h2>
           <div className="mt-4 grid grid-cols-2 gap-3">
@@ -439,7 +439,7 @@ export default async function AnalitikPage({
 
 function Kpi({ label, value, hint }: { label: string; value: string | number; hint: string }) {
   return (
-    <div className="rounded-tag-lg border border-line bg-panel/50 p-5 sm:p-6">
+    <div data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/50 p-5 sm:p-6">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">{label}</p>
       <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">{value}</p>
       <p className="mt-1 text-xs text-mute">{hint}</p>

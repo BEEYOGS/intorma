@@ -18,7 +18,7 @@ export function FaqBrowser({ faqs }: { faqs: Array<{ q: string; a: string }> }) 
 
   return (
     <div className="space-y-4">
-      <div className="card p-4">
+      <div data-motion="reveal" className="card p-4">
         <label className="relative block">
           <span className="sr-only">Cari pertanyaan</span>
           <Search aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-3)]" />
@@ -67,9 +67,9 @@ export function FaqBrowser({ faqs }: { faqs: Array<{ q: string; a: string }> }) 
           <p className="mt-2 text-sm text-mute">Coba kata kunci lain atau hubungi kami lewat WhatsApp.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div data-motion-stagger className="space-y-3">
           {visible.map((item) => (
-            <details key={`${item.q}-${version}`} className="card group p-5" open={openAll}>
+            <details key={`${item.q}-${version}`} data-motion="reveal" className="card group p-5" open={openAll}>
               <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
                 <span>{item.q}</span>
                 <span aria-hidden className="text-[var(--text-3)] transition-transform group-open:rotate-45">+</span>

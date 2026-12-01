@@ -13,7 +13,7 @@ export function DailyChart({ rows }: { rows: Row[] }) {
     metric === "count" ? `${row.n} pesanan` : rupiah(row.revenue);
 
   return (
-    <section className="rounded-tag-lg border border-line bg-panel/40 p-5">
+    <section data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/40 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">Pesanan per hari</h2>
         <div className="flex items-center gap-1 rounded-tag-sm border border-line p-0.5" role="group" aria-label="Metrik grafik">
@@ -46,7 +46,7 @@ export function DailyChart({ rows }: { rows: Row[] }) {
             return (
               <div key={row.day} className="flex min-w-[2rem] flex-col items-center gap-1">
                 <div
-                  className="w-full rounded-t bg-accent/70"
+                  className="daily-chart-bar w-full rounded-t bg-accent/70"
                   style={{ height: `${height}px` }}
                   title={`${tanggal(row.day)}: ${label(row)}`}
                 />

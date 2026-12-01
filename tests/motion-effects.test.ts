@@ -14,6 +14,13 @@ const orderForm = source("src/components/OrderForm.tsx");
 const printCalculator = source("src/components/PrintCalculator.tsx");
 const trackingPage = source("src/app/lacak/page.tsx");
 const customerPortal = source("src/app/portal/page.tsx");
+const faqBrowser = source("src/components/FaqBrowser.tsx");
+const customerAuth = source("src/components/CustomerAuthForm.tsx");
+const paymentPage = source("src/app/bayar/[kode]/page.tsx");
+const trackedOrderPage = source("src/app/lacak/[kode]/page.tsx");
+const adminDashboard = source("src/app/admin/page.tsx");
+const adminAnalytics = source("src/app/admin/analitik/page.tsx");
+const dailyChart = source("src/components/DailyChart.tsx");
 const motionStyles = css.slice(css.indexOf("/* GSAP-inspired motion"), css.indexOf("/* Garis alur"));
 
 test("storefront motion uses the existing brand and progressive scroll timelines", () => {
@@ -34,6 +41,17 @@ test("motion carries through ordering, print calculator, tracking, and customer 
   assert.match(customerPortal, /data-motion-stagger className="mt-7 grid/);
   assert.match(css, /\.service-option:hover \.service-option__surface/);
   assert.match(css, /\.preset-tile:hover/);
+});
+
+test("motion also supports FAQ, account, order status, payment, and admin metrics", () => {
+  assert.match(faqBrowser, /data-motion-stagger className="space-y-3"/);
+  assert.match(customerAuth, /data-motion="reveal"/);
+  assert.match(paymentPage, /data-motion-stagger/);
+  assert.match(trackedOrderPage, /data-motion="reveal"/);
+  assert.match(adminDashboard, /data-motion-stagger/);
+  assert.match(adminAnalytics, /data-motion-stagger/);
+  assert.match(dailyChart, /daily-chart-bar/);
+  assert.match(css, /\.daily-chart-bar\s*\{[^}]*transition:\s*height/);
 });
 
 test("custom movement is disabled when reduced motion is requested", () => {

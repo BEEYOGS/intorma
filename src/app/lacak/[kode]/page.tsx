@@ -130,7 +130,7 @@ export default async function TrackPage({
       <div>
         <RememberOrder code={order.code} label={order.service ?? "Pesanan"} />
         <div className="border-b border-line bg-sand/40">
-          <div className="wrap pb-10 pt-8 sm:pb-12 sm:pt-10">
+          <div data-motion="reveal" className="wrap pb-10 pt-8 sm:pb-12 sm:pt-10">
             {baru && (
               <div className={`mb-9 overflow-hidden rounded-tag-lg border p-5 sm:p-6 ${wa === "0" ? "border-dashed border-silver/45 bg-silver/[0.08]" : "border-accent/25 bg-accent/[0.07]"}`}>
                 <div className="flex flex-wrap items-start justify-between gap-5">
@@ -182,7 +182,7 @@ export default async function TrackPage({
 
         <div className="wrap grid gap-8 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-12">
           <div>
-            <section aria-labelledby="status-sekarang" className="card p-6 sm:p-7">
+            <section data-motion="reveal" aria-labelledby="status-sekarang" className="card p-6 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="eyebrow">Status sekarang</p>
                 <span className="tag" style={{ color: meta.color, borderColor: `color-mix(in srgb, ${meta.color} 35%, transparent)` }}>
@@ -212,7 +212,7 @@ export default async function TrackPage({
               <StatusTree status={st} events={events} note={order.note} />
             </section>
 
-            <section aria-label="Langkah berikutnya" className="mt-4 flex gap-3 rounded-tag-sm border border-accent/20 bg-accent/[0.05] px-4 py-3.5">
+            <section data-motion="reveal" aria-label="Langkah berikutnya" className="mt-4 flex gap-3 rounded-tag-sm border border-accent/20 bg-accent/[0.05] px-4 py-3.5">
               <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-white">
                 →
               </span>
@@ -227,7 +227,7 @@ export default async function TrackPage({
           <aside className="grid gap-5 lg:sticky lg:top-24">
             <NotaQrCard code={order.code} accessToken={accessToken} />
             {order.price ? (
-              <section aria-label="Pembayaran" className="card p-5 sm:p-6">
+              <section data-motion="reveal" aria-label="Pembayaran" className="card p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <p className="eyebrow">Pembayaran</p>
                   <span className="tag !border-line !text-ink">
@@ -325,7 +325,7 @@ export default async function TrackPage({
                 )}
               </section>
             ) : (
-              <section aria-label="Pembayaran" className="card border-dashed p-5 sm:p-6">
+              <section data-motion="reveal" aria-label="Pembayaran" className="card border-dashed p-5 sm:p-6">
                 <p className="eyebrow">Pembayaran</p>
                 <p className="mt-3 font-semibold">Menunggu harga dari admin</p>
                 <p className="mt-1 text-sm leading-6 text-mute">
@@ -334,7 +334,7 @@ export default async function TrackPage({
               </section>
             )}
 
-            <section aria-label="Detail pesanan" className="card p-5 sm:p-6">
+            <section data-motion="reveal" aria-label="Detail pesanan" className="card p-5 sm:p-6">
               <p className="eyebrow">Spesifikasi pesanan</p>
               <dl className="mt-4 space-y-3 text-sm">
                 <div className="flex items-baseline justify-between gap-4">
@@ -385,7 +385,7 @@ export default async function TrackPage({
             </section>
 
             {st === "selesai" && (
-              <section className="card p-5 sm:p-6">
+              <section data-motion="reveal" className="card p-5 sm:p-6">
                 <p className="eyebrow">Ulasan</p>
                 <h2 className="mt-2 text-lg font-semibold tracking-tight">Bagaimana hasilnya?</h2>
                 <p className="mt-1 text-sm text-mute">Bantu kami tumbuh dengan ulasan singkat. Akan tampil setelah disetujui admin.</p>

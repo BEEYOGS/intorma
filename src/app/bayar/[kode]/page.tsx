@@ -70,7 +70,7 @@ function parseRaw(value: unknown): ChargeRaw {
 
 function Step({ index, label, state }: { index: number; label: string; state: "done" | "active" | "todo" }) {
   return (
-    <li className="flex items-center gap-2">
+    <li data-motion="reveal" className="flex items-center gap-2">
       <span
         className={`grid size-6 place-items-center rounded-full border text-xs font-bold ${
           state === "done"
@@ -146,7 +146,7 @@ export default async function PayPage({
         </Link>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div>
+          <div data-motion="reveal">
             <p className="eyebrow">Pembayaran aman</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
               {order.paid ? "Pembayaran selesai" : "Selesaikan pesanan"}
@@ -157,7 +157,7 @@ export default async function PayPage({
                 : "Pilih metode, bayar sesuai nominal, lalu status pesanan berubah otomatis."}
             </p>
 
-            <ol className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <ol data-motion-stagger className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
               <Step index={1} label="Pilih metode" state={order.paid || showInstruction ? "done" : "active"} />
               <Step
                 index={2}
@@ -167,7 +167,7 @@ export default async function PayPage({
               <Step index={3} label="Lunas" state={order.paid ? "done" : "todo"} />
             </ol>
 
-            <section className="card mt-6 p-5 sm:p-6">
+            <section data-motion="reveal" className="card mt-6 p-5 sm:p-6">
               {order.paid ? (
                 <div className="py-6 text-center">
                   <span className="mx-auto grid size-14 place-items-center rounded-full border border-accent/40 bg-accent/10 text-accent">
@@ -314,8 +314,8 @@ export default async function PayPage({
             </section>
           </div>
 
-          <aside className="grid content-start gap-4">
-            <section className="card p-5">
+          <aside data-motion-stagger className="grid content-start gap-4">
+            <section data-motion="reveal" className="card p-5">
               <p className="eyebrow">Ringkasan</p>
               <div className="mt-4 space-y-3 text-sm">
                 <div className="flex items-baseline justify-between gap-3">
@@ -351,7 +351,7 @@ export default async function PayPage({
               </div>
             </section>
 
-            <section className="card p-5">
+            <section data-motion="reveal" className="card p-5">
               <p className="flex items-center gap-2 text-sm font-semibold">
                 <ShieldCheck aria-hidden className="size-4 text-accent" />
                 Diproses Midtrans

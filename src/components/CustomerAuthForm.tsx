@@ -12,7 +12,7 @@ export function CustomerAuthForm({ next = "/portal" }: { next?: string }) {
   const [registerState, registerAction, registerPending] = useActionState<CustomerState, FormData>(registerCustomer, null);
 
   return (
-    <div className="card overflow-hidden">
+    <div data-motion="reveal" className="card overflow-hidden">
       <div className="grid grid-cols-2 border-b border-[var(--border)]" role="tablist" aria-label="Akun">
         {([
           ["login", "Masuk"],

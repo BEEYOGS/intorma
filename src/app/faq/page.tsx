@@ -54,7 +54,7 @@ export default function FaqPage() {
       <TopBar />
       <div>
         <section className="pb-10 pt-20 sm:pb-12 sm:pt-28">
-          <div className="wrap max-w-3xl">
+          <div data-motion="reveal" className="wrap max-w-3xl">
             <p className="eyebrow mb-4">Pertanyaan yang sering diajukan</p>
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
               Semua yang perlu kamu tahu sebelum memesan.
@@ -73,7 +73,7 @@ export default function FaqPage() {
 
         <section className="pb-20">
           <div className="wrap max-w-3xl">
-            <div className="card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div data-motion="reveal" className="card flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-sm font-medium">Masih ada pertanyaan?</p>
                 <p className="mt-1 text-xs text-[var(--text-3)]">Kami balas lewat WhatsApp, biasanya dalam beberapa menit.</p>
