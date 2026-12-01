@@ -101,6 +101,11 @@ export default async function ProductPage() {
                   Lihat layanan
                 </a>
               </div>
+              <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-xs text-[var(--text-3)]">
+                <li className="flex items-center gap-2"><Check aria-hidden className="size-3.5 text-accent" /> Harga transparan</li>
+                <li className="flex items-center gap-2"><Check aria-hidden className="size-3.5 text-accent" /> Progres dapat dilacak</li>
+                <li className="flex items-center gap-2"><Check aria-hidden className="size-3.5 text-accent" /> File final via Drive</li>
+              </ul>
             </div>
             {featuredServices[0] && (
               <Link
