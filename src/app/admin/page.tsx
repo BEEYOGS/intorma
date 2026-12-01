@@ -306,7 +306,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <p className="eyebrow">Admin</p>
-          <h1 className="display mt-4 text-4xl sm:text-5xl">Pesanan</h1>
+          <h1 data-motion="headline" className="display mt-4 text-4xl sm:text-5xl">Pesanan</h1>
           <p className="mt-2 text-sm text-mute">Kelola brief, harga, status, dan pembayaran.</p>
         </div>
         <div className="rounded-tag-sm border border-accent/20 bg-accent/[0.06] px-4 py-2.5 text-sm">
