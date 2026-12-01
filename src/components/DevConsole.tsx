@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import Image from "next/image";
 import {
   Activity,
   ArrowRight,
@@ -44,6 +45,14 @@ const HEALTH_KEY_BY_CONTEXT: Record<DevContextCard["key"], HealthKey> = {
   drive: "gdrive",
   wa: "fonnte",
   opencode: "opencode",
+};
+const INTEGRATION_LOGOS: Record<DevContextCard["key"], string> = {
+  repo: "/brand/integrations/github.svg",
+  vercel: "/brand/integrations/vercel.svg",
+  neon: "/brand/integrations/neon.svg",
+  drive: "/brand/integrations/google-drive.svg",
+  wa: "/brand/integrations/whatsapp.svg",
+  opencode: "/brand/opencode.svg",
 };
 
 type ModelOption = { id: string; label: string; available: boolean };
@@ -929,7 +938,13 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                           className="flex min-h-28 flex-col justify-between rounded-[var(--radius-sharp)] border border-line bg-panel/40 p-3 transition-colors hover:border-accent/40"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <span className="text-sm font-semibold text-[var(--text)]">{context.title}</span>
+                            <Image
+                              src={INTEGRATION_LOGOS[context.key]}
+                              alt={context.title}
+                              width={32}
+                              height={32}
+                              className="size-8 shrink-0 rounded-tag-sm bg-black p-1.5 object-contain"
+                            />
                             <span className={`mono rounded-tag-sm border px-2 py-0.5 text-2xs ${statusClass}`}>{label}</span>
                           </div>
                           <span className="mt-2 text-xs leading-5 text-mute">{context.role}</span>

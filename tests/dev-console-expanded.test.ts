@@ -77,6 +77,23 @@ test("dev console has accessible tabs, wordmark, official logo asset, and no moc
   assert.doesNotMatch(consoleUI, /mock|dummy|fake|contoh data|lorem ipsum/i);
 });
 
+test("integration map uses local brand logos with accessible names", () => {
+  const logos = [
+    ["GitHub", "public/brand/integrations/github.svg"],
+    ["Vercel", "public/brand/integrations/vercel.svg"],
+    ["Neon", "public/brand/integrations/neon.svg"],
+    ["Google Drive", "public/brand/integrations/google-drive.svg"],
+    ["WhatsApp", "public/brand/integrations/whatsapp.svg"],
+  ] as const;
+  assert.match(consoleUI, /const INTEGRATION_LOGOS: Record<DevContextCard\["key"\], string>/);
+  assert.match(consoleUI, /alt=\{context\.title\}/);
+  assert.match(consoleUI, /opencode: "\/brand\/opencode\.svg"/);
+  assert.doesNotMatch(consoleUI, /<span className="text-sm font-semibold text-\[var\(--text\)\]">\{context\.title\}<\/span>/);
+  for (const [name, path] of logos) {
+    assert.match(source(path), new RegExp(`<title>${name}<\\/title>`));
+  }
+});
+
 test("dev console keeps real session/message behavior and owner-only boundaries", () => {
   assert.match(consoleUI, /view=status/);
   assert.match(consoleUI, /view=sessions/);
