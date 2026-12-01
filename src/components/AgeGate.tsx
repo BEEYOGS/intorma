@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKe
 import { writeAgeChoiceCookie, type AgeChoice } from "@/lib/comfort";
 
 /**
- * Konfirmasi usia dibuat sesederhana mungkin: dua pilihan besar, tanpa input
- * tanggal lahir. Pilihan "40 tahun ke atas" mengaktifkan tampilan nyaman.
+ * Pilihan preferensi tampilan, bukan pertanyaan usia. Dua opsi besar tanpa input
+ * tanggal lahir. Pilihan "Teks dan tombol lebih besar" mengaktifkan tampilan nyaman.
  */
 export function AgeGate() {
   const [open, setOpen] = useState(true);
@@ -68,28 +68,28 @@ export function AgeGate() {
       >
         <p className="eyebrow">Sebelum mulai</p>
         <h2 id="age-gate-title" className="display mt-3 text-2xl font-semibold">
-          Supaya nyaman dibaca
+          Pilih tampilan yang nyaman
         </h2>
         <p id="age-gate-desc" className="mt-4 text-base leading-relaxed text-[var(--text-2)]">
-          Apakah usia Anda <strong className="font-semibold text-[var(--text)]">40 tahun ke atas</strong>?
-          Jika ya, kami perbesar tulisan dan tombolnya. Pilihan ini bisa diubah kapan saja lewat
-          tombol “Teks besar” di bagian atas atau bawah halaman.
+          Pilih ukuran teks dan tombol yang paling nyaman untukmu. Pilihan ini bisa diubah
+          kapan saja lewat tombol <strong className="font-semibold text-[var(--text)]">Teks besar</strong>
+          di bagian atas atau bawah halaman.
         </p>
         <div className="mt-7 grid gap-3">
           <button
             ref={firstButtonRef}
             type="button"
-            onClick={() => choose("comfort")}
-            className="btn btn-primary min-h-14 w-full !h-auto px-5 text-base font-semibold sm:text-lg"
-          >
-            Ya, 40 tahun ke atas
-          </button>
-          <button
-            type="button"
             onClick={() => choose("standard")}
             className="btn btn-ghost min-h-14 w-full !h-auto px-5 text-base font-semibold sm:text-lg"
           >
-            Belum, di bawah 40 tahun
+            Tampilan standar
+          </button>
+          <button
+            type="button"
+            onClick={() => choose("comfort")}
+            className="btn btn-primary min-h-14 w-full !h-auto px-5 text-base font-semibold sm:text-lg"
+          >
+            Teks dan tombol lebih besar
           </button>
         </div>
       </div>

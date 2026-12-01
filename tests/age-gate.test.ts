@@ -37,8 +37,8 @@ test("layout gates first visit from a server-read cookie", () => {
   assert.match(layout, /data-age-gate=\{ageChoice \? "done" : "pending"\}/);
   assert.match(layout, /ageChoice \? null : <AgeGate \/>/);
   assert.match(gate, /aria-modal="true"/);
-  assert.match(gate, /Ya, 40 tahun ke atas/);
-  assert.match(gate, /Belum, di bawah 40 tahun/);
+  assert.match(gate, /Tampilan standar/);
+  assert.match(gate, /Teks dan tombol lebih besar/);
   assert.doesNotMatch(gate, /type="date"|type="number"/);
 });
 
