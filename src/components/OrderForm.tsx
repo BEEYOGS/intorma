@@ -925,7 +925,7 @@ export function OrderForm({
             </section>
           )}
 
-          {chosen && (
+          {chosen && currentStep === 1 && (
             <fieldset data-motion="reveal" id="step-spec">
               <p className="mb-5 text-sm text-mute">
                 {isArea
