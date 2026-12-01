@@ -262,7 +262,7 @@ export function FileLibrary({
 
   return (
     <>
-      <div className="card overflow-hidden">
+      <div data-motion="reveal" className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] p-4">
           <div>
             <p className="text-sm font-medium text-[var(--text)]">File saya</p>
@@ -343,11 +343,11 @@ export function FileLibrary({
             />
           </div>
         ) : (
-          <ul className="divide-y divide-[var(--border)]">
+          <ul data-motion-stagger className="divide-y divide-[var(--border)]">
             {files.map((file) => {
               const meta = fileMeta(file);
               return (
-                <li key={file.id} className="flex items-center gap-3 p-4 transition-colors hover:bg-white/[0.02]">
+                <li key={file.id} data-motion="reveal" className="flex items-center gap-3 p-4 transition-colors hover:bg-white/[0.02]">
                   <label className="grid size-12 shrink-0 place-items-center">
                     <input
                       type="checkbox"

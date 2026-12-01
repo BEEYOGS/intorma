@@ -56,7 +56,7 @@ export function CustomerList({
 
   return (
     <>
-      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
+      <div data-motion="reveal" className="card mb-4 flex flex-wrap items-end gap-3 p-4">
         <label className="w-full sm:w-auto">
           <span className="label">Urutkan</span>
           <select value={sort} onChange={(event) => setSort(event.target.value as Sort)} className="field cursor-pointer">
@@ -92,7 +92,7 @@ export function CustomerList({
       {rows.length === 0 ? (
         <p className="text-sm text-mute">Tidak ada pelanggan yang cocok dengan filter ini.</p>
       ) : (
-        <ul className="space-y-2.5">
+        <ul data-motion-stagger className="space-y-2.5">
           {rows.map((c, index) => {
             const wa = normalizeWA(String(c.wa));
             const items = history[String(c.wa)] ?? [];
@@ -100,7 +100,7 @@ export function CustomerList({
             const spent = Number(c.spent ?? 0);
             const due = Number(c.due ?? 0);
             return (
-              <li key={`${c.wa}-${index}`} className="rounded-tag-lg border border-line bg-panel/40">
+              <li key={`${c.wa}-${index}`} data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/40">
                 <details className="group">
                   <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-2 p-4 transition-colors hover:bg-white/[0.02]">
                     <span className="grid size-9 shrink-0 place-items-center rounded-tag-sm border border-line bg-white/[0.03] text-[var(--text-2)]">

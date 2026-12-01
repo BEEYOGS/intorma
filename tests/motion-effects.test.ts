@@ -21,6 +21,19 @@ const trackedOrderPage = source("src/app/lacak/[kode]/page.tsx");
 const adminDashboard = source("src/app/admin/page.tsx");
 const adminAnalytics = source("src/app/admin/analitik/page.tsx");
 const dailyChart = source("src/components/DailyChart.tsx");
+const contactPage = source("src/app/contact/page.tsx");
+const downloadPage = source("src/app/download/page.tsx");
+const installPage = source("src/app/install/page.tsx");
+const passwordRecoveryPage = source("src/app/lupa-password/page.tsx");
+const filesPage = source("src/app/portal/files/page.tsx");
+const dashboardPage = source("src/app/dashboard/page.tsx");
+const termsPage = source("src/app/terms/page.tsx");
+const privacyPage = source("src/app/privacy/page.tsx");
+const devAgent = source("src/components/DevAgentConsole.tsx");
+const adminAccounts = source("src/app/admin/akun/page.tsx");
+const adminReviews = source("src/app/admin/ulasan/page.tsx");
+const adminPayments = source("src/app/admin/pembayaran/page.tsx");
+const adminNotifications = source("src/app/admin/notifikasi/page.tsx");
 const motionStyles = css.slice(css.indexOf("/* GSAP-inspired motion"), css.indexOf("/* Garis alur"));
 
 test("storefront motion uses the existing brand and progressive scroll timelines", () => {
@@ -54,10 +67,34 @@ test("motion also supports FAQ, account, order status, payment, and admin metric
   assert.match(css, /\.daily-chart-bar\s*\{[^}]*transition:\s*height/);
 });
 
+test("motion extends to support, install, account recovery, files, and legal pages", () => {
+  assert.match(contactPage, /data-motion="reveal-left"/);
+  assert.match(downloadPage, /data-motion-stagger/);
+  assert.match(installPage, /data-motion="reveal"/);
+  assert.match(passwordRecoveryPage, /data-motion="reveal-right"/);
+  assert.match(filesPage, /data-motion-stagger/);
+  assert.match(dashboardPage, /data-motion="reveal-left"/);
+  assert.match(termsPage, /data-motion-stagger/);
+  assert.match(privacyPage, /data-motion-stagger/);
+});
+
+test("admin workspace uses varied scroll reveals and staggered execution cards", () => {
+  assert.match(devAgent, /data-motion-stagger aria-label="Status layanan"/);
+  assert.match(devAgent, /data-motion="reveal-right"/);
+  assert.match(devAgent, /data-motion-stagger className="mt-4 grid/);
+  assert.match(adminAccounts, /data-motion="reveal"/);
+  assert.match(adminReviews, /data-motion="reveal-left"/);
+  assert.match(adminPayments, /data-motion-stagger/);
+  assert.match(adminNotifications, /data-motion-stagger/);
+  assert.match(motionStyles, /@keyframes scroll-reveal-left/);
+  assert.match(motionStyles, /@keyframes scroll-reveal-right/);
+  assert.match(motionStyles, /@keyframes scroll-reveal-scale/);
+});
+
 test("custom movement is disabled when reduced motion is requested", () => {
   const reducedMotion = motionStyles.slice(motionStyles.indexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(reducedMotion, /\.hero-motion::before/);
-  assert.match(reducedMotion, /\[data-motion="reveal"\]/);
+  assert.match(reducedMotion, /\[data-motion\^="reveal"\]/);
   assert.match(reducedMotion, /animation: none !important/);
   assert.match(reducedMotion, /transform: none/);
 });

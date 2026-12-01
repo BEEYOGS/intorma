@@ -50,7 +50,7 @@ export default async function AuditPage({
 
   return (
     <AdminShell active="audit">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div data-motion="reveal-left" className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Audit</p>
           <h1 className="display mt-4 text-4xl sm:text-5xl">Log aktivitas</h1>
@@ -81,7 +81,7 @@ export default async function AuditPage({
           <p className="mt-2 text-sm text-mute">Aksi admin akan muncul di sini setelah dilakukan.</p>
         </div>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-tag-lg border border-line">
+        <div data-motion="reveal" className="mt-4 overflow-x-auto rounded-tag-lg border border-line">
           <table className="w-full text-sm">
             <thead className="bg-panel/60 text-xs uppercase tracking-[0.14em] text-mute">
               <tr>
@@ -92,9 +92,9 @@ export default async function AuditPage({
                 <th className="px-4 py-3 text-left font-semibold">Detail</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody data-motion-stagger className="divide-y divide-line">
               {rows.map((r) => (
-                <tr key={String(r.id)} className="align-top">
+                <tr key={String(r.id)} data-motion="reveal" className="align-top">
                   <td className="px-4 py-3 text-xs text-mute whitespace-nowrap">{tanggal(r.created_at)}</td>
                   <td className="px-4 py-3">
                     <span className="rounded-tag-sm border border-line bg-panel px-2 py-1 text-xs font-semibold">

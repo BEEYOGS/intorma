@@ -33,7 +33,7 @@ export function OutboxTable({ rows }: { rows: OutboxRow[] }) {
 
   return (
     <div>
-      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
+      <div data-motion="reveal" className="card mb-4 flex flex-wrap items-end gap-3 p-4">
         <label className="w-full sm:w-auto">
           <span className="label">Status</span>
           <select
@@ -54,7 +54,7 @@ export function OutboxTable({ rows }: { rows: OutboxRow[] }) {
       {visible.length === 0 ? (
         <p className="text-sm text-mute">Tidak ada pesan pada filter ini.</p>
       ) : (
-        <div className="overflow-x-auto rounded-tag-lg border border-line">
+        <div data-motion="reveal" className="overflow-x-auto rounded-tag-lg border border-line">
           <table className="w-full min-w-[42rem] text-sm">
             <thead className="bg-panel/60 text-xs uppercase tracking-[0.14em] text-mute">
               <tr>

@@ -84,8 +84,8 @@ export default async function DownloadPage() {
     <div className="animate-in">
       <TopBar />
       <div className="wrap py-10 sm:py-16">
-        <div className="flex flex-wrap items-end justify-between gap-5">
-          <div className="min-w-0">
+        <div data-motion-stagger className="flex flex-wrap items-end justify-between gap-5">
+          <div data-motion="reveal-left" className="min-w-0">
             <p className="eyebrow mb-2">Aplikasi</p>
             <h1 className="display text-3xl sm:text-4xl mb-3">Download in.torma</h1>
             <p className="max-w-2xl text-sm leading-6 text-[var(--text-2)]">
@@ -105,11 +105,13 @@ export default async function DownloadPage() {
               </a>
             </div>
           </div>
-          <DownloadDialog version={version} htmlUrl={releaseUrl} assets={assets} />
+          <div data-motion="reveal-right">
+            <DownloadDialog version={version} htmlUrl={releaseUrl} assets={assets} />
+          </div>
         </div>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          <div className="card flex flex-col p-5">
+        <div data-motion-stagger className="mt-8 grid gap-4 sm:grid-cols-2">
+          <div data-motion="reveal" className="card card-lift flex flex-col p-5">
             <div className="mb-3 flex items-center gap-3">
               <Monitor aria-hidden className="size-5 text-accent" />
               <p className="font-semibold">Desktop (Windows)</p>
@@ -137,7 +139,7 @@ export default async function DownloadPage() {
             </div>
           </div>
 
-          <div className="card flex flex-col p-5">
+          <div data-motion="reveal" className="card card-lift flex flex-col p-5">
             <div className="mb-3 flex items-center gap-3">
               <Smartphone aria-hidden className="size-5 text-accent" />
               <p className="font-semibold">Android (.apk)</p>
@@ -165,7 +167,7 @@ export default async function DownloadPage() {
             </div>
           </div>
 
-          <div className="card p-5 sm:col-span-2">
+          <div data-motion="reveal-scale" className="card p-5 sm:col-span-2">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <p className="font-semibold">Pasang dari browser (PWA)</p>

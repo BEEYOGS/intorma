@@ -34,7 +34,7 @@ export default async function SettingsAdmin() {
 
   return (
     <AdminShell active="settings">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow">Admin</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Pengaturan</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-mute">
@@ -42,7 +42,7 @@ export default async function SettingsAdmin() {
         </p>
       </div>
 
-      <section className="mt-9">
+      <section data-motion="reveal" className="mt-9">
         <h2 className="text-lg font-semibold tracking-tight">Pembayaran</h2>
         <p className="mt-1 max-w-xl text-sm leading-6 text-mute">
           Tampil di beranda, halaman lacak, dan pesan WhatsApp saat harga pesanan dikonfirmasi.
@@ -52,7 +52,7 @@ export default async function SettingsAdmin() {
         </div>
       </section>
 
-      <section className="mt-12">
+      <section data-motion="reveal" className="mt-12">
         <h2 className="text-lg font-semibold tracking-tight">WhatsApp</h2>
         <p className="mt-1 max-w-xl text-sm leading-6 text-mute">
           Notifikasi pesanan baru, perubahan status, dan balasan otomatis{" "}
@@ -72,7 +72,7 @@ export default async function SettingsAdmin() {
         </div>
       </section>
 
-      <section className="mt-12 max-w-2xl rounded-tag-lg border border-line bg-panel/40 p-5">
+      <section data-motion="reveal-scale" className="mt-12 max-w-2xl rounded-tag-lg border border-line bg-panel/40 p-5">
         <h2 className="text-lg font-semibold tracking-tight">Pengingat otomatis</h2>
         <p className="mt-1 text-sm leading-6 text-mute">
           Cron berjalan setiap hari pukul 09.00 WIB. Pesan klien dibatasi agar pengiriman tetap hemat.
@@ -139,7 +139,7 @@ export default async function SettingsAdmin() {
         </form>
       </section>
 
-      <section className="mt-12 max-w-2xl rounded-tag-lg border border-line bg-panel/40 p-5 text-sm leading-6 text-mute">
+      <section data-motion="reveal" className="mt-12 max-w-2xl rounded-tag-lg border border-line bg-panel/40 p-5 text-sm leading-6 text-mute">
         <p className="font-semibold text-ink">Kalau transfer belum masuk</p>
         <p className="mt-1">
           Biarkan “Pembayaran sudah masuk” tidak dicentang di pesanan. Halaman lacak klien akan

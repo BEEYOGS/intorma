@@ -12,7 +12,7 @@ export default async function DevAgentPage() {
 
   return (
     <AdminShell active="dev">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow">Admin · OpenCode Workspace</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Dev &amp; maintenance</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-mute">

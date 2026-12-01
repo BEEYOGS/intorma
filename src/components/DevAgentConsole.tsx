@@ -313,11 +313,11 @@ export function DevAgentConsole() {
 
   return (
     <div className="mt-7 space-y-6">
-      <section aria-label="Status layanan" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      <section data-motion-stagger aria-label="Status layanan" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {healthLabels.map(([key, label]) => {
           const state = health[key]?.status;
           return (
-            <div key={key} className="flex min-h-12 items-center justify-between gap-3 rounded-tag-sm border border-line bg-panel/60 px-3.5 py-2.5">
+            <div key={key} data-motion="reveal" className="flex min-h-12 items-center justify-between gap-3 rounded-tag-sm border border-line bg-panel/60 px-3.5 py-2.5">
               <span className="text-sm font-medium">{label}</span>
               <span className="inline-flex items-center gap-2 text-xs text-mute" title={health[key]?.detail}>
                 <span aria-hidden className={`size-2 rounded-full ${state === "online" ? "bg-emerald-400" : state === "offline" ? "bg-rose-400" : "bg-slate-400"}`} />
@@ -333,9 +333,9 @@ export function DevAgentConsole() {
 
       {error && <p role="alert" className="rounded-tag-sm border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-sm text-rose-100">{error}</p>}
 
-      <div className="grid gap-6 xl:grid-cols-[19rem_minmax(0,1fr)]">
+      <div data-motion-stagger className="grid gap-6 xl:grid-cols-[19rem_minmax(0,1fr)]">
         <aside className="space-y-4">
-          <section className="rounded-tag-lg border border-line bg-panel/50 p-4">
+          <section data-motion="reveal-left" className="rounded-tag-lg border border-line bg-panel/50 p-4">
             <h2 className="font-semibold">+ Tugas Dev Baru</h2>
             <form onSubmit={createSession} className="mt-4 grid gap-3">
               <label className="grid gap-1.5 text-sm">
@@ -352,14 +352,14 @@ export function DevAgentConsole() {
             </form>
           </section>
 
-          <section className="rounded-tag-lg border border-line bg-panel/50 p-4">
+          <section data-motion="reveal-left" className="rounded-tag-lg border border-line bg-panel/50 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-semibold">Sesi maintenance</h2>
               <span className="font-mono text-xs text-mute">{sessions.length}</span>
             </div>
-            <ul className="mt-3 max-h-[34rem] space-y-1 overflow-y-auto">
+            <ul data-motion-stagger className="mt-3 max-h-[34rem] space-y-1 overflow-y-auto">
               {sessions.map((session) => (
-                <li key={session.opencode_session_id}>
+                <li key={session.opencode_session_id} data-motion="reveal">
                   <div className={`rounded-tag-sm border p-3 ${selectedId === session.opencode_session_id ? "border-ink/50 bg-ink/[0.06]" : "border-transparent hover:border-line"}`}>
                     <button type="button" onClick={() => setSelectedId(session.opencode_session_id)} className="w-full text-left">
                       <span className="block truncate text-sm font-medium">{session.title}</span>
@@ -381,7 +381,7 @@ export function DevAgentConsole() {
         </aside>
 
         <section className="min-w-0 space-y-5">
-          <div className="rounded-tag-lg border border-line bg-panel/50">
+          <div data-motion="reveal-right" className="rounded-tag-lg border border-line bg-panel/50">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
               <div>
                 <p className="eyebrow">OpenCode Workspace</p>
@@ -397,12 +397,12 @@ export function DevAgentConsole() {
               </div>
             )}
             {permissionRequests.length > 0 && (
-              <section aria-label="Persetujuan tindakan OpenCode" aria-live="assertive" className="border-b border-amber-400/30 bg-amber-400/[0.06] px-5 py-4">
+              <section data-motion="reveal-scale" aria-label="Persetujuan tindakan OpenCode" aria-live="assertive" className="border-b border-amber-400/30 bg-amber-400/[0.06] px-5 py-4">
                 <p className="font-semibold text-amber-100">Persetujuan OpenCode diperlukan</p>
                 <p className="mt-1 text-xs text-mute">Izin hanya berlaku untuk permintaan ini; opsi persetujuan permanen tidak tersedia.</p>
-                <ul className="mt-3 space-y-3">
+                <ul data-motion-stagger className="mt-3 space-y-3">
                   {permissionRequests.map((permission) => (
-                    <li key={permission.id} className="rounded-tag-sm border border-line bg-panel/70 p-3">
+                    <li key={permission.id} data-motion="reveal" className="rounded-tag-sm border border-line bg-panel/70 p-3">
                       <p className="font-mono text-xs font-semibold">{permission.action}</p>
                       {permission.message && <p className="mt-1 text-sm text-mute">{permission.message}</p>}
                       {permission.resources.length > 0 && (
@@ -431,11 +431,11 @@ export function DevAgentConsole() {
                 </ul>
               </section>
             )}
-            <div aria-live="polite" className="max-h-[34rem] min-h-64 space-y-4 overflow-y-auto p-5">
+            <div data-motion-stagger aria-live="polite" className="max-h-[34rem] min-h-64 space-y-4 overflow-y-auto p-5">
               {!selectedId && <p className="py-16 text-center text-sm text-mute">Buat tugas dev atau pilih sesi di daftar kiri.</p>}
               {selectedId && messages.length === 0 && !busy && <p className="py-12 text-center text-sm text-mute">Belum ada percakapan. Gunakan prompt maintenance atau tulis instruksi.</p>}
               {messages.map((message) => (
-                <article key={message.key} className="rounded-tag-sm border border-line bg-black/10 p-4">
+                <article key={message.key} data-motion="reveal" className="rounded-tag-sm border border-line bg-black/10 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="font-mono text-2xs uppercase tracking-widest text-mute">{message.role === "assistant" ? "Agen" : "Admin"}</p>
                     <button type="button" onClick={() => void navigator.clipboard.writeText(message.text)} className="text-xs text-mute underline underline-offset-2 hover:text-ink">Salin</button>
@@ -463,7 +463,7 @@ export function DevAgentConsole() {
             </form>
           </div>
 
-          <section className="rounded-tag-lg border border-line bg-panel/50 p-5">
+          <section data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/50 p-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div><p className="eyebrow">Quick maintenance prompts</p><h2 className="mt-2 text-lg font-semibold">Pemeriksaan sekali klik</h2></div>
               <div className="flex flex-wrap gap-2">
@@ -471,9 +471,9 @@ export function DevAgentConsole() {
                 <button type="button" disabled={!selectedId || selectedArchived || busy} onClick={() => void sendPrompt("Cek status deployment Vercel terbaru dengan konfigurasi server yang tersedia, lalu laporkan statusnya.")} className="btn-outline min-h-9 px-3 text-xs">Cek status deploy Vercel</button>
               </div>
             </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <div data-motion-stagger className="mt-4 grid gap-2 sm:grid-cols-2">
               {quickPrompts.map((item) => (
-                <button key={item} type="button" disabled={!selectedId || selectedArchived || busy} onClick={() => void sendPrompt(item)} className="min-h-12 rounded-tag-sm border border-line px-3 py-2 text-left text-sm text-ink/75 transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-50">
+                <button key={item} data-motion="reveal" type="button" disabled={!selectedId || selectedArchived || busy} onClick={() => void sendPrompt(item)} className="min-h-12 rounded-tag-sm border border-line px-3 py-2 text-left text-sm text-ink/75 transition-colors hover:border-ink/40 hover:text-ink disabled:opacity-50">
                   {item}
                 </button>
               ))}
@@ -487,7 +487,7 @@ export function DevAgentConsole() {
           </section>
 
           {selectedId && diffs.length > 0 && (
-            <section className="rounded-tag-lg border border-line bg-panel/50 p-5">
+            <section data-motion="reveal-right" className="rounded-tag-lg border border-line bg-panel/50 p-5">
               <p className="eyebrow">Preview perubahan</p>
               <h2 className="mt-2 text-lg font-semibold">File yang diubah</h2>
               <ul className="mt-3 divide-y divide-line">

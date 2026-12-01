@@ -16,7 +16,7 @@ export default async function AdminAccountsPage() {
 
   return (
     <AdminShell active="accounts">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow">Admin</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Akun</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-mute">
@@ -24,12 +24,14 @@ export default async function AdminAccountsPage() {
         </p>
       </div>
 
-      <AdminAccountManager
-        accounts={accounts}
-        envPasswordActive={envFallbackActive()}
-        canManageAccounts={canManageAccounts}
-        currentAdminId={actor?.id ?? null}
-      />
+      <div data-motion="reveal">
+        <AdminAccountManager
+          accounts={accounts}
+          envPasswordActive={envFallbackActive()}
+          canManageAccounts={canManageAccounts}
+          currentAdminId={actor?.id ?? null}
+        />
+      </div>
     </AdminShell>
   );
 }

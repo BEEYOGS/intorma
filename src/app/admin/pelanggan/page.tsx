@@ -70,7 +70,7 @@ export default async function Pelanggan({ searchParams }: { searchParams: Promis
 
   return (
     <AdminShell active="customers">
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+      <div data-motion="reveal-left" className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <p className="eyebrow">Admin · CRM</p>
           <h1 className="display mt-4 text-4xl sm:text-5xl">Pelanggan</h1>
@@ -85,7 +85,7 @@ export default async function Pelanggan({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div data-motion-stagger className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <MiniStat label="Pelanggan tercatat" value={String(list.length)} hint="nomor WhatsApp unik" icon={<UsersRound className="size-4" />} />
         <MiniStat label="Omzet terkumpul" value={rupiah(spentTotal)} hint="dari pesanan lunas" />
         <MiniStat label="Piutang pelanggan" value={rupiah(dueTotal)} hint="belum diterima" />
@@ -126,7 +126,7 @@ export default async function Pelanggan({ searchParams }: { searchParams: Promis
           </Link>
         </div>
       ) : (
-        <div className="mt-4">
+        <div data-motion="reveal" className="mt-4">
           <CustomerList customers={list} history={Object.fromEntries(history)} />
         </div>
       )}
@@ -146,7 +146,7 @@ function MiniStat({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-tag-lg border border-line bg-panel/50 p-5 sm:p-6">
+    <div data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/50 p-5 sm:p-6">
       <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">
         {icon} {label}
       </p>

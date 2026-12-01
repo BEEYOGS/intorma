@@ -51,8 +51,8 @@ export default async function FilesPage() {
         <Link href="/portal" className="inline-flex min-h-12 items-center text-xs text-mute transition-colors hover:text-[var(--text)]">
           ← Kembali ke portal
         </Link>
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-          <div>
+        <div data-motion-stagger className="mt-4 flex flex-wrap items-end justify-between gap-4">
+          <div data-motion="reveal-left">
             <p className="eyebrow mb-1">Portal klien</p>
             <h1 className="display text-2xl sm:text-3xl">File saya</h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-mute">
@@ -60,7 +60,7 @@ export default async function FilesPage() {
               unduh sekaligus sebagai ZIP. Isi file tetap original—tidak dikompresi atau diubah.
             </p>
           </div>
-          <span className="mono text-xs text-mute">{files.length} file</span>
+          <span data-motion="reveal-right" className="mono text-xs text-mute">{files.length} file</span>
         </div>
 
         <div className="mt-7">

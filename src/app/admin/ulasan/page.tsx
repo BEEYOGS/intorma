@@ -25,13 +25,13 @@ export default async function ReviewsPage() {
 
   return (
     <AdminShell active="reviews">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow">Ulasan klien</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Moderasi ulasan</h1>
         <p className="mt-2 text-sm text-mute">Ulasan baru menunggu persetujuan sebelum tampil di beranda.</p>
       </div>
 
-      <div className="mt-8">
+      <div data-motion="reveal" className="mt-8">
         <ReviewModeration reviews={reviews} />
       </div>
     </AdminShell>

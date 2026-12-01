@@ -41,7 +41,7 @@ export default async function DashboardPage() {
     <div className="animate-in">
       <TopBar isAdmin />
       <div className="wrap py-8">
-        <div className="flex items-center justify-between mb-8">
+        <div data-motion="reveal-left" className="flex items-center justify-between mb-8">
           <div>
             <p className="eyebrow mb-1">Dashboard</p>
             <h1 className="display text-2xl sm:text-3xl">Overview</h1>
@@ -56,12 +56,12 @@ export default async function DashboardPage() {
           <GridStat stats={stats} />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
+        <div data-motion-stagger className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div data-motion="reveal" className="lg:col-span-2">
             <LatestJobs jobs={jobs} />
           </div>
-          <div className="space-y-4">
-            <div className="card p-5">
+          <div data-motion-stagger className="space-y-4">
+            <div data-motion="reveal" className="card p-5">
               <p className="eyebrow mb-3">Quick actions</p>
               <div className="space-y-2">
                 <a href="/admin" className="btn btn-ghost w-full text-sm">
@@ -75,7 +75,7 @@ export default async function DashboardPage() {
                 </a>
               </div>
             </div>
-            <div className="card p-5">
+            <div data-motion="reveal" className="card p-5">
               <p className="eyebrow mb-3">Status</p>
               <div className="space-y-2 text-sm">
                 {status.map((item) => (

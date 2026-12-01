@@ -25,7 +25,7 @@ export default async function ServicesAdmin() {
 
   return (
     <AdminShell active="services">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow flex items-center gap-2"><Layers3 aria-hidden className="size-3.5" /> Admin · Katalog</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Layanan &amp; harga</h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-mute">
@@ -34,7 +34,7 @@ export default async function ServicesAdmin() {
         </p>
       </div>
 
-      <details className="group mt-8 rounded-tag-lg border border-line bg-panel/50">
+      <details data-motion="reveal-scale" className="group mt-8 rounded-tag-lg border border-line bg-panel/50">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
           <span className="flex items-center gap-2.5 font-semibold">
             <span aria-hidden className="grid size-7 place-items-center rounded-tag-sm border border-line bg-white/[0.04]">
@@ -59,9 +59,9 @@ export default async function ServicesAdmin() {
           Belum ada layanan. Tambahkan yang pertama di atas.
         </p>
       ) : (
-        <div className="mt-3 grid gap-3">
+        <div data-motion-stagger className="mt-3 grid gap-3">
           {services.map((s) => (
-            <details key={s.id} className={`group rounded-tag-lg border border-line bg-panel/40 ${s.active ? "" : "opacity-75"}`}>
+            <details key={s.id} data-motion="reveal" className={`group rounded-tag-lg border border-line bg-panel/40 ${s.active ? "" : "opacity-75"}`}>
               <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 transition-colors hover:bg-sand/50">
                 <ServiceIconTile service={s} />
                 <span className="min-w-[10rem] flex-1">

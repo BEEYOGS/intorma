@@ -44,7 +44,7 @@ export function PromoTable({ promos }: { promos: Promo[] }) {
 
   return (
     <div>
-      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
+      <div data-motion="reveal" className="card mb-4 flex flex-wrap items-end gap-3 p-4">
         <label className="min-w-[12rem] flex-1">
           <span className="label">Cari kode</span>
           <input
@@ -73,7 +73,7 @@ export function PromoTable({ promos }: { promos: Promo[] }) {
       {rows.length === 0 ? (
         <p className="mt-3 text-sm text-mute">Tidak ada kode yang cocok.</p>
       ) : (
-        <div className="overflow-x-auto rounded-tag-lg border border-line">
+        <div data-motion="reveal" className="overflow-x-auto rounded-tag-lg border border-line">
           <table className="w-full text-sm">
             <thead className="bg-panel/60 text-xs uppercase tracking-[0.14em] text-mute">
               <tr>

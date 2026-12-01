@@ -49,7 +49,7 @@ export function InstallChecklist() {
   const progress = hydrated ? Math.round((done.length / STEPS.length) * 100) : 0;
 
   return (
-    <section className="card p-5" aria-label="Checklist pemasangan">
+    <section data-motion="reveal" className="card p-5" aria-label="Checklist pemasangan">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="eyebrow">Checklist saya</p>
@@ -69,11 +69,11 @@ export function InstallChecklist() {
       <p className="mt-2 text-xs text-mute" aria-live="polite">
         {hydrated ? `${done.length} dari ${STEPS.length} langkah selesai · ${progress}%` : "Memuat progres…"}
       </p>
-      <ol className="mt-4 space-y-2">
+      <ol data-motion-stagger className="mt-4 space-y-2">
         {STEPS.map((step, index) => {
           const checked = done.includes(index);
           return (
-            <li key={step}>
+            <li key={step} data-motion="reveal">
               <label className="flex min-h-12 cursor-pointer items-start gap-3 rounded-tag-sm border border-line px-3 py-2.5 text-sm text-[var(--text-2)] transition-colors hover:border-[var(--border-2)]">
                 <input
                   type="checkbox"

@@ -9,15 +9,15 @@ export default function ContactPage() {
     <div className="animate-in">
       <TopBar />
       <div className="wrap py-12 sm:py-16">
-        <div className="max-w-xl">
+        <div data-motion="reveal-left" className="max-w-xl">
           <p className="eyebrow mb-2">Kontak</p>
           <h1 className="display text-2xl sm:text-3xl mb-4">Hubungi kami.</h1>
           <p className="text-base text-[var(--text-2)] mb-8">
             Pertanyaan tentang layanan atau pesanan? Hubungi lewat channel di bawah.
           </p>
 
-          <div className="card divide-y divide-[var(--border)]">
-            <div className="p-5 flex items-center justify-between">
+          <div data-motion-stagger className="card divide-y divide-[var(--border)]">
+            <div data-motion="reveal" className="p-5 flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-[var(--text)]">WhatsApp</p>
                 <p className="mono text-sm text-[var(--text-2)] mt-1">+62 896-1760-7952</p>
@@ -29,7 +29,7 @@ export default function ContactPage() {
                 <WhatsAppIcon aria-hidden className="size-4" /> Chat WhatsApp
               </WhatsAppLink>
             </div>
-            <div className="p-5 flex items-center justify-between">
+            <div data-motion="reveal" className="p-5 flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-[var(--text)]">Email</p>
                 <p className="mono text-sm text-[var(--text-2)] mt-1">lucky77ag@gmail.com</p>
@@ -38,7 +38,7 @@ export default function ContactPage() {
                 <Mail aria-hidden className="size-4" /> Kirim email
               </a>
             </div>
-            <div className="p-5 flex items-center justify-between">
+            <div data-motion="reveal" className="p-5 flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-[var(--text)]">Instagram</p>
                 <p className="mono text-sm text-[var(--text-2)] mt-1">@aku.vza</p>

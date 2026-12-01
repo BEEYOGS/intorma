@@ -13,7 +13,7 @@ export function LatestJobs({ jobs }: { jobs: LatestJob[] }) {
     );
   }
   return (
-    <div className="card overflow-hidden">
+    <div data-motion="reveal" className="card overflow-hidden">
       <div className="px-5 py-4 border-b border-[var(--border)]">
         <p className="eyebrow">Aktivitas terbaru</p>
         <h2 className="text-base font-medium text-[var(--text)] mt-1">Pesanan terbaru</h2>
@@ -28,11 +28,11 @@ export function LatestJobs({ jobs }: { jobs: LatestJob[] }) {
             <th>Tanggal</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody data-motion-stagger>
           {jobs.map((job) => {
             const status = asStatus(job.status);
             return (
-              <tr key={job.id}>
+              <tr key={job.id} data-motion="reveal">
                 <td className="mono text-[var(--text)] font-medium">{job.code}</td>
                 <td>{job.name}</td>
                 <td>

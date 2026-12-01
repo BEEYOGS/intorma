@@ -43,7 +43,7 @@ export default async function NotifikasiPage() {
 
   return (
     <AdminShell active="notifications">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow">Notifikasi</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Antrean WhatsApp</h1>
         <p className="mt-2 text-sm text-mute">
@@ -51,16 +51,16 @@ export default async function NotifikasiPage() {
         </p>
       </div>
 
-      <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-motion-stagger className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric label="Menunggu" value={summary.pending} hint="termasuk yang belum jatuh tempo" />
         <Metric label="Jatuh tempo" value={summary.overdue} hint="siap diambil wa-agent" />
         <Metric label="Gagal" value={summary.failed} hint="habis percobaan otomatis" />
         <Metric label="Terkirim" value={summary.sent} hint="dari 100 entri terakhir" />
       </div>
 
-      <section className="mt-8">
+      <section data-motion="reveal" className="mt-8">
         <h2 className="text-sm font-semibold">Riwayat antrean</h2>
-        <div className="mt-4">
+        <div data-motion="reveal" className="mt-4">
           <OutboxTable rows={rows} />
         </div>
       </section>
@@ -70,7 +70,7 @@ export default async function NotifikasiPage() {
 
 function Metric({ label, value, hint }: { label: string; value: number; hint: string }) {
   return (
-    <div className="rounded-tag-lg border border-line bg-panel/50 p-5 sm:p-6">
+    <div data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/50 p-5 sm:p-6">
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink/60">{label}</p>
       <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl">{value}</p>
       <p className="mt-1 text-xs text-mute">{hint}</p>

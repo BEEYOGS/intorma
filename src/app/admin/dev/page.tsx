@@ -78,7 +78,7 @@ export default async function DevPage() {
 
   return (
     <AdminShell active="dev">
-      <section className="card rounded-[var(--radius-sharp)] p-4 sm:p-6">
+      <section data-motion="reveal" className="card rounded-[var(--radius-sharp)] p-4 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <p className="eyebrow">Owner only · maintenance</p>

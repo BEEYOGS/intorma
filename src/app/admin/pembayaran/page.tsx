@@ -78,7 +78,7 @@ export default async function PaymentReviewPage({
 
   return (
     <AdminShell active="payment_review">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow">Keuangan</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Review pembayaran</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-mute">
@@ -105,9 +105,9 @@ export default async function PaymentReviewPage({
           <p className="mt-2 text-sm text-mute">Notifikasi pembalikan Midtrans akan muncul di sini.</p>
         </div>
       ) : (
-        <ul className="mt-4 space-y-4">
+        <ul data-motion-stagger className="mt-4 space-y-4">
           {open.map((row) => (
-            <li key={String(row.id)} className="rounded-tag-lg border border-line bg-panel/40 p-5">
+            <li key={String(row.id)} data-motion="reveal" className="rounded-tag-lg border border-line bg-panel/40 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-mono text-sm font-semibold">{detail(row.code)}</p>
@@ -180,7 +180,7 @@ export default async function PaymentReviewPage({
         </ul>
       )}
 
-      <details className="mt-10 rounded-tag-lg border border-line bg-panel/40 p-5">
+      <details data-motion="reveal" className="mt-10 rounded-tag-lg border border-line bg-panel/40 p-5">
         <summary className="cursor-pointer text-sm font-semibold">
           Riwayat keputusan ({resolved.length})
         </summary>

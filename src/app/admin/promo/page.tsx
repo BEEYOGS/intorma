@@ -33,20 +33,20 @@ export default async function PromoPage() {
 
   return (
     <AdminShell active="promo">
-      <div>
+      <div data-motion="reveal-left">
         <p className="eyebrow">Promo</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Kode promo</h1>
         <p className="mt-2 text-sm text-mute">Buat dan kelola diskon untuk checkout.</p>
       </div>
 
-      <section className="mt-8 rounded-tag-lg border border-line bg-panel/40 p-5 sm:p-6">
+      <section data-motion="reveal-scale" className="mt-8 rounded-tag-lg border border-line bg-panel/40 p-5 sm:p-6">
         <h2 className="text-sm font-semibold">Buat kode promo</h2>
         <PromoForm />
       </section>
 
-      <section className="mt-8">
+      <section data-motion="reveal" className="mt-8">
         <h2 className="text-sm font-semibold">Daftar kode ({promos.length})</h2>
-        <div className="mt-4">
+        <div data-motion="reveal" className="mt-4">
           {promos.length === 0 ? (
             <p className="text-sm text-mute">Belum ada kode promo.</p>
           ) : (

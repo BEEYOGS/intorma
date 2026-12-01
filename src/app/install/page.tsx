@@ -9,14 +9,16 @@ export default async function InstallPage() {
     <div className="animate-in">
       <TopBar />
       <div className="wrap py-10 sm:py-16">
-        <p className="eyebrow mb-2">Aplikasi</p>
-        <h1 className="display text-3xl sm:text-4xl mb-4">Pasang in.torma di layar utama.</h1>
-        <p className="max-w-2xl text-sm leading-6 text-[var(--text-2)]">
-          in.torma adalah Progressive Web App. Tidak perlu download dari toko aplikasi; cukup pasang dari browser.
-          Pemasangan sepenuhnya pasif: tidak ada pop-up otomatis. Buka menu browser lalu pilih Install aplikasi atau
-          Add to Home screen. Jika Anda menolak, pilihan itu diingat selama 30 hari.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div data-motion="reveal-left">
+          <p className="eyebrow mb-2">Aplikasi</p>
+          <h1 className="display text-3xl sm:text-4xl mb-4">Pasang in.torma di layar utama.</h1>
+          <p className="max-w-2xl text-sm leading-6 text-[var(--text-2)]">
+            in.torma adalah Progressive Web App. Tidak perlu download dari toko aplikasi; cukup pasang dari browser.
+            Pemasangan sepenuhnya pasif: tidak ada pop-up otomatis. Buka menu browser lalu pilih Install aplikasi atau
+            Add to Home screen. Jika Anda menolak, pilihan itu diingat selama 30 hari.
+          </p>
+        </div>
+        <div data-motion="reveal" className="mt-6 flex flex-wrap gap-2">
           <InstallNavButton
             className="btn btn-primary min-h-10 px-4 text-sm"
             label="Install sekarang"
@@ -31,8 +33,8 @@ export default async function InstallPage() {
           <InstallChecklist />
         </div>
 
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          <div className="card p-5">
+        <div data-motion-stagger className="mt-6 grid gap-4 sm:grid-cols-2">
+          <div data-motion="reveal" className="card card-lift p-5">
             <p className="font-semibold mb-2">Android (Chrome)</p>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-[var(--text-2)]">
               <li>Buka situs ini di Chrome.</li>
@@ -40,7 +42,7 @@ export default async function InstallPage() {
               <li>Konfirmasi. Ikon in.torma muncul di layar utama.</li>
             </ol>
           </div>
-          <div className="card p-5">
+          <div data-motion="reveal" className="card card-lift p-5">
             <p className="font-semibold mb-2">iPhone / iPad (Safari)</p>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-[var(--text-2)]">
               <li>Buka situs ini di Safari.</li>
@@ -48,7 +50,7 @@ export default async function InstallPage() {
               <li>Pilih <span className="font-semibold text-[var(--text)]">Add to Home Screen</span>.</li>
             </ol>
           </div>
-          <div className="card p-5">
+          <div data-motion="reveal" className="card card-lift p-5">
             <p className="font-semibold mb-2">Windows / macOS (Chrome / Edge)</p>
             <ol className="list-decimal space-y-1 pl-5 text-sm text-[var(--text-2)]">
               <li>Buka situs ini di Chrome atau Edge.</li>
@@ -56,7 +58,7 @@ export default async function InstallPage() {
               <li>Aplikasi terbuka di jendela sendiri.</li>
             </ol>
           </div>
-          <div className="card p-5">
+          <div data-motion="reveal" className="card card-lift p-5">
             <p className="font-semibold mb-2">Installer native (.exe / .msi / .apk)</p>
             <p className="mb-4 text-sm leading-6 text-[var(--text-2)]">
               Butuh aplikasi desktop atau Android? Installer dibangun otomatis dari tag rilis dan tersedia

@@ -12,9 +12,9 @@ const STAT_LABELS: Array<{ key: keyof ProductStats; label: string; status: Statu
 
 export function GridStat({ stats }: { stats: ProductStats }) {
   return (
-    <div className="grid-stat rounded-tag border border-border bg-panel/50 p-4">
+    <div data-motion-stagger className="grid-stat rounded-tag border border-border bg-panel/50 p-4">
       {STAT_LABELS.map((s) => (
-        <div key={s.key} className="rounded-tag border border-border bg-panel/60 p-4 sm:p-5">
+        <div key={s.key} data-motion="reveal" className="rounded-tag border border-border bg-panel/60 p-4 sm:p-5">
           <span className="block font-mono text-xs uppercase tracking-[0.16em] text-faint">{s.label}</span>
           <span
             className="mt-1 block font-mono text-3xl font-bold tracking-tight text-ink"
