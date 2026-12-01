@@ -102,7 +102,7 @@ export function OutboxTable({ rows }: { rows: OutboxRow[] }) {
                           <button
                             type="submit"
                             aria-label={`Ulangi pesan ${maskRecipient(row.to_number)}`}
-                            className="min-h-12 rounded-tag-sm border border-accent/30 bg-accent/10 px-3 text-xs font-semibold text-accent"
+                            className="min-h-12 rounded-tag-sm border border-accent/30 bg-accent/10 px-3 text-xs font-semibold text-accent-strong"
                           >
                             Ulangi
                           </button>

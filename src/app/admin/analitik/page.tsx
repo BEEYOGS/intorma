@@ -401,7 +401,7 @@ export default async function AnalitikPage({
                 <ul className="mt-2 space-y-1.5">
                   {overdue.map((r) => (
                     <li key={String(r.code)} className="flex items-center justify-between text-sm">
-                      <a href={`/admin?open=${r.code}`} className="font-mono text-xs font-semibold hover:text-accent">
+                      <a href={`/admin?open=${r.code}`} className="font-mono text-xs font-semibold hover:text-accent-strong">
                         {String(r.code)}
                       </a>
                       <span className="text-xs text-mute">
@@ -421,7 +421,7 @@ export default async function AnalitikPage({
                 <ul className="mt-2 space-y-1.5">
                   {unpaidOld.map((r) => (
                     <li key={String(r.code)} className="flex items-center justify-between text-sm">
-                      <a href={`/admin?open=${r.code}`} className="font-mono text-xs font-semibold hover:text-accent">
+                      <a href={`/admin?open=${r.code}`} className="font-mono text-xs font-semibold hover:text-accent-strong">
                         {String(r.code)}
                       </a>
                       <span className="text-xs text-mute">{String(r.name)} · {rupiah(Number(r.price))}</span>

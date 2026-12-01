@@ -27,7 +27,7 @@ export function SettingsForm({ initial, waNumber }: { initial: PaymentSettings; 
               <button
                 type="button"
                 onClick={() => setForm(initial)}
-                className="inline-flex min-h-10 items-center text-xs text-accent underline underline-offset-4"
+                className="inline-flex min-h-10 items-center text-xs text-accent-strong underline underline-offset-4"
               >
                 Kembalikan ke nilai awal
               </button>
@@ -116,7 +116,7 @@ export function SettingsForm({ initial, waNumber }: { initial: PaymentSettings; 
               : "border-dashed border-line bg-panel/40"
           }`}
         >
-          <p className={`text-xs font-semibold uppercase tracking-[0.18em] ${form.enabled ? "text-accent" : "text-mute"}`}>
+          <p className={`text-xs font-semibold uppercase tracking-[0.18em] ${form.enabled ? "text-accent-strong" : "text-mute"}`}>
             Pembayaran
           </p>
           {hasBankLogo(form.bankName) && (

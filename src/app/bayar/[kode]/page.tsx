@@ -256,7 +256,7 @@ export default async function PayPage({
                           <a
                             href={raw.qrDataUrl}
                             download={`QRIS-${order.code}.png`}
-                            className="inline-flex min-h-12 items-center gap-1 text-xs font-semibold text-accent hover:text-accent-strong"
+                            className="inline-flex min-h-12 items-center gap-1 text-xs font-semibold text-accent-strong hover:text-accent-strong"
                           >
                             <Download aria-hidden className="size-3.5" />
                             Unduh

@@ -74,7 +74,7 @@ export default async function DevPage() {
           <a key={c.key} href={c.href} target="_blank" rel="noreferrer" className="card block p-4 transition-colors hover:bg-panel/60">
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">{c.title}</span>
-              <span className={`mono text-2xs uppercase tracking-wider ${c.configured ? "text-accent" : "text-mute"}`}>
+              <span className={`mono text-2xs uppercase tracking-wider ${c.configured ? "text-accent-strong" : "text-mute"}`}>
                 {c.configured ? "OK" : "BELUM"}
               </span>
             </div>

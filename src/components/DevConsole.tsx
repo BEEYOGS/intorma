@@ -930,9 +930,9 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   Atur environment server saja; browser tidak pernah menerima secret. Jika memakai Vercel, URL harus HTTPS dan dapat dijangkau dari runtime server—bukan localhost.
                 </p>
                 <ul className="mt-3 grid gap-2 text-sm text-[var(--text)] sm:grid-cols-3">
-                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">1</span><p className="mt-1">Jalankan OpenCode pada host persisten; <span className="mono">opencode.json</span> otomatis memilih agent maintenance.</p></li>
-                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">2</span><p className="mt-1">Simpan secret autentikasi di host OpenCode dan secret server Vercel dengan nilai sama; jangan pernah masukkan ke browser.</p></li>
-                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">3</span><p className="mt-1">Isi <span className="mono">OPENCODE_BASE_URL</span> dengan URL HTTPS yang terjangkau Vercel, lalu cek ulang status.</p></li>
+                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent-strong">1</span><p className="mt-1">Jalankan OpenCode pada host persisten; <span className="mono">opencode.json</span> otomatis memilih agent maintenance.</p></li>
+                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent-strong">2</span><p className="mt-1">Simpan secret autentikasi di host OpenCode dan secret server Vercel dengan nilai sama; jangan pernah masukkan ke browser.</p></li>
+                  <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent-strong">3</span><p className="mt-1">Isi <span className="mono">OPENCODE_BASE_URL</span> dengan URL HTTPS yang terjangkau Vercel, lalu cek ulang status.</p></li>
                 </ul>
               </section>
             ) : null}
@@ -1095,7 +1095,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   {options.map((option) => (
                     <li key={option.id} className="flex min-h-12 items-center justify-between gap-3 rounded-tag-sm border border-line px-3 py-2">
                       <div className="min-w-0"><p className="truncate text-sm font-medium text-[var(--text)]">{option.label}</p><p className="mono truncate text-2xs text-mute">{option.id}</p></div>
-                      <span className={`mono rounded-tag-sm border px-2 py-1 text-2xs ${option.available ? "border-accent/40 text-accent" : "border-line text-[var(--text-3)]"}`}>{option.available ? "Siap" : "Off"}</span>
+                      <span className={`mono rounded-tag-sm border px-2 py-1 text-2xs ${option.available ? "border-accent/40 text-accent-strong" : "border-line text-[var(--text-3)]"}`}>{option.available ? "Siap" : "Off"}</span>
                     </li>
                   ))}
                 </ul>
@@ -1256,7 +1256,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   {messages.length ? (
                     messages.map((message) => (
                       <article key={message.id} className={`flex gap-2.5 ${message.role === "user" ? "flex-row-reverse" : ""}`}>
-                        <span aria-hidden className={`mt-1 grid size-7 shrink-0 place-items-center rounded-tag-sm border text-2xs font-semibold ${message.role === "user" ? "border-accent/50 text-accent" : "border-line text-mute"}`}>
+                        <span aria-hidden className={`mt-1 grid size-7 shrink-0 place-items-center rounded-tag-sm border text-2xs font-semibold ${message.role === "user" ? "border-accent/50 text-accent-strong" : "border-line text-mute"}`}>
                           {message.role === "user" ? "OWNER" : "OC"}
                         </span>
                         <div className={`min-w-0 max-w-full rounded-tag border px-3.5 py-3 sm:max-w-[85%] ${message.role === "user" ? "border-accent/40 bg-accent/[0.06]" : "border-line bg-panel/50"}`}>

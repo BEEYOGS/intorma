@@ -53,7 +53,7 @@ export function AdminNavGroups({
                       <>
                         <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={on ? 2 : 1.7} />
                         <span className="min-w-0 flex-1 truncate">{tab.label}</span>
-                        {on ? <span className="mono shrink-0 text-2xs text-accent"> Aktif</span> : null}
+                        {on ? <span className="mono shrink-0 text-2xs text-accent-strong"> Aktif</span> : null}
                         <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-mute" />
                       </>
                     )}
