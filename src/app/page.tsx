@@ -80,11 +80,7 @@ export default async function ProductPage() {
         <div className="wrap relative">
           <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
             <div className="hero-copy max-w-3xl">
-              <p data-motion="hero-item" className="eyebrow mb-4 flex items-center gap-3">
-                <span aria-hidden suppressHydrationWarning data-motion="scramble">STUDIO DESAIN &amp; CETAK — INDONESIA</span>
-                <span className="sr-only">Studio desain &amp; cetak — Indonesia</span>
-                <span aria-hidden className="h-px w-10 bg-[var(--border)]" />
-              </p>
+              <p data-motion="hero-item" className="eyebrow mb-4">Studio desain &amp; cetak — Indonesia</p>
               <h1 data-motion="headline" suppressHydrationWarning className="display gradient-text mb-6 text-[clamp(2.5rem,5.5vw,4.25rem)]">
                 Ide kamu, dibikin kelihatan.
               </h1>
@@ -92,10 +88,10 @@ export default async function ProductPage() {
                 Desain, cetak, dan identitas visual untuk kebutuhan harian maupun kampanye. Pilih layanan, atur spesifikasi, lihat total — tanpa tanya-tanya dulu.
               </p>
               <div className="hero-actions flex flex-wrap items-center gap-3">
-                <Link data-motion="magnetic" href="/order" className="btn btn-primary">
+                <Link href="/order" className="btn btn-primary">
                   Mulai pesan <ArrowRight aria-hidden className="hero-cta-arrow size-4" />
                 </Link>
-                <Link data-motion="magnetic" href="/lacak" className="btn btn-ghost">
+                <Link href="/lacak" className="btn btn-ghost">
                   <Search aria-hidden className="size-4" /> Lacak pesanan
                 </Link>
                 <a
@@ -112,7 +108,7 @@ export default async function ProductPage() {
                 className="hero-showcase card"
                 aria-label={`Pesan layanan ${featuredServices[0].name}`}
               >
-                <div data-motion="parallax" className="hero-showcase__art">
+                <div className="hero-showcase__art">
                   <span className="hero-showcase__badge">
                     <Sparkles aria-hidden className="size-3.5" /> Contoh layanan
                   </span>
@@ -148,17 +144,6 @@ export default async function ProductPage() {
         </div>
       </section>
 
-      {/* Strip dekoratif: meniru ritme marquee GSAP tanpa menambah data palsu. */}
-      <div aria-hidden className="marquee-strip border-y border-[var(--border)]">
-        <div data-motion="marquee" className="marquee-strip__track">
-          {Array.from({ length: 2 }).map((_, group) => (
-            <span key={group} className="marquee-strip__group">
-              <span>IDENTITAS</span><span>POSTER</span><span>KEMASAN</span><span>KONTEN</span><span>SPANDUK</span><span>KARTU NAMA</span>
-            </span>
-          ))}
-        </div>
-      </div>
-
       {/* Service highlights */}
       <section aria-label="Keunggulan layanan" className="border-y border-[var(--border)]">
         <div className="wrap">
@@ -182,7 +167,7 @@ export default async function ProductPage() {
               <p data-motion="reveal" className="eyebrow mb-2">Layanan &amp; harga</p>
               <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl">Pilih bentuk yang kamu butuhkan.</h2>
             </div>
-            <Link data-motion="magnetic" href="/katalog" className="btn btn-ghost text-sm">
+            <Link href="/katalog" className="btn btn-ghost text-sm">
               Semua layanan <ArrowRight aria-hidden className="size-4" />
             </Link>
           </div>
@@ -196,7 +181,6 @@ export default async function ProductPage() {
                 key={svc.id}
                 href={`/order?layanan=${svc.id}`}
                 data-motion="reveal"
-                data-motion-tilt
                 className="card-lift group bg-[var(--panel)] p-5 sm:p-6 hover:bg-[var(--panel-2)]"
               >
                 <div className="relative mb-4 grid h-32 place-items-center overflow-hidden rounded-tag-sm border border-line bg-white/[0.015] px-4 text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
@@ -240,9 +224,6 @@ export default async function ProductPage() {
             <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl mb-10">Jelas dari awal sampai akhir.</h2>
           </div>
 
-          <div className="workflow-track mb-4" aria-hidden>
-            <span data-motion="progress-line" className="workflow-track__fill" />
-          </div>
           <div data-motion="stagger" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--border)] border border-[var(--border)] rounded-[var(--radius-sharp)] overflow-hidden">
             {WORKFLOW_STEPS.map(({ num, title, desc, icon: Icon }) => (
               <div key={num} className="workflow-step bg-[var(--panel)] p-6">

@@ -17,42 +17,25 @@ const css = source("src/app/globals.css");
 const sw = source("public/sw.js");
 const site = source("src/lib/site.ts");
 
-test("GSAP dependency is pinned to the free public release", () => {
+test("GSAP dependency is pinned to the public release", () => {
   const manifest = JSON.parse(pkg) as { dependencies: Record<string, string> };
   assert.equal(manifest.dependencies.gsap, "^3.15.1");
 });
 
-test("all requested GSAP plugins are registered once", () => {
-  for (const plugin of [
-    "ScrollTrigger",
-    "ScrollSmoother",
-    "ScrollToPlugin",
-    "DrawSVGPlugin",
-    "MorphSVGPlugin",
-    "MotionPathPlugin",
-    "MotionPathHelper",
-    "Flip",
-    "Draggable",
-    "InertiaPlugin",
-    "Observer",
-    "SplitText",
-    "ScrambleTextPlugin",
-    "TextPlugin",
-    "Physics2DPlugin",
-    "PhysicsPropsPlugin",
-    "GSDevTools",
-    "CustomEase",
-  ]) {
+test("only purposeful GSAP plugins are registered once", () => {
+  for (const plugin of ["ScrollTrigger", "ScrollToPlugin", "DrawSVGPlugin", "SplitText", "CustomEase"]) {
     assert.match(motion, new RegExp(`\\b${plugin}\\b`), `missing plugin ${plugin}`);
+  }
+  for (const removed of ["MorphSVGPlugin", "MotionPathPlugin", "Draggable", "InertiaPlugin", "Observer", "ScrambleTextPlugin", "Physics2DPlugin", "PhysicsPropsPlugin", "GSDevTools", "ScrollSmoother"]) {
+    assert.doesNotMatch(motion, new RegExp(`\\b${removed}\\b`), `unexpected plugin ${removed}`);
   }
   assert.match(motion, /if \(registered \|\| typeof window === "undefined"\) return;/);
   assert.match(motion, /gsap\.registerPlugin\(/);
 });
 
-test("smooth scroll stays off while native scrolling and sticky navigation are required", () => {
-  assert.match(motion, /ScrollSmoother/);
-  assert.doesNotMatch(effects, /ScrollSmoother\.create/);
-  assert.match(effects, /scrollTo:\s*\{\s*y:\s*destination/);
+test("smooth scroll stays native; GSAP only animates anchors", () => {
+  assert.match(effects, /scrollTo: \s*\{\s*y: destination/);
+  assert.doesNotMatch(effects, /ScrollSmoother/);
 });
 
 test("global motion is client-only, reduced-motion aware, and fully cleaned up", () => {
@@ -65,7 +48,6 @@ test("global motion is client-only, reduced-motion aware, and fully cleaned up",
   assert.match(effects, /typeof window === "undefined" \? useEffect : useLayoutEffect/);
   assert.match(effects, /aria: "auto"/);
   assert.match(effects, /drawSVG: 0/);
-  assert.match(effects, /motionPath:/);
   assert.match(effects, /classList\.contains\("skip-link"\)/);
   assert.match(effects, /destination\.focus\(\{ preventScroll: true \}\)/);
   assert.match(effects, /onInterrupt: restore/);
@@ -73,18 +55,19 @@ test("global motion is client-only, reduced-motion aware, and fully cleaned up",
   assert.match(effects, /\[data-motion='stagger'\],\[data-motion-stagger\]/);
 });
 
-test("expressive effects remain decorative, reversible, and pointer-aware", () => {
-  assert.match(effects, /scrambleText:/);
-  assert.match(effects, /morphSVG:/);
-  assert.match(effects, /physics2D:/);
-  assert.match(effects, /physicsProps:/);
+test("motion stays purposeful and avoids decorative loops", () => {
+  assert.doesNotMatch(effects, /scrambleText:/);
+  assert.doesNotMatch(effects, /morphSVG/);
+  assert.doesNotMatch(effects, /physics2D:/);
+  assert.doesNotMatch(effects, /physicsProps:/);
   assert.doesNotMatch(effects, /Draggable\.create/);
-  assert.match(effects, /pointer: fine/);
-  assert.match(effects, /event\.pointerType === "touch"/);
-  assert.match(effects, /\[data-motion='marquee'\]/);
-  assert.match(effects, /\[data-motion='progress-line'\]/);
-  assert.match(effects, /\[data-motion-tilt\]/);
-  assert.match(effects, /clearProps: "transform"/);
+  assert.doesNotMatch(effects, /\[data-motion='marquee'\]/);
+  assert.doesNotMatch(effects, /\[data-motion='progress-line'\]/);
+  assert.doesNotMatch(effects, /\[data-motion-tilt\]/);
+  assert.doesNotMatch(effects, /\[data-motion='magnetic'\]/);
+  assert.doesNotMatch(effects, /\[data-motion='parallax'\]/);
+  assert.match(effects, /gsap\.timeline/);
+  assert.match(effects, /ScrollTrigger\.refresh\(\)/);
 });
 
 test("motion never reads secrets or mutates form fields", () => {
@@ -95,37 +78,36 @@ test("motion never reads secrets or mutates form fields", () => {
   }
 });
 
-test("debug-only GSAP tooling is gated out of production", () => {
-  assert.match(effects, /process\.env\.NODE_ENV !== "production"/);
-  assert.match(effects, /params\.has\("gsap-debug"\)/);
-  assert.match(effects, /params\.has\("motionpath"\)/);
-  assert.match(effects, /GSDevTools\.create/);
-  assert.match(effects, /MotionPathHelper\.create/);
+test("debug-only tooling is not shipped", () => {
+  assert.doesNotMatch(effects, /GSDevTools/);
+  assert.doesNotMatch(effects, /MotionPathHelper/);
 });
 
 test("decorative hero art is hidden from assistive technology", () => {
   assert.match(art, /aria-hidden="true"/);
   assert.match(art, /focusable="false"/);
   assert.match(art, /data-motion="hero-art"/);
-  assert.match(art, /data-motion="morph"/);
-  assert.match(art, /data-motion="paper"/);
-  assert.doesNotMatch(art, /id="hero-morph-end"/);
+  assert.match(art, /data-motion="draw"/);
+  assert.doesNotMatch(art, /data-motion="morph"/);
   assert.doesNotMatch(art, /<title|<desc/);
 });
 
 test("home motion targets real server-rendered data, not invented numbers", () => {
   assert.match(layout, /<MotionEffects \/>/);
+  assert.match(layout, /data-motion="page-end"/);
   assert.match(home, /data-motion="headline"/);
   assert.match(home, /data-motion="hero-section"/);
-  assert.match(home, /data-motion="scramble"/);
   assert.match(home, /data-motion="split-section"/);
-  assert.match(home, /data-motion-tilt/);
   assert.match(home, /data-motion="reveal"/);
   assert.match(home, /data-motion="stagger"/);
   assert.match(home, /data-motion="count"[^>]*>\{featuredServices\.length\}/);
   assert.match(home, /data-motion="count"[^>]*>\{services\.length\}/);
   assert.doesNotMatch(home, /stats\./);
   assert.doesNotMatch(home, /getPublicActivity|Pesanan terbaru/);
+  assert.doesNotMatch(home, /data-motion="scramble"/);
+  assert.doesNotMatch(home, /data-motion="parallax"/);
+  assert.doesNotMatch(home, /data-motion-tilt/);
+  assert.doesNotMatch(home, /data-motion="magnetic"/);
   assert.match(home, /href="#layanan"/);
   assert.match(home, /id="layanan"/);
 });
@@ -157,10 +139,9 @@ test("reduced-motion CSS remains the final safety net", () => {
   assert.match(css, /scroll-behavior: auto !important/);
   assert.match(css, /\.motion-word-mask \{[\s\S]*overflow: clip/);
   assert.match(css, /\.gsap-motion \[data-motion\^="reveal"\]/);
-  assert.match(css, /\.marquee-strip__track[\s\S]*transform: none !important/);
 });
 
 test("service worker cache is bumped for the motion release", () => {
-  assert.match(sw, /const CACHE = "intorma-v56";/);
-  assert.doesNotMatch(sw, /intorma-v55/);
+  assert.match(sw, /const CACHE = "intorma-v57";/);
+  assert.doesNotMatch(sw, /intorma-v56/);
 });
