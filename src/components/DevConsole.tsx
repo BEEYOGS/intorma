@@ -3,15 +3,18 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   Activity,
+  ArrowRight,
   Bot,
   Boxes,
   Check,
   ChevronDown,
   Clock3,
+  Command,
   MessageSquare,
   Plug,
   Plus,
   RefreshCw,
+  Search,
   Send,
   Server,
   Terminal,
@@ -83,6 +86,12 @@ type ChatMessage = {
 };
 
 type TabID = "ringkasan" | "sesi" | "agen" | "percakapan";
+type PaletteCommand = {
+  id: string;
+  title: string;
+  description: string;
+  action: { type: "health" } | { type: "prompt"; prompt: string } | { type: "tab"; tab: TabID };
+};
 
 const TABS: Array<{ id: TabID; label: string }> = [
   { id: "ringkasan", label: "Ringkasan" },
@@ -103,6 +112,33 @@ const PRESETS = [
   "Audit alur download",
   "Rencanakan perubahan aman",
 ] as const;
+
+const PALETTE_COMMANDS: PaletteCommand[] = [
+  {
+    id: "health",
+    title: "Periksa semua koneksi",
+    description: "Jalankan health check untuk OpenCode, repo, Neon, Vercel, WhatsApp, dan Drive.",
+    action: { type: "health" },
+  },
+  ...PRESETS.map((prompt, index) => ({
+    id: `preset-${index}`,
+    title: prompt,
+    description: "Siapkan prompt di percakapan OpenCode; tidak dikirim otomatis.",
+    action: { type: "prompt" as const, prompt },
+  })),
+  {
+    id: "sessions",
+    title: "Buka daftar sesi",
+    description: "Tinjau sesi yang tersimpan di server OpenCode.",
+    action: { type: "tab", tab: "sesi" },
+  },
+  {
+    id: "models",
+    title: "Buka agen dan model",
+    description: "Periksa agen, provider, dan model yang tersedia.",
+    action: { type: "tab", tab: "agen" },
+  },
+];
 
 const EMPTY_LOCATION: LocationItem = { project: "", vcs: "", workspaces: 0 };
 const EMPTY_STATS: StatsItem = { sessions: 0, messages: 0, promptTokens: 0, completionTokens: 0, cost: 0 };
@@ -261,9 +297,13 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const [sending, setSending] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const listRef = useRef<HTMLUListElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const commandDialogRef = useRef<HTMLDialogElement>(null);
+  const commandInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const skipHistory = useRef<string | null>(null);
@@ -282,6 +322,11 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const connectionSummary = healthCheckedAt
     ? `${onlineContexts}/${cards.length} online`
     : `${configuredContexts}/${cards.length} dikonfigurasi`;
+  const matchingCommands = PALETTE_COMMANDS.filter((command) =>
+    `${command.title} ${command.description}`
+      .toLocaleLowerCase("id-ID")
+      .includes(commandQuery.trim().toLocaleLowerCase("id-ID")),
+  );
 
   function parseSessions(value: unknown): SessionItem[] {
     const rows = Array.isArray(value) ? value : [];
@@ -399,6 +444,11 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
     }
   }
 
+  function openCommandPalette() {
+    setCommandQuery("");
+    setCommandOpen(true);
+  }
+
   async function loadSessions() {
     setSessionError("");
     try {
@@ -451,6 +501,28 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   useEffect(() => {
     void loadStatus();
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        openCommandPalette();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    const dialog = commandDialogRef.current;
+    if (!dialog) return;
+    if (commandOpen) {
+      if (!dialog.open) dialog.showModal();
+      commandInputRef.current?.focus();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [commandOpen]);
 
   useEffect(() => {
     if (!modelOpen) return;
@@ -567,6 +639,20 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
     textareaRef.current?.focus();
   }
 
+  function runCommand(command: PaletteCommand) {
+    setCommandOpen(false);
+    setCommandQuery("");
+    if (command.action.type === "health") {
+      void checkConnections();
+      return;
+    }
+    if (command.action.type === "prompt") {
+      usePreset(command.action.prompt);
+      return;
+    }
+    setTab(command.action.tab);
+  }
+
   async function send() {
     const value = prompt.trim();
     if (!value || !backendReady || sending) return;
@@ -647,7 +733,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
 
   return (
     <div className="mt-6 space-y-4 pb-[env(safe-area-inset-bottom)]">
-      <section className="card overflow-hidden rounded-[var(--radius-sharp)] border-line bg-panel/50 p-4 sm:p-5" aria-label="Ringkasan console">
+      <section id="gateway" className="card overflow-hidden rounded-[var(--radius-sharp)] border-line bg-panel/50 p-4 sm:p-5" aria-label="Ringkasan console">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
@@ -669,6 +755,17 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              aria-label="Buka command palette"
+              aria-keyshortcuts="Control+K Meta+K"
+              className="btn btn-outline min-h-12 gap-2 px-3 text-sm sm:min-h-12"
+            >
+              <Command aria-hidden className="size-4" />
+              Perintah
+              <kbd className="mono hidden rounded border border-line px-1.5 py-0.5 text-2xs text-[var(--text-3)] sm:inline">Ctrl/⌘ K</kbd>
+            </button>
             <button
               type="button"
               onClick={() => { void loadStatus(); void loadSessions(); }}
@@ -1092,6 +1189,92 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
           </div>
         </div>
       </section>
+
+      <dialog
+        ref={commandDialogRef}
+        aria-labelledby="dev-command-title"
+        onClose={() => {
+          setCommandOpen(false);
+          setCommandQuery("");
+        }}
+        onCancel={(event) => {
+          event.preventDefault();
+          setCommandOpen(false);
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setCommandOpen(false);
+        }}
+        className="fixed inset-0 m-auto max-h-[85vh] w-[calc(100%-2rem)] max-w-2xl overflow-hidden rounded-tag-lg border border-accent/30 bg-panel p-0 text-[var(--text)] shadow-2xl backdrop:bg-black/70"
+      >
+          <div className="border-b border-line p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="eyebrow text-accent">Operator tools</p>
+                <h2 id="dev-command-title" className="mt-1 text-lg font-semibold">Command palette</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCommandOpen(false)}
+                aria-label="Tutup command palette"
+                className="grid size-10 shrink-0 place-items-center rounded-tag-sm border border-line text-mute hover:text-[var(--text)]"
+              >
+                <X aria-hidden className="size-4" />
+              </button>
+            </div>
+            <label className="sr-only" htmlFor="dev-command-search">Cari perintah</label>
+            <div className="field mt-4 flex min-h-12 items-center gap-2 px-3">
+              <Search aria-hidden className="size-4 shrink-0 text-mute" />
+              <input
+                ref={commandInputRef}
+                id="dev-command-search"
+                type="search"
+                value={commandQuery}
+                onChange={(event) => setCommandQuery(event.target.value)}
+                placeholder="Cari aksi, sesi, atau layanan…"
+                className="min-w-0 flex-1 bg-transparent py-2 text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-3)]"
+              />
+              <kbd className="mono rounded border border-line px-1.5 py-0.5 text-2xs text-[var(--text-3)]">ESC</kbd>
+            </div>
+          </div>
+          <ul aria-label="Perintah console" className="max-h-[55vh] space-y-1 overflow-y-auto p-2">
+            {matchingCommands.length ? matchingCommands.map((command) => {
+              const disabled =
+                (command.action.type === "prompt" && (!backendReady || sending)) ||
+                (command.action.type === "health" && healthLoading);
+              return (
+                <li key={command.id}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => runCommand(command)}
+                    className="group flex min-h-14 w-full items-center gap-3 rounded-tag-sm px-3 py-2 text-left transition-colors hover:bg-panel-2 focus-visible:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-tag-sm border border-line bg-[var(--bg)] text-accent">
+                      {command.action.type === "health" ? (
+                        <Activity aria-hidden className="size-4" />
+                      ) : command.action.type === "prompt" ? (
+                        <Terminal aria-hidden className="size-4" />
+                      ) : (
+                        <ArrowRight aria-hidden className="size-4" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-[var(--text)]">{command.title}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-mute">{command.description}</span>
+                    </span>
+                    <ArrowRight aria-hidden className="size-4 shrink-0 text-[var(--text-3)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                  </button>
+                </li>
+              );
+            }) : (
+              <li className="px-3 py-8 text-center text-sm text-mute">Tidak ada perintah yang cocok.</li>
+            )}
+          </ul>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-2xs text-mute">
+            <span>Prompt hanya disiapkan; tidak dikirim sebelum Anda menekan Kirim.</span>
+            <span className="mono">CTRL / ⌘ K</span>
+          </div>
+      </dialog>
     </div>
   );
 }

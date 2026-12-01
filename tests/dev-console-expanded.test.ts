@@ -88,3 +88,18 @@ test("dev console keeps real session/message behavior and owner-only boundaries"
   assert.match(route, /NOT_CONFIGURED/);
   assert.doesNotMatch(consoleUI, /DATABASE_URL|OPENCODE_GATEWAY_PASSWORD|OPENCODE_SERVER_PASSWORD|OPENCODE_PAIRING_TOKEN|Authorization:\s*Bearer/);
 });
+
+test("dev console command palette is keyboard-accessible and never sends prompts implicitly", () => {
+  assert.match(consoleUI, /aria-keyshortcuts="Control\+K Meta\+K"/);
+  assert.match(consoleUI, /\(event\.metaKey \|\| event\.ctrlKey\).*event\.key\.toLowerCase\(\) === "k"/);
+  assert.match(consoleUI, /dialog\.showModal\(\)/);
+  assert.match(consoleUI, /onCancel=\{\(event\) => \{\s*event\.preventDefault\(\);\s*setCommandOpen\(false\);/);
+  assert.match(consoleUI, /command\.title[\s\S]*toLocaleLowerCase\("id-ID"\)[\s\S]*commandQuery\.trim\(\)/);
+  assert.match(consoleUI, /Tidak ada perintah yang cocok/);
+  assert.match(consoleUI, /usePreset\(command\.action\.prompt\)/);
+  assert.match(consoleUI, /Prompt hanya disiapkan; tidak dikirim sebelum Anda menekan Kirim\./);
+  assert.match(consoleUI, /Periksa semua koneksi/);
+  assert.match(consoleUI, /Buka daftar sesi/);
+  assert.match(consoleUI, /Buka agen dan model/);
+  assert.doesNotMatch(consoleUI, /command\.action\.prompt[\s\S]{0,160}void send\(\)/);
+});
