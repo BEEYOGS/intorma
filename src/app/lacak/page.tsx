@@ -15,8 +15,8 @@ export default function LacakPage() {
       <div>
         <div className="border-b border-line bg-sand/40">
           <div data-motion="reveal" className="wrap py-9 sm:py-12">
-            <p className="eyebrow">Lacak pesanan</p>
-            <h1 className="display mt-3 text-[clamp(1.9rem,4vw,2.8rem)]">Pesanan kamu di mana?</h1>
+            <p data-motion="hero-item" className="eyebrow">Lacak pesanan</p>
+            <h1 data-motion="headline" className="display mt-3 text-[clamp(1.9rem,4vw,2.8rem)]">Pesanan kamu di mana?</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-mute">
               Masukkan kode pesanan yang dikirim lewat WhatsApp untuk melihat status, riwayat, harga,
               dan instruksi pembayaran.
