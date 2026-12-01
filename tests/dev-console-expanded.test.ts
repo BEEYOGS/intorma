@@ -59,6 +59,7 @@ test("dev console has accessible tabs, wordmark, official logo asset, and no moc
   assert.doesNotMatch(consoleUI, /function DevLogo\(\)/);
   assert.doesNotMatch(consoleUI, /intorma\.dev/);
   assert.match(page, /alt="intorma\.dev"/);
+  assert.match(page, /\/brand\/agent-logo\.png/);
   assert.match(consoleUI, /\/brand\/opencode\.svg/);
   assert.match(consoleUI, /Official OpenCode logo asset fetched from https:\/\/opencode\.ai\/brand\/files\/opencode-logo-dark\.svg/);
   assert.match(consoleUI, /role="tablist"/);
@@ -84,6 +85,8 @@ test("dev workspace opens on conversation and hides scrollbar visuals only withi
   assert.match(consoleUI, /md:grid-cols-\[13rem_minmax\(0,1fr\)\]/);
   assert.match(consoleUI, /placeholder="Cari sesi"/);
   assert.match(consoleUI, /aria-label=\{copied \? "Kode tersalin" : "Salin kode"\}/);
+  assert.match(consoleUI, /\/brand\/agent-bot\.png/);
+  assert.match(consoleUI, /Hey, Can I Help You Today\?/);
   assert.match(consoleUI, /overflow-y-auto/);
   assert.match(consoleUI, /aria-label="Riwayat percakapan"/);
   assert.match(globalStyles, /\.dev-console,\s*\.dev-console \*/);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, GitBranch, ShieldCheck, Terminal } from "lucide-react";
+import Image from "next/image";
+import { ArrowRight, GitBranch, ShieldCheck } from "lucide-react";
 import { AdminShell } from "@/components/AdminShell";
 import { DevConsole, type DevContextCard } from "@/components/DevConsole";
 import { requireAdminPermission } from "@/lib/auth";
@@ -101,8 +102,9 @@ export default async function DevPage() {
           <span className="mono inline-flex min-h-10 items-center rounded-tag-sm border border-line px-3 text-xs text-mute">
             {configuredCount}/{contexts.length} dikonfigurasi
           </span>
-          <Link href="/admin/dev-agent" className="btn btn-outline min-h-10 gap-2 px-3 text-xs">
-            <Terminal aria-hidden className="size-4" /> Agen <ArrowRight aria-hidden className="size-3.5" />
+          <Link href="/admin/dev-agent" aria-label="Buka workspace agen" className="btn btn-outline min-h-10 gap-2 px-3">
+            <Image src="/brand/agent-logo.png" alt="Agen" width={5908} height={1232} className="h-4 w-auto invert" />
+            <ArrowRight aria-hidden className="size-3.5" />
           </Link>
         </div>
       </header>

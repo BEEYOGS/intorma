@@ -1220,17 +1220,32 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                       </article>
                     ))
                   ) : (
-                    <div className="flex min-h-full flex-col justify-center gap-5 py-8">
-                      <div className="mx-auto max-w-lg text-center">
-                        <MessageSquare aria-hidden className="mx-auto size-7 text-accent" strokeWidth={1.6} />
-                        <p className="display mt-3 text-xl">Minta OpenCode mengerjakan sesuatu</p>
-                        <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-mute">
+                    <div className="flex min-h-full flex-col justify-center gap-6 py-8">
+                      <div className="mx-auto max-w-xl text-center">
+                        <div className="relative mx-auto grid size-32 place-items-center sm:size-36">
+                          <span aria-hidden className="absolute inset-3 rounded-full bg-accent/[0.08] blur-2xl" />
+                          <Image
+                            src="/brand/agent-bot.png"
+                            alt=""
+                            aria-hidden="true"
+                            width={1811}
+                            height={1182}
+                            className="relative h-24 w-auto invert drop-shadow-[0_0_24px_rgba(0,112,243,0.2)] sm:h-28"
+                          />
+                        </div>
+                        <h3 className="display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+                          Hey, Can I Help You Today?
+                        </h3>
+                        <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-mute">
+                          Minta saya menganalisis bug, merencanakan fitur, atau mengecek alur maintenance.
+                        </p>
+                        <p className="mx-auto mt-1.5 max-w-lg text-xs leading-5 text-[var(--text-3)]">
                           Sesi tersimpan di server OpenCode. Jangan kirim password, token, atau connection string.
                         </p>
                       </div>
                       <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2">
                         {PRESETS.map((preset) => (
-                          <button key={preset} type="button" disabled={!backendReady || sending} onClick={() => usePreset(preset)} className="btn btn-outline min-h-12 px-3 text-xs sm:min-h-12">
+                          <button key={preset} type="button" disabled={!backendReady || sending} onClick={() => usePreset(preset)} className="btn btn-outline min-h-12 px-3 text-xs disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-12">
                             {preset}
                           </button>
                         ))}
