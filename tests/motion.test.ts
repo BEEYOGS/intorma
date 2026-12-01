@@ -142,6 +142,6 @@ test("reduced-motion CSS remains the final safety net", () => {
 });
 
 test("service worker cache is bumped for the motion release", () => {
-  assert.match(sw, /const CACHE = "intorma-v57";/);
-  assert.doesNotMatch(sw, /intorma-v56/);
+  assert.match(sw, /const CACHE = "intorma-v58";/);
+  assert.doesNotMatch(sw, /intorma-v57/);
 });
