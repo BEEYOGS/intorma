@@ -170,6 +170,11 @@ export Next.js (SSR/API/server action tidak bisa diekspor ke `public`). Konsekue
 - Deteksi app terinstal mencakup PWA standalone, WebView/TWA, Capacitor native, dan Tauri, sehingga
   tombol install PWA tidak di-mount di dalam aplikasi native.
 
+Source installer Inno Setup tambahan ada di `installer/in-torma.iss`. Build menggunakan
+`npm run desktop:installer` setelah dependency Windows (Rust/MSVC, Inno Setup 6, dan WebView2
+bootstrapper bertanda tangan Microsoft) tersedia. Lihat [panduan desktop](./docs/desktop.md);
+upgrade dari installer NSIS/MSI sebelumnya belum diverifikasi.
+
 ### Bottom bar mobile
 
 Pedoman yang dipakai: `viewport-fit=cover` + `env(safe-area-inset-bottom)` agar bar tidak tertutup
@@ -516,6 +521,12 @@ isi prompt tidak pernah disimpan.
 **Peringatan:** OpenCode adalah eksekusi kode, bukan API chat pasif. Jangan
 mengekspos server OpenCode ke internet/publik, jangan menjalankannya sebagai
 root, dan jangan menempelkan secret, token, atau kredensial produksi ke chat.
+
+Workspace sesi dengan riwayat metadata, progres SSE, dan izin tool sekali pakai tersedia di
+`/admin/dev-agent`. Halaman dan API hanya menerima role `owner` dengan izin `dev.console`.
+Neon menyimpan metadata sesi saja; transcript, diff, dan log tetap di OpenCode. Siapkan
+migrasinya lewat runner berversi (`npm run db:migrate:plan`, backup, lalu `db:migrate:apply`);
+langkah rinci ada di [panduan OpenCode](./docs/opencode-workspace.md).
 
 ### Catatan penting
 

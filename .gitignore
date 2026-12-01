@@ -19,3 +19,6 @@ backups/
 *.apk
 *.aab
 *.idsig
+/src-tauri/target
+/installer/assets/runtime
+/dist

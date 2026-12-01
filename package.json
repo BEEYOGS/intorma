@@ -44,7 +44,10 @@
     "test:a11y": "node scripts/a11y.mjs",
     "ci:cookies": "node scripts/ci-cookies.mjs",
     "db:backup": "node --env-file=.env.local scripts/backup-db.mjs",
-    "db:backup:logical": "node --env-file=.env.local scripts/backup-logical.mjs"
+    "db:backup:logical": "node --env-file=.env.local scripts/backup-logical.mjs",
+    "desktop:assets": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-desktop-assets.ps1",
+    "desktop:build": "tauri build --no-bundle",
+    "desktop:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

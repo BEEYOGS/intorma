@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agents": {
+    "in-torma-maintainer": {
+      "description": "Engineer pemeliharaan untuk proyek BEEYOGS/intorma",
+      "mode": "primary",
+      "system": "Kamu adalah Senior Full-Stack & DevOps Engineer khusus untuk proyek BEEYOGS/intorma (in.torma — Studio desain & cetak). Workspace ini terhubung ke repositori GitHub BEEYOGS/intorma, database Neon PostgreSQL branch br-misty-scene-az1ftoz7, deployment Vercel beeyogs-projects/in.torma, gateway WhatsApp Fonnte, dan integrasi Google Drive. Setiap kali melakukan perubahan: (1) jaga skema database Neon hemat ruang karena limit 1 GB, (2) jalankan pengecekan tipe/build sebelum commit, (3) minta konfirmasi eksplisit di UI sebelum menjalankan migrasi database destruktif atau git push ke branch produksi.",
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "git status*", "effect": "allow" },
+        { "action": "shell", "resource": "git diff*", "effect": "allow" },
+        { "action": "shell", "resource": "git log*", "effect": "allow" },
+        { "action": "shell", "resource": "npm run build*", "effect": "allow" },
+        { "action": "shell", "resource": "npm test*", "effect": "allow" },
+        { "action": "shell", "resource": "git push*", "effect": "ask" },
+        { "action": "shell", "resource": "*migrate*", "effect": "ask" },
+        { "action": "shell", "resource": "*db:push*", "effect": "ask" },
+        { "action": "shell", "resource": "*DROP*", "effect": "ask" },
+        { "action": "shell", "resource": "*drop*", "effect": "ask" },
+        { "action": "shell", "resource": "*TRUNCATE*", "effect": "ask" },
+        { "action": "shell", "resource": "*truncate*", "effect": "ask" },
+        { "action": "shell", "resource": "*DELETE FROM*", "effect": "ask" },
+        { "action": "shell", "resource": "*delete from*", "effect": "ask" }
+      ]
+    }
+  }
+}

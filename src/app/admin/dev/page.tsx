@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { DevConsole, type DevContextCard } from "@/components/DevConsole";
@@ -101,6 +102,12 @@ export default async function DevPage() {
           </p>
         </div>
       </section>
+
+      <div className="mt-4">
+        <Link href="/admin/dev-agent" className="btn btn-outline min-h-12 px-4 text-sm">
+          Workspace sesi &amp; progres
+        </Link>
+      </div>
 
       <DevConsole cards={contexts} />
     </AdminShell>
