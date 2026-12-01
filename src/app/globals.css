@@ -20,6 +20,7 @@
   --quiet: #a1a1aa;
   --red: #ef4444;
   --radius: 8px;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* Arial dipakai supaya UI selaras dengan wordmark "creative without idea". */
   --font-sans: Arial, "Helvetica Neue", Helvetica, sans-serif;
   /* Skala tipografi tunggal: jangan menulis ukuran font ad-hoc di komponen. */
@@ -400,12 +401,18 @@ body::after {
 
 /* Kartu katalog: border aksen saat hover/fokus, bukan cahaya. */
 .card-lift {
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition:
+    border-color 0.35s var(--motion-ease),
+    background-color 0.45s var(--motion-ease),
+    transform 0.55s var(--motion-ease),
+    box-shadow 0.55s var(--motion-ease);
 }
 
-.card-lift:hover {
+.card-lift:hover,
+.card-lift:focus-within {
   border-color: var(--accent);
-  transform: translateY(-2px);
+  transform: translateY(-5px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .card-lift:active {
@@ -613,7 +620,7 @@ kbd {
   padding: 64px 0;
 }
 
-/* Animations - subtle, not AI-looking */
+/* Page entrance animation */
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
@@ -621,6 +628,227 @@ kbd {
 
 .animate-in {
   animation: fade-in 0.3s ease-out;
+}
+
+/* GSAP-inspired motion, built with progressive CSS effects to keep the bundle light. */
+.hero-motion {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.hero-motion::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -25rem;
+  right: -17rem;
+  width: clamp(36rem, 68vw, 72rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent 74%),
+    conic-gradient(from 25deg, transparent, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%);
+  opacity: 0.8;
+  pointer-events: none;
+  animation: hero-drift 18s var(--motion-ease) infinite alternate;
+  will-change: transform;
+}
+
+.hero-motion::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 76% 38%, #000 0%, transparent 68%);
+  pointer-events: none;
+}
+
+.hero-copy > * {
+  animation: hero-enter 820ms var(--motion-ease) both;
+}
+
+.hero-copy > :nth-child(2) { animation-delay: 80ms; }
+.hero-copy > :nth-child(3) { animation-delay: 150ms; }
+.hero-copy > :nth-child(4) { animation-delay: 220ms; }
+
+.hero-showcase {
+  position: relative;
+  overflow: hidden;
+  transform: rotate(2deg);
+  transition:
+    border-color 0.45s var(--motion-ease),
+    box-shadow 0.55s var(--motion-ease),
+    transform 0.7s var(--motion-ease);
+}
+
+.hero-showcase__art {
+  position: relative;
+  display: grid;
+  min-height: 270px;
+  place-items: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 70%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.035), transparent 70%),
+    var(--bg-2);
+}
+
+.hero-showcase__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 20%, transparent) 0.7px, transparent 0.7px);
+  background-size: 13px 13px;
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.hero-showcase__badge {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  left: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sharp);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  padding: 0.4rem 0.65rem;
+  color: var(--text-2);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.hero-showcase__orbit {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 24%, transparent);
+  border-radius: 50%;
+  transform: scaleX(0.58) rotate(-24deg);
+  animation: hero-orbit 24s linear infinite;
+}
+
+.hero-showcase__orbit::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 50%;
+}
+
+.hero-showcase__illustration {
+  position: relative;
+  z-index: 1;
+  height: 12rem;
+  width: 100%;
+  max-width: 20rem;
+  animation: hero-float 5.8s ease-in-out infinite;
+}
+
+.hero-showcase__arrow {
+  transition: transform 0.45s var(--motion-ease);
+}
+
+.workflow-icon {
+  transition:
+    border-color 0.35s var(--motion-ease),
+    transform 0.55s var(--motion-ease);
+}
+
+@keyframes hero-drift {
+  from { transform: translate3d(1%, -1%, 0) rotate(-8deg) scale(0.94); }
+  to { transform: translate3d(-4%, 5%, 0) rotate(10deg) scale(1.08); }
+}
+
+@keyframes hero-enter {
+  from { opacity: 0; transform: translate3d(0, 26px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes hero-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-1deg); }
+  50% { transform: translate3d(0, -9px, 0) rotate(1deg); }
+}
+
+@keyframes hero-orbit {
+  to { transform: scaleX(0.58) rotate(336deg); }
+}
+
+@keyframes scroll-reveal {
+  from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@supports (animation-timeline: view()) {
+  [data-motion="reveal"] {
+    animation: scroll-reveal 1s var(--motion-ease) both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 42%;
+  }
+}
+
+[data-motion-stagger] > [data-motion="reveal"]:nth-child(2) { animation-delay: 55ms; }
+[data-motion-stagger] > [data-motion="reveal"]:nth-child(3) { animation-delay: 110ms; }
+[data-motion-stagger] > [data-motion="reveal"]:nth-child(4) { animation-delay: 165ms; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hero-showcase:hover,
+  .hero-showcase:focus-visible {
+    border-color: var(--accent-2);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+    transform: translateY(-5px) rotate(0);
+  }
+
+  .hero-showcase:hover .hero-showcase__arrow,
+  .hero-showcase:focus-visible .hero-showcase__arrow {
+    transform: translate(2px, -2px);
+  }
+
+  .workflow-step:hover .workflow-icon,
+  .workflow-step:focus-within .workflow-icon {
+    border-color: var(--accent-2);
+    transform: rotate(-8deg) scale(1.08);
+  }
+
+  .hero-cta-arrow {
+    transition: transform 0.4s var(--motion-ease);
+  }
+
+  .hero-actions .btn:hover .hero-cta-arrow {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-motion::before,
+  .hero-showcase__orbit,
+  .hero-showcase__illustration,
+  .hero-copy > *,
+  [data-motion="reveal"] {
+    animation: none !important;
+  }
+
+  .hero-showcase,
+  .hero-showcase:hover,
+  .hero-showcase:focus-visible,
+  .card-lift:hover,
+  .card-lift:focus-within,
+  .card-lift:active {
+    box-shadow: none;
+    transform: none;
+  }
 }
 
 /* Garis alur: gradasi warna status mengalir halus dari atas ke bawah. */
@@ -646,6 +874,11 @@ kbd {
 
 .page-fade {
   animation: page-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.scroll-progress-fill {
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-2), #9bc7ff);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent-2) 55%, transparent);
 }
 
 /* Sentuh lebih halus di mobile: hilangkan double-tap-to-zoom delay. */
@@ -750,6 +983,16 @@ button,
 
 /* Mobile: target sentuh minimal 48px, teks 16px agar iOS tidak zoom otomatis. */
 @media (max-width: 640px) {
+  .hero-motion::before {
+    top: -20rem;
+    right: -24rem;
+    opacity: 0.55;
+  }
+
+  .hero-showcase {
+    transform: rotate(1deg);
+  }
+
   .input,
   .field,
   textarea.input,
@@ -810,6 +1053,7 @@ button,
 @media (hover: none) {
   /* Hindari hover “nyangkut” pada layar sentuh; state aktif tetap responsif. */
   .card-lift:hover {
+    box-shadow: none;
     transform: none;
   }
 }

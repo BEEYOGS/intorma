@@ -40,7 +40,7 @@ export function ScrollProgress() {
       <div
         ref={ref}
         style={{ transform: "scaleX(0)" }}
-        className="h-full origin-left bg-[var(--accent)]"
+        className="scroll-progress-fill h-full origin-left"
       />
     </div>
   );

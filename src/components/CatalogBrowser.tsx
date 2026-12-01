@@ -68,7 +68,7 @@ function ProductCard({
   const orderHref = `/order?layanan=${service.id}`;
 
   return (
-    <article className="card card-lift cv-auto group flex flex-col overflow-hidden">
+    <article data-motion="reveal" className="card card-lift cv-auto group flex flex-col overflow-hidden">
       <div className="relative h-40 overflow-hidden border-b border-line bg-white/[0.015] text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
         <Link
           href={orderHref}
