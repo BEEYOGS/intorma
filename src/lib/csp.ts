@@ -16,6 +16,5 @@ export function strictReportOnlyCsp(nonce: string): string {
     "font-src 'self' data:",
     "connect-src 'self' https://*.googleapis.com",
     "worker-src 'self' blob:",
-    "upgrade-insecure-requests",
   ].join("; ");
 }

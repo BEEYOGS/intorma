@@ -31,6 +31,10 @@ test("WebKit controls share the app palette", () => {
   assert.match(css, /input:-webkit-autofill/);
   assert.match(css, /-webkit-search-cancel-button/);
   assert.match(css, /-webkit-calendar-picker-indicator/);
+  assert.match(css, /select\.field,\s*select\.input\s*\{[^}]*-webkit-appearance:\s*none;[^}]*appearance:\s*none;/);
+  assert.match(css, /select\.field,\s*select\.input\s*\{[^}]*cursor:\s*pointer;/);
+  assert.match(css, /select\.field:disabled,\s*select\.input:disabled\s*\{[^}]*cursor:\s*not-allowed;/);
+  assert.match(css, /select\.field option,[\s\S]*?background-color:\s*var\(--panel\)/);
 });
 
 test("offline shell uses the same dark palette and sharp corner", () => {
