@@ -69,6 +69,14 @@ function createNonce(): string {
 }
 
 export async function middleware(request: NextRequest) {
+  const host = request.headers.get("host")?.toLowerCase() ?? "";
+  const legacyHosts = new Set(["intorma-psi.vercel.app", "in.torma.vercel.app"]);
+  if (legacyHosts.has(host)) {
+    const url = new URL(request.url);
+    url.protocol = "https:";
+    url.host = "in-torma.vercel.app";
+    return NextResponse.redirect(url, 301);
+  }
   const path = request.nextUrl.pathname;
   const nonce = createNonce();
   const reportOnly = strictReportOnlyCsp(nonce);
