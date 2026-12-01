@@ -86,6 +86,10 @@ test("dev workspace opens on conversation and hides scrollbar visuals only withi
   assert.match(consoleUI, /placeholder="Cari sesi"/);
   assert.match(consoleUI, /aria-label=\{copied \? "Kode tersalin" : "Salin kode"\}/);
   assert.match(consoleUI, /\/brand\/agent-bot\.png/);
+  assert.match(consoleUI, /aspectRatio: "1811 \/ 1182"/);
+  assert.match(consoleUI, /backgroundColor: "var\(--accent\)"/);
+  assert.match(consoleUI, /maskSize: "contain"/);
+  assert.doesNotMatch(consoleUI, /drop-shadow-\[0_0_24px|bg-accent\/\[0\.08\] blur-2xl/);
   assert.match(consoleUI, /Hey, Can I Help You Today\?/);
   assert.match(consoleUI, /overflow-y-auto/);
   assert.match(consoleUI, /aria-label="Riwayat percakapan"/);

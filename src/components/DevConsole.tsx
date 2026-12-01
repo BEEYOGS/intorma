@@ -1222,15 +1222,22 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   ) : (
                     <div className="flex min-h-full flex-col justify-center gap-6 py-8">
                       <div className="mx-auto max-w-xl text-center">
-                        <div className="relative mx-auto grid size-32 place-items-center sm:size-36">
-                          <span aria-hidden className="absolute inset-3 rounded-full bg-accent/[0.08] blur-2xl" />
-                          <Image
-                            src="/brand/agent-bot.png"
-                            alt=""
-                            aria-hidden="true"
-                            width={1811}
-                            height={1182}
-                            className="relative h-24 w-auto invert drop-shadow-[0_0_24px_rgba(0,112,243,0.2)] sm:h-28"
+                        <div className="mx-auto grid size-32 place-items-center sm:size-36">
+                          <div
+                            aria-hidden
+                            className="h-auto w-full max-w-32 sm:max-w-36"
+                            style={{
+                              aspectRatio: "1811 / 1182",
+                              backgroundColor: "var(--accent)",
+                              maskImage: "url('/brand/agent-bot.png')",
+                              maskPosition: "center",
+                              maskRepeat: "no-repeat",
+                              maskSize: "contain",
+                              WebkitMaskImage: "url('/brand/agent-bot.png')",
+                              WebkitMaskPosition: "center",
+                              WebkitMaskRepeat: "no-repeat",
+                              WebkitMaskSize: "contain",
+                            }}
                           />
                         </div>
                         <h3 className="display mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
