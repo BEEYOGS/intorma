@@ -1,4 +1,4 @@
-#define AppName "in.torma"
+﻿#define AppName "in.torma"
 #define AppVersion "1.0.3"
 #define AppPublisher "in.torma"
 #define AppExeName "in.torma.exe"
@@ -43,15 +43,21 @@ Uninstallable=yes
 Name: "indonesian"; MessagesFile: "compiler:Languages\Indonesian.isl"
 
 [Messages]
-WelcomeLabel1=Welcome to in.torma Setup
-WelcomeLabel2=Install in.torma Desktop untuk mengakses studio desain & cetak dengan lebih mudah.%n%nAplikasi ini terhubung langsung ke website dan backend resmi in.torma.%n%nVersion {#AppVersion}
-FinishedHeadingLabel=in.torma has been successfully installed!
-FinishedLabel=Klik Finish untuk menutup Setup. in.torma dapat dibuka dari Desktop atau Start Menu.
-SelectDirLabel3=Setup akan memasang in.torma ke folder berikut.
+WelcomeLabel1=Selamat datang di pemasang in.torma
+WelcomeLabel2=Pasang in.torma Desktop untuk mengakses studio desain & cetak dengan lebih mudah.%n%nAplikasi ini terhubung langsung ke website dan backend resmi in.torma.%n%nVersi {#AppVersion}
+FinishedHeadingLabel=in.torma berhasil dipasang!
+FinishedLabel=Klik Selesai untuk menutup pemasang. in.torma dapat dibuka dari Desktop atau menu Start.
+SelectDirLabel3=Pemasang akan memasang in.torma ke folder berikut.
+SelectDirBrowseLabel=Untuk memilih folder lain, klik Jelajahi.
+DiskSpaceMBLabel=Membutuhkan minimal [mb] MB ruang disk kosong.
+ConfirmUninstall=Anda yakin ingin menghapus in.torma beserta semua komponennya?
+UninstallDisplayName=in.torma Desktop
+ClickFinish=Klik Selesai untuk menutup pemasang.
+BeveledLabel=in.torma - Studio Desain & Cetak
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional tasks:"
-Name: "startmenuicon"; Description: "Create a Start Menu shortcut"; GroupDescription: "Additional tasks:"; Flags: checkedonce
+Name: "desktopicon"; Description: "Buat pintasan di Desktop"; GroupDescription: "Tugas tambahan:"
+Name: "startmenuicon"; Description: "Buat pintasan di menu Start"; GroupDescription: "Tugas tambahan:"; Flags: checkedonce
 
 [Files]
 Source: "..\src-tauri\target\release\app.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion
