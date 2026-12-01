@@ -4,17 +4,16 @@
 
 ## Server OpenCode
 
-Gunakan clone repository khusus dan akun OS non-root. Jangan expose port OpenCode ke internet. Jika Next.js berjalan di host yang sama, ikat OpenCode ke loopback:
+Gunakan clone repository khusus dan akun OS non-root. File `opencode.json` di root repository otomatis memuat agent `in-torma-maintainer` beserta system instruction dan aturan izinnya. Jangan expose port OpenCode langsung ke internet. Jika Next.js berjalan di host yang sama, ikat OpenCode ke loopback:
 
 ```sh
 sudo mkdir -p /srv/opencode
 git clone https://github.com/BEEYOGS/intorma.git /srv/opencode/intorma
 cd /srv/opencode/intorma
-cp docs/opencode.example.json opencode.json
 OPENCODE_PASSWORD='<secret-panjang>' opencode serve --hostname 127.0.0.1 --port 4096
 ```
 
-`opencode.json` menetapkan agent `in-torma-maintainer` beserta system instruction dan aturan izin. Simpan `OPENCODE_PASSWORD` di secret manager service OpenCode. Untuk Next.js yang berjalan pada mesin terpisah, gunakan koneksi privat bert TLS; jangan publikasikan port langsung.
+Simpan `OPENCODE_PASSWORD` di secret manager service OpenCode. Jika Next.js berjalan di Vercel, `127.0.0.1` tidak menunjuk ke host OpenCode: gunakan endpoint HTTPS yang dapat dijangkau server Vercel dan batasi aksesnya dengan TLS, autentikasi, serta aturan jaringan yang tersedia. Jangan publikasikan port OpenCode mentah.
 
 Git credential harus diberikan melalui credential manager/secret store server. Jangan taruh token di remote URL, `opencode.json`, repository, atau browser. `OPENCODE_WORKSPACE` dapat menunjuk ke clone kerja; bila kosong, OpenCode memakai workspace default server.
 
@@ -24,7 +23,7 @@ Pertahankan environment aplikasi yang sudah ada. Tambahkan nilai berikut hanya p
 
 | Variable | Untuk |
 | --- | --- |
-| `OPENCODE_BASE_URL` | OpenCode loopback, misalnya `http://127.0.0.1:4096`, atau endpoint HTTPS privat |
+| `OPENCODE_BASE_URL` | URL yang dapat dijangkau server Next.js; loopback hanya jika OpenCode dan Next.js satu host, selain itu gunakan endpoint HTTPS terlindungi |
 | `OPENCODE_GATEWAY_PASSWORD` | Secret Basic Auth yang sama dengan `OPENCODE_PASSWORD` pada server OpenCode |
 | `OPENCODE_PAIRING_TOKEN` | Fallback untuk pairing token OpenCode |
 | `OPENCODE_SERVER_PASSWORD` | Fallback kompatibilitas gateway |
@@ -38,7 +37,7 @@ Pertahankan environment aplikasi yang sudah ada. Tambahkan nilai berikut hanya p
 
 ## Izin dan proteksi
 
-Halaman serta endpoint workspace mensyaratkan izin `dev.console` (owner). `docs/opencode.example.json` meminta izin untuk shell command kecuali pemeriksaan Git dan build/test yang umum. Push, migrasi, dan SQL destruktif juga meminta keputusan OpenCode. UI hanya menyediakan persetujuan sekali pakai atau tolak—tidak ada persetujuan permanen—dan meminta konfirmasi tambahan untuk tindakan yang menyentuh produksi.
+Halaman serta endpoint workspace mensyaratkan izin `dev.console` (owner). `opencode.json` menonaktifkan automations dan session sharing, meminta izin untuk akses di luar workspace, serta meminta izin shell kecuali pemeriksaan Git dan typecheck/build/test yang umum. Push, migrasi, dan SQL destruktif juga meminta keputusan OpenCode. File secret dan kunci privat tidak dapat dibaca atau diedit lewat tool file. UI hanya menyediakan persetujuan sekali pakai atau tolak—tidak ada persetujuan permanen—dan meminta konfirmasi tambahan untuk tindakan yang menyentuh produksi.
 
 Instruksi sistem masuk ke konfigurasi agent, bukan sebagai pesan chat atau data Neon. Session ID harus cocok dengan metadata sebelum proxy meneruskannya. Jangan menyimpan transcript, diff mentah, snapshot, atau log terminal ke database.
 

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "in-torma-maintainer",
+  "automations": false,
+  "share": "disabled",
+  "agents": {
+    "in-torma-maintainer": {
+      "description": "Engineer pemeliharaan untuk proyek BEEYOGS/intorma",
+      "mode": "primary",
+      "system": "Kamu adalah Senior Full-Stack & DevOps Engineer khusus proyek BEEYOGS/intorma (in.torma — Studio desain & cetak). Konteks target layanan: GitHub BEEYOGS/intorma, Neon project nameless-butterfly-48349472 branch br-misty-scene-az1ftoz7, Vercel beeyogs-projects/in.torma, WhatsApp melalui Fonnte, dan Google Drive. Akses layanan bergantung pada konfigurasi server yang benar-benar tersedia: verifikasi sebelum menyatakan layanan terhubung dan jangan pernah membaca, menampilkan, atau menyalin secret. Jaga skema Neon hemat ruang (limit 1 GB), jalankan typecheck dan build/test sebelum commit, serta minta konfirmasi eksplisit di UI sebelum migrasi database destruktif atau git push ke branch produksi.",
+      "permissions": [
+        { "action": "external_directory", "resource": "*", "effect": "ask" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "read", "resource": ".env*", "effect": "deny" },
+        { "action": "read", "resource": "**/.env*", "effect": "deny" },
+        { "action": "read", "resource": "**/*.pem", "effect": "deny" },
+        { "action": "read", "resource": "**/*.key", "effect": "deny" },
+        { "action": "edit", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": ".env*", "effect": "deny" },
+        { "action": "edit", "resource": "**/.env*", "effect": "deny" },
+        { "action": "edit", "resource": "**/*.pem", "effect": "deny" },
+        { "action": "edit", "resource": "**/*.key", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "git status", "effect": "allow" },
+        { "action": "shell", "resource": "git diff", "effect": "allow" },
+        { "action": "shell", "resource": "git log", "effect": "allow" },
+        { "action": "shell", "resource": "npm run typecheck", "effect": "allow" },
+        { "action": "shell", "resource": "npm run build", "effect": "allow" },
+        { "action": "shell", "resource": "npm run test:unit", "effect": "allow" },
+        { "action": "shell", "resource": "git push*", "effect": "ask" },
+        { "action": "shell", "resource": "*migrate*", "effect": "ask" },
+        { "action": "shell", "resource": "*db:push*", "effect": "ask" },
+        { "action": "shell", "resource": "*DROP*", "effect": "ask" },
+        { "action": "shell", "resource": "*drop*", "effect": "ask" },
+        { "action": "shell", "resource": "*TRUNCATE*", "effect": "ask" },
+        { "action": "shell", "resource": "*truncate*", "effect": "ask" },
+        { "action": "shell", "resource": "*DELETE FROM*", "effect": "ask" },
+        { "action": "shell", "resource": "*delete from*", "effect": "ask" }
+      ]
+    }
+  }
+}

@@ -806,12 +806,12 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
           <p className="eyebrow text-accent">Setup dibutuhkan</p>
           <h2 className="mt-2 text-lg font-semibold text-[var(--text)]">Hubungkan OpenCode gateway</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-mute">
-            UI ini tetap aman saat belum dikonfigurasi. Atur environment server saja; browser tidak pernah menerima secret.
+            UI ini tetap aman saat belum dikonfigurasi. Atur environment server saja; browser tidak pernah menerima secret. Jika memakai Vercel, URL harus HTTPS dan dapat dijangkau dari runtime server—bukan localhost.
           </p>
           <ul className="mt-3 grid gap-2 text-sm text-[var(--text)] sm:grid-cols-3">
-            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">1</span><p className="mt-1">Set <span className="mono">OPENCODE_BASE_URL</span> di server.</p></li>
-            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">2</span><p className="mt-1">Set secret gateway atau token pairing di server.</p></li>
-            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">3</span><p className="mt-1">Muat ulang status; data read-only akan muncul otomatis.</p></li>
+            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">1</span><p className="mt-1">Jalankan OpenCode pada host persisten; <span className="mono">opencode.json</span> otomatis memilih agent maintenance.</p></li>
+            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">2</span><p className="mt-1">Simpan secret autentikasi di host OpenCode dan secret server Vercel dengan nilai sama; jangan pernah masukkan ke browser.</p></li>
+            <li className="rounded-tag-sm border border-line bg-panel/40 px-3 py-2"><span className="mono text-2xs text-accent">3</span><p className="mt-1">Isi <span className="mono">OPENCODE_BASE_URL</span> dengan URL HTTPS yang terjangkau Vercel, lalu cek ulang status.</p></li>
           </ul>
         </section>
       ) : null}

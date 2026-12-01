@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   assistantSnapshot,
@@ -15,6 +16,35 @@ import {
   validateDispatchInput,
   visiblePrompt,
 } from "../src/lib/opencode-gateway";
+
+test("repository root OpenCode profile configures the maintenance agent safely", () => {
+  const config = JSON.parse(readFileSync(new URL("../opencode.json", import.meta.url), "utf8")) as {
+    default_agent: string;
+    automations: boolean;
+    share: string;
+    agents: Record<
+      string,
+      { system: string; permissions: Array<{ action: string; resource: string; effect: string }> }
+    >;
+  };
+  const agent = config.agents["in-torma-maintainer"];
+  assert.ok(agent);
+  assert.equal(config.default_agent, "in-torma-maintainer");
+  assert.equal(config.automations, false);
+  assert.equal(config.share, "disabled");
+  assert.match(agent.system, /BEEYOGS\/intorma/);
+  assert.match(agent.system, /br-misty-scene-az1ftoz7/);
+  assert.match(agent.system, /jangan pernah membaca, menampilkan, atau menyalin secret/);
+  const permission = (action: string, resource: string) =>
+    agent.permissions.find((entry) => entry.action === action && entry.resource === resource)?.effect;
+  assert.equal(permission("external_directory", "*"), "ask");
+  assert.equal(permission("read", ".env*"), "deny");
+  assert.equal(permission("edit", "**/*.pem"), "deny");
+  assert.equal(permission("shell", "npm run typecheck"), "allow");
+  assert.equal(permission("shell", "git push*"), "ask");
+  assert.equal(permission("shell", "*migrate*"), "ask");
+  assert.equal(permission("shell", "*DROP*"), "ask");
+});
 
 test("config reads server-only env with password precedence and safe default timeout", () => {
   const config = readOpencodeConfig({

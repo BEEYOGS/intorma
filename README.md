@@ -493,7 +493,7 @@ memiliki izin `dev.console`; halaman dan gateway `/api/admin/opencode` sama-sama
 memeriksa izin itu di server. Browser tidak pernah menerima password, token, URL
 internal, atau path workspace — semua permintaan diteruskan oleh route handler/server.
 
-Jalankan OpenCode V2 hanya di loopback mesin aplikasi:
+Jalankan OpenCode V2 pada host persisten. `opencode.json` di root repo otomatis mengaktifkan agent maintenance dan aturan izinnya. Jika Next.js berjalan di mesin yang sama, gunakan loopback:
 
 ```bash
 OPENCODE_PASSWORD=ganti-dengan-secret-panjang opencode serve --hostname 127.0.0.1 --port 4096
@@ -503,8 +503,8 @@ Variabel server-only yang dipakai gateway:
 
 | Variabel | Arti |
 | --- | --- |
-| `OPENCODE_BASE_URL` | Alamat server loopback, mis. `http://127.0.0.1:4096` |
-| `OPENCODE_GATEWAY_PASSWORD` | Password/token yang dipakai (diutamakan) |
+| `OPENCODE_BASE_URL` | URL yang dapat dijangkau server Next.js; loopback hanya bila satu host, selain itu endpoint HTTPS terlindungi |
+| `OPENCODE_GATEWAY_PASSWORD` | Secret Basic Auth yang sama dengan `OPENCODE_PASSWORD` di server OpenCode |
 | `OPENCODE_PAIRING_TOKEN` | Fallback pairing token V2 |
 | `OPENCODE_SERVER_PASSWORD` | Fallback legacy `OPENCODE_SERVER_PASSWORD` |
 | `OPENCODE_TIMEOUT_MS` | Timeout per permintaan upstream, default `10000` ms |
