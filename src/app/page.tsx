@@ -14,16 +14,12 @@ import {
 import { TopBar } from "@/components/TopBar";
 import { HeroMotionArt } from "@/components/HeroMotionArt";
 import { ProductIllustration } from "@/components/ProductIllustration";
-import { StatusBadge } from "@/components/Chrome";
 import { BankLogo } from "@/components/BankLogo";
 import { CopyTextButton } from "@/components/CopyTextButton";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
-import { STATUS_META, asStatus } from "@/lib/status";
 import { isAdmin } from "@/lib/auth";
-import { getPublicActivity } from "@/lib/data";
 import { getServices } from "@/lib/db";
 import { sql } from "@/lib/db";
-import { tanggal } from "@/lib/format";
 import { priceLabel } from "@/lib/pricing";
 
 export const metadata = {
@@ -38,8 +34,7 @@ const WORKFLOW_STEPS = [
 ] as const;
 
 export default async function ProductPage() {
-  const [activity, admin, services, reviews] = await Promise.all([
-    getPublicActivity(),
+  const [admin, services, reviews] = await Promise.all([
     isAdmin(),
     getServices(),
     sql`
@@ -85,12 +80,16 @@ export default async function ProductPage() {
         <div className="wrap relative">
           <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,.9fr)]">
             <div className="hero-copy max-w-3xl">
-              <p data-motion="hero-item" className="eyebrow mb-4">Studio desain & cetak — Indonesia</p>
-              <h1 data-motion="headline" className="display gradient-text mb-6 text-[clamp(2.5rem,5.5vw,4.25rem)]">
+              <p data-motion="hero-item" className="eyebrow mb-4 flex items-center gap-3">
+                <span aria-hidden suppressHydrationWarning data-motion="scramble">STUDIO DESAIN &amp; CETAK — INDONESIA</span>
+                <span className="sr-only">Studio desain &amp; cetak — Indonesia</span>
+                <span aria-hidden className="h-px w-10 bg-[var(--border)]" />
+              </p>
+              <h1 data-motion="headline" suppressHydrationWarning className="display gradient-text mb-6 text-[clamp(2.5rem,5.5vw,4.25rem)]">
                 Ide kamu, dibikin kelihatan.
               </h1>
               <p data-motion="hero-item" className="text-lg leading-relaxed text-[var(--text-2)] max-w-xl mb-8">
-                Logo, poster, konten sosial, kemasan, sampai spanduk dan kartu nama. Pilih layanan, atur paket atau spesifikasinya, lalu lihat total sebelum membuat pesanan.
+                Desain, cetak, dan identitas visual untuk kebutuhan harian maupun kampanye. Pilih layanan, atur spesifikasi, lihat total — tanpa tanya-tanya dulu.
               </p>
               <div className="hero-actions flex flex-wrap items-center gap-3">
                 <Link data-motion="magnetic" href="/order" className="btn btn-primary">
@@ -113,9 +112,9 @@ export default async function ProductPage() {
                 className="hero-showcase card"
                 aria-label={`Pesan layanan ${featuredServices[0].name}`}
               >
-                <div className="hero-showcase__art">
+                <div data-motion="parallax" className="hero-showcase__art">
                   <span className="hero-showcase__badge">
-                    <Sparkles aria-hidden className="size-3.5" /> Ilustrasi layanan
+                    <Sparkles aria-hidden className="size-3.5" /> Contoh layanan
                   </span>
                   <span aria-hidden className="hero-showcase__orbit" />
                   <ProductIllustration service={featuredServices[0]} className="hero-showcase__illustration" />
@@ -123,7 +122,7 @@ export default async function ProductPage() {
                 <div className="p-5 sm:p-6">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="eyebrow">Mulai dari idemu</p>
+                      <p className="eyebrow">Layanan unggulan</p>
                       <h2 className="mt-2 text-xl font-semibold tracking-tight text-[var(--text)]">
                         {featuredServices[0].name}
                       </h2>
@@ -149,6 +148,17 @@ export default async function ProductPage() {
         </div>
       </section>
 
+      {/* Strip dekoratif: meniru ritme marquee GSAP tanpa menambah data palsu. */}
+      <div aria-hidden className="marquee-strip border-y border-[var(--border)]">
+        <div data-motion="marquee" className="marquee-strip__track">
+          {Array.from({ length: 2 }).map((_, group) => (
+            <span key={group} className="marquee-strip__group">
+              <span>IDENTITAS</span><span>POSTER</span><span>KEMASAN</span><span>KONTEN</span><span>SPANDUK</span><span>KARTU NAMA</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* Service highlights */}
       <section aria-label="Keunggulan layanan" className="border-y border-[var(--border)]">
         <div className="wrap">
@@ -168,9 +178,9 @@ export default async function ProductPage() {
       <section id="layanan" className="section scroll-mt-24">
         <div className="wrap">
           <div className="flex items-end justify-between mb-8">
-            <div data-motion="reveal">
-              <p className="eyebrow mb-2">Layanan & harga</p>
-              <h2 className="display text-2xl sm:text-3xl">Pilih bentuk yang kamu butuhkan.</h2>
+            <div>
+              <p data-motion="reveal" className="eyebrow mb-2">Layanan &amp; harga</p>
+              <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl">Pilih bentuk yang kamu butuhkan.</h2>
             </div>
             <Link data-motion="magnetic" href="/katalog" className="btn btn-ghost text-sm">
               Semua layanan <ArrowRight aria-hidden className="size-4" />
@@ -186,6 +196,7 @@ export default async function ProductPage() {
                 key={svc.id}
                 href={`/order?layanan=${svc.id}`}
                 data-motion="reveal"
+                data-motion-tilt
                 className="card-lift group bg-[var(--panel)] p-5 sm:p-6 hover:bg-[var(--panel-2)]"
               >
                 <div className="relative mb-4 grid h-32 place-items-center overflow-hidden rounded-tag-sm border border-line bg-white/[0.015] px-4 text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
@@ -211,8 +222,8 @@ export default async function ProductPage() {
           </div>
           {services.length > featuredServices.length && (
             <p className="mt-4 text-xs text-[var(--text-3)]">
-              Menampilkan <span data-motion="count">{featuredServices.length}</span> dari{" "}
-              <span data-motion="count">{services.length}</span> layanan.{" "}
+              Menampilkan <span data-motion="count" suppressHydrationWarning>{featuredServices.length}</span> dari{" "}
+              <span data-motion="count" suppressHydrationWarning>{services.length}</span> layanan.{" "}
               <Link href="/katalog" className="inline-flex items-center gap-1 text-[var(--text-2)] underline underline-offset-4 hover:text-[var(--text)]">
                 Lihat katalog lengkap <ArrowRight aria-hidden className="size-3.5" />
               </Link>
@@ -224,11 +235,14 @@ export default async function ProductPage() {
       {/* How it works */}
       <section className="section-sm border-t border-[var(--border)]">
         <div className="wrap">
-          <div data-motion="reveal">
-            <p className="eyebrow mb-2">Cara kerja</p>
-            <h2 className="display text-2xl sm:text-3xl mb-10">Jelas dari awal sampai akhir.</h2>
+          <div>
+            <p data-motion="reveal" className="eyebrow mb-2">Cara kerja</p>
+            <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl mb-10">Jelas dari awal sampai akhir.</h2>
           </div>
 
+          <div className="workflow-track mb-4" aria-hidden>
+            <span data-motion="progress-line" className="workflow-track__fill" />
+          </div>
           <div data-motion="stagger" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--border)] border border-[var(--border)] rounded-[var(--radius-sharp)] overflow-hidden">
             {WORKFLOW_STEPS.map(({ num, title, desc, icon: Icon }) => (
               <div key={num} className="workflow-step bg-[var(--panel)] p-6">
@@ -251,8 +265,8 @@ export default async function ProductPage() {
         <div className="wrap">
           <div data-motion="stagger" className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
             <div>
-              <p className="eyebrow mb-2">Pembayaran</p>
-              <h2 className="display text-2xl sm:text-3xl mb-4">Transfer bank, tanpa ribet.</h2>
+              <p data-motion="reveal" className="eyebrow mb-2">Pembayaran</p>
+              <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl mb-4">Transfer bank, tanpa ribet.</h2>
               <p className="text-base text-[var(--text-2)] leading-relaxed max-w-md">
                 Total sudah tertera di halaman pesanan. Transfer sesuai nominal tersebut, lalu konfirmasi lewat WhatsApp supaya pesanan segera diproses.
               </p>
@@ -293,12 +307,12 @@ export default async function ProductPage() {
       {/* FAQ */}
       <section className="section-sm border-t border-[var(--border)]">
         <div className="wrap">
-          <div data-motion="reveal">
-            <p className="eyebrow mb-2">Pertanyaan</p>
-            <h2 className="display text-2xl sm:text-3xl mb-8">Hal yang sering ditanya.</h2>
+          <div>
+            <p data-motion="reveal" className="eyebrow mb-2">Pertanyaan</p>
+            <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl mb-8">Hal yang sering ditanya.</h2>
           </div>
 
-          <div data-motion="stagger" className="max-w-2xl space-y-px bg-[var(--border)] border border-[var(--border)] rounded-[var(--radius-sharp)] overflow-hidden">
+          <div data-motion="faq" data-motion-stagger className="max-w-2xl space-y-px bg-[var(--border)] border border-[var(--border)] rounded-[var(--radius-sharp)] overflow-hidden">
             {[
               { q: "Bagaimana harga ditentukan?", a: "Pilih bahan, ukuran, finishing, dan jumlah. Total langsung dihitung otomatis dan terlihat sebelum kamu membuat pesanan." },
               { q: "Berapa lama pengerjaannya?", a: "Tergantung jenis layanan, rata-rata 1-5 hari kerja. Jadwal pasti dibahas saat konfirmasi." },
@@ -324,9 +338,9 @@ export default async function ProductPage() {
       {reviews.length > 0 && (
         <section className="section-sm border-t border-[var(--border)]">
           <div className="wrap">
-            <div data-motion="reveal">
-              <p className="eyebrow mb-2">Ulasan klien</p>
-              <h2 className="display text-2xl sm:text-3xl mb-8">Apa kata mereka.</h2>
+            <div>
+              <p data-motion="reveal" className="eyebrow mb-2">Ulasan klien</p>
+              <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl mb-8">Apa kata mereka.</h2>
             </div>
             <div data-motion="stagger" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {reviews.map((review, index) => (
@@ -356,10 +370,10 @@ export default async function ProductPage() {
       {/* CTA */}
       <section className="section-sm border-t border-[var(--border)]">
         <div className="wrap">
-          <div data-motion="reveal" className="card p-8 sm:p-12 text-center">
-            <h2 className="display text-2xl sm:text-3xl mb-3">Mulai dari ceritamu.</h2>
+          <div data-motion="reveal" className="cta-panel card p-8 sm:p-12 text-center">
+            <h2 data-motion="split-section" suppressHydrationWarning className="display text-2xl sm:text-3xl mb-3">Butuh desain atau cetak?</h2>
             <p className="text-base text-[var(--text-2)] max-w-md mx-auto mb-6">
-              Brief belum rapi? Nggak masalah. Pilih layanan dan isi yang sudah kamu tahu. Sisanya bisa dibicarakan setelahnya.
+              Pilih layanan, atur spesifikasi, dan lihat total sebelum memesan. Kalau belum yakin, tanya lewat WhatsApp.
             </p>
             <div data-motion="stagger" className="flex flex-wrap justify-center gap-3">
               <Link href="/order" className="btn btn-primary">
@@ -373,55 +387,13 @@ export default async function ProductPage() {
         </div>
       </section>
 
-      {/* Public activity: layanan, status, dan tanggal saja. Nama pelanggan dan
-          kode pesanan tidak pernah dirender ke pengunjung anonim. */}
-      {activity.length > 0 && (
-        <section className="section-sm border-t border-[var(--border)]">
-          <div className="wrap">
-            <div data-motion="reveal">
-              <p className="eyebrow mb-2">Aktivitas terbaru</p>
-              <h2 className="display text-2xl sm:text-3xl mb-8">Pesanan terbaru.</h2>
-            </div>
-            <div data-motion="reveal" className="border border-[var(--border)] rounded-[var(--radius-sharp)] overflow-hidden">
-              <div className="overflow-x-auto">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Layanan</th>
-                    <th>Status</th>
-                    <th>Tanggal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activity.map((item) => (
-                    <tr key={item.id}>
-                      <td className="text-[var(--text)]">{item.service}</td>
-                      <td>
-                        <StatusBadge
-                          color={STATUS_META[asStatus(item.status)].color}
-                          label={STATUS_META[asStatus(item.status)].label}
-                          status={asStatus(item.status)}
-                          compact
-                        />
-                      </td>
-                      <td className="mono text-xs">{tanggal(item.created_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Footer */}
       <footer className="border-t border-[var(--border)] py-8">
         <div className="wrap">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <p className="text-sm font-medium text-[var(--text)]">in.torma</p>
-              <p className="text-xs text-[var(--text-3)] mt-1">Studio desain & cetak independen. CREATIVE WITHOUT IDEA.</p>
+              <p className="text-xs text-[var(--text-3)] mt-1">Studio desain &amp; cetak independen. Desain jelas, cetak rapi.</p>
             </div>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--text-3)]">
               <Link href="/order" className="inline-flex min-h-12 items-center hover:text-[var(--text-2)] transition-colors">Pesan</Link>

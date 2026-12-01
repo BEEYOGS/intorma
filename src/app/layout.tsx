@@ -84,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {ageChoice ? null : <AgeGate />}
         <ScrollProgress />
         <MotionEffects />
-        <PageFade>
+        <span data-motion="page-end" aria-hidden className="sr-only" />        <PageFade>
           {/* Satu main landmark untuk semua halaman; target skip link. */}
           <main id="konten" tabIndex={-1} className="main-content">{children}</main>
         </PageFade>

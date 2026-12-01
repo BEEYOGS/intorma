@@ -1,7 +1,7 @@
 import { normalizeWA } from "./format";
 
 export const SITE_NAME = "in.torma";
-export const TAGLINE = "CREATIVE WITHOUT IDEA";
+export const TAGLINE = "DESAIN & CETAK TANPA RIBET";
 export const CONTACT_EMAIL = "lucky77ag@gmail.com";
 
 /**

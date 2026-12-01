@@ -51,11 +51,29 @@
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
-  scrollbar-width: thin;
-  scrollbar-color: #3a3a3a transparent;
+  scrollbar-width: none;
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--topbar-offset) + 28px);
   overscroll-behavior-x: none;
+}
+
+/* Scroll tetap berfungsi, tetapi scroll bar disembunyikan di semua browser. */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Native smooth scroll bertabrakan dengan ScrollToPlugin: setiap update tween
+   memulai animasi browser baru sehingga target tidak pernah tercapai. Saat
+   lapisan GSAP aktif, scroll harus instan dan GSAP yang menganimasikan. */
+html.gsap-motion {
+  scroll-behavior: auto;
 }
 
 /* WebKit belum mendukung scrollbar-color, jadi samakan sendiri tampilannya. */
@@ -885,6 +903,74 @@ kbd {
   animation: none !important;
 }
 
+.marquee-strip {
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 7%, transparent), transparent),
+    var(--bg);
+}
+
+.marquee-strip__track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+}
+
+.marquee-strip__group {
+  display: flex;
+  align-items: center;
+  gap: clamp(1.25rem, 3vw, 2.75rem);
+  padding: 0.9rem 1.4rem;
+  color: var(--text-3);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+}
+
+.marquee-strip__group span::after {
+  content: "·";
+  margin-left: clamp(1.25rem, 3vw, 2.75rem);
+  color: var(--accent-2);
+}
+
+.workflow-track {
+  position: relative;
+  height: 1px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.workflow-track__fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-2), #9bc7ff);
+}
+
+.cta-panel {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.cta-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -40% 20% auto;
+  height: 18rem;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 72%);
+  pointer-events: none;
+}
+
+.gsap-motion [data-motion-tilt] {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .hero-showcase:hover,
   .hero-showcase:focus-visible {
@@ -918,8 +1004,10 @@ kbd {
   .hero-showcase__orbit,
   .hero-showcase__illustration,
   .hero-copy > *,
+  .marquee-strip__track,
   [data-motion^="reveal"] {
     animation: none !important;
+    transform: none !important;
   }
 
   .hero-showcase,
