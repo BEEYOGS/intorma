@@ -9,6 +9,7 @@ function source(path: string): string {
 const page = source("src/app/admin/dev/page.tsx");
 const consoleUI = source("src/components/DevConsole.tsx");
 const route = source("src/app/api/admin/opencode/route.ts");
+const quickCheckRoute = source("src/app/api/dev-agent/actions/quick-check/route.ts");
 
 test("intorma.dev is a guarded real gateway, not a mock chat", () => {
   assert.match(page, /requireAdminPermission\("dev\.console"\)/);
@@ -38,4 +39,14 @@ test("the supplied logo is the only intorma.dev reading", () => {
   assert.match(page, /<h1[\s\S]*?<picture\b/);
   assert.match(page, /alt="intorma\.dev"/);
   assert.doesNotMatch(page, />intorma\.dev</);
+});
+
+test("quick connection checks stay owner-only, rate-limited, and private", () => {
+  assert.match(quickCheckRoute, /requireAdminPermission\("dev\.console"\)/);
+  assert.match(quickCheckRoute, /guardRate\("dev_agent_quick_check", 8, 60_000\)/);
+  assert.match(quickCheckRoute, /"Cache-Control": "private, no-store"/);
+  assert.match(quickCheckRoute, /waDiagnostics\(\)/);
+  assert.match(consoleUI, /function parseHealth\(value: unknown\): HealthMap/);
+  assert.match(consoleUI, /Hasil pemeriksaan koneksi tidak lengkap/);
+  assert.doesNotMatch(consoleUI, /process\.env/);
 });

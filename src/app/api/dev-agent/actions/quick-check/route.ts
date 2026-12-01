@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
+import { guardRate } from "@/lib/api-rate-limit";
 import { requireAdminPermission } from "@/lib/auth";
 import { checkGoogleDrive, openCodeFetch } from "@/lib/dev-agent";
 import { sql } from "@/lib/db";
+import { waDiagnostics } from "@/lib/wa";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+const NO_STORE = { "Cache-Control": "private, no-store" } as const;
 
 type CheckResult = { status: "online" | "offline" | "unknown"; detail: string };
 
@@ -18,7 +21,9 @@ async function check(run: () => Promise<string>): Promise<CheckResult> {
 
 export async function POST() {
   const guard = await requireAdminPermission("dev.console");
-  if ("error" in guard) return NextResponse.json({ error: guard.error }, { status: 401 });
+  if ("error" in guard) return NextResponse.json({ error: guard.error }, { status: 401, headers: NO_STORE });
+  const limited = await guardRate("dev_agent_quick_check", 8, 60_000);
+  if (limited) return limited;
 
   const checks = await Promise.all([
     check(async () => {
@@ -58,17 +63,11 @@ export async function POST() {
       return `Deployment terbaru: ${state}.`;
     }),
     check(async () => {
-      const token = process.env.FONNTE_TOKEN;
-      if (!token) throw new Error("Fonnte belum dikonfigurasi");
-      const response = await fetch("https://api.fonnte.com/device", {
-        headers: { authorization: token },
-        signal: AbortSignal.timeout(10_000),
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Fonnte API unavailable");
-      const data = (await response.json()) as { status?: boolean };
-      if (data.status === false) throw new Error("Fonnte device disconnected");
-      return "Gateway Fonnte merespons.";
+      const diagnostic = await waDiagnostics();
+      if (!diagnostic.configured || !diagnostic.gatewayReachable || diagnostic.sessionStatus !== "ready") {
+        throw new Error("WhatsApp gateway belum siap.");
+      }
+      return `Gateway ${diagnostic.provider} aktif.`;
     }),
     check(async () => {
       await checkGoogleDrive();
@@ -76,5 +75,5 @@ export async function POST() {
     }),
   ]);
   const [opencode, neon, repository, vercel, fonnte, gdrive] = checks;
-  return NextResponse.json({ opencode, neon, repository, vercel, fonnte, gdrive });
+  return NextResponse.json({ opencode, neon, repository, vercel, fonnte, gdrive }, { headers: NO_STORE });
 }

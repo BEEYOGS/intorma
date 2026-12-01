@@ -5,6 +5,7 @@ import { DevConsole, type DevContextCard } from "@/components/DevConsole";
 import { requireAdminPermission } from "@/lib/auth";
 import { driveEnabled } from "@/lib/drive";
 import { readOpencodeConfig } from "@/lib/opencode-gateway";
+import { waConfigured } from "@/lib/wa";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "intorma.dev", robots: { index: false, follow: false } };
@@ -14,10 +15,8 @@ export default async function DevPage() {
   const guard = await requireAdminPermission("dev.console");
   if ("error" in guard) redirect("/admin/login");
 
-  const repoSlug = process.env.GITHUB_REPOSITORY?.trim() ?? "";
-  const repoHref = repoSlug
-    ? `https://github.com/${repoSlug.split("/").map(encodeURIComponent).join("/")}`
-    : "https://github.com";
+  const repoSlug = process.env.GITHUB_REPOSITORY?.trim() || "BEEYOGS/intorma";
+  const repoHref = `https://github.com/${repoSlug.split("/").map(encodeURIComponent).join("/")}`;
 
   // Hanya status boolean, peran, dan tautan publik yang dikirim ke klien.
   // Tidak ada URL internal, connection string, atau secret. Tidak ada query DB baru.
@@ -27,15 +26,19 @@ export default async function DevPage() {
       title: "Repo",
       role: "Sumber kode dan riwayat perubahan aplikasi.",
       href: repoHref,
-      configured: Boolean(repoSlug),
-      hint: "Atur GITHUB_REPOSITORY agar tautan repo aktif.",
+      configured: true,
+      hint: "Repository utama proyek in.torma.",
     },
     {
       key: "vercel",
       title: "Vercel",
       role: "Tempat aplikasi dijalankan dan dipantau.",
       href: "https://vercel.com/dashboard",
-      configured: Boolean(process.env.VERCEL || process.env.VERCEL_URL || process.env.NEXT_PUBLIC_SITE_URL),
+      configured: Boolean(
+        process.env.VERCEL ||
+          process.env.VERCEL_URL ||
+          (process.env.VERCEL_TOKEN && process.env.VERCEL_PROJECT_ID),
+      ),
       hint: "Hubungkan project ke deployment Vercel.",
     },
     {
@@ -59,11 +62,7 @@ export default async function DevPage() {
       title: "WhatsApp",
       role: "Notifikasi status dan pengingat order.",
       href: "https://docs.fonnte.com/",
-      configured: Boolean(
-        process.env.FONNTE_TOKEN?.trim() ||
-          process.env.OPENWA_API_KEY?.trim() ||
-          process.env.META_WA_TOKEN?.trim(),
-      ),
+      configured: waConfigured(),
       hint: "Atur penyedia WhatsApp yang dipakai aplikasi.",
     },
     {
@@ -75,6 +74,7 @@ export default async function DevPage() {
       hint: "Atur OPENCODE_BASE_URL dan secret hanya di server.",
     },
   ];
+  const configuredCount = contexts.filter((context) => context.configured).length;
 
   return (
     <AdminShell active="dev">
@@ -94,11 +94,11 @@ export default async function DevPage() {
               </picture>
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-mute">
-              Console owner untuk memantau integrasi dan menjalankan perintah aman lewat gateway OpenCode.
+              Console owner untuk memantau status layanan dan menjalankan perintah aman lewat gateway OpenCode.
             </p>
           </div>
           <p className="mono shrink-0 self-start rounded-tag-sm border border-line bg-panel-2 px-3 py-2 text-xs text-mute sm:self-center">
-            {(() => { const connected = contexts.filter((context) => context.configured).length; return `${connected}/${contexts.length} terhubung`; })()}
+            {configuredCount}/{contexts.length} dikonfigurasi
           </p>
         </div>
       </section>

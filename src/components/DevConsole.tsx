@@ -19,14 +19,28 @@ import {
 } from "lucide-react";
 import { toast } from "@/components/Toast";
 
-/** Status integrasi dihitung di server dari environment; tidak ada query DB baru. */
+/** Metadata integrasi nonrahasia; status koneksi diuji manual lewat endpoint server. */
 export type DevContextCard = {
-  key: string;
+  key: "repo" | "vercel" | "neon" | "drive" | "wa" | "opencode";
   title: string;
   role: string;
   href: string;
   configured: boolean;
   hint: string;
+};
+
+type HealthKey = "opencode" | "repository" | "neon" | "vercel" | "fonnte" | "gdrive";
+type IntegrationHealth = { status: "online" | "offline" | "unknown"; detail: string };
+type HealthMap = Partial<Record<HealthKey, IntegrationHealth>>;
+
+const HEALTH_KEYS = ["opencode", "repository", "neon", "vercel", "fonnte", "gdrive"] as const;
+const HEALTH_KEY_BY_CONTEXT: Record<DevContextCard["key"], HealthKey> = {
+  repo: "repository",
+  vercel: "vercel",
+  neon: "neon",
+  drive: "gdrive",
+  wa: "fonnte",
+  opencode: "opencode",
 };
 
 type ModelOption = { id: string; label: string; available: boolean };
@@ -123,6 +137,24 @@ function num(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : 0;
 }
 
+function parseHealth(value: unknown): HealthMap {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const record = value as Record<string, unknown>;
+  const result: HealthMap = {};
+  for (const key of HEALTH_KEYS) {
+    const item = record[key];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const entry = item as Record<string, unknown>;
+    if (
+      (entry.status === "online" || entry.status === "offline" || entry.status === "unknown") &&
+      typeof entry.detail === "string"
+    ) {
+      result[key] = { status: entry.status, detail: entry.detail.slice(0, 240) };
+    }
+  }
+  return result;
+}
+
 function formatTime(iso: string): string {
   if (!iso) return "";
   const date = new Date(iso);
@@ -216,6 +248,10 @@ function BooleanBadge({ label, value }: { label: string; value: boolean }) {
 export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const [tab, setTab] = useState<TabID>("ringkasan");
   const [status, setStatus] = useState<StatusState>(INITIAL_STATUS);
+  const [health, setHealth] = useState<HealthMap>({});
+  const [healthLoading, setHealthLoading] = useState(false);
+  const [healthError, setHealthError] = useState("");
+  const [healthCheckedAt, setHealthCheckedAt] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [model, setModel] = useState<string>(MODEL_OPTIONS[0].id);
   const [prompt, setPrompt] = useState("");
@@ -241,7 +277,11 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const backendReady = !status.loading && status.configured && availableCount > 0;
   const selected = options.find((option) => option.id === model) ?? options[0];
   const activeSession = status.sessions.find((session) => session.id === sessionID);
-  const connectedContexts = cards.filter((c) => c.configured).length;
+  const configuredContexts = cards.filter((c) => c.configured).length;
+  const onlineContexts = cards.filter((context) => health[HEALTH_KEY_BY_CONTEXT[context.key]]?.status === "online").length;
+  const connectionSummary = healthCheckedAt
+    ? `${onlineContexts}/${cards.length} online`
+    : `${configuredContexts}/${cards.length} dikonfigurasi`;
 
   function parseSessions(value: unknown): SessionItem[] {
     const rows = Array.isArray(value) ? value : [];
@@ -332,6 +372,30 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
     } catch {
       setStatus({ ...INITIAL_STATUS, loading: false, error: "Status OpenCode tidak dapat dibaca." });
       toast("Status OpenCode tidak dapat dibaca.", "error");
+    }
+  }
+
+  async function checkConnections() {
+    if (healthLoading) return;
+    setHealthLoading(true);
+    setHealthError("");
+    try {
+      const result = await fetch("/api/dev-agent/actions/quick-check", {
+        method: "POST",
+        cache: "no-store",
+      });
+      const data = (await result.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!result.ok) throw new Error(safeError(data.error, "Pemeriksaan koneksi gagal."));
+      const nextHealth = parseHealth(data);
+      if (!HEALTH_KEYS.every((key) => nextHealth[key])) {
+        throw new Error("Hasil pemeriksaan koneksi tidak lengkap.");
+      }
+      setHealth(nextHealth);
+      setHealthCheckedAt(new Date().toISOString());
+    } catch (reason) {
+      setHealthError(reason instanceof Error ? reason.message : "Pemeriksaan koneksi gagal.");
+    } finally {
+      setHealthLoading(false);
     }
   }
 
@@ -590,11 +654,11 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
               <OpenCodeMark />
               <div className="min-w-0">
                 <p className="eyebrow text-accent">Owner console</p>
-                <p className="mt-1 text-lg font-semibold tracking-tight text-[var(--text)]">Terhubung ke OpenCode</p>
+                <p className="mt-1 text-lg font-semibold tracking-tight text-[var(--text)]">OpenCode gateway</p>
               </div>
             </div>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-mute">
-              Console pemeliharaan owner yang terhubung ke OpenCode lewat gateway server. Prompt dan hasil tampil di sini; eksekusi terjadi di OpenCode.
+              Kirim tugas ke workspace OpenCode melalui gateway server. Perintah hanya aktif saat koneksi dan model tersedia; kredensial tidak pernah dikirim ke browser.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
               <span className={`inline-flex min-h-8 items-center gap-2 rounded-tag-sm border px-3 ${backendReady ? "border-accent/40 text-accent" : "border-line text-mute"}`}>
@@ -614,7 +678,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
               <RefreshCw aria-hidden className={`size-4 ${status.loading ? "animate-spin" : ""}`} />
               Muat ulang
             </button>
-            <button type="button" onClick={newSession} disabled={sending} className="btn min-h-12 bg-accent px-4 text-sm text-white hover:bg-accent-strong sm:min-h-12">
+            <button type="button" onClick={newSession} disabled={!backendReady || sending} className="btn min-h-12 bg-accent px-4 text-sm text-white hover:bg-accent-strong sm:min-h-12">
               <Plus aria-hidden className="size-4" />
               Sesi baru
             </button>
@@ -623,7 +687,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
 
         <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-6">
           <StatCard label="Sesi" value={status.sessions.length || status.stats.sessions} icon={MessageSquare} />
-          <StatCard label="Model" value={status.models.length || MODEL_OPTIONS.length} icon={Boxes} />
+          <StatCard label="Model siap" value={availableCount} icon={Boxes} />
           <StatCard label="Agen" value={status.agents.length} icon={Bot} />
           <StatCard label="Plugin" value={status.plugins.length} icon={Plug} />
           <StatCard label="Provider" value={status.providers.length} icon={Server} />
@@ -707,26 +771,78 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
 
             {cards.length > 0 ? (
               <div id="koneksi" className="scroll-mt-24 rounded-[var(--radius-sharp)] border border-line bg-panel/30 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="eyebrow">Peta koneksi</p>
                     <h3 className="mt-1 text-base font-semibold text-[var(--text)]">Integrasi aplikasi</h3>
+                    <p className="mt-1 text-xs text-mute">
+                      Status awal menunjukkan konfigurasi. Jalankan pemeriksaan untuk menguji koneksi sebenarnya.
+                    </p>
                   </div>
-                  <p className="mono rounded-tag-sm border border-line px-3 py-1.5 text-xs text-mute">{connectedContexts}/{cards.length} terhubung</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="mono rounded-tag-sm border border-line px-3 py-1.5 text-xs text-mute" aria-live="polite">
+                      {connectionSummary}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void checkConnections()}
+                      disabled={healthLoading}
+                      className="btn btn-outline min-h-11 px-3 text-xs sm:min-h-11"
+                    >
+                      <RefreshCw aria-hidden className={`size-3.5 ${healthLoading ? "animate-spin" : ""}`} />
+                      {healthLoading ? "Memeriksa…" : "Cek semua koneksi"}
+                    </button>
+                  </div>
                 </div>
+                {healthCheckedAt ? (
+                  <p className="mt-2 text-2xs text-mute" role="status">
+                    Diperiksa <time dateTime={healthCheckedAt}>{formatTime(healthCheckedAt)}</time>
+                  </p>
+                ) : null}
+                {healthError ? (
+                  <p role="alert" className="mt-3 rounded-tag-sm border border-[var(--red)]/40 bg-[var(--red)]/5 px-3 py-2 text-xs text-[var(--text)]">
+                    {healthError}
+                  </p>
+                ) : null}
                 <ul className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   <li className="hidden"><a href="#koneksi">Koneksi</a></li>
-                  {cards.map((context) => (
-                    <li key={context.key}>
-                      <a href={context.href} target="_blank" rel="noreferrer noopener" className="flex min-h-24 flex-col justify-between rounded-[var(--radius-sharp)] border border-line bg-panel/40 p-3 transition-colors hover:border-accent/40">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="text-sm font-semibold text-[var(--text)]">{context.title}</span>
-                          <span className={`mono rounded-tag-sm border px-2 py-0.5 text-2xs ${context.configured ? "border-accent/40 text-accent" : "border-line text-[var(--text-3)]"}`}>{context.configured ? "Terhubung" : "Perlu diatur"}</span>
-                        </div>
-                        <span className="mt-2 text-xs leading-5 text-mute">{context.role}</span>
-                      </a>
-                    </li>
-                  ))}
+                  {cards.map((context) => {
+                    const check = health[HEALTH_KEY_BY_CONTEXT[context.key]];
+                    const label = check
+                      ? check.status === "online"
+                        ? "Online"
+                        : check.status === "offline"
+                          ? "Offline"
+                          : "Belum diketahui"
+                      : context.configured
+                        ? "Terkonfigurasi"
+                        : "Belum diatur";
+                    const statusClass =
+                      check?.status === "online"
+                        ? "border-accent/40 text-accent"
+                        : check?.status === "offline"
+                          ? "border-[var(--red)]/40 text-[var(--red)]"
+                          : "border-line text-[var(--text-3)]";
+                    return (
+                      <li key={context.key}>
+                        <a
+                          href={context.href}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="flex min-h-28 flex-col justify-between rounded-[var(--radius-sharp)] border border-line bg-panel/40 p-3 transition-colors hover:border-accent/40"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-semibold text-[var(--text)]">{context.title}</span>
+                            <span className={`mono rounded-tag-sm border px-2 py-0.5 text-2xs ${statusClass}`}>{label}</span>
+                          </div>
+                          <span className="mt-2 text-xs leading-5 text-mute">{context.role}</span>
+                          <span className="mt-2 text-2xs leading-4 text-[var(--text-3)]">
+                            {check?.detail ?? (context.configured ? "Konfigurasi tersedia; belum diuji." : context.hint)}
+                          </span>
+                        </a>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ) : null}

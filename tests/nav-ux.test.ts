@@ -65,10 +65,19 @@ test("owner console nav entry uses the supplied logo instead of an icon and text
 test("intorma.dev shows a server-computed connection map without new DB work", () => {
   assert.match(devConsole, /id="koneksi"/);
   assert.match(devPage, /driveEnabled\(\)/);
+  assert.match(devPage, /waConfigured\(\)/);
   assert.match(devPage, /readOpencodeConfig\(\)\.configured/);
-  assert.match(devPage, /\$\{connected\}\/\$\{contexts\.length\} terhubung/);
+  assert.match(devPage, /BEEYOGS\/intorma/);
+  assert.match(devPage, /\{configuredCount\}\/\{contexts\.length\} dikonfigurasi/);
   assert.doesNotMatch(devPage, /\bsql\b|db\.query|executeQuery/);
+  assert.match(devConsole, /fetch\("\/api\/dev-agent\/actions\/quick-check"/);
+  assert.match(devConsole, /Cek semua koneksi/);
+  assert.match(devConsole, /"Terkonfigurasi"/);
+  assert.match(devConsole, /"Online"/);
+  assert.match(devConsole, /const connectionSummary = healthCheckedAt/);
+  assert.match(devConsole, /label="Model siap" value=\{availableCount\}/);
+  assert.doesNotMatch(devConsole, /connectedContexts|terhubung\} : "Perlu diatur"/);
   assert.match(devConsole, /href="#koneksi"/);
-  assert.doesNotMatch(devConsole, /contexts/);
+  assert.doesNotMatch(devConsole, /process\.env/);
   assert.doesNotMatch(devConsole, /hidden border-t border-line pt-3 lg:block/);
 });
