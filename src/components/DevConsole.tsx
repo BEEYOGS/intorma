@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Clock3,
   Command,
+  Copy,
   MessageSquare,
   Plug,
   Plus,
@@ -237,21 +238,54 @@ function OpenCodeMark() {
   );
 }
 
+function CodeBlock({ code, language }: { code: string; language: string }) {
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+  }, []);
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast("Tidak dapat menyalin kode. Salin teksnya secara manual.", "error");
+    }
+  }
+
+  return (
+    <div className="max-w-full overflow-hidden rounded-tag-sm border border-line bg-black/30">
+      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-line px-3">
+        <span className="mono truncate text-2xs uppercase tracking-[0.1em] text-mute">{language || "Kode"}</span>
+        <button
+          type="button"
+          onClick={() => void copyCode()}
+          aria-label={copied ? "Kode tersalin" : "Salin kode"}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-tag-sm px-2 text-xs text-mute transition-colors hover:bg-white/[0.06] hover:text-[var(--text)] focus-visible:text-[var(--text)]"
+        >
+          {copied ? <Check aria-hidden className="size-3.5 text-accent" /> : <Copy aria-hidden className="size-3.5" />}
+          {copied ? "Tersalin" : "Salin"}
+        </button>
+      </div>
+      <pre className="max-w-full overflow-x-auto p-3 font-mono text-xs leading-5 text-[var(--text)]">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 function MessageText({ value }: { value: string }) {
   return (
     <div className="mt-2 min-w-0 space-y-2">
       {value.split(/(```[\s\S]*?```)/g).map((part, index) => {
         if (!part.trim()) return null;
         if (part.startsWith("```")) {
-          const code = part.replace(/^```[^\n]*\n?/, "").replace(/```$/, "").trimEnd();
-          return (
-            <pre
-              key={index}
-              className="max-w-full overflow-x-auto rounded-tag-sm border border-line bg-black/30 p-3 font-mono text-xs leading-5 text-[var(--text)]"
-            >
-              {code}
-            </pre>
-          );
+          const match = part.match(/^```([^\n]*)\n?([\s\S]*?)```$/);
+          return <CodeBlock key={index} language={match?.[1].trim() ?? ""} code={(match?.[2] ?? "").trimEnd()} />;
         }
         return (
           <p key={index} className="whitespace-pre-wrap break-words text-sm leading-6 text-[var(--text)]">
@@ -299,6 +333,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const [healthError, setHealthError] = useState("");
   const [healthCheckedAt, setHealthCheckedAt] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sessionQuery, setSessionQuery] = useState("");
   const [model, setModel] = useState<string>(MODEL_OPTIONS[0].id);
   const [prompt, setPrompt] = useState("");
   const [sessionID, setSessionID] = useState("");
@@ -327,6 +362,11 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const backendReady = !status.loading && status.configured && availableCount > 0;
   const selected = options.find((option) => option.id === model) ?? options[0];
   const activeSession = status.sessions.find((session) => session.id === sessionID);
+  const filteredSessions = status.sessions.filter((session) =>
+    `${session.title} ${session.model} ${session.id}`
+      .toLocaleLowerCase("id-ID")
+      .includes(sessionQuery.trim().toLocaleLowerCase("id-ID")),
+  );
   const configuredContexts = cards.filter((c) => c.configured).length;
   const onlineContexts = cards.filter((context) => health[HEALTH_KEY_BY_CONTEXT[context.key]]?.status === "online").length;
   const connectionSummary = healthCheckedAt
@@ -742,64 +782,58 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
   const setupNeeded = !status.loading && !status.configured;
 
   return (
-    <div className="dev-console mt-4 space-y-3 pb-[env(safe-area-inset-bottom)]">
-      <section id="gateway" className="card overflow-hidden rounded-[var(--radius-sharp)] border-line bg-panel/50 p-3 sm:p-4" aria-label="Status workspace OpenCode">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex items-center gap-3">
+    <div className="dev-console mt-3 space-y-2 pb-[env(safe-area-inset-bottom)]">
+      <section id="gateway" className="card overflow-hidden rounded-[var(--radius-sharp)] border-line bg-panel/50 p-3 sm:px-4 sm:py-3" aria-label="Status workspace OpenCode">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
               <OpenCodeMark />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="eyebrow text-accent">Owner console · OpenCode</p>
-                <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-[var(--text)]">Developer workspace</h2>
+                <h2 className="mt-0.5 truncate text-lg font-semibold tracking-tight text-[var(--text)]">Developer workspace</h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                  <span className={`inline-flex items-center gap-1.5 font-medium ${backendReady ? "text-accent" : "text-[var(--text-2)]"}`}>
+                    <span className={`size-1.5 rounded-full ${backendReady ? "bg-accent" : "bg-[var(--text-3)]"}`} aria-hidden />
+                    {backendReady ? "Gateway online" : "Gateway belum siap"}
+                  </span>
+                  <span className="text-[var(--text-3)]" aria-live="polite">{statusText}</span>
+                  {setupNeeded ? (
+                    <button type="button" onClick={() => setTab("ringkasan")} className="font-semibold text-accent underline underline-offset-2">
+                      Panduan setup
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </div>
-            <p className="mt-2 max-w-2xl text-sm leading-5 text-mute">
-              Ruang kerja maintenance in.torma. Prompt dan sesi berjalan melalui gateway server yang terlindungi.
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-              <span className={`inline-flex min-h-8 items-center gap-2 rounded-tag-sm border px-3 ${backendReady ? "border-accent/40 text-accent" : "border-line text-mute"}`}>
-                <span className={`size-2 rounded-full ${backendReady ? "bg-accent" : "bg-[var(--text-3)]"}`} aria-hidden />
-                {backendReady ? "Gateway terhubung" : "Gateway belum siap"}
-              </span>
-              <span className="inline-flex min-h-8 items-center text-mute" aria-live="polite">{statusText}</span>
-            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 md:shrink-0 md:flex-nowrap">
             <button
               type="button"
               onClick={openCommandPalette}
               aria-label="Buka command palette"
               aria-keyshortcuts="Control+K Meta+K"
-              className="btn btn-outline min-h-12 gap-2 px-3 text-sm sm:min-h-12"
+              className="btn btn-outline min-h-11 gap-2 px-3 text-xs sm:min-h-11"
             >
-              <Command aria-hidden className="size-4" />
+              <Command aria-hidden className="size-3.5" />
               Perintah
-              <kbd className="mono hidden rounded border border-line px-1.5 py-0.5 text-2xs text-[var(--text-3)] sm:inline">Ctrl/⌘ K</kbd>
+              <kbd className="mono hidden rounded border border-line px-1.5 py-0.5 text-2xs text-[var(--text-3)] xl:inline">Ctrl/⌘ K</kbd>
             </button>
             <button
               type="button"
               onClick={() => { void loadStatus(); void loadSessions(); }}
               disabled={status.loading}
-              className="btn btn-outline min-h-12 px-4 text-sm sm:min-h-12"
+              className="btn btn-outline min-h-11 gap-2 px-3 text-xs sm:min-h-11"
             >
-              <RefreshCw aria-hidden className={`size-4 ${status.loading ? "animate-spin" : ""}`} />
+              <RefreshCw aria-hidden className={`size-3.5 ${status.loading ? "animate-spin" : ""}`} />
               Muat ulang
             </button>
-            <button type="button" onClick={newSession} disabled={!backendReady || sending} className="btn min-h-12 bg-accent px-4 text-sm text-white hover:bg-accent-strong sm:min-h-12">
-              <Plus aria-hidden className="size-4" />
+            <button type="button" onClick={newSession} disabled={!backendReady || sending} className="btn min-h-11 gap-2 bg-accent px-3 text-xs text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-11">
+              <Plus aria-hidden className="size-3.5" />
               Sesi baru
             </button>
           </div>
         </div>
       </section>
 
-      {setupNeeded ? (
-        <p role="status" className="rounded-tag-sm border border-[var(--red)]/30 bg-[var(--red)]/[0.04] px-3 py-2 text-xs text-mute">
-          Gateway belum siap. Buka tab <button type="button" onClick={() => setTab("ringkasan")} className="font-semibold text-[var(--text)] underline underline-offset-4">Ringkasan</button> untuk panduan koneksi.
-        </p>
-      ) : null}
-
-      <section className="card rounded-[var(--radius-sharp)] p-3 sm:p-4" aria-label="Console OpenCode">
+      <section className="card rounded-[var(--radius-sharp)] p-2 sm:p-3" aria-label="Console OpenCode">
         <div
           role="tablist"
           aria-label="Bagian console OpenCode"
@@ -819,7 +853,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                 aria-controls={`dev-panel-${item.id}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => setTab(item.id)}
-                className={`min-h-12 shrink-0 rounded-tag-sm border px-4 text-sm font-medium transition-colors sm:min-h-12 ${
+                className={`min-h-11 shrink-0 rounded-tag-sm border px-3.5 text-sm font-medium transition-colors sm:min-h-11 ${
                   active ? "border-accent bg-accent/[0.08] text-[var(--text)]" : "border-line text-mute hover:border-accent/50 hover:text-[var(--text)]"
                 }`}
               >
@@ -829,7 +863,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
           })}
         </div>
 
-        <div className="mt-4">
+        <div className="mt-3">
           <div id="dev-panel-ringkasan" role="tabpanel" aria-labelledby="dev-tab-ringkasan" hidden={tab !== "ringkasan"} className="space-y-4">
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
               <StatCard label="Sesi" value={status.sessions.length || status.stats.sessions} icon={MessageSquare} />
@@ -1056,38 +1090,53 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
           </div>
 
           <div id="dev-panel-percakapan" role="tabpanel" aria-labelledby="dev-tab-percakapan" hidden={tab !== "percakapan"}>
-            <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]">
-              <aside className="card flex min-h-0 flex-col rounded-[var(--radius-sharp)] p-4" aria-label="Sesi OpenCode">
+            <div className="grid gap-3 md:grid-cols-[13rem_minmax(0,1fr)]">
+              <aside className="card flex min-h-0 flex-col rounded-[var(--radius-sharp)] p-3 md:overflow-hidden" aria-label="Sesi OpenCode">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <p className="eyebrow">Sesi</p>
-                    <p className="mt-1 text-xs text-mute">{status.sessions.length} percakapan terakhir</p>
+                    <p className="mt-1 text-xs text-mute">{filteredSessions.length} dari {status.sessions.length}</p>
                   </div>
-                  <button type="button" onClick={newSession} disabled={sending} className="btn btn-outline min-h-12 shrink-0 px-3 text-xs sm:min-h-12">
-                    <Plus aria-hidden className="size-4" />Baru
+                  <button type="button" onClick={newSession} disabled={!backendReady || sending} className="btn btn-outline min-h-10 shrink-0 gap-1.5 px-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-10">
+                    <Plus aria-hidden className="size-3.5" />Baru
                   </button>
                 </div>
                 {sessionError ? <p role="alert" className="mt-3 rounded-tag-sm border border-[var(--red)]/40 p-2.5 text-xs text-[var(--text)]">{sessionError}</p> : null}
-                <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2 xl:mx-0 xl:min-h-0 xl:flex-1 xl:flex-col xl:overflow-y-auto xl:px-0 xl:pb-0">
-                  {status.sessions.length ? status.sessions.map((session) => (
+                {status.sessions.length > 0 ? (
+                  <label className="field mt-3 flex min-h-10 items-center gap-2 px-3">
+                    <Search aria-hidden className="size-3.5 shrink-0 text-mute" />
+                    <span className="sr-only">Cari sesi</span>
+                    <input
+                      type="search"
+                      value={sessionQuery}
+                      onChange={(event) => setSessionQuery(event.target.value)}
+                      placeholder="Cari sesi"
+                      className="min-w-0 flex-1 bg-transparent py-2 text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-3)]"
+                    />
+                  </label>
+                ) : null}
+                <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2 md:mx-0 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:px-0 md:pb-0">
+                  {filteredSessions.length ? filteredSessions.map((session) => (
                     <button
                       key={session.id}
                       type="button"
                       aria-current={session.id === sessionID ? "true" : undefined}
                       onClick={() => { setSessionID(session.id); setError(""); }}
-                      className={`min-h-12 w-56 shrink-0 rounded-tag-sm border px-3 py-2 text-left transition-colors xl:w-full ${session.id === sessionID ? "border-accent bg-white/[0.05]" : "border-line bg-white/[0.02] hover:border-accent/60"}`}
+                      className={`min-h-12 w-56 shrink-0 rounded-tag-sm border px-3 py-2 text-left transition-colors md:w-full ${session.id === sessionID ? "border-accent bg-white/[0.05]" : "border-line bg-white/[0.02] hover:border-accent/60"}`}
                     >
                       <span className="block truncate text-xs font-semibold text-[var(--text)]">{session.title}</span>
                       <span className="mono mt-1 block truncate text-2xs text-mute">{session.model || formatTime(session.updatedAt) || session.id}</span>
                     </button>
                   )) : (
-                    <p className="w-full rounded-tag-sm border border-dashed border-line p-3 text-xs leading-5 text-mute">Belum ada sesi. Sesi dibuat otomatis saat perintah pertama dikirim.</p>
+                    <p className="w-full rounded-tag-sm border border-dashed border-line p-3 text-xs leading-5 text-mute">
+                      {status.sessions.length ? "Tidak ada sesi yang cocok." : "Belum ada sesi. Sesi dibuat saat perintah pertama dikirim."}
+                    </p>
                   )}
                 </div>
               </aside>
 
-              <section className="card flex min-h-[34rem] flex-col overflow-hidden rounded-[var(--radius-sharp)] xl:h-[calc(100dvh-16rem)] xl:min-h-[32rem] xl:max-h-[58rem]" aria-label="Percakapan OpenCode">
-                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+              <section className="card flex min-h-[28rem] flex-col overflow-hidden rounded-[var(--radius-sharp)] md:h-[calc(100dvh-18rem)] md:min-h-[26rem] md:max-h-[52rem]" aria-label="Percakapan OpenCode">
+                <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-3 sm:px-4">
                   <div className="min-w-0">
                     <p className="eyebrow">Percakapan</p>
                     <h2 className="mt-1 truncate text-base font-semibold text-[var(--text)]">{activeSession?.title ?? "Sesi baru"}</h2>
@@ -1152,7 +1201,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   ref={scrollRef}
                   tabIndex={0}
                   aria-label="Riwayat percakapan"
-                  className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5"
+                  className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 sm:px-4"
                   aria-live="polite"
                 >
                   {messages.length ? (
@@ -1196,7 +1245,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   ) : null}
                 </div>
 
-                <footer className="border-t border-line bg-panel/30 px-4 py-3 sm:px-5">
+                <footer className="border-t border-line bg-panel/30 px-3 py-3 sm:px-4">
                   {error ? <p role="alert" className="mb-2 rounded-tag-sm border border-[var(--red)]/40 p-2.5 text-xs text-[var(--text)]">{error}</p> : null}
                   <label className="sr-only" htmlFor="dev-prompt">Prompt OpenCode</label>
                   <textarea
@@ -1213,7 +1262,7 @@ export function DevConsole({ cards = [] }: { cards?: DevContextCard[] }) {
                   />
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-2xs leading-4 text-mute"><Clock3 aria-hidden className="mr-1 inline size-3 align-[-2px]" />Maksimal 8.000 karakter · jangan masukkan secret.</p>
-                    <button type="button" onClick={() => void send()} disabled={!backendReady || sending || !prompt.trim()} className="btn min-h-12 bg-accent px-5 text-sm text-white hover:bg-accent-strong sm:min-h-12">
+                    <button type="button" onClick={() => void send()} disabled={!backendReady || sending || !prompt.trim()} className="btn min-h-12 gap-2 bg-accent px-5 text-sm text-white hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-12">
                       <Send aria-hidden className="size-4" />{sending ? "Mengirim…" : "Kirim"}
                     </button>
                   </div>

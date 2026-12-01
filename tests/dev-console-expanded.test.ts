@@ -81,6 +81,9 @@ test("dev console has accessible tabs, wordmark, official logo asset, and no moc
 test("dev workspace opens on conversation and hides scrollbar visuals only within the console", () => {
   assert.match(consoleUI, /useState<TabID>\("percakapan"\)/);
   assert.match(consoleUI, /className="dev-console /);
+  assert.match(consoleUI, /md:grid-cols-\[13rem_minmax\(0,1fr\)\]/);
+  assert.match(consoleUI, /placeholder="Cari sesi"/);
+  assert.match(consoleUI, /aria-label=\{copied \? "Kode tersalin" : "Salin kode"\}/);
   assert.match(consoleUI, /overflow-y-auto/);
   assert.match(consoleUI, /aria-label="Riwayat percakapan"/);
   assert.match(globalStyles, /\.dev-console,\s*\.dev-console \*/);

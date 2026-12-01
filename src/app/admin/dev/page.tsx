@@ -79,26 +79,24 @@ export default async function DevPage() {
 
   return (
     <AdminShell active="dev">
-      <header className="mb-4 flex flex-col gap-3 rounded-[var(--radius-sharp)] border border-line bg-panel/35 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-        <div className="flex min-w-0 items-center gap-4">
+      <header className="mb-3 flex flex-col gap-3 rounded-[var(--radius-sharp)] border border-line bg-panel/35 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-3">
+        <div className="flex min-w-0 items-center gap-3">
           <h1 className="shrink-0">
             <picture className="block">
               <source media="(prefers-color-scheme: light)" srcSet="/brand/intorma-dev-black.svg" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/intorma-dev-white.svg" alt="intorma.dev" className="w-32 max-w-full sm:w-40" />
+              <img src="/brand/intorma-dev-white.svg" alt="intorma.dev" className="w-28 max-w-full sm:w-36" />
             </picture>
           </h1>
-          <div className="hidden h-10 w-px shrink-0 bg-line sm:block" aria-hidden />
-          <p className="min-w-0 text-xs leading-5 text-mute sm:text-sm">
-            Workspace pengembangan owner-only untuk <span className="mono text-[var(--text)]">BEEYOGS/intorma</span>.
+          <div className="hidden h-8 w-px shrink-0 bg-line sm:block" aria-hidden />
+          <p className="flex min-w-0 items-center gap-1.5 text-xs leading-5 text-mute">
+            <ShieldCheck aria-hidden className="size-3.5 shrink-0 text-accent" />
+            <span>Workspace owner-only</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="mono inline-flex min-h-10 items-center gap-2 rounded-tag-sm border border-line px-3 text-2xs uppercase tracking-[0.1em] text-mute">
             <GitBranch aria-hidden className="size-3.5 text-accent" /> BEEYOGS/intorma
-          </span>
-          <span className="mono inline-flex min-h-10 items-center gap-2 rounded-tag-sm border border-line px-3 text-2xs uppercase tracking-[0.1em] text-mute">
-            <ShieldCheck aria-hidden className="size-3.5 text-accent" /> Owner only
           </span>
           <span className="mono inline-flex min-h-10 items-center rounded-tag-sm border border-line px-3 text-xs text-mute">
             {configuredCount}/{contexts.length} dikonfigurasi
