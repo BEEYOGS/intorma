@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Clock3, Link2, RotateCcw, Search, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock3, Link2, RotateCcw, Search, Star, X } from "lucide-react";
 import { toast } from "@/components/Toast";
 import { EmptyState } from "@/components/StateView";
 import { ProductIllustration } from "@/components/ProductIllustration";
@@ -65,78 +65,77 @@ function ProductCard({
   onToggleFavorite: (id: string) => void;
   onView: (id: string) => void;
 }) {
+  const orderHref = `/order?layanan=${service.id}`;
+
   return (
-    <Link
-      href={`/order?layanan=${service.id}`}
-      onClick={() => onView(service.id)}
-      className="card card-lift cv-auto group flex flex-col overflow-hidden"
-    >
-      <div className="relative grid h-40 place-items-center overflow-hidden border-b border-line bg-white/[0.015] px-5 text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.16]"
-          style={{
-            backgroundImage: "radial-gradient(currentColor 0.6px, transparent 0.6px)",
-            backgroundSize: "11px 11px",
-          }}
-        />
-        <ProductIllustration service={service} className="relative h-28 w-full max-w-[250px]" />
+    <article className="card card-lift cv-auto group flex flex-col overflow-hidden">
+      <div className="relative h-40 overflow-hidden border-b border-line bg-white/[0.015] text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
+        <Link
+          href={orderHref}
+          onClick={() => onView(service.id)}
+          aria-label={`Lihat ${service.name}`}
+          className="absolute inset-0 grid place-items-center px-5"
+        >
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-[0.16]"
+            style={{
+              backgroundImage: "radial-gradient(currentColor 0.6px, transparent 0.6px)",
+              backgroundSize: "11px 11px",
+            }}
+          />
+          <ProductIllustration service={service} className="relative h-28 w-full max-w-[250px]" />
+        </Link>
         <button
           type="button"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            onToggleFavorite(service.id);
-          }}
+          onClick={() => onToggleFavorite(service.id)}
           aria-label={favorite ? `Hapus ${service.name} dari favorit` : `Tambah ${service.name} ke favorit`}
           aria-pressed={favorite}
-          className="absolute right-3 top-3 grid size-10 place-items-center rounded-tag-sm border border-line bg-[var(--bg)]/80 text-[var(--text-3)] backdrop-blur transition-colors hover:text-[var(--text)]"
+          className="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-tag-sm border border-line bg-[var(--bg)]/80 text-[var(--text-3)] backdrop-blur transition-colors hover:text-[var(--text)]"
         >
-          <span aria-hidden className={favorite ? "text-accent" : ""}>★</span>
+          <Star aria-hidden className={`size-4 ${favorite ? "fill-current text-accent" : ""}`} />
         </button>
       </div>
       <div className="flex flex-1 flex-col p-5">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-3)]">
-          {CATEGORY_LABEL[service.category] ?? "Layanan"}
-        </p>
-        <h2 className="text-base font-medium leading-snug text-[var(--text)]">
-          <Highlight text={service.name} query={query} />
-        </h2>
-        <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-3)]">
-          <Highlight text={service.blurb} query={query} />
-        </p>
-        <div className="mt-auto flex items-end justify-between gap-3 pt-5">
-          <div>
-            <p className="mono text-sm text-[var(--accent-2)]">{priceLabel(service)}</p>
-            <p className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--text-3)]">
-              <Clock3 aria-hidden className="size-3" /> ± {service.days} hari
-            </p>
+        <Link href={orderHref} onClick={() => onView(service.id)} className="flex flex-1 flex-col">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--text-3)]">
+            {CATEGORY_LABEL[service.category] ?? "Layanan"}
+          </p>
+          <h2 className="text-base font-medium leading-snug text-[var(--text)]">
+            <Highlight text={service.name} query={query} />
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-3)]">
+            <Highlight text={service.blurb} query={query} />
+          </p>
+          <div className="mt-auto flex items-end justify-between gap-3 pt-5">
+            <div>
+              <p className="mono text-sm text-[var(--accent-2)]">{priceLabel(service)}</p>
+              <p className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--text-3)]">
+                <Clock3 aria-hidden className="size-3" /> ± {service.days} hari
+              </p>
+            </div>
+            <ArrowUpRight aria-hidden className="size-4 text-[var(--text-3)] transition-colors group-hover:text-[var(--accent-2)]" />
           </div>
-          <span className="inline-flex items-center gap-2">
-            <button
-              type="button"
-              onClick={async (event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                try {
-                  await navigator.clipboard.writeText(`${window.location.origin}/order?layanan=${service.id}`);
-                  toast("Tautan layanan disalin.", "ok");
-                } catch {
-                  toast("Tautan tidak bisa disalin. Salin alamat halaman ini secara manual.", "error");
-                }
-              }}
-              aria-label={`Salin tautan ${service.name}`}
-              className="grid size-8 shrink-0 place-items-center rounded-tag-sm border border-line text-[var(--text-3)] transition-colors hover:border-[var(--border-2)] hover:text-[var(--text)]"
-            >
-              <Link2 aria-hidden className="size-3.5" />
-            </button>
-            <span className="inline-flex size-8 shrink-0 place-items-center rounded-tag-sm border border-line text-[var(--text-3)] transition-colors group-hover:border-[var(--border-2)] group-hover:text-[var(--text)]">
-              <ArrowUpRight aria-hidden className="size-4" />
-            </span>
-          </span>
+        </Link>
+        <div className="mt-4 flex justify-end border-t border-line pt-3">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(`${window.location.origin}${orderHref}`);
+                toast("Tautan layanan disalin.", "ok");
+              } catch {
+                toast("Tautan tidak bisa disalin. Salin alamat halaman ini secara manual.", "error");
+              }
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-tag-sm px-2 text-xs text-[var(--text-3)] transition-colors hover:text-[var(--text)]"
+          >
+            <Link2 aria-hidden className="size-3.5" />
+            Salin tautan
+          </button>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 
