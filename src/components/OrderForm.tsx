@@ -731,6 +731,32 @@ export function OrderForm({
             })}
           </ol>
 
+          <nav aria-label="Navigasi tahap pesanan" className="flex items-center justify-between gap-2 rounded-tag-sm border border-line bg-white/[0.02] px-3 py-2 text-xs">
+            <button
+              type="button"
+              onClick={() => document.getElementById("step-service")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink"
+            >
+              01 Layanan
+            </button>
+            <button
+              type="button"
+              onClick={() => document.getElementById("step-spec")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              disabled={!chosen}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
+            >
+              02 Spesifikasi
+            </button>
+            <button
+              type="button"
+              onClick={() => document.getElementById("step-data")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              disabled={!chosen || activeStep < 2}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
+            >
+              03 Data & bayar
+            </button>
+          </nav>
+
           <div className="flex items-start gap-3 rounded-tag-sm border border-accent/20 bg-accent/[0.05] px-4 py-3.5">
             <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-white">
               i
@@ -748,7 +774,7 @@ export function OrderForm({
             </div>
           )}
 
-          <fieldset>
+          <fieldset id="step-service">
             <legend className="mb-1 text-xl font-semibold tracking-tight">Pilih layanan</legend>
             <p className="mb-4 text-sm text-mute">
               Desain punya paket, cetak punya bahan dan finishing. Semua harga sudah tampil di sini.
@@ -895,8 +921,7 @@ export function OrderForm({
           )}
 
           {chosen && (
-            <fieldset data-motion="reveal">
-              <legend className="mb-1 text-xl font-semibold tracking-tight">Atur spesifikasi</legend>
+            <fieldset data-motion="reveal" id="step-spec">
               <p className="mb-5 text-sm text-mute">
                 {isArea
                   ? "Masukkan ukuran jadi dalam cm. Harga dihitung per m², minimal 1 m²."
@@ -1137,8 +1162,7 @@ setInteracted(true);
 
           {activeStep === 2 && (
             <>
-          <fieldset>
-            <legend className="mb-1 text-xl font-semibold tracking-tight">Data kamu</legend>
+          <fieldset id="step-data">
             <p className="mb-5 text-sm text-mute">Dipakai untuk mengirim kode pesanan dan kabar progres lewat WhatsApp.</p>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block">
