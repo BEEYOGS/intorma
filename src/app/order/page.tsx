@@ -42,11 +42,11 @@ export default async function OrderPage({
                 <Link href="/" className="block w-fit text-xs font-medium text-mute transition-colors hover:text-ink">
                   ← Kembali ke beranda
                 </Link>
-                <p className="eyebrow mt-4">Pesan layanan</p>
-                <h1 className="display mt-2 text-[clamp(1.9rem,4vw,2.8rem)]">
+                <p data-motion="hero-item" className="eyebrow mt-4">Pesan layanan</p>
+                <h1 data-motion="headline" className="display mt-2 text-[clamp(1.9rem,4vw,2.8rem)]">
                   Ceritakan kebutuhanmu.
                 </h1>
-                <p className="mt-2 max-w-xl text-sm leading-6 text-mute">
+                <p data-motion="hero-item" className="mt-2 max-w-xl text-sm leading-6 text-mute">
                   Pilih layanan, atur spesifikasi, lalu lihat total sebelum memesan.
                 </p>
               </div>
