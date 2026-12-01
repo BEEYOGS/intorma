@@ -866,7 +866,7 @@ export function OrderForm({
             </div>
           </fieldset>
 
-          {chosen && isDesign && (
+          {chosen && isDesign && currentStep === 1 && (
             <section aria-labelledby="design-package-notice" className="rounded-tag border border-accent/40 bg-accent/[0.06] p-5">
               <div className="flex items-start gap-3">
                 <span aria-hidden className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-tag-sm border border-accent/40 bg-panel/70 text-xs font-bold text-accent-strong">
