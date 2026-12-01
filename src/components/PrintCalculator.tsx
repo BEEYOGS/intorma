@@ -227,8 +227,8 @@ export function PrintCalculator() {
       </section>
 
       <section className="pb-14">
-        <div className="wrap grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:gap-6">
-          <div className="card p-5 sm:p-6">
+        <div data-motion-stagger className="wrap grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:gap-6">
+          <div data-motion="reveal" className="card p-5 sm:p-6">
             <div className="flex items-center gap-2">
               <Ruler aria-hidden className="size-4 text-accent" />
               <p className="text-sm font-medium">Spesifikasi</p>
@@ -246,7 +246,7 @@ export function PrintCalculator() {
                     type="button"
                     onClick={() => applyPreset(preset)}
                     aria-pressed={active}
-                    className={`rounded-[var(--radius-sharp)] border px-3 py-2.5 text-left transition-colors ${
+                    className={`preset-tile rounded-[var(--radius-sharp)] border px-3 py-2.5 text-left transition-colors ${
                       active
                         ? "border-[var(--accent)] bg-[var(--accent)]/10"
                         : "border-[var(--border)] bg-[var(--bg-2)] hover:border-[var(--border-2)]"
@@ -376,7 +376,7 @@ export function PrintCalculator() {
             </div>
           </div>
 
-          <div className="card h-fit p-5 sm:p-6 lg:sticky lg:top-20">
+          <div data-motion="reveal" className="card h-fit p-5 sm:p-6 lg:sticky lg:top-20">
             <p className="text-sm font-medium">Hasil hitung</p>
             <p className="mt-1 text-xs text-[var(--text-3)]">Ukuran kanvas sudah termasuk bleed di semua sisi.</p>
 
@@ -445,7 +445,7 @@ export function PrintCalculator() {
 
       <section className="pb-20">
         <div className="wrap">
-          <div className="card p-5 sm:p-6">
+          <div data-motion="reveal" className="card p-5 sm:p-6">
             <p className="eyebrow mb-4">Catatan produksi</p>
             <div className="grid gap-5 sm:grid-cols-3">
               <Note title="Bleed" body="Tambahkan 3 mm di semua sisi untuk kertas, 20 mm untuk spanduk. Background harus ikut terpotong, bukan hanya border." />

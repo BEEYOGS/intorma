@@ -10,6 +10,10 @@ const css = source("src/app/globals.css");
 const homepage = source("src/app/page.tsx");
 const catalog = source("src/components/CatalogBrowser.tsx");
 const scrollProgress = source("src/components/ScrollProgress.tsx");
+const orderForm = source("src/components/OrderForm.tsx");
+const printCalculator = source("src/components/PrintCalculator.tsx");
+const trackingPage = source("src/app/lacak/page.tsx");
+const customerPortal = source("src/app/portal/page.tsx");
 const motionStyles = css.slice(css.indexOf("/* GSAP-inspired motion"), css.indexOf("/* Garis alur"));
 
 test("storefront motion uses the existing brand and progressive scroll timelines", () => {
@@ -20,6 +24,16 @@ test("storefront motion uses the existing brand and progressive scroll timelines
   assert.match(homepage, /data-motion="reveal"/);
   assert.match(catalog, /data-motion="reveal"/);
   assert.match(scrollProgress, /scroll-progress-fill/);
+});
+
+test("motion carries through ordering, print calculator, tracking, and customer portal", () => {
+  assert.match(orderForm, /className="service-option block cursor-pointer"/);
+  assert.match(orderForm, /data-motion-stagger className="grid gap-1\.5 sm:grid-cols-2"/);
+  assert.match(printCalculator, /className={`preset-tile/);
+  assert.match(trackingPage, /data-motion-stagger className="wrap grid/);
+  assert.match(customerPortal, /data-motion-stagger className="mt-7 grid/);
+  assert.match(css, /\.service-option:hover \.service-option__surface/);
+  assert.match(css, /\.preset-tile:hover/);
 });
 
 test("custom movement is disabled when reduced motion is requested", () => {

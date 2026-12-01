@@ -86,7 +86,7 @@ export default async function PortalPage({
           </div>
         </div>
 
-        <div className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-sharp)] border border-[var(--border)] bg-[var(--border)] sm:grid-cols-4">
+        <div data-motion-stagger className="mt-7 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-sharp)] border border-[var(--border)] bg-[var(--border)] sm:grid-cols-4">
           {[
             { label: "Total pesanan", value: String(orders.length), filter: "all" },
             { label: "Menunggu bayar", value: String(unpaid), filter: "unpaid" },
@@ -103,11 +103,12 @@ export default async function PortalPage({
                 <p className="mono mt-2 text-xl font-semibold text-[var(--text)]">{value}</p>
               </>
             );
-            if (!filter) return <div key={label} className="bg-[var(--panel)] p-4">{content}</div>;
+            if (!filter) return <div key={label} data-motion="reveal" className="bg-[var(--panel)] p-4">{content}</div>;
             const active = (status ?? "all") === filter;
             return (
               <Link
                 key={label}
+                data-motion="reveal"
                 href={`/portal${suffix ? `?${suffix}` : ""}`}
                 aria-current={active ? "page" : undefined}
                 className={`block bg-[var(--panel)] p-4 transition-colors hover:bg-white/[0.03] ${active ? "ring-1 ring-inset ring-accent/40" : ""}`}
@@ -139,7 +140,7 @@ export default async function PortalPage({
         </form>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-          <section className="card overflow-hidden">
+          <section data-motion="reveal" className="card overflow-hidden">
             <div className="border-b border-[var(--border)] px-5 py-4">
               <p className="eyebrow">Riwayat</p>
               <h2 className="mt-1 text-base font-medium text-[var(--text)]">Pesanan kamu</h2>

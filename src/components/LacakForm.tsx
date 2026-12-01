@@ -35,7 +35,7 @@ export function LacakForm() {
   }
 
   return (
-    <div className="card p-6 sm:p-8">
+    <div data-motion="reveal" className="card p-6 sm:p-8">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold tracking-tight">Cek status</h2>
         <span className="tag border-accent/25 text-accent">Live</span>

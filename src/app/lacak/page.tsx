@@ -14,7 +14,7 @@ export default function LacakPage() {
       <Nav />
       <div>
         <div className="border-b border-line bg-sand/40">
-          <div className="wrap py-9 sm:py-12">
+          <div data-motion="reveal" className="wrap py-9 sm:py-12">
             <p className="eyebrow">Lacak pesanan</p>
             <h1 className="display mt-3 text-[clamp(1.9rem,4vw,2.8rem)]">Pesanan kamu di mana?</h1>
             <p className="mt-3 max-w-xl text-sm leading-6 text-mute">
@@ -26,15 +26,15 @@ export default function LacakPage() {
 
         <RecentOrders />
 
-        <div className="wrap grid gap-10 py-10 sm:py-14 lg:grid-cols-[.9fr_1.1fr] lg:items-start lg:gap-16">
-          <div>
-            <div className="space-y-3">
+        <div data-motion-stagger className="wrap grid gap-10 py-10 sm:py-14 lg:grid-cols-[.9fr_1.1fr] lg:items-start lg:gap-16">
+          <div data-motion="reveal">
+            <div data-motion-stagger className="space-y-3">
               {[
                 ["Kode ada di pesan WhatsApp", "Dikirim otomatis setelah kamu mengisi formulir pesanan."],
                 ["Formatnya INT-DDMMYY001", "Tanggal pesanan + nomor urut. Huruf besar/kecil dan tanda hubung opsional."],
                 ["Bisa juga lewat chat", 'Kirim "status INT-DDMMYY001" ke WhatsApp kami untuk balasan otomatis.'],
               ].map(([title, body]) => (
-                <div key={title} className="card p-4">
+                <div key={title} data-motion="reveal" className="card p-4">
                   <p className="text-sm font-semibold">{title}</p>
                   <p className="mt-1 text-sm leading-6 text-mute">{body}</p>
                 </div>

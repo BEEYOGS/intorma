@@ -83,7 +83,7 @@ export function RecentOrders() {
         </div>
       )}
       {items.length > 0 && (
-      <section className="card p-5" aria-label="Pesanan yang baru dilacak">
+      <section data-motion="reveal" className="card p-5" aria-label="Pesanan yang baru dilacak">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <History aria-hidden className="size-4 text-[var(--text-3)]" /> Lacak terakhir

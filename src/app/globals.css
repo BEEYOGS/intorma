@@ -419,6 +419,29 @@ body::after {
   transform: scale(0.99);
 }
 
+.service-option__surface,
+.preset-tile {
+  transition:
+    border-color 0.3s var(--motion-ease),
+    background-color 0.35s var(--motion-ease),
+    transform 0.35s var(--motion-ease);
+}
+
+.service-option:focus-within .service-option__surface {
+  border-color: var(--accent-2);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .service-option:hover .service-option__surface,
+  .preset-tile:hover {
+    transform: translateY(-2px);
+  }
+
+  .preset-tile:hover {
+    border-color: var(--accent-2);
+  }
+}
+
 /* Inputs */
 .input {
   background: var(--bg-2);

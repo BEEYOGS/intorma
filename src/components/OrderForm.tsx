@@ -606,7 +606,7 @@ export function OrderForm({
           ? "border-line bg-transparent text-[var(--text-3)] hover:bg-white/[0.025]"
           : "border-line bg-white/[0.045] text-[var(--text-2)] hover:bg-white/[0.07]";
     return (
-      <label key={service.id} className="block cursor-pointer">
+      <label key={service.id} data-motion="reveal" className="service-option block cursor-pointer">
         <input
           type="radio"
           name="layanan-pilihan"
@@ -616,7 +616,7 @@ export function OrderForm({
           className="peer sr-only"
         />
         <span
-          className={`relative flex min-h-12 items-center gap-2.5 overflow-hidden rounded-tag-sm border px-2.5 py-2 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent ${
+          className={`service-option__surface relative flex min-h-12 items-center gap-2.5 overflow-hidden rounded-tag-sm border px-2.5 py-2 transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent ${
             on
               ? "border-[var(--border-2)] bg-white/[0.09] text-[var(--text)]"
               : tone
@@ -697,7 +697,7 @@ export function OrderForm({
           <input type="hidden" name="promo" value={promoCode} />
           <input type="hidden" name="requestId" value={requestId} />
 
-          <ol className="flex flex-wrap items-center gap-2 border-b border-line pb-5 text-xs">
+          <ol data-motion-stagger className="flex flex-wrap items-center gap-2 border-b border-line pb-5 text-xs">
             {[
               ["01", "Pilih layanan"],
               ["02", "Atur spesifikasi"],
@@ -706,7 +706,7 @@ export function OrderForm({
               const done = index < activeStep;
               const current = index === activeStep;
               return (
-                <li key={n} className="flex items-center gap-2">
+                <li key={n} data-motion="reveal" className="flex items-center gap-2">
                   <span
                     className={`inline-flex items-center gap-2 rounded-tag-sm border px-3 py-1.5 font-semibold transition-colors ${
                       current
@@ -823,7 +823,7 @@ export function OrderForm({
                       <span aria-hidden className="h-px flex-1 bg-line" />
                       <span className="mono font-normal tracking-normal">{group.items.length}</span>
                     </p>
-                    <div className="grid gap-1.5 sm:grid-cols-2">{group.items.map(serviceCard)}</div>
+                    <div data-motion-stagger className="grid gap-1.5 sm:grid-cols-2">{group.items.map(serviceCard)}</div>
                   </div>
                 )
               )}
@@ -895,7 +895,7 @@ export function OrderForm({
           )}
 
           {chosen && (
-            <fieldset>
+            <fieldset data-motion="reveal">
               <legend className="mb-1 text-xl font-semibold tracking-tight">Atur spesifikasi</legend>
               <p className="mb-5 text-sm text-mute">
                 {isArea
@@ -1083,7 +1083,7 @@ setInteracted(true);
             </fieldset>
           )}
 
-          <div className="card p-5 lg:hidden">
+          <div data-motion="reveal" className="card p-5 lg:hidden">
             <p className="eyebrow">Ringkasan</p>
             <p className="mt-2 font-semibold">{chosen?.name ?? "Pilih layanan"}</p>
             {quote?.lines.map((line, index) => (
