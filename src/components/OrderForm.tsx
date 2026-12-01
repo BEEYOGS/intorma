@@ -154,6 +154,7 @@ export function OrderForm({
   const [designAck, setDesignAck] = useState(
     v.designAck === "1" || v.designAck === "on" || v.designAck === "true",
   );
+  const [stepOverride, setStepOverride] = useState<number | null>(null);
 
   useEffect(() => {
     if (initialPromo) return;
@@ -346,7 +347,8 @@ export function OrderForm({
   const total = quote?.price ?? null;
   const finalTotal = total != null ? Math.max(0, total - promoDiscount) : null;
   const hasPriceError = Boolean(quote?.error);
-  const activeStep = !chosen ? 0 : hasPriceError || total == null ? 1 : 2;
+  const derivedStep = !chosen ? 0 : hasPriceError || total == null ? 1 : 2;
+  const currentStep = stepOverride !== null && stepOverride < derivedStep ? stepOverride : derivedStep;
   const relatedServices = chosen
     ? services
         .filter((service) => service.id !== chosen.id)
@@ -703,8 +705,8 @@ export function OrderForm({
               ["02", "Atur spesifikasi"],
               ["03", "Buat & bayar"],
             ].map(([n, label], index) => {
-              const done = index < activeStep;
-              const current = index === activeStep;
+              const done = index < currentStep;
+              const current = index === currentStep;
               return (
                 <li key={n} data-motion="reveal" className="flex items-center gap-2">
                   <span
@@ -734,24 +736,25 @@ export function OrderForm({
           <nav aria-label="Navigasi tahap pesanan" className="flex items-center justify-between gap-2 rounded-tag-sm border border-line bg-white/[0.02] px-3 py-2 text-xs">
             <button
               type="button"
-              onClick={() => document.getElementById("step-service")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink"
+              onClick={() => setStepOverride(0)}
+              disabled={currentStep === 0}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
             >
               01 Layanan
             </button>
             <button
               type="button"
-              onClick={() => document.getElementById("step-spec")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              onClick={() => setStepOverride(1)}
               disabled={!chosen}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
             >
               02 Spesifikasi
             </button>
             <button
               type="button"
-              onClick={() => document.getElementById("step-data")?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              disabled={!chosen || activeStep < 2}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
+              onClick={() => setStepOverride(2)}
+              disabled={currentStep < 2}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
             >
               03 Data & bayar
             </button>
@@ -1154,13 +1157,13 @@ setInteracted(true);
             </div>
           </div>
 
-          {chosen && activeStep < 2 && (
+          {chosen && currentStep < 2 && (
             <div className="rounded-tag-sm border border-line bg-white/[0.03] px-4 py-3 text-sm text-mute">
               Lengkapi spesifikasi dulu agar bisa lanjut ke data dan pembayaran.
             </div>
           )}
 
-          {activeStep === 2 && (
+          {currentStep === 2 && (
             <>
           <fieldset id="step-data">
             <p className="mb-5 text-sm text-mute">Dipakai untuk mengirim kode pesanan dan kabar progres lewat WhatsApp.</p>
@@ -1512,6 +1515,15 @@ setInteracted(true);
           </fieldset>
 
           <div className="hidden flex-col gap-4 border-t border-line pt-7 lg:flex lg:flex-row lg:items-center lg:justify-between">
+            {chosen && currentStep > 0 && (
+              <button
+                type="button"
+                onClick={() => setStepOverride(currentStep - 1)}
+                className="btn btn-ghost w-full sm:w-auto"
+              >
+                Kembali
+              </button>
+            )}
             <button
               type="submit"
               disabled={pending || uploading || refUploading || hasPriceError || total == null}
