@@ -91,6 +91,14 @@ test("admin workspace uses varied scroll reveals and staggered execution cards",
   assert.match(motionStyles, /@keyframes scroll-reveal-scale/);
 });
 
+test("interactive controls get restrained hover, focus, and press feedback", () => {
+  assert.match(css, /@media \(hover: hover\) and \(prefers-reduced-motion: no-preference\) \{\s*\.btn:not\(:disabled\):hover/);
+  assert.match(css, /\.btn:not\(:disabled\):active\s*\{[^}]*scale\(0\.98\)/);
+  assert.match(css, /\.input:focus-visible,\s*\.field:focus-visible/);
+  assert.match(css, /\.field:focus-visible\s*\{[^}]*box-shadow:/);
+  assert.match(css, /\.check-tile:hover,\s*\.check-tile:focus-within\s*\{[^}]*translateY\(-1px\)/);
+});
+
 test("custom movement is disabled when reduced motion is requested", () => {
   const reducedMotion = motionStyles.slice(motionStyles.indexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(reducedMotion, /\.hero-motion::before/);

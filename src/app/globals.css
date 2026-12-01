@@ -1016,6 +1016,54 @@ button,
 }
 }
 
+/* Interactive feedback */
+.input:focus-visible,
+.field:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+
+  .btn:not(:disabled):active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .btn-primary:not(:disabled):hover {
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  }
+
+  .input:not(:disabled):hover,
+  .field:not(:disabled):hover {
+    border-color: var(--border-2);
+  }
+
+  .check-tile {
+    transition:
+      border-color 0.22s var(--motion-ease),
+      background-color 0.22s var(--motion-ease),
+      transform 0.22s var(--motion-ease);
+  }
+
+  .check-tile:hover,
+  .check-tile:focus-within {
+    border-color: var(--border-2);
+    transform: translateY(-1px);
+  }
+
+  input:checked + .check-tile:hover,
+  input:checked + .check-tile:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 72%, var(--border-2));
+  }
+
+  .check-tile:active {
+    transform: scale(0.99);
+  }
+}
+
 /* Responsive */
 @media (max-width: 768px) {
   .wrap {
