@@ -13,12 +13,14 @@ import { MobileSheet } from "@/components/MobileSheet";
 export function OrderInspection({
   code,
   trigger,
+  action,
   initialOpen = false,
   closeHref,
   children,
 }: {
   code: string;
   trigger: ReactNode;
+  action?: ReactNode;
   initialOpen?: boolean;
   closeHref: string;
   children: ReactNode;
@@ -35,15 +37,18 @@ export function OrderInspection({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-expanded={open}
-        aria-label={`Inspeksi pesanan ${code}`}
-        className="block w-full"
-      >
-        {trigger}
-      </button>
+      <div className="flex items-stretch">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={open}
+          aria-label={`Inspeksi pesanan ${code}`}
+          className="block min-w-0 flex-1"
+        >
+          {trigger}
+        </button>
+        {action && <div className="flex shrink-0 items-center px-2">{action}</div>}
+      </div>
 
       <MobileSheet
         open={open}

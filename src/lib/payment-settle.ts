@@ -7,6 +7,7 @@ import { isSettlement, orderCodeFromId } from "@/lib/payment";
 import { REVERSAL_REVIEW_REASON } from "@/lib/payment-conflict";
 import { PAYMENT_REVERSAL_REVIEW_ACTION } from "@/lib/payment-review";
 import { adminWhatsApp, sendWA, siteUrl, waTemplate } from "@/lib/wa";
+import { sendAdminPush } from "@/lib/push-notifications";
 
 export type MidtransSettlement = {
   orderId: string;
@@ -130,6 +131,12 @@ async function finalizePaid(
           waTemplate("admin", [`Pembayaran masuk ${order.code}`, adminMessage]),
         )
       : Promise.resolve(false),
+    sendAdminPush({
+      title: "Pembayaran terverifikasi",
+      body: "Pembayaran masuk. Buka admin untuk melihat pesanan.",
+      url: "/admin/pembayaran",
+      tag: "payment-received",
+    }).catch((error) => console.error("payment push notification failed", error)),
   ]);
 
   revalidatePath(`/lacak/${order.code}`);

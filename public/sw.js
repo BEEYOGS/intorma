@@ -63,6 +63,51 @@ self.addEventListener("message", (event) => {
   }
 });
 
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data?.json() ?? {};
+  } catch {
+    payload = {};
+  }
+  const title = typeof payload.title === "string" ? payload.title.slice(0, 80) : "in.torma";
+  const body =
+    typeof payload.body === "string" ? payload.body.slice(0, 180) : "Ada pembaruan yang perlu ditinjau.";
+  const tag = typeof payload.tag === "string" ? payload.tag.slice(0, 80) : "intorma-update";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      icon: "/icons/icon-192.png?v=5",
+      badge: "/icon.svg?v=5",
+      data: { url: typeof payload.url === "string" ? payload.url : "/admin" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const candidate = new URL(
+    typeof event.notification.data?.url === "string" ? event.notification.data.url : "/admin",
+    self.location.origin,
+  );
+  const isAdminPath =
+    candidate.pathname === "/admin" || candidate.pathname.startsWith("/admin/");
+  const target = candidate.origin === self.location.origin && isAdminPath
+    ? candidate.href
+    : `${self.location.origin}/admin`;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+      for (const client of clients) {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+        if ("navigate" in client) await client.navigate(target);
+        return client.focus();
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;

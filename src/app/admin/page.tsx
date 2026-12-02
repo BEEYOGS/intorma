@@ -10,10 +10,11 @@ import { QuickActions } from "@/components/QuickActions";
 import { OrderInspection } from "@/components/OrderInspection";
 import { AdminSelectCode, AdminSelectionProvider } from "@/components/AdminSelection";
 import { CopySpecButton, SyncPaymentButton } from "@/components/AdminOrderActions";
-import { ChevronRight, ClipboardCheck, Clock, Eye, MessageCircle, Printer, RotateCcw, Search, Wallet, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, ClipboardCheck, Clock, ExternalLink, Eye, MessageCircle, Printer, RotateCcw, Search, Wallet, X, type LucideIcon } from "lucide-react";
 import { requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
 import { sql } from "@/lib/db";
+import { driveFileViewUrl } from "@/lib/drive-links";
 import { deadlineLabel, deadlineWib, jam, normalizeWA, rupiah, tanggal, tanggalJam } from "@/lib/format";
 import { STATUSES, STATUS_META, isStatus, type Status } from "@/lib/status";
 import { serializeBoardOrder } from "@/lib/board";
@@ -178,6 +179,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
           coalesce(o.deadline_at, (o.deadline + time '23:59') at time zone 'Asia/Jakarta') asc nulls last,
           o.created_at desc`;
 
+  const orderIds = `(select o.id ${from} ${where} ${orderClause} limit 100)`;
   const [orders, matched, counts, unpaid, revenue, aging, attention, sla] = await Promise.all([
     sql.query(
       `select o.*, coalesce(v.name, o.service_label) as service, v.price_from as service_price, v.unit_label as unit_label,
@@ -227,7 +229,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
     .query(
       `select f.order_id, f.name, f.size, f.mime, f.drive_id
        from order_files f
-       where f.order_id in (select o.id ${from} ${where} order by o.created_at desc limit 100)
+       where f.order_id in ${orderIds}
        order by f.id`,
       values,
     )
@@ -243,6 +245,27 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
       driveId: String(f.drive_id),
     });
     filesByOrder.set(key, list);
+  }
+
+  const uploadedDriveRows = await sql
+    .query(
+      `select o.id as order_id, u.drive_file_id
+       from orders o
+       join uploads u on u.order_id = o.id
+       where o.id in ${orderIds}
+         and u.drive_file_id is not null
+         and split_part(split_part(o.file_url, '/api/upload/', 2), '?', 1) = u.code
+       order by u.id desc`,
+      values,
+    )
+    .catch((error) => {
+      console.error("admin uploaded-file lookup failed", error);
+      return [];
+    });
+  const driveFileUrlByOrder = new Map<string, string>();
+  for (const upload of uploadedDriveRows) {
+    const url = driveFileViewUrl(String(upload.drive_file_id ?? ""));
+    if (url) driveFileUrlByOrder.set(String(upload.order_id), url);
   }
 
   const count = (st: string) => Number(counts.find((c) => c.status === st)?.n ?? 0);
@@ -554,6 +577,21 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
                   code={o.code}
                   initialOpen={o.code === openCode}
                   closeHref={returnTo}
+                  action={
+                    driveFileUrlByOrder.get(String(o.id)) ? (
+                      <a
+                        href={driveFileUrlByOrder.get(String(o.id))}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Buka file pesanan ${o.code} di Google Drive`}
+                        title="Buka file di Google Drive"
+                        className="btn btn-outline min-h-10 min-w-10 px-2 text-sm"
+                      >
+                        <ExternalLink aria-hidden className="size-4" />
+                        <span className="hidden sm:inline">Buka file</span>
+                      </a>
+                    ) : null
+                  }
                   trigger={
                   <span className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-1 py-5 text-left transition-colors hover:bg-white/[0.02] md:grid-cols-[7rem_minmax(0,1.2fr)_minmax(0,.85fr)_10rem_7rem_7rem_1.25rem] md:gap-4 md:px-3">
                     <span className="font-mono text-sm font-semibold tracking-wide">{o.code}</span>
@@ -688,9 +726,15 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Pa
                         <div>
                           <dt className="text-mute">File cetak</dt>
                           <dd className="mt-1 font-medium">
-                            {o.file_url ? (
-                              <a href={o.file_url} target="_blank" rel="noreferrer" className="underline decoration-ink/25 underline-offset-4 hover:decoration-ink">
-                                Buka Drive
+                            {driveFileUrlByOrder.get(String(o.id)) || o.file_url ? (
+                              <a
+                                href={driveFileUrlByOrder.get(String(o.id)) || o.file_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn btn-outline mt-1 min-h-10 px-3 text-sm"
+                              >
+                                <ExternalLink aria-hidden className="size-4" />
+                                {driveFileUrlByOrder.has(String(o.id)) ? "Buka file di Google Drive" : "Buka file"}
                               </a>
                             ) : "—"}
                           </dd>

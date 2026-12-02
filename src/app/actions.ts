@@ -53,10 +53,13 @@ import {
   createCoreCharge,
   gatewayEnabled,
   PAYMENT_METHODS,
+  paymentFailureMessage,
   qrFromString,
   uniqueOrderId,
+  MidtransChargeError,
   type PaymentMethod,
 } from "@/lib/payment";
+import { sendAdminPush } from "@/lib/push-notifications";
 import { sendWA, siteUrl } from "@/lib/wa";
 import {
   RESET_COOKIE,
@@ -74,7 +77,6 @@ import {
   PAYMENT_REVERSAL_RESOLVED_ACTION,
   PAYMENT_REVERSAL_REVIEW_ACTION,
 } from "@/lib/payment-review";
-import { clientErrorMessage } from "@/lib/error";
 import {
   adminNoticeTemplate,
   adminWhatsApp,
@@ -547,6 +549,12 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
   const discountAmount = order.discount_amount;
 
   await sql`insert into order_events (order_id, status, note) values (${order.id}, 'menunggu', 'Pesanan diterima')`;
+  await sendAdminPush({
+    title: "Pesanan baru",
+    body: "Ada pesanan baru yang perlu ditinjau.",
+    url: "/admin",
+    tag: "new-order",
+  }).catch((error) => console.error("new order push notification failed", error));
   if (finalPrice != null) {
     await sql`
       insert into payments (order_id, provider, method, amount, status)
@@ -1606,8 +1614,12 @@ export async function chargePayment(_prev: ActionResult, f: FormData): Promise<A
       attempt,
     );
   } catch (error) {
-    console.error("chargePayment failed", error);
-    return { error: clientErrorMessage(error, "Gagal membuat pembayaran. Coba lagi.") };
+    console.error("chargePayment failed", {
+      kind: error instanceof MidtransChargeError ? error.kind : "unexpected",
+      httpStatus: error instanceof MidtransChargeError ? error.httpStatus : undefined,
+      gatewayStatusCode: error instanceof MidtransChargeError ? error.gatewayStatusCode : undefined,
+    });
+    return { error: paymentFailureMessage(error) };
   }
 
   if (method === "qris" && !charge.qrString && !charge.qrDataUrl) {

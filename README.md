@@ -381,8 +381,11 @@ Dua jalur bisa dipakai berdampingan:
   **QRIS** atau **Virtual Account** (BCA/BNI/BRI/Permata) tanpa popup Snap. Tagihan disimpan di
   tabel `payments`, QR dibuat lokal dari `qr_string`, dan halaman memantau status lewat
   `/api/payment/status`. Webhook `/api/payment/webhook` menandai pesanan lunas otomatis setelah
-  status `settlement`/`capture`. Set `MIDTRANS_IS_PRODUCTION=1` setelah pindah ke akun produksi,
-  aktifkan QRIS + VA di dashboard Midtrans, lalu daftarkan URL webhook tersebut.
+  status `settlement`/`capture`. Set `MIDTRANS_IS_PRODUCTION=1` dan gunakan **Production Server
+  Key** untuk transaksi live (kunci sandbox tidak bisa digunakan pada akun aktif). Jika flag tidak
+  diatur, mode dikenali dari prefix Server Key. Aktifkan QRIS + VA di dashboard Midtrans, lalu
+  daftarkan URL webhook tersebut. Penolakan gateway ditampilkan sebagai petunjuk aman tanpa
+  membocorkan respons mentah atau kredensial.
 - **Deadline**: form pesanan mewajibkan tanggal dan jam. Nilai lengkap disimpan di
   `orders.deadline_at` (WIB → UTC), tampil di lacak/nota/PDF, dan dipakai cron pengingat.
   Kolom lama `orders.deadline` (tanggal saja) tetap dibaca sebagai fallback.
@@ -568,6 +571,7 @@ langkah rinci ada di [panduan OpenCode](./docs/opencode-workspace.md).
 | `GOOGLE_DRIVE_AUTH`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `GDRIVE_SERVICE_ACCOUNT`, `GDRIVE_FOLDER` | Opsi | Hanya Shared Drive / Workspace |
 | `MIDTRANS_SERVER_KEY`, `MIDTRANS_IS_PRODUCTION` | Opsi | Midtrans Core API (tanpa Snap) |
 | `MIDTRANS_SIGNATURE_SECRET_KEY` | Opsi | Kunci tanda tangan webhook; kosong → pakai server key |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Opsi | Web Push untuk notifikasi admin di luar aplikasi |
 | `ALLOW_LOCAL_CRON` | Dev-only | `1` hanya di localhost untuk menguji cron tanpa `CRON_SECRET` |
 | `APP_PORT`, `GATEWAY_VERBOSE` | Dev-only | Port dan verbositas `npm run gateway` |
 | `OPENWA_DIR`, `OPENWA_DIST_MAIN`, `OPENWA_NODE`, `OPENWA_PORT` | Dev-only | Path gateway OpenWA lokal |
@@ -584,12 +588,24 @@ langkah rinci ada di [panduan OpenCode](./docs/opencode-workspace.md).
    variabel Drive/Midtrans (termasuk `MIDTRANS_SIGNATURE_SECRET_KEY` bila berbeda), dll.
    **Jangan** mengaktifkan fallback `ADMIN_PASSWORD`, dan **jangan** set
    `OPENWA_URL`/`OPENWA_BASE_URL` ke localhost di Vercel.
+   Untuk notifikasi OS admin (pesanan baru dan pembayaran terverifikasi), generate pasangan
+   VAPID dengan `npx web-push generate-vapid-keys`, lalu isi `NEXT_PUBLIC_VAPID_PUBLIC_KEY`,
+   `VAPID_PRIVATE_KEY`, dan `VAPID_SUBJECT` di Environment Variables yang sama. Gunakan pasangan
+   yang sama di Production dan jangan commit private key. Terapkan migrasi
+   `2026-12-02-web-push-subscriptions` lewat runner migrasi setelah backup database; lihat langkah
+   migrasi di bagian database.
 3. Jalankan sekali ke database produksi:
 
    ```bash
-   npm run db:migrate
+   npm run db:migrate:plan
+   npm run db:backup
+   # Setelah memastikan migrasi lama sudah diterapkan atau di-baseline:
+   npm run db:migrate:apply -- --to 2026-12-02-web-push-subscriptions --confirm-backup
    npm run db:catalog:all
    ```
+
+   Jangan jalankan `apply` bila plan masih menandai migrasi lama yang belum dikenali. Ikuti
+   prosedur baseline di bagian migration runner sebelum menerapkan migrasi baru.
 
    Perintah tersebut menulis ke `DATABASE_URL` yang aktif di `.env.local`—pastikan bukan database
    lain. Setelah deploy, jalankan `npm run test:smoke` untuk memeriksa health, robots, sitemap,

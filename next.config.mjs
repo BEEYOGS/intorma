@@ -27,7 +27,7 @@ const nextConfig = {
       "worker-src 'self' blob:",
     ].join("; ");
 
-    // Kandidat CSP ketat dengan nonce per-request dibuat di middleware, bukan
+    // Kandidat CSP ketat dengan nonce per-request dibuat di proxy, bukan
     // di sini, karena next.config.mjs dievaluasi sekali saat build.
     return [
       {

@@ -68,7 +68,7 @@ function createNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const host = request.headers.get("host")?.toLowerCase() ?? "";
   const legacyHosts = new Set(["intorma-psi.vercel.app", "in.torma.vercel.app"]);
   if (legacyHosts.has(host)) {

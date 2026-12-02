@@ -15,6 +15,7 @@ import { AdminBottomNav } from "@/components/AdminBottomNav";
 import { AdminMenu } from "@/components/AdminMenu";
 import { CommandPaletteLazy } from "@/components/CommandPaletteLazy";
 import { AdminShortcuts } from "@/components/AdminShortcuts";
+import { PushNotificationControl } from "@/components/PushNotificationControl";
 
 const primaryKeys = new Set<string>(primaryAdminTabKeys);
 
@@ -62,6 +63,7 @@ export async function AdminShell({ active, children }: { active: AdminTab; child
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <PushNotificationControl publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? ""} />
             <Link
               href="/"
               aria-label="Lihat situs"

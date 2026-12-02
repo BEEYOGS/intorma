@@ -5,6 +5,11 @@
 const DRIVE_HOSTS = new Set(["drive.google.com", "docs.google.com"]);
 const FILE_ID = /^[A-Za-z0-9_-]{10,200}$/;
 
+export function driveFileViewUrl(fileId: string): string | null {
+  const id = fileId.trim();
+  return FILE_ID.test(id) ? `https://drive.google.com/file/d/${id}/view` : null;
+}
+
 export function parseHttpUrl(value: string, maxLength = 1000): URL | null {
   const raw = value.trim();
   if (!raw || raw.length > maxLength) return null;

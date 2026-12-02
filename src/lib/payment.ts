@@ -52,10 +52,83 @@ export type CoreStatus = {
 const EXPIRY_MINUTES = 60;
 
 const serverKey = () => process.env.MIDTRANS_SERVER_KEY?.trim() ?? "";
+export type MidtransEnvironment = "production" | "sandbox";
+
+export type MidtransKeyEnvironment = MidtransEnvironment | "unknown" | "missing";
+
+export type MidtransConfiguration = {
+  enabled: boolean;
+  environment: MidtransEnvironment;
+  keyEnvironment: MidtransKeyEnvironment;
+  mismatch: boolean;
+};
+
+export function midtransConfiguration(
+  key = serverKey(),
+  productionFlag = process.env.MIDTRANS_IS_PRODUCTION,
+): MidtransConfiguration {
+  const flag = productionFlag?.trim();
+  const keyEnvironment: MidtransKeyEnvironment = !key
+    ? "missing"
+    : key.startsWith("SB-Mid-server-")
+      ? "sandbox"
+      : key.startsWith("Mid-server-")
+        ? "production"
+        : "unknown";
+  const environment: MidtransEnvironment =
+    flag === "1"
+      ? "production"
+      : flag === "0"
+        ? "sandbox"
+        : keyEnvironment === "production"
+          ? "production"
+          : "sandbox";
+  return {
+    enabled: Boolean(key),
+    environment,
+    keyEnvironment,
+    mismatch:
+      (keyEnvironment === "production" && environment !== "production") ||
+      (keyEnvironment === "sandbox" && environment !== "sandbox"),
+  };
+}
+
 const baseUrl = () =>
-  process.env.MIDTRANS_IS_PRODUCTION === "1"
+  midtransConfiguration().environment === "production"
     ? "https://api.midtrans.com"
     : "https://api.sandbox.midtrans.com";
+
+export class MidtransChargeError extends Error {
+  constructor(
+    readonly kind: "configuration" | "authentication" | "rejected" | "upstream",
+    readonly httpStatus?: number,
+    readonly gatewayStatusCode?: string,
+    readonly environment?: MidtransEnvironment,
+  ) {
+    super(kind);
+    this.name = "MidtransChargeError";
+  }
+}
+
+export function paymentFailureMessage(error: unknown): string {
+  if (!(error instanceof MidtransChargeError)) {
+    return "Gagal menghubungi Midtrans. Coba lagi beberapa saat.";
+  }
+  if (error.kind === "configuration") {
+    return "Konfigurasi Midtrans tidak cocok. Gunakan Server Key production dan set MIDTRANS_IS_PRODUCTION=1 di environment Production.";
+  }
+  if (error.kind === "authentication") {
+    return error.environment === "sandbox"
+      ? "Kunci Midtrans sandbox ditolak. Periksa Sandbox Server Key dan pastikan mode sandbox yang dipilih."
+      : "Kunci Midtrans ditolak. Pastikan Production Server Key aktif dan MIDTRANS_IS_PRODUCTION=1 di environment Production.";
+  }
+  if (error.kind === "rejected") {
+    return error.environment === "sandbox"
+      ? "Midtrans menolak tagihan sandbox ini. Periksa konfigurasi metode dan coba lagi."
+      : "Midtrans menolak tagihan ini. Pastikan metode QRIS/Virtual Account sudah aktif di akun production, lalu coba metode lain.";
+  }
+  return "Midtrans belum memberi respons valid. Coba lagi beberapa saat atau hubungi admin.";
+}
 
 export function gatewayEnabled(): boolean {
   return Boolean(serverKey());
@@ -121,6 +194,10 @@ export async function createCoreCharge(
 ): Promise<CoreCharge> {
   const key = serverKey();
   if (!key) throw new Error("Payment gateway belum dikonfigurasi.");
+  const configuration = midtransConfiguration(key);
+  if (configuration.mismatch) {
+    throw new MidtransChargeError("configuration");
+  }
 
   const meta = PAYMENT_METHODS.find((item) => item.id === method);
   if (!meta) throw new Error("Metode pembayaran tidak dikenal.");
@@ -154,9 +231,13 @@ export async function createCoreCharge(
 
   const data = (await response.json().catch(() => null)) as ChargeResponse | null;
   if (!response.ok || !data?.transaction_id || !data.transaction_status) {
-    const detail =
-      data?.error_messages?.join(" ") || data?.status_message || `HTTP ${response.status}`;
-    throw new Error(`Gagal membuat pembayaran ${meta.label}. ${detail}`.slice(0, 220));
+    const kind =
+      response.status === 401 || response.status === 403
+        ? "authentication"
+        : response.status >= 400 && response.status < 500
+          ? "rejected"
+          : "upstream";
+    throw new MidtransChargeError(kind, response.status, data?.status_code, configuration.environment);
   }
 
   const qrString = data.qr_string;
