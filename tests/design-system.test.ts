@@ -22,15 +22,17 @@ const tailwind = source("tailwind.config.ts");
 const layout = source("src/app/layout.tsx");
 
 test("DM Sans / Plus Jakarta Sans / JetBrains Mono is the ported type stack", () => {
-  assert.match(css, /--font-sans: "DM Sans"/);
-  assert.match(css, /--font-display: "Plus Jakarta Sans"/);
-  assert.match(css, /--font-mono: "JetBrains Mono"/);
+  assert.match(css, /--font-sans: var\(--font-dm-sans\)/);
+  assert.match(css, /--font-display: var\(--font-jakarta\)/);
+  assert.match(css, /--font-mono: var\(--font-jetbrains\)/);
   assert.match(tailwind, /sans: \["DM Sans"/);
   assert.match(tailwind, /display: \["Plus Jakarta Sans"/);
   assert.match(tailwind, /mono: \["JetBrains Mono"/);
   assert.doesNotMatch(layout, /instrument-sans-latin/);
   assert.match(layout, /fontSerifItalic\.variable/);
-  assert.match(layout, /fonts\.googleapis\.com/);
+  // Font harus lewat next/font agar lolos CSP tanpa membuka Google Fonts.
+  assert.match(layout, /from "next\/font\/google"/);
+  assert.doesNotMatch(layout, /fonts\.googleapis\.com/);
 });
 
 test("one type ladder replaces ad-hoc pixel sizes", () => {

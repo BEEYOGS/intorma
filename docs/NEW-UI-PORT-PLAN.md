@@ -14,12 +14,12 @@ Tujuan: menerapkan tampilan UI baru ke aplikasi Next.js di repo ini **tanpa** me
 | `--surface-hover` | `#222226` | `#ececef` |
 | `--text-primary` | `#fafafa` | `#09090b` |
 | `--text-secondary` | `#a1a1aa` | `#52525b` |
-| `--text-muted` | `#71717a` | `#71717a` |
+| `--text-muted` | `#71717a` | `#6b6b74` |
 | `--border` | `#27272a` | `#e4e4e7` |
 | `--border-strong` | `#3f3f46` | `#d4d4d8` |
 | `--accent` | `#0070f3` | `#0070f3` |
 | `--accent-hover` | `#3291ff` | `#005cc5` |
-| `--success` | `#22c55e` | `#16a34a` |
+| `--success` | `#22c55e` | `#15803d` |
 | `--warning` | `#f59e0b` | `#d97706` |
 | `--danger` | `#ef4444` | `#dc2626` |
 | `--violet` | `#a78bfa` | `#7c3aed` |
@@ -37,7 +37,7 @@ Radius khas (tiga sudut membulat, kiri-bawah hampir tajam):
 ## Fase
 
 - [x] **Fase 1 — Fondasi**
-  - Font baru (DM Sans / Plus Jakarta Sans / JetBrains Mono) via Google Fonts.
+  - Font baru (DM Sans / Plus Jakarta Sans / JetBrains Mono) via `next/font/google`, di-self-host saat build agar lolos CSP tanpa membuka Google Fonts.
   - Token alias `--surface`, `--text-primary`, dst + mode terang `html.light`.
   - Utilitas `.intorma-card`, `.intorma-frame`, `.intorma-pill`.
   - `ThemeToggle` (localStorage `intorma-theme`, default gelap) di TopBar.
@@ -59,6 +59,11 @@ Radius khas (tiga sudut membulat, kiri-bawah hampir tajam):
   - Admin mewarisi token, font display, dan radius baru tanpa ubah logika.
   - Audit visual per-halaman admin dicatat sebagai tindak lanjut.
 - [ ] **Fase 6 — QA visual 12 viewport + a11y**
+  - Beranda: gelap/terang × desktop/mobile 390 px. Tanpa overflow horizontal, semua reveal tampil, AgeGate responsif.
+  - Lighthouse beranda: Accessibility 100, Best Practices 100, SEO 100 (gelap & terang).
+  - Smoke sweep `/katalog`, `/kalkulator`, `/order`, `/lacak`, `/faq`, `/download`, `/masuk`: tanpa error console, tanpa overflow, motion aktif.
+  - Font di-self-host lewat `next/font`, jadi CSP tetap ketat.
+  - Sisa: tablet 768/1024 px, halaman admin/portal setelah login, dan aset foto/portfolio asli.
 
 ## Aturan tiap tahap
 

@@ -29,10 +29,25 @@ export function MotionEffects() {
     let frame = 0;
     let started = false;
     let observer: MutationObserver | null = null;
+    let poll = 0;
+
+    // Elemen yang dianimasikan hanya punya fiber React setelah subtree-nya
+    // selesai di-hydrate. Ini sinyal paling andal untuk menunda GSAP.
+    const hydrated = () => {
+      const target = document.querySelector(
+        "[data-motion='hero-section'],[data-motion='headline'],[data-motion='split-section'],[data-motion='reveal'],[data-motion='stagger']",
+      );
+      if (!target) return true;
+      return Object.getOwnPropertyNames(target).some(
+        (key) => key.startsWith("__reactFiber$") || key.startsWith("__reactProps$"),
+      );
+    };
 
     const start = () => {
       if (started || !document.querySelector("[data-motion='page-end']")) return;
+      if (!hydrated()) return;
       started = true;
+      window.clearInterval(poll);
       observer?.disconnect();
       observer = null;
 
@@ -241,9 +256,11 @@ export function MotionEffects() {
     };
 
     const schedule = () => {
-      if (started) return;
+      if (started || settle || frame) return;
+      // Tunggu React selesai hidrasi agar GSAP tidak mengubah DOM lebih awal.
+      if (document.documentElement.dataset.hydrated !== "1") return;
+      if (!hydrated()) return;
       if (document.readyState !== "complete") return;
-      window.clearTimeout(settle);
       settle = window.setTimeout(() => {
         settle = 0;
         if (frame) return;
@@ -257,16 +274,20 @@ export function MotionEffects() {
     };
 
     schedule();
+    poll = window.setInterval(schedule, 200);
     observer = new MutationObserver(schedule);
     observer.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("load", schedule);
     document.addEventListener("DOMContentLoaded", schedule);
+    window.addEventListener("intorma:hydrated", schedule);
 
     return () => {
       observer?.disconnect();
       observer = null;
       window.removeEventListener("load", schedule);
       document.removeEventListener("DOMContentLoaded", schedule);
+      window.removeEventListener("intorma:hydrated", schedule);
+      window.clearInterval(poll);
       window.clearTimeout(settle);
       if (frame) cancelAnimationFrame(frame);
       mm?.revert();

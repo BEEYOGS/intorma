@@ -433,7 +433,7 @@ export default async function ProductPage() {
                   {reviews.slice(0, 3).map((review, index) => (
                     <article key={index} className="space-y-2 p-5">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1 text-amber-500" aria-label={`${review.rating} dari 5 bintang`}>
+                        <div role="img" className="flex items-center gap-1 text-amber-500" aria-label={`${review.rating} dari 5 bintang`}>
                           {Array.from({ length: review.rating }).map((_, star) => (
                             <span key={star} aria-hidden className="text-sm">
                               ★

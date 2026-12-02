@@ -30,7 +30,7 @@ export function HomeHeroPreview({ services }: { services: HeroPreviewService[] }
   const service = services[Math.min(active, services.length - 1)];
 
   return (
-    <div className="intorma-card flex w-full flex-col justify-between overflow-hidden border border-[var(--border)] bg-[var(--panel)]">
+    <div className="intorma-card flex h-full w-full flex-col justify-between overflow-hidden border border-[var(--border)] bg-[var(--panel)]">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-2)] px-4 py-2">
         <span className="font-mono text-2xs text-[var(--text-3)]">Pratinjau Layanan</span>
         <div className="flex items-center gap-1 overflow-x-auto" role="tablist" aria-label="Pilih pratinjau layanan">

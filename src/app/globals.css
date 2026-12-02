@@ -42,9 +42,9 @@
   --radius: 8px;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   /* Port UI baru: DM Sans untuk teks, Plus Jakarta Sans untuk display, JetBrains Mono untuk angka. */
-  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --font-display: "Plus Jakarta Sans", var(--font-sans);
-  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
+  --font-sans: var(--font-dm-sans), "DM Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display: var(--font-jakarta), "Plus Jakarta Sans", var(--font-sans);
+  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, "Cascadia Mono", SFMono-Regular, Consolas, monospace;
   /* Skala tipografi tunggal: jangan menulis ukuran font ad-hoc di komponen. */
   --fs-2xs: 11px;
   --fs-xs: 12px;
@@ -81,7 +81,7 @@ html.light {
   --border-2: #d4d4d8;
   --text: #09090b;
   --text-2: #52525b;
-  --text-3: #71717a;
+  --text-3: #6b6b74;
   --quiet: #52525b;
   --red: #dc2626;
   --accent-2: #005cc5;
@@ -90,12 +90,12 @@ html.light {
   --surface-hover: #ececef;
   --text-primary: #09090b;
   --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-muted: #6b6b74;
   --border-strong: #d4d4d8;
   --accent-hover: #005cc5;
   --accent-soft: rgba(0, 112, 243, 0.08);
   --danger: #dc2626;
-  --success: #16a34a;
+  --success: #15803d;
   --warning: #d97706;
   --violet: #7c3aed;
 }
