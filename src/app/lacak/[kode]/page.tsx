@@ -163,7 +163,7 @@ export default async function TrackPage({
                   <ArrowLeft aria-hidden className="size-3.5" /> Lacak kode lain
                 </Link>
                 <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{order.code}</h1>
+                  <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{order.code}</h1>
                   <StatusBadge key={st} color={meta.color} label={meta.label} status={st} />
                   <LiveRefresh />
                 </div>

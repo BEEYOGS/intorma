@@ -148,7 +148,7 @@ export default async function PayPage({
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div data-motion="reveal">
             <p className="eyebrow">Pembayaran aman</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               {order.paid ? "Pembayaran selesai" : "Selesaikan pesanan"}
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-6 text-mute">

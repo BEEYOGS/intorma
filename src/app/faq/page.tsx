@@ -56,7 +56,7 @@ export default function FaqPage() {
         <section className="pb-10 pt-20 sm:pb-12 sm:pt-28">
           <div data-motion="reveal" className="wrap max-w-3xl">
             <p className="eyebrow mb-4">Pertanyaan yang sering diajukan</p>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
               Semua yang perlu kamu tahu sebelum memesan.
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-[var(--text-2)] sm:text-base">
