@@ -26,7 +26,7 @@ export default async function KatalogPage() {
           <p data-motion="hero-item" className="eyebrow mb-4">Katalog layanan</p>
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h1 data-motion="headline" className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h1 data-motion="headline" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
                 Semua yang bisa kami buat untukmu.
               </h1>
               <p className="mt-4 text-sm leading-relaxed text-[var(--text-2)] sm:text-base">

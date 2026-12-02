@@ -212,7 +212,7 @@ export function PrintCalculator() {
           <p className="eyebrow mb-4">Pre-press</p>
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
                 Ukur dulu, baru kirim file.
               </h1>
               <p className="mt-4 text-sm leading-relaxed text-[var(--text-2)] sm:text-base">

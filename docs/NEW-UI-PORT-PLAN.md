@@ -47,7 +47,10 @@ Radius khas (tiga sudut membulat, kiri-bawah hampir tajam):
   - Bento kapabilitas, daftar layanan, alur 4 langkah.
   - Pembayaran + ulasan, banner PWA, FAQ dua kolom.
   - `public/sw.js` → `intorma-v69`.
-- [ ] **Fase 3 — Katalog, Kalkulator, Order**
+- [x] **Fase 3 — Katalog, Kalkulator, Order**
+  - Label mono non-kapital, heading `font-display`, kartu radius baru.
+  - `KatalogBrowser`, `PrintCalculator`, dan `OrderForm` memakai token yang sama.
+  - `public/sw.js` → `intorma-v70`.
 - [ ] **Fase 4 — Lacak, Nota, Portal, Download, FAQ**
 - [ ] **Fase 5 — Admin** (`/admin/*`)
 - [ ] **Fase 6 — QA visual 12 viewport + a11y**
