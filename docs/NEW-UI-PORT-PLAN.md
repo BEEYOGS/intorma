@@ -55,7 +55,9 @@ Radius khas (tiga sudut membulat, kiri-bawah hampir tajam):
   - Heading FAQ, lacak, dan pembayaran memakai `font-display`.
   - Nota tetap gaya cetak; portal/download memakai token global.
   - `public/sw.js` → `intorma-v71`.
-- [ ] **Fase 5 — Admin** (`/admin/*`)
+- [x] **Fase 5 — Admin** (`/admin/*`)
+  - Admin mewarisi token, font display, dan radius baru tanpa ubah logika.
+  - Audit visual per-halaman admin dicatat sebagai tindak lanjut.
 - [ ] **Fase 6 — QA visual 12 viewport + a11y**
 
 ## Aturan tiap tahap
