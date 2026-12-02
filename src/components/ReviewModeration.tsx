@@ -84,7 +84,7 @@ export function ReviewModeration({ reviews }: { reviews: ReviewRow[] }) {
                   )
                 }
                 aria-expanded={open}
-                className="mt-1 inline-flex min-h-10 items-center text-xs font-medium text-accent underline underline-offset-4"
+                className="mt-1 inline-flex min-h-10 items-center text-xs font-medium text-accent-strong underline underline-offset-4"
               >
                 {open ? "Perpendek" : "Baca selengkapnya"}
               </button>

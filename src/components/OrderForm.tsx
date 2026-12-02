@@ -154,6 +154,7 @@ export function OrderForm({
   const [designAck, setDesignAck] = useState(
     v.designAck === "1" || v.designAck === "on" || v.designAck === "true",
   );
+  const [stepOverride, setStepOverride] = useState<number | null>(null);
 
   useEffect(() => {
     if (initialPromo) return;
@@ -346,7 +347,8 @@ export function OrderForm({
   const total = quote?.price ?? null;
   const finalTotal = total != null ? Math.max(0, total - promoDiscount) : null;
   const hasPriceError = Boolean(quote?.error);
-  const activeStep = !chosen ? 0 : hasPriceError || total == null ? 1 : 2;
+  const derivedStep = !chosen ? 0 : hasPriceError || total == null ? 1 : 2;
+  const currentStep = stepOverride !== null && stepOverride < derivedStep ? stepOverride : derivedStep;
   const relatedServices = chosen
     ? services
         .filter((service) => service.id !== chosen.id)
@@ -703,8 +705,8 @@ export function OrderForm({
               ["02", "Atur spesifikasi"],
               ["03", "Buat & bayar"],
             ].map(([n, label], index) => {
-              const done = index < activeStep;
-              const current = index === activeStep;
+              const done = index < currentStep;
+              const current = index === currentStep;
               return (
                 <li key={n} data-motion="reveal" className="flex items-center gap-2">
                   <span
@@ -720,7 +722,7 @@ export function OrderForm({
                     {done ? (
                       <Check aria-hidden className="size-3.5 text-accent" />
                     ) : (
-                      <span className={`font-mono text-xs ${current ? "text-accent" : "text-mute"}`}>{n}</span>
+                      <span className={`font-mono text-xs ${current ? "text-accent-strong" : "text-mute"}`}>{n}</span>
                     )}
                     <span className="hidden xs:inline">{label}</span>
                     <span className="xs:hidden">{label.split(" ")[0]}</span>
@@ -730,6 +732,33 @@ export function OrderForm({
               );
             })}
           </ol>
+
+          <nav aria-label="Navigasi tahap pesanan" className="flex items-center justify-between gap-2 rounded-tag-sm border border-line bg-white/[0.02] px-3 py-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setStepOverride(0)}
+              disabled={currentStep === 0}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
+            >
+              01 Layanan
+            </button>
+            <button
+              type="button"
+              onClick={() => setStepOverride(1)}
+              disabled={!chosen}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
+            >
+              02 Spesifikasi
+            </button>
+            <button
+              type="button"
+              onClick={() => setStepOverride(2)}
+              disabled={currentStep < 2}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-tag-sm px-2 font-medium text-mute transition-colors hover:text-ink disabled:opacity-40"
+            >
+              03 Data & bayar
+            </button>
+          </nav>
 
           <div className="flex items-start gap-3 rounded-tag-sm border border-accent/20 bg-accent/[0.05] px-4 py-3.5">
             <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-accent text-xs font-bold text-white">
@@ -748,7 +777,8 @@ export function OrderForm({
             </div>
           )}
 
-          <fieldset>
+          {currentStep === 0 && (
+          <fieldset id="step-service">
             <legend className="mb-1 text-xl font-semibold tracking-tight">Pilih layanan</legend>
             <p className="mb-4 text-sm text-mute">
               Desain punya paket, cetak punya bahan dan finishing. Semua harga sudah tampil di sini.
@@ -836,11 +866,12 @@ export function OrderForm({
               )}
             </div>
           </fieldset>
+          )}
 
-          {chosen && isDesign && (
+          {chosen && isDesign && currentStep === 1 && (
             <section aria-labelledby="design-package-notice" className="rounded-tag border border-accent/40 bg-accent/[0.06] p-5">
               <div className="flex items-start gap-3">
-                <span aria-hidden className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-tag-sm border border-accent/40 bg-panel/70 text-xs font-bold text-accent">
+                <span aria-hidden className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-tag-sm border border-accent/40 bg-panel/70 text-xs font-bold text-accent-strong">
                   i
                 </span>
                 <div className="min-w-0">
@@ -860,7 +891,7 @@ export function OrderForm({
                     <li key={option.code} className="rounded-tag-sm border border-line bg-panel/60 p-3.5">
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-sm font-semibold leading-5 text-ink">{option.label}</p>
-                        <span className="mono shrink-0 text-xs font-semibold text-accent">
+                        <span className="mono shrink-0 text-xs font-semibold text-accent-strong">
                           {optionPriceLabel(chosen, option)}
                         </span>
                       </div>
@@ -894,9 +925,8 @@ export function OrderForm({
             </section>
           )}
 
-          {chosen && (
-            <fieldset data-motion="reveal">
-              <legend className="mb-1 text-xl font-semibold tracking-tight">Atur spesifikasi</legend>
+          {chosen && currentStep === 1 && (
+            <fieldset data-motion="reveal" id="step-spec">
               <p className="mb-5 text-sm text-mute">
                 {isArea
                   ? "Masukkan ukuran jadi dalam cm. Harga dihitung per m², minimal 1 m²."
@@ -954,7 +984,7 @@ export function OrderForm({
                             setHeight(String(h));
 setInteracted(true);
                           }}
-                          className="inline-flex min-h-12 items-center rounded-tag-sm border border-line px-3 text-xs font-semibold text-ink/65 transition-colors hover:border-accent/40 hover:text-accent"
+                          className="inline-flex min-h-12 items-center rounded-tag-sm border border-line px-3 text-xs font-semibold text-ink/65 transition-colors hover:border-accent/40 hover:text-accent-strong"
                         >
                           {label}
                         </button>
@@ -1044,7 +1074,7 @@ setInteracted(true);
                                   )}
                                 </span>
                               </span>
-                              <span className={`shrink-0 text-xs font-semibold ${active ? "text-accent" : "text-mute"}`}>
+                              <span className={`shrink-0 text-xs font-semibold ${active ? "text-accent-strong" : "text-mute"}`}>
                                 {optionPriceLabel(chosen, option)}
                               </span>
                             </span>
@@ -1122,23 +1152,22 @@ setInteracted(true);
                 </div>
               </label>
               {promoMessage && (
-                <p className={`mt-2 text-xs ${promoDiscount > 0 ? "text-accent" : "text-danger"}`} role="status">
+                <p className={`mt-2 text-xs ${promoDiscount > 0 ? "text-accent-strong" : "text-danger"}`} role="status">
                   {promoMessage}
                 </p>
               )}
             </div>
           </div>
 
-          {chosen && activeStep < 2 && (
+          {chosen && currentStep < 2 && (
             <div className="rounded-tag-sm border border-line bg-white/[0.03] px-4 py-3 text-sm text-mute">
               Lengkapi spesifikasi dulu agar bisa lanjut ke data dan pembayaran.
             </div>
           )}
 
-          {activeStep === 2 && (
+          {currentStep === 2 && (
             <>
-          <fieldset>
-            <legend className="mb-1 text-xl font-semibold tracking-tight">Data kamu</legend>
+          <fieldset id="step-data">
             <p className="mb-5 text-sm text-mute">Dipakai untuk mengirim kode pesanan dan kabar progres lewat WhatsApp.</p>
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block">
@@ -1154,7 +1183,7 @@ setInteracted(true);
                   placeholder="Nama kamu"
                   aria-describedby="order-name-hint"
                 />
-                <span id="order-name-hint" aria-live="polite" className={`mt-1 block text-xs ${nameValue.trim().length >= 2 ? "text-accent" : "text-[var(--text-3)]"}`}>
+                <span id="order-name-hint" aria-live="polite" className={`mt-1 block text-xs ${nameValue.trim().length >= 2 ? "text-accent-strong" : "text-[var(--text-3)]"}`}>
                   {nameValue.trim().length >= 2 ? "Nama siap dipakai." : "Minimal 2 karakter."}
                 </span>
               </label>
@@ -1171,7 +1200,7 @@ setInteracted(true);
                   required
                   aria-describedby="order-wa-hint"
                 />
-                <span id="order-wa-hint" aria-live="polite" className={`mt-1 block text-xs ${waHint(waValue).ok ? "text-accent" : "text-[var(--text-3)]"}`}>
+                <span id="order-wa-hint" aria-live="polite" className={`mt-1 block text-xs ${waHint(waValue).ok ? "text-accent-strong" : "text-[var(--text-3)]"}`}>
                   {waHint(waValue).text}
                 </span>
               </label>
@@ -1488,6 +1517,15 @@ setInteracted(true);
           </fieldset>
 
           <div className="hidden flex-col gap-4 border-t border-line pt-7 lg:flex lg:flex-row lg:items-center lg:justify-between">
+            {chosen && currentStep > 0 && (
+              <button
+                type="button"
+                onClick={() => setStepOverride(currentStep - 1)}
+                className="btn btn-ghost w-full sm:w-auto"
+              >
+                Kembali
+              </button>
+            )}
             <button
               type="submit"
               disabled={pending || uploading || refUploading || hasPriceError || total == null}
@@ -1571,7 +1609,7 @@ setInteracted(true);
                 </button>
               </div>
               {promoMessage && (
-                <p className={`mt-2 text-xs ${promoDiscount > 0 ? "text-accent" : "text-danger"}`}>{promoMessage}</p>
+                <p className={`mt-2 text-xs ${promoDiscount > 0 ? "text-accent-strong" : "text-danger"}`}>{promoMessage}</p>
               )}
               {hasPriceError && <p className="mt-1 text-xs text-danger">{quote?.error}</p>}
               {!hasPriceError && total == null && (

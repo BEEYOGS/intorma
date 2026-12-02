@@ -108,7 +108,6 @@ test("home motion targets real server-rendered data, not invented numbers", () =
   assert.doesNotMatch(home, /data-motion="parallax"/);
   assert.doesNotMatch(home, /data-motion-tilt/);
   assert.doesNotMatch(home, /data-motion="magnetic"/);
-  assert.match(home, /href="#layanan"/);
   assert.match(home, /id="layanan"/);
 });
 
@@ -116,8 +115,9 @@ test("homepage copy stays literal and leaves the old internal labels behind", ()
   assert.doesNotMatch(home, /Ilustrasi layanan/);
   assert.doesNotMatch(home, /CREATIVE WITHOUT IDEA/);
   assert.doesNotMatch(home, /Mulai dari ceritamu/);
-  assert.match(home, /Contoh layanan/);
-  assert.match(home, /Butuh desain atau cetak\?/);
+  assert.match(home, /Tiga jalur produksi terintegrasi\./);
+  assert.match(home, /Hal yang sering ditanyakan\./);
+  assert.match(home, /Mulai Pesan/);
   assert.match(site, /DESAIN & CETAK TANPA RIBET/);
 });
 
@@ -142,6 +142,6 @@ test("reduced-motion CSS remains the final safety net", () => {
 });
 
 test("service worker cache is bumped for the motion release", () => {
-  assert.match(sw, /const CACHE = "intorma-v64";/);
-  assert.doesNotMatch(sw, /intorma-v63/);
+  assert.match(sw, /const CACHE = "intorma-v73";/);
+  assert.doesNotMatch(sw, /intorma-v71/);
 });

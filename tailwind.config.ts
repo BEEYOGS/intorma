@@ -31,8 +31,9 @@ export default {
         danger: "rgb(239 68 68 / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["Arial", "Helvetica Neue", "Helvetica", "sans-serif"],
-        mono: ["ui-monospace", "Cascadia Mono", "SFMono-Regular", "Consolas", "monospace"],
+        sans: ["DM Sans", "-apple-system", "BlinkMacSystemFont", "Helvetica Neue", "Helvetica", "Arial", "sans-serif"],
+        display: ["Plus Jakarta Sans", "DM Sans", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "Cascadia Mono", "SFMono-Regular", "Consolas", "monospace"],
       },
       // Satu tangga ukuran untuk seluruh UI. Hindari text-[px] di komponen:
       // 11 / 12 / 14 / 16 / 18 / 20 / 24 / 30 mengikuti CSS vars di globals.css.

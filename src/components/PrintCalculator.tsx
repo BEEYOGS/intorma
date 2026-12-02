@@ -212,7 +212,7 @@ export function PrintCalculator() {
           <p className="eyebrow mb-4">Pre-press</p>
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
                 Ukur dulu, baru kirim file.
               </h1>
               <p className="mt-4 text-sm leading-relaxed text-[var(--text-2)] sm:text-base">
@@ -253,7 +253,7 @@ export function PrintCalculator() {
                         : "border-[var(--border)] bg-[var(--bg-2)] hover:border-[var(--border-2)]"
                     }`}
                   >
-                    <span className={`block text-xs font-medium ${active ? "text-accent" : "text-[var(--text)]"}`}>
+                    <span className={`block text-xs font-medium ${active ? "text-accent-strong" : "text-[var(--text)]"}`}>
                       {preset.label}
                     </span>
                     <span className="mono mt-0.5 block text-xs text-[var(--text-3)]">{preset.hint}</span>
@@ -386,7 +386,7 @@ export function PrintCalculator() {
               <p className="mono mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
                 {format(result.canvasPxW)} × {format(result.canvasPxH)} <span className="text-sm font-normal text-[var(--text-3)]">px</span>
               </p>
-              <p className="mono mt-1 text-xs text-accent">
+              <p className="mono mt-1 text-xs text-accent-strong">
                 {format(result.canvasW, 2)} × {format(result.canvasH, 2)} cm · {format(result.resolution)} dpi
               </p>
             </div>

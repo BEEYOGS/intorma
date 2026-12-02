@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminShell } from "@/components/newui/layout/AdminShell";
 import { DevAgentConsole } from "@/components/DevAgentConsole";
 import { requireAdminPermission } from "@/lib/auth";
 
@@ -11,7 +11,7 @@ export default async function DevAgentPage() {
   if ("error" in guard) redirect("/admin/login");
 
   return (
-    <AdminShell active="dev">
+    <AdminShell active="dev" title="Dev & Maintenance">
       <div data-motion="reveal-left">
         <p className="eyebrow">Admin · OpenCode Workspace</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Dev &amp; maintenance</h1>

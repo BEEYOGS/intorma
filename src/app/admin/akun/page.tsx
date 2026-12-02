@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminShell } from "@/components/newui/layout/AdminShell";
 import { AdminAccountManager } from "@/components/AdminAccountManager";
 import { currentAdmin, envFallbackActive, listAdminAccounts, requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
@@ -15,7 +15,7 @@ export default async function AdminAccountsPage() {
   const canManageAccounts = can(actor?.role, "accounts.manage");
 
   return (
-    <AdminShell active="accounts">
+    <AdminShell active="accounts" title="Akun">
       <div data-motion="reveal-left">
         <p className="eyebrow">Admin</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Akun</h1>

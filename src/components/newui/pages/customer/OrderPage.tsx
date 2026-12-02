@@ -1,0 +1,673 @@
+﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, CheckCircle2, Minus, Plus, Tag, X } from 'lucide-react';
+import { Header } from '../../layout/Header';
+import { Footer } from '../../layout/Footer';
+import { useApp } from '../../../../lib/newui/router';
+import { api, getSavedCustomer } from '../../../../lib/newui/api';
+import {
+  calculateQuote,
+  getDefaultSelection,
+  optionPriceLabel,
+} from '../../../../lib/newui/pricing';
+import { addDaysIso } from '../../../../lib/newui/calendar';
+import { formatQty, normalizeWA, rupiah } from '../../../../lib/newui/format';
+import { FormField, Input, Textarea } from '../../ui/Input';
+import { Button } from '../../ui/Button';
+import { ServiceCombobox } from '../../ui/ServiceCombobox';
+import { FileUploadZone } from '../../ui/FileUploadZone';
+import { GeistCalendar } from '../../ui/GeistCalendar';
+import { ContextCard } from '../../ui/ContextCard';
+import { useToast } from '../../ui/Toast';
+import type { QuoteSelection } from '../../../../lib/newui/types';
+
+export function OrderPage() {
+  const { location, bootstrap, navigate } = useApp();
+  const { showToast } = useToast();
+  const services = bootstrap.services;
+
+  const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const initialServiceId = useMemo(() => {
+    const param = queryParams.get('layanan');
+    if (param && services.some((s) => s.id === param)) return param;
+    return services[0]?.id || 'logo';
+  }, [queryParams, services]);
+
+  const initialServiceObj = useMemo(
+    () => services.find((s) => s.id === initialServiceId) ?? services[0],
+    [services, initialServiceId],
+  );
+
+  const [serviceId, setServiceId] = useState(initialServiceId);
+  const service = useMemo(
+    () => services.find((s) => s.id === serviceId) ?? services[0],
+    [services, serviceId],
+  );
+
+  const [qty, setQty] = useState<string>(
+    () => queryParams.get('qty') || String(Math.max(1, initialServiceObj?.min_qty || 1)),
+  );
+  const [widthCm, setWidthCm] = useState<string>(() => queryParams.get('w') || '300');
+  const [heightCm, setHeightCm] = useState<string>(() => queryParams.get('h') || '100');
+  const [selected, setSelected] = useState<QuoteSelection>(() => {
+    const rawSel = queryParams.get('sel');
+    if (rawSel) {
+      try {
+        return JSON.parse(rawSel) as QuoteSelection;
+      } catch {}
+    }
+    return initialServiceObj ? getDefaultSelection(initialServiceObj) : {};
+  });
+
+  const savedCustomer = useMemo(() => getSavedCustomer(), []);
+  const [name, setName] = useState(savedCustomer?.name || '');
+  const [wa, setWa] = useState(savedCustomer?.wa || '');
+  const [brief, setBrief] = useState('');
+  const [fileLink, setFileLink] = useState('');
+  const [fileName, setFileName] = useState('');
+  const [deadlineDate, setDeadlineDate] = useState(() => addDaysIso(initialServiceObj?.days || 3));
+  const [deadlineTime, setDeadlineTime] = useState('17:00');
+  const [designAck, setDesignAck] = useState(false);
+
+  const [promoInput, setPromoInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    description: string;
+    discount: number;
+  } | null>(null);
+  const [promoError, setPromoError] = useState('');
+  const [promoLoading, setPromoLoading] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
+  const lastAppliedSearchRef = useRef<string>(location.search);
+
+  // Sync defaults cleanly when user chooses a service in the combobox
+  const handleServiceChange = (nextId: string) => {
+    if (nextId === serviceId) return;
+    setServiceId(nextId);
+    setSubmitError('');
+    const nextSvc = services.find((s) => s.id === nextId);
+    if (nextSvc) {
+      setSelected(getDefaultSelection(nextSvc));
+      setQty(String(Math.max(1, nextSvc.min_qty)));
+      if (nextSvc.pricing_model === 'area') {
+        setWidthCm('300');
+        setHeightCm('100');
+      }
+      setDeadlineDate(addDaysIso(nextSvc.days));
+      setDesignAck(false);
+      setAppliedPromo(null);
+      setPromoError('');
+    }
+  };
+
+  // Apply URL params only when location.search actually changes (never revert manual combobox edits)
+  useEffect(() => {
+    if (location.search === lastAppliedSearchRef.current) return;
+    lastAppliedSearchRef.current = location.search;
+
+    const params = new URLSearchParams(location.search);
+    const paramSvc = params.get('layanan');
+    if (paramSvc && services.some((s) => s.id === paramSvc)) {
+      const target = services.find((s) => s.id === paramSvc);
+      setServiceId(paramSvc);
+      if (target) {
+        const rawSel = params.get('sel');
+        if (rawSel) {
+          try {
+            setSelected(JSON.parse(rawSel) as QuoteSelection);
+          } catch {
+            setSelected(getDefaultSelection(target));
+          }
+        } else {
+          setSelected(getDefaultSelection(target));
+        }
+        setQty(params.get('qty') || String(Math.max(1, target.min_qty)));
+        if (params.get('w')) setWidthCm(params.get('w')!);
+        if (params.get('h')) setHeightCm(params.get('h')!);
+        setDeadlineDate(addDaysIso(target.days));
+      }
+    }
+  }, [location.search, services]);
+
+  const quote = useMemo(() => {
+    if (!service || service.price_from <= 0) return null;
+    return calculateQuote(service, { qty, widthCm, heightCm, selected });
+  }, [service, qty, widthCm, heightCm, selected]);
+
+  // Clear stale promo if subtotal drops or changes significantly
+  useEffect(() => {
+    if (appliedPromo && quote?.price != null) {
+      api
+        .validatePromo(appliedPromo.code, quote.price)
+        .then((res) => {
+          setAppliedPromo({
+            code: res.promo.code,
+            description: res.promo.description,
+            discount: res.discount,
+          });
+          setPromoError('');
+        })
+        .catch(() => {
+          setAppliedPromo(null);
+        });
+    }
+  }, [quote?.price]);
+
+  const handleApplyPromo = async () => {
+    if (!promoInput.trim()) return;
+    if (!quote?.price) {
+      setPromoError('Pilih layanan dengan harga otomatis untuk memakai kode promo.');
+      return;
+    }
+    setPromoLoading(true);
+    setPromoError('');
+    try {
+      const res = await api.validatePromo(promoInput.trim(), quote.price);
+      setAppliedPromo({
+        code: res.promo.code,
+        description: res.promo.description,
+        discount: res.discount,
+      });
+      showToast(`Kode promo ${res.promo.code} diterapkan.`, 'success');
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(err instanceof Error ? err.message : 'Kode promo tidak valid.');
+    } finally {
+      setPromoLoading(false);
+    }
+  };
+
+  const finalTotal = useMemo(() => {
+    if (quote?.price == null) return null;
+    return Math.max(0, quote.price - (appliedPromo?.discount ?? 0));
+  }, [quote?.price, appliedPromo]);
+
+  const handleSingleSelect = (groupCode: string, optCode: string) => {
+    setSelected((prev) => ({ ...prev, [groupCode]: [optCode] }));
+  };
+
+  const handleMultiToggle = (groupCode: string, optCode: string) => {
+    setSelected((prev) => {
+      const current = Array.isArray(prev[groupCode]) ? (prev[groupCode] as string[]) : [];
+      const exists = current.includes(optCode);
+      return {
+        ...prev,
+        [groupCode]: exists ? current.filter((c) => c !== optCode) : [...current, optCode],
+      };
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!service) return;
+    setSubmitError('');
+
+    if (name.trim().length < 2) {
+      setSubmitError('Isi nama lengkapmu terlebih dahulu.');
+      return;
+    }
+    if (!normalizeWA(wa)) {
+      setSubmitError('Nomor WhatsApp tidak valid (contoh: 081234567890).');
+      return;
+    }
+    if (service.category === 'design' && !designAck) {
+      setSubmitError('Centang konfirmasi pemahaman cakupan paket desain sebelum mengirim.');
+      return;
+    }
+    if (service.price_from > 0 && quote?.error) {
+      setSubmitError(quote.error);
+      return;
+    }
+
+    const deadlineAt = deadlineDate
+      ? new Date(`${deadlineDate}T${deadlineTime || '17:00'}:00+07:00`).toISOString()
+      : null;
+
+    setSubmitting(true);
+    try {
+      const res = await api.createOrder({
+        serviceId: service.id,
+        name: name.trim(),
+        wa: wa.trim(),
+        brief: brief.trim(),
+        fileLink: fileLink.trim(),
+        fileName,
+        qty,
+        widthCm,
+        heightCm,
+        selected,
+        promoCode: appliedPromo?.code || '',
+        deadlineAt,
+        designAck,
+      });
+
+      // Remember recent code locally
+      try {
+        const prev = JSON.parse(localStorage.getItem('intorma-recent-orders') || '[]') as string[];
+        const next = [res.order.code, ...prev.filter((c) => c !== res.order.code)].slice(0, 6);
+        localStorage.setItem('intorma-recent-orders', JSON.stringify(next));
+      } catch {}
+
+      showToast(`Pesanan ${res.order.code} berhasil dibuat.`, 'success');
+      navigate(`/lacak/${res.order.code}`);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal mengirim pesanan.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!service) return null;
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-[#fafafa] dark:bg-[#09090b] text-zinc-950 dark:text-zinc-50">
+      <Header />
+
+      <main id="konten" className="flex-1">
+        <section className="border-b border-zinc-200 dark:border-zinc-800/80">
+          <div className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6">
+            <p className="font-mono text-xs text-zinc-500">Buat Pesanan</p>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+              Atur spesifikasi &amp; kirim pesanan.
+            </h1>
+          </div>
+        </section>
+
+        <form
+          onSubmit={handleSubmit}
+          className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6"
+          noValidate
+        >
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+            {/* Left Form Column */}
+            <div className="lg:col-span-7 space-y-6">
+              {/* Step 1: Service & Specs */}
+              <section className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
+                <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-3">
+                  <h2 className="font-display text-base font-semibold">
+                    01. Layanan &amp; Spesifikasi
+                  </h2>
+                  <span className="font-mono text-xs text-zinc-500">Â± {service.days} hari</span>
+                </div>
+
+                <FormField id="order-service" label="Pilih Layanan" required>
+                  <ServiceCombobox
+                    id="order-service"
+                    services={services}
+                    value={service.id}
+                    onChange={handleServiceChange}
+                  />
+                </FormField>
+
+                {/* Dimensions / Quantity */}
+                {service.pricing_model === 'area' && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField id="order-width" label="Lebar (cm)" required>
+                      <Input
+                        id="order-width"
+                        type="number"
+                        min={1}
+                        max={2000}
+                        value={widthCm}
+                        onChange={(e) => setWidthCm(e.target.value)}
+                      />
+                    </FormField>
+                    <FormField id="order-height" label="Tinggi (cm)" required>
+                      <Input
+                        id="order-height"
+                        type="number"
+                        min={1}
+                        max={2000}
+                        value={heightCm}
+                        onChange={(e) => setHeightCm(e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                )}
+
+                {service.pricing_model === 'per_unit' && (
+                  <FormField
+                    id="order-qty"
+                    label={`Jumlah (${service.unit_label || 'unit'})`}
+                    hint={`Minimal ${formatQty(service.min_qty)} ${service.unit_label}`}
+                    required
+                  >
+                    <div className="flex items-center gap-2 max-w-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQty((prev) =>
+                            String(Math.max(service.min_qty, (Number(prev) || 1) - 1)),
+                          )
+                        }
+                        aria-label="Kurangi jumlah"
+                        className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer"
+                      >
+                        <Minus className="size-4" />
+                      </button>
+                      <Input
+                        id="order-qty"
+                        type="number"
+                        min={service.min_qty}
+                        max={service.max_qty}
+                        value={qty}
+                        onChange={(e) => setQty(e.target.value)}
+                        className="font-mono text-center"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQty((prev) =>
+                            String(Math.min(service.max_qty, (Number(prev) || 0) + 1)),
+                          )
+                        }
+                        aria-label="Tambah jumlah"
+                        className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer"
+                      >
+                        <Plus className="size-4" />
+                      </button>
+                    </div>
+                  </FormField>
+                )}
+
+                {/* Options */}
+                {service.option_groups.map((group) => {
+                  const chosen = Array.isArray(selected[group.code])
+                    ? (selected[group.code] as string[])
+                    : [];
+                  return (
+                    <div key={group.code} className="space-y-2.5 pt-2">
+                      <div>
+                        <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                          {group.label}
+                        </p>
+                        {group.help && <p className="text-xs text-zinc-500">{group.help}</p>}
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {group.options.map((opt) => {
+                          const isChecked = chosen.includes(opt.code);
+                          return (
+                            <label
+                              key={opt.code}
+                              className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
+                                isChecked
+                                  ? 'border-[#0070f3] bg-[#0070f3]/8 text-zinc-950 dark:text-zinc-50'
+                                  : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <input
+                                  type={group.select_type === 'single' ? 'radio' : 'checkbox'}
+                                  name={`order-${group.code}`}
+                                  checked={isChecked}
+                                  onChange={() =>
+                                    group.select_type === 'single'
+                                      ? handleSingleSelect(group.code, opt.code)
+                                      : handleMultiToggle(group.code, opt.code)
+                                  }
+                                  className="accent-[#0070f3]"
+                                />
+                                <span className="truncate">{opt.label}</span>
+                              </div>
+                              <span className="font-mono text-xs tabular-nums text-zinc-500 shrink-0">
+                                {optionPriceLabel(service, opt)}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {service.category === 'design' && (
+                  <div className="rounded-md border border-[#0070f3]/30 bg-[#0070f3]/5 p-4">
+                    <label className="flex items-start gap-3 text-sm cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={designAck}
+                        onChange={(e) => setDesignAck(e.target.checked)}
+                        className="mt-1 size-4 accent-[#0070f3]"
+                      />
+                      <span className="text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                        Saya memahami cakupan paket desain, kuota revisi, dan estimasi pengerjaan (
+                        {service.price_note})
+                      </span>
+                    </label>
+                  </div>
+                )}
+              </section>
+
+              {/* Step 2: File Drag & Drop (Primary) + Google Drive Link (Optional) & Brief */}
+              <section className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+                  <h2 className="font-display text-base font-semibold">
+                    02. Unggah File &amp; Brief Proyek
+                  </h2>
+                  <ContextCard
+                    triggerLabel="Tips Link Google Drive"
+                    align="end"
+                    eyebrow="Akses File Desain"
+                    title="Pastikan izin folder Drive terbuka"
+                    description="Jika memakai tautan Google Drive, atur akses berbagi ke 'Siapa saja yang memiliki link (Viewer)' agar tim cetak langsung bisa mengunduh file resolusi asli."
+                    meta={[
+                      { label: 'Format cetak', value: 'PDF / AI / CDR / TIFF' },
+                      { label: 'Resolusi min.', value: '300 DPI (CMYK)' },
+                    ]}
+                  />
+                </div>
+
+                <FileUploadZone
+                  fileName={fileName}
+                  onFileNameChange={setFileName}
+                  fileLink={fileLink}
+                  onFileLinkChange={setFileLink}
+                  requiresFile={service.requires_file}
+                />
+
+                <FormField
+                  id="order-brief"
+                  label="Catatan / Brief Proyek"
+                  hint="Jelaskan teks, warna, ukuran khusus, atau instruksi finishing yang dibutuhkan."
+                >
+                  <Textarea
+                    id="order-brief"
+                    value={brief}
+                    onChange={(e) => setBrief(e.target.value)}
+                    placeholder="Contoh: Warna latar hitam doff, teks utama putih, sertakan QR website di pojok kanan bawah..."
+                  />
+                </FormField>
+              </section>
+
+              {/* Step 3: Contact & Deadline */}
+              <section className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
+                <h2 className="border-b border-zinc-200 dark:border-zinc-800 pb-3 font-display text-base font-semibold">
+                  03. Kontak &amp; Jadwal Selesai
+                </h2>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FormField id="order-name" label="Nama Pemesan" required>
+                    <Input
+                      id="order-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Nama lengkap atau nama usaha"
+                    />
+                  </FormField>
+                  <FormField
+                    id="order-wa"
+                    label="Nomor WhatsApp"
+                    hint="Untuk notifikasi progres dan pengiriman file."
+                    required
+                  >
+                    <Input
+                      id="order-wa"
+                      type="tel"
+                      value={wa}
+                      onChange={(e) => setWa(e.target.value)}
+                      placeholder="081234567890"
+                    />
+                  </FormField>
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <p className="block text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                    Jadwal Target Selesai
+                  </p>
+                  <GeistCalendar
+                    value={deadlineDate}
+                    onChange={setDeadlineDate}
+                    timeValue={deadlineTime}
+                    onTimeChange={setDeadlineTime}
+                    minDate={addDaysIso(0)}
+                    recommendedDays={service.days}
+                  />
+                </div>
+              </section>
+            </div>
+
+            {/* Right Sticky Summary Column */}
+            <div className="lg:col-span-5">
+              <div className="sticky top-24 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
+                <div className="border-b border-zinc-200 dark:border-zinc-800 pb-4">
+                  <p className="font-mono text-xs text-zinc-500">Ringkasan Pesanan</p>
+                  <h2 className="mt-1 font-display text-lg font-semibold">{service.name}</h2>
+                </div>
+
+                {service.price_from <= 0 ? (
+                  <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                    Layanan ini menggunakan penawaran khusus berdasarkan brief. Total akhir akan
+                    dikonfirmasi admin sebelum pembayaran dilakukan.
+                  </p>
+                ) : quote?.error ? (
+                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                    {quote.error}
+                  </p>
+                ) : (
+                  <div className="space-y-2.5 text-sm">
+                    {quote?.lines.map((line, i) => (
+                      <div key={i} className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-zinc-900 dark:text-zinc-100">{line.label}</p>
+                          {line.detail && (
+                            <p className="font-mono text-xs text-zinc-500">{line.detail}</p>
+                          )}
+                        </div>
+                        <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100 shrink-0">
+                          {rupiah(line.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Promo Code Input */}
+                {service.price_from > 0 && (
+                  <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-2">
+                    <label htmlFor="order-promo" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                      Kode Promo (opsional, mis. HEMAT10)
+                    </label>
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Tag className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-zinc-400" />
+                        <input
+                          id="order-promo"
+                          type="text"
+                          value={promoInput}
+                          onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                          placeholder="Masukkan kode"
+                          className="comfort-target w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-8 pr-3 py-2 text-xs font-mono uppercase text-zinc-900 dark:text-zinc-100 focus:border-[#0070f3] focus:outline-none"
+                        />
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={promoLoading}
+                        onClick={handleApplyPromo}
+                      >
+                        Pakai
+                      </Button>
+                    </div>
+                    {promoError && (
+                      <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                        {promoError}
+                      </p>
+                    )}
+                    {appliedPromo && (
+                      <div className="flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                        <div className="flex items-center gap-1.5">
+                          <CheckCircle2 className="size-3.5 shrink-0" />
+                          <span>
+                            <strong>{appliedPromo.code}</strong> (âˆ’{rupiah(appliedPromo.discount)})
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAppliedPromo(null)}
+                          aria-label="Hapus promo"
+                          className="p-0.5 hover:opacity-75"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Totals */}
+                <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-2">
+                  {appliedPromo && quote?.price != null && (
+                    <div className="flex justify-between text-xs text-zinc-500">
+                      <span>Subtotal</span>
+                      <span className="font-mono tabular-nums">{rupiah(quote.price)}</span>
+                    </div>
+                  )}
+                  {appliedPromo && (
+                    <div className="flex justify-between text-xs text-emerald-600 dark:text-emerald-400">
+                      <span>Diskon ({appliedPromo.code})</span>
+                      <span className="font-mono tabular-nums">
+                        âˆ’{rupiah(appliedPromo.discount)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-baseline justify-between pt-1">
+                    <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                      Total Tagihan
+                    </span>
+                    <span className="font-mono text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+                      {finalTotal != null ? rupiah(finalTotal) : 'Sesuai brief'}
+                    </span>
+                  </div>
+                </div>
+
+                {submitError && (
+                  <p
+                    role="alert"
+                    className="rounded-md border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-600 dark:text-red-400"
+                  >
+                    {submitError}
+                  </p>
+                )}
+
+                <Button type="submit" size="lg" loading={submitting} className="w-full">
+                  <span>Kirim Pesanan</span>
+                  <ArrowRight className="size-4" />
+                </Button>
+
+                <p className="text-xs text-zinc-500 leading-relaxed">
+                  Setelah dikirim, kamu langsung mendapatkan kode pelacakan dan instruksi transfer
+                  bank.
+                </p>
+              </div>
+            </div>
+          </div>
+        </form>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
+

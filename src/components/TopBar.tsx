@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Calculator, LayoutGrid, LogIn, PenLine, Search } from "lucide-react";
 import { MobileNav } from "@/components/MobileNav";
 import { ComfortToggle } from "@/components/ComfortToggle";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { getCustomer } from "@/lib/customer-auth";
 
 /**
@@ -36,7 +37,8 @@ export async function TopBar({ isAdmin = false }: { isAdmin?: boolean }) {
         </Link>
       </nav>
       <div className="ml-auto flex shrink-0 items-center gap-2">
-        <span className="hidden md:inline-flex">
+        <span className="hidden items-center md:inline-flex">
+          <ThemeToggle compact className="text-[var(--text-2)]" />
           <ComfortToggle compact className="text-[var(--text-2)]" />
         </span>
         {customer ? null : (

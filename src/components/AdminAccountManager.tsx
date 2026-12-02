@@ -160,7 +160,7 @@ function AccountRow({
             <p className="truncate text-sm font-semibold">
               {account.label || account.username}
               {!account.active ? <span className="ml-2 text-xs font-medium text-danger">Nonaktif</span> : null}
-              <span className="mono ml-2 text-xs text-accent">{ADMIN_ROLE_LABELS[role]}</span>
+              <span className="mono ml-2 text-xs text-accent-strong">{ADMIN_ROLE_LABELS[role]}</span>
             </p>
             <p className="mono mt-0.5 truncate text-xs text-mute">
               {account.username}

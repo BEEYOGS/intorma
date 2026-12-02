@@ -1,7 +1,28 @@
 import type { Metadata, Viewport } from "next";
+import { DM_Sans, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import "./globals.css";
+
+// Font di-self-host oleh Next (diunduh saat build), jadi CSP tidak perlu
+// membuka domain Google Fonts di runtime.
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  variable: "--font-dm-sans",
+  display: "swap",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-jakarta",
+  display: "swap",
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
+  display: "swap",
+});
 
 const fontSerifItalic = localFont({
   src: "./fonts/instrument-serif-italic-latin.woff2",
@@ -22,6 +43,7 @@ import { AppBackHandler } from "@/components/AppBackHandler";
 import { QuickTools } from "@/components/QuickTools";
 import { JsonLd } from "@/components/JsonLd";
 import { AgeGate } from "@/components/AgeGate";
+import { HydrationSignal } from "@/components/HydrationSignal";
 import { AGE_CHOICE_COOKIE, comfortAttribute, isAgeChoice } from "@/lib/comfort";
 import { organizationJsonLd, websiteJsonLd } from "@/lib/structured-data";
 import { SITE_URL } from "@/lib/site";
@@ -67,11 +89,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="id"
-      className={fontSerifItalic.variable}
+      suppressHydrationWarning
+      className={`${fontSerifItalic.variable} ${dmSans.variable} ${jakarta.variable} ${jetbrains.variable}`}
       data-comfort={comfortAttribute(ageChoice)}
       data-age-gate={ageChoice ? "done" : "pending"}
     >
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{if(localStorage.getItem('intorma-theme')==='light'){document.documentElement.classList.add('light')}}catch(e){}})()",
+          }}
+        />
         <meta
           name="description"
           content="Logo, poster, konten sosial, kemasan, sampai spanduk dan kartu nama. Brief singkat, harga jelas, progres bisa dipantau."
@@ -84,10 +113,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {ageChoice ? null : <AgeGate />}
         <ScrollProgress />
         <MotionEffects />
-        <span data-motion="page-end" aria-hidden className="sr-only" />        <PageFade>
+        <span data-motion="page-end" aria-hidden className="sr-only" />
+        <PageFade>
           {/* Satu main landmark untuk semua halaman; target skip link. */}
           <main id="konten" tabIndex={-1} className="main-content">{children}</main>
         </PageFade>
+        <HydrationSignal />
         <StorefrontBottomNav />
         <ServiceWorkerRegister />
         <InstallButtonLazy />

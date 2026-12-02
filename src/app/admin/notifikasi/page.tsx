@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminShell } from "@/components/newui/layout/AdminShell";
 import { OutboxTable } from "@/components/OutboxTable";
 import { requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
@@ -42,7 +42,7 @@ export default async function NotifikasiPage() {
   const summary = summarizeOutbox(rows, Date.now());
 
   return (
-    <AdminShell active="notifications">
+    <AdminShell active="notifications" title="Notifikasi">
       <div data-motion="reveal-left">
         <p className="eyebrow">Notifikasi</p>
         <h1 className="display mt-4 text-4xl sm:text-5xl">Antrean WhatsApp</h1>
