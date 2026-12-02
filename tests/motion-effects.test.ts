@@ -39,8 +39,8 @@ const motionStyles = css.slice(css.indexOf("/* GSAP-inspired motion"), css.index
 test("storefront motion uses the existing brand and progressive scroll timelines", () => {
   assert.match(motionStyles, /@supports \(animation-timeline: view\(\)\)/);
   assert.match(motionStyles, /animation-range: entry 0% entry 42%/);
-  assert.match(homepage, /className="hero-motion/);
-  assert.match(homepage, /className="hero-showcase card[^"]*"/);
+  assert.match(homepage, /data-motion="hero-section"/);
+  assert.match(homepage, /<HomeHeroPreview services=\{previewServices\} \/>/);
   assert.match(homepage, /data-motion="reveal"/);
   assert.match(catalog, /data-motion="reveal"/);
   assert.match(scrollProgress, /scroll-progress-fill/);

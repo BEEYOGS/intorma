@@ -388,19 +388,19 @@ body::after {
 
 /* Typography */
 .display {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
 
 .mono {
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-family: var(--font-mono);
   font-feature-settings: "tnum" 1;
 }
 
 .eyebrow {
-  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0.12em;

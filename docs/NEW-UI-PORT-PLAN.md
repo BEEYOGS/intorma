@@ -42,7 +42,11 @@ Radius khas (tiga sudut membulat, kiri-bawah hampir tajam):
   - Utilitas `.intorma-card`, `.intorma-frame`, `.intorma-pill`.
   - `ThemeToggle` (localStorage `intorma-theme`, default gelap) di TopBar.
   - Bump `public/sw.js` ke `intorma-v68`.
-- [ ] **Fase 2 — Beranda** (`/`)
+- [x] **Fase 2 — Beranda** (`/`)
+  - Hero 12 kolom + panel pratinjau layanan bertab.
+  - Bento kapabilitas, daftar layanan, alur 4 langkah.
+  - Pembayaran + ulasan, banner PWA, FAQ dua kolom.
+  - `public/sw.js` → `intorma-v69`.
 - [ ] **Fase 3 — Katalog, Kalkulator, Order**
 - [ ] **Fase 4 — Lacak, Nota, Portal, Download, FAQ**
 - [ ] **Fase 5 — Admin** (`/admin/*`)
