@@ -1,0 +1,92 @@
+export function rupiah(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(Number(value))) return '-';
+  return 'Rp' + new Intl.NumberFormat('id-ID').format(Math.round(Number(value)));
+}
+
+export function formatQty(value: number): string {
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value);
+}
+
+export function tanggal(d: string | Date | null | undefined): string {
+  if (!d) return '-';
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta',
+  });
+}
+
+export function jam(d: string | Date | null | undefined): string {
+  if (!d) return '-';
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  });
+}
+
+export function tanggalJam(d: string | Date | null | undefined): string {
+  if (!d) return '-';
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  });
+}
+
+export function normalizeWA(input: string): string {
+  let n = input.replace(/\D/g, '');
+  if (n.startsWith('0')) n = '62' + n.slice(1);
+  else if (n.startsWith('8')) n = '62' + n;
+  return /^62\d{8,13}$/.test(n) ? n : '';
+}
+
+export function formatWaDisplay(wa: string): string {
+  const n = normalizeWA(wa) || wa.replace(/\D/g, '');
+  if (n.length < 8) return wa;
+  return `+${n.slice(0, 2)} ${n.slice(2, 5)}-${n.slice(5, 9)}-${n.slice(9)}`;
+}
+
+export function waHref(waNumber: string, text?: string): string {
+  const normalized = normalizeWA(waNumber) || '6289617607952';
+  const base = `https://wa.me/${normalized}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+export function normalizeCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+}
+
+export function isValidCode(code: string): boolean {
+  return /^INT-[A-Z0-9]{4,16}$/.test(normalizeCode(code));
+}
+
+export function deadlineBadgeInfo(
+  deadlineAt: string | null | undefined,
+  status: string,
+  nowMs = Date.now(),
+): { label: string; tone: 'overdue' | 'soon' | 'ok' } | null {
+  if (!deadlineAt || status === 'selesai' || status === 'batal') return null;
+  const target = new Date(deadlineAt);
+  if (Number.isNaN(target.getTime())) return null;
+  const diff = target.getTime() - nowMs;
+  if (diff < 0) {
+    return { label: `Terlambat · ${jam(target)}`, tone: 'overdue' };
+  }
+  if (diff <= 6 * 3600_000) {
+    return { label: `Segera (< 6 jam) · ${jam(target)}`, tone: 'soon' };
+  }
+  return { label: `Tenggat · ${jam(target)}`, tone: 'ok' };
+}

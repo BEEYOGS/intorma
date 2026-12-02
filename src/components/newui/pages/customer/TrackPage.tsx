@@ -1,0 +1,779 @@
+﻿import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  Copy,
+  CreditCard,
+  ExternalLink,
+  Printer,
+  QrCode,
+  Search,
+  Send,
+  Star,
+  Store,
+} from 'lucide-react';
+import { Header } from '../../layout/Header';
+import { Footer } from '../../layout/Footer';
+import { BcaBankCard } from '../../ui/BcaBankCard';
+import { ContextCard } from '../../ui/ContextCard';
+import { OrderStatusTree } from '../../ui/OrderStatusTree';
+import { AppLink, useApp } from '../../../../lib/newui/router';
+import { api } from '../../../../lib/newui/api';
+import {
+  deadlineBadgeInfo,
+  jam,
+  normalizeCode,
+  rupiah,
+  tanggalJam,
+  waHref,
+} from '../../../../lib/newui/format';
+import {
+  formatPaymentProofNote,
+  parsePaymentProofNote,
+  type PaymentMethod,
+} from '../../../../lib/newui/payment';
+import { StatusBadge } from '../../ui/StatusBadge';
+import { Button } from '../../ui/Button';
+import { FormField, Input, Textarea } from '../../ui/Input';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../../ui/EmptyState';
+import { useToast } from '../../ui/Toast';
+import type { Order, PaymentSettings } from '../../../../lib/newui/types';
+
+function StudioQrisCard({
+  code,
+  amount,
+  holder,
+}: {
+  code: string;
+  amount: number | null;
+  holder: string;
+}) {
+  const cells = 11;
+  const seed = `${code}-QRIS-INTORMA`;
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const bits: boolean[] = [];
+  for (let r = 0; r < cells; r++) {
+    for (let c = 0; c < cells; c++) {
+      const isCorner =
+        (r < 3 && c < 3) || (r < 3 && c >= cells - 3) || (r >= cells - 3 && c < 3);
+      if (isCorner) {
+        const edge =
+          r === 0 ||
+          r === 2 ||
+          c === 0 ||
+          c === 2 ||
+          r === cells - 1 ||
+          c === cells - 1 ||
+          r === cells - 3 ||
+          c === cells - 3;
+        bits.push(
+          edge ||
+            (r === 1 && c === 1) ||
+            (r === 1 && c === cells - 2) ||
+            (r === cells - 2 && c === 1),
+        );
+      } else {
+        bits.push((((hash >> ((r * cells + c) % 24)) & 1) === 1) || (r * 3 + c) % 4 === 0);
+      }
+    }
+  }
+
+  return (
+    <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-zinc-950 text-white p-5 space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-mono text-2xs uppercase tracking-wider text-zinc-400">
+            QRIS Dinamis Â· Studio
+          </p>
+          <p className="mt-0.5 font-display text-sm font-semibold">{holder} Â· in.torma</p>
+        </div>
+        <div className="intorma-pill shrink-0 bg-white px-2.5 py-1 shadow-xs">
+          <img
+            src="/logos/qris.svg"
+            alt="Logo QRIS"
+            className="h-4 w-auto object-contain"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-center gap-4 border-t border-zinc-800 pt-4">
+        <div className="intorma-frame shrink-0 bg-white p-2.5">
+          <svg viewBox="0 0 110 110" className="size-24" aria-label={`QRIS untuk ${code}`}>
+            <rect width="110" height="110" fill="#ffffff" />
+            {bits.map((on, i) => {
+              if (!on) return null;
+              const r = Math.floor(i / cells);
+              const c = i % cells;
+              return <rect key={i} x={c * 10 + 1} y={r * 10 + 1} width="8" height="8" fill="#09090b" />;
+            })}
+          </svg>
+        </div>
+        <div className="space-y-1.5 text-center sm:text-left min-w-0">
+          <p className="font-mono text-xs text-zinc-400">Nominal Pembayaran</p>
+          <p className="font-mono text-lg font-semibold tabular-nums text-white">
+            {amount != null ? rupiah(amount) : 'Sesuai nota'}
+          </p>
+          <p className="text-2xs leading-relaxed text-zinc-400">
+            Scan via BCA Mobile, GoPay, OVO, Dana, atau ShopeePay, lalu kirim nama pengirim di bawah.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TrackPage({ codeParam }: { codeParam?: string }) {
+  const { navigate, bootstrap } = useApp();
+  const { showToast } = useToast();
+
+  const [lookupInput, setLookupInput] = useState(codeParam || '');
+  const [recentCodes, setRecentCodes] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('intorma-recent-orders') || '[]') as string[];
+      return saved.length ? saved : ['INT-011226001', 'INT-011226002'];
+    } catch {
+      return ['INT-011226001', 'INT-011226002'];
+    }
+  });
+
+  const [order, setOrder] = useState<Order | null>(null);
+  const [settings, setSettings] = useState<PaymentSettings>(bootstrap.settings);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const [payMethod, setPayMethod] = useState<PaymentMethod>('bca');
+  const [senderName, setSenderName] = useState('');
+  const [paidAmount, setPaidAmount] = useState('');
+  const [payRef, setPayRef] = useState('');
+  const [proofExtraNote, setProofExtraNote] = useState('');
+  const [proofLoading, setProofLoading] = useState(false);
+
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewRole, setReviewRole] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const fetchOrder = async (rawCode: string) => {
+    const clean = normalizeCode(rawCode);
+    if (!clean) return;
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.getOrder(clean);
+      setOrder(res.order);
+      setSettings(res.settings);
+      setSenderName((prev) => prev || res.order.name);
+      setPaidAmount(res.order.price != null ? String(res.order.price) : '');
+      setRecentCodes((prev) => {
+        const next = [res.order.code, ...prev.filter((c) => c !== res.order.code)].slice(0, 6);
+        try {
+          localStorage.setItem('intorma-recent-orders', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+    } catch (err) {
+      setOrder(null);
+      setError(err instanceof Error ? err.message : 'Pesanan tidak ditemukan.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (codeParam) {
+      setLookupInput(normalizeCode(codeParam));
+      fetchOrder(codeParam);
+    } else {
+      setOrder(null);
+      setError('');
+    }
+  }, [codeParam]);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = normalizeCode(lookupInput);
+    if (!clean) return;
+    navigate(`/lacak/${clean}`);
+  };
+
+  const handleProofSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order) return;
+    const cleanSender = senderName.trim();
+    const numAmount = Number(paidAmount.replace(/[^\d]/g, '')) || order.price || 0;
+
+    if (cleanSender.length < 2) {
+      showToast('Masukkan nama pengirim atau penyetor.', 'error');
+      return;
+    }
+    if (numAmount <= 0) {
+      showToast('Masukkan nominal pembayaran yang valid.', 'error');
+      return;
+    }
+
+    const formatted = formatPaymentProofNote({
+      method: payMethod,
+      senderName: cleanSender,
+      amount: numAmount,
+      refCode: payRef,
+      note: proofExtraNote,
+    });
+
+    setProofLoading(true);
+    try {
+      const res = await api.submitPaymentProof(order.code, formatted);
+      setOrder(res.order);
+      setPayRef('');
+      setProofExtraNote('');
+      showToast('Konfirmasi pembayaran terkirim ke admin.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim konfirmasi.', 'error');
+    } finally {
+      setProofLoading(false);
+    }
+  };
+
+  const handleReviewSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order || reviewComment.trim().length < 8) {
+      showToast('Tulis ulasan minimal 8 karakter.', 'error');
+      return;
+    }
+    try {
+      await api.submitReview({
+        orderCode: order.code,
+        name: order.name,
+        role: reviewRole.trim() || 'Pelanggan in.torma',
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+      setReviewSubmitted(true);
+      showToast('Terima kasih! Ulasanmu berhasil dikirim.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim ulasan.', 'error');
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!order) return;
+    try {
+      await navigator.clipboard.writeText(order.code);
+      setCopiedCode(true);
+      showToast(`Kode ${order.code} disalin.`, 'success');
+      setTimeout(() => setCopiedCode(false), 1800);
+    } catch {}
+  };
+
+  const deadlineInfo = useMemo(
+    () => (order ? deadlineBadgeInfo(order.deadline_at, order.status) : null),
+    [order],
+  );
+  const parsedProof = useMemo(
+    () => parsePaymentProofNote(order?.payment_proof_note),
+    [order?.payment_proof_note],
+  );
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-[#fafafa] dark:bg-[#09090b] text-zinc-950 dark:text-zinc-50">
+      <Header />
+
+      <main id="konten" className="flex-1">
+        <section className="border-b border-zinc-200 dark:border-zinc-800/80">
+          <div className="mx-auto max-w-[1040px] px-4 py-12 sm:px-6">
+            <p className="font-mono text-xs text-zinc-500">Pelacakan Pesanan</p>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+              Pantau progres &amp; status pembayaran.
+            </h1>
+
+            <form onSubmit={handleSearch} className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <label htmlFor="track-code" className="sr-only">
+                  Kode pesanan
+                </label>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-zinc-400"
+                />
+                <input
+                  id="track-code"
+                  type="text"
+                  value={lookupInput}
+                  onChange={(e) => setLookupInput(e.target.value.toUpperCase())}
+                  placeholder="Masukkan kode pesanan (contoh: INT-011226001)"
+                  className="intorma-pill comfort-target w-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-10 pr-4 py-2.5 font-mono text-sm uppercase text-zinc-900 dark:text-zinc-100 placeholder:font-sans placeholder:normal-case placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none"
+                />
+              </div>
+              <Button type="submit" size="lg" className="intorma-pill">
+                <span>Lacak Pesanan</span>
+                <ArrowRight className="size-4" />
+              </Button>
+            </form>
+
+            {recentCodes.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-zinc-500">Terakhir dicek:</span>
+                {recentCodes.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => navigate(`/lacak/${c}`)}
+                    className="intorma-pill border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-1 font-mono text-zinc-700 dark:text-zinc-300 hover:border-[#0070f3] hover:text-[#0070f3] cursor-pointer"
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-[1040px] px-4 py-10 sm:px-6">
+          {loading ? (
+            <LoadingSkeleton rows={4} />
+          ) : error ? (
+            <ErrorState
+              title="Pesanan tidak ditemukan"
+              description={error}
+              onRetry={() => codeParam && fetchOrder(codeParam)}
+            />
+          ) : !order ? (
+            <EmptyState
+              title="Masukkan kode pesanan di atas"
+              description="Gunakan kode berformat INT-DDMMYY001 yang kamu terima setelah mengirim pesanan, atau pilih salah satu kode terakhir."
+              actionLabel="Buat Pesanan Baru"
+              onAction={() => navigate('/order')}
+            />
+          ) : (
+            <div className="space-y-8">
+              {/* Top Order Banner */}
+              <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="font-mono text-xl font-semibold tracking-tight">
+                        {order.code}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleCopyCode}
+                        aria-label="Salin kode pesanan"
+                        className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-2 py-0.5 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
+                      >
+                        {copiedCode ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                        <span>{copiedCode ? 'Disalin' : 'Salin'}</span>
+                      </button>
+                      <StatusBadge status={order.status} />
+                    </div>
+                    <h2 className="mt-2 font-display text-2xl font-semibold">
+                      {order.service_label}
+                    </h2>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      Pemesan: <strong className="text-zinc-900 dark:text-zinc-100">{order.name}</strong>
+                      {' Â· '}
+                      Dibuat {jam(order.created_at)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <AppLink
+                      href={`/nota/${order.code}`}
+                      className="intorma-pill comfort-target inline-flex items-center gap-2 border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-3.5 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      <Printer className="size-3.5" />
+                      <span>Lihat &amp; Cetak Nota</span>
+                    </AppLink>
+                    <a
+                      href={waHref(
+                        settings.waNumber,
+                        `Halo in.torma, saya ingin menanyakan progres pesanan ${order.code} (${order.service_label}).`,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="intorma-pill comfort-target inline-flex items-center gap-2 bg-zinc-950 dark:bg-zinc-50 px-3.5 py-2 text-xs font-medium text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200"
+                    >
+                      <span>Tanya via WhatsApp</span>
+                      <ExternalLink className="size-3.5" />
+                    </a>
+                  </div>
+                </div>
+
+                {/* Branching Order Status Tree (Produksi + Pembayaran) */}
+                <OrderStatusTree order={order} />
+
+                {deadlineInfo && (
+                  <p className="mt-5 font-mono text-xs text-zinc-500">
+                    Target selesai: {tanggalJam(order.deadline_at)} ({deadlineInfo.label})
+                  </p>
+                )}
+
+                {order.admin_note && (
+                  <div className="intorma-frame mt-4 border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-3.5 text-sm">
+                    <p className="text-xs font-medium text-zinc-500">Catatan Studio</p>
+                    <p className="mt-1 text-zinc-800 dark:text-zinc-200">{order.admin_note}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Detail Grid */}
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* Left: Specs & Brief */}
+                <div className="intorma-card lg:col-span-7 border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
+                  <h3 className="font-display text-base font-semibold border-b border-zinc-200 dark:border-zinc-800 pb-3">
+                    Rincian Biaya &amp; Spesifikasi
+                  </h3>
+
+                  {order.snapshot?.lines?.length ? (
+                    <div className="space-y-2.5 text-sm">
+                      {order.snapshot.lines.map((line, i) => (
+                        <div key={i} className="flex items-start justify-between gap-4">
+                          <div>
+                            <p className="text-zinc-900 dark:text-zinc-100">{line.label}</p>
+                            {line.detail && (
+                              <p className="font-mono text-xs text-zinc-500">{line.detail}</p>
+                            )}
+                          </div>
+                          <span className="font-mono tabular-nums shrink-0">
+                            {rupiah(line.amount)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-zinc-500">
+                      Spesifikasi menyesuaikan catatan brief di bawah.
+                    </p>
+                  )}
+
+                  {order.discount_amount > 0 && (
+                    <div className="flex justify-between border-t border-zinc-200 dark:border-zinc-800 pt-3 text-sm text-emerald-600 dark:text-emerald-400">
+                      <span>Diskon promo ({order.promo_code})</span>
+                      <span className="font-mono tabular-nums">
+                        âˆ’{rupiah(order.discount_amount)}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-baseline justify-between border-t border-zinc-200 dark:border-zinc-800 pt-4">
+                    <span className="text-sm font-medium">Total Tagihan</span>
+                    <span className="font-mono text-xl font-semibold tabular-nums">
+                      {order.price != null ? rupiah(order.price) : 'Menunggu konfirmasi'}
+                    </span>
+                  </div>
+
+                  {order.brief && (
+                    <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4">
+                      <p className="text-xs font-medium text-zinc-500">Brief / Catatan Pemesan</p>
+                      <p className="mt-1 whitespace-pre-line text-sm text-zinc-700 dark:text-zinc-300">
+                        {order.brief}
+                      </p>
+                    </div>
+                  )}
+
+                  {(order.file_name || order.file_link) && (
+                    <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-2">
+                      {order.file_name && (
+                        <div>
+                          <p className="text-xs font-medium text-zinc-500">File Terlampir</p>
+                          <p className="mt-1 font-mono text-sm text-zinc-900 dark:text-zinc-100">
+                            {order.file_name}
+                          </p>
+                        </div>
+                      )}
+                      {order.file_link && (
+                        <div>
+                          <p className="text-xs font-medium text-zinc-500">Tautan File</p>
+                          <a
+                            href={order.file_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-flex items-center gap-1.5 text-sm text-[#0070f3] hover:underline break-all"
+                          >
+                            <span>{order.file_link}</span>
+                            <ExternalLink className="size-3.5 shrink-0" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: Custom Payment Module & Confirmation */}
+                <div className="lg:col-span-5 space-y-6">
+                  <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+                      <div className="flex items-center gap-2">
+                        <CreditCard aria-hidden="true" className="size-4 text-[#0070f3]" />
+                        <h3 className="font-display text-base font-semibold">Modul Pembayaran</h3>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <ContextCard
+                          triggerLabel="Info DP & Cek"
+                          align="end"
+                          eyebrow="Verifikasi Pembayaran"
+                          title="Transfer Penuh atau DP 50%"
+                          description="Setelah melakukan transfer atau QRIS, kirim nama pengirim agar admin studio dapat memverifikasi dan langsung memulai proses produksi."
+                          meta={[
+                            { label: 'Opsi pembayaran', value: 'BCA Â· QRIS Â· Tunai' },
+                            { label: 'Estimasi cek', value: 'Â± 5â€“15 menit' },
+                          ]}
+                        />
+                        <span
+                          className={`intorma-pill border px-2.5 py-0.5 font-mono text-2xs font-semibold ${
+                            order.paid
+                              ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : order.payment_status === 'pending_review'
+                                ? 'border-amber-500/35 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                : order.payment_status === 'rejected'
+                                  ? 'border-red-500/35 bg-red-500/10 text-red-600 dark:text-red-400'
+                                  : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400'
+                          }`}
+                        >
+                          {order.paid
+                            ? 'LUNAS'
+                            : order.payment_status === 'pending_review'
+                              ? 'CEK BUKTI'
+                              : order.payment_status === 'rejected'
+                                ? 'DITOLAK'
+                                : 'BELUM BAYAR'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {order.paid ? (
+                      <div className="intorma-frame border border-emerald-500/30 bg-emerald-500/[0.06] p-4 space-y-3">
+                        <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+                          Pembayaran sebesar{' '}
+                          <strong className="font-mono">{rupiah(order.price)}</strong> telah
+                          diverifikasi admin. Nota resmi tersedia untuk diunduh atau dicetak.
+                        </p>
+                        <AppLink
+                          href={`/nota/${order.code}`}
+                          className="intorma-pill inline-flex w-full items-center justify-center gap-2 border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+                        >
+                          <Printer className="size-3.5" />
+                          <span>Buka Nota Resmi Lunas</span>
+                        </AppLink>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Custom Payment Channel Selector */}
+                        <div className="space-y-2">
+                          <p className="font-mono text-2xs text-zinc-500">
+                            Pilih Metode Pembayaran
+                          </p>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            {(
+                              [
+                                { id: 'bca', label: 'Transfer BCA', Icon: Building2 },
+                                { id: 'qris', label: 'QRIS Studio', Icon: QrCode },
+                                { id: 'tunai', label: 'Tunai Studio', Icon: Store },
+                              ] as const
+                            ).map(({ id, label, Icon }) => {
+                              const active = payMethod === id;
+                              return (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  onClick={() => setPayMethod(id)}
+                                  className={`intorma-pill flex flex-col items-center justify-center gap-1 border px-2 py-2.5 text-2xs font-medium transition-colors cursor-pointer ${
+                                    active
+                                      ? 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
+                                      : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
+                                  }`}
+                                >
+                                  <Icon aria-hidden="true" className="size-3.5" />
+                                  <span className="whitespace-nowrap">{label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {payMethod === 'bca' && settings.enabled && (
+                          <BcaBankCard
+                            compact
+                            bankName={settings.bankName}
+                            bankAccount={settings.bankAccount}
+                            bankHolder={settings.bankHolder}
+                          />
+                        )}
+
+                        {payMethod === 'qris' && (
+                          <StudioQrisCard
+                            code={order.code}
+                            amount={order.price}
+                            holder={settings.bankHolder}
+                          />
+                        )}
+
+                        {payMethod === 'tunai' && (
+                          <div className="intorma-frame border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-4 space-y-1.5 text-xs">
+                            <p className="font-semibold text-zinc-950 dark:text-zinc-50">
+                              Pembayaran Langsung di Studio
+                            </p>
+                            <p className="text-zinc-600 dark:text-zinc-400 leading-relaxed">
+                              Lakukan pembayaran tunai saat pengambilan atau konsultasi di meja kasir studio dengan menyebutkan kode{' '}
+                              <strong className="font-mono text-zinc-900 dark:text-zinc-100">
+                                {order.code}
+                              </strong>
+                              .
+                            </p>
+                          </div>
+                        )}
+
+                        {order.payment_proof_note && (
+                          <div className="intorma-frame border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs space-y-1.5">
+                            <p className="font-medium text-amber-800 dark:text-amber-200">
+                              Konfirmasi Terakhir Tercatat
+                            </p>
+                            {parsedProof.isStructured ? (
+                              <p className="font-mono text-2xs leading-relaxed text-amber-950 dark:text-amber-100">
+                                {[
+                                  parsedProof.method,
+                                  parsedProof.sender ? `a.n. ${parsedProof.sender}` : null,
+                                  parsedProof.nominal,
+                                  parsedProof.ref ? `Ref ${parsedProof.ref}` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' Â· ')}
+                              </p>
+                            ) : (
+                              <p className="text-amber-900 dark:text-amber-100 font-medium">
+                                {order.payment_proof_note}
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        <form onSubmit={handleProofSubmit} className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <FormField
+                              id="pay-sender"
+                              label="Nama Pengirim / Penyetor"
+                              required
+                            >
+                              <Input
+                                id="pay-sender"
+                                value={senderName}
+                                onChange={(e) => setSenderName(e.target.value)}
+                                placeholder="Mis. Nadia Kusuma"
+                              />
+                            </FormField>
+
+                            <FormField
+                              id="pay-nominal"
+                              label="Nominal Dibayar (Rp)"
+                              required
+                            >
+                              <Input
+                                id="pay-nominal"
+                                inputMode="numeric"
+                                value={paidAmount}
+                                onChange={(e) => setPaidAmount(e.target.value.replace(/[^\d]/g, ''))}
+                                placeholder="204000"
+                                className="font-mono"
+                              />
+                            </FormField>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <FormField
+                              id="pay-ref"
+                              label="No. Ref / Jam Transfer"
+                            >
+                              <Input
+                                id="pay-ref"
+                                value={payRef}
+                                onChange={(e) => setPayRef(e.target.value)}
+                                placeholder="Mis. 14:22 WIB / #8821"
+                                className="font-mono"
+                              />
+                            </FormField>
+
+                            <FormField
+                              id="pay-note"
+                              label="Catatan (opsional)"
+                            >
+                              <Input
+                                id="pay-note"
+                                value={proofExtraNote}
+                                onChange={(e) => setProofExtraNote(e.target.value)}
+                                placeholder="Mis. DP 50% / Lunas"
+                              />
+                            </FormField>
+                          </div>
+
+                          <Button type="submit" size="sm" loading={proofLoading} className="intorma-pill w-full">
+                            <Send className="size-3.5" />
+                            <span>Kirim Konfirmasi Pembayaran</span>
+                          </Button>
+                        </form>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Review Box when order is completed */}
+                  {order.status === 'selesai' && !reviewSubmitted && (
+                    <form
+                      onSubmit={handleReviewSubmit}
+                      className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-4"
+                    >
+                      <h3 className="font-display text-base font-semibold">Beri Ulasan</h3>
+                      <div className="flex items-center gap-1.5">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setReviewRating(star)}
+                            aria-label={`${star} bintang`}
+                            className="p-1 cursor-pointer"
+                          >
+                            <Star
+                              className={`size-5 ${
+                                star <= reviewRating
+                                  ? 'fill-amber-500 text-amber-500'
+                                  : 'text-zinc-300 dark:text-zinc-700'
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                      <FormField id="review-role" label="Profesi / Usaha (opsional)">
+                        <Input
+                          id="review-role"
+                          value={reviewRole}
+                          onChange={(e) => setReviewRole(e.target.value)}
+                          placeholder="Mis. Pemilik Brand Kopi"
+                        />
+                      </FormField>
+                      <FormField id="review-comment" label="Pengalamanmu">
+                        <Textarea
+                          id="review-comment"
+                          value={reviewComment}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="Bagaimana hasil desain atau cetaknya?"
+                        />
+                      </FormField>
+                      <Button type="submit" size="sm" variant="secondary" className="w-full">
+                        Kirim Ulasan
+                      </Button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
+

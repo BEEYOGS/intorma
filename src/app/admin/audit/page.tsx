@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminShell } from "@/components/newui/layout/AdminShell";
 import { CopyTextButton } from "@/components/CopyTextButton";
 import { requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
@@ -49,7 +49,7 @@ export default async function AuditPage({
   const pageJson = serialize(rows);
 
   return (
-    <AdminShell active="audit">
+    <AdminShell active="audit" title="Log Aktivitas">
       <div data-motion="reveal-left" className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Audit</p>

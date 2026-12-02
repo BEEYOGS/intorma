@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/AdminShell";
+import { AdminShell } from "@/components/newui/layout/AdminShell";
 import { requireAdminPermission } from "@/lib/auth";
 import { driveEnabled } from "@/lib/drive";
 import { readOpencodeConfig } from "@/lib/opencode-gateway";
@@ -49,7 +49,7 @@ export default async function DevPage() {
   const git = await gitInfo();
 
   return (
-    <AdminShell active="dev">
+    <AdminShell active="dev" title="Dev Console">
       <header className="mb-4 flex flex-col gap-3 rounded-[var(--radius-sharp)] border border-line bg-panel/35 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <h1 className="shrink-0">
