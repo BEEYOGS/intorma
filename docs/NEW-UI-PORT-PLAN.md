@@ -1,0 +1,56 @@
+# Rencana Port UI Baru ke Next.js
+
+Sumber desain: <https://in-torma.ai.studio/> (snapshot build tersimpan di `new-ui/`).
+
+Tujuan: menerapkan tampilan UI baru ke aplikasi Next.js di repo ini **tanpa** mengubah backend, API contract, skema DB, atau alur bisnis. Dikerjakan bertahap, tiap tahap di-QA lalu di-commit.
+
+## Token desain (diekstrak dari CSS UI baru)
+
+| Token | Gelap (default) | Terang |
+|---|---|---|
+| `--bg` | `#09090b` | `#fafafa` |
+| `--surface` | `#111113` | `#ffffff` |
+| `--surface-elevated` | `#18181b` | `#f4f4f5` |
+| `--surface-hover` | `#222226` | `#ececef` |
+| `--text-primary` | `#fafafa` | `#09090b` |
+| `--text-secondary` | `#a1a1aa` | `#52525b` |
+| `--text-muted` | `#71717a` | `#71717a` |
+| `--border` | `#27272a` | `#e4e4e7` |
+| `--border-strong` | `#3f3f46` | `#d4d4d8` |
+| `--accent` | `#0070f3` | `#0070f3` |
+| `--accent-hover` | `#3291ff` | `#005cc5` |
+| `--success` | `#22c55e` | `#16a34a` |
+| `--warning` | `#f59e0b` | `#d97706` |
+| `--danger` | `#ef4444` | `#dc2626` |
+| `--violet` | `#a78bfa` | `#7c3aed` |
+
+Font:
+- `--font-sans`: DM Sans
+- `--font-display`: Plus Jakarta Sans
+- `--font-mono`: JetBrains Mono
+
+Radius khas (tiga sudut membulat, kiri-bawah hampir tajam):
+- `.intorma-card`: `18px 18px 18px 2px`
+- `.intorma-frame`: `12px 12px 12px 2px`
+- `.intorma-pill`: `8px 8px 8px 2px`
+
+## Fase
+
+- [x] **Fase 1 — Fondasi**
+  - Font baru (DM Sans / Plus Jakarta Sans / JetBrains Mono) via Google Fonts.
+  - Token alias `--surface`, `--text-primary`, dst + mode terang `html.light`.
+  - Utilitas `.intorma-card`, `.intorma-frame`, `.intorma-pill`.
+  - `ThemeToggle` (localStorage `intorma-theme`, default gelap) di TopBar.
+  - Bump `public/sw.js` ke `intorma-v68`.
+- [ ] **Fase 2 — Beranda** (`/`)
+- [ ] **Fase 3 — Katalog, Kalkulator, Order**
+- [ ] **Fase 4 — Lacak, Nota, Portal, Download, FAQ**
+- [ ] **Fase 5 — Admin** (`/admin/*`)
+- [ ] **Fase 6 — QA visual 12 viewport + a11y**
+
+## Aturan tiap tahap
+
+1. Jangan ubah logic/API/DB. Hanya presentasi.
+2. Bump `public/sw.js` setiap perubahan UI.
+3. Jalankan `typecheck`, `test:unit`, `build`.
+4. Commit terpisah per tahap agar mudah di-review/revert.
