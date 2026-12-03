@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateQuote,
+  encodeBreakdown,
+  parseBreakdown,
   calculatePromoDiscount,
   getDefaultSelection,
   priceLabel,
@@ -74,19 +76,39 @@ test('per_unit pricing for kaos-dtf enforces min/max qty and calculates multi-po
   const kaos = INITIAL_SERVICES.find((s) => s.id === 'kaos-dtf');
   assert.ok(kaos);
 
-  // 10 pcs * (65.000 base + 5.000 XXL + 10.000 dua sisi + 5.000 combed24) = 10 * 85.000 = 850.000
+  // 10 pcs: base 650.000 + oversized 100.000 + 2 titik 100.000 + XXL 6 pcs × 5.000 = 30.000 + combed24 50.000 = 930.000
   const quote = calculateQuote(kaos, {
-    qty: 10,
     selected: {
-      ukuran: ['xxl'],
-      posisi: ['dua'],
+      rincian: ['s:4', 'xxl:6'],
+      jenis: ['oversized'],
+      titik: ['2'],
       bahan: ['combed24'],
     },
   });
-  assert.equal(quote.price, 850_000);
+  assert.equal(quote.qty, 10);
+  assert.equal(quote.price, 930_000);
 
-  const invalid = calculateQuote(kaos, { qty: 0 });
-  assert.ok(invalid.error);
+  const defaulted = calculateQuote(kaos, { selected: {} });
+  assert.equal(defaulted.qty, 1); // default: M 1 pcs
+
+  const allZero = calculateQuote(kaos, { selected: { rincian: [] } });
+  assert.ok(allZero.error); // semua 0 tidak kembali ke default
+
+  const badCode = calculateQuote(kaos, { selected: { rincian: ['xl:2', 'xl:3'] } });
+  assert.ok(badCode.error);
+
+  const overMax = calculateQuote(kaos, { selected: { rincian: ['m:501'] } });
+  assert.ok(overMax.error);
+});
+
+test('kaos-dtf rincian ukuran menentukan jumlah pcs dan harga per ukuran', () => {
+  const kaos = INITIAL_SERVICES.find((s) => s.id === 'kaos-dtf');
+  assert.ok(kaos);
+  const group = kaos.option_groups.find((g) => g.code === 'rincian');
+  assert.ok(group);
+  assert.deepEqual(parseBreakdown(group, ['m:2', 'l:3']), { m: 2, l: 3 });
+  assert.equal(encodeBreakdown({ m: 2, s: 0, l: 3 }).join(','), 'm:2,l:3');
+  assert.deepEqual(getDefaultSelection(kaos).rincian, ['m:1']);
 });
 
 test('flat package pricing for logo calculates package + optional addons', () => {

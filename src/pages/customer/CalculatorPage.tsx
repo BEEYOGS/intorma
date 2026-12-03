@@ -10,6 +10,7 @@ import {
   optionPriceLabel,
 } from '../../lib/pricing';
 import { CountOptionGroup } from '../../components/ui/CountOptionGroup';
+import { BreakdownOptionGroup } from '../../components/ui/BreakdownOptionGroup';
 import { formatQty, rupiah, waHref } from '../../lib/format';
 import { FormField, Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -45,6 +46,8 @@ export function CalculatorPage() {
     [calcServices, serviceId],
   );
 
+  // Grup 'breakdown' (mis. pcs per ukuran): total rincian menggantikan input jumlah.
+  const breakdownGroup = service?.option_groups.find((g) => g.select_type === 'breakdown');
   const [qty, setQty] = useState<string>('10');
   const [widthCm, setWidthCm] = useState<string>('300');
   const [heightCm, setHeightCm] = useState<string>('100');
@@ -69,7 +72,7 @@ export function CalculatorPage() {
   }, [service, qty, widthCm, heightCm, selected]);
 
   const qtyPresets = useMemo(() => {
-    if (!service || service.pricing_model !== 'per_unit') return [];
+    if (!service || service.pricing_model !== 'per_unit' || breakdownGroup) return [];
     const base = [service.min_qty, 10, 25, 50, 100, 250, 500, 1000];
     return [...new Set(base)]
       .filter((n) => n >= service.min_qty && n <= service.max_qty)
@@ -127,6 +130,11 @@ export function CalculatorPage() {
 
   const handleCountChange = (groupCode: string, value: string) => {
     setSelected((prev) => ({ ...prev, [groupCode]: [clampCountInput(value)] }));
+  };
+
+  const handleBreakdownChange = (groupCode: string, values: string[], total: number) => {
+    setSelected((prev) => ({ ...prev, [groupCode]: values }));
+    setQty(String(total));
   };
 
   const handleProceedToOrder = () => {
@@ -250,7 +258,7 @@ export function CalculatorPage() {
                     </div>
                   )}
 
-                  {service.pricing_model === 'per_unit' && (
+                  {service.pricing_model === 'per_unit' && !breakdownGroup && (
                     <FormField
                       id="calc-qty"
                       label={`Jumlah (${service.unit_label || 'unit'})`}
@@ -294,7 +302,7 @@ export function CalculatorPage() {
                     </FormField>
                   )}
 
-                  {service.pricing_model === 'per_unit' && (
+                  {service.pricing_model === 'per_unit' && !breakdownGroup && (
                     <PiecePreview
                       qty={Number(qty) || 0}
                       unit={service.unit_label || 'unit'}
@@ -313,6 +321,17 @@ export function CalculatorPage() {
                           group={group}
                           selected={selected}
                           onPick={handleSingleSelect}
+                        />
+                      );
+                    }
+                    if (group.select_type === 'breakdown') {
+                      return (
+                        <BreakdownOptionGroup
+                          key={group.code}
+                          service={service}
+                          group={group}
+                          value={selected[group.code] as string[] | undefined}
+                          onChange={(values, total) => handleBreakdownChange(group.code, values, total)}
                         />
                       );
                     }

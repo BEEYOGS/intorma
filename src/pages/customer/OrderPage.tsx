@@ -11,6 +11,7 @@ import {
   optionPriceLabel,
 } from '../../lib/pricing';
 import { CountOptionGroup } from '../../components/ui/CountOptionGroup';
+import { BreakdownOptionGroup } from '../../components/ui/BreakdownOptionGroup';
 import { addDaysIso } from '../../lib/calendar';
 import { formatQty, normalizeWA, rupiah } from '../../lib/format';
 import { FormField, Input, Textarea } from '../../components/ui/Input';
@@ -45,6 +46,8 @@ export function OrderPage() {
     () => services.find((s) => s.id === serviceId) ?? services[0],
     [services, serviceId],
   );
+  // Grup 'breakdown' (mis. pcs per ukuran): total rincian menggantikan input jumlah.
+  const breakdownGroup = service.option_groups.find((g) => g.select_type === 'breakdown');
 
   const [qty, setQty] = useState<string>(
     () => queryParams.get('qty') || String(Math.max(1, initialServiceObj?.min_qty || 1)),
@@ -203,6 +206,11 @@ export function OrderPage() {
     setSelected((prev) => ({ ...prev, [groupCode]: [clampCountInput(value)] }));
   };
 
+  const handleBreakdownChange = (groupCode: string, values: string[], total: number) => {
+    setSelected((prev) => ({ ...prev, [groupCode]: values }));
+    setQty(String(total));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!service) return;
@@ -331,7 +339,7 @@ export function OrderPage() {
                     </div>
                   )}
 
-                  {service.pricing_model === 'per_unit' && (
+                  {service.pricing_model === 'per_unit' && !breakdownGroup && (
                     <FormField
                       id="order-qty"
                       label={`Jumlah (${service.unit_label || 'unit'})`}
@@ -378,6 +386,18 @@ export function OrderPage() {
 
                   {/* Options */}
                   {service.option_groups.map((group) => {
+                    if (group.select_type === 'breakdown') {
+                      return (
+                        <BreakdownOptionGroup
+                          key={group.code}
+                          service={service}
+                          group={group}
+                          value={selected[group.code] as string[] | undefined}
+                          onChange={(values, total) => handleBreakdownChange(group.code, values, total)}
+                          className="space-y-2.5 pt-2"
+                        />
+                      );
+                    }
                     if (group.select_type === 'count') {
                       return (
                         <CountOptionGroup

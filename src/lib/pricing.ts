@@ -25,6 +25,42 @@ export function countGroupFree(option: ServiceOption | undefined): number {
   return Math.max(0, Math.floor(Number(option?.free_qty ?? 0)));
 }
 
+/**
+ * Membaca rincian grup 'breakdown' (mis. jumlah pcs per ukuran). Nilai tersimpan sebagai
+ * "kode:jumlah" (mis. "m:3"). Jika belum pernah diisi (undefined), dipakai opsi default dengan 1 pcs.
+ * Daftar kosong berarti semua jumlah 0 dan dikembalikan sebagai peta kosong.
+ * Mengembalikan peta kode → jumlah, atau pesan error.
+ */
+export function parseBreakdown(
+  group: ServiceOptionGroup,
+  values: string[] | undefined,
+): Record<string, number> | string {
+  const active = group.options.filter((o) => o.active !== false);
+  if (values === undefined) {
+    const def = active.find((o) => o.is_default) ?? active[0];
+    return def ? { [def.code]: 1 } : `Isi ${group.label.toLowerCase()} terlebih dahulu.`;
+  }
+  const counts: Record<string, number> = {};
+  for (const entry of values) {
+    const [code, raw] = entry.split(':');
+    if (!active.some((o) => o.code === code) || code in counts) {
+      return `Pilihan ${group.label.toLowerCase()} tidak valid.`;
+    }
+    if (!/^\d+$/.test(raw ?? '') || Number(raw) > MAX_COUNT_PIECES) {
+      return `Jumlah per pilihan ${group.label.toLowerCase()} harus bilangan bulat 0–${MAX_COUNT_PIECES}.`;
+    }
+    counts[code] = Number(raw);
+  }
+  return counts;
+}
+
+/** Mengubah peta jumlah menjadi nilai pilihan (hanya yang lebih dari 0). */
+export function encodeBreakdown(counts: Record<string, number>): string[] {
+  return Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .map(([code, n]) => `${code}:${n}`);
+}
+
 function countDetail(free: number, count: number, chargeable: number, price: number): string {
   if (chargeable === 0) return `Gratis, ${free} pcs pertama`;
   if (free === 0) return `${count} pcs × ${rupiah(price)}`;
@@ -48,7 +84,8 @@ function normalizeSelection(selected: QuoteSelection | null | undefined): Record
     const clean = Array.from(
       new Set(list.filter((v): v is string => typeof v === 'string' && v.length > 0)),
     );
-    if (clean.length) out[key] = clean;
+    // Daftar kosong tetap disimpan: grup breakdown yang semua jumlahnya 0 harus terbaca 0, bukan kembali ke default.
+    out[key] = clean;
   }
   return out;
 }
@@ -87,7 +124,7 @@ export function optionPriceLabel(service: Service, option: ServiceOption): strin
   const mode = service.pricing_model ?? 'flat';
   if (option.price_delta === 0) return 'Termasuk';
   const inCountGroup = (service.option_groups ?? []).some(
-    (g) => g.select_type === 'count' && g.options.some((o) => o.code === option.code),
+    (g) => (g.select_type === 'count' || g.select_type === 'breakdown') && g.options.some((o) => o.code === option.code),
   );
   if (inCountGroup) return `+${rupiah(option.price_delta)}/pcs`;
   if (option.delta_basis === 'order' || mode === 'flat') return `+${rupiah(option.price_delta)}`;
@@ -100,6 +137,11 @@ export function getDefaultSelection(service: Service): Record<string, string[]> 
     if (group.select_type === 'count') {
       const opt = countGroupOption(group);
       if (opt) defaults[group.code] = [String(countGroupFree(opt))];
+      continue;
+    }
+    if (group.select_type === 'breakdown') {
+      const opt = group.options.find((o) => o.active !== false && o.is_default) ?? group.options.find((o) => o.active !== false);
+      if (opt) defaults[group.code] = [`${opt.code}:1`];
       continue;
     }
     const picked = group.options.filter((opt) => opt.is_default).map((opt) => opt.code);
@@ -125,6 +167,15 @@ export function calculateQuote(service: Service, input: QuoteInput = {}): QuoteR
   let width: number | null = null;
   let height: number | null = null;
 
+  // Grup 'breakdown' menentukan jumlah pcs: total rincian = qty (tidak bisa tidak sinkron).
+  const breakdownGroup = groups.find((g) => g.select_type === 'breakdown');
+  let breakdownCounts: Record<string, number> | null = null;
+  if (breakdownGroup) {
+    const parsed = parseBreakdown(breakdownGroup, selected[breakdownGroup.code]);
+    if (typeof parsed === 'string') return emptyQuote(unit, parsed);
+    breakdownCounts = parsed;
+  }
+
   if (mode === 'area') {
     width = toNumber(input.widthCm);
     height = toNumber(input.heightCm);
@@ -142,11 +193,13 @@ export function calculateQuote(service: Service, input: QuoteInput = {}): QuoteR
     multiplier = Math.max(minArea, area);
     qty = round2(multiplier);
   } else if (mode === 'per_unit') {
-    qty = toNumber(input.qty);
+    qty = breakdownCounts
+      ? Object.values(breakdownCounts).reduce((sum, n) => sum + n, 0)
+      : toNumber(input.qty);
     const minQty = Number(service.min_qty ?? 1);
     const maxQty = Number(service.max_qty ?? 10_000);
     if (!Number.isFinite(qty) || qty <= 0) {
-      return emptyQuote(unit, `Isi jumlah dalam ${unit}.`);
+      return emptyQuote(unit, breakdownCounts ? 'Isi rincian minimal 1 pcs.' : `Isi jumlah dalam ${unit}.`);
     }
     if (qty < minQty) return emptyQuote(unit, `Minimal ${formatQty(minQty)} ${unit}.`);
     if (qty > maxQty) return emptyQuote(unit, `Maksimal ${formatQty(maxQty)} ${unit}.`);
@@ -187,6 +240,30 @@ export function calculateQuote(service: Service, input: QuoteInput = {}): QuoteR
   let optionsSum = 0;
 
   for (const group of groups) {
+    if (group.select_type === 'breakdown') {
+      const counts = breakdownCounts ?? {};
+      for (const opt of group.options) {
+        const count = opt.active === false ? 0 : (counts[opt.code] ?? 0);
+        if (count <= 0) continue;
+        const amount = Math.round(count * opt.price_delta);
+        optionsSum += amount;
+        options.push({
+          group: group.code,
+          group_label: group.label,
+          code: opt.code,
+          label: `${opt.label} (${count} pcs)`,
+          amount,
+        });
+        if (amount > 0) {
+          lines.push({
+            label: `${group.label}: ${opt.label}`,
+            detail: `${count} pcs × +${rupiah(opt.price_delta)}/pcs`,
+            amount,
+          });
+        }
+      }
+      continue;
+    }
     if (group.select_type === 'count') {
       const opt = countGroupOption(group);
       if (!opt) continue;

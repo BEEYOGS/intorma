@@ -179,6 +179,29 @@ export function orderCodeFromMidtransId(orderIdUsed: string): string {
   return orderIdUsed.replace(/-P[A-Z0-9-]+$/i, '').toUpperCase();
 }
 
+/** Cocokkan notifikasi/status dengan invoice aktif sebelum menandai pesanan lunas. */
+export function matchesMidtransInvoice(input: {
+  receivedOrderId: string;
+  expectedOrderId: string;
+  notificationAmount: string | number;
+  transactionAmount: string | number;
+  invoiceAmount: number;
+  orderAmount: number | null;
+}): boolean {
+  const notificationAmount = Number(input.notificationAmount);
+  const transactionAmount = Number(input.transactionAmount);
+  const invoiceAmount = Number(input.invoiceAmount);
+  const orderAmount = Number(input.orderAmount);
+  return Boolean(
+    input.receivedOrderId && input.receivedOrderId === input.expectedOrderId &&
+    Number.isFinite(notificationAmount) && Number.isFinite(transactionAmount) &&
+    Number.isFinite(invoiceAmount) && Number.isFinite(orderAmount) &&
+    Math.round(notificationAmount) === Math.round(invoiceAmount) &&
+    Math.round(transactionAmount) === Math.round(invoiceAmount) &&
+    Math.round(invoiceAmount) === Math.round(orderAmount),
+  );
+}
+
 export function resolveStudioWaNumber(configured?: string): string {
   return normalizeWA(configured?.trim() || '6289617607952') || '6289617607952';
 }

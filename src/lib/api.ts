@@ -139,13 +139,15 @@ export const api = {
   createMidtransCharge: (
     code: string,
     method: 'qris' | 'bca_va' | 'bni_va' | 'bri_va' | 'permata_va',
+    customerWa: string,
   ) =>
     requestJson<MidtransChargeResult>('/api/payment/charge', {
       method: 'POST',
+      headers: { 'x-customer-wa': customerWa },
       body: JSON.stringify({ code, method }),
     }),
 
-  checkMidtransStatus: (code: string) =>
+  checkMidtransStatus: (code: string, customerWa: string) =>
     requestJson<{
       ok: boolean;
       paid: boolean;
@@ -153,7 +155,9 @@ export const api = {
       status: OrderStatus;
       expiresAt?: string;
       transactionStatus?: string;
-    }>(`/api/payment/status?code=${encodeURIComponent(code)}`),
+    }>(`/api/payment/status?code=${encodeURIComponent(code)}`, {
+      headers: { 'x-customer-wa': customerWa },
+    }),
 
   getUploadSession: () =>
     requestJson<{ token: string; drive: boolean }>('/api/upload/session'),
@@ -184,11 +188,12 @@ export const api = {
       body: JSON.stringify({ driveFileId }),
     }),
 
-  submitPaymentProof: (code: string, note: string) =>
+  submitPaymentProof: (code: string, note: string, customerWa: string) =>
     requestJson<{ order: Order }>(
       `/api/orders/${encodeURIComponent(code)}/payment-proof`,
       {
         method: 'POST',
+        headers: { 'x-customer-wa': customerWa },
         body: JSON.stringify({ note }),
       },
     ),
@@ -199,9 +204,11 @@ export const api = {
     role?: string;
     rating: number;
     comment: string;
+    customerWa?: string;
   }) =>
     requestJson<{ review: Review }>('/api/reviews', {
       method: 'POST',
+      headers: payload.customerWa ? { 'x-customer-wa': payload.customerWa } : {},
       body: JSON.stringify(payload),
     }),
 

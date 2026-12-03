@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ImageIcon, RotateCcw, Upload, X } from 'lucide-react';
 import type { QuoteSelection, Service } from '../../lib/types';
+import { parseBreakdown } from '../../lib/pricing';
 import {
   MOCKUP_ANIMATIONS,
   MOCKUP_EASES,
@@ -11,10 +12,26 @@ import {
   formatCm,
   layoutMockup,
   mockupProfileFor,
+  SHIRT_COLOR_HEX,
+  shirtLayout,
+  shirtPrintAreaCm,
   type MockupAnim,
   type MockupEase,
   type MockupScene,
+  type ShirtView,
 } from '../../lib/mockup';
+
+// Pratinjau 3D dimuat saat dibutuhkan agar three.js tidak membebani halaman awal.
+const Mockup3D = lazy(() => import('./Mockup3D').then((m) => ({ default: m.Mockup3D })));
+
+function webglAvailable(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
 
 interface PrintMockupProps {
   service: Service;
@@ -46,6 +63,27 @@ function selectedValues(selected: QuoteSelection, code: string): string[] {
   const raw = selected[code];
   if (Array.isArray(raw)) return raw;
   return raw ? [raw] : [];
+}
+
+/** Jumlah pcs per ukuran kaos dari grup rincian (kosong jika layanan tidak punya grup itu). */
+function shirtBreakdown(service: Service, selected: QuoteSelection): Record<string, number> {
+  const group = service.option_groups.find((g) => g.select_type === 'breakdown');
+  if (!group) return {};
+  const parsed = parseBreakdown(group, selectedValues(selected, group.code));
+  return typeof parsed === 'string' ? {} : parsed;
+}
+
+/** Ukuran dengan jumlah pcs terbanyak, dipakai untuk skala tampilan kaos. */
+function dominantSize(counts: Record<string, number>): string {
+  let best = 'm';
+  let bestN = 0;
+  for (const [code, n] of Object.entries(counts)) {
+    if (n > bestN) {
+      best = code;
+      bestN = n;
+    }
+  }
+  return best;
 }
 
 /** Posisi mata ayam (persen) di satu sisi, merata dari kiri ke kanan. */
@@ -155,12 +193,24 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
   const profile = mockupProfileFor(service.id);
   const usesCalcSize = Boolean(size);
 
+  // Kaos: warna, jenis, rincian ukuran, dan titik sablon dari pilihan kalkulator.
+  const counts = shirtBreakdown(service, selected);
+  const shirtSize = dominantSize(counts);
+  const shirtColor = SHIRT_COLOR_HEX[selectedValues(selected, 'warna')[0] ?? 'putih'] ?? SHIRT_COLOR_HEX.putih;
+  const oversized = selectedValues(selected, 'jenis')[0] === 'oversized';
+  const titik = selectedValues(selected, 'titik')[0] ?? '1';
+  // Tampak bisa dilihat bebas; sablon belakang hanya ada jika titik lebih dari 1.
+  const [view, setView] = useState<ShirtView>('depan');
+
   const [anim, setAnim] = useState<MockupAnim>('jatuh');
   const [ease, setEase] = useState<MockupEase>('halus');
   const [speed, setSpeed] = useState<number>(1);
   const [scene, setScene] = useState<MockupScene>('dinding');
   const [showDims, setShowDims] = useState(true);
   const [idle, setIdle] = useState(false);
+  const [use3d, setUse3d] = useState(true);
+  const [canWebgl] = useState(webglAvailable);
+  const show3d = use3d && canWebgl;
   const [playKey, setPlayKey] = useState(0);
   const [ownSize, setOwnSize] = useState(() => ({
     w: String(profile.presets[0][0]),
@@ -190,26 +240,37 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
   const ownW = Number(ownSize.w.replace(',', '.'));
   const ownH = Number(ownSize.h.replace(',', '.'));
   const ownValid = ownW > 0 && ownH > 0;
-  const drawW = usesCalcSize ? size!.widthCm : ownValid ? ownW : profile.presets[0][0];
-  const drawH = usesCalcSize ? size!.heightCm : ownValid ? ownH : profile.presets[0][1];
+  const shirtArea = profile.kind === 'shirt' ? shirtPrintAreaCm(shirtSize, view) : null;
+  const artOn = profile.kind !== 'shirt' || view === 'depan' || titik !== '1';
+  const drawW = shirtArea ? shirtArea.w : usesCalcSize ? size!.widthCm : ownValid ? ownW : profile.presets[0][0];
+  const drawH = shirtArea ? shirtArea.h : usesCalcSize ? size!.heightCm : ownValid ? ownH : profile.presets[0][1];
   const sizeValid = drawW > 0 && drawH > 0;
   const ratio = sizeValid ? drawW / drawH : 1;
 
   const stageW = stage.w || 320;
   const stageH = stage.h || 300;
+  const kind = profile.kind;
   const layout = useMemo(
-    () => layoutMockup(profile.kind, stageW, stageH, ratio),
-    [profile.kind, stageW, stageH, ratio],
+    () =>
+      kind === 'shirt'
+        ? shirtLayout(stageW, stageH, { size: shirtSize, view, oversized, artWCm: drawW, artHCm: drawH })
+        : layoutMockup(kind, stageW, stageH, ratio),
+    [kind, stageW, stageH, ratio, shirtSize, oversized, view, drawW, drawH],
   );
 
   const countGroup = service.option_groups.find((g) => g.select_type === 'count');
   const eyelets = countGroup ? Math.min(EYELET_MAX, Number(selectedValues(selected, countGroup.code)[0]) || 0) : 0;
 
   const specs: Array<{ label: string; value: string }> = [
-    { label: 'Ukuran', value: `${formatCm(drawW)} × ${formatCm(drawH)} cm` },
+    { label: shirtArea ? 'Area cetak' : 'Ukuran', value: `${formatCm(drawW)} × ${formatCm(drawH)} cm` },
     { label: 'Jumlah', value: `${qty} ${service.unit_label || 'unit'}` },
   ];
   for (const group of service.option_groups) {
+    if (group.select_type === 'breakdown') {
+      const parts = group.options.filter((o) => (counts[o.code] ?? 0) > 0).map((o) => `${o.label} ${counts[o.code]} pcs`);
+      if (parts.length > 0) specs.push({ label: group.label, value: parts.join(', ') });
+      continue;
+    }
     if (group.select_type === 'count') {
       const count = Number(selectedValues(selected, group.code)[0]) || 0;
       if (count > 0) specs.push({ label: group.label, value: `${count} pcs` });
@@ -266,7 +327,7 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
       tlRef.current = null;
     };
     // Ukuran dan rasio sengaja tidak memicu ulang: objek hanya menyesuaikan diri.
-  }, [anim, ease, playKey, profile.kind]);
+  }, [anim, ease, playKey, profile.kind, show3d]);
 
   // Gerak halus: objek melayang pelan. Dimatikan untuk pengguna yang minta reduced motion.
   useEffect(() => {
@@ -311,7 +372,7 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
   const art = { left: layout.artX, top: layout.artY, width: layout.artW, height: layout.artH };
   const artLabelW = formatCm(drawW);
   const artLabelH = formatCm(drawH);
-  const dims = showDims && sizeValid;
+  const dims = showDims && sizeValid && !show3d && artOn;
 
   function renderProduct() {
     if (profile.kind === 'shirt') {
@@ -320,14 +381,16 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
           <svg viewBox="0 0 200 220" preserveAspectRatio="none" className="absolute inset-0 h-full w-full drop-shadow-sm" aria-hidden>
             <path
               d="M62 12 Q100 32 138 12 L182 34 L200 80 L170 92 L166 70 L166 214 L34 214 L34 70 L30 92 L0 80 L18 34 Z"
-              fill="#e4e4e7"
+              fill={shirtColor}
               stroke="#a1a1aa"
               strokeWidth="1.5"
             />
           </svg>
-          <div className="absolute overflow-hidden" style={art}>
-            <ArtFace artwork={artwork} />
-          </div>
+          {artOn && (
+            <div className="absolute overflow-hidden" style={art}>
+              <ArtFace artwork={artwork} />
+            </div>
+          )}
         </>
       );
     }
@@ -418,6 +481,27 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
         className="relative h-[300px] overflow-hidden rounded-lg border border-[var(--border)] sm:h-[340px]"
         style={{ background: SCENE_STYLE[scene] }}
       >
+        {show3d && sizeValid ? (
+          <Suspense fallback={null}>
+            <Mockup3D
+              kind={profile.kind}
+              widthCm={drawW}
+              heightCm={drawH}
+              shirtSize={shirtSize}
+              shirtColor={shirtColor}
+              oversized={oversized}
+              artOn={artOn}
+              view={view}
+              eyelets={eyelets}
+              artUrl={artwork?.url ?? null}
+              anim={anim}
+              gsapEase={MOCKUP_EASES[ease].gsap}
+              speed={speed}
+              playKey={playKey}
+              idle={idle}
+            />
+          </Suspense>
+        ) : (
         <div className="absolute inset-0 flex items-center justify-center">
           {sizeValid && (
             <div ref={floatRef} className="relative will-change-transform">
@@ -437,6 +521,7 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
             </div>
           )}
         </div>
+        )}
       </div>
 
       <div className="grid gap-2">
@@ -488,9 +573,16 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
               ))}
             </select>
           </label>
-          <button type="button" aria-pressed={showDims} onClick={() => setShowDims((v) => !v)} className={chipClass(showDims)}>
-            Garis ukuran
-          </button>
+          {canWebgl && (
+            <button type="button" aria-pressed={use3d} onClick={() => setUse3d((v) => !v)} className={chipClass(use3d)}>
+              Model 3D
+            </button>
+          )}
+          {!show3d && (
+            <button type="button" aria-pressed={showDims} onClick={() => setShowDims((v) => !v)} className={chipClass(showDims)}>
+              Garis ukuran
+            </button>
+          )}
           <button type="button" aria-pressed={idle} onClick={() => setIdle((v) => !v)} className={chipClass(idle)}>
             Gerak halus
           </button>
@@ -499,7 +591,31 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
 
       <div className="grid gap-3 border-t border-[var(--border)] pt-3 sm:grid-cols-2">
         <div className="grid gap-2">
-          {usesCalcSize ? (
+          {shirtArea ? (
+            <div className="grid gap-2">
+              <div role="group" aria-label="Tampak kaos" className="flex flex-wrap gap-1.5">
+                {(['depan', 'belakang'] as const).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={view === item}
+                    onClick={() => setView(item)}
+                    className={chipClass(view === item)}
+                  >
+                    {item === 'depan' ? 'Depan' : 'Belakang'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-[var(--text-muted)]">
+                Area cetak maksimum {formatCm(drawW)} × {formatCm(drawH)} cm. Desain Anda dipas di dalam area ini.
+              </p>
+              {!artOn && (
+                <p className="text-xs text-[var(--warning)]">
+                  Sablon hanya di depan (1 titik). Pilih 2 titik di kalkulator untuk sablon belakang.
+                </p>
+              )}
+            </div>
+          ) : usesCalcSize ? (
             <p className="text-xs text-[var(--text-muted)]">
               Ukuran mengikuti kalkulator: {formatCm(drawW)} × {formatCm(drawH)} cm.
             </p>

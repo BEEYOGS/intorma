@@ -257,7 +257,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   useEffect(() => {
     if (!order || order.paid || !midtransEnabled || !midtransCharge) return;
     const timer = window.setInterval(() => {
-      void api.checkMidtransStatus(order.code).then((res) => {
+      void api.checkMidtransStatus(order.code, order.wa).then((res) => {
         if (res.paid) {
           showToast('Pembayaran otomatis terverifikasi lunas.', 'success');
           void fetchOrder(order.code);
@@ -367,7 +367,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
     setProofLoading(true);
     try {
-      const res = await api.submitPaymentProof(order.code, formatted);
+      const res = await api.submitPaymentProof(order.code, formatted, order.wa);
       setOrder(res.order);
       setPayRef('');
       setProofExtraNote('');
@@ -392,9 +392,10 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
         role: reviewRole.trim() || 'Pelanggan in.torma',
         rating: reviewRating,
         comment: reviewComment.trim(),
+        customerWa: order.wa,
       });
       setReviewSubmitted(true);
-      showToast('Terima kasih! Ulasanmu berhasil dikirim.', 'success');
+      showToast('Terima kasih! Ulasanmu dikirim dan menunggu pemeriksaan admin.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal mengirim ulasan.', 'error');
     }
@@ -414,7 +415,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
     if (!order) return;
     setChargeLoading(true);
     try {
-      const result = await api.createMidtransCharge(order.code, gatewayMethod);
+      const result = await api.createMidtransCharge(order.code, gatewayMethod, order.wa);
       setMidtransCharge(result);
       showToast('Tagihan Midtrans berhasil dibuat.', 'success');
     } catch (err) {
@@ -428,7 +429,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
     if (!order) return;
     setCheckingPayment(true);
     try {
-      const res = await api.checkMidtransStatus(order.code);
+      const res = await api.checkMidtransStatus(order.code, order.wa);
       if (res.paid) {
         showToast('Pembayaran lunas terkonfirmasi otomatis.', 'success');
         await fetchOrder(order.code);
@@ -1168,7 +1169,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       )}
                     </div>
 
-                    {/* Review Box when order is completed */}
+                    {/* Ulasan hanya bisa ditulis untuk pesanan selesai; admin memoderasi sebelum tampil. */}
+                    {reviewSubmitted && (
+                      <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                        Ulasan terkirim dan menunggu pemeriksaan admin sebelum ditampilkan.
+                      </p>
+                    )}
                     {order.status === 'selesai' && !reviewSubmitted && (
                       <form
                         onSubmit={handleReviewSubmit}

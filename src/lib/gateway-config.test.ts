@@ -5,6 +5,7 @@ import {
   formatStudioWhatsAppStatusUpdate,
   isWaConfigured,
   midtransConfiguration,
+  matchesMidtransInvoice,
   orderCodeFromMidtransId,
   resolveSiteUrl,
   resolveWaProvider,
@@ -101,6 +102,22 @@ test('midtransConfiguration detects sandbox, production, missing, and mismatch s
 test('orderCodeFromMidtransId extracts studio order code from suffixed transaction ids', () => {
   assert.equal(orderCodeFromMidtransId('INT-011226001'), 'INT-011226001');
   assert.equal(orderCodeFromMidtransId('INT-011226001-P1730000-ABCD'), 'INT-011226001');
+});
+
+test('matchesMidtransInvoice requires exact invoice ID and matching provider, invoice, and order amounts', () => {
+  const valid = {
+    receivedOrderId: 'INT-011226001-PABC123',
+    expectedOrderId: 'INT-011226001-PABC123',
+    notificationAmount: '65000.00',
+    transactionAmount: '65000.00',
+    invoiceAmount: 65000,
+    orderAmount: 65000,
+  };
+  assert.equal(matchesMidtransInvoice(valid), true);
+  assert.equal(matchesMidtransInvoice({ ...valid, receivedOrderId: 'INT-011226002-PABC123' }), false);
+  assert.equal(matchesMidtransInvoice({ ...valid, transactionAmount: '64000.00' }), false);
+  assert.equal(matchesMidtransInvoice({ ...valid, orderAmount: 64000 }), false);
+  assert.equal(matchesMidtransInvoice({ ...valid, notificationAmount: 'NaN' }), false);
 });
 
 test('WhatsApp message formatters include order code, pricing summary, and tracking link', () => {

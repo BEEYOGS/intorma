@@ -1,6 +1,8 @@
 /** Logika murni untuk mockup siap cetak: profil produk, tata letak, dan pengecekan file. */
 
 export type MockupKind = 'banner' | 'poster' | 'card' | 'sticker' | 'shirt' | 'xbanner';
+/** Jenis objek yang digambar dengan kotak (kaos punya geometri sendiri). */
+export type BoxMockupKind = Exclude<MockupKind, 'shirt'>;
 export type MockupAnim = 'jatuh' | 'gulung' | 'zoom' | 'putar' | 'diam';
 export type MockupEase = 'halus' | 'memantul' | 'elastis' | 'cepat';
 export type MockupScene = 'dinding' | 'meja' | 'polos';
@@ -22,9 +24,9 @@ export const MOCKUP_PROFILES: Record<string, MockupProfile> = {
   'spanduk-flexi': {
     kind: 'banner',
     presets: [
-      [300, 100],
-      [300, 200],
-      [400, 200],
+      [80, 200],
+      [100, 300],
+      [100, 500],
     ],
     ...LARGE_FORMAT,
   },
@@ -36,14 +38,14 @@ export const MOCKUP_PROFILES: Record<string, MockupProfile> = {
     ],
     ...LARGE_FORMAT,
   },
-  'poster-a3': { kind: 'poster', presets: [[32.9, 48.3]], ...PRINT_FORMAT },
+  'poster-a3': { kind: 'poster', presets: [[29.7, 42]], ...PRINT_FORMAT },
   'poster-a2': { kind: 'poster', presets: [[42, 59.4]], ...PRINT_FORMAT },
   'kartu-nama': { kind: 'card', presets: [[9, 5.5]], ...PRINT_FORMAT },
   'kartu-pos': { kind: 'card', presets: [[10, 15]], ...PRINT_FORMAT },
   'stiker-vinyl': {
     kind: 'sticker',
     presets: [
-      [32.9, 48.3],
+      [15, 15],
       [21, 29.7],
     ],
     ...PRINT_FORMAT,
@@ -52,17 +54,15 @@ export const MOCKUP_PROFILES: Record<string, MockupProfile> = {
     kind: 'sticker',
     presets: [
       [5, 5],
-      [7, 5],
-      [10, 10],
+      [7.5, 7.5],
+      [9, 5],
     ],
     ...PRINT_FORMAT,
   },
   'kaos-dtf': {
     kind: 'shirt',
-    presets: [
-      [20, 25],
-      [28, 35],
-    ],
+    // Ukuran M depan. Kaos memakai area cetak dari pilihan ukuran dan posisi.
+    presets: [[25.4, 33]],
     ...PRINT_FORMAT,
   },
 };
@@ -101,9 +101,6 @@ export const MOCKUP_SCENES: ReadonlyArray<{ key: MockupScene; label: string }> =
 
 export const MOCKUP_SPEEDS = [0.5, 1, 1.5, 2] as const;
 
-/** Lebar:tinggi kaos (siluet SVG 200 × 220). */
-export const SHIRT_RATIO = 200 / 220;
-
 /** Ukuran terbesar kotak yang muat di dalam kotak (lebar, tinggi) dengan rasio tetap. */
 export function fitBox(
   boxW: number,
@@ -132,24 +129,11 @@ export interface MockupLayout {
 
 /** Hitung tata letak objek mockup agar pas di dalam stage tanpa terpotong. */
 export function layoutMockup(
-  kind: MockupKind,
+  kind: BoxMockupKind,
   stageW: number,
   stageH: number,
   ratio: number,
 ): MockupLayout {
-  if (kind === 'shirt') {
-    const shirt = fitBox(stageW * 0.86, stageH * 0.92, SHIRT_RATIO);
-    const art = fitBox(shirt.w * 0.44, shirt.h * 0.36, ratio);
-    return {
-      outerW: shirt.w,
-      outerH: shirt.h,
-      artX: (shirt.w - art.w) / 2,
-      artY: shirt.h * 0.2,
-      artW: art.w,
-      artH: art.h,
-    };
-  }
-
   if (kind === 'xbanner') {
     const art = fitBox(stageW * 0.5, stageH * 0.62, ratio);
     const pole = art.h * 0.36;
@@ -228,4 +212,143 @@ export function artworkCheck(input: ArtworkCheckInput): ArtworkCheck {
 export function formatCm(n: number): string {
   if (!Number.isFinite(n)) return '-';
   return Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',');
+}
+
+/* ---------- Kaos ---------- */
+
+export type ShirtView = 'depan' | 'belakang';
+
+export interface ShirtFit {
+  /** Kode ukuran kaos dari katalog (s, m, l, xl, xxl, xxxl). */
+  size: string;
+  view: ShirtView;
+  /** Jenis oversized: badan lebih lebar dan sedikit lebih panjang. */
+  oversized?: boolean;
+  /** Area desain yang dipilih, cm. */
+  artWCm: number;
+  artHCm: number;
+}
+
+/** Ukuran dewasa: lebar dada (LD) dan panjang badan (PJ), cm. */
+const SHIRT_SIZES: Record<string, { lebarDadaCm: number; panjangCm: number }> = {
+  s: { lebarDadaCm: 46, panjangCm: 68 },
+  m: { lebarDadaCm: 48, panjangCm: 70 },
+  l: { lebarDadaCm: 50, panjangCm: 72 },
+  xl: { lebarDadaCm: 52, panjangCm: 74 },
+  xxl: { lebarDadaCm: 54, panjangCm: 76 },
+  xxxl: { lebarDadaCm: 57, panjangCm: 78 },
+};
+
+/** Area cetak DTF maksimum (lebar × tinggi, inci) per ukuran. Rentang sumber: 10–12 in depan, 11–14 in belakang. */
+const SHIRT_PRINT_IN: Record<ShirtView, Record<string, readonly [number, number]>> = {
+  depan: {
+    s: [10, 13],
+    m: [10, 13],
+    l: [11, 14],
+    xl: [11, 14],
+    xxl: [12, 15],
+    xxxl: [12, 15],
+  },
+  belakang: {
+    s: [11, 14],
+    m: [11, 14],
+    l: [11, 14],
+    xl: [11, 14],
+    xxl: [12, 14],
+    xxxl: [12, 14],
+  },
+};
+
+/** Jarak batas bawah kerah ke area cetak: sekitar 3–5 in di depan, 1–2 in di belakang. */
+const SHIRT_GAP_IN: Record<ShirtView, number> = { depan: 3.5, belakang: 2 };
+
+/** Pengali ukuran untuk kaos oversized (acuan, bukan standar pabrik). */
+const SHIRT_OVERSIZED = { lebar: 1.1, panjang: 1.04 };
+
+/** Warna tampilan kaos per kode warna katalog. */
+export const SHIRT_COLOR_HEX: Record<string, string> = {
+  putih: '#f4f4f5',
+  hitam: '#18181b',
+  navy: '#1e3a5f',
+  abu: '#9ca3af',
+  maroon: '#6b1d2a',
+};
+
+/**
+ * Siluet SVG kaos (viewBox 200 × 220). Lebar dada = x 34–166 (132 satuan),
+ * panjang badan = y 12–214 (202 satuan), dan batas bawah kerah di y 22.
+ */
+const SHIRT_VIEWBOX = { w: 200, h: 220 };
+const SHIRT_CHEST_UNITS = 132;
+const SHIRT_LENGTH_UNITS = 202;
+const SHIRT_COLLAR_UNIT_Y = 22;
+/** Hem bawah siluet (y = 214 pada viewBox). */
+const SHIRT_HEM_UNIT_Y = 214;
+
+function shirtSpec(size: string, oversized = false): { lebarDadaCm: number; panjangCm: number } {
+  const base = SHIRT_SIZES[size] ?? SHIRT_SIZES.m;
+  if (!oversized) return base;
+  return {
+    lebarDadaCm: round1(base.lebarDadaCm * SHIRT_OVERSIZED.lebar),
+    panjangCm: round1(base.panjangCm * SHIRT_OVERSIZED.panjang),
+  };
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+/** Area cetak maksimum (cm) untuk ukuran dan tampak kaos. */
+export function shirtPrintAreaCm(size: string, view: ShirtView): { w: number; h: number } {
+  const [wIn, hIn] = SHIRT_PRINT_IN[view][size] ?? SHIRT_PRINT_IN[view].m;
+  return { w: round1(wIn * CM_PER_INCH), h: round1(hIn * CM_PER_INCH) };
+}
+
+/**
+ * Skala tetap (px per cm) untuk semua ukuran, dihitung dari kaos terbesar.
+ * Dengan skala ini, kaos S terlihat lebih kecil dari XXXL.
+ */
+function shirtPxPerCm(stageW: number, stageH: number): number {
+  const sizes = Object.values(SHIRT_SIZES);
+  // Skala memakai ukuran oversized terbesar, agar mengganti jenis tidak mengubah skala tampilan.
+  const maxW = Math.max(...sizes.map((s) => (SHIRT_VIEWBOX.w * s.lebarDadaCm * SHIRT_OVERSIZED.lebar) / SHIRT_CHEST_UNITS));
+  const maxH = Math.max(...sizes.map((s) => (SHIRT_VIEWBOX.h * s.panjangCm * SHIRT_OVERSIZED.panjang) / SHIRT_LENGTH_UNITS));
+  return Math.min((stageW * 0.86) / maxW, (stageH * 0.92) / maxH);
+}
+
+/** Ukuran kaos dalam cm untuk model 3D: skala per satuan siluet dan posisi area cetak dari hem bawah. */
+export function shirtModelCm(size: string, view: ShirtView, oversized = false) {
+  const spec = shirtSpec(size, oversized);
+  const cmPerX = spec.lebarDadaCm / SHIRT_CHEST_UNITS;
+  const cmPerY = spec.panjangCm / SHIRT_LENGTH_UNITS;
+  const gapCm = SHIRT_GAP_IN[view] * CM_PER_INCH;
+  return {
+    lebarDadaCm: spec.lebarDadaCm,
+    panjangCm: spec.panjangCm,
+    cmPerX,
+    cmPerY,
+    /** Batas atas area cetak diukur dari hem bawah, cm. */
+    artTopDariHemCm: (SHIRT_HEM_UNIT_Y - SHIRT_COLLAR_UNIT_Y) * cmPerY - gapCm,
+  };
+}
+
+/** Tata letak kaos: siluet sesuai LD/PJ, desain diletakkan di bawah kerah. */
+export function shirtLayout(stageW: number, stageH: number, fit: ShirtFit): MockupLayout {
+  const spec = shirtSpec(fit.size, fit.oversized);
+  const k = shirtPxPerCm(stageW, stageH);
+  const cmPerX = spec.lebarDadaCm / SHIRT_CHEST_UNITS;
+  const cmPerY = spec.panjangCm / SHIRT_LENGTH_UNITS;
+  const outerW = SHIRT_VIEWBOX.w * cmPerX * k;
+  const outerH = SHIRT_VIEWBOX.h * cmPerY * k;
+  const artTopCm = SHIRT_COLLAR_UNIT_Y * cmPerY + SHIRT_GAP_IN[fit.view] * CM_PER_INCH;
+  const artW = fit.artWCm * k;
+  const artH = fit.artHCm * k;
+  return {
+    outerW,
+    outerH,
+    artX: (outerW - artW) / 2,
+    artY: artTopCm * k,
+    artW,
+    artH,
+  };
 }

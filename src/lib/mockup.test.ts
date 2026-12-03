@@ -7,6 +7,8 @@ import {
   formatCm,
   layoutMockup,
   mockupProfileFor,
+  shirtLayout,
+  shirtPrintAreaCm,
 } from './mockup';
 
 const close = (a: number, b: number, eps = 0.01) => Math.abs(a - b) <= eps;
@@ -38,7 +40,7 @@ test('setiap layanan siap cetak punya profil dengan ukuran standar', () => {
 });
 
 test('layoutMockup tetap di dalam stage untuk setiap jenis', () => {
-  const kinds = ['banner', 'poster', 'card', 'sticker', 'shirt', 'xbanner'] as const;
+  const kinds = ['banner', 'poster', 'card', 'sticker', 'xbanner'] as const;
   for (const kind of kinds) {
     for (const ratio of [0.2, 1, 3]) {
       const l = layoutMockup(kind, 360, 300, ratio);
@@ -51,6 +53,36 @@ test('layoutMockup tetap di dalam stage untuk setiap jenis', () => {
       assert.ok(close(l.artW / l.artH, ratio, 0.02), `${kind} rasio desain berubah`);
     }
   }
+});
+
+test('shirtLayout mengikuti ukuran kaos dan tetap di dalam stage', () => {
+  const sizes = ['s', 'm', 'l', 'xl', 'xxl', 'xxxl'];
+  for (const view of ['depan', 'belakang'] as const) {
+    for (const size of sizes) {
+      const area = shirtPrintAreaCm(size, view);
+      const l = shirtLayout(360, 300, { size, view, artWCm: area.w, artHCm: area.h });
+      assert.ok(l.outerW <= 360 && l.outerH <= 300, `${size} ${view} keluar stage`);
+      assert.ok(close(l.artW / l.artH, area.w / area.h, 0.02), `${size} ${view} rasio berubah`);
+      assert.ok(close(l.artX * 2 + l.artW, l.outerW, 0.5), `${size} ${view} desain tidak di tengah`);
+      // Desain harus di bawah kerah dan berhenti di atas hem (214 dari 220 satuan).
+      assert.ok(l.artY > 0 && l.artY + l.artH <= (l.outerH * 214) / 220, `${size} ${view} lewat hem`);
+    }
+  }
+
+  // Skala tetap: kaos S lebih kecil dari XXXL di layar.
+  const s = shirtLayout(360, 300, { size: 's', view: 'depan', artWCm: 25.4, artHCm: 33 });
+  const xxxl = shirtLayout(360, 300, { size: 'xxxl', view: 'depan', artWCm: 25.4, artHCm: 33 });
+  assert.ok(s.outerW < xxxl.outerW && s.outerH < xxxl.outerH);
+  // Desain yang sama tetap sama ukurannya di layar (cm tetap).
+  assert.ok(close(s.artW, xxxl.artW));
+});
+
+test('shirtPrintAreaCm memakai area DTF per ukuran dan tampak', () => {
+  assert.deepEqual(shirtPrintAreaCm('m', 'depan'), { w: 25.4, h: 33 });
+  assert.deepEqual(shirtPrintAreaCm('xxxl', 'depan'), { w: 30.5, h: 38.1 });
+  assert.ok(shirtPrintAreaCm('m', 'belakang').h > shirtPrintAreaCm('m', 'depan').h);
+  // Ukuran tidak dikenal memakai M.
+  assert.deepEqual(shirtPrintAreaCm('xyz', 'depan'), shirtPrintAreaCm('m', 'depan'));
 });
 
 test('artworkCheck menghitung dpi dan potongan rasio', () => {
@@ -83,4 +115,11 @@ test('formatCm memakai koma desimal', () => {
   assert.equal(formatCm(300), '300');
   assert.equal(formatCm(32.9), '32,9');
   assert.equal(formatCm(Number.NaN), '-');
+});
+
+test('kaos oversized lebih lebar dari reguler pada ukuran yang sama', () => {
+  const reguler = shirtLayout(320, 300, { size: 'l', view: 'depan', artWCm: 30, artHCm: 35 });
+  const oversized = shirtLayout(320, 300, { size: 'l', view: 'depan', oversized: true, artWCm: 30, artHCm: 35 });
+  assert.ok(oversized.outerW > reguler.outerW);
+  assert.ok(oversized.outerH > reguler.outerH);
 });

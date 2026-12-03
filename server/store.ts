@@ -71,6 +71,46 @@ interface LocalStoreState {
 let schemaReadyForUrl: string | null = null;
 let schemaInitPromise: Promise<void> | null = null;
 
+/** Menyimpan grup dan opsi layanan dari katalog (idempotent, mengikuti urutan katalog). */
+async function seedOptionGroups(
+  sql: NeonQueryFunction<false, false>,
+  serviceId: string,
+  groups: (typeof INITIAL_SERVICES)[number]['option_groups'],
+): Promise<void> {
+  for (let gIdx = 0; gIdx < groups.length; gIdx++) {
+    const grp = groups[gIdx];
+    const gRows = (await sql.query(
+      `insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+       values ($1,$2,$3,$4,$5,$6,$7,true)
+       on conflict (service_id, code) do update set label = excluded.label, help = excluded.help,
+         select_type = excluded.select_type, required = excluded.required, sort = excluded.sort, active = true
+       returning id`,
+      [serviceId, grp.code, grp.label, grp.help ?? null, grp.select_type, grp.required, gIdx + 1],
+    )) as Array<{ id: number }>;
+    const groupId = Number(gRows[0]?.id);
+    if (!groupId) continue;
+    for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
+      const opt = grp.options[oIdx];
+      await sql.query(
+        `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9)
+         on conflict (group_id, code) do nothing`,
+        [
+          groupId,
+          opt.code,
+          opt.label,
+          opt.description ?? null,
+          opt.price_delta,
+          opt.delta_basis,
+          Boolean(opt.is_default),
+          oIdx + 1,
+          Math.max(0, Math.floor(opt.free_qty ?? 0)),
+        ],
+      );
+    }
+  }
+}
+
 async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUrl: string): Promise<void> {
   if (schemaReadyForUrl === databaseUrl) return;
   if (schemaInitPromise) return schemaInitPromise;
@@ -318,37 +358,7 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
             ],
           );
 
-          for (let gIdx = 0; gIdx < svc.option_groups.length; gIdx++) {
-            const grp = svc.option_groups[gIdx];
-            const gRows = (await sql.query(
-              `insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
-               values ($1,$2,$3,$4,$5,$6,$7,true)
-               on conflict (service_id, code) do update set label = excluded.label
-               returning id`,
-              [svc.id, grp.code, grp.label, grp.help ?? null, grp.select_type, grp.required, gIdx + 1],
-            )) as Array<{ id: number }>;
-            const groupId = Number(gRows[0]?.id);
-            if (!groupId) continue;
-            for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
-              const opt = grp.options[oIdx];
-              await sql.query(
-                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9)
-                 on conflict (group_id, code) do nothing`,
-                [
-                  groupId,
-                  opt.code,
-                  opt.label,
-                  opt.description ?? null,
-                  opt.price_delta,
-                  opt.delta_basis,
-                  Boolean(opt.is_default),
-                  oIdx + 1,
-                  Math.max(0, Math.floor(opt.free_qty ?? 0)),
-                ],
-              );
-            }
-          }
+          await seedOptionGroups(sql, svc.id, svc.option_groups);
         }
       }
 
@@ -397,6 +407,18 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
      from service_option_groups where service_id = 'spanduk-flexi' and code = 'mata-ayam'
      on conflict (group_id, code) do update set price_delta = excluded.price_delta,
        free_qty = excluded.free_qty, delta_basis = excluded.delta_basis, active = true`);
+ }
+
+ // Migrasi katalog kaos (sekali jalan): ukuran & posisi diganti rincian ukuran, jenis, warna, dan titik sablon.
+ const kaosMigration = (await sql.query(
+   `insert into app_settings (key, value) values ('catalog_migration_kaos', 'jenis_warna_rincian_titik')
+    on conflict (key) do nothing returning key`,
+ )) as Array<{ key: string }>;
+ if (kaosMigration.length > 0) {
+   await sql.query(`update service_option_groups set active = false
+     where service_id = 'kaos-dtf' and code in ('ukuran', 'posisi')`);
+   const kaos = INITIAL_SERVICES.find((s) => s.id === 'kaos-dtf');
+   if (kaos) await seedOptionGroups(sql, kaos.id, kaos.option_groups);
  }
 
  schemaReadyForUrl = databaseUrl;
@@ -465,9 +487,16 @@ function readLocalStore(): LocalStoreState {
     }
     const parsed = JSON.parse(fs.readFileSync(storePath, 'utf-8')) as Partial<LocalStoreState>;
     const base = createInitialLocalState();
+    // Store lama masih memakai grup ukuran/posisi kaos: ganti dengan katalog terbaru.
+    const services = (parsed.services ?? base.services).map((s) =>
+      s.id === 'kaos-dtf' && !s.option_groups.some((g) => g.select_type === 'breakdown')
+        ? { ...s, option_groups: base.services.find((b) => b.id === 'kaos-dtf')?.option_groups ?? s.option_groups }
+        : s,
+    );
     return {
       ...base,
       ...parsed,
+      services,
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
  customers: parsed.customers ?? [],
@@ -1491,7 +1520,7 @@ export const storeRepo = {
         role: input.role,
         rating: input.rating,
         comment: input.comment,
-        approved: true,
+        approved: input.orderCode ? false : true,
         created_at: new Date().toISOString(),
       };
       store.reviews.unshift(review);
@@ -1506,8 +1535,8 @@ export const storeRepo = {
     }
     const rows = (await sql.query(
       `insert into reviews (order_id, name, rating, comment, approved)
-       values ($1, $2, $3, $4, true) returning id, created_at`,
-      [orderId, input.name, input.rating, input.comment],
+       values ($1, $2, $3, $4, $5) returning id, created_at`,
+      [orderId, input.name, input.rating, input.comment, !input.orderCode],
     )) as Array<{ id: number; created_at: string }>;
     return {
       id: String(rows[0]?.id ?? Date.now()),
@@ -1516,7 +1545,7 @@ export const storeRepo = {
       role: input.role,
       rating: input.rating,
       comment: input.comment,
-      approved: true,
+      approved: !input.orderCode,
       created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString(),
     };
   },

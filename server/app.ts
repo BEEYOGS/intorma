@@ -7,6 +7,7 @@ import {
   formatStudioWhatsAppStatusUpdate,
   orderCodeFromMidtransId,
   trustedUploadOrigin,
+  matchesMidtransInvoice,
   type GatewayPaymentMethod,
 } from '../src/lib/gateway-config';
 import {
@@ -333,13 +334,24 @@ export function createApiApp(): express.Express {
   // Submit manual payment proof
   app.post('/api/orders/:code/payment-proof', async (req, res) => {
     const code = normalizeCode(req.params.code);
-    const note = String(req.body?.note ?? '').trim();
-    if (!note || note.length < 4) {
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    const note = String(req.body?.note ?? '').trim().slice(0, 500);
+    if (note.length < 4) {
       return res.status(400).json({ error: 'Tulis nama pengirim atau nomor referensi transfer.' });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    const isAdmin = verifyAdminHeader(req).ok;
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get('x-customer-wa') ?? '')));
+    if (!existing || (!isAdmin && !isOwner)) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+    if (existing.paid) return res.status(409).json({ error: 'Pesanan ini sudah lunas.' });
+    if (existing.payment_status === 'pending_review') {
+      return res.status(409).json({ error: 'Bukti pembayaran pesanan ini sedang menunggu pemeriksaan admin.' });
     }
     const order = await storeRepo.saveManualPaymentProof(code, note);
     if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
-    await storeRepo.addAudit('pelanggan', 'PAYMENT_PROOF_SUBMITTED', code, note);
+    await storeRepo.addAudit(isAdmin ? 'admin' : 'pelanggan', 'PAYMENT_PROOF_SUBMITTED', code, note);
     res.json({ order });
   });
 
@@ -350,9 +362,13 @@ export function createApiApp(): express.Express {
       return res.status(503).json({ error: 'Payment gateway Midtrans belum diaktifkan.' });
     }
     const code = normalizeCode(String(req.body?.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const method = String(req.body?.method ?? 'qris') as GatewayPaymentMethod;
     const order = await storeRepo.getOrderByCode(code);
-    if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    const isAdmin = verifyAdminHeader(req).ok;
+    if (!order || (!isAdmin && !isOrderOwnedBy(order, String(req.get('x-customer-wa') ?? '')))) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
     if (order.paid) return res.status(400).json({ error: 'Pesanan ini sudah lunas.' });
     if (!order.price || order.price < 1000) {
       return res.status(400).json({ error: 'Nominal pesanan belum ditetapkan admin.' });
@@ -416,7 +432,10 @@ export function createApiApp(): express.Express {
       return res.status(400).json({ ok: false, error: 'Kode pesanan tidak valid.' });
     }
     const order = await storeRepo.getOrderByCode(code);
-    if (!order) return res.status(404).json({ ok: false, error: 'Pesanan tidak ditemukan.' });
+    const isAdmin = verifyAdminHeader(req).ok;
+    if (!order || (!isAdmin && !isOrderOwnedBy(order, String(req.get('x-customer-wa') ?? '')))) {
+      return res.status(404).json({ ok: false, error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
     if (order.paid) return res.json({ ok: true, paid: true, status: order.status });
 
     const pending = await storeRepo.getPendingMidtransCharge(order);
@@ -425,10 +444,19 @@ export function createApiApp(): express.Express {
     }
 
     const status = await getMidtransStatus(pending.order_id_used).catch(() => null);
-    if (status && isMidtransSettled(status.transactionStatus)) {
+    const amountMatches = Boolean(status && matchesMidtransInvoice({
+      receivedOrderId: pending.order_id_used,
+      expectedOrderId: pending.order_id_used,
+      notificationAmount: pending.amount,
+      transactionAmount: status.grossAmount,
+      invoiceAmount: pending.amount,
+      orderAmount: order.price,
+    }));
+    if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
       const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
+      if (!updated) return res.status(409).json({ ok: false, error: 'Invoice tidak lagi cocok dengan pesanan.' });
       await storeRepo.addAudit('midtrans', 'PAYMENT_SETTLED', order.code, pending.order_id_used);
-      return res.json({ ok: true, paid: true, status: updated?.status ?? order.status });
+      return res.json({ ok: true, paid: true, status: updated.status });
     }
 
     res.json({
@@ -457,13 +485,30 @@ export function createApiApp(): express.Express {
     if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) {
       return res.status(403).json({ ok: false, error: 'Signature tidak cocok.' });
     }
+    if (!/^INT-\d{9,12}(?:-P[A-Z0-9-]+)?$/i.test(orderId)) {
+      return res.status(400).json({ ok: false, error: 'ID transaksi tidak valid.' });
+    }
 
     const fresh = await getMidtransStatus(orderId).catch(() => null);
-    const txStatus = fresh?.transactionStatus ?? String(body.transaction_status ?? '');
+    if (!fresh) return res.status(503).json({ ok: false, error: 'Status transaksi belum dapat diverifikasi.' });
+    const txStatus = fresh.transactionStatus;
     const orderCode = orderCodeFromMidtransId(orderId);
-    if (isMidtransSettled(txStatus)) {
-      await storeRepo.settleMidtransOrder(orderCode, orderId);
-      await storeRepo.addAudit('midtrans', 'WEBHOOK_SETTLED', orderCode, orderId);
+    if (!isValidCode(orderCode)) return res.status(400).json({ ok: false, error: 'Referensi transaksi tidak valid.' });
+    const order = await storeRepo.getOrderByCode(orderCode);
+    const pending = order ? await storeRepo.getPendingMidtransCharge(order) : null;
+    const expectedAmount = Number(grossAmount);
+    const freshAmount = Number(fresh.grossAmount);
+    const invoiceMatches = Boolean(order && pending && matchesMidtransInvoice({
+      receivedOrderId: orderId,
+      expectedOrderId: pending.order_id_used,
+      notificationAmount: expectedAmount,
+      transactionAmount: freshAmount,
+      invoiceAmount: pending.amount,
+      orderAmount: order.price,
+    }));
+    if (isMidtransSettled(txStatus) && invoiceMatches) {
+      const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
+      if (updated) await storeRepo.addAudit('midtrans', 'WEBHOOK_SETTLED', orderCode, orderId);
     }
     res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
   });
@@ -756,14 +801,31 @@ export function createApiApp(): express.Express {
     const { orderCode, name, role, rating, comment } = req.body ?? {};
     const cleanComment = String(comment ?? '').trim();
     const cleanName = String(name ?? '').trim();
-    if (cleanName.length < 2 || cleanComment.length < 8) {
-      return res.status(400).json({ error: 'Nama dan ulasan singkat wajib diisi.' });
+    const cleanRole = String(role ?? 'Pelanggan in.torma').trim() || 'Pelanggan in.torma';
+    const score = Number(rating ?? 5);
+    if (cleanName.length < 2 || cleanName.length > 80 || cleanComment.length < 8 || cleanComment.length > 1000) {
+      return res.status(400).json({ error: 'Nama harus 2–80 karakter dan ulasan 8–1000 karakter.' });
+    }
+    if (!Number.isInteger(score) || score < 1 || score > 5) {
+      return res.status(400).json({ error: 'Nilai ulasan harus bilangan bulat 1–5.' });
+    }
+    if (orderCode) {
+      const code = normalizeCode(String(orderCode));
+      if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+      const order = await storeRepo.getOrderByCode(code);
+      const isAdmin = verifyAdminHeader(req).ok;
+      if (!order || (!isAdmin && !isOrderOwnedBy(order, String(req.get('x-customer-wa') ?? '')))) {
+        return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+      }
+      if (order.status !== 'selesai') {
+        return res.status(409).json({ error: 'Ulasan hanya dapat dikirim setelah pesanan selesai.' });
+      }
     }
     const review = await storeRepo.createReview({
       orderCode: orderCode ? normalizeCode(String(orderCode)) : undefined,
       name: cleanName,
-      role: String(role ?? 'Pelanggan in.torma').trim() || 'Pelanggan in.torma',
-      rating: Math.min(5, Math.max(1, Number(rating ?? 5))),
+      role: cleanRole.slice(0, 80),
+      rating: score,
       comment: cleanComment,
     });
     await storeRepo.addAudit('pelanggan', 'REVIEW_SUBMITTED', review.order_code || review.name, cleanComment);

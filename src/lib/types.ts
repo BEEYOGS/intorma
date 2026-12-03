@@ -19,8 +19,9 @@ export interface ServiceOptionGroup {
   code: string;
   label: string;
   help?: string;
-  /** 'count': pelanggan mengisi jumlah pcs; opsi pertama dipakai sebagai tarif per pcs. */
-  select_type: 'single' | 'multi' | 'count';
+  /** 'count': pelanggan mengisi jumlah pcs; opsi pertama dipakai sebagai tarif per pcs.
+   *  'breakdown': pelanggan merinci jumlah pcs per opsi (mis. per ukuran); total harus sama dengan qty, tarif per opsi = price_delta per pcs. */
+  select_type: 'single' | 'multi' | 'count' | 'breakdown';
   required: boolean;
   options: ServiceOption[];
 }
