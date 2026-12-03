@@ -116,10 +116,12 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
     case 'poster-a3':
       return (
         <>
-          <path d="M32 14 H78 L90 26 V76 H32 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
-          <path d="M78 14 V26 H90" stroke="currentColor" strokeOpacity={0.35} />
-          <rect x={40} y={32} width={42} height={26} rx={2} fill={accentFill} fillOpacity={0.82} />
-          <path d="M40 64 H78 M40 70 H68" stroke="currentColor" strokeOpacity={0.38} strokeWidth={1.5} />
+          {/* Kertas portrait A3: foto di atas, teks di bawah */}
+          <path d="M34 10 H76 L88 22 V80 H34 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M76 10 V22 H88" stroke="currentColor" strokeOpacity={0.35} />
+          <rect x={41} y={18} width={40} height={30} rx={2} fill={accentFill} fillOpacity={0.85} />
+          <path d="M41 48 L53 36 L62 44 L68 38 L81 48 Z" fill={mainFill} fillOpacity={0.6} />
+          <path d="M41 56 H81 M41 63 H74 M41 70 H78" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
         </>
       );
     case 'kartu-nama':
@@ -134,35 +136,43 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
     case 'stiker-vinyl':
       return (
         <>
-          <path d="M32 16 H84 V58 C84 66 77 74 68 74 H32 C25 74 20 68 20 60 V30 C20 22 25 16 32 16 Z" fill={mainFill} fillOpacity={0.35} stroke="currentColor" strokeOpacity={0.3} />
-          <path d="M34 22 H84 V56 C76 55 72 60 70 68 H34 C30 68 26 64 26 60 V28 C26 24 30 22 34 22 Z" fill="none" stroke="currentColor" strokeDasharray="3 3" opacity={0.6} />
-          <path d="m54 32 5 8 9-2-2 8 8 5-9 3-2 8-6-7-9 2 3-9-7-7 9-2Z" fill={accentFill} />
+          {/* Stiker bulat die-cut dengan garis potong dan sudut terkelupas */}
+          <circle cx={58} cy={44} r={28} fill={mainFill} fillOpacity={0.3} stroke="currentColor" strokeOpacity={0.3} />
+          <circle cx={58} cy={44} r={33} fill="none" stroke="currentColor" strokeDasharray="3 3" opacity={0.5} />
+          <path d="M58 58 C48 51 44 47 44 41 A6.5 6.5 0 0 1 58 38 A6.5 6.5 0 0 1 72 41 C72 47 68 51 58 58 Z" fill={accentFill} />
+          <path d="M84 74 Q90 72 92 64" stroke="currentColor" strokeOpacity={0.4} />
         </>
       );
     case 'x-banner':
       return (
         <>
-          <path d="M38 74 L82 18 M82 74 L38 18" stroke="currentColor" strokeOpacity={0.5} strokeWidth={2} />
-          <rect x={40} y={12} width={40} height={58} rx={2} fill={mainFill} fillOpacity={0.4} stroke="currentColor" strokeOpacity={0.3} />
-          <rect x={46} y={18} width={28} height={16} rx={1.5} fill={accentFill} fillOpacity={0.85} />
-          <path d="M47 42 H73 M47 49 H67 M47 56 H62" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.5} />
+          {/* Roll-up banner berdiri: kepala gulungan, bidang cetak, dan kaki penyangga */}
+          <rect x={34} y={10} width={52} height={7} rx={2} fill="currentColor" fillOpacity={0.45} stroke="currentColor" strokeOpacity={0.35} />
+          <rect x={40} y={17} width={40} height={52} rx={1.5} fill={mainFill} fillOpacity={0.4} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={46} y={24} width={28} height={20} rx={1.5} fill={accentFill} fillOpacity={0.85} />
+          <path d="M47 52 H73 M47 58 H67" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.5} />
+          <path d="M40 69 H80 M46 69 L38 80 M74 69 L82 80" stroke="currentColor" strokeOpacity={0.5} strokeWidth={2} />
         </>
       );
     case 'poster-a2':
       return (
         <>
-          <rect x={26} y={10} width={68} height={70} rx={2} fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
-          <path d="M26 18 H94" stroke="currentColor" strokeOpacity={0.35} />
-          <path d="m36 60 14-22 10 12 8-8 14 18" fill={accentFill} fillOpacity={0.85} />
-          <circle cx={74} cy={30} r={4.5} fill={accentFill} />
+          {/* Poster besar: judul, gambar utama, dan baris informasi */}
+          <rect x={24} y={8} width={72} height={74} rx={2} fill={mainFill} fillOpacity={0.22} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={30} y={14} width={60} height={8} rx={1.5} fill={accentFill} fillOpacity={0.9} />
+          <circle cx={60} cy={44} r={15} fill={accentFill} fillOpacity={0.85} />
+          <path d="M44 66 H76" stroke="currentColor" strokeOpacity={0.3} strokeWidth={1.5} />
+          <path d="M36 74 H84" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
         </>
       );
     case 'kartu-pos':
       return (
         <>
           <rect x={18} y={20} width={84} height={52} rx={3} fill={mainFill} fillOpacity={0.3} stroke="currentColor" strokeOpacity={0.3} />
-          <rect x={24} y={26} width={38} height={38} rx={2} fill={accentFill} fillOpacity={0.82} />
-          <path d="M72 26 H92 M72 32 H92 M72 38 H86" stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.5} />
+          {/* Kartu pos: gambar di kiri, prangko dan alamat di kanan */}
+          <rect x={24} y={26} width={38} height={40} rx={2} fill={accentFill} fillOpacity={0.82} />
+          <rect x={84} y={26} width={11} height={13} rx={1} fill={accentFill} stroke="currentColor" strokeOpacity={0.35} />
+          <path d="M70 48 H94 M70 55 H94 M70 62 H86" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.5} />
         </>
       );
     case 'stiker-label':
