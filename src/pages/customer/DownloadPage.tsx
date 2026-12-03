@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
+import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -31,48 +32,17 @@ import { useToast } from '../../components/ui/Toast';
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 function DownloadPageQr({ url }: { url: string }) {
-  const cells = 11;
-  let hash = 2166136261;
-  for (let i = 0; i < url.length; i++) {
-    hash ^= url.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const bits: boolean[] = [];
-  for (let r = 0; r < cells; r++) {
-    for (let c = 0; c < cells; c++) {
-      const corner =
-        (r < 3 && c < 3) || (r < 3 && c >= cells - 3) || (r >= cells - 3 && c < 3);
-      if (corner) {
-        const edge =
-          r === 0 ||
-          r === 2 ||
-          c === 0 ||
-          c === 2 ||
-          r === cells - 1 ||
-          c === cells - 1 ||
-          r === cells - 3 ||
-          c === cells - 3;
-        bits.push(
-          edge ||
-            (r === 1 && c === 1) ||
-            (r === 1 && c === cells - 2) ||
-            (r === cells - 2 && c === 1),
-        );
-      } else {
-        bits.push((((hash >> ((r * cells + c) % 24)) & 1) === 1) || (r * 3 + c) % 4 === 0);
-      }
-    }
-  }
   return (
-    <svg viewBox="0 0 110 110" className="size-24" aria-label="QR tautan pasang aplikasi">
-      <rect width="110" height="110" fill="#ffffff" />
-      {bits.map((on, i) => {
-        if (!on) return null;
-        const r = Math.floor(i / cells);
-        const c = i % cells;
-        return <rect key={i} x={c * 10 + 1} y={r * 10 + 1} width="8" height="8" fill="#09090b" />;
-      })}
-    </svg>
+    <QRCodeSVG
+      value={url}
+      size={128}
+      level="M"
+      marginSize={4}
+      fgColor="#09090b"
+      bgColor="#ffffff"
+      title="QR tautan pasang aplikasi"
+      className="shrink-0"
+    />
   );
 }
 
@@ -291,7 +261,7 @@ export function DownloadPage() {
                       <p className="font-mono text-[10px] text-neutral-400">
                         Buka di HP lewat kamera
                       </p>
-                      <p className="mt-0.5 text-xs font-medium truncate">
+                      <p className="mt-0.5 text-xs font-medium leading-snug">
                         Scan QR untuk langsung buka &amp; pasang
                       </p>
                     </div>

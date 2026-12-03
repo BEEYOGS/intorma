@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Printer } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer } from '../../lib/api';
 import { rupiah, tanggal, tanggalJam } from '../../lib/format';
@@ -9,37 +10,19 @@ import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import type { Order, PaymentSettings } from '../../lib/types';
 
-function DeterministicQrSvg({ value }: { value: string }) {
-  const cells = 9;
-  const bits: boolean[] = [];
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  for (let r = 0; r < cells; r++) {
-    for (let c = 0; c < cells; c++) {
-      const corner =
-        (r < 3 && c < 3) || (r < 3 && c >= cells - 3) || (r >= cells - 3 && c < 3);
-      if (corner) {
-        const isEdge = r === 0 || r === 2 || c === 0 || c === 2 || r === cells - 1 || c === cells - 1 || r === cells - 3 || c === cells - 3;
-        bits.push(isEdge || (r === 1 && c === 1) || (r === 1 && c === cells - 2) || (r === cells - 2 && c === 1));
-      } else {
-        const bit = ((hash >> ((r * cells + c) % 24)) & 1) === 1 || (r + c + value.length) % 3 === 0;
-        bits.push(bit);
-      }
-    }
-  }
+function NotaQr({ code }: { code: string }) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://in-torma.vercel.app';
   return (
-    <svg viewBox="0 0 90 90" className="size-20 shrink-0" aria-label={`Kode verifikasi ${value}`}>
-      <rect width="90" height="90" fill="#ffffff" />
-      {bits.map((on, idx) => {
-        if (!on) return null;
-        const r = Math.floor(idx / cells);
-        const c = idx % cells;
-        return <rect key={idx} x={c * 10 + 1} y={r * 10 + 1} width="8" height="8" fill="#09090b" />;
-      })}
-    </svg>
+    <QRCodeSVG
+      value={`${origin}/lacak/${encodeURIComponent(code)}`}
+      size={112}
+      level="M"
+      marginSize={4}
+      fgColor="#09090b"
+      bgColor="#ffffff"
+      title={`QR lacak pesanan ${code}`}
+      className="shrink-0"
+    />
   );
 }
 
@@ -145,7 +128,7 @@ export function NotaPage({ code }: { code: string }) {
               </p>
             </div>
             <div className="rounded-md bg-white p-1.5 shrink-0">
-              <DeterministicQrSvg value={order.code} />
+              <NotaQr code={order.code} />
             </div>
           </div>
         </header>
