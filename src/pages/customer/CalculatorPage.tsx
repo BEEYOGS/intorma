@@ -22,6 +22,7 @@ import { buildQuoteShareText } from '../../lib/quote-share';
 import { PiecePreview } from '../../components/ui/PiecePreview';
 import { PackageCompare } from '../../components/ui/PackageCompare';
 import { CompletionTimeline } from '../../components/ui/CompletionTimeline';
+import { PrintMockup } from '../../components/ui/PrintMockup';
 
 const SIZE_PRESETS: ReadonlyArray<readonly [number, number]> = [
   [100, 100],
@@ -378,6 +379,16 @@ export function CalculatorPage() {
                     );
                   })}
                 </div>
+
+                {service.requires_file && (
+                  <PrintMockup
+                    key={service.id}
+                    service={service}
+                    qty={Number(qty) || 0}
+                    selected={selected}
+                    size={service.pricing_model === 'area' && widthNum > 0 && heightNum > 0 ? { widthCm: widthNum, heightCm: heightNum } : undefined}
+                  />
+                )}
               </div>
 
               {/* Right Sticky Quote Result */}
