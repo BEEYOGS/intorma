@@ -1,0 +1,246 @@
+export type PricingMode = 'flat' | 'per_unit' | 'area';
+export type ServiceCategory = 'design' | 'print' | 'other';
+export type OrderStatus = 'menunggu' | 'dikerjakan' | 'revisi' | 'selesai' | 'batal';
+export type PaymentReviewStatus = 'none' | 'pending_review' | 'approved' | 'rejected';
+
+export interface ServiceOption {
+  code: string;
+  label: string;
+  description?: string;
+  price_delta: number;
+  delta_basis: 'unit' | 'order';
+  is_default?: boolean;
+  active?: boolean;
+}
+
+export interface ServiceOptionGroup {
+  code: string;
+  label: string;
+  help?: string;
+  select_type: 'single' | 'multi';
+  required: boolean;
+  options: ServiceOption[];
+}
+
+export interface Service {
+  id: string;
+  name: string;
+  blurb: string;
+  category: ServiceCategory;
+  pricing_model: PricingMode;
+  unit_label: string;
+  price_from: number;
+  min_price: number;
+  min_qty: number;
+  max_qty: number;
+  round_to: number;
+  min_area_m2: number;
+  requires_file: boolean;
+  days: number;
+  sort: number;
+  active: boolean;
+  price_note: string;
+  option_groups: ServiceOptionGroup[];
+}
+
+export type QuoteSelection = Record<string, string[] | string | undefined>;
+
+export interface QuoteInput {
+  qty?: string | number | null;
+  widthCm?: string | number | null;
+  heightCm?: string | number | null;
+  selected?: QuoteSelection | null;
+}
+
+export interface QuoteLine {
+  label: string;
+  detail?: string;
+  amount: number;
+}
+
+export interface QuoteOption {
+  group: string;
+  group_label: string;
+  code: string;
+  label: string;
+  amount: number;
+}
+
+export interface QuoteSnapshot {
+  version: 1;
+  mode: PricingMode;
+  summary: string;
+  qty: number | null;
+  unit: string;
+  width_cm: number | null;
+  height_cm: number | null;
+  area_m2: number | null;
+  rate: number;
+  base_amount: number;
+  lines: QuoteLine[];
+  options: QuoteOption[];
+  subtotal: number;
+  min_adjustment: number;
+  rounding_adjustment: number;
+  total: number;
+}
+
+export interface QuoteResult {
+  price: number | null;
+  subtotal: number | null;
+  qty: number | null;
+  unitRate: number | null;
+  area: number | null;
+  unit: string;
+  lines: QuoteLine[];
+  options: QuoteOption[];
+  snapshot: QuoteSnapshot | null;
+  error?: string;
+}
+
+export interface PromoCode {
+  id: string;
+  code: string;
+  description: string;
+  type: 'percent' | 'fixed';
+  value: number;
+  min_order: number;
+  max_discount: number | null;
+  active: boolean;
+  used_count: number;
+}
+
+export interface Order {
+  id: number;
+  code: string;
+  service_id: string;
+  service_label: string;
+  category: ServiceCategory;
+  name: string;
+  wa: string;
+  brief: string;
+  file_link: string;
+  file_name?: string;
+  qty: number | null;
+  width_cm: number | null;
+  height_cm: number | null;
+  unit_label: string;
+  unit_rate: number | null;
+  subtotal: number | null;
+  discount_amount: number;
+  promo_code: string;
+  price: number | null;
+  paid: boolean;
+  payment_status: PaymentReviewStatus;
+  payment_proof_note?: string;
+  payment_proof_at?: string;
+  status: OrderStatus;
+  deadline_at: string | null;
+  admin_note: string;
+  snapshot: QuoteSnapshot | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Review {
+  id: string;
+  order_code?: string;
+  name: string;
+  role: string;
+  rating: number;
+  comment: string;
+  approved: boolean;
+  created_at: string;
+}
+
+export interface PaymentSettings {
+  enabled: boolean;
+  bankName: string;
+  bankAccount: string;
+  bankHolder: string;
+  note: string;
+  waNumber: string;
+  waDisplay: string;
+  reminderEnabled: boolean;
+  digestEnabled: boolean;
+  reorderEnabled: boolean;
+}
+
+export interface AuditEntry {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  detail: string;
+  created_at: string;
+}
+
+export interface CustomerSummary {
+  wa: string;
+  name: string;
+  orders: number;
+  paid_orders: number;
+  spent: number;
+  due: number;
+  last_at: string;
+  first_at: string;
+  history: Order[];
+}
+
+export interface GatewayFlags {
+  midtransEnabled: boolean;
+  midtransEnvironment: 'production' | 'sandbox';
+  driveEnabled: boolean;
+  waProvider: 'fonnte' | 'cloud' | 'openwa';
+  waConfigured: boolean;
+  siteUrl: string;
+  vapidPublicKey?: string;
+}
+
+export interface MidtransChargeResult {
+  method: 'qris' | 'bca_va' | 'bni_va' | 'bri_va' | 'permata_va';
+  transactionId: string;
+  orderIdUsed: string;
+  status: string;
+  expiresAt: string;
+  qrString?: string;
+  qrDataUrl?: string;
+  vaNumber?: string;
+  bank?: string;
+}
+
+export interface AdminIntegrationsStatus {
+  siteUrl: string;
+  database: {
+    ok: boolean;
+    driver: 'neon' | 'local-json';
+    latencyMs: number;
+  };
+  whatsapp: {
+    configured: boolean;
+    provider: 'fonnte' | 'cloud' | 'openwa';
+    reachable: boolean;
+    sessionStatus: string | null;
+    device: string | null;
+    quota?: string;
+    latencyMs: number;
+    error?: string;
+  };
+  midtrans: {
+    enabled: boolean;
+    environment: 'production' | 'sandbox';
+    keyEnvironment: 'production' | 'sandbox' | 'unknown' | 'missing';
+    mismatch: boolean;
+  };
+  drive: {
+    enabled: boolean;
+    authMode: 'oauth' | 'service_account' | 'none';
+    folderConfigured: boolean;
+  };
+  security: {
+    cronConfigured: boolean;
+    vapidConfigured: boolean;
+    adminPasswordEnabled: boolean;
+    waWebhookSecretConfigured: boolean;
+  };
+}

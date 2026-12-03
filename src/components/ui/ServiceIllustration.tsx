@@ -1,0 +1,275 @@
+import React from 'react';
+import type { Service } from '../../lib/types';
+
+type ArtPalette = { main: string; accent: string };
+
+const PALETTES: Record<string, ArtPalette> = {
+  logo: { main: '#0070f3', accent: '#d4af37' },
+  poster: { main: '#0070f3', accent: '#10b981' },
+  feed: { main: '#38bdf8', accent: '#0070f3' },
+  kemasan: { main: '#d4af37', accent: '#0070f3' },
+  thumbnail: { main: '#0070f3', accent: '#f97316' },
+  lain: { main: '#71717a', accent: '#0070f3' },
+  'spanduk-flexi': { main: '#10b981', accent: '#d4af37' },
+  'poster-a3': { main: '#10b981', accent: '#0070f3' },
+  'kartu-nama': { main: '#0ea5e9', accent: '#d4af37' },
+  'stiker-vinyl': { main: '#0070f3', accent: '#10b981' },
+  'kaos-dtf': { main: '#38bdf8', accent: '#d4af37' },
+  'x-banner': { main: '#10b981', accent: '#0070f3' },
+  'poster-a2': { main: '#0070f3', accent: '#d4af37' },
+  'kartu-pos': { main: '#10b981', accent: '#f97316' },
+  'stiker-label': { main: '#10b981', accent: '#d4af37' },
+  'foto-produk': { main: '#d4af37', accent: '#0070f3' },
+  'desain-web': { main: '#0070f3', accent: '#10b981' },
+  copywriting: { main: '#0ea5e9', accent: '#d4af37' },
+  default: { main: '#0070f3', accent: '#d4af37' },
+};
+
+function artwork(id: string, mainFill: string, accentFill: string): React.ReactNode {
+  switch (id) {
+    case 'logo':
+      return (
+        <>
+          {/* Brand Identity / Logo Creation Guide */}
+          <rect x={18} y={16} width={84} height={58} rx={4} fill="currentColor" fillOpacity={0.03} stroke="currentColor" strokeOpacity={0.2} />
+          {/* Golden ratio circle mark */}
+          <circle cx={46} cy={45} r={16} fill="none" stroke={mainFill} strokeWidth={2} strokeDasharray="3 2" opacity={0.65} />
+          <polygon points="46,25 61,52 31,52" fill={mainFill} fillOpacity={0.88} />
+          <circle cx={46} cy={43} r={5} fill={accentFill} />
+          {/* Color swatch palette chips */}
+          <rect x={72} y={24} width={10} height={10} rx={2} fill={mainFill} />
+          <rect x={72} y={38} width={10} height={10} rx={2} fill={accentFill} />
+          <rect x={72} y={52} width={10} height={10} rx={2} fill="currentColor" fillOpacity={0.3} />
+          <path d="M26 24 H56" stroke="currentColor" strokeOpacity={0.35} strokeWidth={1.5} />
+        </>
+      );
+    case 'poster':
+      return (
+        <>
+          {/* Professional Event / Promo Poster */}
+          <rect x={22} y={12} width={42} height={66} rx={3} fill={mainFill} fillOpacity={0.18} stroke="currentColor" strokeOpacity={0.25} />
+          <rect x={27} y={18} width={32} height={22} rx={2} fill={accentFill} fillOpacity={0.85} />
+          <path d="M27 46 H59 M27 53 H52 M27 60 H55" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
+          {/* Secondary smaller poster layout */}
+          <rect x={68} y={22} width={30} height={46} rx={3} fill={accentFill} fillOpacity={0.18} stroke="currentColor" strokeOpacity={0.25} />
+          <rect x={73} y={28} width={20} height={14} rx={1.5} fill={mainFill} fillOpacity={0.85} />
+          <path d="M73 48 H93 M73 54 H87" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
+        </>
+      );
+    case 'feed':
+      return (
+        <>
+          {/* Instagram 3x3 Grid Feed Aesthetic */}
+          <rect x={20} y={12} width={80} height={66} rx={4} fill="currentColor" fillOpacity={0.03} stroke="currentColor" strokeOpacity={0.25} />
+          {[
+            [26, 18], [50, 18], [74, 18],
+            [26, 42], [50, 42], [74, 42],
+          ].map(([x, y], i) => (
+            <g key={i}>
+              <rect x={x} y={y} width={20} height={20} rx={2} fill={i % 2 === 0 ? mainFill : accentFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.2} />
+              {i === 1 && <circle cx={x + 10} cy={y + 10} r={5} fill={accentFill} fillOpacity={0.9} />}
+              {i === 4 && <rect x={x + 5} y={y + 5} width={10} height={10} rx={2} fill={mainFill} fillOpacity={0.8} />}
+            </g>
+          ))}
+        </>
+      );
+    case 'kemasan':
+      return (
+        <>
+          {/* 3D Product Packaging Box & Die-Cut Label */}
+          <path d="M60 16 L94 33 V69 L60 86 L26 69 V33 Z" fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M26 33 L60 50 L94 33 M60 50 V86" stroke="currentColor" strokeOpacity={0.35} />
+          <polygon points="34,46 54,56 54,74 34,64" fill={accentFill} fillOpacity={0.9} />
+          <path d="M38 56 H50" stroke="#ffffff" strokeWidth={1.5} />
+        </>
+      );
+    case 'thumbnail':
+      return (
+        <>
+          {/* YouTube / Podcast Cover Thumbnail */}
+          <rect x={16} y={20} width={88} height={50} rx={4} fill={mainFill} fillOpacity={0.22} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={22} y={26} width={42} height={38} rx={2.5} fill={accentFill} fillOpacity={0.85} />
+          <polygon points="38,40 52,45 38,50" fill="#ffffff" />
+          <path d="M70 34 H96 M70 42 H88 M70 50 H93" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
+          <circle cx={92} cy={61} r={3.5} fill={accentFill} />
+        </>
+      );
+    case 'lain':
+      return (
+        <>
+          {/* Custom Studio Creative Service Request */}
+          <path d="M28 22 H78 A6 6 0 0 1 84 28 V56 A6 6 0 0 1 78 62 H48 L34 74 V62 H28 A6 6 0 0 1 22 56 V28 A6 6 0 0 1 28 22 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M36 40 H70 M36 48 H58" stroke={accentFill} strokeWidth={2.2} strokeLinecap="round" />
+          <circle cx={78} cy={28} r={4} fill={accentFill} />
+        </>
+      );
+    case 'spanduk-flexi':
+      return (
+        <>
+          {/* Wide Outdoor Banner with Grommets & Tension Ropes */}
+          <path d="M12 30 C30 24 50 38 70 30 C90 22 108 36 108 30 V60 C108 66 90 52 70 60 C50 68 30 54 12 60 Z" fill={mainFill} fillOpacity={0.35} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M8 20 V70 M112 20 V70" stroke="currentColor" strokeOpacity={0.5} strokeWidth={2} />
+          <circle cx={16} cy={33} r={2.5} fill={accentFill} />
+          <circle cx={104} cy={33} r={2.5} fill={accentFill} />
+          <circle cx={16} cy={57} r={2.5} fill={accentFill} />
+          <circle cx={104} cy={57} r={2.5} fill={accentFill} />
+          <path d="M28 42 H92 M36 50 H84" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
+        </>
+      );
+    case 'poster-a3':
+      return (
+        <>
+          <path d="M32 14 H78 L90 26 V76 H32 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M78 14 V26 H90" stroke="currentColor" strokeOpacity={0.35} />
+          <rect x={40} y={32} width={42} height={26} rx={2} fill={accentFill} fillOpacity={0.82} />
+          <path d="M40 64 H78 M40 70 H68" stroke="currentColor" strokeOpacity={0.38} strokeWidth={1.5} />
+        </>
+      );
+    case 'kartu-nama':
+      return (
+        <>
+          <rect x={20} y={32} width={58} height={36} rx={3} fill={accentFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.28} />
+          <rect x={42} y={22} width={58} height={36} rx={3} fill={mainFill} fillOpacity={0.45} stroke="currentColor" strokeOpacity={0.32} />
+          <circle cx={54} cy={33} r={5} fill={accentFill} />
+          <path d="M64 29 H92 M64 36 H86 M50 48 H92 M50 54 H78" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
+        </>
+      );
+    case 'stiker-vinyl':
+      return (
+        <>
+          <path d="M32 16 H84 V58 C84 66 77 74 68 74 H32 C25 74 20 68 20 60 V30 C20 22 25 16 32 16 Z" fill={mainFill} fillOpacity={0.35} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M34 22 H84 V56 C76 55 72 60 70 68 H34 C30 68 26 64 26 60 V28 C26 24 30 22 34 22 Z" fill="none" stroke="currentColor" strokeDasharray="3 3" opacity={0.6} />
+          <path d="m54 32 5 8 9-2-2 8 8 5-9 3-2 8-6-7-9 2 3-9-7-7 9-2Z" fill={accentFill} />
+        </>
+      );
+    case 'x-banner':
+      return (
+        <>
+          <path d="M38 74 L82 18 M82 74 L38 18" stroke="currentColor" strokeOpacity={0.5} strokeWidth={2} />
+          <rect x={40} y={12} width={40} height={58} rx={2} fill={mainFill} fillOpacity={0.4} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={46} y={18} width={28} height={16} rx={1.5} fill={accentFill} fillOpacity={0.85} />
+          <path d="M47 42 H73 M47 49 H67 M47 56 H62" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.5} />
+        </>
+      );
+    case 'poster-a2':
+      return (
+        <>
+          <rect x={26} y={10} width={68} height={70} rx={2} fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M26 18 H94" stroke="currentColor" strokeOpacity={0.35} />
+          <path d="m36 60 14-22 10 12 8-8 14 18" fill={accentFill} fillOpacity={0.85} />
+          <circle cx={74} cy={30} r={4.5} fill={accentFill} />
+        </>
+      );
+    case 'kartu-pos':
+      return (
+        <>
+          <rect x={18} y={20} width={84} height={52} rx={3} fill={mainFill} fillOpacity={0.3} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={24} y={26} width={38} height={38} rx={2} fill={accentFill} fillOpacity={0.82} />
+          <path d="M72 26 H92 M72 32 H92 M72 38 H86" stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.5} />
+        </>
+      );
+    case 'stiker-label':
+      return (
+        <>
+          <path d="M52 14 H68 V22 H52 Z" fill={accentFill} />
+          <path d="M44 22 H76 L82 32 V72 A4 4 0 0 1 78 76 H42 A4 4 0 0 1 38 72 V32 Z" fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={42} y={38} width={36} height={24} rx={2} fill={accentFill} fillOpacity={0.9} />
+          <path d="M48 46 H72 M48 53 H64" stroke="#ffffff" strokeWidth={1.6} />
+        </>
+      );
+    case 'foto-produk':
+      return (
+        <>
+          <rect x={20} y={28} width={74} height={46} rx={4} fill={mainFill} fillOpacity={0.32} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="m36 28 5-8 H69 l5 8" fill={mainFill} fillOpacity={0.32} stroke="currentColor" strokeOpacity={0.3} />
+          <circle cx={57} cy={51} r={12} fill={accentFill} fillOpacity={0.85} />
+          <circle cx={57} cy={51} r={4} fill="#ffffff" />
+        </>
+      );
+    case 'desain-web':
+      return (
+        <>
+          <rect x={12} y={14} width={72} height={48} rx={3} fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M12 24 H84" stroke="currentColor" strokeOpacity={0.4} />
+          <circle cx={18} cy={19} r={1.5} fill={accentFill} />
+          <rect x={18} y={30} width={22} height={20} rx={2} fill={accentFill} fillOpacity={0.85} />
+          <path d="M46 33 H74 M46 40 H68 M46 47 H71" stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.5} />
+          <rect x={82} y={22} width={26} height={52} rx={4} fill={mainFill} fillOpacity={0.85} stroke="currentColor" strokeOpacity={0.35} />
+          <path d="M87 32 H103 M87 39 H99" stroke="#ffffff" strokeWidth={1.5} />
+        </>
+      );
+    case 'copywriting':
+      return (
+        <>
+          <path d="M26 14 H76 L90 28 V78 H26 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M76 14 V28 H90" stroke="currentColor" strokeOpacity={0.35} />
+          <path d="M36 38 H76 M36 46 H76 M36 54 H62" stroke={accentFill} strokeWidth={2} strokeLinecap="round" />
+          <path d="m68 68 20-20 6 6-20 20-8 2Z" fill={accentFill} fillOpacity={0.95} />
+        </>
+      );
+    case 'kaos-dtf':
+      return (
+        <>
+          <path d="M44 16 30 22 20 36 l10 6 6-6 v36 H84 V36 l6 6 10-6 -10-14 -14-6 -8 6 H52 Z" fill={mainFill} fillOpacity={0.35} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={46} y={40} width={28} height={24} rx={2} fill={accentFill} fillOpacity={0.82} strokeDasharray="3 3" />
+          <path d="m54 52 6-6 6 6-6 6Z" fill="#ffffff" />
+        </>
+      );
+    default:
+      return (
+        <>
+          <rect x={30} y={16} width={54} height={60} rx={3} fill={mainFill} fillOpacity={0.28} />
+          <path d="M42 32 H72 M42 42 H72 M42 52 H62" stroke={accentFill} strokeWidth={2} />
+        </>
+      );
+  }
+}
+
+export function ServiceIllustration({
+  service,
+  className = 'w-full h-36',
+  framed = true,
+}: {
+  service: Pick<Service, 'id'> & { category?: Service['category'] };
+  className?: string;
+  framed?: boolean;
+}) {
+  const palette = PALETTES[service.id] ?? PALETTES.default;
+
+  const svgEl = (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 120 90"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={framed ? 'h-full w-full p-2.5 text-zinc-700 dark:text-zinc-200' : className}
+    >
+      <g vectorEffect="non-scaling-stroke">{artwork(service.id, palette.main, palette.accent)}</g>
+    </svg>
+  );
+
+  if (!framed) return svgEl;
+
+  return (
+    <div
+      className={`intorma-frame relative flex items-center justify-center overflow-hidden border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950/90 ${className}`}
+      aria-hidden="true"
+    >
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full text-zinc-300/40 dark:text-zinc-800/60"
+        viewBox="0 0 240 120"
+        fill="none"
+      >
+        <path
+          d="M0 30 H240 M0 60 H240 M0 90 H240 M60 0 V120 M120 0 V120 M180 0 V120"
+          stroke="currentColor"
+          strokeWidth="0.5"
+        />
+      </svg>
+      {svgEl}
+    </div>
+  );
+}

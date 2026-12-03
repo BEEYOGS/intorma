@@ -1,0 +1,227 @@
+import crypto from 'node:crypto';
+import QRCode from 'qrcode';
+import { getEnv } from '../env';
+import {
+  GATEWAY_PAYMENT_METHODS,
+  type GatewayPaymentMethod,
+} from '../../src/lib/gateway-config';
+
+export interface MidtransChargeOutput {
+  method: GatewayPaymentMethod;
+  transactionId: string;
+  orderIdUsed: string;
+  status: string;
+  expiresAt: string;
+  qrString?: string;
+  qrDataUrl?: string;
+  vaNumber?: string;
+  bank?: string;
+}
+
+export interface MidtransStatusOutput {
+  transactionStatus: string;
+  fraudStatus?: string;
+  grossAmount: string;
+  transactionId?: string;
+  paymentType?: string;
+}
+
+const EXPIRY_MINUTES = 60;
+
+function midtransBaseUrl(): string {
+  const env = getEnv();
+  return env.midtrans.environment === 'production'
+    ? 'https://api.midtrans.com'
+    : 'https://api.sandbox.midtrans.com';
+}
+
+function midtransAuthHeader(): string {
+  const env = getEnv();
+  return `Basic ${Buffer.from(`${env.midtransServerKey}:`).toString('base64')}`;
+}
+
+export function makeUniqueMidtransOrderId(
+  code: string,
+  method: GatewayPaymentMethod,
+  price: number,
+  attempt = 1,
+): string {
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${code}|${method}|${Math.round(price)}|${attempt}`)
+    .digest('hex')
+    .slice(0, 8)
+    .toUpperCase();
+  return `${code}-P${digest}`;
+}
+
+export async function createMidtransCharge(
+  order: { code: string; price: number; name: string; wa: string },
+  method: GatewayPaymentMethod,
+  attempt = 1,
+): Promise<MidtransChargeOutput> {
+  const env = getEnv();
+  if (!env.midtrans.enabled) {
+    throw new Error('MIDTRANS_SERVER_KEY belum dikonfigurasi.');
+  }
+  if (env.midtrans.mismatch) {
+    throw new Error(
+      `Konfigurasi Midtrans tidak cocok (${env.midtrans.keyEnvironment} vs ${env.midtrans.environment}).`,
+    );
+  }
+  const meta = GATEWAY_PAYMENT_METHODS.find((m) => m.id === method);
+  if (!meta) {
+    throw new Error('Metode pembayaran gateway tidak dikenal.');
+  }
+
+  const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
+  const body: Record<string, unknown> = {
+    payment_type: meta.kind === 'qris' ? 'qris' : 'bank_transfer',
+    transaction_details: {
+      order_id: orderIdUsed,
+      gross_amount: Math.round(order.price),
+    },
+    customer_details: {
+      first_name: order.name,
+      phone: order.wa,
+    },
+    custom_expiry: {
+      expiry_duration: EXPIRY_MINUTES,
+      unit: 'minute',
+    },
+  };
+
+  if (meta.kind === 'qris') {
+    body.qris = { acquirer: 'gopay' };
+  } else {
+    body.bank_transfer = { bank: method.replace('_va', '') };
+  }
+
+  const response = await fetch(`${midtransBaseUrl()}/v2/charge`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json',
+      authorization: midtransAuthHeader(),
+      'Idempotency-Key': orderIdUsed,
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  const data = (await response.json().catch(() => null)) as {
+    transaction_id?: string;
+    order_id?: string;
+    transaction_status?: string;
+    expiry_time?: string;
+    qr_string?: string;
+    actions?: Array<{ name: string; url: string }>;
+    va_numbers?: Array<{ bank: string; va_number: string }>;
+    permata_va_number?: string;
+    status_message?: string;
+  } | null;
+
+  if (!response.ok || !data?.transaction_id || !data.transaction_status) {
+    throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
+  }
+
+  const qrString = data.qr_string;
+  let qrDataUrl = qrString
+    ? await QRCode.toDataURL(qrString, {
+        margin: 1,
+        width: 512,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#09090b', light: '#ffffff' },
+      })
+    : undefined;
+
+  if (!qrDataUrl && method === 'qris') {
+    const action =
+      data.actions?.find((item) => item.name === 'generate-qr-code-v2') ??
+      data.actions?.find((item) => item.name === 'generate-qr-code');
+    if (action?.url) {
+      const qrRes = await fetch(action.url, {
+        headers: { authorization: midtransAuthHeader() },
+        signal: AbortSignal.timeout(12_000),
+      }).catch(() => null);
+      if (qrRes?.ok) {
+        const buf = Buffer.from(await qrRes.arrayBuffer());
+        const contentType = qrRes.headers.get('content-type') ?? 'image/png';
+        qrDataUrl = `data:${contentType};base64,${buf.toString('base64')}`;
+      }
+    }
+  }
+
+  const va = data.va_numbers?.[0];
+  const expiresAt = data.expiry_time
+    ? new Date(data.expiry_time.replace(' ', 'T') + '+07:00').toISOString()
+    : new Date(Date.now() + EXPIRY_MINUTES * 60_000).toISOString();
+
+  return {
+    method,
+    transactionId: data.transaction_id,
+    orderIdUsed: data.order_id ?? orderIdUsed,
+    status: data.transaction_status,
+    expiresAt,
+    qrString,
+    qrDataUrl,
+    vaNumber: va?.va_number ?? data.permata_va_number,
+    bank: meta.bank ?? va?.bank?.toUpperCase(),
+  };
+}
+
+export async function getMidtransStatus(orderIdUsed: string): Promise<MidtransStatusOutput | null> {
+  const env = getEnv();
+  if (!env.midtrans.enabled) return null;
+  const response = await fetch(
+    `${midtransBaseUrl()}/v2/${encodeURIComponent(orderIdUsed)}/status`,
+    {
+      method: 'GET',
+      headers: {
+        accept: 'application/json',
+        authorization: midtransAuthHeader(),
+      },
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!response.ok) return null;
+  const data = (await response.json().catch(() => null)) as {
+    transaction_status?: string;
+    fraud_status?: string;
+    gross_amount?: string;
+    transaction_id?: string;
+    payment_type?: string;
+  } | null;
+  if (!data?.transaction_status || !data.gross_amount) return null;
+  return {
+    transactionStatus: data.transaction_status,
+    fraudStatus: data.fraud_status,
+    grossAmount: data.gross_amount,
+    transactionId: data.transaction_id,
+    paymentType: data.payment_type,
+  };
+}
+
+export function verifyMidtransSignature(
+  orderId: string,
+  statusCode: string,
+  grossAmount: string,
+  given: string,
+): boolean {
+  if (!/^[0-9a-f]{128}$/i.test(given)) return false;
+  const env = getEnv();
+  const actual = Buffer.from(given, 'hex');
+  const keys = [env.midtransSignatureKey, env.midtransServerKey].filter(Boolean);
+  return keys.some((key) => {
+    const expectedHex = crypto
+      .createHash('sha512')
+      .update(`${orderId}${statusCode}${grossAmount}${key}`)
+      .digest('hex');
+    const expected = Buffer.from(expectedHex, 'hex');
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  });
+}
+
+export function isMidtransSettled(status: string): boolean {
+  return status === 'settlement' || status === 'capture';
+}

@@ -1,0 +1,220 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { api, type BootstrapResponse } from './api';
+import { INITIAL_PAYMENT_SETTINGS, INITIAL_REVIEWS, INITIAL_SERVICES } from './catalog-data';
+
+interface LocationState {
+  pathname: string;
+  search: string;
+  hash: string;
+}
+
+interface AppContextValue {
+  location: LocationState;
+  navigate: (to: string) => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
+  comfort: boolean;
+  toggleComfort: () => void;
+  bootstrap: BootstrapResponse;
+  loadingBootstrap: boolean;
+  refreshBootstrap: () => Promise<void>;
+  favorites: string[];
+  toggleFavorite: (serviceId: string) => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+function readLocation(): LocationState {
+  return {
+    pathname: window.location.pathname || '/',
+    search: window.location.search || '',
+    hash: window.location.hash || '',
+  };
+}
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [location, setLocation] = useState<LocationState>(() => readLocation());
+  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
+    document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+  );
+  const [comfort, setComfort] = useState<boolean>(
+    () => document.documentElement.getAttribute('data-comfort') === '1',
+  );
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('intorma-favorites');
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [bootstrap, setBootstrap] = useState<BootstrapResponse>({
+    services: INITIAL_SERVICES,
+    settings: INITIAL_PAYMENT_SETTINGS,
+    reviews: INITIAL_REVIEWS,
+    activity: [],
+    gateways: {
+      midtransEnabled: false,
+      midtransEnvironment: 'sandbox',
+      driveEnabled: false,
+      waProvider: 'fonnte',
+      waConfigured: false,
+      siteUrl: 'https://in-torma.vercel.app',
+      vapidPublicKey: '',
+    },
+  });
+  const [loadingBootstrap, setLoadingBootstrap] = useState(true);
+
+  const refreshBootstrap = useCallback(async () => {
+    try {
+      const data = await api.bootstrap();
+      setBootstrap(data);
+    } catch {
+      // Fallback remains populated with catalog-data defaults
+    } finally {
+      setLoadingBootstrap(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshBootstrap();
+  }, [refreshBootstrap]);
+
+  useEffect(() => {
+    const onPop = () => {
+      setLocation(readLocation());
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigate = useCallback((to: string) => {
+    if (to.startsWith('http://') || to.startsWith('https://') || to.startsWith('mailto:')) {
+      window.location.href = to;
+      return;
+    }
+    const url = new URL(to, window.location.origin);
+    const nextPath = url.pathname + url.search + url.hash;
+    window.history.pushState({}, '', nextPath);
+    setLocation({
+      pathname: url.pathname,
+      search: url.search,
+      hash: url.hash,
+    });
+    if (url.hash) {
+      setTimeout(() => {
+        const el = document.getElementById(url.hash.slice(1));
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 40);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      if (next === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      try {
+        window.localStorage.setItem('intorma-theme', next);
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const toggleComfort = useCallback(() => {
+    setComfort((prev) => {
+      const next = !prev;
+      if (next) {
+        document.documentElement.setAttribute('data-comfort', '1');
+        try {
+          window.localStorage.setItem('intorma-comfort', '1');
+        } catch {}
+      } else {
+        document.documentElement.removeAttribute('data-comfort');
+        try {
+          window.localStorage.setItem('intorma-comfort', '0');
+        } catch {}
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleFavorite = useCallback((serviceId: string) => {
+    setFavorites((prev) => {
+      const next = prev.includes(serviceId)
+        ? prev.filter((id) => id !== serviceId)
+        : [...prev, serviceId];
+      try {
+        window.localStorage.setItem('intorma-favorites', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  return (
+    <AppContext.Provider
+      value={{
+        location,
+        navigate,
+        theme,
+        toggleTheme,
+        comfort,
+        toggleComfort,
+        bootstrap,
+        loadingBootstrap,
+        refreshBootstrap,
+        favorites,
+        toggleFavorite,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used inside AppProvider');
+  return ctx;
+}
+
+export function AppLink({
+  href,
+  children,
+  className = '',
+  onClick,
+  ...rest
+}: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) {
+  const { navigate } = useApp();
+  return (
+    <a
+      href={href}
+      className={className}
+      onClick={(e) => {
+        if (onClick) onClick(e);
+        if (
+          e.defaultPrevented ||
+          e.metaKey ||
+          e.ctrlKey ||
+          e.shiftKey ||
+          e.altKey ||
+          href.startsWith('http') ||
+          href.startsWith('mailto:')
+        ) {
+          return;
+        }
+        e.preventDefault();
+        navigate(href);
+      }}
+      {...rest}
+    >
+      {children}
+    </a>
+  );
+}

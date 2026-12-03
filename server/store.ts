@@ -1,0 +1,1235 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { promisify } from 'node:util';
+import { neon } from '@neondatabase/serverless';
+import { getEnv } from './env';
+import {
+  INITIAL_ORDERS,
+  INITIAL_PAYMENT_SETTINGS,
+  INITIAL_PROMOS,
+  INITIAL_REVIEWS,
+  INITIAL_SERVICES,
+} from '../src/lib/catalog-data';
+import { normalizeCode } from '../src/lib/format';
+import { asStatus } from '../src/lib/status';
+import type {
+  AuditEntry,
+  Order,
+  OrderStatus,
+  PaymentReviewStatus,
+  PaymentSettings,
+  PromoCode,
+  QuoteSnapshot,
+  Review,
+  Service,
+  ServiceOptionGroup,
+} from '../src/lib/types';
+
+const scryptAsync = promisify(crypto.scrypt);
+const SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
+
+export interface UploadRecord {
+  id: number;
+  code: string;
+  file_name: string;
+  mime: string;
+  size: number;
+  drive_file_id: string | null;
+  drive_web_link: string | null;
+}
+
+export interface PaymentRecord {
+  order_code: string;
+  provider: string;
+  method: string;
+  amount: number;
+  status: string;
+  order_id_used: string;
+  expires_at: string | null;
+  qr_string?: string;
+  va_number?: string;
+  bank?: string;
+}
+
+interface LocalStoreState {
+  services: Service[];
+  orders: Order[];
+  promos: PromoCode[];
+  reviews: Review[];
+  settings: PaymentSettings;
+  audits: AuditEntry[];
+  nextOrderId: number;
+  dailyCounters: Record<string, number>;
+  uploads: UploadRecord[];
+  payments: PaymentRecord[];
+}
+
+function getSqlClient() {
+  const { databaseUrl } = getEnv();
+  if (!databaseUrl) return null;
+  return neon(databaseUrl);
+}
+
+function resolveStorePath(): string {
+  const preferredDir = path.resolve(process.cwd(), '.data');
+  try {
+    if (!fs.existsSync(preferredDir)) fs.mkdirSync(preferredDir, { recursive: true });
+    return path.join(preferredDir, 'intorma-store.json');
+  } catch {
+    return '/tmp/intorma-store.json';
+  }
+}
+
+function createInitialLocalState(): LocalStoreState {
+  const env = getEnv();
+  return {
+    services: structuredClone(INITIAL_SERVICES),
+    orders: structuredClone(INITIAL_ORDERS),
+    promos: structuredClone(INITIAL_PROMOS),
+    reviews: structuredClone(INITIAL_REVIEWS),
+    settings: {
+      ...structuredClone(INITIAL_PAYMENT_SETTINGS),
+      waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
+    },
+    audits: [
+      {
+        id: 'aud-1',
+        actor: 'admin',
+        action: 'SYSTEM_INIT',
+        target: 'katalog',
+        detail: '18 layanan aktif dan konfigurasi pembayaran dimuat.',
+        created_at: new Date().toISOString(),
+      },
+    ],
+    nextOrderId: INITIAL_ORDERS.length + 1,
+    dailyCounters: {},
+    uploads: [],
+    payments: [],
+  };
+}
+
+function readLocalStore(): LocalStoreState {
+  const storePath = resolveStorePath();
+  try {
+    if (!fs.existsSync(storePath)) {
+      const initial = createInitialLocalState();
+      fs.writeFileSync(storePath, JSON.stringify(initial, null, 2));
+      return initial;
+    }
+    const parsed = JSON.parse(fs.readFileSync(storePath, 'utf-8')) as Partial<LocalStoreState>;
+    const base = createInitialLocalState();
+    return {
+      ...base,
+      ...parsed,
+      uploads: parsed.uploads ?? [],
+      payments: parsed.payments ?? [],
+    };
+  } catch {
+    return createInitialLocalState();
+  }
+}
+
+function writeLocalStore(state: LocalStoreState): void {
+  const storePath = resolveStorePath();
+  const dir = path.dirname(storePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${storePath}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  fs.renameSync(tmp, storePath);
+}
+
+function normalizePaymentReviewStatus(raw: unknown, paid: boolean): PaymentReviewStatus {
+  if (paid) return 'approved';
+  const s = String(raw || '').toLowerCase();
+  if (s === 'pending_review') return 'pending_review';
+  if (s === 'approved' || s === 'paid') return 'approved';
+  if (s === 'rejected') return 'rejected';
+  return 'none';
+}
+
+function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
+  const paid = Boolean(row.paid);
+  return {
+    id: Number(row.id),
+    code: String(row.code),
+    service_id: String(row.service_id ?? 'lain'),
+    service_label: String(row.service_label ?? row.service_name ?? 'Layanan Studio'),
+    category:
+      row.category === 'print' || row.category === 'other'
+        ? row.category
+        : 'design',
+    name: String(row.name ?? ''),
+    wa: String(row.wa ?? ''),
+    brief: String(row.brief ?? ''),
+    file_link: String(row.file_url ?? row.ref_link ?? ''),
+    file_name: row.file_name ? String(row.file_name) : undefined,
+    qty: row.qty != null ? Number(row.qty) : null,
+    width_cm: row.width_cm != null ? Number(row.width_cm) : null,
+    height_cm: row.height_cm != null ? Number(row.height_cm) : null,
+    unit_label: String(row.unit_label ?? unitLabel ?? 'paket'),
+    unit_rate: row.unit_rate != null ? Number(row.unit_rate) : null,
+    subtotal: row.subtotal != null ? Number(row.subtotal) : row.price != null ? Number(row.price) : null,
+    discount_amount: Number(row.discount_amount ?? 0),
+    promo_code: String(row.promo_code ?? ''),
+    price: row.price != null ? Number(row.price) : null,
+    paid,
+    payment_status: normalizePaymentReviewStatus(row.payment_status, paid),
+    payment_proof_note: row.payment_proof_note ? String(row.payment_proof_note) : undefined,
+    payment_proof_at: row.payment_proof_at ? String(row.payment_proof_at) : undefined,
+    status: asStatus(String(row.status ?? 'menunggu')),
+    deadline_at: row.deadline_at
+      ? new Date(String(row.deadline_at)).toISOString()
+      : row.deadline
+        ? new Date(String(row.deadline)).toISOString()
+        : null,
+    admin_note: String(row.note ?? ''),
+    snapshot: (row.options as QuoteSnapshot | null) ?? null,
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString(),
+  };
+}
+
+function makeLocalOrderCode(store: LocalStoreState): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  const dayKey = `${part('day')}${part('month')}${part('year')}`;
+  const current = store.dailyCounters[dayKey] ?? 0;
+  const nextSeq = current + 1;
+  store.dailyCounters[dayKey] = nextSeq;
+  return `INT-${dayKey}${String(nextSeq).padStart(3, '0')}`;
+}
+
+async function verifyScryptHash(password: string, stored: string): Promise<boolean> {
+  if (!SCRYPT_HASH_RE.test(stored)) return false;
+  const [salt, hex] = stored.split(':');
+  const expected = Buffer.from(hex, 'hex');
+  if (expected.length !== 64) return false;
+  const derived = (await scryptAsync(password, salt, 64)) as Buffer;
+  return crypto.timingSafeEqual(expected, derived);
+}
+
+export const storeRepo = {
+  async checkHealth(): Promise<{ ok: boolean; driver: 'neon' | 'local-json'; latencyMs: number }> {
+    const started = Date.now();
+    const sql = getSqlClient();
+    if (!sql) {
+      readLocalStore();
+      return { ok: true, driver: 'local-json', latencyMs: Date.now() - started };
+    }
+    try {
+      await sql.query('select 1');
+      return { ok: true, driver: 'neon', latencyMs: Date.now() - started };
+    } catch {
+      return { ok: false, driver: 'neon', latencyMs: Date.now() - started };
+    }
+  },
+
+  async verifyAdminPassword(password: string): Promise<{ ok: boolean; actor: string }> {
+    const env = getEnv();
+    if (!password) return { ok: false, actor: 'admin' };
+
+    if (env.adminPasswordEnabled) {
+      const a = crypto.createHash('sha256').update(password).digest();
+      const b = crypto.createHash('sha256').update(env.adminPassword).digest();
+      if (crypto.timingSafeEqual(a, b)) {
+        return { ok: true, actor: 'admin (env)' };
+      }
+    }
+
+    const sql = getSqlClient();
+    if (sql) {
+      try {
+        const rows = (await sql.query(
+          'select id, username, password_hash from admin_accounts where active = true',
+        )) as Array<{ id: number; username: string; password_hash: string }>;
+        for (const row of rows) {
+          if (await verifyScryptHash(password, String(row.password_hash))) {
+            await sql
+              .query('update admin_accounts set last_login_at = now() where id = $1', [row.id])
+              .catch(() => undefined);
+            return { ok: true, actor: row.username };
+          }
+        }
+      } catch {
+        // Fallback when admin_accounts table does not exist yet
+      }
+    }
+
+    return { ok: false, actor: 'admin' };
+  },
+
+  async getSettings(): Promise<PaymentSettings> {
+    const env = getEnv();
+    const sql = getSqlClient();
+    if (!sql) {
+      return readLocalStore().settings;
+    }
+    try {
+      const rows = (await sql.query('select key, value from app_settings')) as Array<{
+        key: string;
+        value: string;
+      }>;
+      const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+      return {
+        enabled: map.payment_enabled !== '0',
+        bankName: map.bank_name ?? INITIAL_PAYMENT_SETTINGS.bankName,
+        bankAccount: map.bank_account ?? INITIAL_PAYMENT_SETTINGS.bankAccount,
+        bankHolder: map.bank_holder ?? INITIAL_PAYMENT_SETTINGS.bankHolder,
+        note: map.payment_note ?? INITIAL_PAYMENT_SETTINGS.note,
+        waNumber: map.wa_number || env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
+        waDisplay: map.wa_display || INITIAL_PAYMENT_SETTINGS.waDisplay,
+        reminderEnabled: map.reminders_enabled === '1',
+        digestEnabled: map.admin_digest_enabled !== '0',
+        reorderEnabled: map.reorder_enabled !== '0',
+      };
+    } catch {
+      return {
+        ...INITIAL_PAYMENT_SETTINGS,
+        waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
+      };
+    }
+  },
+
+  async updateSettings(patch: Partial<PaymentSettings>): Promise<PaymentSettings> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      store.settings = { ...store.settings, ...patch };
+      writeLocalStore(store);
+      return store.settings;
+    }
+
+    const current = await this.getSettings();
+    const next = { ...current, ...patch };
+    const entries: Array<[string, string]> = [
+      ['payment_enabled', next.enabled ? '1' : '0'],
+      ['bank_name', next.bankName],
+      ['bank_account', next.bankAccount],
+      ['bank_holder', next.bankHolder],
+      ['payment_note', next.note],
+      ['wa_number', next.waNumber],
+      ['wa_display', next.waDisplay],
+      ['reminders_enabled', next.reminderEnabled ? '1' : '0'],
+      ['admin_digest_enabled', next.digestEnabled ? '1' : '0'],
+      ['reorder_enabled', next.reorderEnabled ? '1' : '0'],
+    ];
+
+    for (const [key, value] of entries) {
+      await sql.query(
+        `insert into app_settings (key, value, updated_at)
+         values ($1, $2, now())
+         on conflict (key) do update set value = excluded.value, updated_at = now()`,
+        [key, value],
+      );
+    }
+    return next;
+  },
+
+  async getServices(includeInactive = false): Promise<Service[]> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const list = readLocalStore().services;
+      return (includeInactive ? list : list.filter((s) => s.active)).sort(
+        (a, b) => a.sort - b.sort || a.name.localeCompare(b.name),
+      );
+    }
+
+    try {
+      const rows = (await sql.query(
+        `select id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+                min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
+                requires_file, price_note
+         from services
+         ${includeInactive ? '' : 'where active = true'}
+         order by sort asc, name asc`,
+      )) as Array<Record<string, unknown>>;
+
+      if (!rows.length) {
+        return includeInactive
+          ? INITIAL_SERVICES
+          : INITIAL_SERVICES.filter((s) => s.active);
+      }
+
+      const ids = rows.map((r) => String(r.id));
+      const groups = (await sql.query(
+        `select id, service_id, code, label, help, select_type, required, sort, active
+         from service_option_groups
+         where ${includeInactive ? 'true' : 'active = true'} and service_id = any($1::text[])
+         order by sort asc, id asc`,
+        [ids],
+      )) as Array<Record<string, unknown>>;
+
+      const groupIds = groups.map((g) => Number(g.id));
+      const options = groupIds.length
+        ? ((await sql.query(
+            `select id, group_id, code, label, description, price_delta, delta_basis, is_default, sort, active
+             from service_options
+             where ${includeInactive ? 'true' : 'active = true'} and group_id = any($1::int[])
+             order by sort asc, id asc`,
+            [groupIds],
+          )) as Array<Record<string, unknown>>)
+        : [];
+
+      const optByGroup = new Map<number, ServiceOptionGroup['options']>();
+      for (const o of options) {
+        const gid = Number(o.group_id);
+        const list = optByGroup.get(gid) ?? [];
+        list.push({
+          code: String(o.code),
+          label: String(o.label),
+          description: o.description ? String(o.description) : undefined,
+          price_delta: Number(o.price_delta ?? 0),
+          delta_basis: o.delta_basis === 'order' ? 'order' : 'unit',
+          is_default: Boolean(o.is_default),
+          active: o.active !== false,
+        });
+        optByGroup.set(gid, list);
+      }
+
+      const grpByService = new Map<string, ServiceOptionGroup[]>();
+      for (const g of groups) {
+        const sid = String(g.service_id);
+        const list = grpByService.get(sid) ?? [];
+        list.push({
+          code: String(g.code),
+          label: String(g.label),
+          help: g.help ? String(g.help) : undefined,
+          select_type: g.select_type === 'multi' ? 'multi' : 'single',
+          required: Boolean(g.required),
+          options: optByGroup.get(Number(g.id)) ?? [],
+        });
+        grpByService.set(sid, list);
+      }
+
+      return rows.map((r) => {
+        const id = String(r.id);
+        const modelRaw = String(r.pricing_model || r.pricing_mode || 'flat');
+        const pricingModel =
+          modelRaw === 'area' || modelRaw === 'per_unit' ? modelRaw : 'flat';
+        return {
+          id,
+          name: String(r.name),
+          blurb: String(r.blurb ?? ''),
+          category:
+            r.category === 'print' || r.category === 'other' ? r.category : 'design',
+          pricing_model: pricingModel,
+          unit_label: String(r.unit_label ?? ''),
+          price_from: Number(r.price_from ?? 0),
+          min_price: Number(r.min_price ?? 0),
+          min_qty: Number(r.min_qty ?? 1),
+          max_qty: Number(r.max_qty ?? 10000),
+          round_to: Number(r.round_to ?? 0),
+          min_area_m2: Number(r.min_area_m2 ?? 1),
+          requires_file: Boolean(r.requires_file),
+          days: Number(r.days ?? 3),
+          sort: Number(r.sort ?? 0),
+          active: Boolean(r.active),
+          price_note: String(r.price_note ?? ''),
+          option_groups: grpByService.get(id) ?? [],
+        };
+      });
+    } catch {
+      return INITIAL_SERVICES.filter((s) => includeInactive || s.active);
+    }
+  },
+
+  async createService(service: Service): Promise<Service> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      if (store.services.some((s) => s.id === service.id)) {
+        throw new Error('Slug ID layanan sudah digunakan.');
+      }
+      store.services.push(service);
+      writeLocalStore(store);
+      return service;
+    }
+
+    await sql.query(
+      `insert into services (
+         id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+         min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
+         requires_file, price_note
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      [
+        service.id,
+        service.name,
+        service.blurb,
+        service.price_from,
+        service.days,
+        service.sort,
+        service.active,
+        service.pricing_model === 'area' ? 'per_unit' : service.pricing_model,
+        service.unit_label,
+        service.min_qty,
+        service.max_qty,
+        service.category,
+        service.pricing_model,
+        service.min_price,
+        service.round_to,
+        service.min_area_m2,
+        service.requires_file,
+        service.price_note,
+      ],
+    );
+    return service;
+  },
+
+  async updateService(id: string, patch: Partial<Service>): Promise<Service | null> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const svc = store.services.find((s) => s.id === id);
+      if (!svc) return null;
+      Object.assign(svc, patch);
+      writeLocalStore(store);
+      return svc;
+    }
+
+    const existing = (await this.getServices(true)).find((s) => s.id === id);
+    if (!existing) return null;
+    const next = { ...existing, ...patch };
+    await sql.query(
+      `update services set
+         name = $2, blurb = $3, price_from = $4, min_price = $5, days = $6,
+         active = $7, price_note = $8, category = $9, pricing_model = $10, unit_label = $11
+       where id = $1`,
+      [
+        id,
+        next.name,
+        next.blurb,
+        next.price_from,
+        next.min_price,
+        next.days,
+        next.active,
+        next.price_note,
+        next.category,
+        next.pricing_model,
+        next.unit_label,
+      ],
+    );
+    return next;
+  },
+
+  async deleteService(id: string): Promise<void> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      store.services = store.services.filter((s) => s.id !== id);
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query('update services set active = false where id = $1', [id]);
+  },
+
+  async getPromos(onlyActive = false): Promise<PromoCode[]> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const promos = readLocalStore().promos;
+      return onlyActive ? promos.filter((p) => p.active) : promos;
+    }
+    try {
+      const rows = (await sql.query(
+        `select id, code, type, value, min_order, max_discount, active, used_count
+         from promo_codes
+         ${onlyActive ? 'where active = true' : ''}
+         order by id desc`,
+      )) as Array<Record<string, unknown>>;
+      return rows.map((r) => ({
+        id: String(r.id),
+        code: String(r.code),
+        description: `Diskon kode ${String(r.code)}`,
+        type: r.type === 'fixed' ? 'fixed' : 'percent',
+        value: Number(r.value ?? 0),
+        min_order: Number(r.min_order ?? 0),
+        max_discount: r.max_discount != null ? Number(r.max_discount) : null,
+        active: Boolean(r.active),
+        used_count: Number(r.used_count ?? 0),
+      }));
+    } catch {
+      return INITIAL_PROMOS;
+    }
+  },
+
+  async findPromoByCode(code: string): Promise<PromoCode | undefined> {
+    const clean = code.trim().toUpperCase();
+    const list = await this.getPromos(false);
+    return list.find((p) => p.code.toUpperCase() === clean);
+  },
+
+  async createPromo(promo: Omit<PromoCode, 'id'>): Promise<PromoCode> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      if (store.promos.some((p) => p.code === promo.code)) {
+        throw new Error('Kode promo sudah ada.');
+      }
+      const created: PromoCode = { ...promo, id: `promo-${Date.now()}` };
+      store.promos.unshift(created);
+      writeLocalStore(store);
+      return created;
+    }
+    const rows = (await sql.query(
+      `insert into promo_codes (code, type, value, min_order, max_discount, active, used_count)
+       values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+      [promo.code, promo.type, promo.value, promo.min_order, promo.max_discount, promo.active, 0],
+    )) as Array<{ id: number }>;
+    return { ...promo, id: String(rows[0]?.id ?? Date.now()) };
+  },
+
+  async updatePromoActive(id: string, active: boolean): Promise<PromoCode | null> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = store.promos.find((p) => p.id === id);
+      if (!found) return null;
+      found.active = active;
+      writeLocalStore(store);
+      return found;
+    }
+    await sql.query('update promo_codes set active = $2 where id = $1', [Number(id), active]);
+    const list = await this.getPromos(false);
+    return list.find((p) => p.id === id) ?? null;
+  },
+
+  async deletePromo(id: string): Promise<void> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      store.promos = store.promos.filter((p) => p.id !== id);
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query('delete from promo_codes where id = $1', [Number(id)]);
+  },
+
+  async getOrders(): Promise<Order[]> {
+    const sql = getSqlClient();
+    if (!sql) {
+      return readLocalStore().orders;
+    }
+    const rows = (await sql.query(
+      `select o.*, s.category, s.unit_label,
+              p.reference as payment_proof_note, p.created_at as payment_proof_at
+       from orders o
+       left join services s on s.id = o.service_id
+       left join lateral (
+         select reference, created_at from payments
+         where order_id = o.id and provider = 'manual'
+         order by created_at desc limit 1
+       ) p on true
+       order by o.created_at desc
+       limit 250`,
+    )) as Array<Record<string, unknown>>;
+    return rows.map((r) => mapPgOrder(r));
+  },
+
+  async getOrderByCode(rawCode: string): Promise<Order | null> {
+    const code = normalizeCode(rawCode);
+    const sql = getSqlClient();
+    if (!sql) {
+      return readLocalStore().orders.find((o) => o.code === code) ?? null;
+    }
+    const rows = (await sql.query(
+      `select o.*, s.category, s.unit_label,
+              p.reference as payment_proof_note, p.created_at as payment_proof_at
+       from orders o
+       left join services s on s.id = o.service_id
+       left join lateral (
+         select reference, created_at from payments
+         where order_id = o.id and provider = 'manual'
+         order by created_at desc limit 1
+       ) p on true
+       where o.code = $1
+       limit 1`,
+      [code],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgOrder(rows[0]) : null;
+  },
+
+  async getOrdersByWa(wa: string): Promise<Order[]> {
+    const sql = getSqlClient();
+    if (!sql) {
+      return readLocalStore().orders.filter((o) => o.wa === wa);
+    }
+    const legacy = wa.startsWith('62') ? `0${wa.slice(2)}` : wa;
+    const rows = (await sql.query(
+      `select o.*, s.category, s.unit_label
+       from orders o
+       left join services s on s.id = o.service_id
+       where o.wa = $1 or o.wa = $2
+       order by o.created_at desc
+       limit 100`,
+      [wa, legacy],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((r) => mapPgOrder(r));
+  },
+
+  async createOrder(input: {
+    service: Service;
+    name: string;
+    wa: string;
+    brief: string;
+    fileLink: string;
+    fileName?: string;
+    qty: number | null;
+    widthCm: number | null;
+    heightCm: number | null;
+    unitRate: number | null;
+    subtotal: number | null;
+    discountAmount: number;
+    promoCode: string;
+    total: number | null;
+    deadlineAt: string | null;
+    snapshot: QuoteSnapshot | null;
+  }): Promise<Order> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = new Date().toISOString();
+      const code = makeLocalOrderCode(store);
+      if (input.promoCode) {
+        const promo = store.promos.find((p) => p.code === input.promoCode);
+        if (promo) promo.used_count += 1;
+      }
+      const order: Order = {
+        id: store.nextOrderId++,
+        code,
+        service_id: input.service.id,
+        service_label: input.service.name,
+        category: input.service.category,
+        name: input.name,
+        wa: input.wa,
+        brief: input.brief,
+        file_link: input.fileLink,
+        file_name: input.fileName || undefined,
+        qty: input.qty,
+        width_cm: input.widthCm,
+        height_cm: input.heightCm,
+        unit_label: input.service.unit_label || (input.service.pricing_model === 'area' ? 'm²' : 'paket'),
+        unit_rate: input.unitRate,
+        subtotal: input.subtotal,
+        discount_amount: input.discountAmount,
+        promo_code: input.promoCode,
+        price: input.total,
+        paid: false,
+        payment_status: 'none',
+        status: 'menunggu',
+        deadline_at: input.deadlineAt,
+        admin_note: '',
+        snapshot: input.snapshot,
+        created_at: now,
+        updated_at: now,
+      };
+      store.orders.unshift(order);
+      writeLocalStore(store);
+      return order;
+    }
+
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+    }).formatToParts(new Date());
+    const p = (t: string) => parts.find((x) => x.type === t)?.value ?? '00';
+    const dayKey = `${p('day')}${p('month')}${p('year')}`;
+    const counterRows = (await sql.query(
+      `insert into order_code_counters (day, last_seq) values ($1, 1)
+       on conflict (day) do update set last_seq = order_code_counters.last_seq + 1
+       returning last_seq`,
+      [dayKey],
+    )) as Array<{ last_seq: number }>;
+    const seq = Number(counterRows[0]?.last_seq ?? 1);
+    const code = `INT-${dayKey}${String(seq).padStart(3, '0')}`;
+    const accessToken = crypto.randomBytes(16).toString('hex');
+
+    if (input.promoCode) {
+      await sql.query(
+        'update promo_codes set used_count = used_count + 1 where upper(code) = $1',
+        [input.promoCode.toUpperCase()],
+      );
+    }
+
+    const rows = (await sql.query(
+      `insert into orders (
+         code, name, wa, service_id, service_label, brief, ref_link, file_url,
+         deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
+         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token
+       ) values (
+         $1,$2,$3,$4,$5,$6,$7,$7,
+         $8,$9,'menunggu',$10,$11,$12,$13,
+         $14,$15,$16,$17,$18,false,'unpaid',$19
+       ) returning *`,
+      [
+        code,
+        input.name,
+        input.wa,
+        input.service.id,
+        input.service.name,
+        input.brief,
+        input.fileLink || null,
+        input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
+        input.deadlineAt,
+        input.total,
+        input.subtotal,
+        input.discountAmount,
+        input.promoCode || null,
+        input.qty,
+        input.widthCm,
+        input.heightCm,
+        input.unitRate,
+        input.snapshot ? JSON.stringify(input.snapshot) : null,
+        accessToken,
+      ],
+    )) as Array<Record<string, unknown>>;
+
+    return mapPgOrder(rows[0], input.service.unit_label);
+  },
+
+  async saveManualPaymentProof(code: string, note: string): Promise<Order | null> {
+    const clean = normalizeCode(code);
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      order.payment_status = 'pending_review';
+      order.payment_proof_note = note;
+      order.payment_proof_at = new Date().toISOString();
+      order.updated_at = new Date().toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+
+    const existing = await this.getOrderByCode(clean);
+    if (!existing) return null;
+    await sql.query(
+      `insert into payments (order_id, provider, method, amount, status, reference)
+       values ($1, 'manual', 'transfer', $2, 'pending', $3)`,
+      [existing.id, existing.price ?? 0, note],
+    );
+    await sql.query(
+      `update orders set payment_status = 'pending_review', updated_at = now() where id = $1`,
+      [existing.id],
+    );
+    return this.getOrderByCode(clean);
+  },
+
+  async updateOrder(
+    code: string,
+    patch: {
+      status?: OrderStatus;
+      paid?: boolean;
+      payment_status?: PaymentReviewStatus;
+      price?: number | null;
+      admin_note?: string;
+      deadline_at?: string | null;
+    },
+  ): Promise<Order | null> {
+    const clean = normalizeCode(code);
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      if (patch.status !== undefined) order.status = patch.status;
+      if (typeof patch.paid === 'boolean') {
+        order.paid = patch.paid;
+        order.payment_status = patch.paid ? 'approved' : order.payment_status === 'approved' ? 'none' : order.payment_status;
+      }
+      if (patch.payment_status !== undefined) {
+        order.payment_status = patch.payment_status;
+        if (patch.payment_status === 'approved') order.paid = true;
+        if (patch.payment_status === 'rejected') order.paid = false;
+      }
+      if (patch.price !== undefined) order.price = patch.price;
+      if (patch.admin_note !== undefined) order.admin_note = patch.admin_note;
+      if (patch.deadline_at !== undefined) order.deadline_at = patch.deadline_at;
+      order.updated_at = new Date().toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+
+    const order = await this.getOrderByCode(clean);
+    if (!order) return null;
+    const nextStatus = patch.status ?? order.status;
+    let nextPaid = typeof patch.paid === 'boolean' ? patch.paid : order.paid;
+    let nextPayStatus = patch.payment_status ?? order.payment_status;
+    if (nextPayStatus === 'approved') nextPaid = true;
+    if (nextPayStatus === 'rejected') nextPaid = false;
+    const nextPrice = patch.price !== undefined ? patch.price : order.price;
+    const nextNote = patch.admin_note !== undefined ? patch.admin_note : order.admin_note;
+    const nextDeadline = patch.deadline_at !== undefined ? patch.deadline_at : order.deadline_at;
+
+    await sql.query(
+      `update orders set
+         status = $2,
+         paid = $3,
+         paid_at = case when $3 and paid_at is null then now() else paid_at end,
+         payment_status = $4,
+         price = $5,
+         note = $6,
+         deadline_at = $7,
+         deadline = $8,
+         updated_at = now()
+       where id = $1`,
+      [
+        order.id,
+        nextStatus,
+        nextPaid,
+        nextPaid ? 'paid' : nextPayStatus,
+        nextPrice,
+        nextNote,
+        nextDeadline,
+        nextDeadline ? nextDeadline.slice(0, 10) : null,
+      ],
+    );
+    return this.getOrderByCode(clean);
+  },
+
+  async bulkUpdateOrders(codes: string[], payload: { status?: OrderStatus; paid?: boolean }): Promise<number> {
+    let count = 0;
+    for (const raw of codes) {
+      const updated = await this.updateOrder(raw, {
+        status: payload.status,
+        paid: payload.paid,
+        payment_status: payload.paid ? 'approved' : undefined,
+      });
+      if (updated) count += 1;
+    }
+    return count;
+  },
+
+  async deleteOrder(code: string): Promise<boolean> {
+    const clean = normalizeCode(code);
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = store.orders.length;
+      store.orders = store.orders.filter((o) => o.code !== clean);
+      writeLocalStore(store);
+      return store.orders.length < before;
+    }
+    const rows = (await sql.query('delete from orders where code = $1 returning id', [clean])) as Array<{
+      id: number;
+    }>;
+    return rows.length > 0;
+  },
+
+  async getReviews(onlyApproved = false): Promise<Review[]> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const reviews = readLocalStore().reviews;
+      return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
+    }
+    try {
+      const rows = (await sql.query(
+        `select r.*, o.code as order_code
+         from reviews r
+         left join orders o on o.id = r.order_id
+         ${onlyApproved ? 'where r.approved = true' : ''}
+         order by r.created_at desc
+         limit 100`,
+      )) as Array<Record<string, unknown>>;
+      return rows.map((r) => ({
+        id: String(r.id),
+        order_code: r.order_code ? String(r.order_code) : undefined,
+        name: String(r.name),
+        role: 'Pelanggan in.torma',
+        rating: Number(r.rating ?? 5),
+        comment: String(r.comment ?? ''),
+        approved: Boolean(r.approved),
+        created_at: new Date(String(r.created_at ?? Date.now())).toISOString(),
+      }));
+    } catch {
+      return INITIAL_REVIEWS;
+    }
+  },
+
+  async createReview(input: {
+    orderCode?: string;
+    name: string;
+    role: string;
+    rating: number;
+    comment: string;
+  }): Promise<Review> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const review: Review = {
+        id: `rev-${Date.now()}`,
+        order_code: input.orderCode,
+        name: input.name,
+        role: input.role,
+        rating: input.rating,
+        comment: input.comment,
+        approved: true,
+        created_at: new Date().toISOString(),
+      };
+      store.reviews.unshift(review);
+      writeLocalStore(store);
+      return review;
+    }
+
+    let orderId: number | null = null;
+    if (input.orderCode) {
+      const order = await this.getOrderByCode(input.orderCode);
+      orderId = order?.id ?? null;
+    }
+    const rows = (await sql.query(
+      `insert into reviews (order_id, name, rating, comment, approved)
+       values ($1, $2, $3, $4, true) returning id, created_at`,
+      [orderId, input.name, input.rating, input.comment],
+    )) as Array<{ id: number; created_at: string }>;
+    return {
+      id: String(rows[0]?.id ?? Date.now()),
+      order_code: input.orderCode,
+      name: input.name,
+      role: input.role,
+      rating: input.rating,
+      comment: input.comment,
+      approved: true,
+      created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString(),
+    };
+  },
+
+  async moderateReview(id: string, approved: boolean): Promise<Review | null> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = store.reviews.find((r) => r.id === id);
+      if (!found) return null;
+      found.approved = approved;
+      writeLocalStore(store);
+      return found;
+    }
+    await sql.query('update reviews set approved = $2 where id = $1', [Number(id), approved]);
+    const list = await this.getReviews(false);
+    return list.find((r) => r.id === id) ?? null;
+  },
+
+  async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      store.audits.unshift({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actor,
+        action,
+        target,
+        detail,
+        created_at: new Date().toISOString(),
+      });
+      if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
+      writeLocalStore(store);
+      return;
+    }
+    await sql
+      .query(
+        `insert into audit_log (actor, action, entity, entity_id, meta)
+         values ($1, $2, $3, $4, $5::jsonb)`,
+        [actor, action, target, target, JSON.stringify({ detail })],
+      )
+      .catch(() => undefined);
+  },
+
+  async getAudits(limit = 60): Promise<AuditEntry[]> {
+    const sql = getSqlClient();
+    if (!sql) {
+      return readLocalStore().audits.slice(0, limit);
+    }
+    try {
+      const rows = (await sql.query(
+        `select id, actor, action, entity, entity_id, meta, created_at
+         from audit_log order by created_at desc limit $1`,
+        [limit],
+      )) as Array<Record<string, unknown>>;
+      return rows.map((r) => {
+        const meta = r.meta as { detail?: string } | null;
+        return {
+          id: String(r.id),
+          actor: String(r.actor ?? 'admin'),
+          action: String(r.action),
+          target: String(r.entity_id ?? r.entity ?? ''),
+          detail: meta?.detail || JSON.stringify(r.meta ?? ''),
+          created_at: new Date(String(r.created_at)).toISOString(),
+        };
+      });
+    } catch {
+      return [];
+    }
+  },
+
+  async recordUpload(rec: Omit<UploadRecord, 'id'>): Promise<UploadRecord> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const created: UploadRecord = { ...rec, id: store.uploads.length + 1 };
+      store.uploads.unshift(created);
+      writeLocalStore(store);
+      return created;
+    }
+    const rows = (await sql.query(
+      `insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link)
+       values ($1,$2,$3,$4,'drive',$5,$6) returning id`,
+      [rec.code, rec.file_name, rec.mime, rec.size, rec.drive_file_id, rec.drive_web_link],
+    )) as Array<{ id: number }>;
+    return { ...rec, id: Number(rows[0]?.id ?? 0) };
+  },
+
+  async getUploadByCode(code: string): Promise<UploadRecord | null> {
+    const sql = getSqlClient();
+    if (!sql) {
+      return readLocalStore().uploads.find((u) => u.code === code) ?? null;
+    }
+    const rows = (await sql.query(
+      'select id, code, file_name, mime, size, drive_file_id, drive_web_link from uploads where code = $1 limit 1',
+      [code],
+    )) as Array<Record<string, unknown>>;
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      id: Number(r.id),
+      code: String(r.code),
+      file_name: String(r.file_name),
+      mime: String(r.mime),
+      size: Number(r.size),
+      drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
+      drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null,
+    };
+  },
+
+  async saveMidtransCharge(orderId: number, charge: PaymentRecord): Promise<void> {
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      store.payments = [
+        charge,
+        ...store.payments.filter(
+          (p) => !(p.order_code === charge.order_code && p.provider === 'midtrans' && p.status === 'pending'),
+        ),
+      ];
+      writeLocalStore(store);
+      return;
+    }
+
+    await sql.query(
+      `update payments set status = 'failed'
+       where order_id = $1 and provider = 'midtrans' and status = 'pending'`,
+      [orderId],
+    );
+    await sql.query(
+      `insert into payments (order_id, provider, method, amount, status, reference, raw)
+       values ($1, 'midtrans', $2, $3, 'pending', $4, $5::jsonb)`,
+      [
+        orderId,
+        charge.method,
+        charge.amount,
+        charge.order_id_used,
+        JSON.stringify({
+          order_id_used: charge.order_id_used,
+          expires_at: charge.expires_at,
+          qr_string: charge.qr_string,
+          va_number: charge.va_number,
+          bank: charge.bank,
+        }),
+      ],
+    );
+  },
+
+  async getPendingMidtransCharge(order: Order): Promise<PaymentRecord | null> {
+    const sql = getSqlClient();
+    if (!sql) {
+      return (
+        readLocalStore().payments.find(
+          (p) => p.order_code === order.code && p.provider === 'midtrans' && p.status === 'pending',
+        ) ?? null
+      );
+    }
+    const rows = (await sql.query(
+      `select method, amount, status,
+              coalesce(raw->>'order_id_used', reference) as order_id_used,
+              raw->>'expires_at' as expires_at,
+              raw->>'qr_string' as qr_string,
+              raw->>'va_number' as va_number,
+              raw->>'bank' as bank
+       from payments
+       where order_id = $1 and provider = 'midtrans' and status = 'pending'
+       order by created_at desc limit 1`,
+      [order.id],
+    )) as Array<Record<string, unknown>>;
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      order_code: order.code,
+      provider: 'midtrans',
+      method: String(r.method),
+      amount: Number(r.amount),
+      status: String(r.status),
+      order_id_used: String(r.order_id_used ?? ''),
+      expires_at: r.expires_at ? String(r.expires_at) : null,
+      qr_string: r.qr_string ? String(r.qr_string) : undefined,
+      va_number: r.va_number ? String(r.va_number) : undefined,
+      bank: r.bank ? String(r.bank) : undefined,
+    };
+  },
+
+  async settleMidtransOrder(orderCode: string, orderIdUsed: string): Promise<Order | null> {
+    const clean = normalizeCode(orderCode);
+    const sql = getSqlClient();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      order.paid = true;
+      order.payment_status = 'approved';
+      order.updated_at = new Date().toISOString();
+      const p = store.payments.find((x) => x.order_id_used === orderIdUsed);
+      if (p) p.status = 'paid';
+      writeLocalStore(store);
+      return order;
+    }
+
+    const order = await this.getOrderByCode(clean);
+    if (!order) return null;
+    await sql.query(
+      `update orders set paid = true, paid_at = coalesce(paid_at, now()),
+              payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
+       where id = $1`,
+      [order.id],
+    );
+    await sql.query(
+      `update payments set status = 'paid', paid_at = now()
+       where order_id = $1 and provider = 'midtrans' and (reference = $2 or raw->>'order_id_used' = $2)`,
+      [order.id, orderIdUsed],
+    );
+    return this.getOrderByCode(clean);
+  },
+
+  async enqueueWaOutbox(to: string, content: string, idempotencyKey: string, ok: boolean, err?: string) {
+    const sql = getSqlClient();
+    if (!sql) return;
+    await sql
+      .query(
+        `insert into wa_outbox (to_number, content, status, attempts, last_error, idempotency_key, sent_at)
+         values ($1, $2, $3, 1, $4, $5, $6)
+         on conflict (idempotency_key) where idempotency_key is not null do nothing`,
+        [
+          to,
+          content.slice(0, 4000),
+          ok ? 'sent' : 'pending',
+          err ? err.slice(0, 500) : null,
+          idempotencyKey,
+          ok ? new Date().toISOString() : null,
+        ],
+      )
+      .catch(() => undefined);
+  },
+};
