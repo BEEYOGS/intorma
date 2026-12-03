@@ -10,7 +10,6 @@ import {
   CreditCard,
   ExternalLink,
   Receipt,
-  QrCode,
   RefreshCw,
   Search,
   Send,
@@ -116,6 +115,25 @@ function StudioQrisCard({
         </div>
       </div>
     </div>
+  );
+}
+
+const PAYMENT_LOGO_SRC: Record<string, string> = {
+  qris: '/logos/qris.svg',
+  bca: '/logos/bca.svg',
+  bca_va: '/logos/bca.svg',
+  bni_va: '/logos/bni.svg',
+  bri_va: '/logos/bri.svg',
+  permata_va: '/logos/permata.svg',
+};
+
+function PaymentLogo({ id, className = 'h-6' }: { id: string; className?: string }) {
+  const src = PAYMENT_LOGO_SRC[id];
+  if (!src) return null;
+  return (
+    <span className="flex w-full items-center justify-center rounded-sm bg-white px-2 py-1.5">
+      <img src={src} alt="" className={`${className} w-auto max-w-full object-contain`} />
+    </span>
   );
 }
 
@@ -895,13 +913,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                           setGatewayMethod(m.id);
                                           setMidtransCharge(null);
                                         }}
-                                        className={`rounded-md border px-2.5 py-2 text-[11px] font-medium text-left transition-colors cursor-pointer ${
+                                        aria-label={m.label}
+                                        title={m.label}
+                                        className={`rounded-md border p-2 transition-colors cursor-pointer ${
                                           active
-                                            ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
-                                            : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                                            ? 'border-neutral-950 ring-2 ring-neutral-950 dark:border-white dark:ring-white'
+                                            : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
                                         }`}
                                       >
-                                        {m.label}
+                                        <PaymentLogo id={m.id} />
                                       </button>
                                     );
                                   })}
@@ -911,8 +931,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               {midtransCharge ? (
                                 <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-3">
                                   <div className="flex items-center justify-between gap-2 text-xs">
-                                    <span className="font-mono font-semibold text-[var(--text-primary)] uppercase">
-                                      {midtransCharge.bank || midtransCharge.method}
+                                    <span className="w-20">
+                                      <PaymentLogo id={midtransCharge.method} className="h-4" />
                                     </span>
                                     <span className="font-mono text-[11px] text-[var(--text-muted)]">
                                       Berlaku s.d. {tanggalJam(midtransCharge.expiresAt)}
@@ -991,25 +1011,32 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                 <div className="grid grid-cols-3 gap-1.5">
                                   {(
                                     [
-                                      { id: 'bca', label: 'Transfer BCA', Icon: Building2 },
-                                      { id: 'qris', label: 'QRIS', Icon: QrCode },
-                                      { id: 'tunai', label: 'Tunai', Icon: Store },
+                                      { id: 'bca', label: 'Transfer BCA' },
+                                      { id: 'qris', label: 'QRIS' },
+                                      { id: 'tunai', label: 'Tunai' },
                                     ] as const
-                                  ).map(({ id, label, Icon }) => {
+                                  ).map(({ id, label }) => {
                                     const active = payMethod === id;
                                     return (
                                       <button
                                         key={id}
                                         type="button"
                                         onClick={() => setPayMethod(id)}
-                                        className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-2.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                                        aria-label={label}
+                                        title={label}
+                                        className={`flex items-center justify-center rounded-md border p-2 min-h-12 transition-colors cursor-pointer ${
                                           active
-                                            ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
-                                            : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                            ? 'border-neutral-950 ring-2 ring-neutral-950 dark:border-white dark:ring-white'
+                                            : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
                                         }`}
                                       >
-                                        <Icon aria-hidden="true" className="size-3.5" />
-                                        <span className="whitespace-nowrap">{label}</span>
+                                        {id === 'tunai' ? (
+                                          <span className="flex w-full items-center justify-center rounded-sm bg-[var(--bg)] px-2 py-1.5 text-[var(--text-primary)]">
+                                            <Store aria-hidden="true" className="size-5" />
+                                          </span>
+                                        ) : (
+                                          <PaymentLogo id={id} />
+                                        )}
                                       </button>
                                     );
                                   })}

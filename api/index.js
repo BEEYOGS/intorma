@@ -2926,6 +2926,14 @@ function makeUniqueMidtransOrderId(code, method, price, attempt = 1) {
   const digest = crypto3.createHash("sha256").update(`${code}|${method}|${Math.round(price)}|${attempt}`).digest("hex").slice(0, 8).toUpperCase();
   return `${code}-P${digest}`;
 }
+async function qrDataUrlFromString(qrString) {
+  return QRCode.toDataURL(qrString, {
+    margin: 1,
+    width: 512,
+    errorCorrectionLevel: "M",
+    color: { dark: "#09090b", light: "#ffffff" }
+  });
+}
 async function createMidtransCharge(order, method, attempt = 1) {
   const env = getEnv();
   if (!env.midtrans.enabled) {
@@ -2977,12 +2985,7 @@ async function createMidtransCharge(order, method, attempt = 1) {
     throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
   }
   const qrString = data.qr_string;
-  let qrDataUrl = qrString ? await QRCode.toDataURL(qrString, {
-    margin: 1,
-    width: 512,
-    errorCorrectionLevel: "M",
-    color: { dark: "#09090b", light: "#ffffff" }
-  }) : void 0;
+  let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
   if (!qrDataUrl && method === "qris") {
     const action = data.actions?.find((item) => item.name === "generate-qr-code-v2") ?? data.actions?.find((item) => item.name === "generate-qr-code");
     if (action?.url) {
@@ -4173,9 +4176,25 @@ ${newOrder.service_label}`;
       return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
     }
     try {
+      const pending = await storeRepo.getPendingMidtransCharge(order);
+      const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (method === "qris" ? pending.qr_string : pending.va_number);
+      if (pending && reusable) {
+        return res.json({
+          method,
+          transactionId: pending.order_id_used,
+          orderIdUsed: pending.order_id_used,
+          status: "pending",
+          expiresAt: pending.expires_at,
+          qrString: pending.qr_string,
+          qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
+          vaNumber: pending.va_number,
+          bank: pending.bank
+        });
+      }
       const charge = await createMidtransCharge(
         { code: order.code, price: order.price, name: order.name, wa: order.wa },
-        method
+        method,
+        Date.now()
       );
       await storeRepo.saveMidtransCharge(order.id, {
         order_code: order.code,

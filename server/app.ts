@@ -12,6 +12,7 @@ import {
 import {
   createMidtransCharge,
   getMidtransStatus,
+  qrDataUrlFromString,
   isMidtransSettled,
   verifyMidtransSignature,
 } from './gateways/midtrans';
@@ -358,9 +359,34 @@ export function createApiApp(): express.Express {
     }
 
     try {
+      // Pakai ulang tagihan pending yang belum kedaluwarsa (misal setelah reload halaman).
+      const pending = await storeRepo.getPendingMidtransCharge(order);
+      const reusable =
+        pending &&
+        pending.method === method &&
+        pending.amount === order.price &&
+        pending.expires_at &&
+        Date.parse(pending.expires_at) > Date.now() + 60_000 &&
+        (method === 'qris' ? pending.qr_string : pending.va_number);
+      if (pending && reusable) {
+        return res.json({
+          method,
+          transactionId: pending.order_id_used,
+          orderIdUsed: pending.order_id_used,
+          status: 'pending',
+          expiresAt: pending.expires_at,
+          qrString: pending.qr_string,
+          qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : undefined,
+          vaNumber: pending.va_number,
+          bank: pending.bank,
+        });
+      }
+
+      // Nonce unik per tagihan baru: Midtrans menolak order_id yang sama (duplicate order ID).
       const charge = await createMidtransCharge(
         { code: order.code, price: order.price, name: order.name, wa: order.wa },
         method,
+        Date.now(),
       );
       await storeRepo.saveMidtransCharge(order.id, {
         order_code: order.code,

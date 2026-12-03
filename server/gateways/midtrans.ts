@@ -55,6 +55,15 @@ export function makeUniqueMidtransOrderId(
   return `${code}-P${digest}`;
 }
 
+export async function qrDataUrlFromString(qrString: string): Promise<string> {
+  return QRCode.toDataURL(qrString, {
+    margin: 1,
+    width: 512,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#09090b', light: '#ffffff' },
+  });
+}
+
 export async function createMidtransCharge(
   order: { code: string; price: number; name: string; wa: string },
   method: GatewayPaymentMethod,
@@ -126,14 +135,7 @@ export async function createMidtransCharge(
   }
 
   const qrString = data.qr_string;
-  let qrDataUrl = qrString
-    ? await QRCode.toDataURL(qrString, {
-        margin: 1,
-        width: 512,
-        errorCorrectionLevel: 'M',
-        color: { dark: '#09090b', light: '#ffffff' },
-      })
-    : undefined;
+  let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : undefined;
 
   if (!qrDataUrl && method === 'qris') {
     const action =
