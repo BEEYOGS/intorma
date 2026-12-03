@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-import { neon } from '@neondatabase/serverless';
+import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
 import { getEnv } from './env';
 import {
   INITIAL_ORDERS,
@@ -66,10 +66,317 @@ interface LocalStoreState {
   adminPasswordHash?: string;
 }
 
-function getSqlClient() {
+let schemaReadyForUrl: string | null = null;
+let schemaInitPromise: Promise<void> | null = null;
+
+async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUrl: string): Promise<void> {
+  if (schemaReadyForUrl === databaseUrl) return;
+  if (schemaInitPromise) return schemaInitPromise;
+
+  schemaInitPromise = (async () => {
+    try {
+      const check = (await sql.query(
+        `select to_regclass('public.orders')::text as orders_tbl,
+                to_regclass('public.admin_accounts')::text as admin_tbl`,
+      )) as Array<{ orders_tbl: string | null; admin_tbl: string | null }>;
+
+      const hasOrders = Boolean(check[0]?.orders_tbl);
+      const hasAdmin = Boolean(check[0]?.admin_tbl);
+
+      if (!hasOrders) {
+        await sql.query(`create table if not exists services (
+          id text primary key,
+          name text not null,
+          blurb text not null default '',
+          price_from int not null default 0,
+          days int not null default 3,
+          sort int not null default 0,
+          active boolean not null default true,
+          pricing_mode text not null default 'flat',
+          unit_label text not null default '',
+          min_qty numeric(10,2) not null default 1,
+          max_qty numeric(10,2) not null default 10000,
+          category text not null default 'design',
+          pricing_model text,
+          min_price int not null default 0,
+          round_to int not null default 0,
+          min_area_m2 numeric(10,2) not null default 1,
+          requires_file boolean not null default false,
+          price_note text not null default ''
+        )`);
+
+        await sql.query(`create table if not exists service_option_groups (
+          id serial primary key,
+          service_id text not null references services(id) on delete cascade,
+          code text not null,
+          label text not null,
+          help text,
+          select_type text not null default 'single',
+          required boolean not null default true,
+          sort int not null default 0,
+          active boolean not null default true,
+          unique (service_id, code)
+        )`);
+
+        await sql.query(`create table if not exists service_options (
+          id serial primary key,
+          group_id int not null references service_option_groups(id) on delete cascade,
+          code text not null,
+          label text not null,
+          description text,
+          price_delta int not null default 0,
+          delta_basis text not null default 'unit',
+          is_default boolean not null default false,
+          sort int not null default 0,
+          active boolean not null default true,
+          unique (group_id, code)
+        )`);
+
+        await sql.query(`create table if not exists orders (
+          id serial primary key,
+          code text unique not null,
+          name text not null,
+          wa text not null,
+          service_id text references services(id),
+          service_label text,
+          brief text not null default '',
+          ref_link text,
+          file_url text,
+          file_name text,
+          deadline date,
+          deadline_at timestamptz,
+          status text not null default 'menunggu',
+          price int,
+          subtotal int,
+          discount_amount int not null default 0,
+          promo_code text,
+          qty numeric(10,2),
+          width_cm numeric(10,2),
+          height_cm numeric(10,2),
+          unit_rate numeric(10,2),
+          options jsonb,
+          note text,
+          paid boolean not null default false,
+          paid_at timestamptz,
+          payment_method text not null default 'transfer',
+          payment_status text not null default 'unpaid',
+          access_token text,
+          created_at timestamptz not null default now(),
+          updated_at timestamptz not null default now()
+        )`);
+
+        await sql.query(`create table if not exists payments (
+          id serial primary key,
+          order_id int not null references orders(id) on delete cascade,
+          provider text not null default 'manual',
+          method text not null default 'transfer',
+          amount int not null,
+          status text not null default 'pending',
+          reference text,
+          proof_url text,
+          raw jsonb,
+          created_at timestamptz not null default now(),
+          paid_at timestamptz
+        )`);
+
+        await sql.query(`create table if not exists app_settings (
+          key text primary key,
+          value text not null default '',
+          updated_at timestamptz not null default now()
+        )`);
+
+        await sql.query(`create table if not exists promo_codes (
+          id serial primary key,
+          code text unique not null,
+          type text not null check (type in ('percent', 'fixed')),
+          value numeric(10,2) not null,
+          min_order int not null default 0,
+          max_discount int,
+          usage_limit int,
+          used_count int not null default 0,
+          active boolean not null default true,
+          expires_at timestamptz,
+          created_at timestamptz not null default now()
+        )`);
+
+        await sql.query(`create table if not exists reviews (
+          id serial primary key,
+          order_id int references orders(id) on delete set null,
+          name text not null,
+          rating int not null check (rating between 1 and 5),
+          comment text not null,
+          approved boolean not null default false,
+          created_at timestamptz not null default now()
+        )`);
+
+        await sql.query(`create table if not exists uploads (
+          id serial primary key,
+          code text not null unique,
+          file_name text not null,
+          mime text not null,
+          size bigint not null,
+          storage text not null default 'drive',
+          drive_file_id text,
+          drive_web_link text,
+          created_at timestamptz not null default now()
+        )`);
+
+        await sql.query(`create table if not exists audit_log (
+          id bigserial primary key,
+          actor text not null default 'admin',
+          action text not null,
+          entity text not null,
+          entity_id text,
+          meta jsonb,
+          created_at timestamptz not null default now()
+        )`);
+
+        await sql.query(`create table if not exists order_code_counters (
+          day char(6) primary key,
+          last_seq int not null default 0
+        )`);
+
+        await sql.query(`create table if not exists wa_outbox (
+          id bigserial primary key,
+          to_number text not null,
+          content text not null,
+          status text not null default 'pending',
+          attempts int not null default 0,
+          last_error text,
+          idempotency_key text,
+          next_attempt_at timestamptz not null default now(),
+          created_at timestamptz not null default now(),
+          sent_at timestamptz
+        )`);
+
+        await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
+      }
+
+      const svcCountRows = (await sql.query(
+        'select count(*)::int as total from services',
+      )) as Array<{ total: number }>;
+      const hasServices = Number(svcCountRows[0]?.total ?? 0) > 0;
+
+      if (!hasServices) {
+        const { waNumber } = getEnv();
+        const defaultSettings: Array<[string, string]> = [
+          ['payment_enabled', INITIAL_PAYMENT_SETTINGS.enabled ? '1' : '0'],
+          ['bank_name', INITIAL_PAYMENT_SETTINGS.bankName],
+          ['bank_account', INITIAL_PAYMENT_SETTINGS.bankAccount],
+          ['bank_holder', INITIAL_PAYMENT_SETTINGS.bankHolder],
+          ['payment_note', INITIAL_PAYMENT_SETTINGS.note],
+          ['wa_number', waNumber || INITIAL_PAYMENT_SETTINGS.waNumber],
+          ['wa_display', INITIAL_PAYMENT_SETTINGS.waDisplay],
+          ['reminders_enabled', INITIAL_PAYMENT_SETTINGS.reminderEnabled ? '1' : '0'],
+          ['admin_digest_enabled', INITIAL_PAYMENT_SETTINGS.digestEnabled ? '1' : '0'],
+          ['reorder_enabled', INITIAL_PAYMENT_SETTINGS.reorderEnabled ? '1' : '0'],
+        ];
+        for (const [k, v] of defaultSettings) {
+          await sql.query(
+            `insert into app_settings (key, value) values ($1, $2) on conflict (key) do nothing`,
+            [k, v],
+          );
+        }
+
+        await sql.query(
+          `insert into promo_codes (code, type, value, min_order, max_discount, usage_limit, active)
+           values ('REORDER10', 'percent', 10, 100000, 100000, 500, true)
+           on conflict (code) do nothing`,
+        );
+
+        for (const svc of INITIAL_SERVICES) {
+          await sql.query(
+            `insert into services (
+               id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+               min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
+               requires_file, price_note
+             ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+             on conflict (id) do nothing`,
+            [
+              svc.id,
+              svc.name,
+              svc.blurb,
+              svc.price_from,
+              svc.days,
+              svc.sort,
+              svc.active,
+              svc.pricing_model === 'area' ? 'per_unit' : svc.pricing_model,
+              svc.unit_label,
+              svc.min_qty,
+              svc.max_qty,
+              svc.category,
+              svc.pricing_model,
+              svc.min_price,
+              svc.round_to,
+              svc.min_area_m2,
+              svc.requires_file,
+              svc.price_note,
+            ],
+          );
+
+          for (let gIdx = 0; gIdx < svc.option_groups.length; gIdx++) {
+            const grp = svc.option_groups[gIdx];
+            const gRows = (await sql.query(
+              `insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+               values ($1,$2,$3,$4,$5,$6,$7,true)
+               on conflict (service_id, code) do update set label = excluded.label
+               returning id`,
+              [svc.id, grp.code, grp.label, grp.help ?? null, grp.select_type, grp.required, gIdx + 1],
+            )) as Array<{ id: number }>;
+            const groupId = Number(gRows[0]?.id);
+            if (!groupId) continue;
+            for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
+              const opt = grp.options[oIdx];
+              await sql.query(
+                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,true)
+                 on conflict (group_id, code) do nothing`,
+                [
+                  groupId,
+                  opt.code,
+                  opt.label,
+                  opt.description ?? null,
+                  opt.price_delta,
+                  opt.delta_basis,
+                  Boolean(opt.is_default),
+                  oIdx + 1,
+                ],
+              );
+            }
+          }
+        }
+      }
+
+      if (!hasAdmin) {
+        await sql.query(`create table if not exists admin_accounts (
+          id serial primary key,
+          username text unique not null,
+          label text not null default '',
+          password_hash text not null,
+          active boolean not null default true,
+          role text not null default 'operator',
+          token_version int not null default 0,
+          created_at timestamptz not null default now(),
+          updated_at timestamptz not null default now(),
+          last_login_at timestamptz
+        )`);
+      }
+
+      schemaReadyForUrl = databaseUrl;
+    } finally {
+      schemaInitPromise = null;
+    }
+  })();
+
+  return schemaInitPromise;
+}
+
+async function getReadySql() {
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
-  return neon(databaseUrl);
+  const sql = neon(databaseUrl);
+  await ensureNeonSchema(sql, databaseUrl).catch(() => undefined);
+  return sql;
 }
 
 function resolveStorePath(): string {
@@ -224,7 +531,7 @@ async function verifyScryptHash(password: string, stored: string): Promise<boole
 export const storeRepo = {
   async checkHealth(): Promise<{ ok: boolean; driver: 'neon' | 'local-json'; latencyMs: number }> {
     const started = Date.now();
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       readLocalStore();
       return { ok: true, driver: 'local-json', latencyMs: Date.now() - started };
@@ -245,7 +552,7 @@ export const storeRepo = {
     if (env.adminPassword) {
       return { needsSetup: false, envPasswordConfigured: true };
     }
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (sql) {
       try {
         const rows = (await sql.query(
@@ -276,7 +583,7 @@ export const storeRepo = {
     }
 
     const passwordHash = await hashScryptPassword(password);
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (sql) {
       await sql.query(`
         create table if not exists admin_accounts (
@@ -323,7 +630,7 @@ export const storeRepo = {
       }
     }
 
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (sql) {
       try {
         const rows = (await sql.query(
@@ -352,7 +659,7 @@ export const storeRepo = {
 
   async getSettings(): Promise<PaymentSettings> {
     const env = getEnv();
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().settings;
     }
@@ -383,7 +690,7 @@ export const storeRepo = {
   },
 
   async updateSettings(patch: Partial<PaymentSettings>): Promise<PaymentSettings> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       store.settings = { ...store.settings, ...patch };
@@ -418,7 +725,7 @@ export const storeRepo = {
   },
 
   async getServices(includeInactive = false): Promise<Service[]> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const list = readLocalStore().services;
       return (includeInactive ? list : list.filter((s) => s.active)).sort(
@@ -526,7 +833,7 @@ export const storeRepo = {
   },
 
   async createService(service: Service): Promise<Service> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       if (store.services.some((s) => s.id === service.id)) {
@@ -568,7 +875,7 @@ export const storeRepo = {
   },
 
   async updateService(id: string, patch: Partial<Service>): Promise<Service | null> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const svc = store.services.find((s) => s.id === id);
@@ -604,7 +911,7 @@ export const storeRepo = {
   },
 
   async deleteService(id: string): Promise<void> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       store.services = store.services.filter((s) => s.id !== id);
@@ -615,7 +922,7 @@ export const storeRepo = {
   },
 
   async getPromos(onlyActive = false): Promise<PromoCode[]> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const promos = readLocalStore().promos;
       return onlyActive ? promos.filter((p) => p.active) : promos;
@@ -650,7 +957,7 @@ export const storeRepo = {
   },
 
   async createPromo(promo: Omit<PromoCode, 'id'>): Promise<PromoCode> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       if (store.promos.some((p) => p.code === promo.code)) {
@@ -670,7 +977,7 @@ export const storeRepo = {
   },
 
   async updatePromoActive(id: string, active: boolean): Promise<PromoCode | null> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const found = store.promos.find((p) => p.id === id);
@@ -685,7 +992,7 @@ export const storeRepo = {
   },
 
   async deletePromo(id: string): Promise<void> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       store.promos = store.promos.filter((p) => p.id !== id);
@@ -696,7 +1003,7 @@ export const storeRepo = {
   },
 
   async getOrders(): Promise<Order[]> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().orders;
     }
@@ -718,7 +1025,7 @@ export const storeRepo = {
 
   async getOrderByCode(rawCode: string): Promise<Order | null> {
     const code = normalizeCode(rawCode);
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().orders.find((o) => o.code === code) ?? null;
     }
@@ -740,7 +1047,7 @@ export const storeRepo = {
   },
 
   async getOrdersByWa(wa: string): Promise<Order[]> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().orders.filter((o) => o.wa === wa);
     }
@@ -775,7 +1082,7 @@ export const storeRepo = {
     deadlineAt: string | null;
     snapshot: QuoteSnapshot | null;
   }): Promise<Order> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const now = new Date().toISOString();
@@ -881,7 +1188,7 @@ export const storeRepo = {
 
   async saveManualPaymentProof(code: string, note: string): Promise<Order | null> {
     const clean = normalizeCode(code);
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const order = store.orders.find((o) => o.code === clean);
@@ -920,7 +1227,7 @@ export const storeRepo = {
     },
   ): Promise<Order | null> {
     const clean = normalizeCode(code);
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const order = store.orders.find((o) => o.code === clean);
@@ -995,7 +1302,7 @@ export const storeRepo = {
 
   async deleteOrder(code: string): Promise<boolean> {
     const clean = normalizeCode(code);
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const before = store.orders.length;
@@ -1010,7 +1317,7 @@ export const storeRepo = {
   },
 
   async getReviews(onlyApproved = false): Promise<Review[]> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const reviews = readLocalStore().reviews;
       return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
@@ -1046,7 +1353,7 @@ export const storeRepo = {
     rating: number;
     comment: string;
   }): Promise<Review> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const review: Review = {
@@ -1087,7 +1394,7 @@ export const storeRepo = {
   },
 
   async moderateReview(id: string, approved: boolean): Promise<Review | null> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const found = store.reviews.find((r) => r.id === id);
@@ -1102,7 +1409,7 @@ export const storeRepo = {
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       store.audits.unshift({
@@ -1127,7 +1434,7 @@ export const storeRepo = {
   },
 
   async getAudits(limit = 60): Promise<AuditEntry[]> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().audits.slice(0, limit);
     }
@@ -1154,7 +1461,7 @@ export const storeRepo = {
   },
 
   async recordUpload(rec: Omit<UploadRecord, 'id'>): Promise<UploadRecord> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const created: UploadRecord = { ...rec, id: store.uploads.length + 1 };
@@ -1171,7 +1478,7 @@ export const storeRepo = {
   },
 
   async getUploadByCode(code: string): Promise<UploadRecord | null> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().uploads.find((u) => u.code === code) ?? null;
     }
@@ -1193,7 +1500,7 @@ export const storeRepo = {
   },
 
   async saveMidtransCharge(orderId: number, charge: PaymentRecord): Promise<void> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       store.payments = [
@@ -1231,7 +1538,7 @@ export const storeRepo = {
   },
 
   async getPendingMidtransCharge(order: Order): Promise<PaymentRecord | null> {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       return (
         readLocalStore().payments.find(
@@ -1269,7 +1576,7 @@ export const storeRepo = {
 
   async settleMidtransOrder(orderCode: string, orderIdUsed: string): Promise<Order | null> {
     const clean = normalizeCode(orderCode);
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const order = store.orders.find((o) => o.code === clean);
@@ -1300,7 +1607,7 @@ export const storeRepo = {
   },
 
   async enqueueWaOutbox(to: string, content: string, idempotencyKey: string, ok: boolean, err?: string) {
-    const sql = getSqlClient();
+    const sql = await getReadySql();
     if (!sql) return;
     await sql
       .query(
