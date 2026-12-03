@@ -7,7 +7,7 @@
     "dev": "tsx server.ts",
     "build:api": "esbuild server/api-entry.ts --platform=node --packages=external --bundle --format=esm --outfile=api/index.js",
     "build": "vite build && npm run build:api",
-    "start": "vite build && tsx server.ts",
+    "start": "tsx server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
