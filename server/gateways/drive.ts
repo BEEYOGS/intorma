@@ -28,16 +28,37 @@ export function verifyUploadToken(token: string | undefined): { sessionId: strin
   return { sessionId };
 }
 
+function parseServiceAccountCredentials(raw: string): { client_email: string; private_key: string } {
+  const trimmed = raw.trim();
+  const jsonText = trimmed.startsWith('{')
+    ? trimmed
+    : Buffer.from(trimmed, 'base64').toString('utf8');
+  const parsed = JSON.parse(jsonText) as { client_email?: string; private_key?: string };
+  if (!parsed.client_email || !parsed.private_key) {
+    throw new Error('Format JSON service account Google Drive tidak lengkap.');
+  }
+  return {
+    client_email: parsed.client_email,
+    private_key: parsed.private_key.replace(/\\n/g, '\n'),
+  };
+}
+
 export async function getDriveAccessToken(): Promise<string> {
   if (cachedToken && Date.now() < cachedToken.expiresAt - 60_000) {
     return cachedToken.value;
   }
 
+  const env = getEnv();
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
+  const saRaw = (
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON ||
+    process.env.GDRIVE_SERVICE_ACCOUNT ||
+    ''
+  ).trim();
 
-  if (clientId && clientSecret && refreshToken) {
+  if (env.driveAuthMode === 'oauth' && clientId && clientSecret && refreshToken) {
     const response = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -60,15 +81,10 @@ export async function getDriveAccessToken(): Promise<string> {
     return data.access_token;
   }
 
-  const saRaw = (
-    process.env.GOOGLE_SERVICE_ACCOUNT_JSON ||
-    process.env.GDRIVE_SERVICE_ACCOUNT ||
-    ''
-  ).trim();
   if (!saRaw) {
     throw new Error('Kredensial Google Drive belum dikonfigurasi.');
   }
-  const creds = JSON.parse(saRaw) as { client_email: string; private_key: string };
+  const creds = parseServiceAccountCredentials(saRaw);
   const now = Math.floor(Date.now() / 1000);
   const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
   const unsigned = `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode({

@@ -37,22 +37,15 @@ export interface AdminDashboardResponse {
   audits: AuditEntry[];
 }
 
-const ADMIN_TOKEN_KEY = 'intorma-admin-token';
 const CUSTOMER_STORAGE_KEY = 'intorma-customer-session';
+let memoryAdminToken: string | null = null;
 
 export function getAdminToken(): string | null {
-  try {
-    return window.localStorage.getItem(ADMIN_TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return memoryAdminToken;
 }
 
 export function setAdminToken(token: string | null) {
-  try {
-    if (token) window.localStorage.setItem(ADMIN_TOKEN_KEY, token);
-    else window.localStorage.removeItem(ADMIN_TOKEN_KEY);
-  } catch {}
+  memoryAdminToken = token;
 }
 
 export function getSavedCustomer(): { name: string; wa: string } | null {
@@ -207,8 +200,17 @@ export const api = {
       },
     ),
 
+  adminAuthStatus: () =>
+    requestJson<{ needsSetup: boolean; envPasswordConfigured: boolean }>('/api/admin/auth-status'),
+
+  adminBootstrap: (password: string) =>
+    requestJson<{ token: string; actor: string }>('/api/admin/bootstrap', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
   adminLogin: (password: string) =>
-    requestJson<{ token: string }>('/api/admin/login', {
+    requestJson<{ token: string; actor?: string }>('/api/admin/login', {
       method: 'POST',
       body: JSON.stringify({ password }),
     }),

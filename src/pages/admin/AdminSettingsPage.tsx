@@ -274,7 +274,7 @@ export function AdminSettingsPage() {
                         ? 'Mode Transfer BCA & QRIS Studio manual'
                         : integrations.midtrans.mismatch
                           ? `Mismatch key (${integrations.midtrans.keyEnvironment}) vs mode (${integrations.midtrans.environment})`
-                          : `Mode ${integrations.midtrans.environment} · QRIS & Virtual Account`
+                          : `Mode ${integrations.midtrans.environment} · QRIS & VA${integrations.midtrans.clientKeyConfigured ? ' · Client Key aktif' : ''}`
                     }
                     badge={
                       integrations.midtrans.enabled

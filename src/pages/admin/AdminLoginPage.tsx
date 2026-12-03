@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Lock } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
 import { Button } from '../../components/ui/Button';
@@ -8,10 +8,30 @@ import { BrandLogo } from '../../components/ui/BrandLogo';
 
 export function AdminLoginPage() {
   const { navigate } = useApp();
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(true);
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api
+      .adminAuthStatus()
+      .then((res) => {
+        if (!active) return;
+        setNeedsSetup(res.needsSetup);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setCheckingStatus(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -20,9 +40,23 @@ export function AdminLoginPage() {
       setError('Masukkan password admin.');
       return;
     }
+
+    if (needsSetup) {
+      if (password.length < 8) {
+        setError('Password admin minimal 8 karakter.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Konfirmasi password tidak cocok.');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
-      const res = await api.adminLogin(password);
+      const res = needsSetup
+        ? await api.adminBootstrap(password)
+        : await api.adminLogin(password);
       setAdminToken(res.token);
       navigate('/admin');
     } catch (err) {
@@ -50,24 +84,35 @@ export function AdminLoginPage() {
         <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 sm:p-8 space-y-6">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-[var(--text-muted)]">
-              <Lock className="size-3.5" />
-              <span className="font-mono text-xs">Akses Konsol Admin</span>
+              {needsSetup ? <ShieldCheck className="size-3.5" /> : <Lock className="size-3.5" />}
+              <span className="font-mono text-xs">
+                {needsSetup ? 'Setup Awal Konsol' : 'Akses Konsol Admin'}
+              </span>
             </div>
-            <h1 className="font-display text-2xl font-semibold tracking-[-0.025em]">Masuk Admin</h1>
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.025em]">
+              {needsSetup ? 'Buat Password Admin' : 'Masuk Admin'}
+            </h1>
             <p className="text-sm text-[var(--text-secondary)]">
-              Kelola pesanan, layanan, pembayaran, dan laporan operasional studio.
+              {needsSetup
+                ? 'Atur password admin pertama kali untuk mengamankan konsol operasional studio.'
+                : 'Kelola pesanan, layanan, pembayaran, dan laporan operasional studio.'}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <FormField id="admin-password" label="Password" required error={error}>
+            <FormField
+              id="admin-password"
+              label={needsSetup ? 'Password Baru (min. 8 karakter)' : 'Password'}
+              required
+              error={error}
+            >
               <div className="relative">
                 <Input
                   id="admin-password"
                   type={showPass ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Masukkan password"
+                  placeholder={needsSetup ? 'Minimal 8 karakter' : 'Masukkan password'}
                   hasError={Boolean(error)}
                   className="pr-10"
                   autoFocus
@@ -83,8 +128,20 @@ export function AdminLoginPage() {
               </div>
             </FormField>
 
-            <Button type="submit" loading={loading} className="w-full">
-              <span>Masuk ke Konsol</span>
+            {needsSetup && (
+              <FormField id="admin-password-confirm" label="Ulangi Password" required>
+                <Input
+                  id="admin-password-confirm"
+                  type={showPass ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Ketik ulang password"
+                />
+              </FormField>
+            )}
+
+            <Button type="submit" loading={loading || checkingStatus} className="w-full">
+              <span>{needsSetup ? 'Simpan & Masuk' : 'Masuk ke Konsol'}</span>
               <ArrowRight className="size-4" />
             </Button>
           </form>

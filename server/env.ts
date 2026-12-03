@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import 'dotenv/config';
 import {
   isWaConfigured,
@@ -6,6 +7,8 @@ import {
   resolveStudioWaNumber,
   resolveWaProvider,
 } from '../src/lib/gateway-config';
+
+const EPHEMERAL_ADMIN_SECRET = crypto.randomBytes(32).toString('hex');
 
 export function getEnv() {
   const siteUrl = resolveSiteUrl({
@@ -38,20 +41,34 @@ export function getEnv() {
     process.env.MIDTRANS_SERVER_KEY,
     process.env.MIDTRANS_IS_PRODUCTION,
   );
+  const midtransClientKey = (
+    process.env.MIDTRANS_CLIENT_KEY ||
+    process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY ||
+    ''
+  ).trim();
 
-  const driveOAuthConfigured = Boolean(
+  const requestedDriveAuth = (process.env.GOOGLE_DRIVE_AUTH || '').trim().toLowerCase();
+  const driveOAuthReady = Boolean(
     process.env.GOOGLE_CLIENT_ID?.trim() &&
       process.env.GOOGLE_CLIENT_SECRET?.trim() &&
       process.env.GOOGLE_REFRESH_TOKEN?.trim(),
   );
-  const driveServiceConfigured = Boolean(
-    (process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() || process.env.GDRIVE_SERVICE_ACCOUNT?.trim()) &&
-      (process.env.GOOGLE_DRIVE_AUTH?.trim().toLowerCase() === 'service_account' ||
-        !driveOAuthConfigured),
+  const driveServiceReady = Boolean(
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() || process.env.GDRIVE_SERVICE_ACCOUNT?.trim(),
   );
+
+  let driveAuthMode: 'oauth' | 'service_account' | 'none' = 'none';
+  if (requestedDriveAuth === 'service_account') {
+    driveAuthMode = driveServiceReady ? 'service_account' : driveOAuthReady ? 'oauth' : 'none';
+  } else if (requestedDriveAuth === 'oauth') {
+    driveAuthMode = driveOAuthReady ? 'oauth' : driveServiceReady ? 'service_account' : 'none';
+  } else {
+    driveAuthMode = driveOAuthReady ? 'oauth' : driveServiceReady ? 'service_account' : 'none';
+  }
+
   const driveFolderId =
     process.env.GOOGLE_DRIVE_FOLDER_ID?.trim() || process.env.GDRIVE_FOLDER?.trim() || '';
-  const driveEnabled = Boolean(driveFolderId && (driveOAuthConfigured || driveServiceConfigured));
+  const driveEnabled = Boolean(driveFolderId && driveAuthMode !== 'none');
 
   const databaseUrl = (process.env.DATABASE_URL || '').trim();
   const isVercel = Boolean(process.env.VERCEL);
@@ -59,11 +76,9 @@ export function getEnv() {
 
   const adminSecret =
     (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || '').trim() ||
-    'intorma-local-session-key';
+    EPHEMERAL_ADMIN_SECRET;
   const adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
-  const adminPasswordEnabled =
-    process.env.ADMIN_PASSWORD_ENABLED !== '0' &&
-    (Boolean(adminPassword) || !databaseUrl);
+  const adminPasswordEnabled = process.env.ADMIN_PASSWORD_ENABLED !== '0';
 
   const uploadSecret =
     (process.env.UPLOAD_TOKEN_SECRET || '').trim() || adminSecret;
@@ -89,7 +104,7 @@ export function getEnv() {
     databaseUrl,
     databaseDriver: databaseUrl ? ('neon' as const) : ('local-json' as const),
     adminSecret,
-    adminPassword: adminPassword || 'Yogi123Ag',
+    adminPassword,
     adminPasswordEnabled,
     uploadSecret,
     cronSecret: (process.env.CRON_SECRET || '').trim(),
@@ -109,14 +124,12 @@ export function getEnv() {
     openwaApiKey: (process.env.OPENWA_API_KEY || process.env.OPENWA_KEY || '').trim(),
     openwaSession: (process.env.OPENWA_SESSION || 'intorma').trim(),
     midtrans,
+    midtransClientKey,
+    midtransClientKeyConfigured: Boolean(midtransClientKey),
     midtransServerKey: (process.env.MIDTRANS_SERVER_KEY || '').trim(),
     midtransSignatureKey: (process.env.MIDTRANS_SIGNATURE_SECRET_KEY || '').trim(),
     driveEnabled,
-    driveAuthMode: driveOAuthConfigured
-      ? ('oauth' as const)
-      : driveServiceConfigured
-        ? ('service_account' as const)
-        : ('none' as const),
+    driveAuthMode,
     driveFolderId,
     vapidPublicKey,
     vapidConfigured,

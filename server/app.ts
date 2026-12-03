@@ -670,6 +670,24 @@ export function createApiApp(): express.Express {
     res.status(201).json({ review });
   });
 
+  // Admin setup status check
+  app.get('/api/admin/auth-status', async (_req, res) => {
+    const status = await storeRepo.needsAdminSetup();
+    res.json(status);
+  });
+
+  // One-time initial admin password setup (locked once claimed or ADMIN_PASSWORD is set)
+  app.post('/api/admin/bootstrap', async (req, res) => {
+    const password = String(req.body?.password ?? '');
+    const claimed = await storeRepo.claimInitialAdmin(password);
+    if (!claimed.ok) {
+      return res.status(409).json({ error: claimed.error || 'Setup awal admin sudah dikunci.' });
+    }
+    const token = signAdminToken(claimed.actor);
+    await storeRepo.addAudit(claimed.actor, 'ADMIN_BOOTSTRAP', 'auth', 'Setup password admin awal');
+    res.status(201).json({ token, actor: claimed.actor });
+  });
+
   // Admin authentication
   app.post('/api/admin/login', async (req, res) => {
     const password = String(req.body?.password ?? '');
@@ -705,6 +723,7 @@ export function createApiApp(): express.Express {
         environment: env.midtrans.environment,
         keyEnvironment: env.midtrans.keyEnvironment,
         mismatch: env.midtrans.mismatch,
+        clientKeyConfigured: env.midtransClientKeyConfigured,
       },
       drive: {
         enabled: env.driveEnabled,

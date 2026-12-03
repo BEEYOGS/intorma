@@ -63,6 +63,7 @@ interface LocalStoreState {
   dailyCounters: Record<string, number>;
   uploads: UploadRecord[];
   payments: PaymentRecord[];
+  adminPasswordHash?: string;
 }
 
 function getSqlClient() {
@@ -205,6 +206,12 @@ function makeLocalOrderCode(store: LocalStoreState): string {
   return `INT-${dayKey}${String(nextSeq).padStart(3, '0')}`;
 }
 
+async function hashScryptPassword(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${salt}:${derived.toString('hex')}`;
+}
+
 async function verifyScryptHash(password: string, stored: string): Promise<boolean> {
   if (!SCRYPT_HASH_RE.test(stored)) return false;
   const [salt, hex] = stored.split(':');
@@ -230,11 +237,85 @@ export const storeRepo = {
     }
   },
 
+  async needsAdminSetup(): Promise<{ needsSetup: boolean; envPasswordConfigured: boolean }> {
+    const env = getEnv();
+    if (!env.adminPasswordEnabled) {
+      return { needsSetup: false, envPasswordConfigured: false };
+    }
+    if (env.adminPassword) {
+      return { needsSetup: false, envPasswordConfigured: true };
+    }
+    const sql = getSqlClient();
+    if (sql) {
+      try {
+        const rows = (await sql.query(
+          'select count(*)::int as total from admin_accounts where active = true',
+        )) as Array<{ total: number }>;
+        return {
+          needsSetup: Number(rows[0]?.total ?? 0) === 0,
+          envPasswordConfigured: false,
+        };
+      } catch {
+        return { needsSetup: true, envPasswordConfigured: false };
+      }
+    }
+    const local = readLocalStore();
+    return {
+      needsSetup: !local.adminPasswordHash,
+      envPasswordConfigured: false,
+    };
+  },
+
+  async claimInitialAdmin(password: string): Promise<{ ok: boolean; actor: string; error?: string }> {
+    const status = await this.needsAdminSetup();
+    if (!status.needsSetup) {
+      return { ok: false, actor: 'admin', error: 'Akses admin sudah dikonfigurasi.' };
+    }
+    if (password.length < 8) {
+      return { ok: false, actor: 'admin', error: 'Password minimal 8 karakter.' };
+    }
+
+    const passwordHash = await hashScryptPassword(password);
+    const sql = getSqlClient();
+    if (sql) {
+      await sql.query(`
+        create table if not exists admin_accounts (
+          id serial primary key,
+          username text unique not null,
+          password_hash text not null,
+          active boolean not null default true,
+          last_login_at timestamptz,
+          created_at timestamptz not null default now()
+        )
+      `);
+      const existing = (await sql.query(
+        'select count(*)::int as total from admin_accounts where active = true',
+      )) as Array<{ total: number }>;
+      if (Number(existing[0]?.total ?? 0) > 0) {
+        return { ok: false, actor: 'admin', error: 'Akun admin sudah terdaftar.' };
+      }
+      await sql.query(
+        `insert into admin_accounts (username, password_hash, active, last_login_at)
+         values ($1, $2, true, now())`,
+        ['admin', passwordHash],
+      );
+      return { ok: true, actor: 'admin' };
+    }
+
+    const store = readLocalStore();
+    if (store.adminPasswordHash) {
+      return { ok: false, actor: 'admin', error: 'Akun admin sudah terdaftar.' };
+    }
+    store.adminPasswordHash = passwordHash;
+    writeLocalStore(store);
+    return { ok: true, actor: 'admin' };
+  },
+
   async verifyAdminPassword(password: string): Promise<{ ok: boolean; actor: string }> {
     const env = getEnv();
     if (!password) return { ok: false, actor: 'admin' };
 
-    if (env.adminPasswordEnabled) {
+    if (env.adminPasswordEnabled && env.adminPassword) {
       const a = crypto.createHash('sha256').update(password).digest();
       const b = crypto.createHash('sha256').update(env.adminPassword).digest();
       if (crypto.timingSafeEqual(a, b)) {
@@ -258,6 +339,11 @@ export const storeRepo = {
         }
       } catch {
         // Fallback when admin_accounts table does not exist yet
+      }
+    } else {
+      const local = readLocalStore();
+      if (local.adminPasswordHash && (await verifyScryptHash(password, local.adminPasswordHash))) {
+        return { ok: true, actor: 'admin' };
       }
     }
 

@@ -231,6 +231,7 @@ export interface AdminIntegrationsStatus {
     environment: 'production' | 'sandbox';
     keyEnvironment: 'production' | 'sandbox' | 'unknown' | 'missing';
     mismatch: boolean;
+    clientKeyConfigured?: boolean;
   };
   drive: {
     enabled: boolean;

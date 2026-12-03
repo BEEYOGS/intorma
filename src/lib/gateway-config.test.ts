@@ -80,6 +80,20 @@ test('midtransConfiguration detects sandbox, production, missing, and mismatch s
     mismatch: false,
   });
 
+  assert.deepEqual(midtransConfiguration('Mid-server-prod-123', ''), {
+    enabled: true,
+    environment: 'production',
+    keyEnvironment: 'production',
+    mismatch: false,
+  });
+
+  assert.deepEqual(midtransConfiguration('SB-Mid-server-123', ''), {
+    enabled: true,
+    environment: 'sandbox',
+    keyEnvironment: 'sandbox',
+    mismatch: false,
+  });
+
   assert.equal(midtransConfiguration('SB-Mid-server-123', 'true').mismatch, true);
   assert.equal(midtransConfiguration('Mid-server-prod-123', 'false').mismatch, true);
 });
