@@ -4,7 +4,7 @@ import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
-import { normalizeWA, rupiah, tanggal } from '../../lib/format';
+import { formatWaDisplay, normalizeWA, rupiah, tanggal } from '../../lib/format';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select } from '../../components/ui/Input';
@@ -21,7 +21,6 @@ export function PortalPage() {
     getSavedCustomer(),
   );
   const [waInput, setWaInput] = useState('');
-  const [nameInput, setNameInput] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState('');
 
@@ -30,10 +29,10 @@ export function PortalPage() {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const loadCustomerOrders = async (wa: string, name?: string) => {
+  const loadCustomerOrders = async (wa: string) => {
     setLoadingOrders(true);
     try {
-      const res = await api.customerAuth(wa, name);
+      const res = await api.customerAuth(wa);
       setCustomer(res.customer);
       setSavedCustomer(res.customer);
       setOrders(res.orders);
@@ -46,30 +45,35 @@ export function PortalPage() {
 
   useEffect(() => {
     if (customer?.wa) {
-      loadCustomerOrders(customer.wa, customer.name);
+      loadCustomerOrders(customer.wa);
     }
   }, []);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError('');
-    if (!normalizeWA(waInput)) {
-      setAuthError('Masukkan nomor WhatsApp yang valid (contoh: 081234567890).');
-      return;
-    }
-    setAuthLoading(true);
-    try {
-      const res = await api.customerAuth(waInput, nameInput);
-      setCustomer(res.customer);
-      setSavedCustomer(res.customer);
-      setOrders(res.orders);
-      showToast(`Selamat datang, ${res.customer.name}.`, 'success');
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Gagal masuk ke portal.');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
+ const handleLogin = async (e: React.FormEvent) => {
+ e.preventDefault();
+ setAuthError('');
+ const cleanWa = normalizeWA(waInput);
+ if (!cleanWa) {
+ setAuthError('Masukkan nomor WhatsApp yang dipakai saat memesan.');
+ return;
+ }
+ setAuthLoading(true);
+ try {
+ const res = await api.customerAuth(cleanWa);
+ setCustomer(res.customer);
+ setSavedCustomer(res.customer.wa ? res.customer : null);
+ setOrders(res.orders);
+ if (res.notice) {
+ showToast(res.notice, 'info');
+ } else {
+ showToast(`Selamat datang, ${res.customer.name}.`, 'success');
+ }
+ } catch (err) {
+ setAuthError(err instanceof Error ? err.message : 'Gagal masuk ke portal.');
+ } finally {
+ setAuthLoading(false);
+ }
+ };
 
   const handleLogout = () => {
     setSavedCustomer(null);
@@ -83,7 +87,7 @@ export function PortalPage() {
       if (statusFilter === 'unpaid' && (o.paid || o.status === 'batal')) return false;
       if (statusFilter === 'done' && o.status !== 'selesai') return false;
       if (statusFilter === 'active' && (o.status === 'selesai' || o.status === 'batal')) return false;
-      if (q && !`${o.code} ${o.service_label}`.toLowerCase().includes(q)) return false;
+      if (q && !`${o.code} ${o.service_label} ${o.name}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [orders, statusFilter, query]);
@@ -118,8 +122,7 @@ export function PortalPage() {
                   <FormField
                     id="portal-wa"
                     label="Nomor WhatsApp"
-                    hint="Gunakan nomor yang dipakai saat memesan (mis. 081234567890)."
-                    required
+                    hint="Hanya pesanan dengan nomor ini yang ditampilkan."
                   >
                     <Input
                       id="portal-wa"
@@ -127,15 +130,6 @@ export function PortalPage() {
                       value={waInput}
                       onChange={(e) => setWaInput(e.target.value)}
                       placeholder="081234567890"
-                    />
-                  </FormField>
-
-                  <FormField id="portal-name" label="Nama (opsional)">
-                    <Input
-                      id="portal-name"
-                      value={nameInput}
-                      onChange={(e) => setNameInput(e.target.value)}
-                      placeholder="Nama lengkap"
                     />
                   </FormField>
 
@@ -172,7 +166,7 @@ export function PortalPage() {
                 {/* Portal Header */}
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <p className="font-mono text-xs text-[var(--text-muted)]">Portal Klien · +{customer.wa}</p>
+                    <p className="font-mono text-xs text-[var(--text-muted)]">Portal Klien · {customer.wa ? formatWaDisplay(customer.wa) : 'Pelanggan'}</p>
                     <h1 className="mt-1 font-display text-3xl font-semibold tracking-[-0.03em]">
                       Halo, {customer.name}.
                     </h1>

@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
-import { rupiah } from '../../lib/format';
+import { digitsOnly, formatIdInput, rupiah } from '../../lib/format';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select } from '../../components/ui/Input';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
@@ -129,30 +129,30 @@ export function AdminPromosPage() {
               >
                 <Input
                   id="promo-value"
-                  type="number"
-                  min={1}
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  value={formatIdInput(value)}
+                  onChange={(e) => setValue(digitsOnly(e.target.value))}
                   className="font-mono"
                 />
               </FormField>
               <FormField id="promo-min" label="Min Order (Rp)">
                 <Input
                   id="promo-min"
-                  type="number"
-                  min={0}
-                  value={minOrder}
-                  onChange={(e) => setMinOrder(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  value={formatIdInput(minOrder)}
+                  onChange={(e) => setMinOrder(digitsOnly(e.target.value))}
                   className="font-mono"
                 />
               </FormField>
               <FormField id="promo-max" label="Maks Diskon">
                 <Input
                   id="promo-max"
-                  type="number"
-                  min={0}
-                  value={maxDiscount}
-                  onChange={(e) => setMaxDiscount(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  value={formatIdInput(maxDiscount)}
+                  onChange={(e) => setMaxDiscount(digitsOnly(e.target.value))}
                   placeholder="Opsional"
                   className="font-mono"
                 />

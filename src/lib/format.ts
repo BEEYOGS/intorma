@@ -90,3 +90,15 @@ export function deadlineBadgeInfo(
   }
   return { label: `Tenggat · ${jam(target)}`, tone: 'ok' };
 }
+
+/** Angka nominal untuk input: hanya digit, ditampilkan dengan titik ribuan (1.000.000). */
+export function formatIdInput(value: string | number | null | undefined): string {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  if (!digits) return '';
+  return new Intl.NumberFormat('id-ID').format(Number(digits));
+}
+
+/** Ambil digit saja dari input nominal (membuang titik/pemisah). */
+export function digitsOnly(value: string): string {
+  return value.replace(/\D/g, '');
+}

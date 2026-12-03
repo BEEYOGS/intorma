@@ -1,15 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import {
+  Banknote,
+  BadgeCheck,
   CheckCircle2,
   Clock,
-  CreditCard,
-  FileCheck2,
-  GitBranch,
-  Layers,
-  PenTool,
+  Hammer,
+  Receipt,
   RotateCcw,
   ShieldCheck,
+  Wallet,
+  Workflow,
   XCircle,
 } from 'lucide-react';
 import { jam, rupiah } from '../../lib/format';
@@ -20,29 +21,31 @@ type NodeState = 'done' | 'active' | 'pending' | 'cancelled';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-function stateBorderCls(state: NodeState): string {
+const TOTAL_STEPS = 7;
+
+function markerCls(state: NodeState): string {
   switch (state) {
     case 'done':
-      return 'border-emerald-500/40 bg-emerald-500/[0.06] dark:bg-emerald-500/[0.08]';
+      return 'border-emerald-500 bg-emerald-500 text-white';
     case 'active':
-      return 'border-[#0070f3] bg-[#0070f3]/[0.07] dark:bg-[#0070f3]/[0.12]';
+      return 'border-[#0070f3] bg-white text-[#0070f3] dark:bg-zinc-950 dark:text-[#38bdf8]';
     case 'cancelled':
-      return 'border-red-500/40 bg-red-500/[0.06]';
+      return 'border-red-500 bg-red-500 text-white';
     default:
-      return 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950/80 opacity-65';
+      return 'border-zinc-300 bg-white text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950';
   }
 }
 
-function stateBadgeCls(state: NodeState): string {
+function stateTextCls(state: NodeState): string {
   switch (state) {
     case 'done':
-      return 'text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
+      return 'text-emerald-600 dark:text-emerald-400';
     case 'active':
-      return 'text-[#0070f3] dark:text-[#38bdf8] border-[#0070f3]/35 bg-[#0070f3]/12';
+      return 'text-[#0070f3] dark:text-[#38bdf8]';
     case 'cancelled':
-      return 'text-red-600 dark:text-red-400 border-red-500/30 bg-red-500/10';
+      return 'text-red-600 dark:text-red-400';
     default:
-      return 'text-zinc-500 border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900';
+      return 'text-[var(--text-muted)]';
   }
 }
 
@@ -51,70 +54,116 @@ function stateLabel(state: NodeState): string {
     case 'done':
       return 'Selesai';
     case 'active':
-      return 'Aktif';
+      return 'Sedang berjalan';
     case 'cancelled':
       return 'Batal';
     default:
-      return 'Berikutnya';
+      return 'Menunggu';
   }
 }
 
-function TreeNode({
+function Step({
   code,
   title,
   meta,
   state,
   icon,
+  isLast = false,
 }: {
   code: string;
   title: string;
   meta: string;
   state: NodeState;
   icon: React.ReactNode;
+  isLast?: boolean;
 }) {
   return (
-    <div
-      data-tree-node
-      className={`relative rounded-md border p-3.5 transition-colors ${stateBorderCls(state)}`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            aria-hidden="true"
-            className={`inline-flex size-7 shrink-0 items-center justify-center rounded-md border ${stateBadgeCls(state)}`}
-          >
-            {icon}
-          </span>
+    <li data-tree-node className="relative pb-5 pl-12 last:pb-0">
+      {!isLast && (
+        <span
+          aria-hidden="true"
+          className={`absolute left-[15px] top-8 bottom-0 w-0.5 rounded-full ${
+            state === 'done' ? 'bg-emerald-500' : 'bg-zinc-200 dark:bg-zinc-800'
+          }`}
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className={`absolute left-0 top-0 inline-flex size-8 items-center justify-center rounded-full border-2 ${markerCls(state)}`}
+      >
+        {state === 'active' && (
+          <span className="absolute inset-0 rounded-full border-2 border-[#0070f3] opacity-40 motion-safe:animate-ping" />
+        )}
+        {state === 'done' ? (
+          <CheckCircle2 className="size-4" />
+        ) : state === 'cancelled' ? (
+          <XCircle className="size-4" />
+        ) : (
+          icon
+        )}
+      </span>
+      <div
+        className={`rounded-lg border p-3 transition-colors ${
+          state === 'active'
+            ? 'border-[#0070f3]/40 bg-[#0070f3]/[0.05] dark:bg-[#0070f3]/[0.1]'
+            : state === 'cancelled'
+              ? 'border-red-500/30 bg-red-500/[0.05]'
+              : 'border-[var(--border)] bg-[var(--bg)]'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] text-[var(--text-muted)]">{code}</p>
-            <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
+            <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{code}</p>
+            <p
+              className={`truncate text-xs font-semibold sm:text-sm ${
+                state === 'pending' ? 'text-[var(--text-secondary)]' : 'text-[var(--text-primary)]'
+              }`}
+            >
               {title}
             </p>
           </div>
+          <span
+            className={`shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[10px] font-medium ${stateTextCls(state)}`}
+          >
+            {stateLabel(state)}
+          </span>
         </div>
-        <span
-          className={`font-mono text-[10px] font-medium shrink-0 ${
-            state === 'done'
-              ? 'text-emerald-600 dark:text-emerald-400'
-              : state === 'active'
-                ? 'text-[#0070f3] dark:text-[#3291ff]'
-                : state === 'cancelled'
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-[var(--text-muted)]'
-          }`}
-        >
-          {stateLabel(state)}
-        </span>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">{meta}</p>
       </div>
-      <p className="mt-2 font-mono text-[11px] text-[var(--text-secondary)] truncate">
-        {meta}
-      </p>
-    </div>
+    </li>
+  );
+}
+
+function Branch({
+  icon,
+  title,
+  summary,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  summary: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="bg-[var(--bg)] p-4 sm:p-5">
+      <header className="mb-4 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[#0070f3]/10 text-[#0070f3] dark:text-[#38bdf8]">
+            {icon}
+          </span>
+          <span className="truncate text-xs font-semibold text-[var(--text-primary)]">{title}</span>
+        </div>
+        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">{summary}</span>
+      </header>
+      <ol className="m-0 list-none p-0">{children}</ol>
+    </section>
   );
 }
 
 /**
- * Branching Order Status Tree (Produksi + Pembayaran) dengan official icon mark & GSAP stagger reveal.
+ * Timeline pesanan bercabang: jalur produksi dan jalur pembayaran.
+ * Animasi masuk bertahap via GSAP; dinonaktifkan jika pengguna memilih reduced motion.
  */
 export function OrderStatusTree({ order }: { order: Order }) {
   const treeRef = useRef<HTMLDivElement>(null);
@@ -131,12 +180,12 @@ export function OrderStatusTree({ order }: { order: Order }) {
 
     const tween = gsap.fromTo(
       nodes,
-      { opacity: 0, y: 10 },
+      { opacity: 0, y: 8 },
       {
         opacity: 1,
         y: 0,
         duration: 0.34,
-        stagger: 0.045,
+        stagger: 0.05,
         ease: MOTION_EASE,
         clearProps: 'opacity,transform',
       },
@@ -188,250 +237,153 @@ export function OrderStatusTree({ order }: { order: Order }) {
       : order.payment_status === 'pending_review'
         ? 'active'
         : 'pending';
-  const payLunasState: NodeState = isCancelled
-    ? 'cancelled'
-    : order.paid
-      ? 'done'
-      : 'pending';
+  const payLunasState: NodeState = isCancelled ? 'cancelled' : order.paid ? 'done' : 'pending';
+
+  const allStates = [
+    menungguState,
+    dikerjakanState,
+    revisiState,
+    selesaiState,
+    payTagihanState,
+    payCekState,
+    payLunasState,
+  ];
+  const doneCount = allStates.filter((s) => s === 'done').length;
+  const progressPct = isCancelled ? 0 : Math.round((doneCount / TOTAL_STEPS) * 100);
 
   return (
-    <div
-      ref={treeRef}
-      data-testid="order-status-tree"
-      className="mt-6 border-t border-zinc-200 dark:border-zinc-800 pt-6"
-    >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <GitBranch aria-hidden="true" className="size-4 text-[#0070f3]" />
-          <span className="font-mono text-xs font-medium text-zinc-700 dark:text-zinc-300">
-            Pohon Alur Pesanan · 2 Cabang Aktif
+    <div ref={treeRef} data-testid="order-status-tree" className="mt-6 border-t border-[var(--border)] pt-6">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <Workflow aria-hidden="true" className="size-4 text-[#0070f3]" />
+            Alur Pesanan
+          </p>
+          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Produksi dan pembayaran berjalan bersamaan</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div
+            role="progressbar"
+            aria-label="Progres pesanan"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={isCancelled ? 0 : progressPct}
+            className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+          >
+            <div
+              className={`h-full rounded-full transition-[width] duration-500 ${isCancelled ? 'bg-red-500' : 'bg-emerald-500'}`}
+              style={{ width: `${isCancelled ? 100 : progressPct}%` }}
+            />
+          </div>
+          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+            {isCancelled ? 'Dibatalkan' : `${doneCount}/${TOTAL_STEPS} tahap`}
           </span>
         </div>
-        <span className="font-mono text-[11px] text-zinc-500">
-          {order.code}
+      </div>
+
+      <div data-tree-node className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+        <img src="/icon.svg" alt="in.torma" className="size-9 shrink-0 rounded-md border border-[var(--border)] object-cover" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-xs font-semibold text-[var(--text-primary)]">
+            Pesanan terdaftar · {order.service_label}
+          </p>
+          <p className="font-mono text-[11px] text-[var(--text-muted)]">Masuk {jam(order.created_at)}</p>
+        </div>
+        <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+          Diterima
         </span>
       </div>
 
-      {/* Root Node with Official App Icon */}
-      <div className="mx-auto max-w-md">
-        <div
-          data-tree-node
-          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 flex items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src="/icon.svg"
-              alt="in.torma"
-              className="size-8 shrink-0 rounded-md object-cover border border-[var(--border)]"
-            />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                Pesanan Terdaftar · {order.service_label}
-              </p>
-              <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                Masuk {jam(order.created_at)}
-              </p>
-            </div>
-          </div>
-          <span className="font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400 shrink-0">
-            Aktif
-          </span>
-        </div>
-      </div>
+      <div className="mx-auto my-2 h-5 w-px bg-[var(--border-strong)]" aria-hidden="true" />
 
-      {/* Orthogonal Split Connector */}
-      <div aria-hidden="true" className="mx-auto flex flex-col items-center">
-        <div className="h-5 w-px bg-[var(--border-strong)]" />
-        <div className="hidden lg:block h-px w-1/2 bg-[var(--border-strong)]" />
-        <div className="hidden lg:grid lg:grid-cols-2 lg:w-full">
-          <div className="flex justify-center">
-            <div className="h-4 w-px bg-[var(--border-strong)]" />
-          </div>
-          <div className="flex justify-center">
-            <div className="h-4 w-px bg-[var(--border-strong)]" />
-          </div>
-        </div>
-      </div>
-
-      {/* Dual Branch Hairline Grid */}
       <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-2">
-        {/* Branch A: Jalur Produksi */}
-        <div className="bg-[var(--bg)] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
-            <div className="flex items-center gap-2">
-              <Layers aria-hidden="true" className="size-3.5 text-[#0070f3]" />
-              <span className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
-                Cabang 01 · Jalur Produksi
-              </span>
-            </div>
-            <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
-              {isCancelled ? 'Dihentikan' : `Tahap ${Math.max(1, prodRank + 1)}/4`}
-            </span>
-          </div>
-
-          <div className="relative mt-4 pl-5 space-y-2.5">
-            <div
-              aria-hidden="true"
-              className="absolute left-1.5 top-2 bottom-4 w-px bg-zinc-300 dark:bg-zinc-800"
+        <Branch
+          icon={<Hammer className="size-3.5" />}
+          title="Jalur Produksi"
+          summary={isCancelled ? 'Dihentikan' : `Tahap ${Math.max(1, prodRank + 1)}/4`}
+        >
+          <Step
+            code="01 · Antrian"
+            title="Menunggu & cek brief"
+            meta="Validasi ukuran, file, dan jadwal pengerjaan."
+            state={menungguState}
+            icon={<Clock className="size-4" />}
+          />
+          <Step
+            code="02 · Eksekusi"
+            title="Dikerjakan studio"
+            meta="Desain atau cetak sedang diproses tim kami."
+            state={dikerjakanState}
+            icon={<Hammer className="size-4" />}
+          />
+          <Step
+            code="03 · Revisi"
+            title="Revisi & penyesuaian"
+            meta={
+              order.status === 'revisi'
+                ? 'Penyesuaian detail sedang dikerjakan.'
+                : order.status === 'selesai'
+                  ? 'Revisi selesai, finalisasi lolos QC.'
+                  : 'Opsional, sebelum finalisasi.'
+            }
+            state={revisiState}
+            icon={<RotateCcw className="size-4" />}
+          />
+          {isCancelled ? (
+            <Step
+              isLast
+              code="Dihentikan"
+              title="Pesanan dibatalkan"
+              meta="Hubungi WhatsApp studio untuk info lanjut."
+              state="cancelled"
+              icon={<XCircle className="size-4" />}
             />
-
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-5 top-5 h-px w-5 bg-zinc-300 dark:bg-zinc-700"
-              />
-              <TreeNode
-                code="01 · Antrian"
-                title="Menunggu & Cek Brief"
-                meta="Validasi ukuran, file, dan jadwal"
-                state={menungguState}
-                icon={<Clock className="size-3.5" />}
-              />
-            </div>
-
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-5 top-5 h-px w-5 bg-zinc-300 dark:bg-zinc-700"
-              />
-              <TreeNode
-                code="02 · Eksekusi"
-                title="Dikerjakan Studio"
-                meta="Desain / cetak sedang diproses tim"
-                state={dikerjakanState}
-                icon={<PenTool className="size-3.5" />}
-              />
-            </div>
-
-            <div className="relative pl-5 border-l border-dashed border-zinc-300 dark:border-zinc-700 ml-2 space-y-2">
-              <div className="relative">
-                <span
-                  aria-hidden="true"
-                  className="absolute -left-5 top-5 h-px w-5 border-t border-dashed border-zinc-300 dark:border-zinc-700"
-                />
-                <TreeNode
-                  code="03 · Cabang Revisi"
-                  title="Revisi / Penyesuaian"
-                  meta={
-                    order.status === 'revisi'
-                      ? 'Penyesuaian detail sedang dikerjakan'
-                      : order.status === 'selesai'
-                        ? 'Finalisasi / QC lolos'
-                        : 'Opsional sebelum finalisasi'
-                  }
-                  state={revisiState}
-                  icon={<RotateCcw className="size-3.5" />}
-                />
-              </div>
-            </div>
-
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-5 top-5 h-px w-5 bg-zinc-300 dark:bg-zinc-700"
-              />
-              {isCancelled ? (
-                <TreeNode
-                  code="Dihentikan"
-                  title="Pesanan Dibatalkan"
-                  meta="Hubungi WhatsApp studio untuk info lanjut"
-                  state="cancelled"
-                  icon={<XCircle className="size-3.5" />}
-                />
-              ) : (
-                <TreeNode
-                  code="04 · Final"
-                  title="Selesai & Serah Terima"
-                  meta="File final siap / barang siap kirim"
-                  state={selesaiState}
-                  icon={<CheckCircle2 className="size-3.5" />}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Branch B: Jalur Pembayaran */}
-        <div className="bg-[var(--bg)] p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
-            <div className="flex items-center gap-2">
-              <CreditCard aria-hidden="true" className="size-3.5 text-[#0070f3]" />
-              <span className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
-                Cabang 02 · Jalur Pembayaran
-              </span>
-            </div>
-            <span className="font-mono text-[11px] text-[var(--text-muted)]">
-              {order.paid
-                ? 'Lunas'
-                : order.payment_status === 'pending_review'
-                  ? 'Cek Bukti'
-                  : 'Menunggu'}
-            </span>
-          </div>
-
-          <div className="relative mt-4 pl-5 space-y-2.5">
-            <div
-              aria-hidden="true"
-              className="absolute left-1.5 top-2 bottom-4 w-px bg-zinc-300 dark:bg-zinc-800"
+          ) : (
+            <Step
+              isLast
+              code="04 · Final"
+              title="Selesai & serah terima"
+              meta="File final siap diunduh atau barang siap dikirim."
+              state={selesaiState}
+              icon={<BadgeCheck className="size-4" />}
             />
+          )}
+        </Branch>
 
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-5 top-5 h-px w-5 bg-zinc-300 dark:bg-zinc-700"
-              />
-              <TreeNode
-                code="01 · Tagihan"
-                title="Tagihan & Nota Diterbitkan"
-                meta={
-                  order.price != null
-                    ? `Total ${rupiah(order.price)}`
-                    : 'Menunggu konfirmasi nominal'
-                }
-                state={payTagihanState}
-                icon={<FileCheck2 className="size-3.5" />}
-              />
-            </div>
-
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-5 top-5 h-px w-5 bg-zinc-300 dark:bg-zinc-700"
-              />
-              <TreeNode
-                code="02 · Konfirmasi"
-                title="Pengecekan Bukti Transfer"
-                meta={
-                  order.payment_proof_note
-                    ? order.payment_proof_note
-                    : 'Kirim bukti transfer di panel kanan'
-                }
-                state={payCekState}
-                icon={<CreditCard className="size-3.5" />}
-              />
-            </div>
-
-            <div className="relative">
-              <span
-                aria-hidden="true"
-                className="absolute -left-5 top-5 h-px w-5 bg-zinc-300 dark:bg-zinc-700"
-              />
-              <TreeNode
-                code="03 · Validasi Studio"
-                title="Pembayaran Lunas Terverifikasi"
-                meta={
-                  order.paid
-                    ? 'Nota resmi LUNAS siap diunduh'
-                    : order.payment_status === 'rejected'
-                      ? 'Konfirmasi ditolak — silakan kirim ulang'
-                      : 'Diverifikasi setelah transfer masuk'
-                }
-                state={payLunasState}
-                icon={<ShieldCheck className="size-3.5" />}
-              />
-            </div>
-          </div>
-        </div>
+        <Branch
+          icon={<Wallet className="size-3.5" />}
+          title="Jalur Pembayaran"
+          summary={order.paid ? 'Lunas' : order.payment_status === 'pending_review' ? 'Cek bukti' : 'Menunggu'}
+        >
+          <Step
+            code="01 · Tagihan"
+            title="Tagihan & nota diterbitkan"
+            meta={order.price != null ? `Total ${rupiah(order.price)}` : 'Menunggu konfirmasi nominal.'}
+            state={payTagihanState}
+            icon={<Receipt className="size-4" />}
+          />
+          <Step
+            code="02 · Konfirmasi"
+            title="Pengecekan bukti transfer"
+            meta={order.payment_proof_note ? order.payment_proof_note : 'Kirim bukti transfer di panel lacak.'}
+            state={payCekState}
+            icon={<Banknote className="size-4" />}
+          />
+          <Step
+            isLast
+            code="03 · Validasi"
+            title="Pembayaran lunas terverifikasi"
+            meta={
+              order.paid
+                ? 'Nota resmi LUNAS siap diunduh.'
+                : order.payment_status === 'rejected'
+                  ? 'Konfirmasi ditolak, silakan kirim ulang.'
+                  : 'Diverifikasi setelah transfer masuk.'
+            }
+            state={payLunasState}
+            icon={<ShieldCheck className="size-4" />}
+          />
+        </Branch>
       </div>
     </div>
   );

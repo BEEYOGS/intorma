@@ -42,8 +42,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
-      const raw = window.localStorage.getItem('intorma-favorites');
-      return raw ? (JSON.parse(raw) as string[]) : [];
+      const parsed: unknown = JSON.parse(window.localStorage.getItem('intorma-favorites') || '[]');
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
     } catch {
       return [];
     }
@@ -69,7 +69,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshBootstrap = useCallback(async () => {
     try {
       const data = await api.bootstrap();
-      setBootstrap(data);
+      // Respons non-JSON (mis. HTML dari hosting) menjadi {} di requestJson.
+      // Hanya pakai data yang bentuknya valid; sisanya tetap default.
+      if (Array.isArray(data?.services) && Array.isArray(data?.reviews) && data?.settings) {
+        setBootstrap((prev) => ({
+          ...prev,
+          ...data,
+          activity: Array.isArray(data.activity) ? data.activity : prev.activity,
+          gateways: data.gateways ?? prev.gateways,
+        }));
+      }
     } catch {
       // Fallback remains populated with catalog-data defaults
     } finally {

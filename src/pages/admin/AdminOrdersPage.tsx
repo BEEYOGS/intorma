@@ -4,7 +4,7 @@ import {
   Columns3,
   Copy,
   ExternalLink,
-  Printer,
+  Receipt,
   Search,
   Table2,
   Trash2,
@@ -16,6 +16,8 @@ import { api } from '../../lib/api';
 import { AppLink } from '../../lib/router';
 import {
   deadlineBadgeInfo,
+  digitsOnly,
+  formatIdInput,
   jam,
   rupiah,
   tanggal,
@@ -24,11 +26,13 @@ import {
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { CustomerNameBadge } from '../../components/ui/CustomerNameBadge';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
+import { DriveFileVerifier } from '../../components/admin/DriveFileVerifier';
 import type { Order, OrderStatus } from '../../lib/types';
 
 type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue';
@@ -379,7 +383,10 @@ export function AdminOrdersPage() {
                             >
                               {o.code}
                             </button>
-                            <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                            <div className="mt-1">
+ <CustomerNameBadge name={o.name} wa={o.wa} />
+ </div>
+ <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
                           </div>
                         </div>
 
@@ -494,7 +501,10 @@ export function AdminOrdersPage() {
                             >
                               {o.code}
                             </button>
-                            <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                            <div className="mt-1">
+ <CustomerNameBadge name={o.name} wa={o.wa} />
+ </div>
+ <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
                           </td>
                           <td className="px-3 py-3">
                             <p className="font-medium">{o.name}</p>
@@ -601,7 +611,8 @@ export function AdminOrdersPage() {
                             </span>
                           </div>
                           <div>
-                            <p className="text-sm font-semibold">{o.service_label}</p>
+                            <CustomerNameBadge name={o.name} wa={o.wa} />
+ <p className="text-sm font-semibold">{o.service_label}</p>
                             <p className="text-xs text-[var(--text-muted)]">{o.name}</p>
                           </div>
                           <div className="flex items-center justify-between border-t border-[var(--border)] pt-2">
@@ -694,7 +705,7 @@ export function AdminOrdersPage() {
                 href={`/nota/${activeOrder.code}`}
                 className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
               >
-                <Printer className="size-3.5" />
+                <Receipt className="size-3.5" />
                 <span>Nota</span>
               </AppLink>
               <a
@@ -727,6 +738,9 @@ export function AdminOrdersPage() {
               </div>
             )}
 
+            {/* Drive File Verification */}
+            <DriveFileVerifier order={activeOrder} />
+
             {/* Edit Form */}
             <form onSubmit={handleSaveOrder} className="space-y-4">
               <FormField id="edit-status" label="Status Produksi">
@@ -747,9 +761,10 @@ export function AdminOrdersPage() {
               <FormField id="edit-price" label="Harga Final (Rp)">
                 <Input
                   id="edit-price"
-                  type="number"
-                  value={editPrice}
-                  onChange={(e) => setEditPrice(e.target.value)}
+                  type="text"
+                  inputMode="numeric"
+                  value={formatIdInput(editPrice)}
+                  onChange={(e) => setEditPrice(digitsOnly(e.target.value))}
                   className="font-mono"
                 />
               </FormField>

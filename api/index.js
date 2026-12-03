@@ -68,7 +68,7 @@ var STATUS_META = {
     bgClass: "bg-blue-500/10",
     textClass: "text-blue-600 dark:text-blue-400",
     borderClass: "border-blue-500/30",
-    icon: "brush",
+    icon: "hammer",
     wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`
   },
   revisi: {
@@ -1743,6 +1743,13 @@ async function ensureNeonSchema(sql, databaseUrl) {
           last_login_at timestamptz
         )`);
       }
+      await sql.query(`create table if not exists customers (
+ wa text primary key,
+ name text not null default '',
+ first_seen_at timestamptz not null default now(),
+ last_seen_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+ )`);
       schemaReadyForUrl = databaseUrl;
     } finally {
       schemaInitPromise = null;
@@ -1790,7 +1797,8 @@ function createInitialLocalState() {
     nextOrderId: INITIAL_ORDERS.length + 1,
     dailyCounters: {},
     uploads: [],
-    payments: []
+    payments: [],
+    customers: []
   };
 }
 function readLocalStore() {
@@ -1807,7 +1815,8 @@ function readLocalStore() {
       ...base,
       ...parsed,
       uploads: parsed.uploads ?? [],
-      payments: parsed.payments ?? []
+      payments: parsed.payments ?? [],
+      customers: parsed.customers ?? []
     };
   } catch {
     return createInitialLocalState();
@@ -1876,6 +1885,27 @@ function makeLocalOrderCode(store) {
   const nextSeq = current + 1;
   store.dailyCounters[dayKey] = nextSeq;
   return `INT-${dayKey}${String(nextSeq).padStart(3, "0")}`;
+}
+function isoOrNull(value) {
+  if (!value) return null;
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+function summarizeCustomerProfile(wa, registeredName, orders, firstSeenAt) {
+  const sorted = [...orders].sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+  const firstOrder = sorted[0];
+  const lastOrder = sorted[sorted.length - 1];
+  const orderName = lastOrder?.name?.trim();
+  const name = (registeredName ?? "").trim() || orderName || "Pelanggan in.torma";
+  return {
+    wa,
+    name,
+    orders: sorted.length,
+    first_at: firstOrder?.created_at ?? isoOrNull(firstSeenAt),
+    last_at: lastOrder?.created_at ?? null
+  };
 }
 async function hashScryptPassword(password) {
   const salt = crypto2.randomBytes(16).toString("hex");
@@ -2318,7 +2348,7 @@ var storeRepo = {
     }
     await sql.query("delete from promo_codes where id = $1", [Number(id)]);
   },
-  async getOrders() {
+  async getOrders(limit = 250) {
     const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().orders;
@@ -2334,7 +2364,8 @@ var storeRepo = {
          order by created_at desc limit 1
        ) p on true
        order by o.created_at desc
-       limit 250`
+       limit $1`,
+      [Math.max(1, Math.min(2e3, Math.floor(limit)))]
     );
     return rows.map((r) => mapPgOrder(r));
   },
@@ -2376,6 +2407,67 @@ var storeRepo = {
       [wa, legacy]
     );
     return rows.map((r) => mapPgOrder(r));
+  },
+  async getCustomerProfile(rawWa) {
+    const wa = normalizeWA(rawWa) || String(rawWa ?? "").trim();
+    if (!wa) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const registered = store.customers.find((c) => c.wa === wa);
+      const orders = store.orders.filter((o) => o.wa === wa || normalizeWA(o.wa) === wa);
+      if (!registered && !orders.length) return null;
+      return summarizeCustomerProfile(wa, registered?.name, orders, registered?.first_at);
+    }
+    try {
+      const rows = await sql.query(
+        "select wa, name, first_seen_at from customers where wa = $1 limit 1",
+        [wa]
+      );
+      const orders = await this.getOrdersByWa(wa);
+      if (!rows[0] && !orders.length) return null;
+      return summarizeCustomerProfile(wa, rows[0]?.name, orders, rows[0]?.first_seen_at);
+    } catch {
+      return null;
+    }
+  },
+  async upsertCustomer(input) {
+    const wa = normalizeWA(String(input?.wa ?? ""));
+    if (!wa) return null;
+    const name = String(input?.name ?? "").trim().slice(0, 80);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      if (!Array.isArray(store.customers)) store.customers = [];
+      const existing = store.customers.find((c) => c.wa === wa);
+      if (!existing) {
+        store.customers.push({
+          wa,
+          name: name || "Pelanggan in.torma",
+          orders: 0,
+          first_at: (/* @__PURE__ */ new Date()).toISOString(),
+          last_at: (/* @__PURE__ */ new Date()).toISOString()
+        });
+      } else if (name) {
+        existing.name = name;
+      }
+      writeLocalStore(store);
+      return this.getCustomerProfile(wa);
+    }
+    try {
+      await sql.query(
+        `insert into customers (wa, name, first_seen_at, last_seen_at)
+ values ($1, $2, now(), now())
+ on conflict (wa) do update set
+ name = case when excluded.name <> '' then excluded.name else customers.name end,
+ last_seen_at = now(),
+ updated_at = now()`,
+        [wa, name]
+      );
+    } catch {
+      return null;
+    }
+    return this.getCustomerProfile(wa);
   },
   async createOrder(input) {
     const sql = await getReadySql();
@@ -3408,8 +3500,21 @@ async function initDriveResumableUpload(input) {
 }
 async function getDriveFileMeta(fileId) {
   const token = await getDriveAccessToken();
+  const fields = [
+    "id",
+    "name",
+    "mimeType",
+    "size",
+    "webViewLink",
+    "parents",
+    "createdTime",
+    "modifiedTime",
+    "owners",
+    "md5Checksum",
+    "version"
+  ].join(",");
   const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,webViewLink,parents&supportsAllDrives=true`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=true`,
     {
       headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(2e4)
@@ -3426,8 +3531,37 @@ async function getDriveFileMeta(fileId) {
     mimeType: data.mimeType ?? "application/octet-stream",
     size: Number(data.size ?? 0),
     webViewLink: data.webViewLink ?? null,
-    parents: data.parents
+    parents: data.parents,
+    createdTime: data.createdTime,
+    modifiedTime: data.modifiedTime,
+    owners: data.owners,
+    md5Checksum: data.md5Checksum,
+    version: data.version
   };
+}
+function extractDriveFileId(input) {
+  const trimmed = (input || "").trim();
+  if (!trimmed) return null;
+  if (/^[A-Za-z0-9_-]{10,200}$/.test(trimmed)) {
+    return trimmed;
+  }
+  let url = null;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host !== "drive.google.com" && host !== "docs.google.com" && host !== "www.drive.google.com" && host !== "www.docs.google.com") {
+    return null;
+  }
+  const pathMatch = url.pathname.match(/\/(?:file|document|presentation|spreadsheets|forms)\/d\/([A-Za-z0-9_-]{10,200})/);
+  if (pathMatch) return pathMatch[1];
+  const queryId = url.searchParams.get("id");
+  if (queryId && /^[A-Za-z0-9_-]{10,200}$/.test(queryId)) return queryId;
+  const ucMatch = url.pathname.match(/^\/uc$/);
+  if (ucMatch && queryId) return queryId;
+  return null;
 }
 async function streamDriveFile(fileId, range) {
   const token = await getDriveAccessToken();
@@ -3717,6 +3851,62 @@ function buildCustomerSummaries(orders) {
   );
 }
 
+// src/lib/customer.ts
+var WA_SHAPE_RE = /^\+?[\d\s().-]{6,}$/;
+function parseCustomerQuery(raw) {
+  const text = String(raw ?? "").trim();
+  const code = normalizeCode(text);
+  const wa = normalizeWA(text);
+  let kind = "none";
+  if (text) {
+    if (/^INT-?/.test(code)) kind = "code";
+    else if (WA_SHAPE_RE.test(text) && wa) kind = "wa";
+    else if (isValidCode(code)) kind = "code";
+    else kind = "nama";
+  }
+  return { kind, code, wa, text };
+}
+function digitsOf(value) {
+  return String(value ?? "").replace(/\D/g, "");
+}
+function phoneOf(value) {
+  return normalizeWA(value) || digitsOf(value);
+}
+function isOrderOwnedBy(order, wa) {
+  const claimed = phoneOf(wa);
+  return claimed.length >= 8 && phoneOf(order.wa) === claimed;
+}
+function orderTime(order) {
+  const time = new Date(order.created_at).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+function buildCustomerProfile(orders, overrides) {
+  const sorted = [...orders].sort((a, b) => orderTime(a) - orderTime(b));
+  const first = sorted[0] ?? null;
+  const last = sorted[sorted.length - 1] ?? null;
+  const wa = phoneOf(overrides?.wa ?? "") || (last ? phoneOf(last.wa) : "");
+  const name = (overrides?.name ?? "").trim() || (last?.name ?? "").trim() || "Pelanggan in.torma";
+  if (!wa && !orders.length) return null;
+  return {
+    wa,
+    name,
+    orders: orders.length,
+    first_at: first?.created_at ?? null,
+    last_at: last?.created_at ?? null
+  };
+}
+function toCustomerOrderMatch(order) {
+  return {
+    code: order.code,
+    service_label: order.service_label,
+    status: order.status,
+    customer_name: order.name,
+    price: order.price,
+    paid: order.paid,
+    created_at: order.created_at
+  };
+}
+
 // server/app.ts
 function signAdminToken(actor) {
   const env = getEnv();
@@ -3916,6 +4106,7 @@ function createApiApp() {
       deadlineAt,
       snapshot
     });
+    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(() => null);
     await storeRepo.addAudit("pelanggan", "ORDER_CREATED", newOrder.code, `${name} memesan ${service.name}`);
     const env = getEnv();
     if (env.waConfigured) {
@@ -3945,17 +4136,31 @@ ${newOrder.service_label}`;
     if (!isValidCode(code)) {
       return res.status(400).json({ error: "Format kode pesanan tidak valid (contoh: INT-011226001)." });
     }
-    const [order, settings] = await Promise.all([
-      storeRepo.getOrderByCode(code),
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get("x-customer-wa") ?? "");
+    if (!isAdmin && !normalizeWA(claimedWa)) {
+      return res.status(401).json({
+        error: "Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.",
+        needsWa: true
+      });
+    }
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order || !isAdmin && !isOrderOwnedBy(order, claimedWa)) {
+      return res.status(404).json({
+        error: "Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai."
+      });
+    }
+    const [related, settings] = await Promise.all([
+      storeRepo.getOrdersByWa(order.wa),
       storeRepo.getSettings()
     ]);
-    if (!order) {
-      return res.status(404).json({ error: `Pesanan dengan kode ${code} tidak ditemukan.` });
-    }
+    const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
+    const customer = await storeRepo.upsertCustomer({ wa: order.wa, name: order.name }).catch(() => null) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
     const env = getEnv();
     res.json({
       order,
       settings,
+      customer,
       midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch
     });
   });
@@ -4255,15 +4460,50 @@ ${newOrder.service_label}`;
   };
   app2.get("/api/cron/reminders", handleCronReminders);
   app2.post("/api/cron/reminders", handleCronReminders);
+  app2.post("/api/customers/lookup", async (req, res) => {
+    const raw = String(req.body?.query ?? "").trim();
+    if (raw.length < 2) {
+      return res.status(400).json({ error: "Masukkan kode pesanan atau nomor WhatsApp." });
+    }
+    const parsed = parseCustomerQuery(raw);
+    if (parsed.kind !== "wa") {
+      return res.json({
+        kind: parsed.kind === "code" ? "code" : "none",
+        query: raw,
+        customer: null,
+        matches: [],
+        notice: parsed.kind === "code" ? "Masukkan kode pesanan lengkap (INT-DDMMYY001) untuk membuka pesanan." : "Untuk melihat pesanan, masukkan nomor WhatsApp yang dipakai saat memesan."
+      });
+    }
+    const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(() => [])).filter(
+      (o) => isOrderOwnedBy(o, parsed.wa)
+    );
+    const customer = orders.length ? await storeRepo.upsertCustomer({ wa: parsed.wa, name: orders[0].name }).catch(() => null) : null;
+    res.json({
+      kind: orders.length ? "wa" : "none",
+      query: raw,
+      customer,
+      matches: orders.slice(0, 12).map(toCustomerOrderMatch),
+      notice: orders.length ? void 0 : "Belum ada pesanan dengan nomor WhatsApp ini."
+    });
+  });
   app2.post("/api/customer/auth", async (req, res) => {
     const wa = normalizeWA(String(req.body?.wa ?? ""));
     const name = String(req.body?.name ?? "").trim();
     if (!wa) {
-      return res.status(400).json({ error: "Masukkan nomor WhatsApp yang valid." });
+      return res.status(400).json({ error: "Masukkan nomor WhatsApp yang dipakai saat memesan." });
     }
     const orders = await storeRepo.getOrdersByWa(wa);
-    const resolvedName = name || orders[0]?.name || "Pelanggan in.torma";
-    res.json({ customer: { name: resolvedName, wa }, orders });
+    const registered = await storeRepo.getCustomerProfile(wa).catch(() => null);
+    const resolvedName = registered?.name || orders[0]?.name || name || "Pelanggan in.torma";
+    if (orders.length) {
+      await storeRepo.upsertCustomer({ wa, name: resolvedName }).catch(() => null);
+    }
+    res.json({
+      customer: { name: resolvedName, wa },
+      orders,
+      notice: orders.length ? void 0 : "Belum ada pesanan tercatat untuk nomor ini."
+    });
   });
   app2.post("/api/reviews", async (req, res) => {
     const { orderCode, name, role, rating, comment } = req.body ?? {};
@@ -4547,6 +4787,178 @@ ${newOrder.service_label}`;
     await storeRepo.addAudit(auth.actor, "SETTINGS_UPDATED", "pembayaran & wa", `${updated.bankName} ${updated.bankAccount}`);
     res.json({ settings: updated });
   });
+  app2.post("/api/admin/drive/verify", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const env = getEnv();
+    if (!env.driveEnabled) {
+      return res.status(503).json({
+        error: "Google Drive belum diaktifkan. Atur kredensial & folder Drive terlebih dahulu."
+      });
+    }
+    const body = req.body ?? {};
+    const url = String(body.url ?? "").trim();
+    const rawFileId = String(body.fileId ?? "").trim();
+    const orderCodeRaw = String(body.orderCode ?? "").trim();
+    let fileId = rawFileId;
+    if (!fileId && url) {
+      fileId = extractDriveFileId(url) || "";
+    }
+    if (!fileId) {
+      return res.status(400).json({
+        error: "Tautan atau ID Google Drive tidak valid. Gunakan URL drive.google.com atau ID file langsung."
+      });
+    }
+    let orderCode = "";
+    let expectedName = "";
+    let expectedSummary = "";
+    if (orderCodeRaw) {
+      const normalized = normalizeCode(orderCodeRaw);
+      const order = normalized ? await storeRepo.getOrderByCode(normalized) : null;
+      if (!order) {
+        return res.status(404).json({ error: `Pesanan ${normalized || orderCodeRaw} tidak ditemukan.` });
+      }
+      orderCode = order.code;
+      expectedName = (order.file_name || "").trim();
+      expectedSummary = (order.snapshot?.summary || "").toLowerCase();
+    }
+    try {
+      const meta = await getDriveFileMeta(fileId);
+      const checks = [];
+      const inStudioFolder = Boolean(env.driveFolderId) && Array.isArray(meta.parents) && meta.parents.includes(env.driveFolderId);
+      if (env.driveFolderId) {
+        checks.push({
+          key: "folder",
+          tone: inStudioFolder ? "ok" : "warn",
+          message: inStudioFolder ? "Berada di folder studio yang dikonfigurasi." : "File berada di luar folder studio \u2014 periksa apakah ini benar file pelanggan."
+        });
+      }
+      if (expectedName) {
+        const expected = expectedName.toLowerCase();
+        const actual = meta.name.toLowerCase();
+        const matches = actual === expected;
+        const fuzzier = !matches && (actual.includes(expected.split(".")[0]) || expected.includes(actual.split(".")[0]));
+        if (matches) {
+          checks.push({
+            key: "name",
+            tone: "ok",
+            message: `Nama file cocok dengan catatan pesanan (${meta.name}).`
+          });
+        } else if (fuzzier) {
+          checks.push({
+            key: "name",
+            tone: "warn",
+            message: `Nama file mirip tetapi tidak identik: catatan "${expectedName}" vs Drive "${meta.name}".`
+          });
+        } else {
+          checks.push({
+            key: "name",
+            tone: "bad",
+            message: `Nama file tidak cocok: catatan "${expectedName}" vs Drive "${meta.name}".`
+          });
+        }
+      }
+      const mime = (meta.mimeType || "").toLowerCase();
+      const suspiciousMime = !mime || mime.includes("application/x-msdownload") || mime.includes("application/x-msdos-program") || mime.includes("application/x-sh") || mime.includes("application/x-exe");
+      checks.push({
+        key: "mime",
+        tone: suspiciousMime ? "bad" : "ok",
+        message: suspiciousMime ? `Tipe MIME mencurigakan: ${meta.mimeType}. Tolak & minta pelanggan mengirim ulang.` : `Tipe file: ${meta.mimeType || "tidak diketahui"}.`
+      });
+      if (meta.size <= 0) {
+        checks.push({
+          key: "size",
+          tone: "warn",
+          message: "Ukuran file tercatat 0 byte \u2014 kemungkinan file kosong atau folder Drive."
+        });
+      } else if (meta.size > 200 * 1024 * 1024) {
+        checks.push({
+          key: "size",
+          tone: "warn",
+          message: `Ukuran file ${formatBytes(meta.size)} melebihi batas unggah studio (200 MB).`
+        });
+      } else if (expectedSummary.includes("pdf") && mime !== "application/pdf") {
+        checks.push({
+          key: "format",
+          tone: "warn",
+          message: `Pesanan tampak meminta PDF, tetapi file Drive bertipe ${meta.mimeType}.`
+        });
+      }
+      let tamperedHint = "";
+      if (meta.createdTime && meta.modifiedTime) {
+        const c = new Date(meta.createdTime).getTime();
+        const m = new Date(meta.modifiedTime).getTime();
+        if (Number.isFinite(c) && Number.isFinite(m) && m - c > 5 * 6e4) {
+          tamperedHint = `File dimodifikasi ${formatTimeAgo(m)} setelah dibuat \u2014 pastikan ini revisi yang dikehendaki.`;
+        }
+      }
+      if (tamperedHint) {
+        checks.push({ key: "recency", tone: "warn", message: tamperedHint });
+      }
+      const allOk = checks.every((c) => c.tone === "ok");
+      const anyBad = checks.some((c) => c.tone === "bad");
+      const summary = anyBad ? "Ditemukan catatan penting \u2014 tinjau dulu sebelum menerima pesanan." : allOk ? "Semua pemeriksaan lulus. File aman untuk dilanjutkan ke produksi." : "File dapat diterima dengan beberapa catatan minor.";
+      await storeRepo.addAudit(
+        auth.actor,
+        "DRIVE_FILE_VERIFIED",
+        orderCode || fileId,
+        `${meta.name} \xB7 ${meta.mimeType} \xB7 ${formatBytes(meta.size)} \xB7 folder=${inStudioFolder ? "ok" : "luar"}`
+      );
+      res.json({
+        ok: true,
+        summary,
+        orderCode: orderCode || null,
+        fileId: meta.id,
+        file: {
+          id: meta.id,
+          name: meta.name,
+          mimeType: meta.mimeType,
+          size: meta.size,
+          sizeLabel: formatBytes(meta.size),
+          webViewLink: meta.webViewLink,
+          createdTime: meta.createdTime ?? null,
+          modifiedTime: meta.modifiedTime ?? null,
+          md5Checksum: meta.md5Checksum ?? null,
+          version: meta.version ?? null,
+          owners: meta.owners ?? [],
+          parents: meta.parents ?? [],
+          inStudioFolder
+        },
+        checks,
+        checkedAt: (/* @__PURE__ */ new Date()).toISOString()
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : "Gagal memverifikasi file di Google Drive."
+      });
+    }
+  });
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let value = bytes;
+    let unitIndex = 0;
+    while (value >= 1024 && unitIndex < units.length - 1) {
+      value /= 1024;
+      unitIndex += 1;
+    }
+    const fixed = value >= 10 || unitIndex === 0 ? Math.round(value) : value.toFixed(1);
+    return `${fixed} ${units[unitIndex]}`;
+  }
+  function formatTimeAgo(ms) {
+    const diff = Date.now() - ms;
+    if (!Number.isFinite(diff) || diff <= 0) return "baru saja";
+    const minutes = Math.floor(diff / 6e4);
+    if (minutes < 1) return "baru saja";
+    if (minutes < 60) return `${minutes} menit`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} jam`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} hari`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} bulan`;
+    return `${Math.floor(months / 12)} tahun`;
+  }
   return app2;
 }
 

@@ -3,7 +3,7 @@ import { ArrowRight, CheckCircle2, Minus, Plus, Tag, X } from 'lucide-react';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
-import { api, getSavedCustomer } from '../../lib/api';
+import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import {
   calculateQuote,
   getDefaultSelection,
@@ -247,7 +247,9 @@ export function OrderPage() {
         localStorage.setItem('intorma-recent-orders', JSON.stringify(next));
       } catch {}
 
-      showToast(`Pesanan ${res.order.code} berhasil dibuat.`, 'success');
+      const savedIdentity = { name: res.order.name, wa: normalizeWA(res.order.wa) };
+ setSavedCustomer(savedIdentity);
+ showToast(`Pesanan ${res.order.code} berhasil dibuat.`, 'success');
       navigate(`/lacak/${res.order.code}`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Gagal mengirim pesanan.');

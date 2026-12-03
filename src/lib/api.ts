@@ -1,7 +1,10 @@
 import type {
   AdminIntegrationsStatus,
   AuditEntry,
+  CustomerLookupResult,
+  CustomerProfile,
   CustomerSummary,
+  DriveVerifyResult,
   GatewayFlags,
   MidtransChargeResult,
   Order,
@@ -51,7 +54,10 @@ export function setAdminToken(token: string | null) {
 export function getSavedCustomer(): { name: string; wa: string } | null {
   try {
     const raw = window.localStorage.getItem(CUSTOMER_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as { name: string; wa: string }) : null;
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const { name, wa } = parsed as { name?: unknown; wa?: unknown };
+    return typeof name === 'string' && typeof wa === 'string' ? { name, wa } : null;
   } catch {
     return null;
   }
@@ -117,10 +123,18 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getOrder: (code: string) =>
-    requestJson<{ order: Order; settings: PaymentSettings; midtransEnabled?: boolean }>(
-      `/api/orders/${encodeURIComponent(code)}`,
-    ),
+  /** `customerWa` membuktikan kepemilikan pesanan; admin cukup dengan tokennya. */
+  getOrder: (code: string, customerWa?: string) =>
+    requestJson<{
+      order: Order;
+      settings: PaymentSettings;
+      customer?: CustomerProfile | null;
+      midtransEnabled?: boolean;
+    }>(`/api/orders/${encodeURIComponent(code)}`, {
+      headers: customerWa
+        ? { ...(adminHeaders() as Record<string, string>), 'x-customer-wa': customerWa }
+        : adminHeaders(),
+    }),
 
   createMidtransCharge: (
     code: string,
@@ -191,14 +205,21 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  customerAuth: (wa: string, name?: string) =>
-    requestJson<{ customer: { name: string; wa: string }; orders: Order[] }>(
-      '/api/customer/auth',
-      {
-        method: 'POST',
-        body: JSON.stringify({ wa, name }),
-      },
-    ),
+  customerAuth: (wa: string) =>
+    requestJson<{
+      customer: { name: string; wa: string };
+      orders: Order[];
+      notice?: string;
+    }>('/api/customer/auth', {
+      method: 'POST',
+      body: JSON.stringify({ wa }),
+    }),
+
+  lookupCustomer: (query: string) =>
+    requestJson<CustomerLookupResult>('/api/customers/lookup', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    }),
 
   adminAuthStatus: () =>
     requestJson<{ needsSetup: boolean; envPasswordConfigured: boolean }>('/api/admin/auth-status'),
@@ -314,5 +335,16 @@ export const api = {
   adminIntegrations: () =>
     requestJson<AdminIntegrationsStatus>('/api/admin/integrations', {
       headers: adminHeaders(),
+    }),
+
+  adminVerifyDriveFile: (payload: {
+    url?: string;
+    fileId?: string;
+    orderCode?: string;
+  }) =>
+    requestJson<DriveVerifyResult>('/api/admin/drive/verify', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
     }),
 };

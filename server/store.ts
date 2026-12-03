@@ -11,10 +11,11 @@ import {
   INITIAL_REVIEWS,
   INITIAL_SERVICES,
 } from '../src/lib/catalog-data';
-import { normalizeCode } from '../src/lib/format';
+import { normalizeCode, normalizeWA } from '../src/lib/format';
 import { asStatus } from '../src/lib/status';
 import type {
   AuditEntry,
+  CustomerProfile,
   Order,
   OrderStatus,
   PaymentReviewStatus,
@@ -63,6 +64,7 @@ interface LocalStoreState {
   dailyCounters: Record<string, number>;
   uploads: UploadRecord[];
   payments: PaymentRecord[];
+  customers: CustomerProfile[];
   adminPasswordHash?: string;
 }
 
@@ -362,7 +364,17 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         )`);
       }
 
-      schemaReadyForUrl = databaseUrl;
+       // Direktori pelanggan: menyimpan nama + nomor WA yang pernah diinput
+ // agar pelacakan lewat nama/nomor bisa dikenali lagi.
+ await sql.query(`create table if not exists customers (
+ wa text primary key,
+ name text not null default '',
+ first_seen_at timestamptz not null default now(),
+ last_seen_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+ )`);
+
+ schemaReadyForUrl = databaseUrl;
     } finally {
       schemaInitPromise = null;
     }
@@ -414,6 +426,7 @@ function createInitialLocalState(): LocalStoreState {
     dailyCounters: {},
     uploads: [],
     payments: [],
+ customers: [],
   };
 }
 
@@ -432,6 +445,7 @@ function readLocalStore(): LocalStoreState {
       ...parsed,
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
+ customers: parsed.customers ?? [],
     };
   } catch {
     return createInitialLocalState();
@@ -513,6 +527,33 @@ function makeLocalOrderCode(store: LocalStoreState): string {
   return `INT-${dayKey}${String(nextSeq).padStart(3, '0')}`;
 }
 
+function isoOrNull(value: unknown): string | null {
+ if (!value) return null;
+ const date = new Date(String(value));
+ return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function summarizeCustomerProfile(
+ wa: string,
+ registeredName: string | null | undefined,
+ orders: readonly Order[],
+ firstSeenAt?: unknown,
+): CustomerProfile {
+ const sorted = [...orders].sort(
+ (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+ );
+ const firstOrder = sorted[0];
+ const lastOrder = sorted[sorted.length - 1];
+ const orderName = lastOrder?.name?.trim();
+ const name = (registeredName ?? '').trim() || orderName || 'Pelanggan in.torma';
+ return {
+ wa,
+ name,
+ orders: sorted.length,
+ first_at: firstOrder?.created_at ?? isoOrNull(firstSeenAt),
+ last_at: lastOrder?.created_at ?? null,
+ };
+}
 async function hashScryptPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = (await scryptAsync(password, salt, 64)) as Buffer;
@@ -999,7 +1040,7 @@ export const storeRepo = {
     await sql.query('delete from promo_codes where id = $1', [Number(id)]);
   },
 
-  async getOrders(): Promise<Order[]> {
+  async getOrders(limit = 250): Promise<Order[]> {
     const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().orders;
@@ -1015,7 +1056,8 @@ export const storeRepo = {
          order by created_at desc limit 1
        ) p on true
        order by o.created_at desc
-       limit 250`,
+       limit $1`,
+ [Math.max(1, Math.min(2000, Math.floor(limit)))],
     )) as Array<Record<string, unknown>>;
     return rows.map((r) => mapPgOrder(r));
   },
@@ -1061,7 +1103,69 @@ export const storeRepo = {
     return rows.map((r) => mapPgOrder(r));
   },
 
-  async createOrder(input: {
+   async getCustomerProfile(rawWa: string): Promise<CustomerProfile | null> {
+ const wa = normalizeWA(rawWa) || String(rawWa ?? '').trim();
+ if (!wa) return null;
+ const sql = await getReadySql();
+ if (!sql) {
+ const store = readLocalStore();
+ const registered = store.customers.find((c) => c.wa === wa);
+ const orders = store.orders.filter((o) => o.wa === wa || normalizeWA(o.wa) === wa);
+ if (!registered && !orders.length) return null;
+ return summarizeCustomerProfile(wa, registered?.name, orders, registered?.first_at);
+ }
+ try {
+ const rows = (await sql.query(
+ 'select wa, name, first_seen_at from customers where wa = $1 limit 1',
+ [wa],
+ )) as Array<{ wa: string; name: string; first_seen_at: string | Date | null }>;
+ const orders = await this.getOrdersByWa(wa);
+ if (!rows[0] && !orders.length) return null;
+ return summarizeCustomerProfile(wa, rows[0]?.name, orders, rows[0]?.first_seen_at);
+ } catch {
+ return null;
+ }
+ },
+
+ async upsertCustomer(input: { wa: string; name?: string }): Promise<CustomerProfile | null> {
+ const wa = normalizeWA(String(input?.wa ?? ''));
+ if (!wa) return null;
+ const name = String(input?.name ?? '').trim().slice(0, 80);
+ const sql = await getReadySql();
+ if (!sql) {
+ const store = readLocalStore();
+ if (!Array.isArray(store.customers)) store.customers = [];
+ const existing = store.customers.find((c) => c.wa === wa);
+ if (!existing) {
+ store.customers.push({
+ wa,
+ name: name || 'Pelanggan in.torma',
+ orders: 0,
+ first_at: new Date().toISOString(),
+ last_at: new Date().toISOString(),
+ });
+ } else if (name) {
+ existing.name = name;
+ }
+ writeLocalStore(store);
+ return this.getCustomerProfile(wa);
+ }
+ try {
+ await sql.query(
+ `insert into customers (wa, name, first_seen_at, last_seen_at)
+ values ($1, $2, now(), now())
+ on conflict (wa) do update set
+ name = case when excluded.name <> '' then excluded.name else customers.name end,
+ last_seen_at = now(),
+ updated_at = now()`,
+ [wa, name],
+ );
+ } catch {
+ return null;
+ }
+ return this.getCustomerProfile(wa);
+ },
+ async createOrder(input: {
     service: Service;
     name: string;
     wa: string;

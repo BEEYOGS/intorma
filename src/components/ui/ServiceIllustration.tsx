@@ -60,11 +60,8 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* Instagram 3x3 Grid Feed Aesthetic */}
-          <rect x={20} y={12} width={80} height={66} rx={4} fill="currentColor" fillOpacity={0.03} stroke="currentColor" strokeOpacity={0.25} />
-          {[
-            [26, 18], [50, 18], [74, 18],
-            [26, 42], [50, 42], [74, 42],
-          ].map(([x, y], i) => (
+          <rect x={18} y={8} width={84} height={76} rx={4} fill="currentColor" fillOpacity={0.03} stroke="currentColor" strokeOpacity={0.25} />
+          {[0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => [26 + col * 24, 14 + row * 24])).map(([x, y], i) => (
             <g key={i}>
               <rect x={x} y={y} width={20} height={20} rx={2} fill={i % 2 === 0 ? mainFill : accentFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.2} />
               {i === 1 && <circle cx={x + 10} cy={y + 10} r={5} fill={accentFill} fillOpacity={0.9} />}
@@ -171,10 +168,11 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
     case 'stiker-label':
       return (
         <>
-          <path d="M52 14 H68 V22 H52 Z" fill={accentFill} />
-          <path d="M44 22 H76 L82 32 V72 A4 4 0 0 1 78 76 H42 A4 4 0 0 1 38 72 V32 Z" fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
-          <rect x={42} y={38} width={36} height={24} rx={2} fill={accentFill} fillOpacity={0.9} />
-          <path d="M48 46 H72 M48 53 H64" stroke="#ffffff" strokeWidth={1.6} />
+          {/* Die-cut product sticker with a peeled corner */}
+          <path d="M22 26 H98 V70 L86 82 H22 Z" fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M86 82 V70 H98" fill="none" stroke="currentColor" strokeOpacity={0.35} />
+          <rect x={30} y={34} width={22} height={34} rx={2} fill={accentFill} fillOpacity={0.9} />
+          <path d="M58 40 H90 M58 48 H84 M58 56 H88" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.5} />
         </>
       );
     case 'foto-produk':
@@ -212,7 +210,9 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
         <>
           <path d="M44 16 30 22 20 36 l10 6 6-6 v36 H84 V36 l6 6 10-6 -10-14 -14-6 -8 6 H52 Z" fill={mainFill} fillOpacity={0.35} stroke="currentColor" strokeOpacity={0.3} />
           <rect x={46} y={40} width={28} height={24} rx={2} fill={accentFill} fillOpacity={0.82} strokeDasharray="3 3" />
-          <path d="m54 52 6-6 6 6-6 6Z" fill="#ffffff" />
+          {/* Motif sablon berupa matahari, bukan ikon video */}
+          <circle cx={60} cy={52} r={5} fill="#ffffff" />
+          <path d="M60 41 V44 M60 60 V63 M49 52 H52 M68 52 H71 M52.5 44.5 L54.6 46.6 M65.4 57.4 L67.5 59.5 M67.5 44.5 L65.4 46.6 M54.6 57.4 L52.5 59.5" stroke="#ffffff" strokeWidth={1.5} />
         </>
       );
     default:

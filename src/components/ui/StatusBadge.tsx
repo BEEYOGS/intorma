@@ -1,13 +1,13 @@
 import React from 'react';
-import { Ban, Brush, CheckCircle2, Clock, RotateCcw } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, Hammer, RotateCcw } from 'lucide-react';
 import { asStatus, STATUS_META, type StatusIconName } from '../../lib/status';
 
 function StatusIcon({ name, className }: { name: StatusIconName; className?: string }) {
   switch (name) {
     case 'clock':
       return <Clock aria-hidden="true" className={className} />;
-    case 'brush':
-      return <Brush aria-hidden="true" className={className} />;
+    case 'hammer':
+      return <Hammer aria-hidden="true" className={className} />;
     case 'rotate':
       return <RotateCcw aria-hidden="true" className={className} />;
     case 'check':

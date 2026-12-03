@@ -185,7 +185,7 @@ export function AdminCustomersPage() {
                         {cust.due > 0 ? (
                           <span className="text-amber-600 dark:text-amber-400">{rupiah(cust.due)}</span>
                         ) : (
-                          <span className="text-[var(--text-muted)]">Rp0</span>
+                          <span className="text-[var(--text-muted)]">{rupiah(0)}</span>
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-xs text-[var(--text-muted)]">

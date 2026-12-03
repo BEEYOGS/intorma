@@ -4,7 +4,7 @@ import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/router';
-import { rupiah } from '../../lib/format';
+import { digitsOnly, formatIdInput, rupiah } from '../../lib/format';
 import { priceLabel } from '../../lib/pricing';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
@@ -576,20 +576,20 @@ export function AdminServicesPage() {
                 <FormField id="svc-price" label="Tarif Dasar (Rp)">
                   <Input
                     id="svc-price"
-                    type="number"
-                    min={0}
-                    value={form.price_from}
-                    onChange={(e) => setForm({ ...form, price_from: e.target.value })}
+                    type="text"
+                    inputMode="numeric"
+                    value={formatIdInput(form.price_from)}
+                    onChange={(e) => setForm({ ...form, price_from: digitsOnly(e.target.value) })}
                     className="font-mono"
                   />
                 </FormField>
                 <FormField id="svc-min-price" label="Harga Minimum (Rp)">
                   <Input
                     id="svc-min-price"
-                    type="number"
-                    min={0}
-                    value={form.min_price}
-                    onChange={(e) => setForm({ ...form, min_price: e.target.value })}
+                    type="text"
+                    inputMode="numeric"
+                    value={formatIdInput(form.min_price)}
+                    onChange={(e) => setForm({ ...form, min_price: digitsOnly(e.target.value) })}
                     className="font-mono"
                   />
                 </FormField>

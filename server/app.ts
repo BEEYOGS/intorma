@@ -23,6 +23,7 @@ import {
 } from './gateways/whatsapp';
 import {
   createUploadToken,
+  extractDriveFileId,
   getDriveFileMeta,
   initDriveResumableUpload,
   streamDriveFile,
@@ -32,7 +33,13 @@ import { calculatePromoDiscount, calculateQuote } from '../src/lib/pricing';
 import { isValidCode, normalizeCode, normalizeWA } from '../src/lib/format';
 import { asStatus, canTransition } from '../src/lib/status';
 import { buildCustomerSummaries } from '../src/lib/analytics';
-import type { Service } from '../src/lib/types';
+import {
+  buildCustomerProfile,
+  isOrderOwnedBy,
+  parseCustomerQuery,
+  toCustomerOrderMatch,
+} from '../src/lib/customer';
+import type { Order, Service } from '../src/lib/types';
 
 function signAdminToken(actor: string): string {
   const env = getEnv();
@@ -256,7 +263,8 @@ export function createApiApp(): express.Express {
       snapshot,
     });
 
-    await storeRepo.addAudit('pelanggan', 'ORDER_CREATED', newOrder.code, `${name} memesan ${service.name}`);
+    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(() => null);
+ await storeRepo.addAudit('pelanggan', 'ORDER_CREATED', newOrder.code, `${name} memesan ${service.name}`);
 
     const env = getEnv();
     if (env.waConfigured) {
@@ -287,19 +295,38 @@ export function createApiApp(): express.Express {
     if (!isValidCode(code)) {
       return res.status(400).json({ error: 'Format kode pesanan tidak valid (contoh: INT-011226001).' });
     }
-    const [order, settings] = await Promise.all([
-      storeRepo.getOrderByCode(code),
-      storeRepo.getSettings(),
-    ]);
-    if (!order) {
-      return res.status(404).json({ error: `Pesanan dengan kode ${code} tidak ditemukan.` });
-    }
-    const env = getEnv();
-    res.json({
-      order,
-      settings,
-      midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
-    });
+ // Pelanggan hanya boleh melihat pesanannya sendiri (dibuktikan dengan nomor WA);
+ // admin dengan token boleh melihat semua pesanan.
+ const isAdmin = verifyAdminHeader(req).ok;
+ const claimedWa = String(req.get('x-customer-wa') ?? '');
+ if (!isAdmin && !normalizeWA(claimedWa)) {
+ return res.status(401).json({
+ error: 'Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.',
+ needsWa: true,
+ });
+ }
+ const order = await storeRepo.getOrderByCode(code);
+ if (!order || (!isAdmin && !isOrderOwnedBy(order, claimedWa))) {
+ return res.status(404).json({
+ error: 'Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai.',
+ });
+ }
+ const [related, settings] = await Promise.all([
+ storeRepo.getOrdersByWa(order.wa),
+ storeRepo.getSettings(),
+ ]);
+ const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
+ const customer =
+ (await storeRepo
+ .upsertCustomer({ wa: order.wa, name: order.name })
+ .catch(() => null)) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
+ const env = getEnv();
+ res.json({
+ order,
+ settings,
+ customer,
+ midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+ });
   });
 
   // Submit manual payment proof
@@ -644,17 +671,59 @@ export function createApiApp(): express.Express {
   app.get('/api/cron/reminders', handleCronReminders);
   app.post('/api/cron/reminders', handleCronReminders);
 
-  // Customer portal lookup by WA
+  // Cari pesanan dari nomor WA (pelacakan tanpa kode). Nama tidak pernah membuka daftar pesanan.
+ app.post('/api/customers/lookup', async (req, res) => {
+ const raw = String(req.body?.query ?? '').trim();
+ if (raw.length < 2) {
+ return res.status(400).json({ error: 'Masukkan kode pesanan atau nomor WhatsApp.' });
+ }
+ const parsed = parseCustomerQuery(raw);
+ if (parsed.kind !== 'wa') {
+ return res.json({
+ kind: parsed.kind === 'code' ? 'code' : 'none',
+ query: raw,
+ customer: null,
+ matches: [],
+ notice:
+ parsed.kind === 'code'
+ ? 'Masukkan kode pesanan lengkap (INT-DDMMYY001) untuk membuka pesanan.'
+ : 'Untuk melihat pesanan, masukkan nomor WhatsApp yang dipakai saat memesan.',
+ });
+ }
+ const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(() => [])).filter((o) =>
+ isOrderOwnedBy(o, parsed.wa),
+ );
+ const customer = orders.length
+ ? await storeRepo.upsertCustomer({ wa: parsed.wa, name: orders[0].name }).catch(() => null)
+ : null;
+ res.json({
+ kind: orders.length ? 'wa' : 'none',
+ query: raw,
+ customer,
+ matches: orders.slice(0, 12).map(toCustomerOrderMatch),
+ notice: orders.length ? undefined : 'Belum ada pesanan dengan nomor WhatsApp ini.',
+ });
+ });
+
+ // Portal pelanggan: daftar pesanan berdasarkan nomor WA (wajib).
   app.post('/api/customer/auth', async (req, res) => {
-    const wa = normalizeWA(String(req.body?.wa ?? ''));
-    const name = String(req.body?.name ?? '').trim();
-    if (!wa) {
-      return res.status(400).json({ error: 'Masukkan nomor WhatsApp yang valid.' });
-    }
-    const orders = await storeRepo.getOrdersByWa(wa);
-    const resolvedName = name || orders[0]?.name || 'Pelanggan in.torma';
-    res.json({ customer: { name: resolvedName, wa }, orders });
-  });
+ const wa = normalizeWA(String(req.body?.wa ?? ''));
+ const name = String(req.body?.name ?? '').trim();
+ if (!wa) {
+ return res.status(400).json({ error: 'Masukkan nomor WhatsApp yang dipakai saat memesan.' });
+ }
+ const orders = await storeRepo.getOrdersByWa(wa);
+ const registered = await storeRepo.getCustomerProfile(wa).catch(() => null);
+ const resolvedName = registered?.name || orders[0]?.name || name || 'Pelanggan in.torma';
+ if (orders.length) {
+ await storeRepo.upsertCustomer({ wa, name: resolvedName }).catch(() => null);
+ }
+ res.json({
+ customer: { name: resolvedName, wa },
+ orders,
+ notice: orders.length ? undefined : 'Belum ada pesanan tercatat untuk nomor ini.',
+ });
+ });
 
   // Submit customer review
   app.post('/api/reviews', async (req, res) => {
@@ -992,5 +1061,214 @@ export function createApiApp(): express.Express {
     res.json({ settings: updated });
   });
 
-  return app;
+  // Admin: verify a customer-uploaded file by inspecting its Google Drive metadata directly
+app.post('/api/admin/drive/verify', async (req, res) => {
+  const auth = verifyAdminHeader(req);
+  if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+  const env = getEnv();
+  if (!env.driveEnabled) {
+    return res.status(503).json({
+      error: 'Google Drive belum diaktifkan. Atur kredensial & folder Drive terlebih dahulu.',
+    });
+  }
+
+  const body = req.body ?? {};
+  const url = String(body.url ?? '').trim();
+  const rawFileId = String(body.fileId ?? '').trim();
+  const orderCodeRaw = String(body.orderCode ?? '').trim();
+
+  let fileId = rawFileId;
+  if (!fileId && url) {
+    fileId = extractDriveFileId(url) || '';
+  }
+
+  if (!fileId) {
+    return res.status(400).json({
+      error:
+        'Tautan atau ID Google Drive tidak valid. Gunakan URL drive.google.com atau ID file langsung.',
+    });
+  }
+
+  let orderCode = '';
+  let expectedName = '';
+  let expectedSummary = '';
+  if (orderCodeRaw) {
+    const normalized = normalizeCode(orderCodeRaw);
+    const order = normalized ? await storeRepo.getOrderByCode(normalized) : null;
+    if (!order) {
+      return res.status(404).json({ error: `Pesanan ${normalized || orderCodeRaw} tidak ditemukan.` });
+    }
+    orderCode = order.code;
+    expectedName = (order.file_name || '').trim();
+    expectedSummary = (order.snapshot?.summary || '').toLowerCase();
+  }
+
+  try {
+    const meta = await getDriveFileMeta(fileId);
+
+    const checks: Array<{ key: string; tone: 'ok' | 'warn' | 'bad'; message: string }> = [];
+    const inStudioFolder =
+      Boolean(env.driveFolderId) &&
+      Array.isArray(meta.parents) &&
+      meta.parents.includes(env.driveFolderId);
+
+    if (env.driveFolderId) {
+      checks.push({
+        key: 'folder',
+        tone: inStudioFolder ? 'ok' : 'warn',
+        message: inStudioFolder
+          ? 'Berada di folder studio yang dikonfigurasi.'
+          : 'File berada di luar folder studio — periksa apakah ini benar file pelanggan.',
+      });
+    }
+
+    if (expectedName) {
+      const expected = expectedName.toLowerCase();
+      const actual = meta.name.toLowerCase();
+      const matches = actual === expected;
+      const fuzzier =
+        !matches &&
+        (actual.includes(expected.split('.')[0]) || expected.includes(actual.split('.')[0]));
+      if (matches) {
+        checks.push({
+          key: 'name',
+          tone: 'ok',
+          message: `Nama file cocok dengan catatan pesanan (${meta.name}).`,
+        });
+      } else if (fuzzier) {
+        checks.push({
+          key: 'name',
+          tone: 'warn',
+          message: `Nama file mirip tetapi tidak identik: catatan "${expectedName}" vs Drive "${meta.name}".`,
+        });
+      } else {
+        checks.push({
+          key: 'name',
+          tone: 'bad',
+          message: `Nama file tidak cocok: catatan "${expectedName}" vs Drive "${meta.name}".`,
+        });
+      }
+    }
+
+    const mime = (meta.mimeType || '').toLowerCase();
+    const suspiciousMime =
+      !mime ||
+      mime.includes('application/x-msdownload') ||
+      mime.includes('application/x-msdos-program') ||
+      mime.includes('application/x-sh') ||
+      mime.includes('application/x-exe');
+    checks.push({
+      key: 'mime',
+      tone: suspiciousMime ? 'bad' : 'ok',
+      message: suspiciousMime
+        ? `Tipe MIME mencurigakan: ${meta.mimeType}. Tolak & minta pelanggan mengirim ulang.`
+        : `Tipe file: ${meta.mimeType || 'tidak diketahui'}.`,
+    });
+
+    if (meta.size <= 0) {
+      checks.push({
+        key: 'size',
+        tone: 'warn',
+        message: 'Ukuran file tercatat 0 byte — kemungkinan file kosong atau folder Drive.',
+      });
+    } else if (meta.size > 200 * 1024 * 1024) {
+      checks.push({
+        key: 'size',
+        tone: 'warn',
+        message: `Ukuran file ${formatBytes(meta.size)} melebihi batas unggah studio (200 MB).`,
+      });
+    } else if (expectedSummary.includes('pdf') && mime !== 'application/pdf') {
+      checks.push({
+        key: 'format',
+        tone: 'warn',
+        message: `Pesanan tampak meminta PDF, tetapi file Drive bertipe ${meta.mimeType}.`,
+      });
+    }
+
+    let tamperedHint = '';
+    if (meta.createdTime && meta.modifiedTime) {
+      const c = new Date(meta.createdTime).getTime();
+      const m = new Date(meta.modifiedTime).getTime();
+      if (Number.isFinite(c) && Number.isFinite(m) && m - c > 5 * 60_000) {
+        tamperedHint = `File dimodifikasi ${formatTimeAgo(m)} setelah dibuat — pastikan ini revisi yang dikehendaki.`;
+      }
+    }
+    if (tamperedHint) {
+      checks.push({ key: 'recency', tone: 'warn', message: tamperedHint });
+    }
+
+    const allOk = checks.every((c) => c.tone === 'ok');
+    const anyBad = checks.some((c) => c.tone === 'bad');
+    const summary = anyBad
+      ? 'Ditemukan catatan penting — tinjau dulu sebelum menerima pesanan.'
+      : allOk
+      ? 'Semua pemeriksaan lulus. File aman untuk dilanjutkan ke produksi.'
+      : 'File dapat diterima dengan beberapa catatan minor.';
+
+    await storeRepo.addAudit(
+      auth.actor,
+      'DRIVE_FILE_VERIFIED',
+      orderCode || fileId,
+      `${meta.name} · ${meta.mimeType} · ${formatBytes(meta.size)} · folder=${inStudioFolder ? 'ok' : 'luar'}`,
+    );
+
+    res.json({
+      ok: true,
+      summary,
+      orderCode: orderCode || null,
+      fileId: meta.id,
+      file: {
+        id: meta.id,
+        name: meta.name,
+        mimeType: meta.mimeType,
+        size: meta.size,
+        sizeLabel: formatBytes(meta.size),
+        webViewLink: meta.webViewLink,
+        createdTime: meta.createdTime ?? null,
+        modifiedTime: meta.modifiedTime ?? null,
+        md5Checksum: meta.md5Checksum ?? null,
+        version: meta.version ?? null,
+        owners: meta.owners ?? [],
+        parents: meta.parents ?? [],
+        inStudioFolder,
+      },
+      checks,
+      checkedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Gagal memverifikasi file di Google Drive.',
+    });
+  }
+});
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  const fixed = value >= 10 || unitIndex === 0 ? Math.round(value) : value.toFixed(1);
+  return `${fixed} ${units[unitIndex]}`;
+}
+
+function formatTimeAgo(ms: number): string {
+  const diff = Date.now() - ms;
+  if (!Number.isFinite(diff) || diff <= 0) return 'baru saja';
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return 'baru saja';
+  if (minutes < 60) return `${minutes} menit`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} jam`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} hari`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} bulan`;
+  return `${Math.floor(months / 12)} tahun`;
+}
+
+return app;
 }

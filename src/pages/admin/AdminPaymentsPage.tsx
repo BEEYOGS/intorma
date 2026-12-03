@@ -5,7 +5,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
-  Printer,
+  Receipt,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -308,7 +308,7 @@ export function AdminPaymentsPage() {
                       href={`/nota/${order.code}`}
                       className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
                     >
-                      <Printer className="size-3" />
+                      <Receipt className="size-3" />
                       Nota
                     </AppLink>
 

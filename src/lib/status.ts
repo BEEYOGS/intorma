@@ -8,7 +8,7 @@ export const STATUSES: readonly OrderStatus[] = [
   'batal',
 ] as const;
 
-export type StatusIconName = 'clock' | 'brush' | 'rotate' | 'check' | 'ban';
+export type StatusIconName = 'clock' | 'hammer' | 'rotate' | 'check' | 'ban';
 
 export const STATUS_META: Record<
   OrderStatus,
@@ -44,7 +44,7 @@ export const STATUS_META: Record<
     bgClass: 'bg-blue-500/10',
     textClass: 'text-blue-600 dark:text-blue-400',
     borderClass: 'border-blue-500/30',
-    icon: 'brush',
+    icon: 'hammer',
     wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`,
   },
   revisi: {

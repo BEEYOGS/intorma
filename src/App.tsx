@@ -5,6 +5,7 @@
 import React from 'react';
 import { AppProvider, AppLink, useApp } from './lib/router';
 import { ToastProvider } from './components/ui/Toast';
+import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
 import { MotionEffects } from './components/ui/MotionEffects';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { HomePage } from './pages/customer/HomePage';
@@ -117,10 +118,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AppProvider>
-      <ToastProvider>
-        <AppShell />
-      </ToastProvider>
-    </AppProvider>
+    <AppErrorBoundary>
+      <AppProvider>
+        <ToastProvider>
+          <AppShell />
+        </ToastProvider>
+      </AppProvider>
+    </AppErrorBoundary>
   );
 }

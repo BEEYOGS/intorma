@@ -9,13 +9,14 @@ import {
   Copy,
   CreditCard,
   ExternalLink,
-  Printer,
+  Receipt,
   QrCode,
   RefreshCw,
   Search,
   Send,
   Star,
   Store,
+  UserRound,
   Zap,
 } from 'lucide-react';
 import { Header } from '../../components/layout/Header';
@@ -24,11 +25,16 @@ import { BcaBankCard } from '../../components/ui/BcaBankCard';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { AppLink, useApp } from '../../lib/router';
-import { api } from '../../lib/api';
+import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
+import { isOrderOwnedBy } from '../../lib/customer';
 import {
   deadlineBadgeInfo,
+  formatWaDisplay,
+  isValidCode,
+  formatIdInput,
   jam,
   normalizeCode,
+  normalizeWA,
   rupiah,
   tanggalJam,
   waHref,
@@ -49,7 +55,14 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/Emp
 import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
 import { QRCodeSVG } from 'qrcode.react';
-import type { MidtransChargeResult, Order, PaymentSettings } from '../../lib/types';
+import type {
+  CustomerLookupKind,
+  CustomerOrderMatch,
+  CustomerProfile,
+  MidtransChargeResult,
+  Order,
+  PaymentSettings,
+} from '../../lib/types';
 
 function StudioQrisCard({
   code,
@@ -113,17 +126,30 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const [lookupInput, setLookupInput] = useState(codeParam || '');
   const [recentCodes, setRecentCodes] = useState<string[]>(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('intorma-recent-orders') || '[]') as string[];
-      return saved.length ? saved : ['INT-011226001', 'INT-011226002'];
+      const saved = JSON.parse(localStorage.getItem('intorma-recent-orders') || '[]');
+      return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === 'string') : [];
     } catch {
-      return ['INT-011226001', 'INT-011226002'];
+      return [];
     }
   });
+  // Kode pesanan yang butuh bukti nomor WA pemesan sebelum bisa dibuka.
+  const [pendingCode, setPendingCode] = useState('');
+  const [waProofInput, setWaProofInput] = useState('');
+  const [waProofError, setWaProofError] = useState('');
 
   const [order, setOrder] = useState<Order | null>(null);
   const [settings, setSettings] = useState<PaymentSettings>(bootstrap.settings);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+   const [error, setError] = useState('');
+ const [customer, setCustomer] = useState<CustomerProfile | null>(null);
+ const [knownCustomer, setKnownCustomer] = useState<{ name: string; wa: string } | null>(() =>
+ getSavedCustomer(),
+ );
+ const [matches, setMatches] = useState<CustomerOrderMatch[] | null>(null);
+ const [lookupKind, setLookupKind] = useState<CustomerLookupKind | null>(null);
+ const [lookupLoading, setLookupLoading] = useState(false);
+ const [lookupError, setLookupError] = useState('');
+ const [lastLookup, setLastLookup] = useState('');
 
   const [payMethod, setPayMethod] = useState<PaymentMethod>('bca');
   const [senderName, setSenderName] = useState('');
@@ -145,13 +171,19 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const [chargeLoading, setChargeLoading] = useState(false);
   const [checkingPayment, setCheckingPayment] = useState(false);
 
-  const fetchOrder = async (rawCode: string) => {
+  const fetchOrder = async (rawCode: string, customerWa?: string) => {
     const clean = normalizeCode(rawCode);
     if (!clean) return;
+    // Bukti kepemilikan: nomor WA dari form atau identitas pelanggan yang tersimpan.
+    const proofWa = normalizeWA(customerWa ?? getSavedCustomer()?.wa ?? '');
     setLoading(true);
+ setLookupError('');
+ setMatches(null);
+ setLookupKind(null);
     setError('');
+    setPendingCode('');
     try {
-      const res = await api.getOrder(clean);
+      const res = await api.getOrder(clean, proofWa || undefined);
       setOrder(res.order);
       setSettings(res.settings);
       const gwEnabled = Boolean(res.midtransEnabled ?? bootstrap.gateways?.midtransEnabled);
@@ -161,6 +193,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       }
       setSenderName((prev) => prev || res.order.name);
       setPaidAmount(res.order.price != null ? String(res.order.price) : '');
+ setCustomer(res.customer ?? null);
+ if (proofWa && isOrderOwnedBy(res.order, proofWa)) {
+ const identity = { name: res.customer?.name || res.order.name, wa: res.order.wa };
+ setSavedCustomer(identity);
+ setKnownCustomer(identity);
+ }
+ setMatches(null);
+ setLookupKind(null);
+ setLookupError('');
       setRecentCodes((prev) => {
         const next = [res.order.code, ...prev.filter((c) => c !== res.order.code)].slice(0, 6);
         try {
@@ -170,6 +211,9 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       });
     } catch (err) {
       setOrder(null);
+      setCustomer(null);
+      setPendingCode(clean);
+      setWaProofError('');
       setError(err instanceof Error ? err.message : 'Pesanan tidak ditemukan.');
     } finally {
       setLoading(false);
@@ -181,11 +225,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       setLookupInput(normalizeCode(codeParam));
       setMidtransCharge(null);
       void fetchOrder(codeParam);
-    } else {
-      setOrder(null);
-      setError('');
-      setMidtransCharge(null);
-    }
+ } else {
+ setOrder(null);
+ setCustomer(null);
+ setError('');
+ setMatches(null);
+ setLookupKind(null);
+ setLookupError('');
+ setMidtransCharge(null);
+ }
   }, [codeParam]);
 
   useEffect(() => {
@@ -201,12 +249,80 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
     return () => window.clearInterval(timer);
   }, [order?.code, order?.paid, midtransEnabled, midtransCharge?.transactionId]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = normalizeCode(lookupInput);
-    if (!clean) return;
-    navigate(`/lacak/${clean}`);
-  };
+ const runLookup = async (raw: string) => {
+ const clean = raw.trim();
+ if (clean.length < 2) {
+ setLookupError('Masukkan kode pesanan atau nomor WhatsApp.');
+ return;
+ }
+ setLookupLoading(true);
+ setLookupError('');
+ setLookupKind(null);
+ setMatches(null);
+ try {
+ const res = await api.lookupCustomer(clean);
+ if (res.matches.length === 1) {
+ const target = res.matches[0];
+ if (res.customer?.wa) {
+ const identity = { name: res.customer.name, wa: res.customer.wa };
+ setCustomer(res.customer);
+ setSavedCustomer(identity);
+ setKnownCustomer(identity);
+ }
+ navigate(`/lacak/${target.code}`);
+ return;
+ }
+ setLastLookup(clean);
+ if (res.matches.length > 1) {
+ setMatches(res.matches);
+ setLookupKind(res.kind);
+ setOrder(null);
+ setCustomer(null);
+ setError('');
+ } else {
+ setLookupError(
+ res.notice ||
+ `Belum ada pesanan yang cocok dengan "${clean}". Periksa lagi kode atau nomor WhatsApp.`,
+ );
+ }
+ } catch (err) {
+ setLookupError(err instanceof Error ? err.message : 'Gagal mencari pesanan.');
+ } finally {
+ setLookupLoading(false);
+ }
+ };
+
+ const handleSearch = (e: React.FormEvent) => {
+ e.preventDefault();
+ const raw = lookupInput.trim();
+ if (!raw) return;
+ const code = normalizeCode(raw);
+ if (isValidCode(code)) {
+ setMatches(null);
+ setLookupKind(null);
+ setLookupError('');
+ navigate(`/lacak/${code}`);
+ return;
+ }
+ void runLookup(raw);
+ };
+
+ const handleWaProof = (e: React.FormEvent) => {
+ e.preventDefault();
+ const wa = normalizeWA(waProofInput);
+ if (!wa) {
+ setWaProofError('Masukkan nomor WhatsApp yang dipakai saat memesan.');
+ return;
+ }
+ setWaProofError('');
+ void fetchOrder(pendingCode, wa);
+ };
+
+ const handleKnownCustomer = () => {
+ if (!knownCustomer?.wa) return;
+ setLookupInput(knownCustomer.wa);
+ void runLookup(knownCustomer.wa);
+ };
 
   const handleProofSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -332,29 +448,52 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
               Pantau progres &amp; status pembayaran.
             </h1>
 
-            <form onSubmit={handleSearch} className="mt-6 flex flex-col gap-3 sm:flex-row max-w-2xl">
-              <div className="relative flex-1">
-                <label htmlFor="track-code" className="sr-only">
-                  Kode pesanan
-                </label>
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]"
-                />
-                <input
-                  id="track-code"
-                  type="text"
-                  value={lookupInput}
-                  onChange={(e) => setLookupInput(e.target.value.toUpperCase())}
-                  placeholder="Masukkan kode pesanan (contoh: INT-011226001)"
-                  className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-10 pr-4 py-2.5 font-mono text-sm uppercase text-[var(--text-primary)] placeholder:font-sans placeholder:normal-case placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
-                />
-              </div>
-              <Button type="submit" size="lg">
-                <span>Lacak Pesanan</span>
-                <ArrowRight className="size-4" />
-              </Button>
-            </form>
+ <form onSubmit={handleSearch} className="mt-6 flex flex-col gap-3 sm:flex-row max-w-2xl">
+ <div className="relative flex-1">
+ <label htmlFor="track-query" className="sr-only">
+ Kode pesanan atau nomor WhatsApp
+ </label>
+ <Search
+ aria-hidden="true"
+ className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]"
+ />
+ <input
+ id="track-query"
+ type="text"
+ value={lookupInput}
+ onChange={(e) => setLookupInput(e.target.value)}
+ placeholder="Kode INT-… atau nomor WhatsApp"
+ className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+ />
+ </div>
+ <Button type="submit" size="lg" loading={lookupLoading}>
+ <span>Lacak Pesanan</span>
+ <ArrowRight className="size-4" />
+ </Button>
+ </form>
+
+ <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)]">
+ Bisa pakai kode <span className="font-mono">INT-…</span> atau nomor WhatsApp yang dipakai saat memesan. Pesanan hanya bisa dilihat oleh pemiliknya.
+ </p>
+
+ {knownCustomer && (
+ <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+ <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[var(--text-secondary)]">
+ <UserRound className="size-3.5 shrink-0 text-[#0070f3]" aria-hidden="true" />
+ <span className="truncate">
+ Lanjutkan sebagai
+ <strong className="ml-1 font-semibold text-[var(--text-primary)]">{knownCustomer.name}</strong>
+ </span>
+ </span>
+ <button
+ type="button"
+ onClick={handleKnownCustomer}
+ className="comfort-target cursor-pointer rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-medium text-[#0070f3] transition-colors hover:bg-[var(--surface-hover)]"
+ >
+ Lacak pesanan saya
+ </button>
+ </div>
+ )}
 
             {recentCodes.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
@@ -376,22 +515,106 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
         <GeistSection subtle>
           <div className="p-6 sm:p-10">
-            {loading ? (
-              <LoadingSkeleton rows={4} />
-            ) : error ? (
-              <ErrorState
-                title="Pesanan tidak ditemukan"
-                description={error}
-                onRetry={() => codeParam && fetchOrder(codeParam)}
-              />
-            ) : !order ? (
-              <EmptyState
-                title="Masukkan kode pesanan di atas"
-                description="Gunakan kode berformat INT-DDMMYY001 yang kamu terima setelah mengirim pesanan, atau pilih salah satu kode terakhir."
-                actionLabel="Buat Pesanan Baru"
-                onAction={() => navigate('/order')}
-              />
-            ) : (
+ {lookupLoading ? (
+ <LoadingSkeleton rows={3} />
+ ) : matches && matches.length > 0 ? (
+ <div className="space-y-4">
+ <div className="flex flex-wrap items-end justify-between gap-3">
+ <div>
+ <p className="font-mono text-xs text-[var(--text-muted)]">
+ Hasil pencarian {lookupKind === 'wa' ? 'nomor WA' : 'kode'}
+ </p>
+ <h2 className="mt-1 font-display text-xl font-semibold tracking-[-0.02em]">
+ {matches.length} pesanan ditemukan
+ </h2>
+ <p className="mt-1 text-xs text-[var(--text-secondary)]">
+ Pilih pesanan untuk melihat status, pembayaran, dan progresnya.
+ </p>
+ </div>
+ <Button
+ variant="secondary"
+ size="sm"
+ onClick={() => {
+ setMatches(null);
+ setLookupKind(null);
+ }}
+ >
+ Tutup
+ </Button>
+ </div>
+
+ <div className="space-y-3">
+ {matches.map((m) => (
+ <AppLink
+ key={m.code}
+ href={`/lacak/${m.code}`}
+ className="flex items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 transition-colors hover:border-[#0070f3] hover:bg-[var(--surface-hover)]"
+ >
+ <div className="min-w-0">
+ <div className="flex flex-wrap items-center gap-2">
+ <span className="font-mono text-sm font-semibold tabular-nums">{m.code}</span>
+ <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[#0070f3]/30 bg-[#0070f3]/10 px-2 py-0.5 text-[11px] font-medium text-[#0070f3]">
+ <UserRound className="size-3 shrink-0" aria-hidden="true" />
+ <span className="truncate">{m.customer_name}</span>
+ </span>
+ <StatusBadge status={m.status} compact />
+ </div>
+ <p className="mt-1 truncate text-sm text-[var(--text-primary)]">{m.service_label}</p>
+ <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+ Dibuat {tanggalJam(m.created_at)} · {m.paid ? 'Lunas' : rupiah(m.price)}
+ </p>
+ </div>
+ <ArrowRight className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+ </AppLink>
+ ))}
+ </div>
+ </div>
+ ) : loading ? (
+ <LoadingSkeleton rows={4} />
+ ) : lookupError ? (
+ <ErrorState
+ title="Belum ditemukan"
+ description={lookupError}
+ onRetry={() => void runLookup(lastLookup || lookupInput)}
+ />
+ ) : error ? (
+ <div className="space-y-6">
+ <ErrorState
+ title="Pesanan belum bisa dibuka"
+ description={error}
+ onRetry={() => codeParam && fetchOrder(codeParam)}
+ />
+ {pendingCode && (
+ <form onSubmit={handleWaProof} className="max-w-md space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
+ <FormField
+ id="track-proof-wa"
+ label="Nomor WhatsApp pemesan"
+ hint={`Masukkan nomor yang dipakai saat memesan ${pendingCode}.`}
+ >
+ <Input
+ id="track-proof-wa"
+ type="tel"
+ inputMode="tel"
+ value={waProofInput}
+ onChange={(e) => setWaProofInput(e.target.value)}
+ placeholder="081234567890"
+ />
+ </FormField>
+ {waProofError && (
+ <p role="alert" className="text-xs text-[var(--destructive)]">{waProofError}</p>
+ )}
+ <Button type="submit" loading={loading}>Buka pesanan</Button>
+ </form>
+ )}
+ </div>
+ ) : !order ? (
+ <EmptyState
+ title="Lacak pakai kode atau nomor WA"
+ description="Masukkan kode berformat INT-DDMMYY001 atau nomor WhatsApp yang kamu pakai saat memesan. Pesanan hanya terbuka untuk pemiliknya."
+ actionLabel="Buat Pesanan Baru"
+ onAction={() => navigate('/order')}
+ />
+ ) : (
               <div className="space-y-8">
                 {/* Top Order Banner */}
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6">
@@ -411,6 +634,18 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           <span>{copiedCode ? 'Disalin' : 'Salin'}</span>
                         </button>
                         <StatusBadge status={order.status} />
+ <span
+ title={`${customer?.name || order.name}${customer?.wa ? ` · ${formatWaDisplay(customer.wa)}` : ''}`}
+ className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[#0070f3]/30 bg-[#0070f3]/10 px-2.5 py-1 text-xs font-medium text-[#0070f3]"
+ >
+ <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
+ <span className="truncate">{customer?.name || order.name}</span>
+ {customer && customer.orders > 1 && (
+ <span className="rounded-full bg-[#0070f3] px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-white">
+ {customer.orders}×
+ </span>
+ )}
+ </span>
                       </div>
                       <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
                         {order.service_label}
@@ -427,7 +662,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         href={`/nota/${order.code}`}
                         className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
                       >
-                        <Printer className="size-3.5" />
+                        <Receipt className="size-3.5" />
                         <span>Lihat &amp; Cetak Nota</span>
                       </AppLink>
                       <a
@@ -608,7 +843,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                             href={`/nota/${order.code}`}
                             className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition-colors"
                           >
-                            <Printer className="size-3.5" />
+                            <Receipt className="size-3.5" />
                             <span>Buka Nota Resmi Lunas</span>
                           </AppLink>
                         </div>
@@ -860,9 +1095,9 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                     <Input
                                       id="pay-nominal"
                                       inputMode="numeric"
-                                      value={paidAmount}
+                                      value={formatIdInput(paidAmount)}
                                       onChange={(e) => setPaidAmount(e.target.value.replace(/[^\d]/g, ''))}
-                                      placeholder="204000"
+                                      placeholder="204.000"
                                       className="font-mono"
                                     />
                                   </FormField>

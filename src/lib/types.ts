@@ -187,6 +187,35 @@ export interface CustomerSummary {
   history: Order[];
 }
 
+/** Identitas pelanggan yang disimpan aplikasi dari nama/no. WA yang pernah diinput. */
+export interface CustomerProfile {
+  wa: string;
+  name: string;
+  orders: number;
+  first_at: string | null;
+  last_at: string | null;
+}
+
+export type CustomerLookupKind = 'code' | 'wa' | 'nama' | 'none';
+
+export interface CustomerOrderMatch {
+  code: string;
+  service_label: string;
+  status: OrderStatus;
+  customer_name: string;
+  price: number | null;
+  paid: boolean;
+  created_at: string;
+}
+
+export interface CustomerLookupResult {
+  kind: CustomerLookupKind;
+  query: string;
+  customer: CustomerProfile | null;
+  matches: CustomerOrderMatch[];
+  notice?: string;
+}
+
 export interface GatewayFlags {
   midtransEnabled: boolean;
   midtransEnvironment: 'production' | 'sandbox';
@@ -207,6 +236,36 @@ export interface MidtransChargeResult {
   qrDataUrl?: string;
   vaNumber?: string;
   bank?: string;
+}
+
+export interface DriveVerifyCheck {
+  key: string;
+  tone: 'ok' | 'warn' | 'bad';
+  message: string;
+}
+
+export interface DriveVerifyResult {
+  ok: true;
+  summary: string;
+  orderCode: string | null;
+  fileId: string;
+  file: {
+    id: string;
+    name: string;
+    mimeType: string;
+    size: number;
+    sizeLabel: string;
+    webViewLink: string | null;
+    createdTime: string | null;
+    modifiedTime: string | null;
+    md5Checksum: string | null;
+    version: string | null;
+    owners: Array<{ emailAddress?: string; displayName?: string }>;
+    parents: string[];
+    inStudioFolder: boolean;
+  };
+  checks: DriveVerifyCheck[];
+  checkedAt: string;
 }
 
 export interface AdminIntegrationsStatus {

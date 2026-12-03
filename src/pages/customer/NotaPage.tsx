@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
-import { api } from '../../lib/api';
+import { api, getSavedCustomer } from '../../lib/api';
 import { rupiah, tanggal, tanggalJam } from '../../lib/format';
 import { STATUS_META, asStatus } from '../../lib/status';
 import { Button } from '../../components/ui/Button';
@@ -53,7 +53,7 @@ export function NotaPage({ code }: { code: string }) {
   useEffect(() => {
     setLoading(true);
     api
-      .getOrder(code)
+      .getOrder(code, getSavedCustomer()?.wa)
       .then((res) => {
         setOrder(res.order);
         setSettings(res.settings);
