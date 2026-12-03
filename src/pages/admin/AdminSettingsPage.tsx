@@ -271,7 +271,7 @@ export function AdminSettingsPage() {
                     label="Midtrans Core API"
                     detail={
                       !integrations.midtrans.enabled
-                        ? 'Mode Transfer BCA & QRIS Studio manual'
+                        ? 'Mode Transfer BCA & QRIS manual'
                         : integrations.midtrans.mismatch
                           ? `Mismatch key (${integrations.midtrans.keyEnvironment}) vs mode (${integrations.midtrans.environment})`
                           : `Mode ${integrations.midtrans.environment} · QRIS & VA${integrations.midtrans.clientKeyConfigured ? ' · Client Key aktif' : ''}`

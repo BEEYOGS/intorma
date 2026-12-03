@@ -20,8 +20,8 @@ export interface ParsedPaymentProof {
 }
 
 export function paymentMethodLabel(method: PaymentMethod): string {
-  if (method === 'qris') return 'QRIS Studio';
-  if (method === 'tunai') return 'Tunai Studio';
+  if (method === 'qris') return 'QRIS';
+  if (method === 'tunai') return 'Tunai';
   return 'Transfer BCA';
 }
 

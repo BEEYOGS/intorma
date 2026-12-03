@@ -6,10 +6,10 @@ import {
   paymentMethodLabel,
 } from './payment';
 
-test('paymentMethodLabel returns readable studio payment methods', () => {
+test('paymentMethodLabel returns readable payment methods', () => {
   assert.equal(paymentMethodLabel('bca'), 'Transfer BCA');
-  assert.equal(paymentMethodLabel('qris'), 'QRIS Studio');
-  assert.equal(paymentMethodLabel('tunai'), 'Tunai Studio');
+  assert.equal(paymentMethodLabel('qris'), 'QRIS');
+  assert.equal(paymentMethodLabel('tunai'), 'Tunai');
 });
 
 test('formatPaymentProofNote serializes and parsePaymentProofNote round-trips structured proof', () => {

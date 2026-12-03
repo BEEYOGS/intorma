@@ -81,7 +81,7 @@ function StudioQrisCard({
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
-            QRIS Dinamis · Studio Scannable
+            QRIS Dinamis · Scan untuk bayar
           </p>
           <p className="mt-0.5 font-display text-sm font-semibold">{holder} · in.torma</p>
         </div>
@@ -873,7 +873,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                 }`}
                               >
                                 <Building2 aria-hidden="true" className="size-3.5" />
-                                <span>Manual Studio</span>
+                                <span>Manual</span>
                               </button>
                             </div>
                           )}
@@ -992,8 +992,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                   {(
                                     [
                                       { id: 'bca', label: 'Transfer BCA', Icon: Building2 },
-                                      { id: 'qris', label: 'QRIS Studio', Icon: QrCode },
-                                      { id: 'tunai', label: 'Tunai Studio', Icon: Store },
+                                      { id: 'qris', label: 'QRIS', Icon: QrCode },
+                                      { id: 'tunai', label: 'Tunai', Icon: Store },
                                     ] as const
                                   ).map(({ id, label, Icon }) => {
                                     const active = payMethod === id;
