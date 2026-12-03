@@ -19,6 +19,7 @@ import { Button } from '../../components/ui/Button';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { StudioModal } from '../../components/ui/StudioModal';
 import { Select } from '../../components/ui/Input';
+import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
 import type { Service } from '../../lib/types';
 
@@ -116,20 +117,20 @@ export function CatalogPage() {
   ];
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#fafafa] dark:bg-[#09090b] text-zinc-950 dark:text-zinc-50">
+    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
       <Header />
 
       <main id="konten" className="flex-1">
         {/* Page Header */}
-        <section className="border-b border-zinc-200 dark:border-zinc-800/80">
-          <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 sm:py-14">
+        <GeistSection>
+          <div className="px-6 py-10 sm:px-10 sm:py-12">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="max-w-2xl">
-                <p className="font-mono text-xs text-zinc-500">Katalog Layanan</p>
-                <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+                <p className="font-mono text-xs text-[var(--text-muted)]">Katalog Layanan</p>
+                <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
                   Semua yang bisa kami kerjakan untukmu.
                 </h1>
-                <p className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
+                <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
                   Cari layanan desain atau cetak, bandingkan harga awal, lalu tinjau spesifikasi
                   dan opsi bahan sebelum membuat pesanan.
                 </p>
@@ -149,7 +150,7 @@ export function CatalogPage() {
                 />
                 <AppLink
                   href="/kalkulator"
-                  className="intorma-pill comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 text-sm font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                  className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
                 >
                   <SlidersHorizontal aria-hidden="true" className="size-4" />
                   <span>Simulasi di Kalkulator</span>
@@ -157,230 +158,234 @@ export function CatalogPage() {
               </div>
             </div>
           </div>
-        </section>
+        </GeistSection>
 
         {/* Controls & Catalog Grid */}
-        <section className="mx-auto max-w-[1200px] px-4 py-8 sm:px-6 sm:py-10 space-y-6">
-          {/* Search + Budget + Sort */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-            <div className="md:col-span-6 relative">
-              <label htmlFor="catalog-search" className="sr-only">
-                Cari layanan
-              </label>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-zinc-400"
-              />
-              <input
-                id="catalog-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari layanan (mis. spanduk, logo, kartu nama, kaos)..."
-                className="intorma-pill comfort-target w-full border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-10 pr-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-zinc-500 focus:outline-none"
-              />
-            </div>
+        <GeistSection subtle>
+          <div className="p-6 sm:p-10 space-y-6">
+            {/* Search + Budget + Sort */}
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+              <div className="md:col-span-6 relative">
+                <label htmlFor="catalog-search" className="sr-only">
+                  Cari layanan
+                </label>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]"
+                />
+                <input
+                  id="catalog-search"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Cari layanan (mis. spanduk, logo, kartu nama, kaos)..."
+                  className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+                />
+              </div>
 
-            <div className="md:col-span-3">
-              <label htmlFor="catalog-budget" className="sr-only">
-                Filter anggaran
-              </label>
-              <Select
-                id="catalog-budget"
-                prefixIcon={<Wallet className="size-4" />}
-                value={budget}
-                onChange={(e) => setBudget(e.target.value as BudgetFilter)}
-              >
-                <option value="all">Semua anggaran</option>
-                <option value="under100">≤ Rp100.000</option>
-                <option value="100to300">Rp100.000 – Rp300.000</option>
-                <option value="over300">&gt; Rp300.000</option>
-              </Select>
-            </div>
-
-            <div className="md:col-span-3">
-              <label htmlFor="catalog-sort" className="sr-only">
-                Urutkan layanan
-              </label>
-              <Select
-                id="catalog-sort"
-                prefixIcon={<ArrowUpDown className="size-4" />}
-                value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
-              >
-                <option value="recommended">Urutan rekomendasi</option>
-                <option value="cheapest">Harga awal terendah</option>
-                <option value="fastest">Estimasi tercepat</option>
-              </Select>
-            </div>
-          </div>
-
-          {/* Segmented Filter Tabs */}
-          <div
-            role="group"
-            aria-label="Filter kategori katalog"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1"
-          >
-            {tabs.map((tab) => {
-              const active = category === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setCategory(tab.key)}
-                  aria-pressed={active}
-                  className={`intorma-pill comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
-                  }`}
+              <div className="md:col-span-3">
+                <label htmlFor="catalog-budget" className="sr-only">
+                  Filter anggaran
+                </label>
+                <Select
+                  id="catalog-budget"
+                  prefixIcon={<Wallet className="size-4" />}
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value as BudgetFilter)}
                 >
-                  <span>{tab.label}</span>
-                  <span className="font-mono opacity-70">{String(tab.count).padStart(2, '0')}</span>
-                </button>
-              );
-            })}
-          </div>
+                  <option value="all">Semua anggaran</option>
+                  <option value="under100">≤ Rp100.000</option>
+                  <option value="100to300">Rp100.000 – Rp300.000</option>
+                  <option value="over300">&gt; Rp300.000</option>
+                </Select>
+              </div>
 
-          <p className="font-mono text-xs text-zinc-500">
-            Menampilkan {filtered.length} dari {services.length} layanan
-          </p>
+              <div className="md:col-span-3">
+                <label htmlFor="catalog-sort" className="sr-only">
+                  Urutkan layanan
+                </label>
+                <Select
+                  id="catalog-sort"
+                  prefixIcon={<ArrowUpDown className="size-4" />}
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as SortKey)}
+                >
+                  <option value="recommended">Urutan rekomendasi</option>
+                  <option value="cheapest">Harga awal terendah</option>
+                  <option value="fastest">Estimasi tercepat</option>
+                </Select>
+              </div>
+            </div>
 
-          {/* Results */}
-          {filtered.length === 0 ? (
-            <EmptyState
-              title="Tidak ada layanan yang cocok"
-              description="Coba ubah kata kunci pencarian, anggaran, atau reset filter kategori."
-              actionLabel="Reset Filter"
-              onAction={resetFilters}
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {filtered.map((svc) => {
-                const isFav = favorites.includes(svc.id);
+            {/* Segmented Filter Tabs */}
+            <div
+              role="group"
+              aria-label="Filter kategori katalog"
+              className="flex items-center gap-1.5 overflow-x-auto pb-1"
+            >
+              {tabs.map((tab) => {
+                const active = category === tab.key;
                 return (
-                  <article
-                    key={svc.id}
-                    className="intorma-card flex flex-col justify-between border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setCategory(tab.key)}
+                    aria-pressed={active}
+                    className={`comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                        : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                    }`}
                   >
-                    <div>
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={() => setDetailService(svc)}
-                          className="block w-full text-left cursor-pointer"
-                          aria-label={`Lihat detail ${svc.name}`}
-                        >
-                          <ServiceIllustration service={svc} className="h-32 w-full" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(svc.id)}
-                          aria-label={
-                            isFav
-                              ? `Hapus ${svc.name} dari favorit`
-                              : `Tambah ${svc.name} ke favorit`
-                          }
-                          aria-pressed={isFav}
-                          className="absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-900/90 text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-100 cursor-pointer"
-                        >
-                          <Heart
-                            className={`size-3.5 ${
-                              isFav ? 'fill-red-500 text-red-500' : ''
-                            }`}
-                          />
-                        </button>
-                      </div>
-
-                      {/* Zero-pill metadata */}
-                      <div className="mt-4 flex items-center gap-2 text-xs text-zinc-500">
-                        <span>
-                          {svc.category === 'design'
-                            ? 'Desain'
-                            : svc.category === 'print'
-                              ? 'Cetak'
-                              : 'Konsultasi'}
-                        </span>
-                        <span aria-hidden="true">·</span>
-                        <span className="font-mono">± {svc.days} hari</span>
-                        {svc.option_groups.length > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{svc.option_groups.length} grup opsi</span>
-                          </>
-                        )}
-                      </div>
-
-                      <h2 className="mt-1.5 font-display text-lg font-semibold text-zinc-950 dark:text-zinc-50">
-                        {svc.name}
-                      </h2>
-                      <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                        {svc.blurb}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-3">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-xs text-zinc-500">Harga mulai</span>
-                        <span className="font-mono text-sm font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
-                          {priceLabel(svc)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <AppLink
-                          href={`/order?layanan=${svc.id}`}
-                          className="comfort-target flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-zinc-950 dark:bg-zinc-50 px-3 py-2 text-xs font-medium text-white dark:text-zinc-950 hover:bg-zinc-800 dark:hover:bg-zinc-200"
-                        >
-                          <span>Pesan</span>
-                          <ArrowRight aria-hidden="true" className="size-3.5" />
-                        </AppLink>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setDetailService(svc)}
-                        >
-                          Spesifikasi
-                        </Button>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyLink(svc.id)}
-                          aria-label={`Salin tautan ${svc.name}`}
-                          className="comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer"
-                        >
-                          {copiedId === svc.id ? (
-                            <Check className="size-3.5 text-emerald-500" />
-                          ) : (
-                            <Copy className="size-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
+                    <span>{tab.label}</span>
+                    <span className="font-mono tabular-nums opacity-70">
+                      {String(tab.count).padStart(2, '0')}
+                    </span>
+                  </button>
                 );
               })}
             </div>
-          )}
 
-          {/* Custom brief banner */}
-          <div className="intorma-card mt-10 flex flex-col gap-4 border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-display text-base font-semibold">
-                Belum menemukan layanan yang pas?
-              </h2>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-                Pilih layanan konsultasi untuk menceritakan kebutuhan custom atau proyek gabungan.
-              </p>
+            <p className="font-mono text-xs text-[var(--text-muted)]">
+              Menampilkan {filtered.length} dari {services.length} layanan
+            </p>
+
+            {/* Results */}
+            {filtered.length === 0 ? (
+              <EmptyState
+                title="Tidak ada layanan yang cocok"
+                description="Coba ubah kata kunci pencarian, anggaran, atau reset filter kategori."
+                actionLabel="Reset Filter"
+                onAction={resetFilters}
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.map((svc) => {
+                  const isFav = favorites.includes(svc.id);
+                  return (
+                    <article
+                      key={svc.id}
+                      className="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 transition-colors hover:border-[var(--border-strong)]"
+                    >
+                      <div>
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => setDetailService(svc)}
+                            className="block w-full text-left cursor-pointer"
+                            aria-label={`Lihat detail ${svc.name}`}
+                          >
+                            <ServiceIllustration service={svc} className="h-32 w-full" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => toggleFavorite(svc.id)}
+                            aria-label={
+                              isFav
+                                ? `Hapus ${svc.name} dari favorit`
+                                : `Tambah ${svc.name} ke favorit`
+                            }
+                            aria-pressed={isFav}
+                            className="absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            <Heart
+                              className={`size-3.5 ${
+                                isFav ? 'fill-red-500 text-red-500' : ''
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        {/* Unboxed metadata */}
+                        <div className="mt-4 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                          <span>
+                            {svc.category === 'design'
+                              ? 'Desain'
+                              : svc.category === 'print'
+                                ? 'Cetak'
+                                : 'Konsultasi'}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="font-mono tabular-nums">± {svc.days} hari</span>
+                          {svc.option_groups.length > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{svc.option_groups.length} grup opsi</span>
+                            </>
+                          )}
+                        </div>
+
+                        <h2 className="mt-1.5 font-display text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+                          {svc.name}
+                        </h2>
+                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                          {svc.blurb}
+                        </p>
+                      </div>
+
+                      <div className="mt-5 border-t border-[var(--border)] pt-4 space-y-3">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-xs text-[var(--text-muted)]">Harga mulai</span>
+                          <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                            {priceLabel(svc)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <AppLink
+                            href={`/order?layanan=${svc.id}`}
+                            className="comfort-target flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-neutral-950 dark:bg-white px-3 py-2 text-xs font-medium text-white dark:text-black hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                          >
+                            <span>Pesan</span>
+                            <ArrowRight aria-hidden="true" className="size-3.5" />
+                          </AppLink>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => setDetailService(svc)}
+                          >
+                            Spesifikasi
+                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyLink(svc.id)}
+                            aria-label={`Salin tautan ${svc.name}`}
+                            className="comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                          >
+                            {copiedId === svc.id ? (
+                              <Check className="size-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="size-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Custom brief banner */}
+            <div className="flex flex-col gap-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-base font-semibold">
+                  Belum menemukan layanan yang pas?
+                </h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                  Pilih layanan konsultasi untuk menceritakan kebutuhan custom atau proyek gabungan.
+                </p>
+              </div>
+              <AppLink
+                href="/order?layanan=lain"
+                className="comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+              >
+                <span>Ceritakan Kebutuhan</span>
+                <ArrowRight aria-hidden="true" className="size-4" />
+              </AppLink>
             </div>
-            <AppLink
-              href="/order?layanan=lain"
-              className="intorma-pill comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            >
-              <span>Ceritakan Kebutuhan</span>
-              <ArrowRight aria-hidden="true" className="size-4" />
-            </AppLink>
           </div>
-        </section>
+        </GeistSection>
       </main>
 
       {/* Service Detail Modal */}
@@ -421,24 +426,24 @@ export function CatalogPage() {
       >
         {detailService && (
           <div className="space-y-5">
-            <p className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
               {detailService.blurb}
             </p>
 
-            <div className="intorma-frame grid grid-cols-2 gap-3 border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/40 p-4 text-sm">
+            <div className="grid grid-cols-2 gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-sm">
               <div>
-                <p className="text-xs text-zinc-500">Tarif Dasar</p>
+                <p className="text-xs text-[var(--text-muted)]">Tarif Dasar</p>
                 <p className="mt-0.5 font-mono font-semibold tabular-nums">
                   {priceLabel(detailService)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-zinc-500">Estimasi Selesai</p>
-                <p className="mt-0.5 font-mono font-semibold">± {detailService.days} hari</p>
+                <p className="text-xs text-[var(--text-muted)]">Estimasi Selesai</p>
+                <p className="mt-0.5 font-mono font-semibold tabular-nums">± {detailService.days} hari</p>
               </div>
-              <div className="col-span-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
-                <p className="text-xs text-zinc-500">Catatan Harga</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+              <div className="col-span-2 border-t border-[var(--border)] pt-3">
+                <p className="text-xs text-[var(--text-muted)]">Catatan Harga</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-primary)]">
                   {detailService.price_note || 'Sesuai spesifikasi.'}
                 </p>
               </div>
@@ -446,29 +451,26 @@ export function CatalogPage() {
 
             {detailService.option_groups.length > 0 && (
               <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                <h3 className="text-xs font-semibold text-[var(--text-primary)]">
                   Spesifikasi &amp; Opsi Tersedia
                 </h3>
-                <div className="space-y-3">
+                <div className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
                   {detailService.option_groups.map((group) => (
-                    <div
-                      key={group.code}
-                      className="intorma-frame border border-zinc-200 dark:border-zinc-800 p-3.5"
-                    >
-                      <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
+                    <div key={group.code} className="p-3.5">
+                      <p className="text-xs font-medium text-[var(--text-primary)]">
                         {group.label}{' '}
-                        <span className="font-normal text-zinc-500">
+                        <span className="font-normal text-[var(--text-muted)]">
                           ({group.select_type === 'single' ? 'Pilih satu' : 'Opsional / multi'})
                         </span>
                       </p>
-                      <ul className="mt-2 divide-y divide-zinc-100 dark:divide-zinc-900 text-xs">
+                      <ul className="mt-2 divide-y divide-[var(--border)] text-xs">
                         {group.options.map((opt) => (
                           <li
                             key={opt.code}
-                            className="flex items-center justify-between gap-4 py-1.5 text-zinc-600 dark:text-zinc-400"
+                            className="flex items-center justify-between gap-4 py-1.5 text-[var(--text-secondary)]"
                           >
                             <span>{opt.label}</span>
-                            <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-200">
+                            <span className="font-mono tabular-nums text-[var(--text-primary)]">
                               {optionPriceLabel(detailService, opt)}
                             </span>
                           </li>

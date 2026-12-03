@@ -77,13 +77,13 @@ export function AdminShell({
           <AppLink href="/admin" aria-label="in.torma admin console" className="inline-flex items-center">
             <BrandLogo className="h-5 w-auto" />
           </AppLink>
-          <span className="font-mono text-[11px] text-zinc-500">Console</span>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">Console</span>
         </div>
 
         <nav aria-label="Navigasi admin" className="space-y-5">
           {groups.map((group) => (
             <div key={group} className="space-y-1">
-              <p className="px-2.5 text-[11px] font-medium text-zinc-500">{group}</p>
+              <p className="px-2.5 text-[11px] font-medium text-[var(--text-muted)]">{group}</p>
               {ADMIN_NAV.filter((item) => item.group === group).map((item) => {
                 const Icon = item.icon;
                 const isActive = item.key === active;
@@ -93,10 +93,10 @@ export function AdminShell({
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors ${
+                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                       isActive
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                        : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-zinc-100'
+                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <Icon className="size-4 shrink-0" />
@@ -109,18 +109,18 @@ export function AdminShell({
         </nav>
       </div>
 
-      <div className="space-y-1 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+      <div className="space-y-1 border-t border-[var(--border)] pt-4">
         <button
           type="button"
           onClick={toggleTheme}
-          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-zinc-100 cursor-pointer"
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
           <span>{theme === 'dark' ? 'Tema Terang' : 'Tema Gelap'}</span>
         </button>
         <AppLink
           href="/"
-          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-zinc-100"
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
         >
           <ExternalLink className="size-4" />
           <span>Lihat Toko</span>
@@ -138,9 +138,9 @@ export function AdminShell({
   );
 
   return (
-    <div className="min-h-dvh bg-[#fafafa] dark:bg-[#09090b] text-zinc-950 dark:text-zinc-50 flex">
+    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0 border-r border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0c0c0e] sticky top-0 h-dvh overflow-y-auto">
+      <aside className="hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-y-auto">
         {navContent}
       </aside>
 
@@ -148,15 +148,15 @@ export function AdminShell({
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/60"
+            className="fixed inset-0 bg-black/70"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-10 w-64 bg-white dark:bg-[#0c0c0e] border-r border-zinc-200 dark:border-zinc-800 h-full overflow-y-auto">
+          <aside className="relative z-10 w-64 bg-[var(--bg-subtle)] border-r border-[var(--border)] h-full overflow-y-auto">
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Tutup menu admin"
-              className="absolute right-3 top-3 rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              className="absolute right-3 top-3 rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
             >
               <X className="size-4" />
             </button>
@@ -167,20 +167,20 @@ export function AdminShell({
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-800 bg-[#fafafa]/90 dark:bg-[#09090b]/90 px-4 sm:px-6 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-white/90 dark:bg-black/90 px-4 sm:px-6 backdrop-blur-md">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Buka navigasi admin"
-              className="lg:hidden inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-300"
+              className="lg:hidden inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)]"
             >
               <Menu className="size-4" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
-              <span className="text-zinc-500 hidden sm:inline">Admin</span>
-              <span className="text-zinc-400 hidden sm:inline">/</span>
-              <h1 className="font-semibold truncate text-zinc-950 dark:text-zinc-50">{title}</h1>
+              <span className="text-[var(--text-muted)] hidden sm:inline">Admin</span>
+              <span className="text-[var(--text-muted)] hidden sm:inline">/</span>
+              <h1 className="font-semibold truncate text-[var(--text-primary)]">{title}</h1>
             </div>
           </div>
 
@@ -196,10 +196,10 @@ export function AdminShell({
       <nav
         aria-label="Navigasi bawah admin seluler"
         data-testid="admin-mobile-bottom-nav"
-        className="no-print fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-zinc-200 dark:border-zinc-800/90 bg-[#fafafa]/95 dark:bg-[#09090b]/95 backdrop-blur-md [transform:translateZ(0)] will-change-transform"
+        className="no-print fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-[var(--border)] bg-white/92 dark:bg-black/92 backdrop-blur-xl [transform:translateZ(0)] will-change-transform"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
-        <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch">
+        <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">
           {(
             [
               { key: 'orders', href: '/admin', label: 'Pesanan', icon: ClipboardList },
@@ -218,18 +218,18 @@ export function AdminShell({
                 className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
                   isActive
                     ? 'text-[#0070f3] dark:text-[#3291ff]'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 h-0.5 w-7 rounded-full bg-[#0070f3] dark:bg-[#3291ff]"
+                    className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
                   />
                 )}
                 <Icon
                   aria-hidden="true"
-                  className="size-[20px] shrink-0"
+                  className="size-[19px] shrink-0"
                   strokeWidth={isActive ? 2.2 : 1.75}
                 />
                 <span
@@ -250,16 +250,16 @@ export function AdminShell({
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 cursor-pointer ${
               active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings'
                 ? 'text-[#0070f3] dark:text-[#3291ff]'
-                : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             {(active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings') && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 h-0.5 w-7 rounded-full bg-[#0070f3] dark:bg-[#3291ff]"
+                className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
               />
             )}
-            <Menu aria-hidden="true" className="size-[20px] shrink-0" strokeWidth={1.85} />
+            <Menu aria-hidden="true" className="size-[19px] shrink-0" strokeWidth={1.85} />
             <span className="whitespace-nowrap text-[11px] font-medium leading-none tracking-tight">
               Menu
             </span>

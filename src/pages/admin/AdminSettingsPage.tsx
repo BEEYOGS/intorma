@@ -25,14 +25,12 @@ function GatewayStatusRow({
   return (
     <div className="flex items-start justify-between gap-3 py-2.5 text-xs">
       <div className="min-w-0">
-        <p className="font-medium text-zinc-900 dark:text-zinc-100">{label}</p>
-        <p className="mt-0.5 text-zinc-500 truncate">{detail}</p>
+        <p className="font-medium text-[var(--text-primary)]">{label}</p>
+        <p className="mt-0.5 text-[var(--text-muted)] truncate">{detail}</p>
       </div>
       <span
-        className={`shrink-0 rounded border px-2 py-0.5 font-mono text-[10px] font-medium ${
-          ok
-            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-500'
+        className={`shrink-0 font-mono text-[11px] font-medium ${
+          ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'
         }`}
       >
         {badge}
@@ -106,13 +104,13 @@ export function AdminSettingsPage() {
           {/* Payment & WhatsApp Settings */}
           <form
             onSubmit={handleSave}
-            className="lg:col-span-7 space-y-6 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6"
+            className="lg:col-span-7 space-y-6 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6"
           >
             <div>
-              <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
                 Rekening Transfer &amp; WhatsApp Studio
               </h2>
-              <p className="mt-1 text-xs text-zinc-500">
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
                 Informasi ini otomatis ditampilkan di halaman Lacak Pesanan, Nota A4, dan Footer.
               </p>
             </div>
@@ -155,7 +153,7 @@ export function AdminSettingsPage() {
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-zinc-200 dark:border-zinc-800 pt-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[var(--border)] pt-5">
               <FormField id="set-wa-num" label="Nomor WhatsApp (Format 628...)">
                 <Input
                   id="set-wa-num"
@@ -174,38 +172,35 @@ export function AdminSettingsPage() {
               </FormField>
             </div>
 
-            <div className="space-y-3 border-t border-zinc-200 dark:border-zinc-800 pt-5">
-              <h3 className="text-xs font-medium text-zinc-500">Preferensi Operasional</h3>
-              <label className="flex items-center gap-2.5 text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer">
+            <div className="space-y-3 border-t border-[var(--border)] pt-5">
+              <h3 className="text-xs font-medium text-[var(--text-muted)]">Preferensi Operasional</h3>
+              <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.enabled}
                   onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-                  className="size-4 rounded border-zinc-300 dark:border-zinc-700"
                 />
                 Tampilkan instruksi transfer otomatis kepada pelanggan
               </label>
-              <label className="flex items-center gap-2.5 text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.reminderEnabled}
                   onChange={(e) => setForm({ ...form, reminderEnabled: e.target.checked })}
-                  className="size-4 rounded border-zinc-300 dark:border-zinc-700"
                 />
                 Aktifkan pengingat deadline pesanan
               </label>
-              <label className="flex items-center gap-2.5 text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-[var(--text-secondary)] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={form.reorderEnabled}
                   onChange={(e) => setForm({ ...form, reorderEnabled: e.target.checked })}
-                  className="size-4 rounded border-zinc-300 dark:border-zinc-700"
                 />
                 Izinkan pelanggan pesan ulang (reorder) cepat dari portal
               </label>
             </div>
 
-            <div className="flex justify-end border-t border-zinc-200 dark:border-zinc-800 pt-4">
+            <div className="flex justify-end border-t border-[var(--border)] pt-4">
               <Button type="submit" loading={saving}>
                 <Save className="size-3.5" />
                 Simpan Pengaturan
@@ -217,12 +212,12 @@ export function AdminSettingsPage() {
           <div className="lg:col-span-5 space-y-6">
             <section
               data-testid="gateway-diagnostics"
-              className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5"
+              className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5"
             >
-              <div className="flex items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-2">
                   <ServerCog aria-hidden="true" className="size-4 text-[#0070f3]" />
-                  <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                     Status API, Database &amp; Gateway
                   </h2>
                 </div>
@@ -230,7 +225,7 @@ export function AdminSettingsPage() {
                   type="button"
                   onClick={() => void loadIntegrations(true)}
                   disabled={checkingGateways}
-                  className="inline-flex items-center gap-1 rounded border border-zinc-200 dark:border-zinc-800 px-2 py-1 font-mono text-[11px] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 font-mono text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   <RefreshCw className={`size-3 ${checkingGateways ? 'animate-spin' : ''}`} />
                   <span>Uji Koneksi</span>
@@ -238,7 +233,7 @@ export function AdminSettingsPage() {
               </div>
 
               {integrations ? (
-                <div className="mt-2 divide-y divide-zinc-200 dark:divide-zinc-800">
+                <div className="mt-2 divide-y divide-[var(--border)]">
                   <GatewayStatusRow
                     label="Database"
                     detail={
@@ -308,35 +303,35 @@ export function AdminSettingsPage() {
                   />
                 </div>
               ) : (
-                <p className="py-4 text-xs text-zinc-500">Memeriksa konfigurasi gateway...</p>
+                <p className="py-4 text-xs text-[var(--text-muted)]">Memeriksa konfigurasi gateway...</p>
               )}
             </section>
 
             {/* Audit Log */}
-            <section className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5">
-              <div className="flex items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-800 pb-3">
-                <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+            <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                   Log Aktivitas Terbaru
                 </h2>
-                <span className="font-mono text-xs text-zinc-500">{audits.length} entri</span>
+                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">{audits.length} entri</span>
               </div>
 
-              <div className="mt-3 max-h-[380px] overflow-y-auto divide-y divide-zinc-200 dark:divide-zinc-800">
+              <div className="mt-3 max-h-[380px] overflow-y-auto divide-y divide-[var(--border)]">
                 {audits.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-zinc-500">Belum ada catatan audit.</p>
+                  <p className="py-6 text-center text-xs text-[var(--text-muted)]">Belum ada catatan audit.</p>
                 ) : (
                   audits.map((entry) => (
                     <div key={entry.id} className="py-3 text-xs space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-medium text-zinc-900 dark:text-zinc-100">
+                        <span className="font-mono font-medium text-[var(--text-primary)]">
                           {entry.action}
                         </span>
-                        <span className="text-[11px] text-zinc-400">
+                        <span className="text-[11px] text-[var(--text-muted)]">
                           {tanggalJam(entry.created_at)}
                         </span>
                       </div>
-                      <p className="text-zinc-600 dark:text-zinc-400">
-                        <span className="font-mono text-zinc-500">{entry.target}</span> — {entry.detail}
+                      <p className="text-[var(--text-secondary)]">
+                        <span className="font-mono text-[var(--text-muted)]">{entry.target}</span> — {entry.detail}
                       </p>
                     </div>
                   ))

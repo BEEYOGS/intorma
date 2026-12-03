@@ -178,31 +178,28 @@ export function GeistCalendar({
   return (
     <div
       data-testid="geist-calendar"
-      className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-zinc-50/40 dark:bg-[#09090b] shadow-sm"
+      className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]"
     >
-      {/* Selected Summary Header with Monochrome Styling */}
-      <div className="flex flex-col gap-3.5 rounded-t-[17px] border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-4 py-3.5">
+      {/* Selected Summary Header */}
+      <div className="flex flex-col gap-3.5 border-b border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <CalendarHeaderSvg />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                  Target Selesai Dipilih
-                </p>
-                <span
-                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${scheduleTone.className}`}
-                >
-                  {value <= tomorrowIso && <Zap aria-hidden="true" className="size-2.5" />}
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
+                <span>Target selesai</span>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+                  {value <= tomorrowIso && <Zap aria-hidden="true" className="size-3 text-[#0070f3]" />}
                   {scheduleTone.label}
                 </span>
               </div>
               <p
                 data-testid="geist-calendar-selected-label"
-                className="mt-0.5 truncate text-sm sm:text-base font-semibold text-zinc-950 dark:text-zinc-50"
+                className="mt-0.5 truncate text-sm sm:text-base font-semibold text-[var(--text-primary)] tabular-nums"
               >
                 {formatIndonesianDate(value)} ·{' '}
-                <span className="font-mono text-zinc-950 dark:text-zinc-50 font-semibold">
+                <span className="font-mono font-semibold">
                   {timeValue || '17:00'} WIB
                 </span>
               </p>
@@ -210,7 +207,7 @@ export function GeistCalendar({
           </div>
         </div>
 
-        {/* Monochrome Preset Shortcuts */}
+        {/* Preset Shortcuts */}
         <div className="flex flex-wrap items-center gap-1.5">
           {quickPresets.map((preset) => {
             const targetIso = addDaysIso(preset.days);
@@ -232,16 +229,16 @@ export function GeistCalendar({
       </div>
 
       {/* Main Split: Geist Calendar Grid + 24h WIB Time Picker */}
-      <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-zinc-200 dark:divide-zinc-800">
+      <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[var(--border)]">
         {/* Left: Geist Calendar Month Grid */}
-        <div className="md:col-span-7 rounded-bl-[2px] p-4 space-y-3 bg-white dark:bg-[#09090b]">
+        <div className="md:col-span-7 p-4 space-y-3 bg-[var(--bg)]">
           {/* Month / Year Navigation Bar */}
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={handlePrevMonth}
               aria-label="Bulan sebelumnya"
-              className="intorma-pill inline-flex size-8 items-center justify-center border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+              className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -279,7 +276,7 @@ export function GeistCalendar({
               type="button"
               onClick={handleNextMonth}
               aria-label="Bulan berikutnya"
-              className="intorma-pill inline-flex size-8 items-center justify-center border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-950 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+              className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -290,7 +287,7 @@ export function GeistCalendar({
             {WEEKDAYS_SHORT_MON_ID.map((day) => (
               <div
                 key={day}
-                className="py-1 text-center font-mono text-[11px] font-medium text-zinc-500"
+                className="py-1 text-center font-mono text-[11px] font-medium text-[var(--text-muted)]"
               >
                 {day}
               </div>
@@ -313,22 +310,22 @@ export function GeistCalendar({
                   data-date={cell.iso}
                   className={`relative flex h-9 w-full items-center justify-center rounded-md font-mono text-xs tabular-nums transition-all ${
                     cell.isDisabled
-                      ? 'cursor-not-allowed text-zinc-300 dark:text-zinc-700/60'
+                      ? 'cursor-not-allowed text-neutral-300 dark:text-neutral-700/60'
                       : isSelected
-                        ? 'bg-zinc-950 text-white dark:bg-zinc-50 dark:text-zinc-950 font-semibold shadow-sm cursor-pointer'
+                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-black font-semibold cursor-pointer'
                         : isRecommended
-                          ? 'border border-zinc-400 dark:border-zinc-600 bg-zinc-200/60 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium hover:bg-zinc-200 dark:hover:bg-zinc-700 cursor-pointer'
+                          ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-neutral-200 dark:hover:bg-neutral-800 cursor-pointer'
                           : cell.inMonth
-                            ? 'text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 cursor-pointer'
-                            : 'text-zinc-400 dark:text-zinc-600 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer'
+                            ? 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer'
+                            : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer'
                   }`}
                 >
                   <span>{cell.day}</span>
                   {cell.isToday && (
                     <span
                       aria-hidden="true"
-                      className={`absolute bottom-1 size-1.5 rounded-full ${
-                        isSelected ? 'bg-white dark:bg-zinc-950' : 'bg-zinc-950 dark:bg-zinc-50'
+                      className={`absolute bottom-1 h-[2px] w-3 ${
+                        isSelected ? 'bg-white dark:bg-black' : 'bg-[#0070f3]'
                       }`}
                     />
                   )}
@@ -337,35 +334,35 @@ export function GeistCalendar({
             })}
           </div>
 
-          {/* Monochrome Legend */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-zinc-200 dark:border-zinc-800/80 pt-2.5 text-[11px] text-zinc-500">
+          {/* Legend */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-zinc-950 dark:bg-zinc-50" />
+              <span aria-hidden="true" className="h-[2px] w-3 bg-[#0070f3]" />
               Hari ini
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="size-2.5 rounded-xs border border-zinc-400 dark:border-zinc-600 bg-zinc-200 dark:bg-zinc-800"
+                className="size-2.5 rounded-xs border border-[var(--border-strong)] bg-[var(--surface-hover)]"
               />
-              Estimasi selesai (±{recommendedDays} hari)
+              Estimasi (±{recommendedDays} hari)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 rounded-xs bg-zinc-950 dark:bg-zinc-50" />
+              <span aria-hidden="true" className="size-2.5 rounded-xs bg-neutral-950 dark:bg-white" />
               Dipilih
             </span>
           </div>
         </div>
 
         {/* Right: 24-Hour WIB Time Selection Column */}
-        <div className="md:col-span-5 p-4 flex flex-col justify-between gap-4 bg-zinc-50/70 dark:bg-zinc-950/60">
+        <div className="md:col-span-5 p-4 flex flex-col justify-between gap-4 bg-[var(--bg-subtle)]">
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200">
-                <Clock aria-hidden="true" className="size-3.5 text-zinc-500" />
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+                <Clock aria-hidden="true" className="size-3.5 text-[var(--text-muted)]" />
                 <span>Jam Selesai (WIB)</span>
               </div>
-              <span className="rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[10px] text-zinc-600 dark:text-zinc-400">
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
                 24 Jam
               </span>
             </div>
@@ -373,11 +370,9 @@ export function GeistCalendar({
             <div className="space-y-2.5">
               {TIME_GROUPS.map((grp) => (
                 <div key={grp.label} className="space-y-1.5">
-                  <span
-                    className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${grp.badgeClass}`}
-                  >
+                  <p className="font-mono text-[11px] font-medium text-[var(--text-muted)]">
                     {grp.label}
-                  </span>
+                  </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {grp.slots.map((slot) => {
                       const active = timeValue === slot;
@@ -388,8 +383,8 @@ export function GeistCalendar({
                           onClick={() => onTimeChange(slot)}
                           className={`rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                             active
-                              ? 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950 font-semibold shadow-xs'
-                              : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#09090b] text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-zinc-700'
+                              ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black font-semibold'
+                              : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                           }`}
                         >
                           {slot}

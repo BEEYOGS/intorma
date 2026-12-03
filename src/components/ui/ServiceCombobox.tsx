@@ -227,8 +227,8 @@ export function ServiceCombobox({
         onKeyDown={handleListKeyDown}
         className={`comfort-target flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
           open
-            ? 'border-[#0070f3] bg-white dark:bg-[#09090b] ring-2 ring-[#0070f3]/20'
-            : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:border-zinc-300 dark:hover:border-zinc-700'
+            ? 'border-[#0070f3] bg-[var(--bg)] ring-2 ring-[#0070f3]/20'
+            : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
         }`}
       >
         <div className="flex min-w-0 items-center gap-3">
@@ -239,26 +239,17 @@ export function ServiceCombobox({
               <ServiceIllustration
                 service={selectedService}
                 framed={false}
-                className="size-full text-zinc-800 dark:text-zinc-100"
+                className="size-full text-[var(--text-primary)]"
               />
             </div>
           )}
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-                {selectedService?.name || 'Pilih layanan'}
-              </p>
-              {selectedService && (
-                <span
-                  className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium ${selectedMeta.badgeClass}`}
-                >
-                  {selectedMeta.shortBadge}
-                </span>
-              )}
-            </div>
+            <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+              {selectedService?.name || 'Pilih layanan'}
+            </p>
             {selectedService && (
-              <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-500">
-                Estimasi ± {selectedService.days} hari
+              <p className="mt-0.5 truncate font-mono text-[11px] text-[var(--text-secondary)]">
+                {selectedMeta.shortBadge} · Estimasi ± {selectedService.days} hari
               </p>
             )}
           </div>
@@ -266,11 +257,11 @@ export function ServiceCombobox({
 
         <div className="flex items-center gap-2 shrink-0">
           {selectedService && (
-            <span className="hidden sm:inline rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-1 font-mono text-xs font-medium tabular-nums text-zinc-800 dark:text-zinc-200">
+            <span className="hidden sm:inline font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
               {priceLabel(selectedService)}
             </span>
           )}
-          <ChevronsUpDown aria-hidden="true" className="size-4 text-zinc-400 shrink-0" />
+          <ChevronsUpDown aria-hidden="true" className="size-4 text-[var(--text-muted)] shrink-0" />
         </div>
       </button>
 
@@ -279,10 +270,10 @@ export function ServiceCombobox({
           id={listboxId}
           role="listbox"
           aria-label="Daftar layanan studio"
-          className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#0c0c10] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.65)] ring-1 ring-black/5 dark:ring-white/10"
+          className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.6)]"
         >
-          {/* Search Bar & Color-Coded Category Filter */}
-          <div className="border-b border-zinc-200 dark:border-zinc-800 p-3 space-y-2.5 bg-zinc-50/90 dark:bg-zinc-950">
+          {/* Search Bar & Category Filter */}
+          <div className="border-b border-[var(--border)] p-3 space-y-2.5 bg-[var(--bg-subtle)]">
             <div className="relative flex items-center">
               <Search
                 aria-hidden="true"
@@ -296,14 +287,14 @@ export function ServiceCombobox({
                 onKeyDown={handleListKeyDown}
                 placeholder="Cari layanan desain, spanduk, stiker..."
                 aria-label="Cari layanan"
-                className="w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#09090b] pl-8 pr-8 py-2 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:border-[#0070f3] focus:outline-none"
+                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-8 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#0070f3] focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Bersihkan pencarian"
-                  className="absolute right-2 rounded p-1 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                  className="absolute right-2 rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -321,12 +312,12 @@ export function ServiceCombobox({
                     onClick={() => setCatFilter(tab.key)}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? tab.activeClass
-                        : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 hover:border-zinc-300 dark:hover:border-zinc-700'
+                        ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
+                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <span className="font-mono text-[10px] opacity-75">{count}</span>
+                    <span className="font-mono text-[10px] opacity-75 tabular-nums">{count}</span>
                   </button>
                 );
               })}
@@ -334,10 +325,10 @@ export function ServiceCombobox({
           </div>
 
           {/* Scrollable Grouped Listbox */}
-          <div className="max-h-[270px] overflow-y-auto overscroll-contain p-2 space-y-2.5">
+          <div className="max-h-[270px] overflow-y-auto overscroll-contain p-2 space-y-3">
             {grouped.length === 0 ? (
               <div className="px-4 py-8 text-center space-y-2">
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Tidak ada layanan yang cocok dengan “{query}”.
                 </p>
                 <button
@@ -354,13 +345,11 @@ export function ServiceCombobox({
             ) : (
               grouped.map((group) => (
                 <div key={group.category} className="space-y-1">
-                  <div className="flex items-center justify-between px-2 py-0.5">
-                    <span
-                      className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${group.meta.badgeClass}`}
-                    >
+                  <div className="flex items-center justify-between px-2.5 py-1 border-b border-[var(--border)]">
+                    <span className="font-mono text-[11px] font-medium text-[var(--text-primary)]">
                       {group.meta.title}
                     </span>
-                    <span className="font-mono text-[10px] text-zinc-500">
+                    <span className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
                       {group.items.length} layanan
                     </span>
                   </div>
@@ -380,12 +369,12 @@ export function ServiceCombobox({
                         aria-selected={isSelected}
                         onMouseEnter={() => setHighlightedIndex(flatIdx)}
                         onClick={() => handleSelect(svc.id)}
-                        className={`flex w-full items-center justify-between gap-3 rounded-lg border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                        className={`flex w-full items-center justify-between gap-3 rounded-md border px-2.5 py-2 text-left transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-[#0070f3]/45 bg-[#0070f3]/10 text-zinc-950 dark:text-zinc-50'
+                            ? 'border-[#0070f3]/45 bg-[#0070f3]/10 text-[var(--text-primary)]'
                             : isHighlighted
-                              ? 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-950 dark:text-zinc-50'
-                              : 'border-transparent text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100/80 dark:hover:bg-zinc-900/70'
+                              ? 'border-[var(--border)] bg-[var(--surface-hover)] text-[var(--text-primary)]'
+                              : 'border-transparent text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
@@ -395,22 +384,22 @@ export function ServiceCombobox({
                             <ServiceIllustration
                               service={svc}
                               framed={false}
-                              className="size-full text-zinc-800 dark:text-zinc-200"
+                              className="size-full text-[var(--text-primary)]"
                             />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <p className="truncate text-sm font-medium">{svc.name}</p>
-                              <span className="hidden sm:inline font-mono text-[10px] text-zinc-500 shrink-0">
+                              <span className="hidden sm:inline font-mono text-[10px] text-[var(--text-muted)] shrink-0 tabular-nums">
                                 ±{svc.days}h
                               </span>
                             </div>
-                            <p className="truncate text-[11px] text-zinc-500">{svc.blurb}</p>
+                            <p className="truncate text-[11px] text-[var(--text-secondary)]">{svc.blurb}</p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-700 dark:text-zinc-300">
+                          <span className="font-mono text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
                             {priceLabel(svc)}
                           </span>
                           {isSelected && (
@@ -425,8 +414,8 @@ export function ServiceCombobox({
             )}
           </div>
 
-          {/* Crisp Popover Footer Boundary */}
-          <div className="flex items-center justify-between border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 px-3 py-2 font-mono text-[10px] text-zinc-500">
+          {/* Popover Footer */}
+          <div className="flex items-center justify-between border-t border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-[10px] text-[var(--text-muted)]">
             <span>{filteredServices.length} layanan ditampilkan</span>
             <span>↑↓ Pilih · Enter Konfirmasi · Esc Tutup</span>
           </div>

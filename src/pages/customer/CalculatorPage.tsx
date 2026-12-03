@@ -12,6 +12,7 @@ import { formatQty, rupiah } from '../../lib/format';
 import { FormField, Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { ServiceCombobox } from '../../components/ui/ServiceCombobox';
+import { GeistSection } from '../../components/ui/GeistGrid';
 import type { QuoteSelection } from '../../lib/types';
 
 export function CalculatorPage() {
@@ -79,236 +80,242 @@ export function CalculatorPage() {
   if (!service) return null;
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#fafafa] dark:bg-[#09090b] text-zinc-950 dark:text-zinc-50">
+    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-zinc-200 dark:border-zinc-800/80">
-          <div className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6">
-            <p className="font-mono text-xs text-zinc-500">Kalkulator Biaya</p>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+        <GeistSection>
+          <div className="px-6 py-10 sm:px-10 sm:py-12">
+            <p className="font-mono text-xs text-[var(--text-muted)]">Kalkulator Biaya</p>
+            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
               Hitung estimasi cetak &amp; desain sebelum memesan.
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-400 sm:text-base">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
               Pilih layanan, atur ukuran atau jumlah, lalu lihat rincian perhitungan harga secara
               langsung tanpa biaya tersembunyi.
             </p>
           </div>
-        </section>
+        </GeistSection>
 
-        <section className="mx-auto max-w-[1200px] px-4 py-10 sm:px-6">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            {/* Left Configuration Panel */}
-            <div className="lg:col-span-7 space-y-6">
-              <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
-                <FormField id="calc-service" label="Pilih Layanan">
-                  <ServiceCombobox
-                    id="calc-service"
-                    services={calcServices}
-                    value={service.id}
-                    onChange={setServiceId}
-                  />
-                </FormField>
-
-                {/* Dimensions or Quantity */}
-                {service.pricing_model === 'area' && (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FormField
-                      id="calc-width"
-                      label="Lebar (cm)"
-                      hint="Contoh: 300 untuk 3 meter"
-                    >
-                      <Input
-                        id="calc-width"
-                        type="number"
-                        min={1}
-                        max={2000}
-                        value={widthCm}
-                        onChange={(e) => setWidthCm(e.target.value)}
-                      />
-                    </FormField>
-                    <FormField
-                      id="calc-height"
-                      label="Tinggi (cm)"
-                      hint="Contoh: 100 untuk 1 meter"
-                    >
-                      <Input
-                        id="calc-height"
-                        type="number"
-                        min={1}
-                        max={2000}
-                        value={heightCm}
-                        onChange={(e) => setHeightCm(e.target.value)}
-                      />
-                    </FormField>
-                  </div>
-                )}
-
-                {service.pricing_model === 'per_unit' && (
-                  <FormField
-                    id="calc-qty"
-                    label={`Jumlah (${service.unit_label || 'unit'})`}
-                    hint={`Minimal ${formatQty(service.min_qty)} ${service.unit_label}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQty((prev) =>
-                            String(Math.max(service.min_qty, (Number(prev) || 1) - 1)),
-                          )
-                        }
-                        aria-label="Kurangi jumlah"
-                        className="comfort-target flex size-10 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer"
-                      >
-                        <Minus className="size-4" />
-                      </button>
-                      <Input
-                        id="calc-qty"
-                        type="number"
-                        min={service.min_qty}
-                        max={service.max_qty}
-                        value={qty}
-                        onChange={(e) => setQty(e.target.value)}
-                        className="font-mono text-center"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQty((prev) =>
-                            String(Math.min(service.max_qty, (Number(prev) || 0) + 1)),
-                          )
-                        }
-                        aria-label="Tambah jumlah"
-                        className="comfort-target flex size-10 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900 cursor-pointer"
-                      >
-                        <Plus className="size-4" />
-                      </button>
-                    </div>
+        <GeistSection subtle>
+          <div className="p-6 sm:p-10">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              {/* Left Configuration Panel */}
+              <div className="lg:col-span-7 space-y-6">
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                  <FormField id="calc-service" label="Pilih Layanan">
+                    <ServiceCombobox
+                      id="calc-service"
+                      services={calcServices}
+                      value={service.id}
+                      onChange={setServiceId}
+                    />
                   </FormField>
-                )}
 
-                {/* Dynamic Option Groups */}
-                {service.option_groups.map((group) => {
-                  const chosen = Array.isArray(selected[group.code])
-                    ? (selected[group.code] as string[])
-                    : [];
-
-                  return (
-                    <div key={group.code} className="space-y-2.5 border-t border-zinc-200 dark:border-zinc-800 pt-5">
-                      <div>
-                        <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
-                          {group.label}
-                        </p>
-                        {group.help && (
-                          <p className="text-xs text-zinc-500 mt-0.5">{group.help}</p>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        {group.options.map((opt) => {
-                          const isChecked = chosen.includes(opt.code);
-                          return (
-                            <label
-                              key={opt.code}
-                              className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
-                                isChecked
-                                  ? 'border-[#0070f3] bg-[#0070f3]/8 text-zinc-950 dark:text-zinc-50'
-                                  : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <input
-                                  type={group.select_type === 'single' ? 'radio' : 'checkbox'}
-                                  name={`calc-${group.code}`}
-                                  checked={isChecked}
-                                  onChange={() =>
-                                    group.select_type === 'single'
-                                      ? handleSingleSelect(group.code, opt.code)
-                                      : handleMultiToggle(group.code, opt.code)
-                                  }
-                                  className="accent-[#0070f3]"
-                                />
-                                <span className="truncate">{opt.label}</span>
-                              </div>
-                              <span className="font-mono text-xs tabular-nums text-zinc-500 shrink-0">
-                                {optionPriceLabel(service, opt)}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Right Sticky Quote Result */}
-            <div className="lg:col-span-5">
-              <div className="sticky top-24 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-5">
-                <div className="flex items-start justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
-                  <div>
-                    <p className="font-mono text-xs text-zinc-500">Estimasi Rincian</p>
-                    <h2 className="mt-1 font-display text-lg font-semibold">{service.name}</h2>
-                  </div>
-                  <span className="font-mono text-xs text-zinc-500">± {service.days} hari</span>
-                </div>
-
-                {quote?.error ? (
-                  <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-600 dark:text-red-400">
-                    {quote.error}
-                  </p>
-                ) : (
-                  <div className="space-y-3">
-                    {quote?.lines.map((line, i) => (
-                      <div
-                        key={i}
-                        className="flex items-start justify-between gap-4 text-sm"
+                  {/* Dimensions or Quantity */}
+                  {service.pricing_model === 'area' && (
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <FormField
+                        id="calc-width"
+                        label="Lebar (cm)"
+                        hint="Contoh: 300 untuk 3 meter"
                       >
-                        <div className="min-w-0">
-                          <p className="text-zinc-900 dark:text-zinc-100">{line.label}</p>
-                          {line.detail && (
-                            <p className="font-mono text-xs text-zinc-500">{line.detail}</p>
+                        <Input
+                          id="calc-width"
+                          type="number"
+                          min={1}
+                          max={2000}
+                          value={widthCm}
+                          onChange={(e) => setWidthCm(e.target.value)}
+                        />
+                      </FormField>
+                      <FormField
+                        id="calc-height"
+                        label="Tinggi (cm)"
+                        hint="Contoh: 100 untuk 1 meter"
+                      >
+                        <Input
+                          id="calc-height"
+                          type="number"
+                          min={1}
+                          max={2000}
+                          value={heightCm}
+                          onChange={(e) => setHeightCm(e.target.value)}
+                        />
+                      </FormField>
+                    </div>
+                  )}
+
+                  {service.pricing_model === 'per_unit' && (
+                    <FormField
+                      id="calc-qty"
+                      label={`Jumlah (${service.unit_label || 'unit'})`}
+                      hint={`Minimal ${formatQty(service.min_qty)} ${service.unit_label}`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQty((prev) =>
+                              String(Math.max(service.min_qty, (Number(prev) || 1) - 1)),
+                            )
+                          }
+                          aria-label="Kurangi jumlah"
+                          className="comfort-target flex size-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        >
+                          <Minus className="size-4" />
+                        </button>
+                        <Input
+                          id="calc-qty"
+                          type="number"
+                          min={service.min_qty}
+                          max={service.max_qty}
+                          value={qty}
+                          onChange={(e) => setQty(e.target.value)}
+                          className="font-mono text-center"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setQty((prev) =>
+                              String(Math.min(service.max_qty, (Number(prev) || 0) + 1)),
+                            )
+                          }
+                          aria-label="Tambah jumlah"
+                          className="comfort-target flex size-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        >
+                          <Plus className="size-4" />
+                        </button>
+                      </div>
+                    </FormField>
+                  )}
+
+                  {/* Dynamic Option Groups */}
+                  {service.option_groups.map((group) => {
+                    const chosen = Array.isArray(selected[group.code])
+                      ? (selected[group.code] as string[])
+                      : [];
+
+                    return (
+                      <div key={group.code} className="space-y-2.5 border-t border-[var(--border)] pt-5">
+                        <div>
+                          <p className="text-sm font-medium text-[var(--text-primary)]">
+                            {group.label}
+                          </p>
+                          {group.help && (
+                            <p className="text-xs text-[var(--text-muted)] mt-0.5">{group.help}</p>
                           )}
                         </div>
-                        <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100 shrink-0">
-                          {rupiah(line.amount)}
-                        </span>
+
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {group.options.map((opt) => {
+                            const isChecked = chosen.includes(opt.code);
+                            return (
+                              <label
+                                key={opt.code}
+                                className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
+                                  isChecked
+                                    ? 'border-[#0070f3] bg-[#0070f3]/8 text-[var(--text-primary)]'
+                                    : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <input
+                                    type={group.select_type === 'single' ? 'radio' : 'checkbox'}
+                                    name={`calc-${group.code}`}
+                                    checked={isChecked}
+                                    onChange={() =>
+                                      group.select_type === 'single'
+                                        ? handleSingleSelect(group.code, opt.code)
+                                        : handleMultiToggle(group.code, opt.code)
+                                    }
+                                    className="shrink-0 accent-[#0070f3]"
+                                  />
+                                  <span className="leading-snug">{opt.label}</span>
+                                </div>
+                                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] shrink-0">
+                                  {optionPriceLabel(service, opt)}
+                                </span>
+                              </label>
+                            );
+                          })}
+                        </div>
                       </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="border-t border-zinc-200 dark:border-zinc-800 pt-4">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">
-                      Total Estimasi
-                    </span>
-                    <span className="font-mono text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
-                      {quote?.price != null ? rupiah(quote.price) : '-'}
-                    </span>
-                  </div>
-                  {service.price_note && (
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-500">
-                      {service.price_note}
-                    </p>
-                  )}
+                    );
+                  })}
                 </div>
+              </div>
 
-                <Button
-                  size="lg"
-                  className="w-full"
-                  disabled={Boolean(quote?.error)}
-                  onClick={handleProceedToOrder}
-                >
-                  <span>Lanjut Pesan dengan Spesifikasi Ini</span>
-                  <ArrowRight className="size-4" />
-                </Button>
+              {/* Right Sticky Quote Result */}
+              <div className="lg:col-span-5">
+                <div className="sticky top-24 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                  <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
+                    <div>
+                      <p className="font-mono text-xs text-[var(--text-muted)]">Estimasi Rincian</p>
+                      <h2 className="mt-1 font-display text-lg font-semibold tracking-tight">
+                        {service.name}
+                      </h2>
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] shrink-0">
+                      ± {service.days} hari
+                    </span>
+                  </div>
+
+                  {quote?.error ? (
+                    <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-600 dark:text-red-400">
+                      {quote.error}
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {quote?.lines.map((line, i) => (
+                        <div
+                          key={i}
+                          className="flex items-start justify-between gap-4 text-sm"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[var(--text-primary)]">{line.label}</p>
+                            {line.detail && (
+                              <p className="font-mono text-xs text-[var(--text-muted)]">{line.detail}</p>
+                            )}
+                          </div>
+                          <span className="font-mono tabular-nums text-[var(--text-primary)] shrink-0">
+                            {rupiah(line.amount)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="border-t border-[var(--border)] pt-4">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-sm font-medium text-[var(--text-secondary)]">
+                        Total Estimasi
+                      </span>
+                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+                        {quote?.price != null ? rupiah(quote.price) : '-'}
+                      </span>
+                    </div>
+                    {service.price_note && (
+                      <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                        {service.price_note}
+                      </p>
+                    )}
+                  </div>
+
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    disabled={Boolean(quote?.error)}
+                    onClick={handleProceedToOrder}
+                  >
+                    <span>Lanjut Pesan dengan Spesifikasi Ini</span>
+                    <ArrowRight className="size-4" />
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
-        </section>
+        </GeistSection>
       </main>
 
       <Footer />

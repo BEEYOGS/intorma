@@ -314,7 +314,7 @@ export function FileUploadZone({
             </div>
 
             {uploadState === 'uploading' && (
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+              <div className="h-1.5 w-full overflow-hidden rounded-xs bg-neutral-200 dark:bg-neutral-800">
                 <div
                   className="h-full bg-[#0070f3] transition-all duration-200"
                   style={{ width: `${uploadProgress}%` }}
@@ -342,29 +342,29 @@ export function FileUploadZone({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`group flex flex-col items-center justify-center gap-2.5 rounded-lg border-2 border-dashed px-6 py-8 text-center transition-colors cursor-pointer ${
+            className={`group flex flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed px-6 py-8 text-center transition-colors cursor-pointer ${
               isDragging
                 ? 'border-[#0070f3] bg-[#0070f3]/8'
-                : 'border-zinc-300 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 hover:border-[#0070f3]/60 hover:bg-zinc-100/60 dark:hover:bg-zinc-900/60'
+                : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:border-[#0070f3]/70 hover:bg-[var(--surface-hover)]'
             }`}
           >
             <div
-              className={`intorma-pill flex size-11 items-center justify-center border transition-colors ${
+              className={`flex size-10 items-center justify-center rounded-md border transition-colors ${
                 isDragging
-                  ? 'border-[#0070f3]/40 bg-[#0070f3]/15 text-[#0070f3]'
-                  : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 group-hover:border-[#0070f3]/40 group-hover:text-[#0070f3]'
+                  ? 'border-[#0070f3]/40 bg-[#0070f3]/12 text-[#0070f3]'
+                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] group-hover:border-[#0070f3]/50 group-hover:text-[#0070f3]'
               }`}
             >
               <UploadCloud aria-hidden="true" className="size-5" />
             </div>
 
             <div className="space-y-1">
-              <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+              <p className="text-sm font-medium text-[var(--text-primary)]">
                 {isDragging
                   ? 'Lepaskan file di sini sekarang'
                   : 'Seret & lepas file desain di sini, atau klik untuk memilih'}
               </p>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Mendukung PDF (CMYK), AI, CDR, PSD, SVG, PNG resolusi tinggi, atau ZIP
               </p>
             </div>
@@ -372,20 +372,18 @@ export function FileUploadZone({
         )}
       </div>
 
-      {/* Centered Google Drive Divider */}
-      <div className="relative flex items-center justify-center py-1">
-        <div
-          aria-hidden="true"
-          className="absolute inset-x-0 top-1/2 border-t border-zinc-200 dark:border-zinc-800"
-        />
-        <div className="relative z-10 inline-flex items-center gap-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3 py-1">
-          <GoogleDriveLogo className="size-4 shrink-0" />
-          <span className="font-mono text-[11px] text-zinc-500">
+      {/* Inline Google Drive Divider */}
+      <div className="flex items-center gap-3 py-1">
+        <div aria-hidden="true" className="h-px flex-1 bg-[var(--border)]" />
+        <div className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+          <GoogleDriveLogo className="size-3.5 shrink-0" />
+          <span className="font-mono text-[11px]">
             {driveEnabled
               ? 'unggah otomatis ke Drive Studio atau tempel tautan manual'
               : 'atau lewat tautan Google Drive (opsional)'}
           </span>
         </div>
+        <div aria-hidden="true" className="h-px flex-1 bg-[var(--border)]" />
       </div>
 
       {/* Secondary Optional Link Input */}

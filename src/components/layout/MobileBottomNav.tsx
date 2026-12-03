@@ -44,10 +44,10 @@ export function MobileBottomNav() {
     <nav
       aria-label="Navigasi bawah seluler"
       data-testid="mobile-bottom-nav"
-      className="no-print fixed bottom-0 left-0 right-0 z-50 md:hidden border-t border-zinc-200 dark:border-zinc-800/90 bg-[#fafafa]/95 dark:bg-[#09090b]/95 backdrop-blur-md [transform:translateZ(0)] will-change-transform"
+      className="no-print fixed bottom-0 left-0 right-0 z-50 md:hidden border-t border-[var(--border)] bg-white/92 dark:bg-black/92 backdrop-blur-xl [transform:translateZ(0)] will-change-transform"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch">
+      <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">
         {MOBILE_TABS.map((tab) => {
           const active = tab.match(path);
           const Icon = tab.icon;
@@ -59,18 +59,18 @@ export function MobileBottomNav() {
               className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
                 active
                   ? 'text-[#0070f3] dark:text-[#3291ff]'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 h-0.5 w-7 rounded-full bg-[#0070f3] dark:bg-[#3291ff]"
+                  className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
                 />
               )}
               <Icon
                 aria-hidden="true"
-                className="size-[20px] shrink-0"
+                className="size-[19px] shrink-0"
                 strokeWidth={active ? 2.2 : 1.75}
               />
               <span

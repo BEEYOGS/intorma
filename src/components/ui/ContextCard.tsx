@@ -147,17 +147,17 @@ export function ContextCard({
           ref={panelRef}
           role="dialog"
           aria-label={title}
-          className={`intorma-frame absolute z-50 w-[min(300px,calc(100vw-32px))] border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0c0c0f] p-4 text-left shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] ${alignCls} ${sideCls}`}
+          className={`absolute z-50 w-[min(300px,calc(100vw-32px))] rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-left shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] ${alignCls} ${sideCls}`}
         >
           {eyebrow && (
-            <p className="font-mono text-[10px] tracking-wide text-[#0070f3] dark:text-sky-400">
+            <p className="font-mono text-[10px] tracking-wide text-[#0070f3] dark:text-[#3291ff]">
               {eyebrow}
             </p>
           )}
-          <h4 className="mt-1 font-display text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+          <h4 className="mt-1 font-display text-sm font-semibold text-[var(--text-primary)]">
             {title}
           </h4>
-          <p className="mt-1.5 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
             {description}
           </p>
 

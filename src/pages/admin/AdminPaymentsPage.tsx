@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, ExternalLink, Printer, ShieldCheck, X } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  Clock,
+  Copy,
+  ExternalLink,
+  Printer,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
@@ -84,9 +93,9 @@ export function AdminPaymentsPage() {
       <div className="space-y-6">
         {/* Studio Receiving Account Plaque */}
         {settings && (
-          <div className="intorma-card border border-[#d4af37]/35 bg-[#0a0907] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-lg border border-[#d4af37]/35 bg-[#0a0907] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="intorma-pill shrink-0 bg-white px-2.5 py-1.5">
+              <div className="shrink-0 rounded-md bg-white px-2.5 py-1.5">
                 <BankLogo bank={settings.bankName} className="h-4 w-auto" />
               </div>
               <div className="min-w-0">
@@ -108,7 +117,7 @@ export function AdminPaymentsPage() {
               <button
                 type="button"
                 onClick={handleCopyAccount}
-                className="intorma-pill inline-flex items-center gap-1.5 border border-[#d4af37]/45 bg-[#d4af37]/15 px-3 py-1.5 text-xs font-medium text-[#fce8a6] hover:bg-[#d4af37]/25 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#d4af37]/45 bg-[#d4af37]/15 px-3 py-1.5 text-xs font-medium text-[#fce8a6] hover:bg-[#d4af37]/25 cursor-pointer transition-colors"
               >
                 {copiedAcc ? (
                   <>
@@ -124,7 +133,7 @@ export function AdminPaymentsPage() {
               </button>
               <AppLink
                 href="/admin/pengaturan"
-                className="intorma-pill border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-900"
+                className="rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:bg-neutral-900 transition-colors"
               >
                 Ubah
               </AppLink>
@@ -133,21 +142,21 @@ export function AdminPaymentsPage() {
         )}
 
         {/* KPI Strip */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-            <p className="text-xs text-zinc-500">Menunggu Verifikasi</p>
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
+          <div className="bg-[var(--bg)] p-4">
+            <p className="text-xs text-[var(--text-muted)]">Menunggu Verifikasi</p>
             <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
               {pendingReview.length}
             </p>
           </div>
-          <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-            <p className="text-xs text-zinc-500">Total Belum Lunas ({unpaidOrders.length})</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+          <div className="bg-[var(--bg)] p-4">
+            <p className="text-xs text-[var(--text-muted)]">Total Belum Lunas ({unpaidOrders.length})</p>
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
               {rupiah(totalUnpaidAmount)}
             </p>
           </div>
-          <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-            <p className="text-xs text-zinc-500">Total Terkonfirmasi Lunas ({paidOrders.length})</p>
+          <div className="bg-[var(--bg)] p-4">
+            <p className="text-xs text-[var(--text-muted)]">Total Terkonfirmasi Lunas ({paidOrders.length})</p>
             <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {rupiah(totalPaidAmount)}
             </p>
@@ -155,7 +164,7 @@ export function AdminPaymentsPage() {
         </section>
 
         {/* Tab Bar */}
-        <div className="intorma-pill flex items-center gap-1 border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-1 w-full sm:w-fit overflow-x-auto">
+        <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] p-1 w-full sm:w-fit overflow-x-auto">
           {(
             [
               { id: 'review', label: `Verifikasi (${pendingReview.length})` },
@@ -167,10 +176,10 @@ export function AdminPaymentsPage() {
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`intorma-pill whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`whitespace-nowrap shrink-0 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 tab === item.id
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {item.label}
@@ -195,85 +204,75 @@ export function AdminPaymentsPage() {
             description="Konfirmasi transfer yang dikirim pelanggan dari halaman Lacak Pesanan akan muncul di sini."
           />
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg)]">
             {displayed.map((order) => {
               const parsed = parsePaymentProofNote(order.payment_proof_note);
               return (
                 <div
                   key={order.code}
-                  className="intorma-frame border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 >
                   <div className="space-y-2 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-3">
                       <AppLink
                         href={`/nota/${order.code}`}
-                        className="font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-50 hover:text-[#0070f3]"
+                        className="font-mono text-sm font-semibold text-[var(--text-primary)] hover:text-[#0070f3]"
                       >
                         {order.code}
                       </AppLink>
-                      <StatusBadge status={order.status} />
+                      <StatusBadge status={order.status} compact />
                       {order.payment_status === 'pending_review' && (
-                        <span className="intorma-pill border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-amber-600 dark:text-amber-400">
-                          Menunggu Verifikasi
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-amber-600 dark:text-amber-400">
+                          <Clock className="size-3.5 shrink-0" />
+                          <span>Menunggu Verifikasi</span>
                         </span>
                       )}
                       {order.payment_status === 'rejected' && (
-                        <span className="intorma-pill border border-red-500/35 bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-red-600 dark:text-red-400">
-                          Ditolak
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-red-600 dark:text-red-400">
+                          <AlertCircle className="size-3.5 shrink-0" />
+                          <span>Ditolak</span>
                         </span>
                       )}
                     </div>
 
-                    <p className="text-sm text-zinc-800 dark:text-zinc-200">
+                    <p className="text-sm text-[var(--text-primary)]">
                       <strong className="font-medium">{order.name}</strong> ·{' '}
-                      <span className="text-zinc-500">{order.service_label}</span>
+                      <span className="text-[var(--text-secondary)]">{order.service_label}</span>
                     </p>
 
                     {order.payment_proof_note && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-[var(--text-secondary)]">
                         {parsed.isStructured ? (
-                          <>
-                            {parsed.method && (
-                              <span className="intorma-pill border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:text-zinc-300">
-                                {parsed.method}
-                              </span>
-                            )}
-                            {parsed.sender && (
-                              <span className="intorma-pill border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-700 dark:text-zinc-300">
-                                a.n. {parsed.sender}
-                              </span>
-                            )}
-                            {parsed.nominal && (
-                              <span className="intorma-pill border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                {parsed.nominal}
-                              </span>
-                            )}
-                            {parsed.ref && (
-                              <span className="intorma-pill border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 px-2 py-0.5 font-mono text-[10px] text-zinc-500">
-                                Ref: {parsed.ref}
-                              </span>
-                            )}
-                          </>
+                          <span>
+                            {[
+                              parsed.method,
+                              parsed.sender ? `a.n. ${parsed.sender}` : null,
+                              parsed.nominal,
+                              parsed.ref ? `Ref: ${parsed.ref}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
                         ) : (
-                          <span className="text-zinc-600 dark:text-zinc-400">
-                            Bukti: <span className="font-medium">{order.payment_proof_note}</span>
+                          <span>
+                            Bukti: <strong className="font-medium text-[var(--text-primary)]">{order.payment_proof_note}</strong>
                           </span>
                         )}
                         {order.payment_proof_at && (
-                          <span className="font-mono text-[11px] text-zinc-500">
-                            · {tanggalJam(order.payment_proof_at)}
+                          <span className="text-[var(--text-muted)]">
+                            {tanggalJam(order.payment_proof_at)}
                           </span>
                         )}
                       </div>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <div className="text-left lg:text-right mr-2">
-                      <p className="font-mono text-base font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+                      <p className="font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">
                         {rupiah(order.price)}
                       </p>
-                      <p className="text-[11px] text-zinc-500">
+                      <p className="text-[11px] text-[var(--text-muted)]">
                         {order.paid ? 'Sudah lunas' : 'Menunggu pelunasan'}
                       </p>
                     </div>
@@ -281,7 +280,6 @@ export function AdminPaymentsPage() {
                     {!order.paid && (
                       <Button
                         size="sm"
-                        className="intorma-pill"
                         loading={busyCode === order.code}
                         onClick={() =>
                           handleAction(order, { payment_status: 'approved', paid: true })
@@ -296,7 +294,6 @@ export function AdminPaymentsPage() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        className="intorma-pill"
                         loading={busyCode === order.code}
                         onClick={() =>
                           handleAction(order, { payment_status: 'rejected', paid: false })
@@ -309,7 +306,7 @@ export function AdminPaymentsPage() {
 
                     <AppLink
                       href={`/nota/${order.code}`}
-                      className="intorma-pill inline-flex h-8 items-center gap-1 border border-zinc-200 dark:border-zinc-800 px-2.5 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
                     >
                       <Printer className="size-3" />
                       Nota
@@ -322,7 +319,7 @@ export function AdminPaymentsPage() {
                       )}
                       target="_blank"
                       rel="noreferrer"
-                      className="intorma-pill inline-flex h-8 items-center gap-1 border border-zinc-200 dark:border-zinc-800 px-2.5 text-xs text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                      className="inline-flex h-8 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors"
                     >
                       WA
                       <ExternalLink className="size-3" />

@@ -9,14 +9,14 @@ export function Footer() {
   const { settings } = bootstrap;
 
   return (
-    <footer className="no-print border-t border-zinc-200 dark:border-zinc-800/80 bg-[#fafafa] dark:bg-[#09090b]">
-      <div className="mx-auto max-w-[1200px] px-4 pt-12 pb-24 md:py-12 sm:px-6">
+    <footer className="no-print border-t border-[var(--border)] bg-[var(--bg-subtle)]">
+      <div className="mx-auto max-w-[1200px] border-x border-[var(--border)] px-4 pt-12 pb-24 md:py-12 sm:px-6">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-5 space-y-3">
             <AppLink href="/" aria-label="in.torma beranda" className="inline-flex items-center">
-              <BrandLogo className="h-6 w-auto" />
+              <BrandLogo className="h-5 w-auto" />
             </AppLink>
-            <p className="max-w-sm text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+            <p className="max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
               Studio desain grafis dan produksi cetak di Indonesia. Spesifikasi jelas, kalkulasi
               harga terbuka sebelum memesan, dan pelacakan progres dalam satu alur.
             </p>
@@ -25,7 +25,7 @@ export function Footer() {
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'dark' ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
-                className="comfort-target inline-flex items-center gap-2 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="comfort-target inline-flex items-center gap-2 whitespace-nowrap rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               >
                 {theme === 'dark' ? (
                   <>
@@ -43,10 +43,10 @@ export function Footer() {
                 type="button"
                 onClick={toggleComfort}
                 aria-pressed={comfort}
-                className={`comfort-target inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`comfort-target inline-flex items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                   comfort
-                    ? 'border-[#0070f3] bg-[#0070f3]/10 text-[#0070f3]'
-                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    ? 'border-[#0070f3] bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]'
+                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Type aria-hidden="true" className="size-3.5" />
@@ -56,25 +56,25 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Layanan</h3>
-            <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Layanan</h3>
+            <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
               <li>
-                <AppLink href="/katalog" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/katalog" className="hover:text-[var(--text-primary)] transition-colors">
                   Katalog Lengkap
                 </AppLink>
               </li>
               <li>
-                <AppLink href="/kalkulator" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/kalkulator" className="hover:text-[var(--text-primary)] transition-colors">
                   Kalkulator Cetak
                 </AppLink>
               </li>
               <li>
-                <AppLink href="/order" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/order" className="hover:text-[var(--text-primary)] transition-colors">
                   Buat Pesanan
                 </AppLink>
               </li>
               <li>
-                <AppLink href="/lacak" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/lacak" className="hover:text-[var(--text-primary)] transition-colors">
                   Lacak Pesanan
                 </AppLink>
               </li>
@@ -82,25 +82,25 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Akses &amp; Info</h3>
-            <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Akses &amp; Info</h3>
+            <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
               <li>
-                <AppLink href="/masuk" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/masuk" className="hover:text-[var(--text-primary)] transition-colors">
                   Portal Klien
                 </AppLink>
               </li>
               <li>
-                <AppLink href="/download" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/download" className="hover:text-[var(--text-primary)] transition-colors">
                   Unduh Aplikasi
                 </AppLink>
               </li>
               <li>
-                <AppLink href="/faq" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/faq" className="hover:text-[var(--text-primary)] transition-colors">
                   Pertanyaan Umum
                 </AppLink>
               </li>
               <li>
-                <AppLink href="/admin" className="hover:text-zinc-950 dark:hover:text-zinc-100">
+                <AppLink href="/admin" className="hover:text-[var(--text-primary)] transition-colors">
                   Konsol Admin
                 </AppLink>
               </li>
@@ -108,11 +108,11 @@ export function Footer() {
           </div>
 
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Studio &amp; Pembayaran</h3>
-            <div className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Studio &amp; Pembayaran</h3>
+            <div className="space-y-2 text-sm text-[var(--text-secondary)]">
               <p>
                 {settings.bankName}{' '}
-                <span className="font-mono text-zinc-900 dark:text-zinc-200">
+                <span className="font-mono tabular-nums text-[var(--text-primary)]">
                   {settings.bankAccount}
                 </span>{' '}
                 a.n. {settings.bankHolder}
@@ -125,7 +125,7 @@ export function Footer() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-zinc-950 dark:hover:text-zinc-100 underline underline-offset-4 decoration-zinc-300 dark:decoration-zinc-700"
+                  className="hover:text-[var(--text-primary)] underline underline-offset-4 decoration-[var(--border-strong)]"
                 >
                   WhatsApp {settings.waDisplay}
                 </a>
@@ -133,7 +133,7 @@ export function Footer() {
               <p>
                 <a
                   href="mailto:lucky77ag@gmail.com"
-                  className="hover:text-zinc-950 dark:hover:text-zinc-100"
+                  className="hover:text-[var(--text-primary)] transition-colors"
                 >
                   lucky77ag@gmail.com
                 </a>
@@ -142,7 +142,7 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-2 border-t border-zinc-200 dark:border-zinc-800/80 pt-6 text-xs text-zinc-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-2 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} in.torma Studio. Seluruh hak cipta dilindungi.</p>
           <p className="font-mono">Studio Desain &amp; Cetak · Indonesia</p>
         </div>

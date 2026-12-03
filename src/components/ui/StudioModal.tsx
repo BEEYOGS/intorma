@@ -76,14 +76,14 @@ export function StudioModal({
     >
       <div
         ref={dialogRef}
-        className={`intorma-card max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 shadow-2xl`}
+        className={`max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-2xl`}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             {eyebrow && (
-              <p className="font-mono text-xs text-zinc-500">{eyebrow}</p>
+              <p className="font-mono text-xs text-[var(--text-muted)]">{eyebrow}</p>
             )}
-            <h2 id={titleId} className="mt-1 font-display text-xl font-semibold text-zinc-950 dark:text-zinc-50">
+            <h2 id={titleId} className="mt-1 font-display text-xl font-semibold text-[var(--text-primary)]">
               {title}
             </h2>
           </div>
@@ -91,7 +91,7 @@ export function StudioModal({
             type="button"
             onClick={onClose}
             aria-label={`Tutup ${title}`}
-            className="intorma-pill shrink-0 p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer transition-colors"
+            className="shrink-0 rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
           >
             <X className="size-4" />
           </button>

@@ -201,28 +201,28 @@ export function AdminServicesPage() {
     >
       <div className="space-y-6">
         {/* Summary Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-            <p className="text-xs text-zinc-500">Total Layanan</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
+          <div className="bg-[var(--bg)] p-4">
+            <p className="text-xs text-[var(--text-muted)]">Total Layanan</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
               {services.length}
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-            <p className="text-xs text-zinc-500">Aktif di Katalog</p>
+          <div className="bg-[var(--bg)] p-4">
+            <p className="text-xs text-[var(--text-muted)]">Aktif di Katalog</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               {activeCount}
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-            <p className="text-xs text-zinc-500">Kategori Desain</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+          <div className="bg-[var(--bg)] p-4">
+            <p className="text-xs text-[var(--text-muted)]">Kategori Desain</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
               {services.filter((s) => s.category === 'design').length}
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4">
-            <p className="text-xs text-zinc-500">Kategori Cetak</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+          <div className="bg-[var(--bg)] p-4">
+            <p className="text-xs text-[var(--text-muted)]">Kategori Cetak</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
               {services.filter((s) => s.category === 'print').length}
             </p>
           </div>
@@ -230,7 +230,7 @@ export function AdminServicesPage() {
 
         {/* Search & Filter Toolbar */}
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-1 w-fit max-w-full overflow-x-auto">
+          <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] p-1 w-fit max-w-full overflow-x-auto">
             {(
               [
                 { id: 'all', label: 'Semua' },
@@ -243,10 +243,10 @@ export function AdminServicesPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setCatFilter(tab.id)}
-                className={`rounded px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`rounded-sm px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   catFilter === tab.id
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
@@ -255,13 +255,13 @@ export function AdminServicesPage() {
           </div>
 
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--text-muted)]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau slug layanan..."
-              className="h-9 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100"
+              className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
             />
           </div>
         </section>
@@ -285,29 +285,29 @@ export function AdminServicesPage() {
               {filtered.map((svc) => (
                 <article
                   key={svc.id}
-                  className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 space-y-3"
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <h3 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                           {svc.name}
                         </h3>
-                        <span className="rounded border border-zinc-200 dark:border-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
-                          {categoryLabel(svc.category)}
+                        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          · {categoryLabel(svc.category)}
                         </span>
                       </div>
-                      <p className="mt-0.5 font-mono text-[11px] text-zinc-500 truncate">
+                      <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)] truncate">
                         {svc.id} · {pricingModeLabel(svc.pricing_model)}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleToggleActive(svc)}
-                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                      className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
                         svc.active
                           ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                          : 'border-zinc-300 dark:border-zinc-700 text-zinc-400 dark:text-zinc-500'
+                          : 'border-[var(--border)] text-[var(--text-muted)]'
                       }`}
                     >
                       {svc.active ? 'Aktif' : 'Nonaktif'}
@@ -315,26 +315,26 @@ export function AdminServicesPage() {
                   </div>
 
                   {svc.blurb && (
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2">
                       {svc.blurb}
                     </p>
                   )}
 
-                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 px-3 py-2 text-xs">
+                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
                     <div>
-                      <p className="text-[10px] text-zinc-500">Tarif Dasar</p>
-                      <p className="font-mono font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+                      <p className="text-[10px] text-[var(--text-muted)]">Tarif Dasar</p>
+                      <p className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
                         {priceLabel(svc)}
                       </p>
                       {svc.min_price > 0 && (
-                        <p className="font-mono text-[10px] text-zinc-500 tabular-nums">
+                        <p className="font-mono text-[10px] text-[var(--text-muted)] tabular-nums">
                           Min {rupiah(svc.min_price)}
                         </p>
                       )}
                     </div>
                     <div className="text-right">
-                      <p className="text-[10px] text-zinc-500">Estimasi & Opsi</p>
-                      <p className="font-mono font-medium tabular-nums text-zinc-800 dark:text-zinc-200">
+                      <p className="text-[10px] text-[var(--text-muted)]">Estimasi &amp; Opsi</p>
+                      <p className="font-mono font-medium tabular-nums text-[var(--text-secondary)]">
                         {svc.days} hari
                       </p>
                       {svc.option_groups.length > 0 ? (
@@ -346,16 +346,16 @@ export function AdminServicesPage() {
                           {svc.option_groups.length} grup opsi
                         </button>
                       ) : (
-                        <span className="text-[11px] text-zinc-400">Standar</span>
+                        <span className="text-[11px] text-[var(--text-muted)]">Standar</span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-900">
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
                     <button
                       type="button"
                       onClick={() => openEdit(svc)}
-                      className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       <Pencil className="size-3.5" />
                       <span>Edit</span>
@@ -364,7 +364,7 @@ export function AdminServicesPage() {
                       type="button"
                       onClick={() => setDeleteTarget(svc)}
                       aria-label={`Hapus ${svc.name}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
                     >
                       <Trash2 className="size-3.5" />
                       <span>Hapus</span>
@@ -375,12 +375,12 @@ export function AdminServicesPage() {
             </div>
 
             {/* Desktop Table (>= md) */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500">
+                  <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
                     <th className="py-3 px-4 whitespace-nowrap">Layanan</th>
-                    <th className="py-3 px-4 whitespace-nowrap">Kategori & Model</th>
+                    <th className="py-3 px-4 whitespace-nowrap">Kategori &amp; Model</th>
                     <th className="py-3 px-4 whitespace-nowrap">Tarif</th>
                     <th className="py-3 px-4 whitespace-nowrap">Estimasi</th>
                     <th className="py-3 px-4 whitespace-nowrap">Opsi</th>
@@ -388,34 +388,34 @@ export function AdminServicesPage() {
                     <th className="py-3 px-4 whitespace-nowrap text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 text-sm">
+                <tbody className="divide-y divide-[var(--border)] text-sm">
                   {filtered.map((svc) => (
                     <tr
                       key={svc.id}
-                      className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50 transition-colors"
+                      className="hover:bg-[var(--surface-hover)] transition-colors"
                     >
                       <td className="py-3 px-4 max-w-xs">
-                        <p className="font-medium text-zinc-950 dark:text-zinc-50">{svc.name}</p>
-                        <p className="mt-0.5 font-mono text-[11px] text-zinc-500">{svc.id}</p>
-                        <p className="mt-1 text-xs text-zinc-500 line-clamp-1">{svc.blurb}</p>
+                        <p className="font-medium text-[var(--text-primary)]">{svc.name}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">{svc.id}</p>
+                        <p className="mt-1 text-xs text-[var(--text-secondary)] line-clamp-1">{svc.blurb}</p>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-xs">
-                        <p className="font-medium text-zinc-800 dark:text-zinc-200">
+                        <p className="font-medium text-[var(--text-primary)]">
                           {categoryLabel(svc.category)}
                         </p>
-                        <p className="text-zinc-500">{pricingModeLabel(svc.pricing_model)}</p>
+                        <p className="text-[var(--text-muted)]">{pricingModeLabel(svc.pricing_model)}</p>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <p className="font-mono text-xs font-medium tabular-nums text-zinc-950 dark:text-zinc-50">
+                        <p className="font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
                           {priceLabel(svc)}
                         </p>
                         {svc.min_price > 0 && (
-                          <p className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                          <p className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
                             Min {rupiah(svc.min_price)}
                           </p>
                         )}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-zinc-700 dark:text-zinc-300 tabular-nums">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--text-secondary)] tabular-nums">
                         {svc.days} hari
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -423,12 +423,12 @@ export function AdminServicesPage() {
                           <button
                             type="button"
                             onClick={() => setInspectService(svc)}
-                            className="text-xs font-medium text-zinc-700 dark:text-zinc-300 underline decoration-zinc-300 dark:decoration-zinc-700 underline-offset-4 hover:text-zinc-950 dark:hover:text-white cursor-pointer"
+                            className="text-xs font-medium text-[var(--text-secondary)] underline decoration-[var(--border-strong)] underline-offset-4 hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             {svc.option_groups.length} grup opsi
                           </button>
                         ) : (
-                          <span className="text-xs text-zinc-400">Standar</span>
+                          <span className="text-xs text-[var(--text-muted)]">Standar</span>
                         )}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -438,7 +438,7 @@ export function AdminServicesPage() {
                           className={`inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer ${
                             svc.active
                               ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-zinc-400 dark:text-zinc-500'
+                              : 'text-[var(--text-muted)]'
                           }`}
                         >
                           {svc.active ? 'Aktif' : 'Nonaktif'}
@@ -450,7 +450,7 @@ export function AdminServicesPage() {
                             type="button"
                             onClick={() => openEdit(svc)}
                             aria-label={`Edit ${svc.name}`}
-                            className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             <Pencil className="size-3.5" />
                           </button>
@@ -458,7 +458,7 @@ export function AdminServicesPage() {
                             type="button"
                             onClick={() => setDeleteTarget(svc)}
                             aria-label={`Hapus ${svc.name}`}
-                            className="rounded-md p-1.5 text-zinc-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -476,27 +476,27 @@ export function AdminServicesPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 shadow-xl">
-            <div className="flex items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-xl">
+            <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div>
-                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
                   {editingService ? `Edit: ${editingService.name}` : 'Tambah Layanan Baru'}
                 </h2>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Perubahan langsung diterapkan ke katalog dan kalkulator harga.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -615,27 +615,25 @@ export function AdminServicesPage() {
               </FormField>
 
               <div className="flex flex-wrap items-center gap-6 pt-1">
-                <label className="inline-flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.requires_file}
                     onChange={(e) => setForm({ ...form, requires_file: e.target.checked })}
-                    className="size-4 rounded border-zinc-300 dark:border-zinc-700"
                   />
                   Wajib lampirkan tautan file siap cetak
                 </label>
-                <label className="inline-flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={form.active}
                     onChange={(e) => setForm({ ...form, active: e.target.checked })}
-                    className="size-4 rounded border-zinc-300 dark:border-zinc-700"
                   />
                   Tampilkan di katalog publik
                 </label>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+              <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
                 <Button variant="secondary" type="button" onClick={() => setModalOpen(false)}>
                   Batal
                 </Button>
@@ -651,27 +649,27 @@ export function AdminServicesPage() {
       {/* Inspect Option Groups Modal */}
       {inspectService && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           onClick={(e) => {
             if (e.target === e.currentTarget) setInspectService(null);
           }}
         >
-          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 shadow-xl">
-            <div className="flex items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
+          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-xl">
+            <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div>
-                <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
                   Opsi Varian — {inspectService.name}
                 </h2>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Konfigurasi grup opsi yang dihitung otomatis di kalkulator dan form order.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectService(null)}
-                className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -680,26 +678,26 @@ export function AdminServicesPage() {
               {inspectService.option_groups.map((grp) => (
                 <div
                   key={grp.code}
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 p-4"
+                  className="rounded-md border border-[var(--border)] p-4"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-medium text-zinc-950 dark:text-zinc-50">
+                    <h3 className="text-sm font-medium text-[var(--text-primary)]">
                       {grp.label}
                     </h3>
-                    <span className="font-mono text-[11px] text-zinc-500">
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
                       {grp.select_type === 'single' ? 'Pilih satu' : 'Multi pilih'}
                     </span>
                   </div>
-                  <div className="mt-2.5 divide-y divide-zinc-200 dark:divide-zinc-800 text-xs">
+                  <div className="mt-2.5 divide-y divide-[var(--border)] text-xs">
                     {grp.options.map((opt) => (
                       <div key={opt.code} className="flex items-center justify-between py-2">
-                        <span className="text-zinc-700 dark:text-zinc-300">
+                        <span className="text-[var(--text-secondary)]">
                           {opt.label}
                           {opt.is_default && (
-                            <span className="ml-2 text-[11px] text-zinc-400">(Default)</span>
+                            <span className="ml-2 text-[11px] text-[var(--text-muted)]">(Default)</span>
                           )}
                         </span>
-                        <span className="font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
+                        <span className="font-mono tabular-nums text-[var(--text-primary)]">
                           {opt.price_delta === 0
                             ? 'Termasuk'
                             : `+${rupiah(opt.price_delta)}/${opt.delta_basis === 'unit' ? 'unit' : 'order'}`}

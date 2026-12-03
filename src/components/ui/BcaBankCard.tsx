@@ -164,7 +164,7 @@ export function BcaBankCard({
           {/* FRONT FACE */}
           <div
             aria-hidden={flipped}
-            className={`intorma-card absolute inset-0 flex flex-col justify-between overflow-hidden border border-[#d4af37]/40 bg-gradient-to-br from-[#14110a] via-[#0b0a08] to-[#060606] text-white shadow-[0_24px_56px_-18px_rgba(0,0,0,0.85)] [backface-visibility:hidden] ${
+            className={`rounded-xl absolute inset-0 flex flex-col justify-between overflow-hidden border border-[#d4af37]/40 bg-gradient-to-br from-[#14110a] via-[#0b0a08] to-[#060606] text-white shadow-[0_24px_56px_-18px_rgba(0,0,0,0.85)] [backface-visibility:hidden] ${
               flipped ? 'pointer-events-none' : 'pointer-events-auto'
             } ${compact ? 'p-4 sm:p-5' : 'p-5 sm:p-6'}`}
           >
@@ -254,7 +254,7 @@ export function BcaBankCard({
               </div>
 
               <div className="flex flex-col items-end gap-1 shrink-0">
-                <div className="intorma-pill inline-flex items-center bg-white px-2.5 py-1 shadow-sm ring-1 ring-[#f3d16c]/50">
+                <div className="rounded-md inline-flex items-center bg-white px-2.5 py-1 shadow-sm ring-1 ring-[#f3d16c]/50">
                   <BankLogo bank={bankName} className="h-4 w-auto" />
                   {!isBca && (
                     <span className="ml-1.5 font-display text-xs font-bold text-zinc-900">
@@ -289,7 +289,7 @@ export function BcaBankCard({
                   tabIndex={flipped ? -1 : 0}
                   onClick={handleCopy}
                   aria-label={`Salin nomor rekening ${bankName} ${bankAccount}`}
-                  className={`intorma-pill inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     copied
                       ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
                       : 'border-[#d4af37]/45 bg-[#d4af37]/14 text-[#fce8a6] hover:bg-[#d4af37]/28 hover:border-[#f3d16c]/75'
@@ -328,7 +328,7 @@ export function BcaBankCard({
                   tabIndex={flipped ? -1 : 0}
                   onClick={toggleFlip}
                   aria-label="Lihat sisi belakang kartu"
-                  className="intorma-pill inline-flex items-center gap-1 border border-[#d4af37]/30 bg-black/45 px-2 py-1 font-mono text-[10px] text-[#f3d16c] hover:border-[#f3d16c]/65 hover:bg-[#d4af37]/15 transition-colors cursor-pointer"
+                  className="rounded-md inline-flex items-center gap-1 border border-[#d4af37]/30 bg-black/45 px-2 py-1 font-mono text-[10px] text-[#f3d16c] hover:border-[#f3d16c]/65 hover:bg-[#d4af37]/15 transition-colors cursor-pointer"
                 >
                   <RotateCw aria-hidden="true" className="size-3" />
                   <span>Balik</span>
@@ -340,7 +340,7 @@ export function BcaBankCard({
           {/* BACK FACE */}
           <div
             aria-hidden={!flipped}
-            className={`intorma-card absolute inset-0 flex flex-col justify-between overflow-hidden border border-[#d4af37]/45 bg-gradient-to-br from-[#0e0c08] via-[#090806] to-[#050505] text-white shadow-[0_22px_52px_-18px_rgba(0,0,0,0.85)] [backface-visibility:hidden] [transform:rotateY(180deg)] ${
+            className={`rounded-xl absolute inset-0 flex flex-col justify-between overflow-hidden border border-[#d4af37]/45 bg-gradient-to-br from-[#0e0c08] via-[#090806] to-[#050505] text-white shadow-[0_22px_52px_-18px_rgba(0,0,0,0.85)] [backface-visibility:hidden] [transform:rotateY(180deg)] ${
               flipped ? 'pointer-events-auto' : 'pointer-events-none'
             }`}
           >
@@ -358,7 +358,7 @@ export function BcaBankCard({
 
             {/* Center Verification & Signature Panel */}
             <div className="px-5 sm:px-6 space-y-2.5">
-              <div className="intorma-frame flex items-center justify-between gap-3 border border-[#d4af37]/25 bg-black/50 px-3.5 py-2.5">
+              <div className="rounded-md flex items-center justify-between gap-3 border border-[#d4af37]/25 bg-black/50 px-3.5 py-2.5">
                 <div className="min-w-0">
                   <p className="font-mono text-[10px] text-[#d4af37]/80">
                     a.n. {bankHolder}
@@ -381,7 +381,7 @@ export function BcaBankCard({
                   type="button"
                   tabIndex={flipped ? 0 : -1}
                   onClick={handleCopy}
-                  className="intorma-pill inline-flex items-center gap-1.5 border border-[#d4af37]/45 bg-[#d4af37]/15 px-3 py-1.5 text-[11px] font-medium text-[#fce8a6] hover:bg-[#d4af37]/28 transition-colors cursor-pointer"
+                  className="rounded-md inline-flex items-center gap-1.5 border border-[#d4af37]/45 bg-[#d4af37]/15 px-3 py-1.5 text-[11px] font-medium text-[#fce8a6] hover:bg-[#d4af37]/28 transition-colors cursor-pointer"
                 >
                   {copied ? <Check className="size-3 text-emerald-300" /> : <Copy className="size-3" />}
                   <span>{copied ? 'Disalin' : 'Salin Rekening'}</span>
@@ -390,7 +390,7 @@ export function BcaBankCard({
                   href="/lacak"
                   tabIndex={flipped ? 0 : -1}
                   onClick={(e) => e.stopPropagation()}
-                  className="intorma-pill inline-flex items-center gap-1 border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-zinc-500 hover:text-white transition-colors"
+                  className="rounded-md inline-flex items-center gap-1 border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-zinc-500 hover:text-white transition-colors"
                 >
                   <span>Konfirmasi</span>
                   <ArrowUpRight className="size-3" />
@@ -402,7 +402,7 @@ export function BcaBankCard({
                 tabIndex={flipped ? 0 : -1}
                 onClick={toggleFlip}
                 aria-label="Kembali ke sisi depan kartu"
-                className="intorma-pill inline-flex items-center gap-1 border border-[#d4af37]/35 bg-black/55 px-2.5 py-1.5 font-mono text-[10px] text-[#f3d16c] hover:bg-[#d4af37]/15 transition-colors cursor-pointer"
+                className="rounded-md inline-flex items-center gap-1 border border-[#d4af37]/35 bg-black/55 px-2.5 py-1.5 font-mono text-[10px] text-[#f3d16c] hover:bg-[#d4af37]/15 transition-colors cursor-pointer"
               >
                 <RotateCw aria-hidden="true" className="size-3" />
                 <span>Depan</span>

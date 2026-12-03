@@ -14,12 +14,12 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 px-6 py-12 text-center">
-      <div className="flex size-10 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-zinc-500">
+    <div className="flex flex-col items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-6 py-12 text-center">
+      <div className="flex size-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]">
         <Inbox aria-hidden="true" className="size-5" />
       </div>
-      <h3 className="mt-4 text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-zinc-500 dark:text-zinc-400">{description}</p>
+      <h3 className="mt-4 text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
+      <p className="mt-1 max-w-sm text-sm text-[var(--text-secondary)]">{description}</p>
       {actionLabel && onAction && (
         <Button variant="secondary" size="sm" onClick={onAction} className="mt-4">
           {actionLabel}
@@ -47,7 +47,7 @@ export function ErrorState({
         <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
         <span>{title}</span>
       </div>
-      <p className="text-zinc-600 dark:text-zinc-300">{description}</p>
+      <p className="text-[var(--text-secondary)]">{description}</p>
       {onRetry && (
         <Button variant="secondary" size="sm" onClick={onRetry}>
           Coba lagi
@@ -63,7 +63,7 @@ export function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="h-14 w-full animate-pulse rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900/60"
+          className="h-14 w-full animate-pulse rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]"
         />
       ))}
     </div>

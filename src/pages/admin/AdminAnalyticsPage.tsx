@@ -60,16 +60,16 @@ export function AdminAnalyticsPage() {
       title="Laporan & Analitik"
       actions={
         <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-0.5">
+          <div className="flex rounded-md border border-[var(--border)] bg-[var(--bg)] p-0.5">
             {(['7', '30', '90', 'all'] as const).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`rounded px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                className={`rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                   range === r
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {r === 'all' ? 'Semua' : `${r}H`}
@@ -90,53 +90,53 @@ export function AdminAnalyticsPage() {
       ) : (
         <div className="space-y-8">
           {/* Metric Strip */}
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-200 dark:bg-zinc-800 lg:grid-cols-4">
-            <div className="bg-white dark:bg-zinc-950 p-5">
-              <p className="text-xs text-zinc-500">Pendapatan Lunas</p>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-4">
+            <div className="bg-[var(--bg)] p-5">
+              <p className="text-xs text-[var(--text-muted)]">Pendapatan Lunas</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                 {rupiah(metrics.revenue)}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">{metrics.paidCount} transaksi lunas</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.paidCount} transaksi lunas</p>
             </div>
-            <div className="bg-white dark:bg-zinc-950 p-5">
-              <p className="text-xs text-zinc-500">Piutang Berjalan</p>
+            <div className="bg-[var(--bg)] p-5">
+              <p className="text-xs text-[var(--text-muted)]">Piutang Berjalan</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
                 {rupiah(metrics.unpaidAmount)}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">{metrics.unpaidCount} belum dibayar</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.unpaidCount} belum dibayar</p>
             </div>
-            <div className="bg-white dark:bg-zinc-950 p-5">
-              <p className="text-xs text-zinc-500">Rata-rata Nilai Pesanan</p>
+            <div className="bg-[var(--bg)] p-5">
+              <p className="text-xs text-[var(--text-muted)]">Rata-rata Nilai Pesanan</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                 {rupiah(metrics.avgPrice)}
               </p>
-              <p className="mt-1 text-xs text-zinc-500">Dari {metrics.total} pesanan</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">Dari {metrics.total} pesanan</p>
             </div>
-            <div className="bg-white dark:bg-zinc-950 p-5">
-              <p className="text-xs text-zinc-500">Tingkat Penyelesaian</p>
+            <div className="bg-[var(--bg)] p-5">
+              <p className="text-xs text-[var(--text-muted)]">Tingkat Penyelesaian</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
                 {metrics.completionRate}%
               </p>
-              <p className="mt-1 text-xs text-zinc-500">{metrics.doneCount} pesanan selesai</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.doneCount} pesanan selesai</p>
             </div>
           </div>
 
           {/* Revenue Trend Chart */}
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-4">
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <h2 className="font-display text-base font-semibold">Tren Pendapatan Harian</h2>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-[var(--text-muted)]">
                   Berdasarkan tanggal masuk pesanan yang berstatus lunas.
                 </p>
               </div>
-              <div className="intorma-pill inline-flex items-center border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 px-3 py-1.5 font-mono text-xs text-zinc-700 dark:text-zinc-300 shrink-0">
+              <div className="inline-flex items-center font-mono text-xs tabular-nums text-[var(--text-secondary)] shrink-0">
                 {hoverIdx != null && daily[hoverIdx] ? (
                   <span>
-                    {daily[hoverIdx].label}: <strong>{rupiah(daily[hoverIdx].revenue)}</strong> ({daily[hoverIdx].orders} order)
+                    {daily[hoverIdx].label}: <strong className="text-[var(--text-primary)]">{rupiah(daily[hoverIdx].revenue)}</strong> ({daily[hoverIdx].orders} order)
                   </span>
                 ) : (
-                  <span className="text-zinc-400">Arahkan kursor ke batang grafik</span>
+                  <span className="text-[var(--text-muted)]">Arahkan kursor ke batang grafik</span>
                 )}
               </div>
             </div>
@@ -152,10 +152,10 @@ export function AdminAnalyticsPage() {
                     className="group relative flex-1 flex flex-col items-center justify-end h-full"
                   >
                     <div
-                      className={`w-full rounded-t transition-colors ${
+                      className={`w-full rounded-t-xs transition-colors ${
                         pt.revenue > 0
                           ? 'bg-[#0070f3] group-hover:bg-[#3291ff]'
-                          : 'bg-zinc-200 dark:bg-zinc-800'
+                          : 'bg-neutral-200 dark:bg-neutral-800'
                       }`}
                       style={{ height: `${pt.revenue > 0 ? pct : 4}%` }}
                       title={`${pt.label}: ${rupiah(pt.revenue)} (${pt.orders} pesanan)`}
@@ -164,7 +164,7 @@ export function AdminAnalyticsPage() {
                 );
               })}
             </div>
-            <div className="flex justify-between font-mono text-[11px] text-zinc-500 border-t border-zinc-200 dark:border-zinc-800 pt-2">
+            <div className="flex justify-between font-mono text-[11px] text-[var(--text-muted)] border-t border-[var(--border)] pt-2">
               <span>{daily[0]?.label}</span>
               <span>{daily[daily.length - 1]?.label}</span>
             </div>
@@ -172,18 +172,18 @@ export function AdminAnalyticsPage() {
 
           {/* Service Performance & Status Breakdown */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-8 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6">
+            <div className="lg:col-span-8 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6">
               <h2 className="font-display text-base font-semibold mb-4">Performa Layanan</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500">
+                    <tr className="border-b border-[var(--border)] text-xs text-[var(--text-muted)]">
                       <th className="py-2 pr-4">Layanan</th>
                       <th className="py-2 px-4 text-right">Pesanan</th>
                       <th className="py-2 pl-4 text-right">Pendapatan Lunas</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {services.map((s) => (
                       <tr key={s.serviceId}>
                         <td className="py-3 pr-4 font-medium">{s.serviceName}</td>
@@ -198,7 +198,7 @@ export function AdminAnalyticsPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-4 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 space-y-4">
+            <div className="lg:col-span-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-4">
               <h2 className="font-display text-base font-semibold">Distribusi Status</h2>
               <div className="space-y-3">
                 {STATUSES.map((st) => {
@@ -207,16 +207,16 @@ export function AdminAnalyticsPage() {
                     ? Math.round((count / scopedOrders.length) * 100)
                     : 0;
                   return (
-                    <div key={st} className="space-y-1">
+                    <div key={st} className="space-y-1.5">
                       <div className="flex justify-between text-xs">
                         <span>{STATUS_META[st].label}</span>
-                        <span className="font-mono tabular-nums text-zinc-500">
+                        <span className="font-mono tabular-nums text-[var(--text-muted)]">
                           {count} ({pct}%)
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-xs bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
                         <div
-                          className="h-full rounded-full"
+                          className="h-full rounded-xs"
                           style={{
                             width: `${pct}%`,
                             backgroundColor: STATUS_META[st].color,

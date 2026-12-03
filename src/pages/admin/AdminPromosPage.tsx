@@ -83,9 +83,9 @@ export function AdminPromosPage() {
     <AdminShell active="promos" title="Kode Promo">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Create Promo Form */}
-        <section className="lg:col-span-5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-5">
-          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Buat Promo Baru</h2>
-          <p className="mt-1 text-xs text-zinc-500">
+        <section className="lg:col-span-5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Buat Promo Baru</h2>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">
             Kode langsung valid pada kalkulator dan halaman pemesanan pelanggan.
           </p>
 
@@ -184,52 +184,52 @@ export function AdminPromosPage() {
                 {promos.map((p) => (
                   <article
                     key={p.id}
-                    className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 space-y-2.5"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                        <p className="font-mono text-sm font-semibold text-[var(--text-primary)]">
                           {p.code}
                         </p>
                         {p.description && (
-                          <p className="mt-0.5 text-xs text-zinc-500">{p.description}</p>
+                          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{p.description}</p>
                         )}
                       </div>
                       <button
                         type="button"
                         onClick={() => handleToggle(p)}
-                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                        className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
                           p.active
                             ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                            : 'border-zinc-300 dark:border-zinc-700 text-zinc-400 dark:text-zinc-500'
+                            : 'border-[var(--border)] text-[var(--text-muted)]'
                         }`}
                       >
                         {p.active ? 'Aktif' : 'Nonaktif'}
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/60 px-3 py-2 text-xs">
+                    <div className="grid grid-cols-3 gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
                       <div>
-                        <p className="text-[10px] text-zinc-500">Potongan</p>
-                        <p className="font-mono font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+                        <p className="text-[10px] text-[var(--text-muted)]">Potongan</p>
+                        <p className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
                           {p.type === 'percent' ? `${p.value}%` : rupiah(p.value)}
                         </p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-zinc-500">Min Order</p>
-                        <p className="font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
+                        <p className="text-[10px] text-[var(--text-muted)]">Min Order</p>
+                        <p className="font-mono tabular-nums text-[var(--text-secondary)]">
                           {rupiah(p.min_order)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] text-zinc-500">Dipakai</p>
-                        <p className="font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
+                        <p className="text-[10px] text-[var(--text-muted)]">Dipakai</p>
+                        <p className="font-mono tabular-nums text-[var(--text-secondary)]">
                           {p.used_count}x
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-900 text-[11px] text-zinc-500">
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-[11px] text-[var(--text-muted)]">
                       <span>
                         {p.max_discount ? `Maks diskon ${rupiah(p.max_discount)}` : 'Tanpa batas diskon'}
                       </span>
@@ -248,10 +248,10 @@ export function AdminPromosPage() {
               </div>
 
               {/* Desktop Table (>= md) */}
-              <div className="hidden md:block overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+              <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500">
+                    <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
                       <th className="py-3 px-4 whitespace-nowrap">Kode</th>
                       <th className="py-3 px-4 whitespace-nowrap">Potongan</th>
                       <th className="py-3 px-4 whitespace-nowrap">Syarat</th>
@@ -260,27 +260,27 @@ export function AdminPromosPage() {
                       <th className="py-3 px-4 whitespace-nowrap text-right">Hapus</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 text-sm">
+                  <tbody className="divide-y divide-[var(--border)] text-sm">
                     {promos.map((p) => (
-                      <tr key={p.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50">
+                      <tr key={p.id} className="hover:bg-[var(--surface-hover)] transition-colors">
                         <td className="py-3 px-4">
-                          <p className="font-mono font-semibold text-zinc-950 dark:text-zinc-50">
+                          <p className="font-mono font-semibold text-[var(--text-primary)]">
                             {p.code}
                           </p>
-                          <p className="text-xs text-zinc-500">{p.description}</p>
+                          <p className="text-xs text-[var(--text-muted)]">{p.description}</p>
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-zinc-900 dark:text-zinc-100">
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-primary)]">
                           {p.type === 'percent' ? `${p.value}%` : rupiah(p.value)}
                           {p.max_discount ? (
-                            <span className="block text-[11px] text-zinc-500">
+                            <span className="block text-[11px] text-[var(--text-muted)]">
                               maks {rupiah(p.max_discount)}
                             </span>
                           ) : null}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                           Min {rupiah(p.min_order)}
                         </td>
-                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-zinc-700 dark:text-zinc-300">
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-secondary)]">
                           {p.used_count}x
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
@@ -290,7 +290,7 @@ export function AdminPromosPage() {
                             className={`text-xs font-medium cursor-pointer ${
                               p.active
                                 ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-zinc-400 dark:text-zinc-500'
+                                : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {p.active ? 'Aktif' : 'Nonaktif'}
@@ -301,7 +301,7 @@ export function AdminPromosPage() {
                             type="button"
                             onClick={() => setDeleteTarget(p)}
                             aria-label={`Hapus ${p.code}`}
-                            className="rounded-md p-1.5 text-zinc-400 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>

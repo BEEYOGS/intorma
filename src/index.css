@@ -3,48 +3,50 @@
 
 :root {
   color-scheme: light;
-  --bg: #fafafa;
+  --bg: #ffffff;
+  --bg-subtle: #fafafa;
   --surface: #ffffff;
-  --surface-elevated: #f4f4f5;
-  --surface-hover: #ececef;
-  --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
-  --border: #e4e4e7;
-  --border-strong: #d4d4d8;
+  --surface-elevated: #fafafa;
+  --surface-hover: #f5f5f5;
+  --text-primary: #171717;
+  --text-secondary: #666666;
+  --text-muted: #737373;
+  --border: #eaeaea;
+  --border-strong: #d4d4d4;
   --accent: #0070f3;
   --accent-hover: #005cc5;
   --accent-soft: rgba(0, 112, 243, 0.08);
-  --danger: #dc2626;
-  --success: #16a34a;
-  --warning: #d97706;
+  --danger: #e5484d;
+  --success: #29a366;
+  --warning: #ffb224;
   --violet: #7c3aed;
   --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html.dark {
   color-scheme: dark;
-  --bg: #09090b;
-  --surface: #111113;
-  --surface-elevated: #18181b;
-  --surface-hover: #222226;
-  --text-primary: #fafafa;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --border: #27272a;
-  --border-strong: #3f3f46;
+  --bg: #000000;
+  --bg-subtle: #0a0a0a;
+  --surface: #0a0a0a;
+  --surface-elevated: #111111;
+  --surface-hover: #1a1a1a;
+  --text-primary: #ededed;
+  --text-secondary: #a1a1a1;
+  --text-muted: #737373;
+  --border: #262626;
+  --border-strong: #404040;
   --accent: #0070f3;
   --accent-hover: #3291ff;
   --accent-soft: rgba(0, 112, 243, 0.14);
-  --danger: #ef4444;
-  --success: #22c55e;
-  --warning: #f59e0b;
+  --danger: #ff4d4f;
+  --success: #3ecf8e;
+  --warning: #f5a623;
   --violet: #a78bfa;
 }
 
@@ -59,6 +61,10 @@ html.dark {
     scroll-behavior: smooth;
     scrollbar-width: none;
     -ms-overflow-style: none;
+  }
+
+  html.dark body {
+    letter-spacing: 0.01em;
   }
 
   body {
@@ -83,7 +89,6 @@ html.dark {
     height: 0;
   }
 
-  /* Custom WebKit overrides: remove default browser spin buttons, search cancel, and ugly autofill highlights */
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
     -webkit-appearance: none;
@@ -114,7 +119,7 @@ html.dark {
     transition: background-color 5000s ease-in-out 0s;
   }
 
-  /* Custom WebKit-free checkboxes & radios across customer and admin forms */
+  /* Custom WebKit-free checkboxes & radios */
   input[type='checkbox'],
   input[type='radio'] {
     -webkit-appearance: none;
@@ -167,6 +172,7 @@ html.dark {
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
+    text-wrap: balance;
   }
 
   .font-mono, code, pre, .tabular-nums {
@@ -178,39 +184,21 @@ html.dark {
   }
 }
 
-/* in.torma Signature Corner Geometry: rounded all around, sharp bottom-left */
-.intorma-card {
-  border-radius: 18px 18px 18px 2px;
+/* Geist Surface & Hairline Utilities */
+.geist-surface {
+  background-color: var(--bg);
+  color: var(--text-primary);
 }
 
-.intorma-frame {
-  border-radius: 12px 12px 12px 2px;
+.geist-subtle {
+  background-color: var(--bg-subtle);
 }
 
-.intorma-pill {
-  border-radius: 8px 8px 8px 2px;
+.geist-border {
+  border-color: var(--border);
 }
 
-/* Signature selective Geist-grade accent gradient (Mint -> Cyan -> Blue -> Violet) */
-.geist-gradient-text {
-  background: linear-gradient(120deg, #34d399 0%, #22d3ee 34%, #3291ff 68%, #a78bfa 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-html:not(.dark) .geist-gradient-text {
-  background: linear-gradient(120deg, #059669 0%, #0284c7 45%, #0070f3 75%, #6d28d9 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.geist-gradient-bar {
-  background: linear-gradient(90deg, #34d399 0%, #22d3ee 35%, #0070f3 70%, #8b5cf6 100%);
-}
-
-/* Comfort mode (Teks Besar) - accessible scale & contrast boost without changing hue system */
+/* Comfort mode (Teks Besar) */
 html[data-comfort="1"] {
   font-size: 18px;
 }
@@ -219,9 +207,9 @@ html[data-comfort="1"] .comfort-target {
   min-height: 52px;
 }
 
-/* Clean Geist keyboard focus rings without double browser outline clash */
+/* Keyboard focus rings */
 :focus-visible {
-  outline: 1.5px solid var(--border-strong);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -248,8 +236,8 @@ select:focus-visible,
   min-height: 280mm;
   padding: 14mm;
   background: #ffffff;
-  color: #09090b;
-  border: 1px solid #e4e4e7;
+  color: #171717;
+  border: 1px solid #eaeaea;
 }
 
 @media screen and (max-width: 640px) {
@@ -267,7 +255,7 @@ select:focus-visible,
   }
   html, body {
     background: #ffffff !important;
-    color: #09090b !important;
+    color: #171717 !important;
   }
   .no-print {
     display: none !important;

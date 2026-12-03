@@ -47,27 +47,27 @@ export function AdminCustomersPage() {
     <AdminShell active="customers" title="Pelanggan">
       <div className="space-y-6">
         {/* KPI Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-zinc-500">Total Pelanggan</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
+          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+            <p className="text-xs text-[var(--text-muted)]">Total Pelanggan</p>
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
               {kpis.total}
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-zinc-500">Pelanggan Repeat (2+)</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+            <p className="text-xs text-[var(--text-muted)]">Pelanggan Repeat (2+)</p>
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
               {kpis.repeatCount}
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-zinc-500">Total Belanja Lunas</p>
+          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+            <p className="text-xs text-[var(--text-muted)]">Total Belanja Lunas</p>
             <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-emerald-600 dark:text-emerald-400">
               {rupiah(kpis.totalSpent)}
             </p>
           </div>
-          <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-zinc-500">Tagihan Tertunda</p>
+          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+            <p className="text-xs text-[var(--text-muted)]">Tagihan Tertunda</p>
             <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-amber-600 dark:text-amber-400">
               {rupiah(kpis.totalDue)}
             </p>
@@ -76,17 +76,17 @@ export function AdminCustomersPage() {
 
         {/* Search */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-[var(--text-muted)]">
             Data agregat pelanggan otomatis disusun dari nomor WhatsApp setiap pesanan.
           </p>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-zinc-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--text-muted)]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Cari nama atau nomor WhatsApp..."
-              className="h-9 w-full rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 pl-8 pr-3 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900 dark:focus:ring-zinc-100"
+              className="h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
             />
           </div>
         </div>
@@ -110,31 +110,31 @@ export function AdminCustomersPage() {
                   key={cust.wa}
                   type="button"
                   onClick={() => setSelectedCustomer(cust)}
-                  className="w-full text-left rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 space-y-2.5 hover:border-zinc-300 dark:hover:border-zinc-700 cursor-pointer"
+                  className="w-full text-left rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2.5 hover:border-[var(--border-strong)] cursor-pointer transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-medium text-sm text-zinc-950 dark:text-zinc-50 truncate">
+                      <p className="font-medium text-sm text-[var(--text-primary)] truncate">
                         {cust.name}
                       </p>
-                      <p className="font-mono text-xs text-zinc-500">{cust.wa}</p>
+                      <p className="font-mono text-xs text-[var(--text-muted)]">{cust.wa}</p>
                     </div>
                     {cust.orders >= 2 && (
-                      <span className="shrink-0 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                      <span className="shrink-0 font-mono text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                         Repeat
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-2 border-t border-zinc-100 dark:border-zinc-800 pt-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-2.5 text-xs">
                     <div>
-                      <p className="text-[11px] text-zinc-500">Belanja Lunas</p>
-                      <p className="font-mono font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                      <p className="text-[11px] text-[var(--text-muted)]">Belanja Lunas</p>
+                      <p className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
                         {rupiah(cust.spent)}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-[11px] text-zinc-500">{cust.orders} order · Terakhir</p>
-                      <p className="font-mono text-zinc-600 dark:text-zinc-400">
+                      <p className="text-[11px] text-[var(--text-muted)]">{cust.orders} order · Terakhir</p>
+                      <p className="font-mono text-[var(--text-secondary)]">
                         {tanggal(cust.last_at)}
                       </p>
                     </div>
@@ -144,10 +144,10 @@ export function AdminCustomersPage() {
             </div>
 
             {/* Desktop Customer Table */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-500">
+                  <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
                     <th className="py-3 px-4">Pelanggan</th>
                     <th className="py-3 px-4">WhatsApp</th>
                     <th className="py-3 px-4">Total Pesanan</th>
@@ -157,42 +157,42 @@ export function AdminCustomersPage() {
                     <th className="py-3 px-4 text-right">Riwayat</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 text-sm">
+                <tbody className="divide-y divide-[var(--border)] text-sm">
                   {filtered.map((cust) => (
                     <tr
                       key={cust.wa}
                       onClick={() => setSelectedCustomer(cust)}
-                      className="hover:bg-zinc-50 dark:hover:bg-zinc-900/50 cursor-pointer transition-colors"
+                      className="hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
                     >
                       <td className="py-3 px-4">
-                        <p className="font-medium text-zinc-950 dark:text-zinc-50">{cust.name}</p>
+                        <p className="font-medium text-[var(--text-primary)]">{cust.name}</p>
                         {cust.orders >= 2 && (
                           <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
                             Pelanggan repeat
                           </p>
                         )}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-zinc-700 dark:text-zinc-300">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--text-secondary)]">
                         {cust.wa}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-zinc-900 dark:text-zinc-100">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-primary)]">
                         {cust.orders} ({cust.paid_orders} lunas)
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-zinc-900 dark:text-zinc-100">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums text-[var(--text-primary)]">
                         {rupiah(cust.spent)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums">
                         {cust.due > 0 ? (
                           <span className="text-amber-600 dark:text-amber-400">{rupiah(cust.due)}</span>
                         ) : (
-                          <span className="text-zinc-400">Rp0</span>
+                          <span className="text-[var(--text-muted)]">Rp0</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap text-xs text-zinc-500">
+                      <td className="py-3 px-4 whitespace-nowrap text-xs text-[var(--text-muted)]">
                         {tanggal(cust.last_at)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap text-right">
-                        <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        <span className="text-xs font-medium text-[var(--text-secondary)]">
                           Lihat →
                         </span>
                       </td>
@@ -213,34 +213,34 @@ export function AdminCustomersPage() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedCustomer(null);
           }}
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
         >
-          <div className="w-full max-w-lg bg-white dark:bg-zinc-950 border-l border-zinc-200 dark:border-zinc-800 h-full overflow-y-auto p-6">
-            <div className="flex items-start justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
+          <div className="w-full max-w-lg bg-[var(--bg)] border-l border-[var(--border)] h-full overflow-y-auto p-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div>
-                <h2 className="text-lg font-semibold text-zinc-950 dark:text-zinc-50">
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                   {selectedCustomer.name}
                 </h2>
-                <p className="font-mono text-xs text-zinc-500">{selectedCustomer.wa}</p>
+                <p className="font-mono text-xs text-[var(--text-muted)]">{selectedCustomer.wa}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
-                className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-md border border-zinc-200 dark:border-zinc-800 p-3">
-                <span className="text-zinc-500">Total Belanja</span>
+            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)] text-xs">
+              <div className="bg-[var(--bg-subtle)] p-3">
+                <span className="text-[var(--text-muted)]">Total Belanja</span>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
                   {rupiah(selectedCustomer.spent)}
                 </p>
               </div>
-              <div className="rounded-md border border-zinc-200 dark:border-zinc-800 p-3">
-                <span className="text-zinc-500">Tagihan Aktif</span>
+              <div className="bg-[var(--bg-subtle)] p-3">
+                <span className="text-[var(--text-muted)]">Tagihan Aktif</span>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-amber-600 dark:text-amber-400">
                   {rupiah(selectedCustomer.due)}
                 </p>
@@ -265,43 +265,45 @@ export function AdminCustomersPage() {
             )}
 
             <div className="mt-6 space-y-3">
-              <h3 className="text-xs font-medium text-zinc-500">
+              <h3 className="text-xs font-medium text-[var(--text-muted)]">
                 Riwayat Pesanan ({selectedCustomer.history.length})
               </h3>
-              {selectedCustomer.history.map((o) => (
-                <div
-                  key={o.code}
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 p-3.5 text-xs space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-medium text-zinc-950 dark:text-zinc-50">
-                      {o.code}
-                    </span>
-                    <StatusBadge status={o.status} />
+              <div className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+                {selectedCustomer.history.map((o) => (
+                  <div
+                    key={o.code}
+                    className="p-3.5 text-xs space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-medium text-[var(--text-primary)]">
+                        {o.code}
+                      </span>
+                      <StatusBadge status={o.status} compact />
+                    </div>
+                    <p className="font-medium text-[var(--text-primary)]">{o.service_label}</p>
+                    <div className="flex items-center justify-between text-[var(--text-muted)]">
+                      <span>{tanggal(o.created_at)}</span>
+                      <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                        {rupiah(o.price)} · {o.paid ? 'Lunas' : 'Belum lunas'}
+                      </span>
+                    </div>
+                    <div className="pt-1 flex items-center gap-3">
+                      <AppLink
+                        href={`/lacak/${o.code}`}
+                        className="text-[var(--text-secondary)] hover:underline"
+                      >
+                        Lacak
+                      </AppLink>
+                      <AppLink
+                        href={`/nota/${o.code}`}
+                        className="text-[var(--text-secondary)] hover:underline"
+                      >
+                        Nota
+                      </AppLink>
+                    </div>
                   </div>
-                  <p className="font-medium text-zinc-800 dark:text-zinc-200">{o.service_label}</p>
-                  <div className="flex items-center justify-between text-zinc-500">
-                    <span>{tanggal(o.created_at)}</span>
-                    <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">
-                      {rupiah(o.price)} · {o.paid ? 'Lunas' : 'Belum lunas'}
-                    </span>
-                  </div>
-                  <div className="pt-1 flex items-center gap-3">
-                    <AppLink
-                      href={`/lacak/${o.code}`}
-                      className="text-zinc-600 dark:text-zinc-400 hover:underline"
-                    >
-                      Lacak
-                    </AppLink>
-                    <AppLink
-                      href={`/nota/${o.code}`}
-                      className="text-zinc-600 dark:text-zinc-400 hover:underline"
-                    >
-                      Nota
-                    </AppLink>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         </div>

@@ -46,7 +46,7 @@ export function FormField({
 }
 
 const baseInputCls =
-  'comfort-target w-full rounded-md rounded-bl-[2px] border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 transition-colors focus:border-zinc-500 dark:focus:border-zinc-500 focus:ring-2 focus:ring-zinc-900/10 dark:focus:ring-zinc-100/10 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed';
+  'comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--border-strong)] focus:ring-2 focus:ring-neutral-900/10 dark:focus:ring-white/10 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const Input = React.forwardRef<
   HTMLInputElement,
@@ -251,12 +251,12 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         aria-label={ariaLabel}
         onClick={() => !disabled && setOpen((v) => !v)}
         onKeyDown={handleKeyDown}
-        className={`flex w-full items-center justify-between gap-2 rounded-md rounded-bl-[2px] border bg-white dark:bg-zinc-950 text-left font-medium text-zinc-900 dark:text-zinc-100 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${paddingCls} ${
+        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-[var(--bg)] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${paddingCls} ${
           hasError
             ? 'border-red-500'
             : open
-              ? 'border-zinc-400 dark:border-zinc-500 ring-2 ring-zinc-900/10 dark:ring-zinc-100/10'
-              : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+              ? 'border-[var(--border-strong)] ring-2 ring-neutral-900/10 dark:ring-white/10'
+              : 'border-[var(--border)] hover:border-[var(--border-strong)]'
         }`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
@@ -279,7 +279,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         <div
           id={listboxId}
           role="listbox"
-          className="intorma-frame absolute left-0 right-0 z-50 mt-1.5 min-w-[140px] max-h-60 overflow-y-auto border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0c0c0e] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+          className="absolute left-0 right-0 z-50 mt-1.5 min-w-[140px] max-h-60 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
         >
           {parsedOptions.map((opt, idx) => {
             const isSelected = opt.value === currentValue;
@@ -293,16 +293,16 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
                 disabled={opt.disabled}
                 onMouseEnter={() => setHighlightIndex(idx)}
                 onClick={() => !opt.disabled && commitValue(opt.value)}
-                className={`flex w-full items-center justify-between gap-2 rounded-md rounded-bl-[2px] px-2.5 py-2 text-left transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors ${
                   size === 'sm' ? 'text-xs' : 'text-sm'
                 } ${
                   opt.disabled
                     ? 'opacity-40 cursor-not-allowed'
                     : isSelected
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-medium cursor-pointer'
+                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-black font-medium cursor-pointer'
                       : isHighlighted
-                        ? 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-950 dark:text-zinc-100 cursor-pointer'
-                        : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/60 cursor-pointer'
+                        ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] cursor-pointer'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer'
                 }`}
               >
                 <span className="truncate">{opt.label}</span>

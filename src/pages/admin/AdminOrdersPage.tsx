@@ -44,7 +44,6 @@ export function AdminOrdersPage() {
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
 
-  // Drawer editor state
   const [editStatus, setEditStatus] = useState<OrderStatus>('menunggu');
   const [editPaid, setEditPaid] = useState(false);
   const [editPrice, setEditPrice] = useState('');
@@ -54,7 +53,6 @@ export function AdminOrdersPage() {
   const [deleting, setDeleting] = useState(false);
 
   const orders = data?.orders ?? [];
-  const settings = data?.settings;
   const metrics = useMemo(() => computeOrderMetrics(orders), [orders]);
 
   useEffect(() => {
@@ -195,14 +193,14 @@ export function AdminOrdersPage() {
       active="orders"
       title="Pesanan & Produksi"
       actions={
-        <div className="flex items-center gap-1 rounded-md border border-zinc-200 dark:border-zinc-800 p-0.5 bg-white dark:bg-zinc-950">
+        <div className="flex items-center gap-1 rounded-md border border-[var(--border)] p-0.5 bg-[var(--bg)]">
           <button
             type="button"
             onClick={() => setViewMode('table')}
-            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
               viewMode === 'table'
-                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+                ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Table2 className="size-3.5" />
@@ -211,10 +209,10 @@ export function AdminOrdersPage() {
           <button
             type="button"
             onClick={() => setViewMode('board')}
-            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
               viewMode === 'board'
-                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100'
+                ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Columns3 className="size-3.5" />
@@ -231,25 +229,25 @@ export function AdminOrdersPage() {
       ) : (
         <div className="space-y-6">
           {/* Operational KPIs */}
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-200 dark:bg-zinc-800 sm:grid-cols-4">
-            <div className="bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-zinc-500">Total Pesanan</p>
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] sm:grid-cols-4">
+            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--text-muted)]">Total Pesanan</p>
               <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums">{metrics.total}</p>
             </div>
-            <div className="bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-zinc-500">Menunggu Konfirmasi</p>
+            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--text-muted)]">Menunggu Konfirmasi</p>
               <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
                 {metrics.waitingCount}
               </p>
             </div>
-            <div className="bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-zinc-500">Sedang Dikerjakan</p>
+            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--text-muted)]">Sedang Dikerjakan</p>
               <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#0070f3]">
                 {metrics.activeCount}
               </p>
             </div>
-            <div className="bg-white dark:bg-zinc-950 p-3.5 sm:p-4 min-w-0">
-              <p className="text-xs text-zinc-500">Omzet Lunas</p>
+            <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
+              <p className="text-xs text-[var(--text-muted)]">Omzet Lunas</p>
               <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate">
                 {rupiah(metrics.revenue)}
               </p>
@@ -266,8 +264,8 @@ export function AdminOrdersPage() {
                   onClick={() => setFilter(t.key)}
                   className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     filter === t.key
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100'
+                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                      : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   {t.label}
@@ -276,7 +274,7 @@ export function AdminOrdersPage() {
             </div>
 
             <div className="relative w-full lg:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-zinc-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -289,7 +287,7 @@ export function AdminOrdersPage() {
           {/* Bulk Selection Toolbar */}
           {selectedCodes.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#0070f3]/40 bg-[#0070f3]/10 px-4 py-2.5 text-xs">
-              <span className="font-medium">
+              <span className="font-medium font-mono tabular-nums">
                 {selectedCodes.length} pesanan dipilih
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -332,8 +330,8 @@ export function AdminOrdersPage() {
             <>
               {/* Mobile Stacked Order Cards */}
               <div className="md:hidden space-y-3">
-                <div className="flex items-center justify-between rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-3.5 py-2.5 text-xs">
-                  <label className="inline-flex items-center gap-2.5 font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-xs">
+                  <label className="inline-flex items-center gap-2.5 font-medium text-[var(--text-secondary)] cursor-pointer">
                     <input
                       type="checkbox"
                       aria-label="Pilih semua pesanan"
@@ -349,7 +347,7 @@ export function AdminOrdersPage() {
                     />
                     <span>Pilih semua</span>
                   </label>
-                  <span className="font-mono text-zinc-500">{filteredOrders.length} pesanan</span>
+                  <span className="font-mono tabular-nums text-[var(--text-muted)]">{filteredOrders.length} pesanan</span>
                 </div>
 
                 {filteredOrders.map((o) => {
@@ -361,7 +359,7 @@ export function AdminOrdersPage() {
                       className={`rounded-lg border p-4 space-y-3 transition-colors ${
                         isSelected
                           ? 'border-[#0070f3]/60 bg-[#0070f3]/5 dark:bg-[#0070f3]/10'
-                          : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950'
+                          : 'border-[var(--border)] bg-[var(--bg)]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -381,7 +379,7 @@ export function AdminOrdersPage() {
                             >
                               {o.code}
                             </button>
-                            <p className="text-[11px] text-zinc-500">{tanggal(o.created_at)}</p>
+                            <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
                           </div>
                         </div>
 
@@ -393,7 +391,7 @@ export function AdminOrdersPage() {
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : o.payment_status === 'pending_review'
                                   ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-zinc-500'
+                                  : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {o.paid
@@ -406,10 +404,10 @@ export function AdminOrdersPage() {
                       </div>
 
                       <div className="space-y-1">
-                        <p className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                        <p className="text-sm font-semibold text-[var(--text-primary)]">
                           {o.service_label}
                         </p>
-                        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                        <p className="text-xs text-[var(--text-secondary)]">
                           {o.name} · <span className="font-mono">+{o.wa}</span>
                         </p>
                         {sla && (
@@ -419,7 +417,7 @@ export function AdminOrdersPage() {
                                 ? 'text-red-600 dark:text-red-400'
                                 : sla.tone === 'soon'
                                   ? 'text-amber-600 dark:text-amber-400'
-                                  : 'text-zinc-500'
+                                  : 'text-[var(--text-muted)]'
                             }`}
                           >
                             {sla.label}
@@ -427,10 +425,10 @@ export function AdminOrdersPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 border-t border-zinc-100 dark:border-zinc-800/80 pt-3">
+                      <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
                         <div>
-                          <p className="text-[11px] text-zinc-500">Total Tagihan</p>
-                          <p className="font-mono text-sm font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
+                          <p className="text-[11px] text-[var(--text-muted)]">Total Tagihan</p>
+                          <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                             {o.price != null ? rupiah(o.price) : '-'}
                           </p>
                         </div>
@@ -444,10 +442,10 @@ export function AdminOrdersPage() {
               </div>
 
               {/* Desktop Multi-Column Table */}
-              <div className="hidden md:block overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950">
+              <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
                 <table className="w-full text-left text-sm">
                   <thead>
-                    <tr className="border-b border-zinc-200 dark:border-zinc-800 text-xs font-medium text-zinc-500">
+                    <tr className="border-b border-[var(--border)] text-xs font-medium text-[var(--text-muted)]">
                       <th className="w-10 px-3 py-3">
                         <input
                           type="checkbox"
@@ -472,13 +470,13 @@ export function AdminOrdersPage() {
                       <th className="px-3 py-3 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {filteredOrders.map((o) => {
                       const sla = deadlineBadgeInfo(o.deadline_at, o.status);
                       return (
                         <tr
                           key={o.code}
-                          className="hover:bg-zinc-50 dark:hover:bg-zinc-900/40 transition-colors"
+                          className="hover:bg-[var(--surface-hover)] transition-colors"
                         >
                           <td className="px-3 py-3">
                             <input
@@ -496,11 +494,11 @@ export function AdminOrdersPage() {
                             >
                               {o.code}
                             </button>
-                            <p className="text-[11px] text-zinc-500">{tanggal(o.created_at)}</p>
+                            <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
                           </td>
                           <td className="px-3 py-3">
                             <p className="font-medium">{o.name}</p>
-                            <p className="font-mono text-xs text-zinc-500">+{o.wa}</p>
+                            <p className="font-mono text-xs text-[var(--text-muted)]">+{o.wa}</p>
                           </td>
                           <td className="px-3 py-3">
                             <p className="font-medium">{o.service_label}</p>
@@ -511,7 +509,7 @@ export function AdminOrdersPage() {
                                     ? 'text-red-600 dark:text-red-400'
                                     : sla.tone === 'soon'
                                       ? 'text-amber-600 dark:text-amber-400'
-                                      : 'text-zinc-500'
+                                      : 'text-[var(--text-muted)]'
                                 }`}
                               >
                                 {sla.label}
@@ -528,7 +526,7 @@ export function AdminOrdersPage() {
                                   ? 'text-emerald-600 dark:text-emerald-400'
                                   : o.payment_status === 'pending_review'
                                     ? 'text-amber-600 dark:text-amber-400'
-                                    : 'text-zinc-500'
+                                    : 'text-[var(--text-muted)]'
                               }`}
                             >
                               {o.paid
@@ -554,18 +552,18 @@ export function AdminOrdersPage() {
               </div>
             </>
           ) : (
-            /* Production Kanban Board */
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            /* Production Kanban Board (Geist Hairline Grid) */
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2 xl:grid-cols-4">
               {(['menunggu', 'dikerjakan', 'revisi', 'selesai'] as const).map((colStatus) => {
                 const colOrders = filteredOrders.filter((o) => o.status === colStatus);
                 return (
                   <div
                     key={colStatus}
-                    className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 p-3 space-y-3"
+                    className="bg-[var(--bg-subtle)] p-3.5 space-y-3"
                   >
                     <div className="flex items-center justify-between px-1">
                       <StatusBadge status={colStatus} compact />
-                      <span className="font-mono text-xs text-zinc-500">
+                      <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                         {colOrders.length}
                       </span>
                     </div>
@@ -574,7 +572,7 @@ export function AdminOrdersPage() {
                       {colOrders.map((o) => (
                         <div
                           key={o.code}
-                          className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3.5 space-y-2.5"
+                          className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <button
@@ -584,16 +582,16 @@ export function AdminOrdersPage() {
                             >
                               {o.code}
                             </button>
-                            <span className="font-mono text-xs tabular-nums text-zinc-500">
+                            <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
                               {o.price != null ? rupiah(o.price) : '-'}
                             </span>
                           </div>
                           <div>
                             <p className="text-sm font-semibold">{o.service_label}</p>
-                            <p className="text-xs text-zinc-500">{o.name}</p>
+                            <p className="text-xs text-[var(--text-muted)]">{o.name}</p>
                           </div>
-                          <div className="flex items-center justify-between border-t border-zinc-100 dark:border-zinc-800 pt-2">
-                            <span className="font-mono text-[11px] text-zinc-500">
+                          <div className="flex items-center justify-between border-t border-[var(--border)] pt-2">
+                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
                               {o.paid ? 'Lunas' : 'Belum bayar'}
                             </span>
                             <div className="flex gap-1">
@@ -606,7 +604,7 @@ export function AdminOrdersPage() {
                                       colStatus === 'menunggu' ? 'dikerjakan' : 'selesai',
                                     )
                                   }
-                                  className="rounded border border-zinc-200 dark:border-zinc-700 px-2 py-0.5 text-[11px] font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                  className="rounded-md border border-[var(--border)] px-2 py-0.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer transition-colors"
                                 >
                                   {colStatus === 'menunggu' ? 'Kerjakan' : 'Selesai'}
                                 </button>
@@ -616,7 +614,7 @@ export function AdminOrdersPage() {
                         </div>
                       ))}
                       {colOrders.length === 0 && (
-                        <p className="py-6 text-center text-xs text-zinc-500">Kosong</p>
+                        <p className="py-6 text-center text-xs text-[var(--text-muted)]">Kosong</p>
                       )}
                     </div>
                   </div>
@@ -630,7 +628,7 @@ export function AdminOrdersPage() {
       {/* Slide-over Order Editor Drawer */}
       {activeOrder && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
           aria-labelledby="drawer-order-title"
@@ -638,16 +636,16 @@ export function AdminOrdersPage() {
             if (e.target === e.currentTarget) setActiveOrder(null);
           }}
         >
-          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-4 sm:p-6 pb-24 sm:pb-6 shadow-2xl space-y-6">
-            <div className="flex items-start justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-4">
+          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] p-4 sm:p-6 pb-24 sm:pb-6 shadow-2xl space-y-6">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div>
-                <p className="font-mono text-xs text-zinc-500">
+                <p className="font-mono text-xs text-[var(--text-muted)]">
                   Dibuat {jam(activeOrder.created_at)}
                 </p>
                 <h2 id="drawer-order-title" className="mt-1 font-mono text-xl font-semibold">
                   {activeOrder.code}
                 </h2>
-                <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                <p className="text-sm text-[var(--text-secondary)]">
                   {activeOrder.service_label} · {activeOrder.name}
                 </p>
               </div>
@@ -655,7 +653,7 @@ export function AdminOrdersPage() {
                 type="button"
                 onClick={() => setActiveOrder(null)}
                 aria-label="Tutup panel pesanan"
-                className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -669,7 +667,7 @@ export function AdminOrdersPage() {
               </Button>
               <AppLink
                 href={`/nota/${activeOrder.code}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
               >
                 <Printer className="size-3.5" />
                 <span>Nota</span>
@@ -681,7 +679,7 @@ export function AdminOrdersPage() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 px-3 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:hover:bg-zinc-900"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
               >
                 <span>Kirim WA</span>
                 <ExternalLink className="size-3.5" />
@@ -690,14 +688,14 @@ export function AdminOrdersPage() {
 
             {/* Brief & Spec Summary */}
             {(activeOrder.snapshot?.summary || activeOrder.brief) && (
-              <div className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-4 space-y-2 text-xs">
+              <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-2 text-xs">
                 {activeOrder.snapshot?.summary && (
-                  <pre className="whitespace-pre-wrap font-mono text-zinc-700 dark:text-zinc-300">
+                  <pre className="whitespace-pre-wrap font-mono text-[var(--text-primary)]">
                     {activeOrder.snapshot.summary}
                   </pre>
                 )}
                 {activeOrder.brief && (
-                  <p className="text-sm text-zinc-700 dark:text-zinc-300 pt-1 border-t border-zinc-200 dark:border-zinc-800">
+                  <p className="text-sm text-[var(--text-secondary)] pt-1 border-t border-[var(--border)]">
                     {activeOrder.brief}
                   </p>
                 )}
@@ -731,11 +729,11 @@ export function AdminOrdersPage() {
                 />
               </FormField>
 
-              <div className="rounded-md border border-zinc-200 dark:border-zinc-800 p-3.5">
+              <div className="rounded-md border border-[var(--border)] p-3.5">
                 <label className="flex items-center justify-between cursor-pointer">
                   <div>
                     <p className="text-sm font-medium">Status Pembayaran Lunas</p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-[var(--text-muted)]">
                       {activeOrder.payment_proof_note
                         ? `Bukti: ${activeOrder.payment_proof_note}`
                         : 'Tandai jika transfer sudah masuk mutasi.'}
@@ -759,7 +757,7 @@ export function AdminOrdersPage() {
                 />
               </FormField>
 
-              <div className="flex items-center justify-between gap-3 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
                 <Button
                   type="button"
                   variant="danger"

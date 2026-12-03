@@ -75,19 +75,19 @@ function TreeNode({
   return (
     <div
       data-tree-node
-      className={`intorma-frame relative border p-3.5 transition-colors ${stateBorderCls(state)}`}
+      className={`relative rounded-md border p-3.5 transition-colors ${stateBorderCls(state)}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <span
             aria-hidden="true"
-            className={`intorma-pill inline-flex size-7 shrink-0 items-center justify-center border ${stateBadgeCls(state)}`}
+            className={`inline-flex size-7 shrink-0 items-center justify-center rounded-md border ${stateBadgeCls(state)}`}
           >
             {icon}
           </span>
           <div className="min-w-0">
-            <p className="font-mono text-[10px] text-zinc-500">{code}</p>
-            <p className="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate">
+            <p className="font-mono text-[10px] text-[var(--text-muted)]">{code}</p>
+            <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
               {title}
             </p>
           </div>
@@ -97,16 +97,16 @@ function TreeNode({
             state === 'done'
               ? 'text-emerald-600 dark:text-emerald-400'
               : state === 'active'
-                ? 'text-[#0070f3] dark:text-sky-400'
+                ? 'text-[#0070f3] dark:text-[#3291ff]'
                 : state === 'cancelled'
                   ? 'text-red-600 dark:text-red-400'
-                  : 'text-zinc-500'
+                  : 'text-[var(--text-muted)]'
           }`}
         >
           {stateLabel(state)}
         </span>
       </div>
-      <p className="mt-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+      <p className="mt-2 font-mono text-[11px] text-[var(--text-secondary)] truncate">
         {meta}
       </p>
     </div>
@@ -216,19 +216,19 @@ export function OrderStatusTree({ order }: { order: Order }) {
       <div className="mx-auto max-w-md">
         <div
           data-tree-node
-          className="intorma-frame border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/70 px-4 py-3 flex items-center justify-between gap-3"
+          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3 flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/icon.svg"
               alt="in.torma"
-              className="intorma-pill size-8 shrink-0 object-cover border border-zinc-200 dark:border-zinc-700"
+              className="size-8 shrink-0 rounded-md object-cover border border-[var(--border)]"
             />
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-50 truncate">
+              <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
                 Pesanan Terdaftar · {order.service_label}
               </p>
-              <p className="font-mono text-[11px] text-zinc-500">
+              <p className="font-mono text-[11px] text-[var(--text-muted)]">
                 Masuk {jam(order.created_at)}
               </p>
             </div>
@@ -241,30 +241,30 @@ export function OrderStatusTree({ order }: { order: Order }) {
 
       {/* Orthogonal Split Connector */}
       <div aria-hidden="true" className="mx-auto flex flex-col items-center">
-        <div className="h-5 w-px bg-zinc-300 dark:bg-zinc-700" />
-        <div className="hidden lg:block h-px w-1/2 bg-zinc-300 dark:bg-zinc-700" />
+        <div className="h-5 w-px bg-[var(--border-strong)]" />
+        <div className="hidden lg:block h-px w-1/2 bg-[var(--border-strong)]" />
         <div className="hidden lg:grid lg:grid-cols-2 lg:w-full">
           <div className="flex justify-center">
-            <div className="h-4 w-px bg-zinc-300 dark:bg-zinc-700" />
+            <div className="h-4 w-px bg-[var(--border-strong)]" />
           </div>
           <div className="flex justify-center">
-            <div className="h-4 w-px bg-zinc-300 dark:bg-zinc-700" />
+            <div className="h-4 w-px bg-[var(--border-strong)]" />
           </div>
         </div>
       </div>
 
-      {/* Dual Branch Grid */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      {/* Dual Branch Hairline Grid */}
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-2">
         {/* Branch A: Jalur Produksi */}
-        <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60 p-4">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="bg-[var(--bg)] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
             <div className="flex items-center gap-2">
               <Layers aria-hidden="true" className="size-3.5 text-[#0070f3]" />
-              <span className="font-mono text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+              <span className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                 Cabang 01 · Jalur Produksi
               </span>
             </div>
-            <span className="font-mono text-[11px] text-zinc-500">
+            <span className="font-mono text-[11px] text-[var(--text-muted)] tabular-nums">
               {isCancelled ? 'Dihentikan' : `Tahap ${Math.max(1, prodRank + 1)}/4`}
             </span>
           </div>
@@ -352,15 +352,15 @@ export function OrderStatusTree({ order }: { order: Order }) {
         </div>
 
         {/* Branch B: Jalur Pembayaran */}
-        <div className="intorma-card border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60 p-4">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+        <div className="bg-[var(--bg)] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
             <div className="flex items-center gap-2">
               <CreditCard aria-hidden="true" className="size-3.5 text-[#0070f3]" />
-              <span className="font-mono text-[11px] font-semibold text-zinc-700 dark:text-zinc-300">
+              <span className="font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                 Cabang 02 · Jalur Pembayaran
               </span>
             </div>
-            <span className="font-mono text-[11px] text-zinc-500">
+            <span className="font-mono text-[11px] text-[var(--text-muted)]">
               {order.paid
                 ? 'Lunas'
                 : order.payment_status === 'pending_review'

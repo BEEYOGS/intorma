@@ -60,24 +60,24 @@ function RouteSwitch() {
   if (path === '/admin/pengaturan') return <AdminSettingsPage />;
 
   return (
-    <div className="min-h-dvh bg-[#fafafa] dark:bg-[#09090b] text-zinc-950 dark:text-zinc-50 flex flex-col items-center justify-center px-6 text-center">
-      <p className="font-mono text-xs text-zinc-500">404</p>
+    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex flex-col items-center justify-center px-6 text-center">
+      <p className="font-mono text-xs text-[var(--text-muted)]">404</p>
       <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">
         Halaman tidak ditemukan
       </h1>
-      <p className="mt-2 max-w-sm text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="mt-2 max-w-sm text-sm text-[var(--text-secondary)]">
         Alamat yang Anda buka tidak tersedia atau sudah dipindahkan.
       </p>
       <div className="mt-6 flex items-center gap-3">
         <AppLink
           href="/"
-          className="inline-flex h-9 items-center rounded-md bg-zinc-900 dark:bg-zinc-100 px-4 text-sm font-medium text-white dark:text-zinc-950"
+          className="inline-flex h-9 items-center rounded-md bg-neutral-950 dark:bg-white px-4 text-sm font-medium text-white dark:text-black hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
         >
           Kembali ke Beranda
         </AppLink>
         <AppLink
           href="/katalog"
-          className="inline-flex h-9 items-center rounded-md border border-zinc-200 dark:border-zinc-800 px-4 text-sm font-medium"
+          className="inline-flex h-9 items-center rounded-md border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--surface-hover)] transition-colors"
         >
           Lihat Katalog
         </AppLink>
@@ -92,7 +92,7 @@ function OfflineBanner() {
   return (
     <div
       role="status"
-      className="no-print fixed bottom-20 left-4 md:bottom-4 z-40 intorma-pill border border-amber-500/40 bg-amber-500 px-3 py-1.5 font-mono text-xs font-medium text-zinc-950 shadow-lg"
+      className="no-print fixed bottom-20 left-4 md:bottom-4 z-40 rounded-md border border-amber-500/40 bg-amber-500 px-3 py-1.5 font-mono text-xs font-medium text-neutral-950 shadow-lg"
     >
       Mode Offline — Menampilkan data tersimpan
     </div>

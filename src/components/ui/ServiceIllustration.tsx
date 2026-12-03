@@ -255,7 +255,7 @@ export function ServiceIllustration({
 
   return (
     <div
-      className={`intorma-frame relative flex items-center justify-center overflow-hidden border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-950/90 ${className}`}
+      className={`relative flex items-center justify-center overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] ${className}`}
       aria-hidden="true"
     >
       <svg
