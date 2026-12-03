@@ -161,17 +161,37 @@ export async function initDriveResumableUpload(input: {
   return { uploadUrl, name: input.name };
 }
 
-export async function getDriveFileMeta(fileId: string): Promise<{
+export interface DriveFileMeta {
   id: string;
   name: string;
   mimeType: string;
   size: number;
   webViewLink: string | null;
   parents?: string[];
-}> {
+  createdTime?: string;
+  modifiedTime?: string;
+  owners?: Array<{ emailAddress?: string; displayName?: string }>;
+  md5Checksum?: string;
+  version?: string;
+}
+
+export async function getDriveFileMeta(fileId: string): Promise<DriveFileMeta> {
   const token = await getDriveAccessToken();
+  const fields = [
+    'id',
+    'name',
+    'mimeType',
+    'size',
+    'webViewLink',
+    'parents',
+    'createdTime',
+    'modifiedTime',
+    'owners',
+    'md5Checksum',
+    'version',
+  ].join(',');
   const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,webViewLink,parents&supportsAllDrives=true`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=true`,
     {
       headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(20_000),
@@ -187,6 +207,11 @@ export async function getDriveFileMeta(fileId: string): Promise<{
     size?: string;
     webViewLink?: string;
     parents?: string[];
+    createdTime?: string;
+    modifiedTime?: string;
+    owners?: Array<{ emailAddress?: string; displayName?: string }>;
+    md5Checksum?: string;
+    version?: string;
   };
   if (!data.id) throw new Error('ID file Google Drive tidak ditemukan.');
   return {
@@ -196,7 +221,70 @@ export async function getDriveFileMeta(fileId: string): Promise<{
     size: Number(data.size ?? 0),
     webViewLink: data.webViewLink ?? null,
     parents: data.parents,
+    createdTime: data.createdTime,
+    modifiedTime: data.modifiedTime,
+    owners: data.owners,
+    md5Checksum: data.md5Checksum,
+    version: data.version,
   };
+}
+
+/**
+ * Extract a Google Drive file ID from various URL forms:
+ *  - https://drive.google.com/file/d/<ID>/view?usp=sharing
+ *  - https://drive.google.com/open?id=<ID>
+ *  - https://drive.google.com/uc?id=<ID>&export=download
+ *  - https://drive.google.com/uc?export=download&id=<ID>
+ *  - https://drive.google.com/drive/folders/<FOLDER_ID>  -> folder, not file
+ *  - direct ID (<ID>)
+ * Returns null when no ID could be identified.
+ */
+export function extractDriveFileId(input: string): string | null {
+  const trimmed = (input || '').trim();
+  if (!trimmed) return null;
+
+  // Plain ID (Drive file IDs are alphanumeric with - and _, length 10-200)
+  if (/^[A-Za-z0-9_-]{10,200}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  let url: URL | null = null;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  const host = url.hostname.toLowerCase();
+  if (
+    host !== 'drive.google.com' &&
+    host !== 'docs.google.com' &&
+    host !== 'www.drive.google.com' &&
+    host !== 'www.docs.google.com'
+  ) {
+    return null;
+  }
+
+  // Path-based: /file/d/<ID>/...
+  const pathMatch = url.pathname.match(/\/(?:file|document|presentation|spreadsheets|forms)\/d\/([A-Za-z0-9_-]{10,200})/);
+  if (pathMatch) return pathMatch[1];
+
+  // Query-based: ?id=<ID>
+  const queryId = url.searchParams.get('id');
+  if (queryId && /^[A-Za-z0-9_-]{10,200}$/.test(queryId)) return queryId;
+
+  // Path: /uc?export=download&id=<ID>
+  const ucMatch = url.pathname.match(/^\/uc$/);
+  if (ucMatch && queryId) return queryId;
+
+  return null;
+}
+
+/**
+ * Return true if the input string looks like a Google Drive URL we can extract an ID from.
+ */
+export function isDriveUrl(input: string): boolean {
+  return extractDriveFileId(input) !== null;
 }
 
 export async function streamDriveFile(fileId: string, range?: string): Promise<Response> {
