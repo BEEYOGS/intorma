@@ -1,0 +1,4564 @@
+// server/app.ts
+import crypto6 from "node:crypto";
+import express from "express";
+
+// server/env.ts
+import crypto from "node:crypto";
+import "dotenv/config";
+
+// src/lib/format.ts
+function rupiah(value) {
+  if (value == null || !Number.isFinite(Number(value))) return "-";
+  return "Rp" + new Intl.NumberFormat("id-ID").format(Math.round(Number(value)));
+}
+function formatQty(value) {
+  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(value);
+}
+function tanggalJam(d) {
+  if (!d) return "-";
+  const date = new Date(d);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta"
+  });
+}
+function normalizeWA(input) {
+  let n = input.replace(/\D/g, "");
+  if (n.startsWith("0")) n = "62" + n.slice(1);
+  else if (n.startsWith("8")) n = "62" + n;
+  return /^62\d{8,13}$/.test(n) ? n : "";
+}
+function normalizeCode(raw) {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+}
+function isValidCode(code) {
+  return /^INT-[A-Z0-9]{4,16}$/.test(normalizeCode(code));
+}
+
+// src/lib/status.ts
+var STATUSES = [
+  "menunggu",
+  "dikerjakan",
+  "revisi",
+  "selesai",
+  "batal"
+];
+var STATUS_META = {
+  menunggu: {
+    label: "Menunggu konfirmasi",
+    short: "Menunggu",
+    color: "#f59e0b",
+    printColor: "#92400e",
+    bgClass: "bg-amber-500/10",
+    textClass: "text-amber-600 dark:text-amber-400",
+    borderClass: "border-amber-500/30",
+    icon: "clock",
+    wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal jadwal produksi.`
+  },
+  dikerjakan: {
+    label: "Sedang dikerjakan",
+    short: "Dikerjakan",
+    color: "#3291ff",
+    printColor: "#1d4ed8",
+    bgClass: "bg-blue-500/10",
+    textClass: "text-blue-600 dark:text-blue-400",
+    borderClass: "border-blue-500/30",
+    icon: "brush",
+    wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`
+  },
+  revisi: {
+    label: "Revisi",
+    short: "Revisi",
+    color: "#a78bfa",
+    printColor: "#6d28d9",
+    bgClass: "bg-violet-500/10",
+    textClass: "text-violet-600 dark:text-violet-400",
+    borderClass: "border-violet-500/30",
+    icon: "rotate",
+    wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`
+  },
+  selesai: {
+    label: "Selesai",
+    short: "Selesai",
+    color: "#22c55e",
+    printColor: "#15803d",
+    bgClass: "bg-emerald-500/10",
+    textClass: "text-emerald-600 dark:text-emerald-400",
+    borderClass: "border-emerald-500/30",
+    icon: "check",
+    wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final atau jadwal pengambilan siap dikirim.`
+  },
+  batal: {
+    label: "Dibatalkan",
+    short: "Batal",
+    color: "#ef4444",
+    printColor: "#b91c1c",
+    bgClass: "bg-red-500/10",
+    textClass: "text-red-600 dark:text-red-400",
+    borderClass: "border-red-500/30",
+    icon: "ban",
+    wa: (c, n) => `Halo ${n}, pesanan ${c} dibatalkan. Kalau ini keliru, balas chat ini.`
+  }
+};
+function isStatus(value) {
+  return STATUSES.includes(value);
+}
+function asStatus(value) {
+  return isStatus(value) ? value : "menunggu";
+}
+var NEXT_STATUS = {
+  menunggu: ["dikerjakan", "batal"],
+  dikerjakan: ["selesai", "revisi", "batal"],
+  revisi: ["dikerjakan", "selesai", "batal"],
+  selesai: ["dikerjakan"],
+  batal: ["menunggu"]
+};
+function canTransition(from, to) {
+  if (!isStatus(from) || !isStatus(to)) return false;
+  return from === to || NEXT_STATUS[from].includes(to);
+}
+
+// src/lib/gateway-config.ts
+var GATEWAY_PAYMENT_METHODS = [
+  {
+    id: "qris",
+    label: "QRIS Otomatis",
+    hint: "Scan GoPay, OVO, DANA, ShopeePay, BCA Mobile, atau m-banking apa saja.",
+    kind: "qris"
+  },
+  {
+    id: "bca_va",
+    label: "BCA Virtual Account",
+    hint: "Transfer otomatis via m-BCA, KlikBCA, atau ATM BCA.",
+    kind: "va",
+    bank: "BCA"
+  },
+  {
+    id: "bni_va",
+    label: "BNI Virtual Account",
+    hint: "Transfer otomatis via BNI Mobile Banking atau ATM.",
+    kind: "va",
+    bank: "BNI"
+  },
+  {
+    id: "bri_va",
+    label: "BRI Virtual Account",
+    hint: "Transfer otomatis via BRImo atau ATM BRI.",
+    kind: "va",
+    bank: "BRI"
+  },
+  {
+    id: "permata_va",
+    label: "Permata Virtual Account",
+    hint: "Transfer otomatis via PermataMobile atau jaringan ATM Bersama.",
+    kind: "va",
+    bank: "Permata"
+  }
+];
+var CANONICAL_SITE_URL = "https://in-torma.vercel.app";
+var LEGACY_SITE_URL = "https://intorma-psi.vercel.app";
+var RESERVED_SITE_URL = "https://in.torma.vercel.app";
+function resolveSiteUrl(env = {}) {
+  const candidates = [env.nextPublicSiteUrl, env.viteSiteUrl, env.appUrl].map((v) => v?.trim().replace(/\/+$/, "")).filter((v) => Boolean(v));
+  for (const val of candidates) {
+    if (val && val !== LEGACY_SITE_URL && val !== RESERVED_SITE_URL) {
+      return val;
+    }
+  }
+  const vercelHost = env.vercelProductionUrl?.trim() || env.vercelUrl?.trim();
+  if (vercelHost) {
+    const cleanHost = vercelHost.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    if (cleanHost && `https://${cleanHost}` !== RESERVED_SITE_URL) {
+      return `https://${cleanHost}`;
+    }
+  }
+  return CANONICAL_SITE_URL;
+}
+function trustedUploadOrigin(originHeader, siteUrl, isProduction) {
+  const fallback = new URL(siteUrl).origin;
+  if (!originHeader) return fallback;
+  try {
+    const given = new URL(originHeader).origin;
+    const allowed = /* @__PURE__ */ new Set([fallback, new URL(CANONICAL_SITE_URL).origin, new URL(LEGACY_SITE_URL).origin]);
+    if (!isProduction || given.startsWith("http://localhost:") || given.startsWith("http://127.0.0.1:")) {
+      allowed.add(given);
+    }
+    return allowed.has(given) ? given : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function resolveWaProvider(env) {
+  const configured = (env.waProvider || "").trim().toLowerCase();
+  if (configured === "cloud" || configured === "fonnte" || configured === "openwa") {
+    return configured;
+  }
+  if (env.fonnteToken?.trim()) return "fonnte";
+  if (env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim()) return "openwa";
+  if (env.metaToken?.trim() && env.metaPhoneId?.trim()) return "cloud";
+  return "fonnte";
+}
+function isWaConfigured(env) {
+  const provider = resolveWaProvider(env);
+  if (provider === "fonnte") return Boolean(env.fonnteToken?.trim());
+  if (provider === "cloud") return Boolean(env.metaToken?.trim() && env.metaPhoneId?.trim());
+  return Boolean(env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim());
+}
+function midtransConfiguration(serverKey, productionFlag) {
+  const key = (serverKey || "").trim();
+  const flag = (productionFlag || "").trim();
+  const keyEnvironment = !key ? "missing" : key.startsWith("SB-Mid-server-") ? "sandbox" : key.startsWith("Mid-server-") ? "production" : "unknown";
+  const environment = flag === "1" || flag.toLowerCase() === "true" ? "production" : flag === "0" || flag.toLowerCase() === "false" ? "sandbox" : keyEnvironment === "production" ? "production" : "sandbox";
+  return {
+    enabled: Boolean(key),
+    environment,
+    keyEnvironment,
+    mismatch: keyEnvironment === "production" && environment !== "production" || keyEnvironment === "sandbox" && environment !== "sandbox"
+  };
+}
+function orderCodeFromMidtransId(orderIdUsed) {
+  return orderIdUsed.replace(/-P[A-Z0-9-]+$/i, "").toUpperCase();
+}
+function resolveStudioWaNumber(configured) {
+  return normalizeWA(configured?.trim() || "6289617607952") || "6289617607952";
+}
+function formatStudioWhatsAppOrderCreated(input) {
+  const totalText = input.total != null ? rupiah(input.total) : "Menunggu konfirmasi admin";
+  const deadlineText = input.deadlineAt ? tanggalJam(input.deadlineAt) : "Sesuai estimasi studio";
+  return [
+    `Halo ${input.name}, pesananmu ${input.code} sudah kami terima.`,
+    `${input.service}`,
+    `Total: ${totalText}`,
+    `Target selesai: ${deadlineText}`,
+    `Pantau & bayar: ${input.trackUrl}`
+  ].join("\n");
+}
+function formatStudioWhatsAppStatusUpdate(input) {
+  const label = STATUS_META[input.status]?.label ?? input.status;
+  const parts = [
+    `Halo ${input.name}, update pesanan ${input.code}: ${label}.`,
+    input.price != null ? `Total: ${rupiah(input.price)}` : "",
+    input.paid ? "Pembayaran: Lunas." : input.price != null ? "Pembayaran: Menunggu pelunasan." : "",
+    input.note ? `Catatan studio: ${input.note}` : "",
+    `Pantau di: ${input.trackUrl}`
+  ];
+  return parts.filter(Boolean).join("\n");
+}
+
+// server/env.ts
+var EPHEMERAL_ADMIN_SECRET = crypto.randomBytes(32).toString("hex");
+function getEnv() {
+  const siteUrl = resolveSiteUrl({
+    nextPublicSiteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+    viteSiteUrl: process.env.VITE_SITE_URL,
+    appUrl: process.env.APP_URL,
+    vercelProductionUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    vercelUrl: process.env.VERCEL_URL
+  });
+  const waProvider = resolveWaProvider({
+    waProvider: process.env.WA_PROVIDER,
+    fonnteToken: process.env.FONNTE_TOKEN,
+    metaToken: process.env.META_WA_TOKEN,
+    metaPhoneId: process.env.META_WA_PHONE_ID,
+    openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
+    openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
+  });
+  const waConfigured = isWaConfigured({
+    waProvider: process.env.WA_PROVIDER,
+    fonnteToken: process.env.FONNTE_TOKEN,
+    metaToken: process.env.META_WA_TOKEN,
+    metaPhoneId: process.env.META_WA_PHONE_ID,
+    openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
+    openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
+  });
+  const midtrans = midtransConfiguration(
+    process.env.MIDTRANS_SERVER_KEY,
+    process.env.MIDTRANS_IS_PRODUCTION
+  );
+  const midtransClientKey = (process.env.MIDTRANS_CLIENT_KEY || process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "").trim();
+  const requestedDriveAuth = (process.env.GOOGLE_DRIVE_AUTH || "").trim().toLowerCase();
+  const driveOAuthReady = Boolean(
+    process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim() && process.env.GOOGLE_REFRESH_TOKEN?.trim()
+  );
+  const driveServiceReady = Boolean(
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() || process.env.GDRIVE_SERVICE_ACCOUNT?.trim()
+  );
+  let driveAuthMode = "none";
+  if (requestedDriveAuth === "service_account") {
+    driveAuthMode = driveServiceReady ? "service_account" : driveOAuthReady ? "oauth" : "none";
+  } else if (requestedDriveAuth === "oauth") {
+    driveAuthMode = driveOAuthReady ? "oauth" : driveServiceReady ? "service_account" : "none";
+  } else {
+    driveAuthMode = driveOAuthReady ? "oauth" : driveServiceReady ? "service_account" : "none";
+  }
+  const driveFolderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim() || process.env.GDRIVE_FOLDER?.trim() || "";
+  const driveEnabled = Boolean(driveFolderId && driveAuthMode !== "none");
+  const databaseUrl = (process.env.DATABASE_URL || "").trim();
+  const isVercel = Boolean(process.env.VERCEL);
+  const isProduction = process.env.NODE_ENV === "production";
+  const adminSecret = (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || "").trim() || EPHEMERAL_ADMIN_SECRET;
+  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim();
+  const adminPasswordEnabled = process.env.ADMIN_PASSWORD_ENABLED !== "0";
+  const uploadSecret = (process.env.UPLOAD_TOKEN_SECRET || "").trim() || adminSecret;
+  const waNumber = resolveStudioWaNumber(
+    process.env.NEXT_PUBLIC_WA_NUMBER || process.env.VITE_WA_NUMBER
+  );
+  const adminWaNumber = resolveStudioWaNumber(
+    process.env.ADMIN_WHATSAPP_NUMBER || process.env.ADMIN_WA || waNumber
+  );
+  const vapidPublicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY || "").trim();
+  const vapidConfigured = Boolean(vapidPublicKey && process.env.VAPID_PRIVATE_KEY?.trim());
+  return {
+    siteUrl,
+    isVercel,
+    isProduction,
+    databaseUrl,
+    databaseDriver: databaseUrl ? "neon" : "local-json",
+    adminSecret,
+    adminPassword,
+    adminPasswordEnabled,
+    uploadSecret,
+    cronSecret: (process.env.CRON_SECRET || "").trim(),
+    allowLocalCron: process.env.ALLOW_LOCAL_CRON === "1",
+    waNumber,
+    adminWaNumber,
+    waProvider,
+    waConfigured,
+    fonnteToken: (process.env.FONNTE_TOKEN || "").trim(),
+    waWebhookSecret: (process.env.WA_WEBHOOK_SECRET || process.env.OPENWA_WEBHOOK_SECRET || "").trim(),
+    metaWaToken: (process.env.META_WA_TOKEN || "").trim(),
+    metaWaPhoneId: (process.env.META_WA_PHONE_ID || "").trim(),
+    metaWaVersion: (process.env.META_WA_VERSION || "v25.0").trim(),
+    metaWaVerifyToken: (process.env.META_WA_VERIFY_TOKEN || "").trim(),
+    metaWaAppSecret: (process.env.META_WA_APP_SECRET || "").trim(),
+    openwaBaseUrl: (process.env.OPENWA_BASE_URL || process.env.OPENWA_URL || "").trim().replace(/\/+$/, ""),
+    openwaApiKey: (process.env.OPENWA_API_KEY || process.env.OPENWA_KEY || "").trim(),
+    openwaSession: (process.env.OPENWA_SESSION || "intorma").trim(),
+    midtrans,
+    midtransClientKey,
+    midtransClientKeyConfigured: Boolean(midtransClientKey),
+    midtransServerKey: (process.env.MIDTRANS_SERVER_KEY || "").trim(),
+    midtransSignatureKey: (process.env.MIDTRANS_SIGNATURE_SECRET_KEY || "").trim(),
+    driveEnabled,
+    driveAuthMode,
+    driveFolderId,
+    vapidPublicKey,
+    vapidConfigured
+  };
+}
+
+// server/store.ts
+import fs from "node:fs";
+import path from "node:path";
+import crypto2 from "node:crypto";
+import { promisify } from "node:util";
+import { neon } from "@neondatabase/serverless";
+
+// src/lib/catalog-data.ts
+var INITIAL_PAYMENT_SETTINGS = {
+  enabled: true,
+  bankName: "BCA",
+  bankAccount: "8171700213",
+  bankHolder: "Yogi",
+  note: "Transfer sesuai total, lalu konfirmasi lewat halaman lacak atau WhatsApp.",
+  waNumber: "6289617607952",
+  waDisplay: "+62 896-1760-7952",
+  reminderEnabled: true,
+  digestEnabled: true,
+  reorderEnabled: true
+};
+var INITIAL_SERVICES = [
+  {
+    id: "logo",
+    name: "Logo dan identitas",
+    blurb: "Logo, palet warna, dan panduan pemakaian dasar.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 25e4,
+    min_price: 25e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 5,
+    sort: 1,
+    active: true,
+    price_note: "Harga paket desain. Revisi sesuai paket yang dipilih.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Paket desain",
+        help: "Pilih kedalaman proses dan jumlah revisi.",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "basic", label: "Basic \u2014 1 konsep, 2\xD7 revisi", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "standard", label: "Standard \u2014 3 konsep, 4\xD7 revisi", price_delta: 2e5, delta_basis: "order" },
+          { code: "premium", label: "Premium \u2014 5 konsep, 6\xD7 revisi + file master", price_delta: 55e4, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        help: "Opsional, boleh pilih lebih dari satu.",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "rush", label: "Pengerjaan cepat 2 hari", price_delta: 1e5, delta_basis: "order" },
+          { code: "brandguide", label: "Panduan warna & tipografi", price_delta: 15e4, delta_basis: "order" },
+          { code: "sosmed", label: "Paket feed IG 3 post", price_delta: 15e4, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "poster",
+    name: "Poster dan banner",
+    blurb: "Poster acara, spanduk, atau materi promosi cetak.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 1e5,
+    min_price: 1e5,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 2,
+    sort: 2,
+    active: true,
+    price_note: "Harga desain. Cetak bisa ditambahkan terpisah.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Paket desain",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "basic", label: "Basic \u2014 1 poster, 2\xD7 revisi", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "standard", label: "Standard \u2014 3 ukuran poster", price_delta: 18e4, delta_basis: "order" },
+          { code: "premium", label: "Premium \u2014 5 materi + mockup", price_delta: 3e5, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 5e4, delta_basis: "order" },
+          { code: "printready", label: "File siap cetak (PDF CMYK)", price_delta: 25e3, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "feed",
+    name: "Feed Instagram",
+    blurb: "Satu set postingan dengan gaya visual seragam.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 15e4,
+    min_price: 15e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 3,
+    sort: 3,
+    active: true,
+    price_note: "Harga per paket jumlah postingan, bukan per post.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Jumlah postingan",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "3post", label: "3 postingan", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "6post", label: "6 postingan", price_delta: 15e4, delta_basis: "order" },
+          { code: "9post", label: "9 postingan", price_delta: 3e5, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "caption", label: "Caption + hashtag", price_delta: 5e4, delta_basis: "order" },
+          { code: "story", label: "Set story (3 slide)", price_delta: 75e3, delta_basis: "order" },
+          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 75e3, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "kemasan",
+    name: "Kemasan dan label",
+    blurb: "Label produk, stiker, dan struktur desain kemasan.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 3e5,
+    min_price: 3e5,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 4,
+    sort: 4,
+    active: true,
+    price_note: "Harga desain kemasan. Cetak menyesuaikan bahan dan jumlah.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Jumlah varian",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "1varian", label: "1 varian", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "3varian", label: "3 varian", price_delta: 25e4, delta_basis: "order" },
+          { code: "5varian", label: "5 varian", price_delta: 45e4, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "mockup", label: "Mockup 3D", price_delta: 1e5, delta_basis: "order" },
+          { code: "dieline", label: "Dieline siap cetak", price_delta: 75e3, delta_basis: "order" },
+          { code: "rush", label: "Pengerjaan cepat 2 hari", price_delta: 1e5, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "thumbnail",
+    name: "Thumbnail dan cover",
+    blurb: "Thumbnail video, cover podcast, atau sampul publikasi.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 6e4,
+    min_price: 6e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 1,
+    sort: 5,
+    active: true,
+    price_note: "Harga desain thumbnail. File jadi dikirim lewat Drive / WhatsApp.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Jumlah thumbnail",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "1buah", label: "1 thumbnail", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "3buah", label: "3 thumbnail", price_delta: 1e5, delta_basis: "order" },
+          { code: "5buah", label: "5 thumbnail", price_delta: 18e4, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "psd", label: "File master PSD", price_delta: 25e3, delta_basis: "order" },
+          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 3e4, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "spanduk-flexi",
+    name: "Spanduk Flexi",
+    blurb: "Cetak banner outdoor tahan cuaca. Harga per meter persegi.",
+    category: "print",
+    pricing_model: "area",
+    unit_label: "m\xB2",
+    price_from: 25e3,
+    min_price: 3e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 1e3,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 2,
+    sort: 6,
+    active: true,
+    price_note: "Harga per m\xB2 (lebar \xD7 tinggi). Minimal 1 m\xB2, dibulatkan ke Rp1.000.",
+    option_groups: [
+      {
+        code: "bahan",
+        label: "Bahan",
+        help: "Bahan menentukan ketahanan di luar ruangan.",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "china280", label: "Flexi China 280gr \u2014 standar", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "korea440", label: "Flexi Korea 440gr \u2014 lebih tebal", price_delta: 7e3, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        help: "Opsional. Dihitung per m\xB2.",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "mata-ayam", label: "Mata ayam", price_delta: 2e3, delta_basis: "unit" },
+          { code: "selongsong", label: "Selongsong atas\u2013bawah", price_delta: 3e3, delta_basis: "unit" },
+          { code: "talang", label: "Talang keliling", price_delta: 2500, delta_basis: "unit" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "poster-a3",
+    name: "Cetak Poster A3+",
+    blurb: "Cetak poster A3+ full color, art paper 150gr. Harga per lembar.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "lembar",
+    price_from: 5e3,
+    min_price: 5e3,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 1,
+    sort: 7,
+    active: true,
+    price_note: "Harga per lembar A3+, cetak full color satu sisi.",
+    option_groups: [
+      {
+        code: "kertas",
+        label: "Kertas",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "artpaper150", label: "Art Paper 150gr", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "glossy", label: "Glossy 200gr", price_delta: 2e3, delta_basis: "unit" },
+          { code: "artcarton260", label: "Art Carton 260gr", price_delta: 3e3, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "laminasi-doff", label: "Laminasi doff", price_delta: 3e3, delta_basis: "unit" },
+          { code: "laminasi-glossy", label: "Laminasi glossy", price_delta: 3e3, delta_basis: "unit" },
+          { code: "potong", label: "Potong rapi", price_delta: 1e3, delta_basis: "unit" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "kartu-nama",
+    name: "Cetak Kartu Nama",
+    blurb: "Kartu nama art carton, 1 box isi 100 lembar. Harga per box.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "box",
+    price_from: 3e4,
+    min_price: 3e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 2,
+    sort: 8,
+    active: true,
+    price_note: "Harga per box (100 lembar), sudah termasuk box kartu nama.",
+    option_groups: [
+      {
+        code: "sisi",
+        label: "Cetak sisi",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "1sisi", label: "1 sisi", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "2sisi", label: "2 sisi", price_delta: 1e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "bahan",
+        label: "Bahan",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "ac260", label: "Art Carton 260gr", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "ac310", label: "Art Carton 310gr \u2014 lebih tebal", price_delta: 1e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "laminasi-doff", label: "Laminasi doff", price_delta: 15e3, delta_basis: "unit" },
+          { code: "laminasi-glossy", label: "Laminasi glossy", price_delta: 15e3, delta_basis: "unit" },
+          { code: "spot-uv", label: "Spot UV", price_delta: 3e4, delta_basis: "unit" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "stiker-vinyl",
+    name: "Cetak Stiker Vinyl A3+",
+    blurb: "Stiker vinyl tahan air, ukuran A3+. Harga per lembar.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "lembar",
+    price_from: 1e4,
+    min_price: 1e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 2,
+    sort: 9,
+    active: true,
+    price_note: "Harga per lembar A3+, pilihan potong kiss cut atau die cut tersedia.",
+    option_groups: [
+      {
+        code: "bahan",
+        label: "Bahan",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "vinyl", label: "Vinyl \u2014 tahan air", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "transparan", label: "Vinyl transparan", price_delta: 3e3, delta_basis: "unit" },
+          { code: "chrome", label: "Vinyl chrome", price_delta: 8e3, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "cutting",
+        label: "Potong",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "tanpa", label: "Tanpa potong", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "kiss", label: "Kiss cut", price_delta: 5e3, delta_basis: "unit" },
+          { code: "die", label: "Die cut sesuai bentuk", price_delta: 1e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        select_type: "multi",
+        required: false,
+        options: [{ code: "laminasi", label: "Laminasi doff/glossy", price_delta: 3e3, delta_basis: "unit" }]
+      }
+    ]
+  },
+  {
+    id: "kaos-dtf",
+    name: "Kaos Sablon DTF",
+    blurb: "Kaos cotton combed 30s, sablon DTF full color. Minimum 1 pcs.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "pcs",
+    price_from: 65e3,
+    min_price: 65e3,
+    min_qty: 1,
+    max_qty: 500,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 3,
+    sort: 10,
+    active: true,
+    price_note: "Harga per pcs sudah termasuk kaos cotton combed + sablon DTF 1 titik.",
+    option_groups: [
+      {
+        code: "ukuran",
+        label: "Ukuran kaos",
+        help: "Ukuran dewasa.",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "s", label: "S", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "m", label: "M", price_delta: 0, delta_basis: "unit" },
+          { code: "l", label: "L", price_delta: 0, delta_basis: "unit" },
+          { code: "xl", label: "XL", price_delta: 0, delta_basis: "unit" },
+          { code: "xxl", label: "XXL", price_delta: 5e3, delta_basis: "unit" },
+          { code: "xxxl", label: "XXXL", price_delta: 1e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "posisi",
+        label: "Posisi sablon",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "depan", label: "Depan", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "belakang", label: "Belakang", price_delta: 5e3, delta_basis: "unit" },
+          { code: "dua", label: "Depan + belakang", price_delta: 1e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "bahan",
+        label: "Bahan kaos",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "combed30", label: "Cotton Combed 30s", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "combed24", label: "Cotton Combed 24s (lebih tebal)", price_delta: 5e3, delta_basis: "unit" },
+          { code: "combed40", label: "Cotton Combed 40s (premium)", price_delta: 15e3, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "lengan-panjang", label: "Lengan panjang", price_delta: 2e4, delta_basis: "unit" },
+          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 15e3, delta_basis: "unit" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "x-banner",
+    name: "X-Banner",
+    blurb: "Banner portable dengan rangka X, ideal untuk pameran dan promo.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "unit",
+    price_from: 85e3,
+    min_price: 85e3,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 2,
+    sort: 11,
+    active: true,
+    price_note: "Harga per unit X-Banner lengkap dengan rangka.",
+    option_groups: [
+      {
+        code: "ukuran",
+        label: "Ukuran",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "kecil", label: "60 \xD7 160 cm", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "sedang", label: "80 \xD7 180 cm", price_delta: 25e3, delta_basis: "unit" },
+          { code: "besar", label: "90 \xD7 200 cm", price_delta: 4e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "laminasi", label: "Laminasi anti air", price_delta: 15e3, delta_basis: "unit" },
+          { code: "talang", label: "Talang bawah", price_delta: 1e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [{ code: "2sisi", label: "Cetak dua sisi", price_delta: 3e4, delta_basis: "unit" }]
+      }
+    ]
+  },
+  {
+    id: "poster-a2",
+    name: "Cetak Poster A2",
+    blurb: "Poster A2 full color untuk display toko dan acara.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "lembar",
+    price_from: 15e3,
+    min_price: 15e3,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 1,
+    sort: 12,
+    active: true,
+    price_note: "Harga per lembar A2, cetak full color satu sisi.",
+    option_groups: [
+      {
+        code: "kertas",
+        label: "Kertas",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "artpaper150", label: "Art Paper 150gr", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "glossy", label: "Glossy 200gr", price_delta: 2e3, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "laminasi", label: "Laminasi doff/glossy", price_delta: 4e3, delta_basis: "unit" },
+          { code: "potong", label: "Potong rapi", price_delta: 1e3, delta_basis: "unit" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "kartu-pos",
+    name: "Kartu Pos",
+    blurb: "Kartu pos cetak full color untuk undangan dan merchandising.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "lembar",
+    price_from: 3500,
+    min_price: 3500,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 2,
+    sort: 13,
+    active: true,
+    price_note: "Harga per lembar kartu pos, sudah termasuk cetak full color.",
+    option_groups: [
+      {
+        code: "bahan",
+        label: "Bahan",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "ac260", label: "Art Carton 260gr", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "ac310", label: "Art Carton 310gr", price_delta: 800, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "laminasi", label: "Laminasi doff", price_delta: 700, delta_basis: "unit" },
+          { code: "spot-uv", label: "Spot UV", price_delta: 1200, delta_basis: "unit" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "stiker-label",
+    name: "Stiker Label Produk",
+    blurb: "Stiker label kemasan dalam berbagai ukuran, siap tempel.",
+    category: "print",
+    pricing_model: "per_unit",
+    unit_label: "lembar",
+    price_from: 500,
+    min_price: 5e4,
+    min_qty: 100,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: true,
+    days: 2,
+    sort: 14,
+    active: true,
+    price_note: "Harga per lembar label. Minimum cetak 100 lembar per desain.",
+    option_groups: [
+      {
+        code: "bahan",
+        label: "Bahan",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "vinyl", label: "Vinyl tahan air", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "kertas", label: "Kertas stiker", price_delta: 0, delta_basis: "unit" },
+          { code: "transparan", label: "Transparan", price_delta: 200, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "bentuk",
+        label: "Bentuk potong",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "kotak", label: "Kotak / persegi", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "bundar", label: "Bundar", price_delta: 100, delta_basis: "unit" },
+          { code: "custom", label: "Die cut sesuai bentuk", price_delta: 250, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "finishing",
+        label: "Finishing",
+        select_type: "multi",
+        required: false,
+        options: [{ code: "laminasi", label: "Laminasi", price_delta: 150, delta_basis: "unit" }]
+      }
+    ]
+  },
+  {
+    id: "foto-produk",
+    name: "Foto Produk",
+    blurb: "Pemotretan dan editing foto produk untuk katalog dan marketplace.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 15e4,
+    min_price: 15e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 3,
+    sort: 15,
+    active: true,
+    price_note: "Harga paket foto produk. Produk dikirim ke studio sebelum sesi.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Jumlah foto",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "3foto", label: "3 foto", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "5foto", label: "5 foto", price_delta: 8e4, delta_basis: "order" },
+          { code: "10foto", label: "10 foto", price_delta: 18e4, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "model", label: "Model / props", price_delta: 15e4, delta_basis: "order" },
+          { code: "styling", label: "Art direction & styling", price_delta: 1e5, delta_basis: "order" },
+          { code: "rush", label: "Selesai 2 hari", price_delta: 5e4, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "desain-web",
+    name: "Desain Website",
+    blurb: "Desain antarmuka website atau landing page beserta panduan handoff.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 75e4,
+    min_price: 75e4,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 7,
+    sort: 16,
+    active: true,
+    price_note: "Harga desain tampilan Figma & asset handoff. Hosting tidak termasuk.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Jumlah halaman",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "landing", label: "Landing page", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "5halaman", label: "5 halaman", price_delta: 5e5, delta_basis: "order" },
+          { code: "10halaman", label: "10 halaman", price_delta: 1e6, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "copy", label: "Copywriting", price_delta: 2e5, delta_basis: "order" },
+          { code: "cms", label: "Struktur siap CMS", price_delta: 3e5, delta_basis: "order" },
+          { code: "maintenance", label: "Pendampingan revisi 1 bulan", price_delta: 15e4, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "copywriting",
+    name: "Copywriting",
+    blurb: "Naskah promosi terstruktur untuk website, iklan, dan media sosial.",
+    category: "design",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 2e5,
+    min_price: 2e5,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 3,
+    sort: 17,
+    active: true,
+    price_note: "Harga per paket jumlah naskah, bukan per kata.",
+    option_groups: [
+      {
+        code: "paket",
+        label: "Jumlah naskah",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "5naskah", label: "5 naskah", price_delta: 0, delta_basis: "order", is_default: true },
+          { code: "10naskah", label: "10 naskah", price_delta: 15e4, delta_basis: "order" },
+          { code: "20naskah", label: "20 naskah", price_delta: 35e4, delta_basis: "order" }
+        ]
+      },
+      {
+        code: "tambahan",
+        label: "Tambahan",
+        select_type: "multi",
+        required: false,
+        options: [
+          { code: "seo", label: "Riset kata kunci", price_delta: 1e5, delta_basis: "order" },
+          { code: "iklan", label: "Versi iklan (Meta/Google)", price_delta: 75e3, delta_basis: "order" }
+        ]
+      }
+    ]
+  },
+  {
+    id: "lain",
+    name: "Belum tahu butuh apa",
+    blurb: "Ceritakan kebutuhanmu secara singkat, kami bantu susun spesifikasinya.",
+    category: "other",
+    pricing_model: "flat",
+    unit_label: "",
+    price_from: 0,
+    min_price: 0,
+    min_qty: 1,
+    max_qty: 1e4,
+    round_to: 0,
+    min_area_m2: 1,
+    requires_file: false,
+    days: 3,
+    sort: 18,
+    active: true,
+    price_note: "Kebutuhan khusus. Admin akan mengonfirmasi harga dan jadwal setelah brief masuk.",
+    option_groups: []
+  }
+];
+var INITIAL_PROMOS = [
+  {
+    id: "promo-1",
+    code: "HEMAT10",
+    description: "Diskon 10% untuk semua layanan desain dan cetak (maks. Rp75.000)",
+    type: "percent",
+    value: 10,
+    min_order: 1e5,
+    max_discount: 75e3,
+    active: true,
+    used_count: 14
+  },
+  {
+    id: "promo-2",
+    code: "DESAIN50",
+    description: "Potongan langsung Rp50.000 untuk transaksi minimal Rp250.000",
+    type: "fixed",
+    value: 5e4,
+    min_order: 25e4,
+    max_discount: null,
+    active: true,
+    used_count: 6
+  }
+];
+var INITIAL_REVIEWS = [
+  {
+    id: "rev-1",
+    order_code: "INT-281126001",
+    name: "Yogi D.",
+    role: "Pemilik Usaha Kuliner",
+    rating: 5,
+    comment: "Hasil rapi dan cepat, komunikasi enak dan spesifikasi cetak sesuai dengan hitungan di awal.",
+    approved: true,
+    created_at: "2026-11-28T10:15:00.000Z"
+  },
+  {
+    id: "rev-2",
+    order_code: "INT-291126002",
+    name: "Raka Pratama",
+    role: "Koordinator Event Kampus",
+    rating: 5,
+    comment: "Spanduk flexi dan X-Banner tepat waktu sebelum hari H. Warna hasil cetak akurat.",
+    approved: true,
+    created_at: "2026-11-29T14:20:00.000Z"
+  },
+  {
+    id: "rev-3",
+    order_code: "INT-301126001",
+    name: "Nadia Kusuma",
+    role: "Founder Brand Skincare Lokal",
+    rating: 5,
+    comment: "Desain kemasan dan stiker vinyl sangat presisi. Link pelacakan memudahkan tim memantau progres.",
+    approved: true,
+    created_at: "2026-11-30T09:40:00.000Z"
+  }
+];
+var INITIAL_ORDERS = [
+  {
+    id: 1,
+    code: "INT-011226001",
+    service_id: "logo",
+    service_label: "Logo dan identitas",
+    category: "design",
+    name: "Raka Pratama",
+    wa: "6281234567890",
+    brief: "Rebranding kedai kopi artisan bernama Kopi Sumbu. Nuansa monokrom bersih dengan aksen tembaga.",
+    file_link: "https://drive.google.com/drive/folders/kopi-sumbu-brief",
+    qty: 1,
+    width_cm: null,
+    height_cm: null,
+    unit_label: "paket",
+    unit_rate: 25e4,
+    subtotal: 6e5,
+    discount_amount: 6e4,
+    promo_code: "HEMAT10",
+    price: 54e4,
+    paid: true,
+    payment_status: "approved",
+    payment_proof_note: "BCA ref #88412 a.n. Raka Pratama",
+    status: "dikerjakan",
+    deadline_at: new Date(Date.now() + 2 * 864e5).toISOString(),
+    admin_note: "Konsep 1 dan 2 sudah masuk tahap vektorisasi.",
+    snapshot: {
+      version: 1,
+      mode: "flat",
+      summary: "Paket desain: Standard \u2014 3 konsep, 4\xD7 revisi\nTambahan: Panduan warna & tipografi",
+      qty: null,
+      unit: "unit",
+      width_cm: null,
+      height_cm: null,
+      area_m2: null,
+      rate: 25e4,
+      base_amount: 25e4,
+      lines: [
+        { label: "Logo dan identitas", detail: "Harga paket dasar", amount: 25e4 },
+        { label: "Paket desain: Standard \u2014 3 konsep, 4\xD7 revisi", detail: "+Rp200.000 sekali", amount: 2e5 },
+        { label: "Tambahan: Panduan warna & tipografi", detail: "+Rp150.000 sekali", amount: 15e4 }
+      ],
+      options: [
+        { group: "paket", group_label: "Paket desain", code: "standard", label: "Standard \u2014 3 konsep, 4\xD7 revisi", amount: 2e5 },
+        { group: "tambahan", group_label: "Tambahan", code: "brandguide", label: "Panduan warna & tipografi", amount: 15e4 }
+      ],
+      subtotal: 6e5,
+      min_adjustment: 0,
+      rounding_adjustment: 0,
+      total: 6e5
+    },
+    created_at: new Date(Date.now() - 3 * 864e5).toISOString(),
+    updated_at: new Date(Date.now() - 1 * 864e5).toISOString()
+  },
+  {
+    id: 2,
+    code: "INT-011226002",
+    service_id: "spanduk-flexi",
+    service_label: "Spanduk Flexi",
+    category: "print",
+    name: "Nadia Kusuma",
+    wa: "6281398765432",
+    brief: "Spanduk grand opening booth pameran. Mata ayam tiap 50 cm keliling.",
+    file_link: "https://drive.google.com/file/d/booth-banner-cmyk",
+    qty: 6,
+    width_cm: 300,
+    height_cm: 200,
+    unit_label: "m\xB2",
+    unit_rate: 25e3,
+    subtotal: 204e3,
+    discount_amount: 0,
+    promo_code: "",
+    price: 204e3,
+    paid: false,
+    payment_status: "pending_review",
+    payment_proof_note: "Sudah transfer BCA Rp204.000 atas nama Nadia K.",
+    payment_proof_at: new Date(Date.now() - 3 * 36e5).toISOString(),
+    status: "menunggu",
+    deadline_at: new Date(Date.now() + 5 * 36e5).toISOString(),
+    admin_note: "Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.",
+    snapshot: {
+      version: 1,
+      mode: "area",
+      summary: "Ukuran: 300 \xD7 200 cm (6 m\xB2, tagih 6 m\xB2)\nBahan: Flexi Korea 440gr \u2014 lebih tebal\nFinishing: Mata ayam",
+      qty: 6,
+      unit: "m\xB2",
+      width_cm: 300,
+      height_cm: 200,
+      area_m2: 6,
+      rate: 25e3,
+      base_amount: 15e4,
+      lines: [
+        { label: "Spanduk Flexi", detail: "6 m\xB2 \xD7 Rp25.000", amount: 15e4 },
+        { label: "Bahan: Flexi Korea 440gr \u2014 lebih tebal", detail: "+Rp7.000/m\xB2", amount: 42e3 },
+        { label: "Finishing: Mata ayam", detail: "+Rp2.000/m\xB2", amount: 12e3 }
+      ],
+      options: [
+        { group: "bahan", group_label: "Bahan", code: "korea440", label: "Flexi Korea 440gr \u2014 lebih tebal", amount: 42e3 },
+        { group: "finishing", group_label: "Finishing", code: "mata-ayam", label: "Mata ayam", amount: 12e3 }
+      ],
+      subtotal: 204e3,
+      min_adjustment: 0,
+      rounding_adjustment: 0,
+      total: 204e3
+    },
+    created_at: new Date(Date.now() - 1 * 864e5).toISOString(),
+    updated_at: new Date(Date.now() - 3 * 36e5).toISOString()
+  },
+  {
+    id: 3,
+    code: "INT-301126001",
+    service_id: "kaos-dtf",
+    service_label: "Kaos Sablon DTF",
+    category: "print",
+    name: "Dimas Wijaya",
+    wa: "6285711223344",
+    brief: "Kaos panitia seminar teknologi warna hitam pekat, logo depan kiri dan tipografi besar di punggung.",
+    file_link: "https://drive.google.com/drive/folders/kaos-panitia",
+    qty: 12,
+    width_cm: null,
+    height_cm: null,
+    unit_label: "pcs",
+    unit_rate: 65e3,
+    subtotal: 96e4,
+    discount_amount: 5e4,
+    promo_code: "DESAIN50",
+    price: 91e4,
+    paid: true,
+    payment_status: "approved",
+    status: "selesai",
+    deadline_at: new Date(Date.now() - 1 * 864e5).toISOString(),
+    admin_note: "Sudah dipacking dan diambil kurir.",
+    snapshot: {
+      version: 1,
+      mode: "per_unit",
+      summary: "Jumlah: 12 pcs\nUkuran kaos: L\nPosisi sablon: Depan + belakang\nBahan kaos: Cotton Combed 24s (lebih tebal)",
+      qty: 12,
+      unit: "pcs",
+      width_cm: null,
+      height_cm: null,
+      area_m2: null,
+      rate: 65e3,
+      base_amount: 78e4,
+      lines: [
+        { label: "Kaos Sablon DTF", detail: "12 pcs \xD7 Rp65.000", amount: 78e4 },
+        { label: "Posisi sablon: Depan + belakang", detail: "+Rp10.000/pcs", amount: 12e4 },
+        { label: "Bahan kaos: Cotton Combed 24s (lebih tebal)", detail: "+Rp5.000/pcs", amount: 6e4 }
+      ],
+      options: [],
+      subtotal: 96e4,
+      min_adjustment: 0,
+      rounding_adjustment: 0,
+      total: 96e4
+    },
+    created_at: new Date(Date.now() - 5 * 864e5).toISOString(),
+    updated_at: new Date(Date.now() - 1 * 864e5).toISOString()
+  },
+  {
+    id: 4,
+    code: "INT-291126003",
+    service_id: "kartu-nama",
+    service_label: "Cetak Kartu Nama",
+    category: "print",
+    name: "Raka Pratama",
+    wa: "6281234567890",
+    brief: "Kartu nama tim sales dengan laminasi doff dan cetak bolak-balik.",
+    file_link: "https://drive.google.com/file/d/kartu-nama-raka",
+    qty: 4,
+    width_cm: null,
+    height_cm: null,
+    unit_label: "box",
+    unit_rate: 3e4,
+    subtotal: 22e4,
+    discount_amount: 0,
+    promo_code: "",
+    price: 22e4,
+    paid: true,
+    payment_status: "approved",
+    status: "revisi",
+    deadline_at: new Date(Date.now() + 1 * 864e5).toISOString(),
+    admin_note: "Klien minta penyesuaian margin QR pada sisi belakang.",
+    snapshot: {
+      version: 1,
+      mode: "per_unit",
+      summary: "Jumlah: 4 box\nCetak sisi: 2 sisi\nBahan: Art Carton 260gr\nFinishing: Laminasi doff",
+      qty: 4,
+      unit: "box",
+      width_cm: null,
+      height_cm: null,
+      area_m2: null,
+      rate: 3e4,
+      base_amount: 12e4,
+      lines: [
+        { label: "Cetak Kartu Nama", detail: "4 box \xD7 Rp30.000", amount: 12e4 },
+        { label: "Cetak sisi: 2 sisi", detail: "+Rp10.000/box", amount: 4e4 },
+        { label: "Finishing: Laminasi doff", detail: "+Rp15.000/box", amount: 6e4 }
+      ],
+      options: [],
+      subtotal: 22e4,
+      min_adjustment: 0,
+      rounding_adjustment: 0,
+      total: 22e4
+    },
+    created_at: new Date(Date.now() - 4 * 864e5).toISOString(),
+    updated_at: new Date(Date.now() - 6 * 36e5).toISOString()
+  },
+  {
+    id: 5,
+    code: "INT-281126002",
+    service_id: "kemasan",
+    service_label: "Kemasan dan label",
+    category: "design",
+    name: "Sinta Maharani",
+    wa: "6287899001122",
+    brief: "Desain pouch kopi 250gr 3 varian rasa (Gayo, Toraja, Kintamani) dengan dieline cetak.",
+    file_link: "",
+    qty: 1,
+    width_cm: null,
+    height_cm: null,
+    unit_label: "paket",
+    unit_rate: 3e5,
+    subtotal: 625e3,
+    discount_amount: 0,
+    promo_code: "",
+    price: 625e3,
+    paid: true,
+    payment_status: "approved",
+    status: "selesai",
+    deadline_at: new Date(Date.now() - 2 * 864e5).toISOString(),
+    admin_note: "Master PDF & AI dikirim via Drive.",
+    snapshot: null,
+    created_at: new Date(Date.now() - 6 * 864e5).toISOString(),
+    updated_at: new Date(Date.now() - 2 * 864e5).toISOString()
+  }
+];
+
+// server/store.ts
+var scryptAsync = promisify(crypto2.scrypt);
+var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
+var schemaReadyForUrl = null;
+var schemaInitPromise = null;
+async function ensureNeonSchema(sql, databaseUrl) {
+  if (schemaReadyForUrl === databaseUrl) return;
+  if (schemaInitPromise) return schemaInitPromise;
+  schemaInitPromise = (async () => {
+    try {
+      const check = await sql.query(
+        `select to_regclass('public.orders')::text as orders_tbl,
+                to_regclass('public.admin_accounts')::text as admin_tbl`
+      );
+      const hasOrders = Boolean(check[0]?.orders_tbl);
+      const hasAdmin = Boolean(check[0]?.admin_tbl);
+      if (!hasOrders) {
+        await sql.query(`create table if not exists services (
+          id text primary key,
+          name text not null,
+          blurb text not null default '',
+          price_from int not null default 0,
+          days int not null default 3,
+          sort int not null default 0,
+          active boolean not null default true,
+          pricing_mode text not null default 'flat',
+          unit_label text not null default '',
+          min_qty numeric(10,2) not null default 1,
+          max_qty numeric(10,2) not null default 10000,
+          category text not null default 'design',
+          pricing_model text,
+          min_price int not null default 0,
+          round_to int not null default 0,
+          min_area_m2 numeric(10,2) not null default 1,
+          requires_file boolean not null default false,
+          price_note text not null default ''
+        )`);
+        await sql.query(`create table if not exists service_option_groups (
+          id serial primary key,
+          service_id text not null references services(id) on delete cascade,
+          code text not null,
+          label text not null,
+          help text,
+          select_type text not null default 'single',
+          required boolean not null default true,
+          sort int not null default 0,
+          active boolean not null default true,
+          unique (service_id, code)
+        )`);
+        await sql.query(`create table if not exists service_options (
+          id serial primary key,
+          group_id int not null references service_option_groups(id) on delete cascade,
+          code text not null,
+          label text not null,
+          description text,
+          price_delta int not null default 0,
+          delta_basis text not null default 'unit',
+          is_default boolean not null default false,
+          sort int not null default 0,
+          active boolean not null default true,
+          unique (group_id, code)
+        )`);
+        await sql.query(`create table if not exists orders (
+          id serial primary key,
+          code text unique not null,
+          name text not null,
+          wa text not null,
+          service_id text references services(id),
+          service_label text,
+          brief text not null default '',
+          ref_link text,
+          file_url text,
+          file_name text,
+          deadline date,
+          deadline_at timestamptz,
+          status text not null default 'menunggu',
+          price int,
+          subtotal int,
+          discount_amount int not null default 0,
+          promo_code text,
+          qty numeric(10,2),
+          width_cm numeric(10,2),
+          height_cm numeric(10,2),
+          unit_rate numeric(10,2),
+          options jsonb,
+          note text,
+          paid boolean not null default false,
+          paid_at timestamptz,
+          payment_method text not null default 'transfer',
+          payment_status text not null default 'unpaid',
+          access_token text,
+          created_at timestamptz not null default now(),
+          updated_at timestamptz not null default now()
+        )`);
+        await sql.query(`create table if not exists payments (
+          id serial primary key,
+          order_id int not null references orders(id) on delete cascade,
+          provider text not null default 'manual',
+          method text not null default 'transfer',
+          amount int not null,
+          status text not null default 'pending',
+          reference text,
+          proof_url text,
+          raw jsonb,
+          created_at timestamptz not null default now(),
+          paid_at timestamptz
+        )`);
+        await sql.query(`create table if not exists app_settings (
+          key text primary key,
+          value text not null default '',
+          updated_at timestamptz not null default now()
+        )`);
+        await sql.query(`create table if not exists promo_codes (
+          id serial primary key,
+          code text unique not null,
+          type text not null check (type in ('percent', 'fixed')),
+          value numeric(10,2) not null,
+          min_order int not null default 0,
+          max_discount int,
+          usage_limit int,
+          used_count int not null default 0,
+          active boolean not null default true,
+          expires_at timestamptz,
+          created_at timestamptz not null default now()
+        )`);
+        await sql.query(`create table if not exists reviews (
+          id serial primary key,
+          order_id int references orders(id) on delete set null,
+          name text not null,
+          rating int not null check (rating between 1 and 5),
+          comment text not null,
+          approved boolean not null default false,
+          created_at timestamptz not null default now()
+        )`);
+        await sql.query(`create table if not exists uploads (
+          id serial primary key,
+          code text not null unique,
+          file_name text not null,
+          mime text not null,
+          size bigint not null,
+          storage text not null default 'drive',
+          drive_file_id text,
+          drive_web_link text,
+          created_at timestamptz not null default now()
+        )`);
+        await sql.query(`create table if not exists audit_log (
+          id bigserial primary key,
+          actor text not null default 'admin',
+          action text not null,
+          entity text not null,
+          entity_id text,
+          meta jsonb,
+          created_at timestamptz not null default now()
+        )`);
+        await sql.query(`create table if not exists order_code_counters (
+          day char(6) primary key,
+          last_seq int not null default 0
+        )`);
+        await sql.query(`create table if not exists wa_outbox (
+          id bigserial primary key,
+          to_number text not null,
+          content text not null,
+          status text not null default 'pending',
+          attempts int not null default 0,
+          last_error text,
+          idempotency_key text,
+          next_attempt_at timestamptz not null default now(),
+          created_at timestamptz not null default now(),
+          sent_at timestamptz
+        )`);
+        await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
+      }
+      const svcCountRows = await sql.query(
+        "select count(*)::int as total from services"
+      );
+      const hasServices = Number(svcCountRows[0]?.total ?? 0) > 0;
+      if (!hasServices) {
+        const { waNumber } = getEnv();
+        const defaultSettings = [
+          ["payment_enabled", INITIAL_PAYMENT_SETTINGS.enabled ? "1" : "0"],
+          ["bank_name", INITIAL_PAYMENT_SETTINGS.bankName],
+          ["bank_account", INITIAL_PAYMENT_SETTINGS.bankAccount],
+          ["bank_holder", INITIAL_PAYMENT_SETTINGS.bankHolder],
+          ["payment_note", INITIAL_PAYMENT_SETTINGS.note],
+          ["wa_number", waNumber || INITIAL_PAYMENT_SETTINGS.waNumber],
+          ["wa_display", INITIAL_PAYMENT_SETTINGS.waDisplay],
+          ["reminders_enabled", INITIAL_PAYMENT_SETTINGS.reminderEnabled ? "1" : "0"],
+          ["admin_digest_enabled", INITIAL_PAYMENT_SETTINGS.digestEnabled ? "1" : "0"],
+          ["reorder_enabled", INITIAL_PAYMENT_SETTINGS.reorderEnabled ? "1" : "0"]
+        ];
+        for (const [k, v] of defaultSettings) {
+          await sql.query(
+            `insert into app_settings (key, value) values ($1, $2) on conflict (key) do nothing`,
+            [k, v]
+          );
+        }
+        await sql.query(
+          `insert into promo_codes (code, type, value, min_order, max_discount, usage_limit, active)
+           values ('REORDER10', 'percent', 10, 100000, 100000, 500, true)
+           on conflict (code) do nothing`
+        );
+        for (const svc of INITIAL_SERVICES) {
+          await sql.query(
+            `insert into services (
+               id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+               min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
+               requires_file, price_note
+             ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+             on conflict (id) do nothing`,
+            [
+              svc.id,
+              svc.name,
+              svc.blurb,
+              svc.price_from,
+              svc.days,
+              svc.sort,
+              svc.active,
+              svc.pricing_model === "area" ? "per_unit" : svc.pricing_model,
+              svc.unit_label,
+              svc.min_qty,
+              svc.max_qty,
+              svc.category,
+              svc.pricing_model,
+              svc.min_price,
+              svc.round_to,
+              svc.min_area_m2,
+              svc.requires_file,
+              svc.price_note
+            ]
+          );
+          for (let gIdx = 0; gIdx < svc.option_groups.length; gIdx++) {
+            const grp = svc.option_groups[gIdx];
+            const gRows = await sql.query(
+              `insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+               values ($1,$2,$3,$4,$5,$6,$7,true)
+               on conflict (service_id, code) do update set label = excluded.label
+               returning id`,
+              [svc.id, grp.code, grp.label, grp.help ?? null, grp.select_type, grp.required, gIdx + 1]
+            );
+            const groupId = Number(gRows[0]?.id);
+            if (!groupId) continue;
+            for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
+              const opt = grp.options[oIdx];
+              await sql.query(
+                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,true)
+                 on conflict (group_id, code) do nothing`,
+                [
+                  groupId,
+                  opt.code,
+                  opt.label,
+                  opt.description ?? null,
+                  opt.price_delta,
+                  opt.delta_basis,
+                  Boolean(opt.is_default),
+                  oIdx + 1
+                ]
+              );
+            }
+          }
+        }
+      }
+      if (!hasAdmin) {
+        await sql.query(`create table if not exists admin_accounts (
+          id serial primary key,
+          username text unique not null,
+          label text not null default '',
+          password_hash text not null,
+          active boolean not null default true,
+          role text not null default 'operator',
+          token_version int not null default 0,
+          created_at timestamptz not null default now(),
+          updated_at timestamptz not null default now(),
+          last_login_at timestamptz
+        )`);
+      }
+      schemaReadyForUrl = databaseUrl;
+    } finally {
+      schemaInitPromise = null;
+    }
+  })();
+  return schemaInitPromise;
+}
+async function getReadySql() {
+  const { databaseUrl } = getEnv();
+  if (!databaseUrl) return null;
+  const sql = neon(databaseUrl);
+  await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
+  return sql;
+}
+function resolveStorePath() {
+  const preferredDir = path.resolve(process.cwd(), ".data");
+  try {
+    if (!fs.existsSync(preferredDir)) fs.mkdirSync(preferredDir, { recursive: true });
+    return path.join(preferredDir, "intorma-store.json");
+  } catch {
+    return "/tmp/intorma-store.json";
+  }
+}
+function createInitialLocalState() {
+  const env = getEnv();
+  return {
+    services: structuredClone(INITIAL_SERVICES),
+    orders: structuredClone(INITIAL_ORDERS),
+    promos: structuredClone(INITIAL_PROMOS),
+    reviews: structuredClone(INITIAL_REVIEWS),
+    settings: {
+      ...structuredClone(INITIAL_PAYMENT_SETTINGS),
+      waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
+    },
+    audits: [
+      {
+        id: "aud-1",
+        actor: "admin",
+        action: "SYSTEM_INIT",
+        target: "katalog",
+        detail: "18 layanan aktif dan konfigurasi pembayaran dimuat.",
+        created_at: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ],
+    nextOrderId: INITIAL_ORDERS.length + 1,
+    dailyCounters: {},
+    uploads: [],
+    payments: []
+  };
+}
+function readLocalStore() {
+  const storePath = resolveStorePath();
+  try {
+    if (!fs.existsSync(storePath)) {
+      const initial = createInitialLocalState();
+      fs.writeFileSync(storePath, JSON.stringify(initial, null, 2));
+      return initial;
+    }
+    const parsed = JSON.parse(fs.readFileSync(storePath, "utf-8"));
+    const base = createInitialLocalState();
+    return {
+      ...base,
+      ...parsed,
+      uploads: parsed.uploads ?? [],
+      payments: parsed.payments ?? []
+    };
+  } catch {
+    return createInitialLocalState();
+  }
+}
+function writeLocalStore(state) {
+  const storePath = resolveStorePath();
+  const dir = path.dirname(storePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${storePath}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  fs.renameSync(tmp, storePath);
+}
+function normalizePaymentReviewStatus(raw, paid) {
+  if (paid) return "approved";
+  const s = String(raw || "").toLowerCase();
+  if (s === "pending_review") return "pending_review";
+  if (s === "approved" || s === "paid") return "approved";
+  if (s === "rejected") return "rejected";
+  return "none";
+}
+function mapPgOrder(row, unitLabel = "paket") {
+  const paid = Boolean(row.paid);
+  return {
+    id: Number(row.id),
+    code: String(row.code),
+    service_id: String(row.service_id ?? "lain"),
+    service_label: String(row.service_label ?? row.service_name ?? "Layanan Studio"),
+    category: row.category === "print" || row.category === "other" ? row.category : "design",
+    name: String(row.name ?? ""),
+    wa: String(row.wa ?? ""),
+    brief: String(row.brief ?? ""),
+    file_link: String(row.file_url ?? row.ref_link ?? ""),
+    file_name: row.file_name ? String(row.file_name) : void 0,
+    qty: row.qty != null ? Number(row.qty) : null,
+    width_cm: row.width_cm != null ? Number(row.width_cm) : null,
+    height_cm: row.height_cm != null ? Number(row.height_cm) : null,
+    unit_label: String(row.unit_label ?? unitLabel ?? "paket"),
+    unit_rate: row.unit_rate != null ? Number(row.unit_rate) : null,
+    subtotal: row.subtotal != null ? Number(row.subtotal) : row.price != null ? Number(row.price) : null,
+    discount_amount: Number(row.discount_amount ?? 0),
+    promo_code: String(row.promo_code ?? ""),
+    price: row.price != null ? Number(row.price) : null,
+    paid,
+    payment_status: normalizePaymentReviewStatus(row.payment_status, paid),
+    payment_proof_note: row.payment_proof_note ? String(row.payment_proof_note) : void 0,
+    payment_proof_at: row.payment_proof_at ? String(row.payment_proof_at) : void 0,
+    status: asStatus(String(row.status ?? "menunggu")),
+    deadline_at: row.deadline_at ? new Date(String(row.deadline_at)).toISOString() : row.deadline ? new Date(String(row.deadline)).toISOString() : null,
+    admin_note: String(row.note ?? ""),
+    snapshot: row.options ?? null,
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+  };
+}
+function makeLocalOrderCode(store) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit"
+  }).formatToParts(/* @__PURE__ */ new Date());
+  const part = (type) => parts.find((p) => p.type === type)?.value ?? "00";
+  const dayKey = `${part("day")}${part("month")}${part("year")}`;
+  const current = store.dailyCounters[dayKey] ?? 0;
+  const nextSeq = current + 1;
+  store.dailyCounters[dayKey] = nextSeq;
+  return `INT-${dayKey}${String(nextSeq).padStart(3, "0")}`;
+}
+async function hashScryptPassword(password) {
+  const salt = crypto2.randomBytes(16).toString("hex");
+  const derived = await scryptAsync(password, salt, 64);
+  return `${salt}:${derived.toString("hex")}`;
+}
+async function verifyScryptHash(password, stored) {
+  if (!SCRYPT_HASH_RE.test(stored)) return false;
+  const [salt, hex] = stored.split(":");
+  const expected = Buffer.from(hex, "hex");
+  if (expected.length !== 64) return false;
+  const derived = await scryptAsync(password, salt, 64);
+  return crypto2.timingSafeEqual(expected, derived);
+}
+var storeRepo = {
+  async checkHealth() {
+    const started = Date.now();
+    const sql = await getReadySql();
+    if (!sql) {
+      readLocalStore();
+      return { ok: true, driver: "local-json", latencyMs: Date.now() - started };
+    }
+    try {
+      await sql.query("select 1");
+      return { ok: true, driver: "neon", latencyMs: Date.now() - started };
+    } catch {
+      return { ok: false, driver: "neon", latencyMs: Date.now() - started };
+    }
+  },
+  async needsAdminSetup() {
+    const env = getEnv();
+    if (env.adminPasswordEnabled && env.adminPassword) {
+      return { needsSetup: false, envPasswordConfigured: true };
+    }
+    const sql = await getReadySql();
+    if (sql) {
+      try {
+        const rows = await sql.query(
+          "select count(*)::int as total from admin_accounts where active = true"
+        );
+        return {
+          needsSetup: Number(rows[0]?.total ?? 0) === 0,
+          envPasswordConfigured: false
+        };
+      } catch {
+        return { needsSetup: true, envPasswordConfigured: false };
+      }
+    }
+    const local = readLocalStore();
+    return {
+      needsSetup: !local.adminPasswordHash,
+      envPasswordConfigured: false
+    };
+  },
+  async claimInitialAdmin(password) {
+    const status = await this.needsAdminSetup();
+    if (!status.needsSetup) {
+      return { ok: false, actor: "admin", error: "Akses admin sudah dikonfigurasi." };
+    }
+    if (password.length < 8) {
+      return { ok: false, actor: "admin", error: "Password minimal 8 karakter." };
+    }
+    const passwordHash = await hashScryptPassword(password);
+    const sql = await getReadySql();
+    if (sql) {
+      await sql.query(`
+        create table if not exists admin_accounts (
+          id serial primary key,
+          username text unique not null,
+          password_hash text not null,
+          active boolean not null default true,
+          last_login_at timestamptz,
+          created_at timestamptz not null default now()
+        )
+      `);
+      const existing = await sql.query(
+        "select count(*)::int as total from admin_accounts where active = true"
+      );
+      if (Number(existing[0]?.total ?? 0) > 0) {
+        return { ok: false, actor: "admin", error: "Akun admin sudah terdaftar." };
+      }
+      await sql.query(
+        `insert into admin_accounts (username, password_hash, active, last_login_at)
+         values ($1, $2, true, now())`,
+        ["admin", passwordHash]
+      );
+      return { ok: true, actor: "admin" };
+    }
+    const store = readLocalStore();
+    if (store.adminPasswordHash) {
+      return { ok: false, actor: "admin", error: "Akun admin sudah terdaftar." };
+    }
+    store.adminPasswordHash = passwordHash;
+    writeLocalStore(store);
+    return { ok: true, actor: "admin" };
+  },
+  async verifyAdminPassword(password) {
+    const env = getEnv();
+    if (!password) return { ok: false, actor: "admin" };
+    if (env.adminPasswordEnabled && env.adminPassword) {
+      const a = crypto2.createHash("sha256").update(password).digest();
+      const b = crypto2.createHash("sha256").update(env.adminPassword).digest();
+      if (crypto2.timingSafeEqual(a, b)) {
+        return { ok: true, actor: "admin (env)" };
+      }
+    }
+    const sql = await getReadySql();
+    if (sql) {
+      try {
+        const rows = await sql.query(
+          "select id, username, password_hash from admin_accounts where active = true"
+        );
+        for (const row of rows) {
+          if (await verifyScryptHash(password, String(row.password_hash))) {
+            await sql.query("update admin_accounts set last_login_at = now() where id = $1", [row.id]).catch(() => void 0);
+            return { ok: true, actor: row.username };
+          }
+        }
+      } catch {
+      }
+    } else {
+      const local = readLocalStore();
+      if (local.adminPasswordHash && await verifyScryptHash(password, local.adminPasswordHash)) {
+        return { ok: true, actor: "admin" };
+      }
+    }
+    return { ok: false, actor: "admin" };
+  },
+  async getSettings() {
+    const env = getEnv();
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().settings;
+    }
+    try {
+      const rows = await sql.query("select key, value from app_settings");
+      const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+      return {
+        enabled: map.payment_enabled !== "0",
+        bankName: map.bank_name ?? INITIAL_PAYMENT_SETTINGS.bankName,
+        bankAccount: map.bank_account ?? INITIAL_PAYMENT_SETTINGS.bankAccount,
+        bankHolder: map.bank_holder ?? INITIAL_PAYMENT_SETTINGS.bankHolder,
+        note: map.payment_note ?? INITIAL_PAYMENT_SETTINGS.note,
+        waNumber: map.wa_number || env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
+        waDisplay: map.wa_display || INITIAL_PAYMENT_SETTINGS.waDisplay,
+        reminderEnabled: map.reminders_enabled === "1",
+        digestEnabled: map.admin_digest_enabled !== "0",
+        reorderEnabled: map.reorder_enabled !== "0"
+      };
+    } catch {
+      return {
+        ...INITIAL_PAYMENT_SETTINGS,
+        waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
+      };
+    }
+  },
+  async updateSettings(patch) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      store.settings = { ...store.settings, ...patch };
+      writeLocalStore(store);
+      return store.settings;
+    }
+    const current = await this.getSettings();
+    const next = { ...current, ...patch };
+    const entries = [
+      ["payment_enabled", next.enabled ? "1" : "0"],
+      ["bank_name", next.bankName],
+      ["bank_account", next.bankAccount],
+      ["bank_holder", next.bankHolder],
+      ["payment_note", next.note],
+      ["wa_number", next.waNumber],
+      ["wa_display", next.waDisplay],
+      ["reminders_enabled", next.reminderEnabled ? "1" : "0"],
+      ["admin_digest_enabled", next.digestEnabled ? "1" : "0"],
+      ["reorder_enabled", next.reorderEnabled ? "1" : "0"]
+    ];
+    for (const [key, value] of entries) {
+      await sql.query(
+        `insert into app_settings (key, value, updated_at)
+         values ($1, $2, now())
+         on conflict (key) do update set value = excluded.value, updated_at = now()`,
+        [key, value]
+      );
+    }
+    return next;
+  },
+  async getServices(includeInactive = false) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const list = readLocalStore().services;
+      return (includeInactive ? list : list.filter((s) => s.active)).sort(
+        (a, b) => a.sort - b.sort || a.name.localeCompare(b.name)
+      );
+    }
+    try {
+      const rows = await sql.query(
+        `select id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+                min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
+                requires_file, price_note
+         from services
+         ${includeInactive ? "" : "where active = true"}
+         order by sort asc, name asc`
+      );
+      if (!rows.length) {
+        return includeInactive ? INITIAL_SERVICES : INITIAL_SERVICES.filter((s) => s.active);
+      }
+      const ids = rows.map((r) => String(r.id));
+      const groups = await sql.query(
+        `select id, service_id, code, label, help, select_type, required, sort, active
+         from service_option_groups
+         where ${includeInactive ? "true" : "active = true"} and service_id = any($1::text[])
+         order by sort asc, id asc`,
+        [ids]
+      );
+      const groupIds = groups.map((g) => Number(g.id));
+      const options = groupIds.length ? await sql.query(
+        `select id, group_id, code, label, description, price_delta, delta_basis, is_default, sort, active
+             from service_options
+             where ${includeInactive ? "true" : "active = true"} and group_id = any($1::int[])
+             order by sort asc, id asc`,
+        [groupIds]
+      ) : [];
+      const optByGroup = /* @__PURE__ */ new Map();
+      for (const o of options) {
+        const gid = Number(o.group_id);
+        const list = optByGroup.get(gid) ?? [];
+        list.push({
+          code: String(o.code),
+          label: String(o.label),
+          description: o.description ? String(o.description) : void 0,
+          price_delta: Number(o.price_delta ?? 0),
+          delta_basis: o.delta_basis === "order" ? "order" : "unit",
+          is_default: Boolean(o.is_default),
+          active: o.active !== false
+        });
+        optByGroup.set(gid, list);
+      }
+      const grpByService = /* @__PURE__ */ new Map();
+      for (const g of groups) {
+        const sid = String(g.service_id);
+        const list = grpByService.get(sid) ?? [];
+        list.push({
+          code: String(g.code),
+          label: String(g.label),
+          help: g.help ? String(g.help) : void 0,
+          select_type: g.select_type === "multi" ? "multi" : "single",
+          required: Boolean(g.required),
+          options: optByGroup.get(Number(g.id)) ?? []
+        });
+        grpByService.set(sid, list);
+      }
+      return rows.map((r) => {
+        const id = String(r.id);
+        const modelRaw = String(r.pricing_model || r.pricing_mode || "flat");
+        const pricingModel = modelRaw === "area" || modelRaw === "per_unit" ? modelRaw : "flat";
+        return {
+          id,
+          name: String(r.name),
+          blurb: String(r.blurb ?? ""),
+          category: r.category === "print" || r.category === "other" ? r.category : "design",
+          pricing_model: pricingModel,
+          unit_label: String(r.unit_label ?? ""),
+          price_from: Number(r.price_from ?? 0),
+          min_price: Number(r.min_price ?? 0),
+          min_qty: Number(r.min_qty ?? 1),
+          max_qty: Number(r.max_qty ?? 1e4),
+          round_to: Number(r.round_to ?? 0),
+          min_area_m2: Number(r.min_area_m2 ?? 1),
+          requires_file: Boolean(r.requires_file),
+          days: Number(r.days ?? 3),
+          sort: Number(r.sort ?? 0),
+          active: Boolean(r.active),
+          price_note: String(r.price_note ?? ""),
+          option_groups: grpByService.get(id) ?? []
+        };
+      });
+    } catch {
+      return INITIAL_SERVICES.filter((s) => includeInactive || s.active);
+    }
+  },
+  async createService(service) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      if (store.services.some((s) => s.id === service.id)) {
+        throw new Error("Slug ID layanan sudah digunakan.");
+      }
+      store.services.push(service);
+      writeLocalStore(store);
+      return service;
+    }
+    await sql.query(
+      `insert into services (
+         id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+         min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
+         requires_file, price_note
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+      [
+        service.id,
+        service.name,
+        service.blurb,
+        service.price_from,
+        service.days,
+        service.sort,
+        service.active,
+        service.pricing_model === "area" ? "per_unit" : service.pricing_model,
+        service.unit_label,
+        service.min_qty,
+        service.max_qty,
+        service.category,
+        service.pricing_model,
+        service.min_price,
+        service.round_to,
+        service.min_area_m2,
+        service.requires_file,
+        service.price_note
+      ]
+    );
+    return service;
+  },
+  async updateService(id, patch) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const svc = store.services.find((s) => s.id === id);
+      if (!svc) return null;
+      Object.assign(svc, patch);
+      writeLocalStore(store);
+      return svc;
+    }
+    const existing = (await this.getServices(true)).find((s) => s.id === id);
+    if (!existing) return null;
+    const next = { ...existing, ...patch };
+    await sql.query(
+      `update services set
+         name = $2, blurb = $3, price_from = $4, min_price = $5, days = $6,
+         active = $7, price_note = $8, category = $9, pricing_model = $10, unit_label = $11
+       where id = $1`,
+      [
+        id,
+        next.name,
+        next.blurb,
+        next.price_from,
+        next.min_price,
+        next.days,
+        next.active,
+        next.price_note,
+        next.category,
+        next.pricing_model,
+        next.unit_label
+      ]
+    );
+    return next;
+  },
+  async deleteService(id) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      store.services = store.services.filter((s) => s.id !== id);
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query("update services set active = false where id = $1", [id]);
+  },
+  async getPromos(onlyActive = false) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const promos = readLocalStore().promos;
+      return onlyActive ? promos.filter((p) => p.active) : promos;
+    }
+    try {
+      const rows = await sql.query(
+        `select id, code, type, value, min_order, max_discount, active, used_count
+         from promo_codes
+         ${onlyActive ? "where active = true" : ""}
+         order by id desc`
+      );
+      return rows.map((r) => ({
+        id: String(r.id),
+        code: String(r.code),
+        description: `Diskon kode ${String(r.code)}`,
+        type: r.type === "fixed" ? "fixed" : "percent",
+        value: Number(r.value ?? 0),
+        min_order: Number(r.min_order ?? 0),
+        max_discount: r.max_discount != null ? Number(r.max_discount) : null,
+        active: Boolean(r.active),
+        used_count: Number(r.used_count ?? 0)
+      }));
+    } catch {
+      return INITIAL_PROMOS;
+    }
+  },
+  async findPromoByCode(code) {
+    const clean = code.trim().toUpperCase();
+    const list = await this.getPromos(false);
+    return list.find((p) => p.code.toUpperCase() === clean);
+  },
+  async createPromo(promo) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      if (store.promos.some((p) => p.code === promo.code)) {
+        throw new Error("Kode promo sudah ada.");
+      }
+      const created = { ...promo, id: `promo-${Date.now()}` };
+      store.promos.unshift(created);
+      writeLocalStore(store);
+      return created;
+    }
+    const rows = await sql.query(
+      `insert into promo_codes (code, type, value, min_order, max_discount, active, used_count)
+       values ($1,$2,$3,$4,$5,$6,$7) returning id`,
+      [promo.code, promo.type, promo.value, promo.min_order, promo.max_discount, promo.active, 0]
+    );
+    return { ...promo, id: String(rows[0]?.id ?? Date.now()) };
+  },
+  async updatePromoActive(id, active) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = store.promos.find((p) => p.id === id);
+      if (!found) return null;
+      found.active = active;
+      writeLocalStore(store);
+      return found;
+    }
+    await sql.query("update promo_codes set active = $2 where id = $1", [Number(id), active]);
+    const list = await this.getPromos(false);
+    return list.find((p) => p.id === id) ?? null;
+  },
+  async deletePromo(id) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      store.promos = store.promos.filter((p) => p.id !== id);
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query("delete from promo_codes where id = $1", [Number(id)]);
+  },
+  async getOrders() {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().orders;
+    }
+    const rows = await sql.query(
+      `select o.*, s.category, s.unit_label,
+              p.reference as payment_proof_note, p.created_at as payment_proof_at
+       from orders o
+       left join services s on s.id = o.service_id
+       left join lateral (
+         select reference, created_at from payments
+         where order_id = o.id and provider = 'manual'
+         order by created_at desc limit 1
+       ) p on true
+       order by o.created_at desc
+       limit 250`
+    );
+    return rows.map((r) => mapPgOrder(r));
+  },
+  async getOrderByCode(rawCode) {
+    const code = normalizeCode(rawCode);
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().orders.find((o) => o.code === code) ?? null;
+    }
+    const rows = await sql.query(
+      `select o.*, s.category, s.unit_label,
+              p.reference as payment_proof_note, p.created_at as payment_proof_at
+       from orders o
+       left join services s on s.id = o.service_id
+       left join lateral (
+         select reference, created_at from payments
+         where order_id = o.id and provider = 'manual'
+         order by created_at desc limit 1
+       ) p on true
+       where o.code = $1
+       limit 1`,
+      [code]
+    );
+    return rows[0] ? mapPgOrder(rows[0]) : null;
+  },
+  async getOrdersByWa(wa) {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().orders.filter((o) => o.wa === wa);
+    }
+    const legacy = wa.startsWith("62") ? `0${wa.slice(2)}` : wa;
+    const rows = await sql.query(
+      `select o.*, s.category, s.unit_label
+       from orders o
+       left join services s on s.id = o.service_id
+       where o.wa = $1 or o.wa = $2
+       order by o.created_at desc
+       limit 100`,
+      [wa, legacy]
+    );
+    return rows.map((r) => mapPgOrder(r));
+  },
+  async createOrder(input) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const code2 = makeLocalOrderCode(store);
+      if (input.promoCode) {
+        const promo = store.promos.find((p2) => p2.code === input.promoCode);
+        if (promo) promo.used_count += 1;
+      }
+      const order = {
+        id: store.nextOrderId++,
+        code: code2,
+        service_id: input.service.id,
+        service_label: input.service.name,
+        category: input.service.category,
+        name: input.name,
+        wa: input.wa,
+        brief: input.brief,
+        file_link: input.fileLink,
+        file_name: input.fileName || void 0,
+        qty: input.qty,
+        width_cm: input.widthCm,
+        height_cm: input.heightCm,
+        unit_label: input.service.unit_label || (input.service.pricing_model === "area" ? "m\xB2" : "paket"),
+        unit_rate: input.unitRate,
+        subtotal: input.subtotal,
+        discount_amount: input.discountAmount,
+        promo_code: input.promoCode,
+        price: input.total,
+        paid: false,
+        payment_status: "none",
+        status: "menunggu",
+        deadline_at: input.deadlineAt,
+        admin_note: "",
+        snapshot: input.snapshot,
+        created_at: now,
+        updated_at: now
+      };
+      store.orders.unshift(order);
+      writeLocalStore(store);
+      return order;
+    }
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "2-digit",
+      year: "2-digit"
+    }).formatToParts(/* @__PURE__ */ new Date());
+    const p = (t) => parts.find((x) => x.type === t)?.value ?? "00";
+    const dayKey = `${p("day")}${p("month")}${p("year")}`;
+    const counterRows = await sql.query(
+      `insert into order_code_counters (day, last_seq) values ($1, 1)
+       on conflict (day) do update set last_seq = order_code_counters.last_seq + 1
+       returning last_seq`,
+      [dayKey]
+    );
+    const seq = Number(counterRows[0]?.last_seq ?? 1);
+    const code = `INT-${dayKey}${String(seq).padStart(3, "0")}`;
+    const accessToken = crypto2.randomBytes(16).toString("hex");
+    if (input.promoCode) {
+      await sql.query(
+        "update promo_codes set used_count = used_count + 1 where upper(code) = $1",
+        [input.promoCode.toUpperCase()]
+      );
+    }
+    const rows = await sql.query(
+      `insert into orders (
+         code, name, wa, service_id, service_label, brief, ref_link, file_url,
+         deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
+         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token
+       ) values (
+         $1,$2,$3,$4,$5,$6,$7,$7,
+         $8,$9,'menunggu',$10,$11,$12,$13,
+         $14,$15,$16,$17,$18,false,'unpaid',$19
+       ) returning *`,
+      [
+        code,
+        input.name,
+        input.wa,
+        input.service.id,
+        input.service.name,
+        input.brief,
+        input.fileLink || null,
+        input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
+        input.deadlineAt,
+        input.total,
+        input.subtotal,
+        input.discountAmount,
+        input.promoCode || null,
+        input.qty,
+        input.widthCm,
+        input.heightCm,
+        input.unitRate,
+        input.snapshot ? JSON.stringify(input.snapshot) : null,
+        accessToken
+      ]
+    );
+    return mapPgOrder(rows[0], input.service.unit_label);
+  },
+  async saveManualPaymentProof(code, note) {
+    const clean = normalizeCode(code);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      order.payment_status = "pending_review";
+      order.payment_proof_note = note;
+      order.payment_proof_at = (/* @__PURE__ */ new Date()).toISOString();
+      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+    const existing = await this.getOrderByCode(clean);
+    if (!existing) return null;
+    await sql.query(
+      `insert into payments (order_id, provider, method, amount, status, reference)
+       values ($1, 'manual', 'transfer', $2, 'pending', $3)`,
+      [existing.id, existing.price ?? 0, note]
+    );
+    await sql.query(
+      `update orders set payment_status = 'pending_review', updated_at = now() where id = $1`,
+      [existing.id]
+    );
+    return this.getOrderByCode(clean);
+  },
+  async updateOrder(code, patch) {
+    const clean = normalizeCode(code);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order2 = store.orders.find((o) => o.code === clean);
+      if (!order2) return null;
+      if (patch.status !== void 0) order2.status = patch.status;
+      if (typeof patch.paid === "boolean") {
+        order2.paid = patch.paid;
+        order2.payment_status = patch.paid ? "approved" : order2.payment_status === "approved" ? "none" : order2.payment_status;
+      }
+      if (patch.payment_status !== void 0) {
+        order2.payment_status = patch.payment_status;
+        if (patch.payment_status === "approved") order2.paid = true;
+        if (patch.payment_status === "rejected") order2.paid = false;
+      }
+      if (patch.price !== void 0) order2.price = patch.price;
+      if (patch.admin_note !== void 0) order2.admin_note = patch.admin_note;
+      if (patch.deadline_at !== void 0) order2.deadline_at = patch.deadline_at;
+      order2.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+      writeLocalStore(store);
+      return order2;
+    }
+    const order = await this.getOrderByCode(clean);
+    if (!order) return null;
+    const nextStatus = patch.status ?? order.status;
+    let nextPaid = typeof patch.paid === "boolean" ? patch.paid : order.paid;
+    let nextPayStatus = patch.payment_status ?? order.payment_status;
+    if (nextPayStatus === "approved") nextPaid = true;
+    if (nextPayStatus === "rejected") nextPaid = false;
+    const nextPrice = patch.price !== void 0 ? patch.price : order.price;
+    const nextNote = patch.admin_note !== void 0 ? patch.admin_note : order.admin_note;
+    const nextDeadline = patch.deadline_at !== void 0 ? patch.deadline_at : order.deadline_at;
+    await sql.query(
+      `update orders set
+         status = $2,
+         paid = $3,
+         paid_at = case when $3 and paid_at is null then now() else paid_at end,
+         payment_status = $4,
+         price = $5,
+         note = $6,
+         deadline_at = $7,
+         deadline = $8,
+         updated_at = now()
+       where id = $1`,
+      [
+        order.id,
+        nextStatus,
+        nextPaid,
+        nextPaid ? "paid" : nextPayStatus,
+        nextPrice,
+        nextNote,
+        nextDeadline,
+        nextDeadline ? nextDeadline.slice(0, 10) : null
+      ]
+    );
+    return this.getOrderByCode(clean);
+  },
+  async bulkUpdateOrders(codes, payload) {
+    let count = 0;
+    for (const raw of codes) {
+      const updated = await this.updateOrder(raw, {
+        status: payload.status,
+        paid: payload.paid,
+        payment_status: payload.paid ? "approved" : void 0
+      });
+      if (updated) count += 1;
+    }
+    return count;
+  },
+  async deleteOrder(code) {
+    const clean = normalizeCode(code);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = store.orders.length;
+      store.orders = store.orders.filter((o) => o.code !== clean);
+      writeLocalStore(store);
+      return store.orders.length < before;
+    }
+    const rows = await sql.query("delete from orders where code = $1 returning id", [clean]);
+    return rows.length > 0;
+  },
+  async getReviews(onlyApproved = false) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const reviews = readLocalStore().reviews;
+      return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
+    }
+    try {
+      const rows = await sql.query(
+        `select r.*, o.code as order_code
+         from reviews r
+         left join orders o on o.id = r.order_id
+         ${onlyApproved ? "where r.approved = true" : ""}
+         order by r.created_at desc
+         limit 100`
+      );
+      return rows.map((r) => ({
+        id: String(r.id),
+        order_code: r.order_code ? String(r.order_code) : void 0,
+        name: String(r.name),
+        role: "Pelanggan in.torma",
+        rating: Number(r.rating ?? 5),
+        comment: String(r.comment ?? ""),
+        approved: Boolean(r.approved),
+        created_at: new Date(String(r.created_at ?? Date.now())).toISOString()
+      }));
+    } catch {
+      return INITIAL_REVIEWS;
+    }
+  },
+  async createReview(input) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const review = {
+        id: `rev-${Date.now()}`,
+        order_code: input.orderCode,
+        name: input.name,
+        role: input.role,
+        rating: input.rating,
+        comment: input.comment,
+        approved: true,
+        created_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      store.reviews.unshift(review);
+      writeLocalStore(store);
+      return review;
+    }
+    let orderId = null;
+    if (input.orderCode) {
+      const order = await this.getOrderByCode(input.orderCode);
+      orderId = order?.id ?? null;
+    }
+    const rows = await sql.query(
+      `insert into reviews (order_id, name, rating, comment, approved)
+       values ($1, $2, $3, $4, true) returning id, created_at`,
+      [orderId, input.name, input.rating, input.comment]
+    );
+    return {
+      id: String(rows[0]?.id ?? Date.now()),
+      order_code: input.orderCode,
+      name: input.name,
+      role: input.role,
+      rating: input.rating,
+      comment: input.comment,
+      approved: true,
+      created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString()
+    };
+  },
+  async moderateReview(id, approved) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = store.reviews.find((r) => r.id === id);
+      if (!found) return null;
+      found.approved = approved;
+      writeLocalStore(store);
+      return found;
+    }
+    await sql.query("update reviews set approved = $2 where id = $1", [Number(id), approved]);
+    const list = await this.getReviews(false);
+    return list.find((r) => r.id === id) ?? null;
+  },
+  async addAudit(actor, action, target, detail) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      store.audits.unshift({
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        actor,
+        action,
+        target,
+        detail,
+        created_at: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query(
+      `insert into audit_log (actor, action, entity, entity_id, meta)
+         values ($1, $2, $3, $4, $5::jsonb)`,
+      [actor, action, target, target, JSON.stringify({ detail })]
+    ).catch(() => void 0);
+  },
+  async getAudits(limit = 60) {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().audits.slice(0, limit);
+    }
+    try {
+      const rows = await sql.query(
+        `select id, actor, action, entity, entity_id, meta, created_at
+         from audit_log order by created_at desc limit $1`,
+        [limit]
+      );
+      return rows.map((r) => {
+        const meta = r.meta;
+        return {
+          id: String(r.id),
+          actor: String(r.actor ?? "admin"),
+          action: String(r.action),
+          target: String(r.entity_id ?? r.entity ?? ""),
+          detail: meta?.detail || JSON.stringify(r.meta ?? ""),
+          created_at: new Date(String(r.created_at)).toISOString()
+        };
+      });
+    } catch {
+      return [];
+    }
+  },
+  async recordUpload(rec) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const created = { ...rec, id: store.uploads.length + 1 };
+      store.uploads.unshift(created);
+      writeLocalStore(store);
+      return created;
+    }
+    const rows = await sql.query(
+      `insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link)
+       values ($1,$2,$3,$4,'drive',$5,$6) returning id`,
+      [rec.code, rec.file_name, rec.mime, rec.size, rec.drive_file_id, rec.drive_web_link]
+    );
+    return { ...rec, id: Number(rows[0]?.id ?? 0) };
+  },
+  async getUploadByCode(code) {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().uploads.find((u) => u.code === code) ?? null;
+    }
+    const rows = await sql.query(
+      "select id, code, file_name, mime, size, drive_file_id, drive_web_link from uploads where code = $1 limit 1",
+      [code]
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      id: Number(r.id),
+      code: String(r.code),
+      file_name: String(r.file_name),
+      mime: String(r.mime),
+      size: Number(r.size),
+      drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
+      drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null
+    };
+  },
+  async saveMidtransCharge(orderId, charge) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      store.payments = [
+        charge,
+        ...store.payments.filter(
+          (p) => !(p.order_code === charge.order_code && p.provider === "midtrans" && p.status === "pending")
+        )
+      ];
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query(
+      `update payments set status = 'failed'
+       where order_id = $1 and provider = 'midtrans' and status = 'pending'`,
+      [orderId]
+    );
+    await sql.query(
+      `insert into payments (order_id, provider, method, amount, status, reference, raw)
+       values ($1, 'midtrans', $2, $3, 'pending', $4, $5::jsonb)`,
+      [
+        orderId,
+        charge.method,
+        charge.amount,
+        charge.order_id_used,
+        JSON.stringify({
+          order_id_used: charge.order_id_used,
+          expires_at: charge.expires_at,
+          qr_string: charge.qr_string,
+          va_number: charge.va_number,
+          bank: charge.bank
+        })
+      ]
+    );
+  },
+  async getPendingMidtransCharge(order) {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().payments.find(
+        (p) => p.order_code === order.code && p.provider === "midtrans" && p.status === "pending"
+      ) ?? null;
+    }
+    const rows = await sql.query(
+      `select method, amount, status,
+              coalesce(raw->>'order_id_used', reference) as order_id_used,
+              raw->>'expires_at' as expires_at,
+              raw->>'qr_string' as qr_string,
+              raw->>'va_number' as va_number,
+              raw->>'bank' as bank
+       from payments
+       where order_id = $1 and provider = 'midtrans' and status = 'pending'
+       order by created_at desc limit 1`,
+      [order.id]
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      order_code: order.code,
+      provider: "midtrans",
+      method: String(r.method),
+      amount: Number(r.amount),
+      status: String(r.status),
+      order_id_used: String(r.order_id_used ?? ""),
+      expires_at: r.expires_at ? String(r.expires_at) : null,
+      qr_string: r.qr_string ? String(r.qr_string) : void 0,
+      va_number: r.va_number ? String(r.va_number) : void 0,
+      bank: r.bank ? String(r.bank) : void 0
+    };
+  },
+  async settleMidtransOrder(orderCode, orderIdUsed) {
+    const clean = normalizeCode(orderCode);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order2 = store.orders.find((o) => o.code === clean);
+      if (!order2) return null;
+      order2.paid = true;
+      order2.payment_status = "approved";
+      order2.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+      const p = store.payments.find((x) => x.order_id_used === orderIdUsed);
+      if (p) p.status = "paid";
+      writeLocalStore(store);
+      return order2;
+    }
+    const order = await this.getOrderByCode(clean);
+    if (!order) return null;
+    await sql.query(
+      `update orders set paid = true, paid_at = coalesce(paid_at, now()),
+              payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
+       where id = $1`,
+      [order.id]
+    );
+    await sql.query(
+      `update payments set status = 'paid', paid_at = now()
+       where order_id = $1 and provider = 'midtrans' and (reference = $2 or raw->>'order_id_used' = $2)`,
+      [order.id, orderIdUsed]
+    );
+    return this.getOrderByCode(clean);
+  },
+  async enqueueWaOutbox(to, content, idempotencyKey, ok, err) {
+    const sql = await getReadySql();
+    if (!sql) return;
+    await sql.query(
+      `insert into wa_outbox (to_number, content, status, attempts, last_error, idempotency_key, sent_at)
+         values ($1, $2, $3, 1, $4, $5, $6)
+         on conflict (idempotency_key) where idempotency_key is not null do nothing`,
+      [
+        to,
+        content.slice(0, 4e3),
+        ok ? "sent" : "pending",
+        err ? err.slice(0, 500) : null,
+        idempotencyKey,
+        ok ? (/* @__PURE__ */ new Date()).toISOString() : null
+      ]
+    ).catch(() => void 0);
+  }
+};
+
+// server/gateways/midtrans.ts
+import crypto3 from "node:crypto";
+import QRCode from "qrcode";
+var EXPIRY_MINUTES = 60;
+function midtransBaseUrl() {
+  const env = getEnv();
+  return env.midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+}
+function midtransAuthHeader() {
+  const env = getEnv();
+  return `Basic ${Buffer.from(`${env.midtransServerKey}:`).toString("base64")}`;
+}
+function makeUniqueMidtransOrderId(code, method, price, attempt = 1) {
+  const digest = crypto3.createHash("sha256").update(`${code}|${method}|${Math.round(price)}|${attempt}`).digest("hex").slice(0, 8).toUpperCase();
+  return `${code}-P${digest}`;
+}
+async function createMidtransCharge(order, method, attempt = 1) {
+  const env = getEnv();
+  if (!env.midtrans.enabled) {
+    throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
+  }
+  if (env.midtrans.mismatch) {
+    throw new Error(
+      `Konfigurasi Midtrans tidak cocok (${env.midtrans.keyEnvironment} vs ${env.midtrans.environment}).`
+    );
+  }
+  const meta = GATEWAY_PAYMENT_METHODS.find((m) => m.id === method);
+  if (!meta) {
+    throw new Error("Metode pembayaran gateway tidak dikenal.");
+  }
+  const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
+  const body = {
+    payment_type: meta.kind === "qris" ? "qris" : "bank_transfer",
+    transaction_details: {
+      order_id: orderIdUsed,
+      gross_amount: Math.round(order.price)
+    },
+    customer_details: {
+      first_name: order.name,
+      phone: order.wa
+    },
+    custom_expiry: {
+      expiry_duration: EXPIRY_MINUTES,
+      unit: "minute"
+    }
+  };
+  if (meta.kind === "qris") {
+    body.qris = { acquirer: "gopay" };
+  } else {
+    body.bank_transfer = { bank: method.replace("_va", "") };
+  }
+  const response = await fetch(`${midtransBaseUrl()}/v2/charge`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      authorization: midtransAuthHeader(),
+      "Idempotency-Key": orderIdUsed
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(2e4)
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.transaction_id || !data.transaction_status) {
+    throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
+  }
+  const qrString = data.qr_string;
+  let qrDataUrl = qrString ? await QRCode.toDataURL(qrString, {
+    margin: 1,
+    width: 512,
+    errorCorrectionLevel: "M",
+    color: { dark: "#09090b", light: "#ffffff" }
+  }) : void 0;
+  if (!qrDataUrl && method === "qris") {
+    const action = data.actions?.find((item) => item.name === "generate-qr-code-v2") ?? data.actions?.find((item) => item.name === "generate-qr-code");
+    if (action?.url) {
+      const qrRes = await fetch(action.url, {
+        headers: { authorization: midtransAuthHeader() },
+        signal: AbortSignal.timeout(12e3)
+      }).catch(() => null);
+      if (qrRes?.ok) {
+        const buf = Buffer.from(await qrRes.arrayBuffer());
+        const contentType = qrRes.headers.get("content-type") ?? "image/png";
+        qrDataUrl = `data:${contentType};base64,${buf.toString("base64")}`;
+      }
+    }
+  }
+  const va = data.va_numbers?.[0];
+  const expiresAt = data.expiry_time ? (/* @__PURE__ */ new Date(data.expiry_time.replace(" ", "T") + "+07:00")).toISOString() : new Date(Date.now() + EXPIRY_MINUTES * 6e4).toISOString();
+  return {
+    method,
+    transactionId: data.transaction_id,
+    orderIdUsed: data.order_id ?? orderIdUsed,
+    status: data.transaction_status,
+    expiresAt,
+    qrString,
+    qrDataUrl,
+    vaNumber: va?.va_number ?? data.permata_va_number,
+    bank: meta.bank ?? va?.bank?.toUpperCase()
+  };
+}
+async function getMidtransStatus(orderIdUsed) {
+  const env = getEnv();
+  if (!env.midtrans.enabled) return null;
+  const response = await fetch(
+    `${midtransBaseUrl()}/v2/${encodeURIComponent(orderIdUsed)}/status`,
+    {
+      method: "GET",
+      headers: {
+        accept: "application/json",
+        authorization: midtransAuthHeader()
+      },
+      signal: AbortSignal.timeout(15e3)
+    }
+  );
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => null);
+  if (!data?.transaction_status || !data.gross_amount) return null;
+  return {
+    transactionStatus: data.transaction_status,
+    fraudStatus: data.fraud_status,
+    grossAmount: data.gross_amount,
+    transactionId: data.transaction_id,
+    paymentType: data.payment_type
+  };
+}
+function verifyMidtransSignature(orderId, statusCode, grossAmount, given) {
+  if (!/^[0-9a-f]{128}$/i.test(given)) return false;
+  const env = getEnv();
+  const actual = Buffer.from(given, "hex");
+  const keys = [env.midtransSignatureKey, env.midtransServerKey].filter(Boolean);
+  return keys.some((key) => {
+    const expectedHex = crypto3.createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${key}`).digest("hex");
+    const expected = Buffer.from(expectedHex, "hex");
+    return expected.length === actual.length && crypto3.timingSafeEqual(expected, actual);
+  });
+}
+function isMidtransSettled(status) {
+  return status === "settlement" || status === "capture";
+}
+
+// server/gateways/whatsapp.ts
+import crypto4 from "node:crypto";
+var FONNTE_BASE = "https://api.fonnte.com";
+var META_GRAPH_BASE = "https://graph.facebook.com";
+var MAX_LENGTH = 4e3;
+async function sendWhatsAppMessage(to, message) {
+  const env = getEnv();
+  const recipient = normalizeWA(to);
+  if (!recipient || !message.trim()) {
+    return {
+      ok: false,
+      provider: env.waProvider,
+      configured: env.waConfigured,
+      status: 0,
+      error: "Nomor tujuan atau pesan kosong."
+    };
+  }
+  if (!env.waConfigured) {
+    return {
+      ok: false,
+      provider: env.waProvider,
+      configured: false,
+      status: 0,
+      error: "Gateway WhatsApp belum dikonfigurasi."
+    };
+  }
+  if (env.waProvider === "fonnte") {
+    try {
+      const response = await fetch(`${FONNTE_BASE}/send`, {
+        method: "POST",
+        headers: {
+          Authorization: env.fonnteToken,
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        body: new URLSearchParams({
+          target: recipient,
+          message: message.slice(0, MAX_LENGTH),
+          countryCode: "0",
+          connectOnly: "false"
+        }),
+        signal: AbortSignal.timeout(15e3)
+      });
+      const data = await response.json().catch(() => null);
+      const ok = response.ok && data?.status === true;
+      return {
+        ok,
+        provider: "fonnte",
+        configured: true,
+        status: response.status,
+        error: ok ? void 0 : data?.reason || data?.detail || `HTTP ${response.status}`
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        provider: "fonnte",
+        configured: true,
+        status: 0,
+        error: err instanceof Error ? err.message : "Gagal menghubungi Fonnte."
+      };
+    }
+  }
+  if (env.waProvider === "cloud") {
+    try {
+      const response = await fetch(
+        `${META_GRAPH_BASE}/${env.metaWaVersion}/${env.metaWaPhoneId}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${env.metaWaToken}`,
+            "content-type": "application/json"
+          },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            to: recipient,
+            type: "text",
+            text: { body: message.slice(0, MAX_LENGTH), preview_url: false }
+          }),
+          signal: AbortSignal.timeout(15e3)
+        }
+      );
+      const data = await response.json().catch(() => null);
+      return {
+        ok: response.ok,
+        provider: "cloud",
+        configured: true,
+        status: response.status,
+        error: response.ok ? void 0 : data?.error?.message || `HTTP ${response.status}`
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        provider: "cloud",
+        configured: true,
+        status: 0,
+        error: err instanceof Error ? err.message : "Gagal menghubungi Meta Cloud API."
+      };
+    }
+  }
+  try {
+    const response = await fetch(
+      `${env.openwaBaseUrl}/api/sessions/${encodeURIComponent(env.openwaSession)}/messages/send-text`,
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": env.openwaApiKey
+        },
+        body: JSON.stringify({
+          chatId: `${recipient}@c.us`,
+          text: message.slice(0, MAX_LENGTH)
+        }),
+        signal: AbortSignal.timeout(12e3)
+      }
+    );
+    return {
+      ok: response.ok,
+      provider: "openwa",
+      configured: true,
+      status: response.status,
+      error: response.ok ? void 0 : `OpenWA HTTP ${response.status}`
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      provider: "openwa",
+      configured: true,
+      status: 0,
+      error: err instanceof Error ? err.message : "OpenWA tidak terjangkau."
+    };
+  }
+}
+async function lookupWhatsAppStatus() {
+  const env = getEnv();
+  const startedAt = Date.now();
+  if (!env.waConfigured) {
+    return {
+      configured: false,
+      provider: env.waProvider,
+      reachable: false,
+      sessionStatus: null,
+      device: null,
+      latencyMs: 0,
+      error: env.waProvider === "fonnte" ? "FONNTE_TOKEN belum diisi." : env.waProvider === "cloud" ? "META_WA_TOKEN atau META_WA_PHONE_ID belum diisi." : "OPENWA_BASE_URL atau OPENWA_API_KEY belum diisi."
+    };
+  }
+  if (env.waProvider === "fonnte") {
+    try {
+      const response = await fetch(`${FONNTE_BASE}/device`, {
+        method: "POST",
+        headers: { Authorization: env.fonnteToken },
+        signal: AbortSignal.timeout(5e3)
+      });
+      const device = await response.json().catch(() => null);
+      const connected = device?.device_status === "connect";
+      return {
+        configured: true,
+        provider: "fonnte",
+        reachable: response.ok,
+        sessionStatus: connected ? "ready" : device?.device_status ?? null,
+        device: device?.device ?? "fonnte",
+        quota: device?.quota,
+        latencyMs: Date.now() - startedAt,
+        error: response.ok && device?.status ? void 0 : device?.reason || void 0
+      };
+    } catch (err) {
+      return {
+        configured: true,
+        provider: "fonnte",
+        reachable: false,
+        sessionStatus: null,
+        device: "fonnte",
+        latencyMs: Date.now() - startedAt,
+        error: err instanceof Error ? err.message : "Fonnte tidak terjangkau."
+      };
+    }
+  }
+  if (env.waProvider === "cloud") {
+    try {
+      const response = await fetch(
+        `${META_GRAPH_BASE}/${env.metaWaVersion}/${env.metaWaPhoneId}?fields=verified_name`,
+        {
+          headers: { Authorization: `Bearer ${env.metaWaToken}` },
+          signal: AbortSignal.timeout(5e3)
+        }
+      );
+      const data = await response.json().catch(() => null);
+      return {
+        configured: true,
+        provider: "cloud",
+        reachable: response.ok,
+        sessionStatus: response.ok ? "ready" : null,
+        device: data?.verified_name ?? env.metaWaPhoneId,
+        latencyMs: Date.now() - startedAt,
+        error: response.ok ? void 0 : data?.error?.message || `HTTP ${response.status}`
+      };
+    } catch (err) {
+      return {
+        configured: true,
+        provider: "cloud",
+        reachable: false,
+        sessionStatus: null,
+        device: env.metaWaPhoneId,
+        latencyMs: Date.now() - startedAt,
+        error: err instanceof Error ? err.message : "Meta Cloud tidak terjangkau."
+      };
+    }
+  }
+  try {
+    const response = await fetch(
+      `${env.openwaBaseUrl}/api/sessions?name=${encodeURIComponent(env.openwaSession)}`,
+      {
+        headers: { "x-api-key": env.openwaApiKey },
+        signal: AbortSignal.timeout(5e3)
+      }
+    );
+    const list = await response.json().catch(() => []);
+    const match = Array.isArray(list) ? list.find((row) => row.name === env.openwaSession || row.id === env.openwaSession) : void 0;
+    return {
+      configured: true,
+      provider: "openwa",
+      reachable: response.ok,
+      sessionStatus: match?.status ?? null,
+      device: env.openwaSession,
+      latencyMs: Date.now() - startedAt,
+      error: response.ok ? void 0 : `OpenWA HTTP ${response.status}`
+    };
+  } catch (err) {
+    return {
+      configured: true,
+      provider: "openwa",
+      reachable: false,
+      sessionStatus: null,
+      device: env.openwaSession,
+      latencyMs: Date.now() - startedAt,
+      error: err instanceof Error ? err.message : "OpenWA tidak terjangkau."
+    };
+  }
+}
+function verifyWebhookSecret(given, expected) {
+  if (!given || !expected) return false;
+  const a = crypto4.createHash("sha256").update(given).digest();
+  const b = crypto4.createHash("sha256").update(expected).digest();
+  return a.length === b.length && crypto4.timingSafeEqual(a, b);
+}
+function verifyMetaSignature(rawBody, signatureHeader) {
+  const env = getEnv();
+  if (!env.metaWaAppSecret || !signatureHeader) return false;
+  const expected = `sha256=${crypto4.createHmac("sha256", env.metaWaAppSecret).update(rawBody).digest("hex")}`;
+  const a = Buffer.from(signatureHeader);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto4.timingSafeEqual(a, b);
+}
+
+// server/gateways/drive.ts
+import crypto5 from "node:crypto";
+var cachedToken = null;
+function createUploadToken(sessionId) {
+  const env = getEnv();
+  const expiresAt = Date.now() + 2 * 60 * 60 * 1e3;
+  const nonce = crypto5.randomBytes(8).toString("hex");
+  const payload = `${sessionId}.${expiresAt}.${nonce}`;
+  const sig = crypto5.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
+  return `${payload}.${sig}`;
+}
+function verifyUploadToken(token) {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 4) return null;
+  const [sessionId, expStr, nonce, sig] = parts;
+  const expiresAt = Number(expStr);
+  if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
+  const env = getEnv();
+  const payload = `${sessionId}.${expStr}.${nonce}`;
+  const expected = crypto5.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto5.timingSafeEqual(a, b)) return null;
+  return { sessionId };
+}
+function parseServiceAccountCredentials(raw) {
+  const trimmed = raw.trim();
+  const jsonText = trimmed.startsWith("{") ? trimmed : Buffer.from(trimmed, "base64").toString("utf8");
+  const parsed = JSON.parse(jsonText);
+  if (!parsed.client_email || !parsed.private_key) {
+    throw new Error("Format JSON service account Google Drive tidak lengkap.");
+  }
+  return {
+    client_email: parsed.client_email,
+    private_key: parsed.private_key.replace(/\\n/g, "\n")
+  };
+}
+async function getDriveAccessToken() {
+  if (cachedToken && Date.now() < cachedToken.expiresAt - 6e4) {
+    return cachedToken.value;
+  }
+  const env = getEnv();
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
+  const saRaw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || process.env.GDRIVE_SERVICE_ACCOUNT || "").trim();
+  if (env.driveAuthMode === "oauth" && clientId && clientSecret && refreshToken) {
+    const response2 = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token"
+      }),
+      signal: AbortSignal.timeout(15e3)
+    });
+    if (!response2.ok) {
+      throw new Error(`Gagal refresh token Google OAuth (HTTP ${response2.status})`);
+    }
+    const data2 = await response2.json();
+    cachedToken = {
+      value: data2.access_token,
+      expiresAt: Date.now() + (data2.expires_in || 3600) * 1e3
+    };
+    return data2.access_token;
+  }
+  if (!saRaw) {
+    throw new Error("Kredensial Google Drive belum dikonfigurasi.");
+  }
+  const creds = parseServiceAccountCredentials(saRaw);
+  const now = Math.floor(Date.now() / 1e3);
+  const encode = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
+    iss: creds.client_email,
+    scope: "https://www.googleapis.com/auth/drive.file",
+    aud: "https://oauth2.googleapis.com/token",
+    exp: now + 3600,
+    iat: now
+  })}`;
+  const sig = crypto5.sign("RSA-SHA256", Buffer.from(unsigned), crypto5.createPrivateKey(creds.private_key)).toString("base64url");
+  const response = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${unsigned}.${sig}`
+    }),
+    signal: AbortSignal.timeout(15e3)
+  });
+  if (!response.ok) {
+    throw new Error(`Gagal autentikasi service account Google (HTTP ${response.status})`);
+  }
+  const data = await response.json();
+  cachedToken = {
+    value: data.access_token,
+    expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
+  };
+  return data.access_token;
+}
+async function initDriveResumableUpload(input) {
+  const env = getEnv();
+  if (!env.driveEnabled || !env.driveFolderId) {
+    throw new Error("Google Drive belum dikonfigurasi.");
+  }
+  const token = await getDriveAccessToken();
+  const mime = input.mime || "application/octet-stream";
+  const headers = {
+    authorization: `Bearer ${token}`,
+    "content-type": "application/json; charset=UTF-8",
+    "x-upload-content-type": mime,
+    "x-upload-content-length": String(input.size)
+  };
+  if (input.origin) headers.origin = input.origin;
+  const response = await fetch(
+    "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true",
+    {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        name: input.name,
+        mimeType: mime,
+        parents: [env.driveFolderId]
+      }),
+      signal: AbortSignal.timeout(2e4)
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Google Drive menolak sesi upload (HTTP ${response.status})`);
+  }
+  const uploadUrl = response.headers.get("location");
+  if (!uploadUrl) {
+    throw new Error("Google Drive tidak mengembalikan URL sesi upload.");
+  }
+  return { uploadUrl, name: input.name };
+}
+async function getDriveFileMeta(fileId) {
+  const token = await getDriveAccessToken();
+  const response = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,webViewLink,parents&supportsAllDrives=true`,
+    {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(2e4)
+    }
+  );
+  if (!response.ok) {
+    throw new Error(`Gagal membaca metadata Drive (HTTP ${response.status})`);
+  }
+  const data = await response.json();
+  if (!data.id) throw new Error("ID file Google Drive tidak ditemukan.");
+  return {
+    id: data.id,
+    name: data.name ?? data.id,
+    mimeType: data.mimeType ?? "application/octet-stream",
+    size: Number(data.size ?? 0),
+    webViewLink: data.webViewLink ?? null,
+    parents: data.parents
+  };
+}
+async function streamDriveFile(fileId, range) {
+  const token = await getDriveAccessToken();
+  const headers = { authorization: `Bearer ${token}` };
+  if (range) headers.range = range;
+  const response = await fetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    {
+      headers,
+      signal: AbortSignal.timeout(12e4)
+    }
+  );
+  if (!response.ok && response.status !== 206) {
+    throw new Error(`Gagal mengambil file dari Google Drive (HTTP ${response.status})`);
+  }
+  return response;
+}
+
+// src/lib/pricing.ts
+function toNumber(value) {
+  if (value === null || value === void 0 || value === "") return NaN;
+  return Number(String(value).replace(/[^\d.,]/g, "").replace(",", "."));
+}
+function round2(value) {
+  return Math.round(value * 100) / 100;
+}
+function normalizeSelection(selected) {
+  const out = {};
+  if (!selected) return out;
+  for (const [key, value] of Object.entries(selected)) {
+    const list = Array.isArray(value) ? value : value ? [value] : [];
+    const clean = Array.from(
+      new Set(list.filter((v) => typeof v === "string" && v.length > 0))
+    );
+    if (clean.length) out[key] = clean;
+  }
+  return out;
+}
+function emptyQuote(unit, error) {
+  return {
+    price: null,
+    subtotal: null,
+    qty: null,
+    unitRate: null,
+    area: null,
+    unit,
+    lines: [],
+    options: [],
+    snapshot: null,
+    error
+  };
+}
+function optionDeltaDetail(option, mode, unit) {
+  if (option.delta_basis === "order" || mode === "flat") {
+    return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)} sekali`;
+  }
+  const suffix = mode === "area" ? "/m\xB2" : `/${unit}`;
+  return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)}${suffix}`;
+}
+function calculateQuote(service, input = {}) {
+  const mode = service.pricing_model ?? "flat";
+  const unit = service.unit_label || (mode === "area" ? "m\xB2" : "unit");
+  const rate = Number(service.price_from ?? 0);
+  const groups = service.option_groups ?? [];
+  const selected = normalizeSelection(input.selected);
+  let multiplier = 1;
+  let qty = null;
+  let area = null;
+  let width = null;
+  let height = null;
+  if (mode === "area") {
+    width = toNumber(input.widthCm);
+    height = toNumber(input.heightCm);
+    if (!Number.isFinite(width) || width <= 0) {
+      return emptyQuote(unit, "Isi lebar dalam cm (contoh: 300).");
+    }
+    if (!Number.isFinite(height) || height <= 0) {
+      return emptyQuote(unit, "Isi tinggi dalam cm (contoh: 100).");
+    }
+    if (width > 2e3 || height > 2e3) {
+      return emptyQuote(unit, "Ukuran maksimal 2000 cm (20 meter) per sisi.");
+    }
+    const minArea = Math.max(0.01, Number(service.min_area_m2 ?? 1));
+    area = round2(width * height / 1e4);
+    multiplier = Math.max(minArea, area);
+    qty = round2(multiplier);
+  } else if (mode === "per_unit") {
+    qty = toNumber(input.qty);
+    const minQty = Number(service.min_qty ?? 1);
+    const maxQty = Number(service.max_qty ?? 1e4);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      return emptyQuote(unit, `Isi jumlah dalam ${unit}.`);
+    }
+    if (qty < minQty) return emptyQuote(unit, `Minimal ${formatQty(minQty)} ${unit}.`);
+    if (qty > maxQty) return emptyQuote(unit, `Maksimal ${formatQty(maxQty)} ${unit}.`);
+    multiplier = qty;
+  }
+  if (rate <= 0) {
+    return emptyQuote(
+      unit,
+      "Harga layanan menyesuaikan brief. Kirim detail kebutuhan agar admin mengonfirmasi harga."
+    );
+  }
+  const baseAmount = Math.round(rate * multiplier);
+  const lines = [];
+  const options = [];
+  if (mode === "area") {
+    lines.push({
+      label: service.name,
+      detail: `${formatQty(multiplier)} m\xB2 \xD7 ${rupiah(rate)}`,
+      amount: baseAmount
+    });
+  } else if (mode === "per_unit") {
+    lines.push({
+      label: service.name,
+      detail: `${formatQty(multiplier)} ${unit} \xD7 ${rupiah(rate)}`,
+      amount: baseAmount
+    });
+  } else {
+    lines.push({
+      label: service.name,
+      detail: "Harga paket dasar",
+      amount: baseAmount
+    });
+  }
+  let optionsSum = 0;
+  for (const group of groups) {
+    const chosen = selected[group.code]?.length ? selected[group.code] : group.options.filter((o) => o.is_default).map((o) => o.code);
+    if (group.select_type === "single" && chosen.length > 1) {
+      return emptyQuote(unit, `Pilih satu opsi untuk ${group.label}.`);
+    }
+    if (group.required && chosen.length === 0) {
+      return emptyQuote(unit, `Pilih ${group.label.toLowerCase()} terlebih dahulu.`);
+    }
+    for (const code of chosen) {
+      const opt = group.options.find((o) => o.code === code && o.active !== false);
+      if (!opt) continue;
+      const amount = opt.delta_basis === "order" || mode === "flat" ? Math.round(opt.price_delta) : Math.round(opt.price_delta * multiplier);
+      optionsSum += amount;
+      options.push({
+        group: group.code,
+        group_label: group.label,
+        code: opt.code,
+        label: opt.label,
+        amount
+      });
+      if (amount > 0) {
+        lines.push({
+          label: `${group.label}: ${opt.label}`,
+          detail: optionDeltaDetail(opt, mode, unit),
+          amount
+        });
+      }
+    }
+  }
+  const rawSubtotal = baseAmount + optionsSum;
+  let total = rawSubtotal;
+  let minAdjustment = 0;
+  const minPrice = Number(service.min_price ?? 0);
+  if (minPrice > 0 && total < minPrice) {
+    minAdjustment = minPrice - total;
+    total = minPrice;
+    lines.push({
+      label: "Penyesuaian minimum order",
+      detail: `Minimum ${rupiah(minPrice)}`,
+      amount: minAdjustment
+    });
+  }
+  let roundingAdjustment = 0;
+  const roundTo = Number(service.round_to ?? 0);
+  if (roundTo > 0) {
+    const rounded = Math.ceil((total - 1e-6) / roundTo) * roundTo;
+    roundingAdjustment = rounded - total;
+    if (roundingAdjustment > 0) {
+      lines.push({
+        label: `Pembulatan ke ${rupiah(roundTo)}`,
+        amount: roundingAdjustment
+      });
+      total = rounded;
+    }
+  }
+  const measure = [];
+  if (mode === "area" && width != null && height != null) {
+    measure.push(
+      `Ukuran: ${formatQty(width)} \xD7 ${formatQty(height)} cm (${formatQty(area ?? 0)} m\xB2, tagih ${formatQty(multiplier)} m\xB2)`
+    );
+  } else if (mode === "per_unit" && qty != null) {
+    measure.push(`Jumlah: ${formatQty(qty)} ${unit}`);
+  }
+  for (const group of groups) {
+    const chosen = options.filter((o) => o.group === group.code);
+    if (chosen.length) {
+      measure.push(`${group.label}: ${chosen.map((o) => o.label).join(", ")}`);
+    }
+  }
+  const snapshot = {
+    version: 1,
+    mode,
+    summary: measure.join("\n"),
+    qty,
+    unit,
+    width_cm: width,
+    height_cm: height,
+    area_m2: area,
+    rate,
+    base_amount: baseAmount,
+    lines,
+    options,
+    subtotal: rawSubtotal,
+    min_adjustment: minAdjustment,
+    rounding_adjustment: roundingAdjustment,
+    total
+  };
+  return {
+    price: total,
+    subtotal: rawSubtotal,
+    qty,
+    unitRate: rate,
+    area,
+    unit,
+    lines,
+    options,
+    snapshot
+  };
+}
+function calculatePromoDiscount(promo, subtotal) {
+  if (!promo) return { discount: 0, error: "Kode promo tidak ditemukan." };
+  if (!promo.active) return { discount: 0, error: "Kode promo sudah tidak aktif." };
+  const base = Number(subtotal ?? 0);
+  if (base <= 0) return { discount: 0, error: "Isi spesifikasi pesanan terlebih dahulu." };
+  if (promo.min_order > 0 && base < promo.min_order) {
+    return {
+      discount: 0,
+      error: `Minimum order untuk kode ini ${rupiah(promo.min_order)}.`
+    };
+  }
+  let discount = 0;
+  if (promo.type === "percent") {
+    discount = Math.round(base * Math.max(0, promo.value) / 100);
+    if (promo.max_discount != null && promo.max_discount > 0) {
+      discount = Math.min(discount, Math.round(promo.max_discount));
+    }
+  } else {
+    discount = Math.round(Math.max(0, promo.value));
+  }
+  return { discount: Math.max(0, Math.min(discount, base)) };
+}
+
+// src/lib/analytics.ts
+function buildCustomerSummaries(orders) {
+  const byWa = /* @__PURE__ */ new Map();
+  const sorted = [...orders].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+  for (const order of sorted) {
+    const key = order.wa || `anon-${order.name}`;
+    const existing = byWa.get(key);
+    const price = Number(order.price ?? 0);
+    if (!existing) {
+      byWa.set(key, {
+        wa: order.wa,
+        name: order.name,
+        orders: 1,
+        paid_orders: order.paid ? 1 : 0,
+        spent: order.paid ? price : 0,
+        due: !order.paid && order.status !== "batal" ? price : 0,
+        last_at: order.created_at,
+        first_at: order.created_at,
+        history: [order]
+      });
+    } else {
+      existing.orders += 1;
+      if (order.paid) {
+        existing.paid_orders += 1;
+        existing.spent += price;
+      } else if (order.status !== "batal") {
+        existing.due += price;
+      }
+      if (new Date(order.created_at).getTime() < new Date(existing.first_at).getTime()) {
+        existing.first_at = order.created_at;
+      }
+      existing.history.push(order);
+    }
+  }
+  return Array.from(byWa.values()).sort(
+    (a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()
+  );
+}
+
+// server/app.ts
+function signAdminToken(actor) {
+  const env = getEnv();
+  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1e3;
+  const nonce = crypto6.randomBytes(8).toString("hex");
+  const actorB64 = Buffer.from(actor).toString("base64url");
+  const payload = `${actorB64}.${expiresAt}.${nonce}`;
+  const sig = crypto6.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
+  return `${payload}.${sig}`;
+}
+function verifyAdminHeader(req) {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) return { ok: false, actor: "admin" };
+  const token = auth.slice(7).trim();
+  const parts = token.split(".");
+  if (parts.length !== 4) return { ok: false, actor: "admin" };
+  const [actorB64, expStr, nonce, sig] = parts;
+  const expiresAt = Number(expStr);
+  if (!actorB64 || !Number.isFinite(expiresAt) || expiresAt < Date.now()) {
+    return { ok: false, actor: "admin" };
+  }
+  const env = getEnv();
+  const payload = `${actorB64}.${expStr}.${nonce}`;
+  const expected = crypto6.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto6.timingSafeEqual(a, b)) {
+    return { ok: false, actor: "admin" };
+  }
+  try {
+    return { ok: true, actor: Buffer.from(actorB64, "base64url").toString("utf8") || "admin" };
+  } catch {
+    return { ok: true, actor: "admin" };
+  }
+}
+function createApiApp() {
+  const app2 = express();
+  app2.use(
+    express.json({
+      limit: "5mb",
+      verify: (req, _res, buf) => {
+        req.rawBody = buf.toString("utf8");
+      }
+    })
+  );
+  app2.use((req, _res, next) => {
+    if (!req.url.startsWith("/api") && req.url !== "/" && !req.url.startsWith("/?")) {
+      req.url = `/api${req.url}`;
+    }
+    next();
+  });
+  app2.get("/", (_req, res) => {
+    res.json({ ok: true, name: "in.torma api", status: "ready" });
+  });
+  app2.get("/api/health", async (_req, res) => {
+    const env = getEnv();
+    const db = await storeRepo.checkHealth();
+    res.status(db.ok ? 200 : 503).json({
+      ok: db.ok,
+      db: db.driver,
+      latencyMs: db.latencyMs,
+      gateways: {
+        midtrans: env.midtrans.enabled,
+        midtransEnv: env.midtrans.environment,
+        wa: env.waConfigured,
+        waProvider: env.waProvider,
+        drive: env.driveEnabled
+      },
+      time: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  });
+  app2.get("/api/bootstrap", async (_req, res) => {
+    const env = getEnv();
+    const [activeServices, settings, approvedReviews, orders] = await Promise.all([
+      storeRepo.getServices(false),
+      storeRepo.getSettings(),
+      storeRepo.getReviews(true),
+      storeRepo.getOrders()
+    ]);
+    const publicActivity = orders.filter((o) => o.status !== "batal").slice(0, 6).map((o) => ({
+      id: o.id,
+      service: o.service_label,
+      status: o.status,
+      created_at: o.created_at
+    }));
+    res.json({
+      services: activeServices,
+      settings,
+      reviews: approvedReviews,
+      activity: publicActivity,
+      gateways: {
+        midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+        midtransEnvironment: env.midtrans.environment,
+        driveEnabled: env.driveEnabled,
+        waProvider: env.waProvider,
+        waConfigured: env.waConfigured,
+        siteUrl: env.siteUrl,
+        vapidPublicKey: env.vapidPublicKey
+      }
+    });
+  });
+  app2.post("/api/promo/validate", async (req, res) => {
+    const { code, subtotal } = req.body ?? {};
+    const normalized = String(code ?? "").trim().toUpperCase();
+    if (!normalized) {
+      return res.status(400).json({ valid: false, error: "Masukkan kode promo." });
+    }
+    const promo = await storeRepo.findPromoByCode(normalized);
+    const result = calculatePromoDiscount(promo, Number(subtotal ?? 0));
+    if (result.error) {
+      return res.status(400).json({ valid: false, error: result.error });
+    }
+    res.json({
+      valid: true,
+      promo: {
+        code: promo.code,
+        description: promo.description,
+        type: promo.type,
+        value: promo.value
+      },
+      discount: result.discount
+    });
+  });
+  app2.post("/api/orders", async (req, res) => {
+    const body = req.body ?? {};
+    const services = await storeRepo.getServices(false);
+    const service = services.find((s) => s.id === body.serviceId && s.active);
+    if (!service) {
+      return res.status(400).json({ error: "Layanan tidak ditemukan atau sedang nonaktif." });
+    }
+    const name = String(body.name ?? "").trim();
+    const wa = normalizeWA(String(body.wa ?? ""));
+    const brief = String(body.brief ?? "").trim();
+    const fileLink = String(body.fileLink ?? "").trim();
+    const fileName = String(body.fileName ?? "").trim();
+    const promoInput = String(body.promoCode ?? "").trim().toUpperCase();
+    const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
+    if (name.length < 2) {
+      return res.status(400).json({ error: "Nama lengkap minimal 2 karakter." });
+    }
+    if (!wa) {
+      return res.status(400).json({ error: "Nomor WhatsApp tidak valid (contoh: 081234567890)." });
+    }
+    if (service.category === "design" && !body.designAck) {
+      return res.status(400).json({ error: "Centang persetujuan spesifikasi paket desain sebelum mengirim." });
+    }
+    if (service.requires_file && !fileLink && !fileName && brief.length < 10) {
+      return res.status(400).json({
+        error: "Layanan cetak memerlukan link file siap cetak atau catatan spesifikasi di brief."
+      });
+    }
+    let subtotal = null;
+    let total = null;
+    let discountAmount = 0;
+    let appliedPromo = "";
+    let snapshot = null;
+    let qty = null;
+    let widthCm = null;
+    let heightCm = null;
+    let unitRate = null;
+    if (service.price_from > 0) {
+      const quote = calculateQuote(service, {
+        qty: body.qty,
+        widthCm: body.widthCm,
+        heightCm: body.heightCm,
+        selected: body.selected
+      });
+      if (quote.error || quote.price == null) {
+        return res.status(400).json({ error: quote.error || "Spesifikasi belum lengkap." });
+      }
+      subtotal = quote.price;
+      total = quote.price;
+      snapshot = quote.snapshot;
+      qty = quote.qty;
+      widthCm = quote.snapshot?.width_cm ?? null;
+      heightCm = quote.snapshot?.height_cm ?? null;
+      unitRate = quote.unitRate;
+      if (promoInput) {
+        const promo = await storeRepo.findPromoByCode(promoInput);
+        const promoRes = calculatePromoDiscount(promo, subtotal);
+        if (!promoRes.error && promo) {
+          discountAmount = promoRes.discount;
+          total = Math.max(0, subtotal - discountAmount);
+          appliedPromo = promo.code;
+        }
+      }
+    }
+    const newOrder = await storeRepo.createOrder({
+      service,
+      name,
+      wa,
+      brief,
+      fileLink,
+      fileName: fileName || void 0,
+      qty,
+      widthCm,
+      heightCm,
+      unitRate,
+      subtotal,
+      discountAmount,
+      promoCode: appliedPromo,
+      total,
+      deadlineAt,
+      snapshot
+    });
+    await storeRepo.addAudit("pelanggan", "ORDER_CREATED", newOrder.code, `${name} memesan ${service.name}`);
+    const env = getEnv();
+    if (env.waConfigured) {
+      const trackUrl = `${env.siteUrl}/lacak/${newOrder.code}`;
+      const customerMsg = formatStudioWhatsAppOrderCreated({
+        code: newOrder.code,
+        name: newOrder.name,
+        service: newOrder.service_label,
+        total: newOrder.price,
+        deadlineAt: newOrder.deadline_at,
+        trackUrl
+      });
+      const waCust = await sendWhatsAppMessage(newOrder.wa, customerMsg);
+      await storeRepo.enqueueWaOutbox(newOrder.wa, customerMsg, `order-${newOrder.code}`, waCust.ok, waCust.error);
+      if (env.adminWaNumber && env.adminWaNumber !== newOrder.wa) {
+        const adminMsg = `Pesanan baru ${newOrder.code}
+${newOrder.name} (${newOrder.wa})
+${newOrder.service_label}`;
+        const waAdm = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+        await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `admin-${newOrder.code}`, waAdm.ok, waAdm.error);
+      }
+    }
+    res.status(201).json({ order: newOrder });
+  });
+  app2.get("/api/orders/:code", async (req, res) => {
+    const code = normalizeCode(req.params.code);
+    if (!isValidCode(code)) {
+      return res.status(400).json({ error: "Format kode pesanan tidak valid (contoh: INT-011226001)." });
+    }
+    const [order, settings] = await Promise.all([
+      storeRepo.getOrderByCode(code),
+      storeRepo.getSettings()
+    ]);
+    if (!order) {
+      return res.status(404).json({ error: `Pesanan dengan kode ${code} tidak ditemukan.` });
+    }
+    const env = getEnv();
+    res.json({
+      order,
+      settings,
+      midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch
+    });
+  });
+  app2.post("/api/orders/:code/payment-proof", async (req, res) => {
+    const code = normalizeCode(req.params.code);
+    const note = String(req.body?.note ?? "").trim();
+    if (!note || note.length < 4) {
+      return res.status(400).json({ error: "Tulis nama pengirim atau nomor referensi transfer." });
+    }
+    const order = await storeRepo.saveManualPaymentProof(code, note);
+    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    await storeRepo.addAudit("pelanggan", "PAYMENT_PROOF_SUBMITTED", code, note);
+    res.json({ order });
+  });
+  app2.post("/api/payment/charge", async (req, res) => {
+    const env = getEnv();
+    if (!env.midtrans.enabled) {
+      return res.status(503).json({ error: "Payment gateway Midtrans belum diaktifkan." });
+    }
+    const code = normalizeCode(String(req.body?.code ?? ""));
+    const method = String(req.body?.method ?? "qris");
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    if (order.paid) return res.status(400).json({ error: "Pesanan ini sudah lunas." });
+    if (!order.price || order.price < 1e3) {
+      return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
+    }
+    try {
+      const charge = await createMidtransCharge(
+        { code: order.code, price: order.price, name: order.name, wa: order.wa },
+        method
+      );
+      await storeRepo.saveMidtransCharge(order.id, {
+        order_code: order.code,
+        provider: "midtrans",
+        method: charge.method,
+        amount: order.price,
+        status: "pending",
+        order_id_used: charge.orderIdUsed,
+        expires_at: charge.expiresAt,
+        qr_string: charge.qrString,
+        va_number: charge.vaNumber,
+        bank: charge.bank
+      });
+      await storeRepo.addAudit("pelanggan", "MIDTRANS_CHARGE_CREATED", order.code, `${charge.method} \xB7 ${charge.orderIdUsed}`);
+      res.json(charge);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : "Gagal membuat tagihan Midtrans."
+      });
+    }
+  });
+  app2.get("/api/payment/status", async (req, res) => {
+    const code = normalizeCode(String(req.query.code ?? ""));
+    if (!isValidCode(code)) {
+      return res.status(400).json({ ok: false, error: "Kode pesanan tidak valid." });
+    }
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order) return res.status(404).json({ ok: false, error: "Pesanan tidak ditemukan." });
+    if (order.paid) return res.json({ ok: true, paid: true, status: order.status });
+    const pending = await storeRepo.getPendingMidtransCharge(order);
+    if (!pending?.order_id_used) {
+      return res.json({ ok: true, paid: false, pending: false, status: order.status });
+    }
+    const status = await getMidtransStatus(pending.order_id_used).catch(() => null);
+    if (status && isMidtransSettled(status.transactionStatus)) {
+      const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
+      await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
+      return res.json({ ok: true, paid: true, status: updated?.status ?? order.status });
+    }
+    res.json({
+      ok: true,
+      paid: false,
+      pending: true,
+      method: pending.method,
+      expiresAt: pending.expires_at,
+      transactionStatus: status?.transactionStatus ?? "pending"
+    });
+  });
+  app2.post("/api/payment/webhook", async (req, res) => {
+    const env = getEnv();
+    if (!env.midtrans.enabled) return res.status(503).json({ ok: false });
+    const body = req.body ?? {};
+    const orderId = String(body.order_id ?? "");
+    const statusCode = String(body.status_code ?? "");
+    const grossAmount = String(body.gross_amount ?? "");
+    const signature = String(body.signature_key ?? "");
+    if (!orderId || !statusCode || !grossAmount || !signature) {
+      return res.status(400).json({ ok: false, error: "Payload tidak lengkap." });
+    }
+    if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) {
+      return res.status(403).json({ ok: false, error: "Signature tidak cocok." });
+    }
+    const fresh = await getMidtransStatus(orderId).catch(() => null);
+    const txStatus = fresh?.transactionStatus ?? String(body.transaction_status ?? "");
+    const orderCode = orderCodeFromMidtransId(orderId);
+    if (isMidtransSettled(txStatus)) {
+      await storeRepo.settleMidtransOrder(orderCode, orderId);
+      await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
+    }
+    res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
+  });
+  app2.get("/api/upload/session", (_req, res) => {
+    const env = getEnv();
+    if (!env.driveEnabled) {
+      return res.status(503).json({ error: "Google Drive belum aktif di server.", drive: false });
+    }
+    const sessionId = crypto6.randomBytes(8).toString("hex");
+    const token = createUploadToken(sessionId);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ token, drive: true });
+  });
+  app2.post("/api/drive/init-upload", async (req, res) => {
+    const env = getEnv();
+    if (!env.driveEnabled) {
+      return res.status(503).json({ error: "Google Drive belum dikonfigurasi.", drive: false });
+    }
+    const tokenData = verifyUploadToken(req.headers["x-upload-token"]);
+    if (!tokenData) {
+      return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
+    }
+    const fileName = String(req.body?.fileName ?? "").trim().slice(0, 200);
+    const mimeType = String(req.body?.mimeType ?? "application/octet-stream").trim();
+    const fileSize = Number(req.body?.fileSize ?? 0);
+    if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 200 * 1024 * 1024) {
+      return res.status(400).json({ error: "Nama atau ukuran file tidak valid (maks 200 MB)." });
+    }
+    try {
+      const origin = trustedUploadOrigin(req.headers.origin, env.siteUrl, env.isProduction);
+      const session = await initDriveResumableUpload({
+        name: fileName,
+        mime: mimeType,
+        size: Math.floor(fileSize),
+        origin
+      });
+      res.json({ uploadUrl: session.uploadUrl, formattedFileName: session.name });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : "Gagal menyiapkan sesi Google Drive."
+      });
+    }
+  });
+  app2.post("/api/drive/finalize-upload", async (req, res) => {
+    const env = getEnv();
+    if (!env.driveEnabled) {
+      return res.status(503).json({ error: "Google Drive belum dikonfigurasi." });
+    }
+    const tokenData = verifyUploadToken(req.headers["x-upload-token"]);
+    if (!tokenData) {
+      return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
+    }
+    const driveFileId = String(req.body?.driveFileId ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) {
+      return res.status(400).json({ error: "ID file Google Drive tidak valid." });
+    }
+    try {
+      const meta = await getDriveFileMeta(driveFileId);
+      const code = `u${tokenData.sessionId.slice(0, 6)}${Date.now().toString(36)}`;
+      const saved = await storeRepo.recordUpload({
+        code,
+        file_name: meta.name,
+        mime: meta.mimeType,
+        size: meta.size,
+        drive_file_id: meta.id,
+        drive_web_link: meta.webViewLink
+      });
+      res.json({
+        id: saved.id,
+        code: saved.code,
+        url: meta.webViewLink || `/api/upload/${saved.code}`,
+        proxyUrl: `/api/upload/${saved.code}`,
+        name: saved.file_name,
+        size: saved.size,
+        mime: saved.mime,
+        storage: "drive"
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : "Gagal memverifikasi file di Google Drive."
+      });
+    }
+  });
+  app2.get("/api/upload/:code", async (req, res) => {
+    const upload = await storeRepo.getUploadByCode(req.params.code);
+    if (!upload || !upload.drive_file_id) {
+      return res.status(404).send("File tidak ditemukan.");
+    }
+    try {
+      const upstream = await streamDriveFile(upload.drive_file_id, req.headers.range);
+      res.status(upstream.status === 206 ? 206 : 200);
+      res.setHeader("Content-Type", upstream.headers.get("content-type") || upload.mime);
+      res.setHeader(
+        "Content-Disposition",
+        `inline; filename="${upload.file_name.replace(/["\\]/g, "_")}"`
+      );
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.send(buf);
+    } catch {
+      res.status(502).send("Gagal mengambil file dari Google Drive.");
+    }
+  });
+  const handleWaWebhookGet = (req, res) => {
+    const env = getEnv();
+    const mode = String(req.query["hub.mode"] ?? "");
+    const token = String(req.query["hub.verify_token"] ?? "");
+    const challenge = String(req.query["hub.challenge"] ?? "");
+    if (mode === "subscribe" && env.metaWaVerifyToken && token === env.metaWaVerifyToken) {
+      return res.status(200).send(challenge);
+    }
+    res.status(403).json({ ok: false });
+  };
+  const handleWaWebhookPost = async (req, res) => {
+    const env = getEnv();
+    const body = req.body ?? {};
+    const rawBody = req.rawBody ?? JSON.stringify(body);
+    const isCloud = Boolean(body && body.object === "whatsapp_business_account");
+    if (isCloud) {
+      const sig = String(req.headers["x-hub-signature-256"] ?? "");
+      if (!verifyMetaSignature(rawBody, sig)) {
+        return res.status(401).json({ ok: false });
+      }
+    } else {
+      const pathSecret = String(req.params.secret ?? "");
+      const headerSecret = String(req.headers["x-webhook-secret"] ?? "");
+      if (!verifyWebhookSecret(pathSecret, env.waWebhookSecret) && !verifyWebhookSecret(headerSecret, env.waWebhookSecret)) {
+        return res.status(401).json({ ok: false });
+      }
+    }
+    const sender = String(
+      body.sender ?? body?.data?.from ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from ?? ""
+    );
+    const text = String(
+      body.message ?? body?.data?.body ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body ?? ""
+    ).trim();
+    const codeMatch = /\b(INT-\d{9,12})\b/i.exec(text);
+    if (sender && codeMatch) {
+      const order = await storeRepo.getOrderByCode(codeMatch[1]);
+      if (order) {
+        const reply = formatStudioWhatsAppStatusUpdate({
+          code: order.code,
+          name: order.name,
+          status: order.status,
+          price: order.price,
+          paid: order.paid,
+          note: order.admin_note,
+          trackUrl: `${env.siteUrl}/lacak/${order.code}`
+        });
+        await sendWhatsAppMessage(sender, reply);
+      }
+    }
+    res.json({ ok: true });
+  };
+  app2.get("/api/wa/webhook", handleWaWebhookGet);
+  app2.get("/api/wa/webhook/:secret", handleWaWebhookGet);
+  app2.post("/api/wa/webhook", handleWaWebhookPost);
+  app2.post("/api/wa/webhook/:secret", handleWaWebhookPost);
+  const handleCronReminders = async (req, res) => {
+    const env = getEnv();
+    const auth = String(req.headers.authorization ?? "");
+    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    const isLocal = req.hostname === "localhost" || req.hostname === "127.0.0.1";
+    if (!(env.allowLocalCron && isLocal)) {
+      if (!env.cronSecret || !verifyWebhookSecret(token, env.cronSecret)) {
+        return res.status(401).json({ ok: false, error: "Unauthorized cron trigger." });
+      }
+    }
+    const settings = await storeRepo.getSettings();
+    const orders = await storeRepo.getOrders();
+    let reminded = 0;
+    if (settings.reminderEnabled && env.waConfigured) {
+      const soonCutoff = Date.now() + 48 * 60 * 60 * 1e3;
+      const candidates = orders.filter(
+        (o) => o.status !== "selesai" && o.status !== "batal" && (o.deadline_at && new Date(o.deadline_at).getTime() <= soonCutoff || o.price != null && !o.paid)
+      ).slice(0, 20);
+      for (const order of candidates) {
+        const msg = formatStudioWhatsAppStatusUpdate({
+          code: order.code,
+          name: order.name,
+          status: order.status,
+          price: order.price,
+          paid: order.paid,
+          trackUrl: `${env.siteUrl}/lacak/${order.code}`
+        });
+        const r = await sendWhatsAppMessage(order.wa, msg);
+        await storeRepo.enqueueWaOutbox(
+          order.wa,
+          msg,
+          `cron-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}-${order.code}`,
+          r.ok,
+          r.error
+        );
+        if (r.ok) reminded += 1;
+      }
+    }
+    await storeRepo.addAudit("cron", "CRON_REMINDERS", "scheduler", `Diproses ${reminded} pengingat WA.`);
+    res.json({ ok: true, reminded, waConfigured: env.waConfigured });
+  };
+  app2.get("/api/cron/reminders", handleCronReminders);
+  app2.post("/api/cron/reminders", handleCronReminders);
+  app2.post("/api/customer/auth", async (req, res) => {
+    const wa = normalizeWA(String(req.body?.wa ?? ""));
+    const name = String(req.body?.name ?? "").trim();
+    if (!wa) {
+      return res.status(400).json({ error: "Masukkan nomor WhatsApp yang valid." });
+    }
+    const orders = await storeRepo.getOrdersByWa(wa);
+    const resolvedName = name || orders[0]?.name || "Pelanggan in.torma";
+    res.json({ customer: { name: resolvedName, wa }, orders });
+  });
+  app2.post("/api/reviews", async (req, res) => {
+    const { orderCode, name, role, rating, comment } = req.body ?? {};
+    const cleanComment = String(comment ?? "").trim();
+    const cleanName = String(name ?? "").trim();
+    if (cleanName.length < 2 || cleanComment.length < 8) {
+      return res.status(400).json({ error: "Nama dan ulasan singkat wajib diisi." });
+    }
+    const review = await storeRepo.createReview({
+      orderCode: orderCode ? normalizeCode(String(orderCode)) : void 0,
+      name: cleanName,
+      role: String(role ?? "Pelanggan in.torma").trim() || "Pelanggan in.torma",
+      rating: Math.min(5, Math.max(1, Number(rating ?? 5))),
+      comment: cleanComment
+    });
+    await storeRepo.addAudit("pelanggan", "REVIEW_SUBMITTED", review.order_code || review.name, cleanComment);
+    res.status(201).json({ review });
+  });
+  app2.get("/api/admin/auth-status", async (_req, res) => {
+    const status = await storeRepo.needsAdminSetup();
+    res.json(status);
+  });
+  app2.post("/api/admin/bootstrap", async (req, res) => {
+    const password = String(req.body?.password ?? "");
+    const claimed = await storeRepo.claimInitialAdmin(password);
+    if (!claimed.ok) {
+      return res.status(409).json({ error: claimed.error || "Setup awal admin sudah dikunci." });
+    }
+    const token = signAdminToken(claimed.actor);
+    await storeRepo.addAudit(claimed.actor, "ADMIN_BOOTSTRAP", "auth", "Setup password admin awal");
+    res.status(201).json({ token, actor: claimed.actor });
+  });
+  app2.post("/api/admin/login", async (req, res) => {
+    const password = String(req.body?.password ?? "");
+    const verified = await storeRepo.verifyAdminPassword(password);
+    if (!verified.ok) {
+      return res.status(401).json({ error: "Password admin tidak sesuai." });
+    }
+    const token = signAdminToken(verified.actor);
+    await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin");
+    res.json({ token, actor: verified.actor });
+  });
+  app2.post("/api/admin/logout", (_req, res) => {
+    res.json({ ok: true });
+  });
+  app2.get("/api/admin/integrations", async (req, res) => {
+    if (!verifyAdminHeader(req).ok) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+    const env = getEnv();
+    const [dbHealth, waStatus] = await Promise.all([
+      storeRepo.checkHealth(),
+      lookupWhatsAppStatus()
+    ]);
+    res.json({
+      siteUrl: env.siteUrl,
+      database: dbHealth,
+      whatsapp: waStatus,
+      midtrans: {
+        enabled: env.midtrans.enabled,
+        environment: env.midtrans.environment,
+        keyEnvironment: env.midtrans.keyEnvironment,
+        mismatch: env.midtrans.mismatch,
+        clientKeyConfigured: env.midtransClientKeyConfigured
+      },
+      drive: {
+        enabled: env.driveEnabled,
+        authMode: env.driveAuthMode,
+        folderConfigured: Boolean(env.driveFolderId)
+      },
+      security: {
+        cronConfigured: Boolean(env.cronSecret),
+        vapidConfigured: env.vapidConfigured,
+        adminPasswordEnabled: env.adminPasswordEnabled,
+        waWebhookSecretConfigured: Boolean(env.waWebhookSecret)
+      }
+    });
+  });
+  app2.get("/api/admin/dashboard", async (req, res) => {
+    if (!verifyAdminHeader(req).ok) {
+      return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
+    }
+    const [orders, services, promos, reviews, settings, audits] = await Promise.all([
+      storeRepo.getOrders(),
+      storeRepo.getServices(true),
+      storeRepo.getPromos(false),
+      storeRepo.getReviews(false),
+      storeRepo.getSettings(),
+      storeRepo.getAudits(60)
+    ]);
+    const customers = buildCustomerSummaries(orders);
+    res.json({ orders, services, promos, reviews, customers, settings, audits });
+  });
+  app2.patch("/api/admin/orders/:code", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const code = normalizeCode(req.params.code);
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    const body = req.body ?? {};
+    if (body.status && body.status !== existing.status) {
+      const nextStatus = asStatus(String(body.status));
+      if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
+        return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
+      }
+    }
+    const updated = await storeRepo.updateOrder(code, {
+      status: body.status ? asStatus(String(body.status)) : void 0,
+      paid: typeof body.paid === "boolean" ? body.paid : void 0,
+      payment_status: body.payment_status,
+      price: body.price !== void 0 ? body.price === null || body.price === "" ? null : Math.max(0, Number(body.price)) : void 0,
+      admin_note: body.admin_note !== void 0 ? String(body.admin_note) : void 0,
+      deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0
+    });
+    if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}`);
+    const env = getEnv();
+    if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
+      const msg = formatStudioWhatsAppStatusUpdate({
+        code: updated.code,
+        name: updated.name,
+        status: updated.status,
+        price: updated.price,
+        paid: updated.paid,
+        note: updated.admin_note,
+        trackUrl: `${env.siteUrl}/lacak/${updated.code}`
+      });
+      const r = await sendWhatsAppMessage(updated.wa, msg);
+      await storeRepo.enqueueWaOutbox(updated.wa, msg, `upd-${updated.code}-${Date.now()}`, r.ok, r.error);
+    }
+    res.json({ order: updated });
+  });
+  app2.post("/api/admin/orders/bulk", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const { codes, status, paid } = req.body ?? {};
+    if (!Array.isArray(codes) || codes.length === 0) {
+      return res.status(400).json({ error: "Pilih minimal satu pesanan." });
+    }
+    const updated = await storeRepo.bulkUpdateOrders(codes.map(String), {
+      status: status ? asStatus(String(status)) : void 0,
+      paid: typeof paid === "boolean" ? paid : void 0
+    });
+    await storeRepo.addAudit(auth.actor, "ORDER_BULK_UPDATE", `${updated} pesanan`, `status=${status || "-"}, paid=${String(paid)}`);
+    res.json({ updated });
+  });
+  app2.delete("/api/admin/orders/:code", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const code = normalizeCode(req.params.code);
+    const ok = await storeRepo.deleteOrder(code);
+    if (!ok) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    await storeRepo.addAudit(auth.actor, "ORDER_DELETED", code, "Pesanan dihapus");
+    res.json({ ok: true });
+  });
+  app2.post("/api/admin/services", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const body = req.body ?? {};
+    const name = String(body.name ?? "").trim();
+    if (name.length < 2) return res.status(400).json({ error: "Nama layanan wajib diisi." });
+    const id = String(body.id ?? "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") || `svc-${Date.now()}`;
+    const existing = await storeRepo.getServices(true);
+    const service = {
+      id,
+      name,
+      blurb: String(body.blurb ?? "").trim() || "Layanan desain & cetak in.torma.",
+      category: body.category === "print" || body.category === "other" ? body.category : "design",
+      pricing_model: body.pricing_model === "area" || body.pricing_model === "per_unit" ? body.pricing_model : "flat",
+      unit_label: String(body.unit_label ?? "").trim(),
+      price_from: Math.max(0, Number(body.price_from ?? 0)),
+      min_price: Math.max(0, Number(body.min_price ?? body.price_from ?? 0)),
+      min_qty: Math.max(1, Number(body.min_qty ?? 1)),
+      max_qty: Math.max(1, Number(body.max_qty ?? 1e4)),
+      round_to: Math.max(0, Number(body.round_to ?? 0)),
+      min_area_m2: Math.max(0.1, Number(body.min_area_m2 ?? 1)),
+      requires_file: Boolean(body.requires_file),
+      days: Math.max(1, Number(body.days ?? 2)),
+      sort: existing.length + 1,
+      active: true,
+      price_note: String(body.price_note ?? "").trim(),
+      option_groups: Array.isArray(body.option_groups) ? body.option_groups : []
+    };
+    try {
+      const created = await storeRepo.createService(service);
+      await storeRepo.addAudit(auth.actor, "SERVICE_CREATED", id, name);
+      res.status(201).json({ service: created });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : "Gagal membuat layanan." });
+    }
+  });
+  app2.patch("/api/admin/services/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const body = req.body ?? {};
+    const updated = await storeRepo.updateService(req.params.id, {
+      ...body.name !== void 0 ? { name: String(body.name).trim() } : {},
+      ...body.blurb !== void 0 ? { blurb: String(body.blurb).trim() } : {},
+      ...body.price_from !== void 0 ? { price_from: Math.max(0, Number(body.price_from)) } : {},
+      ...body.min_price !== void 0 ? { min_price: Math.max(0, Number(body.min_price)) } : {},
+      ...body.days !== void 0 ? { days: Math.max(1, Number(body.days)) } : {},
+      ...body.active !== void 0 ? { active: Boolean(body.active) } : {},
+      ...body.price_note !== void 0 ? { price_note: String(body.price_note).trim() } : {},
+      ...body.category !== void 0 ? { category: body.category } : {},
+      ...body.pricing_model !== void 0 ? { pricing_model: body.pricing_model } : {},
+      ...body.unit_label !== void 0 ? { unit_label: String(body.unit_label).trim() } : {}
+    });
+    if (!updated) return res.status(404).json({ error: "Layanan tidak ditemukan." });
+    await storeRepo.addAudit(auth.actor, "SERVICE_UPDATED", updated.id, `${updated.name} \xB7 aktif=${String(updated.active)}`);
+    res.json({ service: updated });
+  });
+  app2.delete("/api/admin/services/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    await storeRepo.deleteService(req.params.id);
+    await storeRepo.addAudit(auth.actor, "SERVICE_DELETED", req.params.id, "Layanan dinonaktifkan/dihapus");
+    res.json({ ok: true });
+  });
+  app2.post("/api/admin/promos", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const body = req.body ?? {};
+    const code = String(body.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+    if (code.length < 3) return res.status(400).json({ error: "Kode promo minimal 3 karakter." });
+    try {
+      const promo = await storeRepo.createPromo({
+        code,
+        description: String(body.description ?? "").trim() || `Potongan kode ${code}`,
+        type: body.type === "fixed" ? "fixed" : "percent",
+        value: Math.max(1, Number(body.value ?? 10)),
+        min_order: Math.max(0, Number(body.min_order ?? 0)),
+        max_discount: body.max_discount ? Math.max(0, Number(body.max_discount)) : null,
+        active: true,
+        used_count: 0
+      });
+      await storeRepo.addAudit(auth.actor, "PROMO_CREATED", code, promo.description);
+      res.status(201).json({ promo });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : "Gagal membuat promo." });
+    }
+  });
+  app2.patch("/api/admin/promos/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const promo = await storeRepo.updatePromoActive(req.params.id, Boolean(req.body?.active));
+    if (!promo) return res.status(404).json({ error: "Promo tidak ditemukan." });
+    await storeRepo.addAudit(auth.actor, "PROMO_UPDATED", promo.code, `aktif=${String(promo.active)}`);
+    res.json({ promo });
+  });
+  app2.delete("/api/admin/promos/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    await storeRepo.deletePromo(req.params.id);
+    await storeRepo.addAudit(auth.actor, "PROMO_DELETED", req.params.id, "Promo dihapus");
+    res.json({ ok: true });
+  });
+  app2.patch("/api/admin/reviews/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const review = await storeRepo.moderateReview(req.params.id, Boolean(req.body?.approved));
+    if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
+    await storeRepo.addAudit(auth.actor, "REVIEW_MODERATED", review.name, `tampil=${String(review.approved)}`);
+    res.json({ review });
+  });
+  app2.put("/api/admin/settings", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const body = req.body ?? {};
+    const updated = await storeRepo.updateSettings({
+      ...body.enabled !== void 0 ? { enabled: Boolean(body.enabled) } : {},
+      ...body.bankName !== void 0 ? { bankName: String(body.bankName).trim() } : {},
+      ...body.bankAccount !== void 0 ? { bankAccount: String(body.bankAccount).trim() } : {},
+      ...body.bankHolder !== void 0 ? { bankHolder: String(body.bankHolder).trim() } : {},
+      ...body.note !== void 0 ? { note: String(body.note).trim() } : {},
+      ...body.waNumber !== void 0 ? { waNumber: normalizeWA(String(body.waNumber)) || void 0 } : {},
+      ...body.waDisplay !== void 0 ? { waDisplay: String(body.waDisplay).trim() } : {},
+      ...body.reminderEnabled !== void 0 ? { reminderEnabled: Boolean(body.reminderEnabled) } : {},
+      ...body.digestEnabled !== void 0 ? { digestEnabled: Boolean(body.digestEnabled) } : {},
+      ...body.reorderEnabled !== void 0 ? { reorderEnabled: Boolean(body.reorderEnabled) } : {}
+    });
+    await storeRepo.addAudit(auth.actor, "SETTINGS_UPDATED", "pembayaran & wa", `${updated.bankName} ${updated.bankAccount}`);
+    res.json({ settings: updated });
+  });
+  return app2;
+}
+
+// server/api-entry.ts
+var app = createApiApp();
+var api_entry_default = app;
+export {
+  api_entry_default as default
+};

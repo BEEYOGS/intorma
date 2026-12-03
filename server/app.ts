@@ -81,6 +81,18 @@ export function createApiApp(): express.Express {
     }),
   );
 
+  // Normalize path if Vercel serverless rewrite stripped the /api prefix
+  app.use((req, _res, next) => {
+    if (!req.url.startsWith('/api') && req.url !== '/' && !req.url.startsWith('/?')) {
+      req.url = `/api${req.url}`;
+    }
+    next();
+  });
+
+  app.get('/', (_req, res) => {
+    res.json({ ok: true, name: 'in.torma api', status: 'ready' });
+  });
+
   // Health probe
   app.get('/api/health', async (_req, res) => {
     const env = getEnv();

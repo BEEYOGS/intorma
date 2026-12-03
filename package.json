@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
+    "build:api": "esbuild server/api-entry.ts --platform=node --packages=external --bundle --format=esm --outfile=api/index.js",
+    "build": "vite build && npm run build:api",
     "start": "vite build && tsx server.ts",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
