@@ -19,6 +19,9 @@ import type { QuoteSelection } from '../../lib/types';
 import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
 import { AreaPreview } from '../../components/ui/AreaPreview';
 import { buildQuoteShareText } from '../../lib/quote-share';
+import { PiecePreview } from '../../components/ui/PiecePreview';
+import { PackageCompare } from '../../components/ui/PackageCompare';
+import { CompletionTimeline } from '../../components/ui/CompletionTimeline';
 
 const SIZE_PRESETS: ReadonlyArray<readonly [number, number]> = [
   [100, 100],
@@ -63,6 +66,25 @@ export function CalculatorPage() {
     if (!service) return null;
     return calculateQuote(service, { qty, widthCm, heightCm, selected });
   }, [service, qty, widthCm, heightCm, selected]);
+
+  const qtyPresets = useMemo(() => {
+    if (!service || service.pricing_model !== 'per_unit') return [];
+    const base = [service.min_qty, 10, 25, 50, 100, 250, 500, 1000];
+    return [...new Set(base)]
+      .filter((n) => n >= service.min_qty && n <= service.max_qty)
+      .sort((a, b) => a - b)
+      .slice(0, 6)
+      .map((n) => ({
+        qty: n,
+        price: calculateQuote(service, { qty: n, selected }).price,
+      }));
+  }, [service, selected]);
+
+  // Layanan flat: grup paket dibandingkan sebagai kartu, bukan daftar radio.
+  const compareGroupCode =
+    service?.pricing_model === 'flat'
+      ? service.option_groups.find((g) => g.select_type === 'single')?.code
+      : undefined;
 
   const handleShareWA = () => {
     if (!service || !quote || quote.error) return;
@@ -271,8 +293,28 @@ export function CalculatorPage() {
                     </FormField>
                   )}
 
+                  {service.pricing_model === 'per_unit' && (
+                    <PiecePreview
+                      qty={Number(qty) || 0}
+                      unit={service.unit_label || 'unit'}
+                      presets={qtyPresets}
+                      onPick={(n) => setQty(String(n))}
+                    />
+                  )}
+
                   {/* Dynamic Option Groups */}
                   {service.option_groups.map((group) => {
+                    if (group.code === compareGroupCode) {
+                      return (
+                        <PackageCompare
+                          key={group.code}
+                          service={service}
+                          group={group}
+                          selected={selected}
+                          onPick={handleSingleSelect}
+                        />
+                      );
+                    }
                     if (group.select_type === 'count') {
                       return (
                         <CountOptionGroup
@@ -393,6 +435,8 @@ export function CalculatorPage() {
                       </p>
                     )}
                   </div>
+
+                  <CompletionTimeline days={service.days} requiresFile={service.requires_file} />
 
                   <Button
                     size="lg"

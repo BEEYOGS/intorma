@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ArrowUpRight, Check, Copy, RotateCw, ShieldCheck } from 'lucide-react';
 import { AppLink } from '../../lib/router';
-import { MOTION_EASE, setupMotion } from '../../lib/motion';
+import { setupMotion } from '../../lib/motion';
 import { BankLogo } from './BankLogo';
 import { BrandLogo } from './BrandLogo';
 import { useToast } from './Toast';
@@ -16,6 +16,35 @@ interface BcaBankCardProps {
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+// Rentang sudut tilt (derajat) saat pointer berada di tepi kartu.
+const TILT_RANGE_X = 18;
+const TILT_RANGE_Y = 22;
+// Parameter fisika spring: kekakuan dan redaman (ζ < 1 memberi sedikit pantulan).
+const TILT_STIFFNESS = 170;
+const TILT_DAMPING = 14;
+const FLIP_STIFFNESS = 120;
+const FLIP_DAMPING = 13;
+const SUBSTEPS = 4;
+
+interface Spring {
+  value: number;
+  velocity: number;
+  target: number;
+}
+
+const newSpring = (): Spring => ({ value: 0, velocity: 0, target: 0 });
+
+// Integrasi Euler semi-implisit: F = -k(x - target) - c·v
+function stepSpring(s: Spring, stiffness: number, damping: number, h: number) {
+  const acceleration = -stiffness * (s.value - s.target) - damping * s.velocity;
+  s.velocity += acceleration * h;
+  s.value += s.velocity * h;
+}
+
+function isResting(s: Spring) {
+  return Math.abs(s.value - s.target) < 0.02 && Math.abs(s.velocity) < 0.02;
+}
 
 function formatAccountGroups(raw: string): string {
   const digits = raw.replace(/\s+/g, '');
@@ -39,45 +68,77 @@ export function BcaBankCard({
   const stageRef = useRef<HTMLDivElement>(null);
   const flipperRef = useRef<HTMLDivElement>(null);
   const sheenRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
 
-  const rotXTo = useRef<((v: number) => void) | null>(null);
-  const rotYTo = useRef<((v: number) => void) | null>(null);
+  const springsRef = useRef({ rotX: newSpring(), rotY: newSpring(), flip: newSpring() });
+  const runningRef = useRef(false);
+  const wakeRef = useRef<() => void>(() => {});
 
   const isBca = bankName.toLowerCase().includes('bca');
 
   useIsoLayoutEffect(() => {
     setupMotion();
     const stage = stageRef.current;
-    if (!stage) return;
-
+    const flipper = flipperRef.current;
+    const shadow = shadowRef.current;
+    const s = springsRef.current;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) return;
 
-    rotXTo.current = gsap.quickTo(stage, 'rotationX', { duration: 0.45, ease: 'elastic.out(1, 0.55)' });
-    rotYTo.current = gsap.quickTo(stage, 'rotationY', { duration: 0.45, ease: 'elastic.out(1, 0.55)' });
+    const render = () => {
+      if (stage) stage.style.transform = `rotateX(${s.rotX.value}deg) rotateY(${s.rotY.value}deg)`;
+      if (flipper) flipper.style.transform = `rotateY(${s.flip.value}deg)`;
+      if (shadow) {
+        shadow.style.transform = `translateX(${-s.rotY.value * 1.4}px) scaleX(${1 - Math.abs(s.rotY.value) * 0.008})`;
+        shadow.style.opacity = String(0.6 - Math.min(0.2, Math.abs(s.rotX.value) * 0.02));
+      }
+    };
+
+    const tick = (_time: number, deltaMs: number) => {
+      const h = Math.min(deltaMs, 50) / 1000 / SUBSTEPS;
+      for (let i = 0; i < SUBSTEPS; i++) {
+        stepSpring(s.rotX, TILT_STIFFNESS, TILT_DAMPING, h);
+        stepSpring(s.rotY, TILT_STIFFNESS, TILT_DAMPING, h);
+        stepSpring(s.flip, FLIP_STIFFNESS, FLIP_DAMPING, h);
+      }
+      render();
+      if (isResting(s.rotX) && isResting(s.rotY) && isResting(s.flip)) {
+        for (const spring of [s.rotX, s.rotY, s.flip]) {
+          spring.value = spring.target;
+          spring.velocity = 0;
+        }
+        render();
+        gsap.ticker.remove(tick);
+        runningRef.current = false;
+      }
+    };
+
+    wakeRef.current = () => {
+      if (reduced) {
+        for (const spring of [s.rotX, s.rotY, s.flip]) {
+          spring.value = spring.target;
+          spring.velocity = 0;
+        }
+        render();
+        return;
+      }
+      if (!runningRef.current) {
+        runningRef.current = true;
+        gsap.ticker.add(tick);
+      }
+    };
+
+    render();
 
     return () => {
-      rotXTo.current = null;
-      rotYTo.current = null;
+      gsap.ticker.remove(tick);
+      runningRef.current = false;
+      wakeRef.current = () => {};
     };
   }, []);
 
   useIsoLayoutEffect(() => {
-    const flipper = flipperRef.current;
-    if (!flipper) return;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (reduced) {
-      gsap.set(flipper, { rotateY: flipped ? 180 : 0 });
-      return;
-    }
-
-    gsap.to(flipper, {
-      rotateY: flipped ? 180 : 0,
-      duration: 0.85,
-      ease: 'elastic.out(1, 0.65)',
-      transformPerspective: 1200,
-    });
+    springsRef.current.flip.target = flipped ? 180 : 0;
+    wakeRef.current();
   }, [flipped]);
 
   const handleCopy = async (e?: React.MouseEvent) => {
@@ -116,10 +177,10 @@ export function BcaBankCard({
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
 
-    const tiltX = (0.5 - py) * 9;
-    const tiltY = (px - 0.5) * 11;
-    rotXTo.current?.(tiltX);
-    rotYTo.current?.(tiltY);
+    const s = springsRef.current;
+    s.rotX.target = (0.5 - py) * TILT_RANGE_X;
+    s.rotY.target = (px - 0.5) * TILT_RANGE_Y;
+    wakeRef.current();
 
     if (sheenRef.current) {
       sheenRef.current.style.opacity = '1';
@@ -128,8 +189,10 @@ export function BcaBankCard({
   };
 
   const handlePointerLeave = () => {
-    rotXTo.current?.(0);
-    rotYTo.current?.(0);
+    const s = springsRef.current;
+    s.rotX.target = 0;
+    s.rotY.target = 0;
+    wakeRef.current();
     if (sheenRef.current) {
       sheenRef.current.style.opacity = '0';
     }
@@ -148,11 +211,17 @@ export function BcaBankCard({
       data-flipped={flipped ? 'true' : 'false'}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`relative select-none [perspective:1400px] ${className}`}
+      className={`relative select-none [perspective:1400px] -m-3 p-3 ${className}`}
     >
+      {/* Bayangan lantai: bergeser mengikuti tilt. Ada di dalam padding agar tidak terpotong. */}
+      <div
+        ref={shadowRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-10 bottom-0 h-6 rounded-[50%] bg-black blur-xl"
+      />
       <div
         ref={stageRef}
-        className="relative w-full [transform-style:preserve-3d]"
+        className="relative w-full will-change-transform [transform-style:preserve-3d]"
       >
         <div
           ref={flipperRef}
