@@ -86,7 +86,10 @@ export function clampCountInput(value: string): string {
 export function optionPriceLabel(service: Service, option: ServiceOption): string {
   const mode = service.pricing_model ?? 'flat';
   if (option.price_delta === 0) return 'Termasuk';
-  if (option.free_qty != null) return `+${rupiah(option.price_delta)}/pcs`;
+  const inCountGroup = (service.option_groups ?? []).some(
+    (g) => g.select_type === 'count' && g.options.some((o) => o.code === option.code),
+  );
+  if (inCountGroup) return `+${rupiah(option.price_delta)}/pcs`;
   if (option.delta_basis === 'order' || mode === 'flat') return `+${rupiah(option.price_delta)}`;
   return `+${rupiah(option.price_delta)}/${mode === 'area' ? 'm²' : service.unit_label || 'unit'}`;
 }
