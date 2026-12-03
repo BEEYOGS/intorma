@@ -546,10 +546,7 @@ export const storeRepo = {
 
   async needsAdminSetup(): Promise<{ needsSetup: boolean; envPasswordConfigured: boolean }> {
     const env = getEnv();
-    if (!env.adminPasswordEnabled) {
-      return { needsSetup: false, envPasswordConfigured: false };
-    }
-    if (env.adminPassword) {
+    if (env.adminPasswordEnabled && env.adminPassword) {
       return { needsSetup: false, envPasswordConfigured: true };
     }
     const sql = await getReadySql();
