@@ -3762,17 +3762,10 @@ function createApiApp() {
       }
     })
   );
-  app2.use((req, _res, next) => {
-    const [pathname, search] = req.url.split("?");
-    if (!pathname.startsWith("/api") && pathname !== "/") {
-      req.url = `/api${pathname}${search ? "?" + search : ""}`;
-    }
-    next();
-  });
-  app2.get(["/", "/api"], (_req, res) => {
+  app2.get("/api", (_req, res) => {
     res.json({ ok: true, name: "in.torma api", status: "ready" });
   });
-  app2.get(["/api/health", "/health"], async (_req, res) => {
+  app2.get("/api/health", async (_req, res) => {
     const env = getEnv();
     const db = await storeRepo.checkHealth();
     res.status(db.ok ? 200 : 503).json({
