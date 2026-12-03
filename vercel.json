@@ -9,8 +9,8 @@
     { "path": "/api/cron/reminders", "schedule": "0 2 * * *" }
   ],
   "rewrites": [
-    { "source": "/api", "destination": "/api/index.js" },
-    { "source": "/api/(.*)", "destination": "/api/index.js" },
+    { "source": "/api", "destination": "/api" },
+    { "source": "/api/(.*)", "destination": "/api" },
     { "source": "/((?!api/|assets/|logos/|manifest\\.webmanifest|sw\\.js|workbox-.*|.*\\.(?:svg|png|ico|jpg|jpeg|webp|js|css|json|txt|xml|woff2?)$).*)", "destination": "/index.html" }
   ],
   "headers": [

@@ -83,18 +83,19 @@ export function createApiApp(): express.Express {
 
   // Normalize path if Vercel serverless rewrite stripped the /api prefix
   app.use((req, _res, next) => {
-    if (!req.url.startsWith('/api') && req.url !== '/' && !req.url.startsWith('/?')) {
-      req.url = `/api${req.url}`;
+    const [pathname, search] = req.url.split('?');
+    if (!pathname.startsWith('/api') && pathname !== '/') {
+      req.url = `/api${pathname}${search ? '?' + search : ''}`;
     }
     next();
   });
 
-  app.get('/', (_req, res) => {
+  app.get(['/', '/api'], (_req, res) => {
     res.json({ ok: true, name: 'in.torma api', status: 'ready' });
   });
 
   // Health probe
-  app.get('/api/health', async (_req, res) => {
+  app.get(['/api/health', '/health'], async (_req, res) => {
     const env = getEnv();
     const db = await storeRepo.checkHealth();
     res.status(db.ok ? 200 : 503).json({
