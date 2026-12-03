@@ -11,13 +11,16 @@ export interface ServiceOption {
   delta_basis: 'unit' | 'order';
   is_default?: boolean;
   active?: boolean;
+  /** Hanya grup select_type 'count': jumlah pcs pertama yang gratis per pesanan. */
+  free_qty?: number;
 }
 
 export interface ServiceOptionGroup {
   code: string;
   label: string;
   help?: string;
-  select_type: 'single' | 'multi';
+  /** 'count': pelanggan mengisi jumlah pcs; opsi pertama dipakai sebagai tarif per pcs. */
+  select_type: 'single' | 'multi' | 'count';
   required: boolean;
   options: ServiceOption[];
 }

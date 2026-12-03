@@ -5,9 +5,11 @@ import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
 import {
   calculateQuote,
+  clampCountInput,
   getDefaultSelection,
   optionPriceLabel,
 } from '../../lib/pricing';
+import { CountOptionGroup } from '../../components/ui/CountOptionGroup';
 import { formatQty, rupiah } from '../../lib/format';
 import { FormField, Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -61,6 +63,10 @@ export function CalculatorPage() {
         [groupCode]: exists ? current.filter((c) => c !== optCode) : [...current, optCode],
       };
     });
+  };
+
+  const handleCountChange = (groupCode: string, value: string) => {
+    setSelected((prev) => ({ ...prev, [groupCode]: [clampCountInput(value)] }));
   };
 
   const handleProceedToOrder = () => {
@@ -192,6 +198,17 @@ export function CalculatorPage() {
 
                   {/* Dynamic Option Groups */}
                   {service.option_groups.map((group) => {
+                    if (group.select_type === 'count') {
+                      return (
+                        <CountOptionGroup
+                          key={group.code}
+                          service={service}
+                          group={group}
+                          value={selected[group.code]?.[0]}
+                          onChange={(v) => handleCountChange(group.code, v)}
+                        />
+                      );
+                    }
                     const chosen = Array.isArray(selected[group.code])
                       ? (selected[group.code] as string[])
                       : [];

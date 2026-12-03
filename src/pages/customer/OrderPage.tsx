@@ -6,9 +6,11 @@ import { useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import {
   calculateQuote,
+  clampCountInput,
   getDefaultSelection,
   optionPriceLabel,
 } from '../../lib/pricing';
+import { CountOptionGroup } from '../../components/ui/CountOptionGroup';
 import { addDaysIso } from '../../lib/calendar';
 import { formatQty, normalizeWA, rupiah } from '../../lib/format';
 import { FormField, Input, Textarea } from '../../components/ui/Input';
@@ -197,6 +199,10 @@ export function OrderPage() {
     });
   };
 
+  const handleCountChange = (groupCode: string, value: string) => {
+    setSelected((prev) => ({ ...prev, [groupCode]: [clampCountInput(value)] }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!service) return;
@@ -372,6 +378,18 @@ export function OrderPage() {
 
                   {/* Options */}
                   {service.option_groups.map((group) => {
+                    if (group.select_type === 'count') {
+                      return (
+                        <CountOptionGroup
+                          key={group.code}
+                          service={service}
+                          group={group}
+                          value={selected[group.code]?.[0]}
+                          onChange={(v) => handleCountChange(group.code, v)}
+                          className="space-y-2.5 pt-2"
+                        />
+                      );
+                    }
                     const chosen = Array.isArray(selected[group.code])
                       ? (selected[group.code] as string[])
                       : [];

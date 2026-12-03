@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateQuote, calculatePromoDiscount, priceLabel } from './pricing';
+import {
+  calculateQuote,
+  calculatePromoDiscount,
+  getDefaultSelection,
+  priceLabel,
+} from './pricing';
 import { INITIAL_PROMOS, INITIAL_SERVICES, INITIAL_ORDERS } from './catalog-data';
 import { canTransition } from './status';
 import { normalizeWA, normalizeCode, isValidCode, rupiah } from './format';
@@ -10,19 +15,25 @@ test('area pricing for spanduk-flexi enforces minimum area, adds unit deltas, an
   const flexi = INITIAL_SERVICES.find((s) => s.id === 'spanduk-flexi');
   assert.ok(flexi);
 
-  // 300 x 200 cm = 6 m2; base 25.000/m2 + korea440 (+7.000/m2) + mata-ayam (+2.000/m2) = 34.000/m2 * 6 = 204.000
+  // 300 x 200 cm = 6 m2; base 25.000/m2 + korea440 (+7.000/m2) = 32.000/m2 * 6 = 192.000
+  // mata ayam default 4 pcs (gratis) -> tidak menambah biaya
   const quote = calculateQuote(flexi, {
     widthCm: 300,
     heightCm: 200,
-    selected: {
-      bahan: ['korea440'],
-      finishing: ['mata-ayam'],
-    },
+    selected: { bahan: ['korea440'] },
   });
 
   assert.equal(quote.error, undefined);
   assert.equal(quote.area, 6);
-  assert.equal(quote.price, 204_000);
+  assert.equal(quote.price, 192_000);
+
+  // 6 pcs mata ayam -> 2 pcs di atas gratis x 2.000 = +4.000
+  const sixEyelets = calculateQuote(flexi, {
+    widthCm: 300,
+    heightCm: 200,
+    selected: { bahan: ['korea440'], 'mata-ayam': ['6'] },
+  });
+  assert.equal(sixEyelets.price, 196_000);
 
   // Small banner 50 x 50 cm = 0.25 m2 -> billed at min_area_m2 (1 m2) -> 25.000, but min_price is 30.000
   const smallQuote = calculateQuote(flexi, {
@@ -31,6 +42,32 @@ test('area pricing for spanduk-flexi enforces minimum area, adds unit deltas, an
     selected: { bahan: ['china280'] },
   });
   assert.equal(smallQuote.price, 30_000);
+});
+
+test('count option group gives the first free pcs per order and charges the rest per pcs', () => {
+  const flexi = INITIAL_SERVICES.find((s) => s.id === 'spanduk-flexi');
+  assert.ok(flexi);
+
+  assert.deepEqual(getDefaultSelection(flexi)['mata-ayam'], ['4']);
+
+  // 300 x 200 cm = 6 m2 x 25.000 = 150.000; pcs 0-4 gratis, di atasnya 2.000/pcs
+  const price = (pcs: string) =>
+    calculateQuote(flexi, {
+      widthCm: 300,
+      heightCm: 200,
+      selected: { bahan: ['china280'], 'mata-ayam': [pcs] },
+    });
+
+  assert.equal(price('0').price, 150_000);
+  assert.equal(price('4').price, 150_000);
+  assert.equal(price('4').options.find((o) => o.group === 'mata-ayam')?.amount, 0);
+  assert.equal(price('10').price, 150_000 + 6 * 2_000);
+  assert.equal(price('10').options.find((o) => o.group === 'mata-ayam')?.amount, 12_000);
+
+  const invalid = price('2.5');
+  assert.ok(invalid.error);
+  assert.ok(price('-1').error);
+  assert.ok(price('10001').error);
 });
 
 test('per_unit pricing for kaos-dtf enforces min/max qty and calculates multi-point deltas', () => {

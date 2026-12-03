@@ -625,10 +625,17 @@ var INITIAL_SERVICES = [
         select_type: "multi",
         required: false,
         options: [
-          { code: "mata-ayam", label: "Mata ayam", price_delta: 2e3, delta_basis: "unit" },
           { code: "selongsong", label: "Selongsong atas\u2013bawah", price_delta: 3e3, delta_basis: "unit" },
           { code: "talang", label: "Talang keliling", price_delta: 2500, delta_basis: "unit" }
         ]
+      },
+      {
+        code: "mata-ayam",
+        label: "Mata ayam",
+        help: "4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.",
+        select_type: "count",
+        required: false,
+        options: [{ code: "pcs", label: "Mata ayam", price_delta: 2e3, delta_basis: "unit", free_qty: 4 }]
       }
     ]
   },
@@ -1065,91 +1072,6 @@ var INITIAL_SERVICES = [
           { code: "model", label: "Model / props", price_delta: 15e4, delta_basis: "order" },
           { code: "styling", label: "Art direction & styling", price_delta: 1e5, delta_basis: "order" },
           { code: "rush", label: "Selesai 2 hari", price_delta: 5e4, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "desain-web",
-    name: "Desain Website",
-    blurb: "Desain antarmuka website atau landing page beserta panduan handoff.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 75e4,
-    min_price: 75e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 7,
-    sort: 16,
-    active: true,
-    price_note: "Harga desain tampilan Figma & asset handoff. Hosting tidak termasuk.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Jumlah halaman",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "landing", label: "Landing page", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "5halaman", label: "5 halaman", price_delta: 5e5, delta_basis: "order" },
-          { code: "10halaman", label: "10 halaman", price_delta: 1e6, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "copy", label: "Copywriting", price_delta: 2e5, delta_basis: "order" },
-          { code: "cms", label: "Struktur siap CMS", price_delta: 3e5, delta_basis: "order" },
-          { code: "maintenance", label: "Pendampingan revisi 1 bulan", price_delta: 15e4, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "copywriting",
-    name: "Copywriting",
-    blurb: "Naskah promosi terstruktur untuk website, iklan, dan media sosial.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 2e5,
-    min_price: 2e5,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 3,
-    sort: 17,
-    active: true,
-    price_note: "Harga per paket jumlah naskah, bukan per kata.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Jumlah naskah",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "5naskah", label: "5 naskah", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "10naskah", label: "10 naskah", price_delta: 15e4, delta_basis: "order" },
-          { code: "20naskah", label: "20 naskah", price_delta: 35e4, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "seo", label: "Riset kata kunci", price_delta: 1e5, delta_basis: "order" },
-          { code: "iklan", label: "Versi iklan (Meta/Google)", price_delta: 75e3, delta_basis: "order" }
         ]
       }
     ]
@@ -1639,6 +1561,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
         )`);
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
       }
+      await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       const svcCountRows = await sql.query(
         "select count(*)::int as total from services"
       );
@@ -1711,8 +1634,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
             for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
               const opt = grp.options[oIdx];
               await sql.query(
-                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,true)
+                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9)
                  on conflict (group_id, code) do nothing`,
                 [
                   groupId,
@@ -1722,7 +1645,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
                   opt.price_delta,
                   opt.delta_basis,
                   Boolean(opt.is_default),
-                  oIdx + 1
+                  oIdx + 1,
+                  Math.max(0, Math.floor(opt.free_qty ?? 0))
                 ]
               );
             }
@@ -1750,6 +1674,25 @@ async function ensureNeonSchema(sql, databaseUrl) {
  last_seen_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
  )`);
+      const catalogMigration = await sql.query(
+        `insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
+    on conflict (key) do nothing returning key`
+      );
+      if (catalogMigration.length > 0) {
+        await sql.query(`update services set active = false where id in ('desain-web', 'copywriting')`);
+        await sql.query(`update service_options set active = false
+     where code = 'mata-ayam' and group_id in (
+       select id from service_option_groups where service_id = 'spanduk-flexi' and code = 'finishing')`);
+        await sql.query(`insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+     values ('spanduk-flexi', 'mata-ayam', 'Mata ayam', '4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.', 'count', false, 3, true)
+     on conflict (service_id, code) do update set label = excluded.label, help = excluded.help,
+       select_type = excluded.select_type, required = excluded.required, active = true`);
+        await sql.query(`insert into service_options (group_id, code, label, price_delta, delta_basis, is_default, free_qty, sort, active)
+     select id, 'pcs', 'Mata ayam', 2000, 'unit', false, 4, 1, true
+     from service_option_groups where service_id = 'spanduk-flexi' and code = 'mata-ayam'
+     on conflict (group_id, code) do update set price_delta = excluded.price_delta,
+       free_qty = excluded.free_qty, delta_basis = excluded.delta_basis, active = true`);
+      }
       schemaReadyForUrl = databaseUrl;
     } finally {
       schemaInitPromise = null;
@@ -2124,7 +2067,7 @@ var storeRepo = {
       );
       const groupIds = groups.map((g) => Number(g.id));
       const options = groupIds.length ? await sql.query(
-        `select id, group_id, code, label, description, price_delta, delta_basis, is_default, sort, active
+        `select id, group_id, code, label, description, price_delta, delta_basis, is_default, free_qty, sort, active
              from service_options
              where ${includeInactive ? "true" : "active = true"} and group_id = any($1::int[])
              order by sort asc, id asc`,
@@ -2141,6 +2084,7 @@ var storeRepo = {
           price_delta: Number(o.price_delta ?? 0),
           delta_basis: o.delta_basis === "order" ? "order" : "unit",
           is_default: Boolean(o.is_default),
+          free_qty: Number(o.free_qty ?? 0),
           active: o.active !== false
         });
         optByGroup.set(gid, list);
@@ -2153,7 +2097,7 @@ var storeRepo = {
           code: String(g.code),
           label: String(g.label),
           help: g.help ? String(g.help) : void 0,
-          select_type: g.select_type === "multi" ? "multi" : "single",
+          select_type: g.select_type === "multi" || g.select_type === "count" ? g.select_type : "single",
           required: Boolean(g.required),
           options: optByGroup.get(Number(g.id)) ?? []
         });
@@ -3581,6 +3525,18 @@ async function streamDriveFile(fileId, range) {
 }
 
 // src/lib/pricing.ts
+var MAX_COUNT_PIECES = 1e4;
+function countGroupOption(group) {
+  return group.options.find((o) => o.active !== false);
+}
+function countGroupFree(option) {
+  return Math.max(0, Math.floor(Number(option?.free_qty ?? 0)));
+}
+function countDetail(free, count, chargeable, price) {
+  if (chargeable === 0) return `Gratis, ${free} pcs pertama`;
+  if (free === 0) return `${count} pcs \xD7 ${rupiah(price)}`;
+  return `${free} pcs pertama gratis \xB7 ${chargeable} pcs \xD7 ${rupiah(price)}`;
+}
 function toNumber(value) {
   if (value === null || value === void 0 || value === "") return NaN;
   return Number(String(value).replace(/[^\d.,]/g, "").replace(",", "."));
@@ -3689,6 +3645,34 @@ function calculateQuote(service, input = {}) {
   }
   let optionsSum = 0;
   for (const group of groups) {
+    if (group.select_type === "count") {
+      const opt = countGroupOption(group);
+      if (!opt) continue;
+      const free = countGroupFree(opt);
+      const raw = selected[group.code]?.[0] ?? String(free);
+      const count = Number(raw);
+      if (!/^\d+$/.test(raw) || count > MAX_COUNT_PIECES) {
+        return emptyQuote(unit, `Jumlah ${group.label.toLowerCase()} harus bilangan bulat 0\u2013${MAX_COUNT_PIECES}.`);
+      }
+      const chargeable = Math.max(0, count - free);
+      const amount = Math.round(chargeable * opt.price_delta);
+      optionsSum += amount;
+      if (count > 0) {
+        options.push({
+          group: group.code,
+          group_label: group.label,
+          code: opt.code,
+          label: `${count} pcs`,
+          amount
+        });
+        lines.push({
+          label: `${group.label}: ${count} pcs`,
+          detail: countDetail(free, count, chargeable, opt.price_delta),
+          amount
+        });
+      }
+      continue;
+    }
     const chosen = selected[group.code]?.length ? selected[group.code] : group.options.filter((o) => o.is_default).map((o) => o.code);
     if (group.select_type === "single" && chosen.length > 1) {
       return emptyQuote(unit, `Pilih satu opsi untuk ${group.label}.`);

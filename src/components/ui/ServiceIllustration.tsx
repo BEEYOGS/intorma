@@ -20,8 +20,6 @@ const PALETTES: Record<string, ArtPalette> = {
   'kartu-pos': { main: '#10b981', accent: '#f97316' },
   'stiker-label': { main: '#10b981', accent: '#d4af37' },
   'foto-produk': { main: '#d4af37', accent: '#0070f3' },
-  'desain-web': { main: '#0070f3', accent: '#10b981' },
-  copywriting: { main: '#0ea5e9', accent: '#d4af37' },
   default: { main: '#0070f3', accent: '#d4af37' },
 };
 
@@ -192,27 +190,6 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
           <path d="m36 28 5-8 H69 l5 8" fill={mainFill} fillOpacity={0.32} stroke="currentColor" strokeOpacity={0.3} />
           <circle cx={57} cy={51} r={12} fill={accentFill} fillOpacity={0.85} />
           <circle cx={57} cy={51} r={4} fill="#ffffff" />
-        </>
-      );
-    case 'desain-web':
-      return (
-        <>
-          <rect x={12} y={14} width={72} height={48} rx={3} fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
-          <path d="M12 24 H84" stroke="currentColor" strokeOpacity={0.4} />
-          <circle cx={18} cy={19} r={1.5} fill={accentFill} />
-          <rect x={18} y={30} width={22} height={20} rx={2} fill={accentFill} fillOpacity={0.85} />
-          <path d="M46 33 H74 M46 40 H68 M46 47 H71" stroke="currentColor" strokeOpacity={0.5} strokeWidth={1.5} />
-          <rect x={82} y={22} width={26} height={52} rx={4} fill={mainFill} fillOpacity={0.85} stroke="currentColor" strokeOpacity={0.35} />
-          <path d="M87 32 H103 M87 39 H99" stroke="#ffffff" strokeWidth={1.5} />
-        </>
-      );
-    case 'copywriting':
-      return (
-        <>
-          <path d="M26 14 H76 L90 28 V78 H26 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
-          <path d="M76 14 V28 H90" stroke="currentColor" strokeOpacity={0.35} />
-          <path d="M36 38 H76 M36 46 H76 M36 54 H62" stroke={accentFill} strokeWidth={2} strokeLinecap="round" />
-          <path d="m68 68 20-20 6 6-20 20-8 2Z" fill={accentFill} fillOpacity={0.95} />
         </>
       );
     case 'kaos-dtf':

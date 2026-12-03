@@ -10,7 +10,26 @@ import type {
   QuoteSnapshot,
   Service,
   ServiceOption,
+  ServiceOptionGroup,
 } from './types';
+
+export const MAX_COUNT_PIECES = 10_000;
+
+/** Opsi tarif untuk grup select_type 'count' (opsi aktif pertama). */
+export function countGroupOption(group: ServiceOptionGroup): ServiceOption | undefined {
+  return group.options.find((o) => o.active !== false);
+}
+
+/** Jumlah pcs gratis per pesanan untuk grup 'count'. */
+export function countGroupFree(option: ServiceOption | undefined): number {
+  return Math.max(0, Math.floor(Number(option?.free_qty ?? 0)));
+}
+
+function countDetail(free: number, count: number, chargeable: number, price: number): string {
+  if (chargeable === 0) return `Gratis, ${free} pcs pertama`;
+  if (free === 0) return `${count} pcs × ${rupiah(price)}`;
+  return `${free} pcs pertama gratis · ${chargeable} pcs × ${rupiah(price)}`;
+}
 
 function toNumber(value: string | number | null | undefined): number {
   if (value === null || value === undefined || value === '') return NaN;
@@ -57,9 +76,17 @@ function optionDeltaDetail(option: ServiceOption, mode: PricingMode, unit: strin
   return option.price_delta === 0 ? 'Termasuk' : `+${rupiah(option.price_delta)}${suffix}`;
 }
 
+/** Normalisasi input jumlah grup 'count' menjadi bilangan bulat 0–MAX_COUNT_PIECES. */
+export function clampCountInput(value: string): string {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n < 0) return '0';
+  return String(Math.min(n, MAX_COUNT_PIECES));
+}
+
 export function optionPriceLabel(service: Service, option: ServiceOption): string {
   const mode = service.pricing_model ?? 'flat';
   if (option.price_delta === 0) return 'Termasuk';
+  if (option.free_qty != null) return `+${rupiah(option.price_delta)}/pcs`;
   if (option.delta_basis === 'order' || mode === 'flat') return `+${rupiah(option.price_delta)}`;
   return `+${rupiah(option.price_delta)}/${mode === 'area' ? 'm²' : service.unit_label || 'unit'}`;
 }
@@ -67,6 +94,11 @@ export function optionPriceLabel(service: Service, option: ServiceOption): strin
 export function getDefaultSelection(service: Service): Record<string, string[]> {
   const defaults: Record<string, string[]> = {};
   for (const group of service.option_groups ?? []) {
+    if (group.select_type === 'count') {
+      const opt = countGroupOption(group);
+      if (opt) defaults[group.code] = [String(countGroupFree(opt))];
+      continue;
+    }
     const picked = group.options.filter((opt) => opt.is_default).map((opt) => opt.code);
     if (picked.length > 0) {
       defaults[group.code] = group.select_type === 'single' ? [picked[0]] : picked;
@@ -152,6 +184,35 @@ export function calculateQuote(service: Service, input: QuoteInput = {}): QuoteR
   let optionsSum = 0;
 
   for (const group of groups) {
+    if (group.select_type === 'count') {
+      const opt = countGroupOption(group);
+      if (!opt) continue;
+      const free = countGroupFree(opt);
+      const raw = selected[group.code]?.[0] ?? String(free);
+      const count = Number(raw);
+      if (!/^\d+$/.test(raw) || count > MAX_COUNT_PIECES) {
+        return emptyQuote(unit, `Jumlah ${group.label.toLowerCase()} harus bilangan bulat 0–${MAX_COUNT_PIECES}.`);
+      }
+      const chargeable = Math.max(0, count - free);
+      const amount = Math.round(chargeable * opt.price_delta);
+      optionsSum += amount;
+      if (count > 0) {
+        options.push({
+          group: group.code,
+          group_label: group.label,
+          code: opt.code,
+          label: `${count} pcs`,
+          amount,
+        });
+        lines.push({
+          label: `${group.label}: ${count} pcs`,
+          detail: countDetail(free, count, chargeable, opt.price_delta),
+          amount,
+        });
+      }
+      continue;
+    }
+
     const chosen = selected[group.code]?.length
       ? selected[group.code]
       : group.options.filter((o) => o.is_default).map((o) => o.code);

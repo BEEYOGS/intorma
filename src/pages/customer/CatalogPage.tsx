@@ -460,7 +460,13 @@ export function CatalogPage() {
                       <p className="text-xs font-medium text-[var(--text-primary)]">
                         {group.label}{' '}
                         <span className="font-normal text-[var(--text-muted)]">
-                          ({group.select_type === 'single' ? 'Pilih satu' : 'Opsional / multi'})
+                          (
+                          {group.select_type === 'single'
+                            ? 'Pilih satu'
+                            : group.select_type === 'count'
+                              ? 'Jumlah'
+                              : 'Opsional / multi'}
+                          )
                         </span>
                       </p>
                       <ul className="mt-2 divide-y divide-[var(--border)] text-xs">

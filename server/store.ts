@@ -254,6 +254,8 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
       }
 
+      await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
+
       const svcCountRows = (await sql.query(
         'select count(*)::int as total from services',
       )) as Array<{ total: number }>;
@@ -330,8 +332,8 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
             for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
               const opt = grp.options[oIdx];
               await sql.query(
-                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,true)
+                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9)
                  on conflict (group_id, code) do nothing`,
                 [
                   groupId,
@@ -342,6 +344,7 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
                   opt.delta_basis,
                   Boolean(opt.is_default),
                   oIdx + 1,
+                  Math.max(0, Math.floor(opt.free_qty ?? 0)),
                 ],
               );
             }
@@ -373,6 +376,28 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
  last_seen_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
  )`);
+
+ // Migrasi katalog sekali jalan (aman diulang): Desain Web & Copywriting dinonaktifkan
+ // (riwayat pesanan tetap utuh), mata ayam Flexi menjadi grup hitung dengan 4 pcs gratis.
+ const catalogMigration = (await sql.query(
+   `insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
+    on conflict (key) do nothing returning key`,
+ )) as Array<{ key: string }>;
+ if (catalogMigration.length > 0) {
+   await sql.query(`update services set active = false where id in ('desain-web', 'copywriting')`);
+   await sql.query(`update service_options set active = false
+     where code = 'mata-ayam' and group_id in (
+       select id from service_option_groups where service_id = 'spanduk-flexi' and code = 'finishing')`);
+   await sql.query(`insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+     values ('spanduk-flexi', 'mata-ayam', 'Mata ayam', '4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.', 'count', false, 3, true)
+     on conflict (service_id, code) do update set label = excluded.label, help = excluded.help,
+       select_type = excluded.select_type, required = excluded.required, active = true`);
+   await sql.query(`insert into service_options (group_id, code, label, price_delta, delta_basis, is_default, free_qty, sort, active)
+     select id, 'pcs', 'Mata ayam', 2000, 'unit', false, 4, 1, true
+     from service_option_groups where service_id = 'spanduk-flexi' and code = 'mata-ayam'
+     on conflict (group_id, code) do update set price_delta = excluded.price_delta,
+       free_qty = excluded.free_qty, delta_basis = excluded.delta_basis, active = true`);
+ }
 
  schemaReadyForUrl = databaseUrl;
     } finally {
@@ -799,7 +824,7 @@ export const storeRepo = {
       const groupIds = groups.map((g) => Number(g.id));
       const options = groupIds.length
         ? ((await sql.query(
-            `select id, group_id, code, label, description, price_delta, delta_basis, is_default, sort, active
+            `select id, group_id, code, label, description, price_delta, delta_basis, is_default, free_qty, sort, active
              from service_options
              where ${includeInactive ? 'true' : 'active = true'} and group_id = any($1::int[])
              order by sort asc, id asc`,
@@ -818,6 +843,7 @@ export const storeRepo = {
           price_delta: Number(o.price_delta ?? 0),
           delta_basis: o.delta_basis === 'order' ? 'order' : 'unit',
           is_default: Boolean(o.is_default),
+          free_qty: Number(o.free_qty ?? 0),
           active: o.active !== false,
         });
         optByGroup.set(gid, list);
@@ -831,7 +857,8 @@ export const storeRepo = {
           code: String(g.code),
           label: String(g.label),
           help: g.help ? String(g.help) : undefined,
-          select_type: g.select_type === 'multi' ? 'multi' : 'single',
+          select_type:
+            g.select_type === 'multi' || g.select_type === 'count' ? g.select_type : 'single',
           required: Boolean(g.required),
           options: optByGroup.get(Number(g.id)) ?? [],
         });
