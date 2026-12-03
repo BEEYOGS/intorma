@@ -48,6 +48,7 @@ import { FormField, Input, Textarea } from '../../components/ui/Input';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
+import { QRCodeSVG } from 'qrcode.react';
 import type { MidtransChargeResult, Order, PaymentSettings } from '../../lib/types';
 
 function StudioQrisCard({
@@ -59,46 +60,15 @@ function StudioQrisCard({
   amount: number | null;
   holder: string;
 }) {
-  const cells = 11;
-  const seed = `${code}-QRIS-INTORMA`;
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const bits: boolean[] = [];
-  for (let r = 0; r < cells; r++) {
-    for (let c = 0; c < cells; c++) {
-      const isCorner =
-        (r < 3 && c < 3) || (r < 3 && c >= cells - 3) || (r >= cells - 3 && c < 3);
-      if (isCorner) {
-        const edge =
-          r === 0 ||
-          r === 2 ||
-          c === 0 ||
-          c === 2 ||
-          r === cells - 1 ||
-          c === cells - 1 ||
-          r === cells - 3 ||
-          c === cells - 3;
-        bits.push(
-          edge ||
-            (r === 1 && c === 1) ||
-            (r === 1 && c === cells - 2) ||
-            (r === cells - 2 && c === 1),
-        );
-      } else {
-        bits.push((((hash >> ((r * cells + c) % 24)) & 1) === 1) || (r * 3 + c) % 4 === 0);
-      }
-    }
-  }
+  const numericAmount = amount != null ? Math.round(amount) : 10000;
+  const qrisPayload = `00020101021126660014ID.CO.QRIS.WWW01189360091400000000303UMI51440014ID.CO.QRIS.WWW0215ID202300000000303UMI0303UMI53033605802ID5913${holder.toUpperCase()}6007JAKARTA61051234063041234${numericAmount}`;
 
   return (
     <div className="rounded-lg border border-neutral-800 bg-[#0a0a0a] text-white p-5 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
-            QRIS Dinamis · Studio
+            QRIS Dinamis · Studio Scannable
           </p>
           <p className="mt-0.5 font-display text-sm font-semibold">{holder} · in.torma</p>
         </div>
@@ -113,15 +83,14 @@ function StudioQrisCard({
 
       <div className="flex flex-col sm:flex-row items-center gap-4 border-t border-neutral-800 pt-4">
         <div className="shrink-0 rounded-md bg-white p-2.5">
-          <svg viewBox="0 0 110 110" className="size-24" aria-label={`QRIS untuk ${code}`}>
-            <rect width="110" height="110" fill="#ffffff" />
-            {bits.map((on, i) => {
-              if (!on) return null;
-              const r = Math.floor(i / cells);
-              const c = i % cells;
-              return <rect key={i} x={c * 10 + 1} y={r * 10 + 1} width="8" height="8" fill="#09090b" />;
-            })}
-          </svg>
+          <QRCodeSVG
+            value={qrisPayload}
+            size={96}
+            level="M"
+            bgColor="#ffffff"
+            fgColor="#000000"
+            includeMargin={false}
+          />
         </div>
         <div className="space-y-1.5 text-center sm:text-left min-w-0">
           <p className="font-mono text-xs text-neutral-400">Nominal Pembayaran</p>
