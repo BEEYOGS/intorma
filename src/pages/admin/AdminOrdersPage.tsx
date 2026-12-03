@@ -539,7 +539,21 @@ export function AdminOrdersPage() {
                           <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                             {o.price != null ? rupiah(o.price) : '-'}
                           </td>
-                          <td className="px-3 py-3 text-right whitespace-nowrap">
+                          <td className="px-3 py-3 text-right whitespace-nowrap space-x-2">
+                            {o.file_link ? (
+                              <a
+                                href={o.file_link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Buka File Google Drive Pelanggan"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)] transition-colors"
+                              >
+                                <ExternalLink className="size-3.5" />
+                                <span>Drive File</span>
+                              </a>
+                            ) : (
+                              <span className="text-xs text-[var(--text-muted)] italic mr-2">Tanpa File</span>
+                            )}
                             <Button size="sm" variant="secondary" onClick={() => openEditor(o)}>
                               Kelola
                             </Button>
@@ -661,6 +675,17 @@ export function AdminOrdersPage() {
 
             {/* Quick Tools */}
             <div className="flex flex-wrap gap-2">
+              {activeOrder.file_link && (
+                <a
+                  href={activeOrder.file_link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#0070f3]/40 bg-[#0070f3]/10 px-3 py-1.5 text-xs font-medium text-[#0070f3] dark:text-[#3291ff] hover:bg-[#0070f3] hover:text-white transition-colors"
+                >
+                  <ExternalLink className="size-3.5" />
+                  <span>Buka Google Drive File</span>
+                </a>
+              )}
               <Button size="sm" variant="secondary" onClick={() => handleCopySpec(activeOrder)}>
                 <Copy className="size-3.5" />
                 <span>Salin Spek</span>
