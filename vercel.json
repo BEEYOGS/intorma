@@ -11,7 +11,7 @@
   "rewrites": [
     { "source": "/api", "destination": "/api" },
     { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/((?!api/|assets/|logos/|manifest\\.webmanifest|sw\\.js|workbox-.*|.*\\.(?:svg|png|ico|jpg|jpeg|webp|js|css|json|txt|xml|woff2?)$).*)", "destination": "/index.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
     {
