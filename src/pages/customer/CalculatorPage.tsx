@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Minus, Plus } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, MessageCircle, Minus, Plus } from 'lucide-react';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
@@ -10,12 +10,23 @@ import {
   optionPriceLabel,
 } from '../../lib/pricing';
 import { CountOptionGroup } from '../../components/ui/CountOptionGroup';
-import { formatQty, rupiah } from '../../lib/format';
+import { formatQty, rupiah, waHref } from '../../lib/format';
 import { FormField, Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { ServiceCombobox } from '../../components/ui/ServiceCombobox';
 import { GeistSection } from '../../components/ui/GeistGrid';
 import type { QuoteSelection } from '../../lib/types';
+import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
+import { AreaPreview } from '../../components/ui/AreaPreview';
+import { buildQuoteShareText } from '../../lib/quote-share';
+
+const SIZE_PRESETS: ReadonlyArray<readonly [number, number]> = [
+  [100, 100],
+  [200, 100],
+  [300, 100],
+  [300, 200],
+  [400, 200],
+];
 
 export function CalculatorPage() {
   const { bootstrap, navigate } = useApp();
@@ -45,10 +56,36 @@ export function CalculatorPage() {
     }
   }, [service?.id]);
 
+  const widthNum = Number(widthCm);
+  const heightNum = Number(heightCm);
+
   const quote = useMemo(() => {
     if (!service) return null;
     return calculateQuote(service, { qty, widthCm, heightCm, selected });
   }, [service, qty, widthCm, heightCm, selected]);
+
+  const handleShareWA = () => {
+    if (!service || !quote || quote.error) return;
+    const dimension =
+      service.pricing_model === 'area'
+        ? `Ukuran ${widthCm} × ${heightCm} cm`
+        : service.pricing_model === 'per_unit'
+          ? `Jumlah ${qty} ${service.unit_label || 'unit'}`
+          : undefined;
+    const text = buildQuoteShareText({
+      serviceName: service.name,
+      dimension,
+      lines: quote.lines,
+      total: quote.price,
+      days: service.days,
+    });
+    window.open(waHref(bootstrap.settings.waNumber, text), '_blank', 'noopener,noreferrer');
+  };
+
+  const handleSwapSize = () => {
+    setWidthCm(heightCm);
+    setHeightCm(widthCm);
+  };
 
   const handleSingleSelect = (groupCode: string, optCode: string) => {
     setSelected((prev) => ({ ...prev, [groupCode]: [optCode] }));
@@ -149,6 +186,44 @@ export function CalculatorPage() {
                           onChange={(e) => setHeightCm(e.target.value)}
                         />
                       </FormField>
+                    </div>
+                  )}
+
+                  {service.pricing_model === 'area' && (
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="mr-1 text-xs text-[var(--text-muted)]">Ukuran umum:</span>
+                        {SIZE_PRESETS.map(([w, h]) => {
+                          const active = widthCm === String(w) && heightCm === String(h);
+                          return (
+                            <button
+                              key={`${w}x${h}`}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => {
+                                setWidthCm(String(w));
+                                setHeightCm(String(h));
+                              }}
+                              className={`comfort-target rounded-full border px-3 py-1 font-mono text-xs tabular-nums cursor-pointer transition-colors ${
+                                active
+                                  ? 'border-[#0070f3] bg-[#0070f3]/10 text-[var(--text-primary)]'
+                                  : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                              }`}
+                            >
+                              {w}×{h}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={handleSwapSize}
+                          aria-label="Tukar lebar dan tinggi"
+                          className="comfort-target ml-auto flex size-8 items-center justify-center rounded-full border border-[var(--border)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        >
+                          <ArrowLeftRight className="size-3.5" />
+                        </button>
+                      </div>
+                      <AreaPreview widthCm={widthNum} heightCm={heightNum} />
                     </div>
                   )}
 
@@ -309,7 +384,7 @@ export function CalculatorPage() {
                         Total Estimasi
                       </span>
                       <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
-                        {quote?.price != null ? rupiah(quote.price) : '-'}
+                        <AnimatedRupiah value={quote?.price ?? null} />
                       </span>
                     </div>
                     {service.price_note && (
@@ -327,6 +402,17 @@ export function CalculatorPage() {
                   >
                     <span>Lanjut Pesan dengan Spesifikasi Ini</span>
                     <ArrowRight className="size-4" />
+                  </Button>
+
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    className="w-full"
+                    disabled={Boolean(quote?.error)}
+                    onClick={handleShareWA}
+                  >
+                    <MessageCircle className="size-4" />
+                    <span>Kirim Rincian ke WhatsApp</span>
                   </Button>
                 </div>
               </div>
