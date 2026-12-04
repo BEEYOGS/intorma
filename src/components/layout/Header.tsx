@@ -6,6 +6,7 @@ const NAV_LINKS = [
   { href: '/katalog', label: 'Katalog' },
   { href: '/kalkulator', label: 'Hitung Cetak' },
   { href: '/lacak', label: 'Lacak' },
+  { href: '/ulasan', label: 'Ulasan' },
   { href: '/faq', label: 'FAQ' },
 ] as const;
 

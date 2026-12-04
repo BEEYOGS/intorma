@@ -16,6 +16,7 @@ import { TrackPage } from './pages/customer/TrackPage';
 import { NotaPage } from './pages/customer/NotaPage';
 import { PortalPage } from './pages/customer/PortalPage';
 import { FaqPage } from './pages/customer/FaqPage';
+import { ReviewsPage } from './pages/customer/ReviewsPage';
 import { DownloadPage } from './pages/customer/DownloadPage';
 import { useOnlineStatus } from './lib/pwa';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
@@ -49,6 +50,7 @@ function RouteSwitch() {
   if (path === '/masuk' || path === '/portal') return <PortalPage />;
   if (path === '/download' || path === '/aplikasi' || path === '/app') return <DownloadPage />;
   if (path === '/faq') return <FaqPage />;
+  if (path === '/ulasan') return <ReviewsPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/admin') return <AdminOrdersPage />;

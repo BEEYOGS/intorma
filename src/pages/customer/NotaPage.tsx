@@ -8,6 +8,7 @@ import { STATUS_META, asStatus } from '../../lib/status';
 import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { BrandLogo } from '../../components/ui/BrandLogo';
+import { ReviewForm } from '../../components/ui/ReviewForm';
 import type { Order, PaymentSettings } from '../../lib/types';
 
 function NotaQr({ code }: { code: string }) {
@@ -269,6 +270,17 @@ export function NotaPage({ code }: { code: string }) {
           </div>
         </footer>
       </article>
+
+      {order.status === 'selesai' && (
+        <div className="no-print mx-auto mt-6 max-w-[210mm] px-4 sm:px-0">
+          <ReviewForm
+            orderCode={order.code}
+            customerWa={order.wa}
+            defaultName={order.name}
+            title="Beri Ulasan untuk Pesanan Ini"
+          />
+        </div>
+      )}
     </div>
   );
 }
