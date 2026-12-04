@@ -36,6 +36,11 @@ import {
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
 import { useLiveNow } from '../../lib/use-live-now';
+import {
+  deadlineInputToIso,
+  deadlineInputValue,
+  shiftDeadlineInput,
+} from '../../lib/deadline-input';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
@@ -97,6 +102,7 @@ export function AdminOrdersPage() {
   const [editStatus, setEditStatus] = useState<OrderStatus>('menunggu');
   const [editPaid, setEditPaid] = useState(false);
   const [editPrice, setEditPrice] = useState('');
+  const [editDeadline, setEditDeadline] = useState('');
   const [editNote, setEditNote] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
   const [cancelSaving, setCancelSaving] = useState<'' | 'approve' | 'reject'>('');
@@ -141,6 +147,7 @@ export function AdminOrdersPage() {
     setEditStatus(order.status);
     setEditPaid(order.paid);
     setEditPrice(order.price != null ? String(order.price) : '');
+    setEditDeadline(deadlineInputValue(order.deadline_at));
     setEditNote(order.admin_note || '');
   };
 
@@ -156,6 +163,11 @@ export function AdminOrdersPage() {
     }
     return { overdue, soon, total: overdue + soon };
   }, [orders, liveNow]);
+
+  const editDeadlineIso = deadlineInputToIso(editDeadline);
+  const editDeadlineInfo = editDeadlineIso
+    ? deadlineBadgeInfo(editDeadlineIso, editStatus, liveNow)
+    : null;
 
   const filteredOrders = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -235,6 +247,7 @@ export function AdminOrdersPage() {
         paid: editPaid,
         price: editPrice === '' ? null : Number(editPrice),
         admin_note: editNote,
+        deadline_at: editDeadlineIso,
         forceStatus: true,
       });
       showToast(`Pesanan ${activeOrder.code} diperbarui.`, 'success');
@@ -1072,6 +1085,51 @@ export function AdminOrdersPage() {
                   className="font-mono"
                 />
               </FormField>
+
+              <div className="space-y-2">
+                <FormField id="edit-deadline" label="Tenggat Produksi">
+                  <Input
+                    id="edit-deadline"
+                    type="datetime-local"
+                    value={editDeadline}
+                    onChange={(e) => setEditDeadline(e.target.value)}
+                    className="font-mono"
+                  />
+                </FormField>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                    Atur cepat
+                  </span>
+                  {[
+                    { label: '+2 hari', days: 2 },
+                    { label: '+3 hari', days: 3 },
+                    { label: '+1 minggu', days: 7 },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setEditDeadline(shiftDeadlineInput(editDeadline, preset.days))}
+                      className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                  {editDeadline && (
+                    <button
+                      type="button"
+                      onClick={() => setEditDeadline('')}
+                      className="rounded-md px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-muted)] transition-colors hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                    >
+                      Kosongkan
+                    </button>
+                  )}
+                </div>
+                <p className="font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  {editDeadlineIso
+                    ? `Tenggat aktif: ${tanggalJam(editDeadlineIso)}${editDeadlineInfo ? ` · ${editDeadlineInfo.label}` : ''}`
+                    : 'Tanpa tenggat: pesanan tidak masuk hitungan pita fokus.'}
+                </p>
+              </div>
 
               <div className="rounded-md border border-[var(--border)] p-3.5">
                 <label className="flex items-center justify-between cursor-pointer">
