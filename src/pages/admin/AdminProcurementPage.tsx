@@ -734,7 +734,7 @@ function ReceivePurchaseOrderDialog({
       wide
     >
       {order && (
-        <form onSubmit={(event) => void submit(event)} className="space-y-4">
+        <form onSubmit={(event) => void submit(event)} noValidate className="space-y-4">
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             Isi jumlah yang benar-benar tiba. Boleh diterima bertahap; stok hanya bertambah sesuai jumlah yang dicatat di sini dan tidak mengirim WhatsApp otomatis.
           </p>
