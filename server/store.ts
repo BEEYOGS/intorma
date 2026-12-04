@@ -14,11 +14,13 @@ import {
 import { normalizeCode, normalizeWA } from '../src/lib/format';
 import { MESSAGE_BODY_MAX, normalizeMessageBody } from '../src/lib/messages';
 import { asStatus } from '../src/lib/status';
+import { normalizeProofFeedback, normalizeProofLink, normalizeProofNote, nextProofVersion } from '../src/lib/proofs';
 import type {
   AuditEntry,
   CustomerProfile,
   Order,
   OrderMessage,
+  OrderProof,
   OrderStatus,
   PaymentReviewStatus,
   PaymentSettings,
@@ -59,6 +61,7 @@ interface LocalStoreState {
   services: Service[];
   orders: Order[];
   orderMessages: OrderMessage[];
+  orderProofs: OrderProof[];
   promos: PromoCode[];
   reviews: Review[];
   settings: PaymentSettings;
@@ -417,6 +420,24 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
  await sql.query(`create index if not exists order_messages_customer_unread_idx
    on order_messages (order_code) where sender = 'studio' and read_by_customer_at is null`);
 
+  // Persetujuan proof desain: versi file yang dikirim studio dan keputusan pelanggan.
+  await sql.query(`create table if not exists order_proofs (
+    id text primary key,
+    order_code text not null references orders(code) on delete cascade,
+    version int not null,
+    file_link text not null,
+    note text not null default '',
+    status text not null default 'menunggu' check (status in ('menunggu', 'disetujui', 'revisi')),
+    feedback text not null default '',
+    decided_at timestamptz,
+    created_at timestamptz not null default now(),
+    unique (order_code, version)
+  )`);
+  await sql.query(`create index if not exists order_proofs_order_version_idx
+    on order_proofs (order_code, version)`);
+  await sql.query(`create index if not exists order_proofs_status_idx
+    on order_proofs (status, created_at)`);
+
  // Migrasi katalog sekali jalan (aman diulang): Desain Web & Copywriting dinonaktifkan
  // (riwayat pesanan tetap utuh), mata ayam Flexi menjadi grup hitung dengan 4 pcs gratis.
  const catalogMigration = (await sql.query(
@@ -484,6 +505,7 @@ function createInitialLocalState(): LocalStoreState {
     services: structuredClone(INITIAL_SERVICES),
     orders: structuredClone(INITIAL_ORDERS),
     orderMessages: [],
+    orderProofs: [],
     promos: structuredClone(INITIAL_PROMOS),
     reviews: structuredClone(INITIAL_REVIEWS),
     settings: {
@@ -531,6 +553,7 @@ function readLocalStore(): LocalStoreState {
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
       orderMessages: parsed.orderMessages ?? [],
+      orderProofs: parsed.orderProofs ?? [],
  customers: parsed.customers ?? [],
     };
   } catch {
@@ -610,6 +633,21 @@ function mapPgOrderMessage(row: Record<string, unknown>): OrderMessage {
     body: String(row.body ?? ''),
     read_by_customer_at: isoOrNull(row.read_by_customer_at),
     read_by_studio_at: isoOrNull(row.read_by_studio_at),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+  };
+}
+
+function mapPgOrderProof(row: Record<string, unknown>): OrderProof {
+  const status = String(row.status ?? '');
+  return {
+    id: String(row.id),
+    order_code: String(row.order_code),
+    version: Number(row.version ?? 1),
+    file_link: String(row.file_link ?? ''),
+    note: String(row.note ?? ''),
+    status: status === 'disetujui' || status === 'revisi' ? status : 'menunggu',
+    feedback: String(row.feedback ?? ''),
+    decided_at: isoOrNull(row.decided_at),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
   };
 }
@@ -1842,6 +1880,133 @@ export const storeRepo = {
       [code],
     )) as Array<{ id: number }>;
     return rows.length;
+  },
+
+  async getOrderProofs(rawCode: string, limit = 50): Promise<OrderProof[]> {
+    const code = normalizeCode(rawCode);
+    const max = Math.max(1, Math.min(100, Math.floor(limit)));
+    const sql = await getReadySql();
+    if (!sql) {
+      const proofs = (readLocalStore().orderProofs ?? [])
+        .filter((proof) => proof.order_code === code)
+        .sort((a, b) => Number(a.version) - Number(b.version));
+      return proofs.slice(-max);
+    }
+    const rows = (await sql.query(
+      `select * from (
+         select * from order_proofs
+         where order_code = $1
+         order by version desc
+         limit $2
+       ) recent order by version asc`,
+      [code, max],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => mapPgOrderProof(row));
+  },
+
+  async createOrderProof(input: {
+    orderCode: string;
+    fileLink: string;
+    note?: string;
+  }): Promise<OrderProof> {
+    const code = normalizeCode(input.orderCode);
+    const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
+    const note = normalizeProofNote(input.note ?? '').slice(0, 1200);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const version = nextProofVersion(
+        (store.orderProofs ?? []).filter((proof) => proof.order_code === code),
+      );
+      const proof: OrderProof = {
+        id: `proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        order_code: code,
+        version,
+        file_link: fileLink,
+        note,
+        status: 'menunggu',
+        feedback: '',
+        decided_at: null,
+        created_at: new Date().toISOString(),
+      };
+      store.orderProofs = [...(store.orderProofs ?? []), proof].slice(-5_000);
+      writeLocalStore(store);
+      return proof;
+    }
+
+    const rows = (await sql.query(
+      `insert into order_proofs (id, order_code, version, file_link, note)
+       select $1, $2, coalesce(max(version), 0) + 1, $3, $4
+       from order_proofs where order_code = $2
+       returning *`,
+      [`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, code, fileLink, note],
+    )) as Array<Record<string, unknown>>;
+    return mapPgOrderProof(rows[0] ?? {});
+  },
+
+  async decideOrderProof(input: {
+    orderCode: string;
+    proofId: string;
+    decision: 'approve' | 'revisi';
+    feedback?: string;
+  }): Promise<OrderProof | null> {
+    const code = normalizeCode(input.orderCode);
+    const proofId = String(input.proofId ?? '').trim();
+    if (!proofId) return null;
+    const feedback =
+      input.decision === 'revisi' ? normalizeProofFeedback(input.feedback ?? '').slice(0, 1000) : '';
+    const status = input.decision === 'approve' ? 'disetujui' : 'revisi';
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = (store.orderProofs ?? []).find(
+        (proof) => proof.order_code === code && proof.id === proofId && proof.status === 'menunggu',
+      );
+      if (!found) return null;
+      found.status = status;
+      found.feedback = feedback;
+      found.decided_at = new Date().toISOString();
+      writeLocalStore(store);
+      return found;
+    }
+
+    const rows = (await sql.query(
+      `update order_proofs set status = $3, feedback = $4, decided_at = now()
+       where order_code = $1 and id = $2 and status = 'menunggu'
+       returning *`,
+      [code, proofId, status, feedback],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgOrderProof(rows[0]) : null;
+  },
+
+  async getLatestProofStatusByOrder(): Promise<Record<string, OrderProof['status']>> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const latest = new Map<string, OrderProof>();
+      for (const proof of readLocalStore().orderProofs ?? []) {
+        const current = latest.get(proof.order_code);
+        if (!current || Number(proof.version) > Number(current.version)) {
+          latest.set(proof.order_code, proof);
+        }
+      }
+      return Object.fromEntries(Array.from(latest, ([code, proof]) => [code, proof.status]));
+    }
+    try {
+      const rows = (await sql.query(
+        `select distinct on (order_code) order_code, status
+         from order_proofs
+         order by order_code, version desc`,
+      )) as Array<{ order_code: string; status: string }>;
+      const statuses: Record<string, OrderProof['status']> = {};
+      for (const row of rows) {
+        if (row.status === 'disetujui' || row.status === 'revisi' || row.status === 'menunggu') {
+          statuses[String(row.order_code)] = row.status;
+        }
+      }
+      return statuses;
+    } catch {
+      return {};
+    }
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {

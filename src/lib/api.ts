@@ -10,7 +10,10 @@ import type {
   Order,
   OrderConversation,
   OrderMessage,
+  OrderProof,
+  OrderProofResult,
   OrderStatus,
+  ProofStatus,
   PaymentReviewStatus,
   PaymentSettings,
   PromoCode,
@@ -42,6 +45,8 @@ export interface AdminDashboardResponse {
   audits: AuditEntry[];
   /** Jumlah pesan pelanggan yang belum dibaca studio, per kode pesanan. */
   messageUnread?: Record<string, number>;
+  /** Status versi proof desain terbaru, per kode pesanan. */
+  proofStatus?: Record<string, ProofStatus>;
 }
 
 const CUSTOMER_STORAGE_KEY = 'intorma-customer-session';
@@ -159,6 +164,38 @@ export const api = {
       {
         method: 'PATCH',
         headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    ),
+
+  /** Versi proof desain beserta status persetujuan; pelanggan wajib menyertakan nomor WA. */
+  getOrderProofs: (code: string, customerWa?: string) =>
+    requestJson<OrderProofResult>(`/api/orders/${encodeURIComponent(code)}/proofs`, {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  createOrderProof: (code: string, fileLink: string, note: string) =>
+    requestJson<{ proof: OrderProof; proofs: OrderProof[] }>(
+      `/api/orders/${encodeURIComponent(code)}/proofs`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ fileLink, note }),
+      },
+    ),
+
+  decideOrderProof: (
+    code: string,
+    proofId: string,
+    decision: 'approve' | 'revisi',
+    feedback: string,
+    customerWa?: string,
+  ) =>
+    requestJson<{ proof: OrderProof; latest: OrderProof }>(
+      `/api/orders/${encodeURIComponent(code)}/proofs/${encodeURIComponent(proofId)}/decision`,
+      {
+        method: 'POST',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+        body: JSON.stringify({ decision, feedback }),
       },
     ),
 

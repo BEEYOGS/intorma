@@ -32,6 +32,7 @@ import {
 } from '../../lib/cancellation';
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { OrderConversation } from '../../components/ui/OrderConversation';
+import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { isOrderOwnedBy } from '../../lib/customer';
@@ -1298,6 +1299,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     )}
                   </div>
                 </div>
+
+                <OrderProofPanel key={order.code} order={order} viewer="customer" />
 
                 <OrderConversation order={order} viewer="customer" />
               </div>

@@ -1496,6 +1496,71 @@ function messageSnippet(value, maxLength = 90) {
   return flat.length > maxLength ? `${flat.slice(0, Math.max(0, maxLength - 1)).trimEnd()}\u2026` : flat;
 }
 
+// src/lib/proofs.ts
+var PROOF_LINK_MAX = 2048;
+var PROOF_NOTE_MAX = 1200;
+var PROOF_FEEDBACK_MIN = 3;
+var PROOF_FEEDBACK_MAX = 1e3;
+function normalizeProofLink(value) {
+  return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().replace(/^<|>$/g, "").trim();
+}
+function proofLinkError(value) {
+  const link = normalizeProofLink(value);
+  if (!link) return "Tempel link file proof desain (Google Drive atau URL file lainnya).";
+  if (link.length > PROOF_LINK_MAX) return `Link proof maksimal ${PROOF_LINK_MAX.toLocaleString("id-ID")} karakter.`;
+  let url;
+  try {
+    url = new URL(link);
+  } catch {
+    return "Link proof tidak valid. Sertakan alamat lengkap, misalnya https://drive.google.com/\u2026";
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return "Link proof harus diawali http:// atau https://.";
+  }
+  if (!url.hostname.includes(".")) return "Alamat link proof tidak valid.";
+  return null;
+}
+function normalizeProofNote(value) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+function proofNoteError(value) {
+  const note = normalizeProofNote(value);
+  if (note.length > PROOF_NOTE_MAX) return `Catatan proof maksimal ${PROOF_NOTE_MAX.toLocaleString("id-ID")} karakter.`;
+  return null;
+}
+function normalizeProofFeedback(value) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+function proofFeedbackError(value) {
+  const feedback = normalizeProofFeedback(value);
+  if (feedback.length < PROOF_FEEDBACK_MIN) return "Tulis alasan revisi minimal 3 karakter agar studio paham.";
+  if (feedback.length > PROOF_FEEDBACK_MAX) return `Catatan revisi maksimal ${PROOF_FEEDBACK_MAX.toLocaleString("id-ID")} karakter.`;
+  return null;
+}
+function nextProofVersion(proofs) {
+  return proofs.reduce((max, proof) => Math.max(max, Number(proof.version) || 0), 0) + 1;
+}
+function latestProof(proofs) {
+  return proofs.reduce((latest, proof) => {
+    if (!latest) return proof;
+    return Number(proof.version) > Number(latest.version) ? proof : latest;
+  }, null);
+}
+function formatProofPublishedWhatsApp(input) {
+  const note = String(input.note ?? "").replace(/\s+/g, " ").trim();
+  return [
+    `Halo ${input.name}, proof desain v${input.version} untuk pesanan ${input.code} sudah siap ditinjau.`,
+    note ? `Catatan studio: ${note.slice(0, 240)}` : "",
+    `File proof: ${input.link}`,
+    `Setujui atau minta revisi di ${input.siteUrl}/lacak/${input.code}`
+  ].filter(Boolean).join("\n");
+}
+function formatProofDecisionWhatsApp(input) {
+  const feedback = String(input.feedback ?? "").replace(/\s+/g, " ").trim();
+  const headline = input.decision === "approve" ? `Proof v${input.version} pesanan ${input.code} DISETUJUI ${input.name}.` : `Pelanggan ${input.name} meminta revisi proof v${input.version} pesanan ${input.code}.`;
+  return [headline, feedback ? `Catatan pelanggan: ${feedback.slice(0, 400)}` : "", `Buka panel admin: ${input.siteUrl}/admin`].filter(Boolean).join("\n");
+}
+
 // server/store.ts
 var scryptAsync = promisify(crypto2.scrypt);
 var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
@@ -1808,6 +1873,22 @@ async function ensureNeonSchema(sql, databaseUrl) {
    on order_messages (order_code) where sender = 'customer' and read_by_studio_at is null`);
       await sql.query(`create index if not exists order_messages_customer_unread_idx
    on order_messages (order_code) where sender = 'studio' and read_by_customer_at is null`);
+      await sql.query(`create table if not exists order_proofs (
+    id text primary key,
+    order_code text not null references orders(code) on delete cascade,
+    version int not null,
+    file_link text not null,
+    note text not null default '',
+    status text not null default 'menunggu' check (status in ('menunggu', 'disetujui', 'revisi')),
+    feedback text not null default '',
+    decided_at timestamptz,
+    created_at timestamptz not null default now(),
+    unique (order_code, version)
+  )`);
+      await sql.query(`create index if not exists order_proofs_order_version_idx
+    on order_proofs (order_code, version)`);
+      await sql.query(`create index if not exists order_proofs_status_idx
+    on order_proofs (status, created_at)`);
       const catalogMigration = await sql.query(
         `insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
     on conflict (key) do nothing returning key`
@@ -1866,6 +1947,7 @@ function createInitialLocalState() {
     services: structuredClone(INITIAL_SERVICES),
     orders: structuredClone(INITIAL_ORDERS),
     orderMessages: [],
+    orderProofs: [],
     promos: structuredClone(INITIAL_PROMOS),
     reviews: structuredClone(INITIAL_REVIEWS),
     settings: {
@@ -1909,6 +1991,7 @@ function readLocalStore() {
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
       orderMessages: parsed.orderMessages ?? [],
+      orderProofs: parsed.orderProofs ?? [],
       customers: parsed.customers ?? []
     };
   } catch {
@@ -1975,6 +2058,20 @@ function mapPgOrderMessage(row) {
     body: String(row.body ?? ""),
     read_by_customer_at: isoOrNull(row.read_by_customer_at),
     read_by_studio_at: isoOrNull(row.read_by_studio_at),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
+  };
+}
+function mapPgOrderProof(row) {
+  const status = String(row.status ?? "");
+  return {
+    id: String(row.id),
+    order_code: String(row.order_code),
+    version: Number(row.version ?? 1),
+    file_link: String(row.file_link ?? ""),
+    note: String(row.note ?? ""),
+    status: status === "disetujui" || status === "revisi" ? status : "menunggu",
+    feedback: String(row.feedback ?? ""),
+    decided_at: isoOrNull(row.decided_at),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
   };
 }
@@ -3077,6 +3174,115 @@ var storeRepo = {
       [code]
     );
     return rows.length;
+  },
+  async getOrderProofs(rawCode, limit = 50) {
+    const code = normalizeCode(rawCode);
+    const max = Math.max(1, Math.min(100, Math.floor(limit)));
+    const sql = await getReadySql();
+    if (!sql) {
+      const proofs = (readLocalStore().orderProofs ?? []).filter((proof) => proof.order_code === code).sort((a, b) => Number(a.version) - Number(b.version));
+      return proofs.slice(-max);
+    }
+    const rows = await sql.query(
+      `select * from (
+         select * from order_proofs
+         where order_code = $1
+         order by version desc
+         limit $2
+       ) recent order by version asc`,
+      [code, max]
+    );
+    return rows.map((row) => mapPgOrderProof(row));
+  },
+  async createOrderProof(input) {
+    const code = normalizeCode(input.orderCode);
+    const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
+    const note = normalizeProofNote(input.note ?? "").slice(0, 1200);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const version = nextProofVersion(
+        (store.orderProofs ?? []).filter((proof2) => proof2.order_code === code)
+      );
+      const proof = {
+        id: `proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        order_code: code,
+        version,
+        file_link: fileLink,
+        note,
+        status: "menunggu",
+        feedback: "",
+        decided_at: null,
+        created_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      store.orderProofs = [...store.orderProofs ?? [], proof].slice(-5e3);
+      writeLocalStore(store);
+      return proof;
+    }
+    const rows = await sql.query(
+      `insert into order_proofs (id, order_code, version, file_link, note)
+       select $1, $2, coalesce(max(version), 0) + 1, $3, $4
+       from order_proofs where order_code = $2
+       returning *`,
+      [`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, code, fileLink, note]
+    );
+    return mapPgOrderProof(rows[0] ?? {});
+  },
+  async decideOrderProof(input) {
+    const code = normalizeCode(input.orderCode);
+    const proofId = String(input.proofId ?? "").trim();
+    if (!proofId) return null;
+    const feedback = input.decision === "revisi" ? normalizeProofFeedback(input.feedback ?? "").slice(0, 1e3) : "";
+    const status = input.decision === "approve" ? "disetujui" : "revisi";
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = (store.orderProofs ?? []).find(
+        (proof) => proof.order_code === code && proof.id === proofId && proof.status === "menunggu"
+      );
+      if (!found) return null;
+      found.status = status;
+      found.feedback = feedback;
+      found.decided_at = (/* @__PURE__ */ new Date()).toISOString();
+      writeLocalStore(store);
+      return found;
+    }
+    const rows = await sql.query(
+      `update order_proofs set status = $3, feedback = $4, decided_at = now()
+       where order_code = $1 and id = $2 and status = 'menunggu'
+       returning *`,
+      [code, proofId, status, feedback]
+    );
+    return rows[0] ? mapPgOrderProof(rows[0]) : null;
+  },
+  async getLatestProofStatusByOrder() {
+    const sql = await getReadySql();
+    if (!sql) {
+      const latest = /* @__PURE__ */ new Map();
+      for (const proof of readLocalStore().orderProofs ?? []) {
+        const current = latest.get(proof.order_code);
+        if (!current || Number(proof.version) > Number(current.version)) {
+          latest.set(proof.order_code, proof);
+        }
+      }
+      return Object.fromEntries(Array.from(latest, ([code, proof]) => [code, proof.status]));
+    }
+    try {
+      const rows = await sql.query(
+        `select distinct on (order_code) order_code, status
+         from order_proofs
+         order by order_code, version desc`
+      );
+      const statuses = {};
+      for (const row of rows) {
+        if (row.status === "disetujui" || row.status === "revisi" || row.status === "menunggu") {
+          statuses[String(row.order_code)] = row.status;
+        }
+      }
+      return statuses;
+    } catch {
+      return {};
+    }
   },
   async addAudit(actor, action, target, detail) {
     const sql = await getReadySql();
@@ -4314,6 +4520,137 @@ Lihat & balas: ${env.siteUrl}/lacak/${code}`;
     const updated = await storeRepo.markOrderMessagesRead(code, isAdmin ? "studio" : "customer");
     res.json({ ok: true, updated });
   });
+  app2.get("/api/orders/:code/proofs", async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get("x-customer-wa") ?? "");
+    if (!isAdmin && !normalizeWA(claimedWa)) {
+      return res.status(401).json({ error: "Masukkan nomor WhatsApp pemesan untuk membuka proof desain.", needsWa: true });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || !isAdmin && !isOwner) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    const proofs = await storeRepo.getOrderProofs(code);
+    res.set("Cache-Control", "no-store");
+    res.json({ proofs, latest: latestProof(proofs) });
+  });
+  app2.post("/api/orders/:code/proofs", writeLimiter(), async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Hanya studio yang dapat mengirim proof desain." });
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const fileLink = normalizeProofLink(req.body?.fileLink);
+    const linkError = proofLinkError(fileLink);
+    if (linkError) return res.status(400).json({ error: linkError });
+    const note = normalizeProofNote(req.body?.note);
+    const noteError = proofNoteError(note);
+    if (noteError) return res.status(400).json({ error: noteError });
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    if (existing.status === "selesai" || existing.status === "batal") {
+      return res.status(409).json({ error: "Pesanan sudah selesai atau dibatalkan, proof baru tidak diperlukan." });
+    }
+    const proofs = await storeRepo.getOrderProofs(code);
+    if (latestProof(proofs)?.status === "menunggu") {
+      return res.status(409).json({ error: "Versi proof terakhir masih menunggu keputusan pelanggan." });
+    }
+    const proof = await storeRepo.createOrderProof({ orderCode: code, fileLink, note });
+    await storeRepo.addAudit(
+      auth.actor,
+      "PROOF_PUBLISHED",
+      code,
+      `Proof v${proof.version} dikirim: ${fileLink}`
+    );
+    const env = getEnv();
+    if (env.waConfigured) {
+      const waMsg = formatProofPublishedWhatsApp({
+        code,
+        name: existing.name,
+        version: proof.version,
+        link: proof.file_link,
+        note: proof.note,
+        siteUrl: env.siteUrl
+      });
+      const wa = await sendWhatsAppMessage(existing.wa, waMsg);
+      await storeRepo.enqueueWaOutbox(
+        existing.wa,
+        waMsg,
+        `proof-published-${code}-${proof.version}`,
+        wa.ok,
+        wa.error
+      );
+    }
+    res.status(201).json({ proof, proofs: [...proofs, proof] });
+  });
+  app2.post("/api/orders/:code/proofs/:proofId/decision", writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    if (verifyAdminHeader(req).ok) {
+      return res.status(403).json({ error: "Keputusan proof hanya dapat dilakukan oleh pelanggan pemesan." });
+    }
+    const claimedWa = String(req.get("x-customer-wa") ?? "");
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || !isOwner) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    if (existing.status === "batal") {
+      return res.status(409).json({ error: "Pesanan ini sudah dibatalkan." });
+    }
+    const decision = String(req.body?.decision ?? "");
+    if (decision !== "approve" && decision !== "revisi") {
+      return res.status(400).json({ error: "Pilih setujui atau minta revisi." });
+    }
+    const feedback = normalizeProofFeedback(req.body?.feedback);
+    if (decision === "revisi") {
+      const feedbackError = proofFeedbackError(feedback);
+      if (feedbackError) return res.status(400).json({ error: feedbackError });
+    }
+    const proofs = await storeRepo.getOrderProofs(code);
+    const target = proofs.find((proof2) => proof2.id === String(req.params.proofId ?? ""));
+    if (!target) return res.status(404).json({ error: "Proof desain tidak ditemukan." });
+    if (target.status !== "menunggu") {
+      return res.status(409).json({ error: "Proof ini sudah diputuskan. Tunggu versi proof berikutnya dari studio." });
+    }
+    const proof = await storeRepo.decideOrderProof({
+      orderCode: code,
+      proofId: target.id,
+      decision,
+      feedback: decision === "revisi" ? feedback : ""
+    });
+    if (!proof) {
+      return res.status(409).json({ error: "Proof sudah diputuskan. Muat ulang halaman untuk melihat status terbaru." });
+    }
+    await storeRepo.addAudit(
+      "pelanggan",
+      decision === "approve" ? "PROOF_APPROVED" : "PROOF_REVISION",
+      code,
+      decision === "approve" ? `Proof v${proof.version} disetujui` : `Proof v${proof.version}: ${feedback.slice(0, 300)}`
+    );
+    const env = getEnv();
+    if (env.waConfigured && env.adminWaNumber) {
+      const waMsg = formatProofDecisionWhatsApp({
+        code,
+        name: existing.name,
+        version: proof.version,
+        decision,
+        feedback,
+        siteUrl: env.siteUrl
+      });
+      const wa = await sendWhatsAppMessage(env.adminWaNumber, waMsg);
+      await storeRepo.enqueueWaOutbox(
+        env.adminWaNumber,
+        waMsg,
+        `proof-decision-${code}-${proof.version}-${decision}`,
+        wa.ok,
+        wa.error
+      );
+    }
+    res.json({ proof, latest: proof });
+  });
   app2.post("/api/orders/:code/payment-proof", writeLimiter(), async (req, res) => {
     const code = normalizeCode(String(req.params.code ?? ""));
     if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
@@ -5298,17 +5635,18 @@ function mountAdminRoutes(app2) {
     if (!verifyAdminHeader(req).ok) {
       return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
     }
-    const [orders, services, promos, reviews, settings, audits, messageUnread] = await Promise.all([
+    const [orders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
       storeRepo.getOrders(),
       storeRepo.getServices(true),
       storeRepo.getPromos(false),
       storeRepo.getReviews(false),
       storeRepo.getSettings(),
       storeRepo.getAudits(60),
-      storeRepo.getStudioUnreadMessageCounts()
+      storeRepo.getStudioUnreadMessageCounts(),
+      storeRepo.getLatestProofStatusByOrder()
     ]);
     const customers = buildCustomerSummaries(orders);
-    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread });
+    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
   });
   app2.patch("/api/admin/orders/:code", async (req, res) => {
     const auth = verifyAdminHeader(req);
@@ -5321,6 +5659,14 @@ function mountAdminRoutes(app2) {
       const nextStatus = asStatus(String(body.status));
       if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
         return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
+      }
+      if (nextStatus === "selesai") {
+        const [latestProof2] = await storeRepo.getOrderProofs(code, 1);
+        if (latestProof2 && latestProof2.status !== "disetujui") {
+          return res.status(409).json({
+            error: latestProof2.status === "menunggu" ? "Proof desain terbaru masih menunggu persetujuan pelanggan." : "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan."
+          });
+        }
       }
     }
     const updated = await storeRepo.updateOrder(code, {

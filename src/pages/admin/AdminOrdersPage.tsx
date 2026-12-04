@@ -5,6 +5,7 @@ import {
   Columns3,
   Copy,
   ExternalLink,
+  FileCheck2,
   MessageCircle,
   Receipt,
   Search,
@@ -45,10 +46,31 @@ import { useToast } from '../../components/ui/Toast';
 import { DriveFileVerifier } from '../../components/admin/DriveFileVerifier';
 import { ReportExportBar } from '../../components/admin/ReportExportBar';
 import { OrderConversation } from '../../components/ui/OrderConversation';
-import type { Order, OrderStatus } from '../../lib/types';
+import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
+import type { Order, OrderStatus, ProofStatus } from '../../lib/types';
 
-type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue' | 'cancel' | 'messages';
+type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue' | 'cancel' | 'messages' | 'proofs';
 type ViewMode = 'table' | 'board';
+
+function ProofOrderBadge({ status }: { status?: ProofStatus }) {
+  if (status === 'revisi') {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+        <FileCheck2 aria-hidden="true" className="size-3" />
+        Minta revisi desain
+      </p>
+    );
+  }
+  if (status === 'menunggu') {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+        <FileCheck2 aria-hidden="true" className="size-3" />
+        Menunggu approval
+      </p>
+    );
+  }
+  return null;
+}
 
 export function AdminOrdersPage() {
   const { data, loading, error, reload } = useAdminData();
@@ -60,6 +82,7 @@ export function AdminOrdersPage() {
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
   const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
+  const [proofOverrides, setProofOverrides] = useState<Record<string, ProofStatus>>({});
 
   const [editStatus, setEditStatus] = useState<OrderStatus>('menunggu');
   const [editPaid, setEditPaid] = useState(false);
@@ -78,6 +101,19 @@ export function AdminOrdersPage() {
   const messageTotal = orders.reduce(
     (total, order) => total + (readOverrides[order.code] ? 0 : messageUnread[order.code] ?? 0),
     0,
+  );
+  const proofByCode = useMemo<Record<string, ProofStatus>>(
+    () => ({ ...(data?.proofStatus ?? {}), ...proofOverrides }),
+    [data?.proofStatus, proofOverrides],
+  );
+  const proofAttention = useMemo(
+    () =>
+      orders.reduce((total, order) => {
+        if (order.status === 'selesai' || order.status === 'batal') return total;
+        const status = proofByCode[order.code];
+        return total + (status === 'menunggu' || status === 'revisi' ? 1 : 0);
+      }, 0),
+    [orders, proofByCode],
   );
 
   useEffect(() => {
@@ -108,12 +144,18 @@ export function AdminOrdersPage() {
       if (filter === 'cancel' && !o.cancel_requested_at) return false;
       const unread = readOverrides[o.code] ? 0 : messageUnread[o.code] ?? 0;
       if (filter === 'messages' && unread === 0) return false;
+      if (filter === 'proofs') {
+        if (o.status === 'selesai' || o.status === 'batal') return false;
+        const proofStatus = proofByCode[o.code];
+        if (proofStatus !== 'menunggu' && proofStatus !== 'revisi') return false;
+      }
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
         filter !== 'overdue' &&
         filter !== 'cancel' &&
         filter !== 'messages' &&
+        filter !== 'proofs' &&
         o.status !== filter
       ) {
         return false;
@@ -124,7 +166,7 @@ export function AdminOrdersPage() {
       }
       return true;
     });
-  }, [orders, filter, query, messageUnread, readOverrides]);
+  }, [orders, filter, query, messageUnread, readOverrides, proofByCode]);
 
   const exportOrders = useMemo(
     () => filterByDateRange(filteredOrders, exportFrom, exportTo, (order) => order.created_at),
@@ -271,6 +313,7 @@ export function AdminOrdersPage() {
     { key: 'overdue', label: 'Terlambat' },
     { key: 'cancel', label: 'Minta Batal' },
     { key: 'messages', label: messageTotal > 0 ? `Pesan Baru (${messageTotal})` : 'Pesan Baru' },
+    { key: 'proofs', label: proofAttention > 0 ? `Proof Desain (${proofAttention})` : 'Proof Desain' },
   ];
 
   return (
@@ -476,6 +519,7 @@ export function AdminOrdersPage() {
                             </button>
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
+                            <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
@@ -606,6 +650,7 @@ export function AdminOrdersPage() {
                             </button>
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
+                            <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
@@ -727,6 +772,7 @@ export function AdminOrdersPage() {
                           </div>
                           <div>
                             <CustomerNameBadge name={o.name} wa={o.wa} />
+                            <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
  <p className="text-sm font-semibold">{o.service_label}</p>
                             <p className="text-xs text-[var(--text-muted)]">{o.name}</p>
                           </div>
@@ -855,6 +901,17 @@ export function AdminOrdersPage() {
 
             {/* Drive File Verification */}
             <DriveFileVerifier order={activeOrder} />
+
+            {/* Persetujuan proof desain: pelanggan menyetujui atau meminta revisi sebelum produksi. */}
+            <OrderProofPanel
+              key={activeOrder.code}
+              order={activeOrder}
+              viewer="studio"
+              onStatusChange={(status) => {
+                if (!status) return;
+                setProofOverrides((prev) => ({ ...prev, [activeOrder.code]: status }));
+              }}
+            />
 
             {/* Ruang kerja pesanan: balasan studio langsung tercatat dan dikirim ke WhatsApp pelanggan. */}
             <OrderConversation

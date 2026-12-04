@@ -91,7 +91,7 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!verifyAdminHeader(req).ok) {
       return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
     }
-    const [orders, services, promos, reviews, settings, audits, messageUnread] = await Promise.all([
+    const [orders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
       storeRepo.getOrders(),
       storeRepo.getServices(true),
       storeRepo.getPromos(false),
@@ -99,9 +99,10 @@ export function mountAdminRoutes(app: express.Express): void {
       storeRepo.getSettings(),
       storeRepo.getAudits(60),
       storeRepo.getStudioUnreadMessageCounts(),
+      storeRepo.getLatestProofStatusByOrder(),
     ]);
     const customers = buildCustomerSummaries(orders);
-    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread });
+    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
   });
 
   // Admin update order
@@ -117,6 +118,17 @@ export function mountAdminRoutes(app: express.Express): void {
       const nextStatus = asStatus(String(body.status));
       if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
         return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
+      }
+      if (nextStatus === 'selesai') {
+        const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+        if (latestProof && latestProof.status !== 'disetujui') {
+          return res.status(409).json({
+            error:
+              latestProof.status === 'menunggu'
+                ? 'Proof desain terbaru masih menunggu persetujuan pelanggan.'
+                : 'Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan.',
+          });
+        }
       }
     }
 

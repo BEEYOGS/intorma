@@ -166,6 +166,28 @@ export interface OrderConversation {
   unread: { customer: number; studio: number };
 }
 
+/** Status persetujuan satu versi proof desain. */
+export type ProofStatus = 'menunggu' | 'disetujui' | 'revisi';
+
+/** Satu versi proof desain yang dikirim studio untuk ditinjau pelanggan. */
+export interface OrderProof {
+  id: string;
+  order_code: string;
+  version: number;
+  file_link: string;
+  note: string;
+  status: ProofStatus;
+  /** Catatan persetujuan atau alasan revisi dari pelanggan. */
+  feedback: string;
+  decided_at?: string | null;
+  created_at: string;
+}
+
+export interface OrderProofResult {
+  proofs: OrderProof[];
+  latest: OrderProof | null;
+}
+
 export interface Review {
   id: string;
   order_code?: string;

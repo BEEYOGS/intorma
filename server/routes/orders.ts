@@ -17,6 +17,17 @@ import {
   normalizeCancelReason,
 } from '../../src/lib/cancellation';
 import { isValidCode, normalizeCode, normalizeWA } from '../../src/lib/format';
+import {
+  formatProofDecisionWhatsApp,
+  formatProofPublishedWhatsApp,
+  latestProof,
+  normalizeProofFeedback,
+  normalizeProofLink,
+  normalizeProofNote,
+  proofFeedbackError,
+  proofLinkError,
+  proofNoteError,
+} from '../../src/lib/proofs';
 import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
@@ -275,6 +286,156 @@ export function mountOrderRoutes(app: express.Express): void {
     }
     const updated = await storeRepo.markOrderMessagesRead(code, isAdmin ? 'studio' : 'customer');
     res.json({ ok: true, updated });
+  });
+
+  // Persetujuan desain: pelanggan (dan studio) melihat seluruh versi proof.
+  app.get('/api/orders/:code/proofs', async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    if (!isAdmin && !normalizeWA(claimedWa)) {
+      return res.status(401).json({ error: 'Masukkan nomor WhatsApp pemesan untuk membuka proof desain.', needsWa: true });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || (!isAdmin && !isOwner)) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+    const proofs = await storeRepo.getOrderProofs(code);
+    res.set('Cache-Control', 'no-store');
+    res.json({ proofs, latest: latestProof(proofs) });
+  });
+
+  // Studio mengirim versi proof baru untuk ditinjau pelanggan.
+  app.post('/api/orders/:code/proofs', writeLimiter(), async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Hanya studio yang dapat mengirim proof desain.' });
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+
+    const fileLink = normalizeProofLink(req.body?.fileLink);
+    const linkError = proofLinkError(fileLink);
+    if (linkError) return res.status(400).json({ error: linkError });
+    const note = normalizeProofNote(req.body?.note);
+    const noteError = proofNoteError(note);
+    if (noteError) return res.status(400).json({ error: noteError });
+
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    if (existing.status === 'selesai' || existing.status === 'batal') {
+      return res.status(409).json({ error: 'Pesanan sudah selesai atau dibatalkan, proof baru tidak diperlukan.' });
+    }
+    const proofs = await storeRepo.getOrderProofs(code);
+    if (latestProof(proofs)?.status === 'menunggu') {
+      return res.status(409).json({ error: 'Versi proof terakhir masih menunggu keputusan pelanggan.' });
+    }
+
+    const proof = await storeRepo.createOrderProof({ orderCode: code, fileLink, note });
+    await storeRepo.addAudit(
+      auth.actor,
+      'PROOF_PUBLISHED',
+      code,
+      `Proof v${proof.version} dikirim: ${fileLink}`,
+    );
+
+    const env = getEnv();
+    if (env.waConfigured) {
+      const waMsg = formatProofPublishedWhatsApp({
+        code,
+        name: existing.name,
+        version: proof.version,
+        link: proof.file_link,
+        note: proof.note,
+        siteUrl: env.siteUrl,
+      });
+      const wa = await sendWhatsAppMessage(existing.wa, waMsg);
+      await storeRepo.enqueueWaOutbox(
+        existing.wa,
+        waMsg,
+        `proof-published-${code}-${proof.version}`,
+        wa.ok,
+        wa.error,
+      );
+    }
+
+    res.status(201).json({ proof, proofs: [...proofs, proof] });
+  });
+
+  // Pelanggan menyetujui proof atau meminta revisi dengan catatan.
+  app.post('/api/orders/:code/proofs/:proofId/decision', writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    if (verifyAdminHeader(req).ok) {
+      return res.status(403).json({ error: 'Keputusan proof hanya dapat dilakukan oleh pelanggan pemesan.' });
+    }
+    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || !isOwner) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+    if (existing.status === 'batal') {
+      return res.status(409).json({ error: 'Pesanan ini sudah dibatalkan.' });
+    }
+
+    const decision = String(req.body?.decision ?? '');
+    if (decision !== 'approve' && decision !== 'revisi') {
+      return res.status(400).json({ error: 'Pilih setujui atau minta revisi.' });
+    }
+    const feedback = normalizeProofFeedback(req.body?.feedback);
+    if (decision === 'revisi') {
+      const feedbackError = proofFeedbackError(feedback);
+      if (feedbackError) return res.status(400).json({ error: feedbackError });
+    }
+
+    const proofs = await storeRepo.getOrderProofs(code);
+    const target = proofs.find((proof) => proof.id === String(req.params.proofId ?? ''));
+    if (!target) return res.status(404).json({ error: 'Proof desain tidak ditemukan.' });
+    if (target.status !== 'menunggu') {
+      return res.status(409).json({ error: 'Proof ini sudah diputuskan. Tunggu versi proof berikutnya dari studio.' });
+    }
+
+    const proof = await storeRepo.decideOrderProof({
+      orderCode: code,
+      proofId: target.id,
+      decision,
+      feedback: decision === 'revisi' ? feedback : '',
+    });
+    if (!proof) {
+      return res.status(409).json({ error: 'Proof sudah diputuskan. Muat ulang halaman untuk melihat status terbaru.' });
+    }
+
+    await storeRepo.addAudit(
+      'pelanggan',
+      decision === 'approve' ? 'PROOF_APPROVED' : 'PROOF_REVISION',
+      code,
+      decision === 'approve'
+        ? `Proof v${proof.version} disetujui`
+        : `Proof v${proof.version}: ${feedback.slice(0, 300)}`,
+    );
+
+    const env = getEnv();
+    if (env.waConfigured && env.adminWaNumber) {
+      const waMsg = formatProofDecisionWhatsApp({
+        code,
+        name: existing.name,
+        version: proof.version,
+        decision,
+        feedback,
+        siteUrl: env.siteUrl,
+      });
+      const wa = await sendWhatsAppMessage(env.adminWaNumber, waMsg);
+      await storeRepo.enqueueWaOutbox(
+        env.adminWaNumber,
+        waMsg,
+        `proof-decision-${code}-${proof.version}-${decision}`,
+        wa.ok,
+        wa.error,
+      );
+    }
+
+    res.json({ proof, latest: proof });
   });
 
   // Submit manual payment proof
