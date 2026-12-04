@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-import { neon, type NeonQueryFunction } from '@neondatabase/serverless';
+import { type NeonQueryFunction } from '@neondatabase/serverless';
+import { Pool } from 'pg';
 import { getEnv } from './env';
 import {
   INITIAL_ORDERS,
@@ -78,6 +79,17 @@ interface LocalStoreState {
 
 let schemaReadyForUrl: string | null = null;
 let schemaInitPromise: Promise<void> | null = null;
+
+interface PgCompatSql {
+  query(text: string, params?: any[]): Promise<any[]>;
+}
+
+function createPgSql(databaseUrl: string): PgCompatSql {
+  const pool = new Pool({ connectionString: databaseUrl, max: 5 });
+  return {
+    query: (text: string, params: any[] = []) => pool.query(text, params).then((result) => result.rows),
+  };
+}
 
 /** Menyimpan grup dan opsi layanan dari katalog (idempotent, mengikuti urutan katalog). */
 async function seedOptionGroups(
@@ -488,7 +500,7 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
 async function getReadySql() {
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
-  const sql = neon(databaseUrl);
+  const sql = createPgSql(databaseUrl) as unknown as NeonQueryFunction<false, false>;
   await ensureNeonSchema(sql, databaseUrl).catch(() => undefined);
   return sql;
 }
@@ -721,7 +733,7 @@ async function verifyScryptHash(password: string, stored: string): Promise<boole
 }
 
 export const storeRepo = {
-  async checkHealth(): Promise<{ ok: boolean; driver: 'neon' | 'local-json'; latencyMs: number }> {
+  async checkHealth(): Promise<{ ok: boolean; driver: 'postgres' | 'local-json'; latencyMs: number }> {
     const started = Date.now();
     const sql = await getReadySql();
     if (!sql) {
@@ -730,9 +742,9 @@ export const storeRepo = {
     }
     try {
       await sql.query('select 1');
-      return { ok: true, driver: 'neon', latencyMs: Date.now() - started };
+      return { ok: true, driver: 'postgres', latencyMs: Date.now() - started };
     } catch {
-      return { ok: false, driver: 'neon', latencyMs: Date.now() - started };
+      return { ok: false, driver: 'postgres', latencyMs: Date.now() - started };
     }
   },
 

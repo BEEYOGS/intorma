@@ -102,7 +102,7 @@ export function getEnv() {
     isVercel,
     isProduction,
     databaseUrl,
-    databaseDriver: databaseUrl ? ('neon' as const) : ('local-json' as const),
+    databaseDriver: databaseUrl ? ('postgres' as const) : ('local-json' as const),
     adminSecret,
     adminPassword,
     adminPasswordEnabled,
