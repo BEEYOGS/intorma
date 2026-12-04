@@ -21,8 +21,16 @@ import {
   jam,
   rupiah,
   tanggal,
+  tanggalJam,
   waHref,
 } from '../../lib/format';
+import {
+  buildCsv,
+  csvDateStamp,
+  downloadCsv,
+  filterByDateRange,
+  type CsvColumn,
+} from '../../lib/export-csv';
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -33,6 +41,7 @@ import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { DriveFileVerifier } from '../../components/admin/DriveFileVerifier';
+import { ReportExportBar } from '../../components/admin/ReportExportBar';
 import type { Order, OrderStatus } from '../../lib/types';
 
 type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue';
@@ -55,6 +64,8 @@ export function AdminOrdersPage() {
   const [savingOrder, setSavingOrder] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
 
   const orders = data?.orders ?? [];
   const metrics = useMemo(() => computeOrderMetrics(orders), [orders]);
@@ -99,6 +110,38 @@ export function AdminOrdersPage() {
       return true;
     });
   }, [orders, filter, query]);
+
+  const exportOrders = useMemo(
+    () => filterByDateRange(filteredOrders, exportFrom, exportTo, (order) => order.created_at),
+    [filteredOrders, exportFrom, exportTo],
+  );
+
+  const handleExportOrders = () => {
+    const columns: CsvColumn<Order>[] = [
+      { header: 'Kode', value: (o) => o.code },
+      { header: 'Tanggal Masuk', value: (o) => tanggalJam(o.created_at) },
+      { header: 'Pemesan', value: (o) => o.name },
+      { header: 'WhatsApp', value: (o) => o.wa },
+      { header: 'Layanan', value: (o) => o.service_label },
+      { header: 'Jumlah (pcs)', value: (o) => o.qty },
+      { header: 'Lebar (cm)', value: (o) => o.width_cm },
+      { header: 'Tinggi (cm)', value: (o) => o.height_cm },
+      { header: 'Status Produksi', value: (o) => STATUS_META[o.status].label },
+      { header: 'Status Pembayaran', value: (o) => (o.paid ? 'Lunas' : o.payment_status) },
+      { header: 'Total (Rp)', value: (o) => o.price },
+      { header: 'Promo', value: (o) => o.promo_code },
+      { header: 'Diskon (Rp)', value: (o) => o.discount_amount },
+      { header: 'Tenggat', value: (o) => (o.deadline_at ? tanggalJam(o.deadline_at) : '') },
+      { header: 'Catatan Admin', value: (o) => o.admin_note },
+      { header: 'Link File', value: (o) => o.file_link },
+    ];
+    const stamp =
+      exportFrom || exportTo
+        ? `${exportFrom || 'awal'}-sd-${exportTo || 'akhir'}`
+        : csvDateStamp();
+    downloadCsv(`intorma-pesanan-${stamp}.csv`, buildCsv(exportOrders, columns));
+    showToast(`Laporan ${exportOrders.length} pesanan diunduh.`, 'success');
+  };
 
   const handleSaveOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -287,6 +330,16 @@ export function AdminOrdersPage() {
               />
             </div>
           </div>
+
+          <ReportExportBar
+            from={exportFrom}
+            to={exportTo}
+            count={exportOrders.length}
+            onFromChange={setExportFrom}
+            onToChange={setExportTo}
+            onExport={handleExportOrders}
+            label="Ekspor pesanan"
+          />
 
           {/* Bulk Selection Toolbar */}
           {selectedCodes.length > 0 && (

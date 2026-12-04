@@ -15,6 +15,15 @@ import { api } from '../../lib/api';
 import { AppLink } from '../../lib/router';
 import { rupiah, tanggalJam, waHref } from '../../lib/format';
 import { parsePaymentProofNote } from '../../lib/payment';
+import { STATUS_META } from '../../lib/status';
+import {
+  buildCsv,
+  csvDateStamp,
+  downloadCsv,
+  filterByDateRange,
+  type CsvColumn,
+} from '../../lib/export-csv';
+import { ReportExportBar } from '../../components/admin/ReportExportBar';
 import { BankLogo } from '../../components/ui/BankLogo';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
@@ -31,6 +40,8 @@ export function AdminPaymentsPage() {
   const [tab, setTab] = useState<PayTab>('review');
   const [busyCode, setBusyCode] = useState<string | null>(null);
   const [copiedAcc, setCopiedAcc] = useState(false);
+  const [exportFrom, setExportFrom] = useState('');
+  const [exportTo, setExportTo] = useState('');
 
   const orders = data?.orders ?? [];
   const settings = data?.settings;
@@ -51,6 +62,38 @@ export function AdminPaymentsPage() {
   );
 
   const displayed = tab === 'review' ? pendingReview : tab === 'unpaid' ? unpaidOrders : paidOrders;
+
+  const exportOrders = useMemo(
+    () => filterByDateRange(displayed, exportFrom, exportTo, (order) => order.created_at),
+    [displayed, exportFrom, exportTo],
+  );
+
+  const handleExportPayments = () => {
+    const columns: CsvColumn<Order>[] = [
+      { header: 'Kode', value: (o) => o.code },
+      { header: 'Tanggal Masuk', value: (o) => tanggalJam(o.created_at) },
+      { header: 'Pemesan', value: (o) => o.name },
+      { header: 'WhatsApp', value: (o) => o.wa },
+      { header: 'Layanan', value: (o) => o.service_label },
+      { header: 'Status Produksi', value: (o) => STATUS_META[o.status].label },
+      { header: 'Status Pembayaran', value: (o) => (o.paid ? 'Lunas' : o.payment_status) },
+      { header: 'Total (Rp)', value: (o) => o.price },
+      { header: 'Promo', value: (o) => o.promo_code },
+      { header: 'Diskon (Rp)', value: (o) => o.discount_amount },
+      { header: 'Bukti Pembayaran', value: (o) => o.payment_proof_note },
+      { header: 'Waktu Bukti', value: (o) => (o.payment_proof_at ? tanggalJam(o.payment_proof_at) : '') },
+      { header: 'Tenggat', value: (o) => (o.deadline_at ? tanggalJam(o.deadline_at) : '') },
+    ];
+    const stamp =
+      exportFrom || exportTo
+        ? `${exportFrom || 'awal'}-sd-${exportTo || 'akhir'}`
+        : csvDateStamp();
+    downloadCsv(
+      `intorma-pembayaran-${tab}-${stamp}.csv`,
+      buildCsv(exportOrders, columns),
+    );
+    showToast(`Laporan ${exportOrders.length} pembayaran diunduh.`, 'success');
+  };
 
   const totalUnpaidAmount = unpaidOrders.reduce((sum, o) => sum + (o.price ?? 0), 0);
   const totalPaidAmount = paidOrders.reduce((sum, o) => sum + (o.price ?? 0), 0);
@@ -186,6 +229,16 @@ export function AdminPaymentsPage() {
             </button>
           ))}
         </div>
+
+        <ReportExportBar
+          from={exportFrom}
+          to={exportTo}
+          count={exportOrders.length}
+          onFromChange={setExportFrom}
+          onToChange={setExportTo}
+          onExport={handleExportPayments}
+          label="Ekspor pembayaran"
+        />
 
         {/* List */}
         {loading ? (
