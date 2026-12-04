@@ -34,7 +34,7 @@ function formatDate(value: string) {
 }
 
 export function AdminInventoryPage() {
-  const { loading: sessionLoading, error: sessionError } = useAdminData();
+  const { data: adminData, loading: sessionLoading, error: sessionError } = useAdminData();
   const { showToast } = useToast();
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
@@ -51,6 +51,7 @@ export function AdminInventoryPage() {
   const [movementType, setMovementType] = useState<InventoryMovementType>('in');
   const [movementQuantity, setMovementQuantity] = useState('');
   const [movementNote, setMovementNote] = useState('');
+  const [movementOrderCode, setMovementOrderCode] = useState('');
   const [savingMovement, setSavingMovement] = useState(false);
   const [stocktakeItem, setStocktakeItem] = useState<InventoryItem | null>(null);
   const [stocktakeQuantity, setStocktakeQuantity] = useState('');
@@ -92,6 +93,12 @@ export function AdminInventoryPage() {
 
   const activeItems = items.filter((item) => item.active);
   const lowStockItems = activeItems.filter(isLowInventory);
+  const linkableOrders = useMemo(
+    () => (adminData?.orders ?? [])
+      .filter((order) => order.status !== 'batal')
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    [adminData?.orders],
+  );
   const filteredItems = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase('id');
     return items.filter((item) => {
@@ -151,6 +158,7 @@ export function AdminInventoryPage() {
     setMovementType(type);
     setMovementQuantity('');
     setMovementNote('');
+    setMovementOrderCode('');
   };
 
   const saveMovement = async (event: React.FormEvent) => {
@@ -162,6 +170,7 @@ export function AdminInventoryPage() {
         type: movementType,
         quantity: Number(movementQuantity),
         note: movementNote.trim(),
+        order_code: movementType === 'out' ? movementOrderCode || null : null,
       });
       showToast(movementType === 'in' ? 'Stok masuk berhasil dicatat.' : 'Penggunaan stok berhasil dicatat.', 'success');
       setMovementItem(null);
@@ -342,6 +351,7 @@ export function AdminInventoryPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
                       <p className="truncate text-xs text-[var(--text-secondary)]">{movement.note}</p>
+                      {movement.order_code && <p className="mt-1 text-[10px] font-medium text-sky-700 dark:text-sky-300">Pesanan terkait: {movement.order_code}</p>}
                     </div>
                   </div>
                   <div className="pl-10 text-left text-xs text-[var(--text-muted)] sm:pl-0 sm:text-right">
@@ -391,9 +401,10 @@ export function AdminInventoryPage() {
             <h2 id="inventory-movement-dialog-title" className="text-base font-semibold">{movementType === 'in' ? 'Catat stok masuk' : 'Catat stok keluar'}</h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">{movementItem.name} · saldo sekarang {formatStock(movementItem.quantity)} {movementItem.unit}</p>
             <div className="mt-5 space-y-4">
-              <FormField id="inventory-movement-type" label="Jenis transaksi"><Select id="inventory-movement-type" value={movementType} onChange={(event) => setMovementType(event.target.value as InventoryMovementType)}><option value="in">Stok masuk</option><option value="out">Stok keluar / terpakai</option></Select></FormField>
+              <FormField id="inventory-movement-type" label="Jenis transaksi"><Select id="inventory-movement-type" value={movementType} onChange={(event) => { const nextType = event.target.value as InventoryMovementType; setMovementType(nextType); if (nextType === 'in') setMovementOrderCode(''); }}><option value="in">Stok masuk</option><option value="out">Stok keluar / terpakai</option></Select></FormField>
+              {movementType === 'out' && <FormField id="inventory-movement-order" label="Tautkan ke pesanan" hint="Opsional. Referensi ini tampil di riwayat stok."><Select id="inventory-movement-order" value={movementOrderCode} onChange={(event) => setMovementOrderCode(event.target.value)}><option value="">Tidak terkait pesanan</option>{linkableOrders.map((order) => <option key={order.code} value={order.code}>{order.code} · {order.service_label} · {order.name}</option>)}</Select></FormField>}
               <FormField id="inventory-movement-quantity" label={`Jumlah (${movementItem.unit})`} required><Input id="inventory-movement-quantity" type="number" min="0.001" max="1000000000" step="0.001" required autoFocus value={movementQuantity} onChange={(event) => setMovementQuantity(event.target.value)} placeholder="0" /></FormField>
-              <FormField id="inventory-movement-note" label="Alasan / catatan" required hint="Contoh: pembelian supplier, produksi pesanan INT-…"><Textarea id="inventory-movement-note" required minLength={1} maxLength={200} value={movementNote} onChange={(event) => setMovementNote(event.target.value)} placeholder="Tuliskan alasan transaksi stok" /></FormField>
+              <FormField id="inventory-movement-note" label={movementType === 'out' && movementOrderCode ? 'Rincian pemakaian' : 'Alasan / catatan'} required hint={movementType === 'out' && movementOrderCode ? `Pemakaian bahan untuk pesanan ${movementOrderCode}.` : 'Contoh: pembelian supplier atau pemakaian untuk produksi.'}><Textarea id="inventory-movement-note" required minLength={1} maxLength={200} value={movementNote} onChange={(event) => setMovementNote(event.target.value)} placeholder={movementType === 'out' ? 'Tuliskan bahan yang dipakai' : 'Tuliskan alasan transaksi stok'} /></FormField>
             </div>
             <div className="mt-6 flex justify-end gap-2"><Button variant="secondary" onClick={() => setMovementItem(null)} disabled={savingMovement}>Batal</Button><Button type="submit" loading={savingMovement}>{movementType === 'in' ? 'Simpan stok masuk' : 'Catat stok keluar'}</Button></div>
           </form>

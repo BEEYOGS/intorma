@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateInventoryBalance, isLowInventory, validateInventoryItemInput } from './inventory';
+import {
+  calculateInventoryBalance,
+  isLowInventory,
+  validateInventoryItemInput,
+  validateInventoryOrderReference,
+} from './inventory';
 
 test('flags stock at or below the reorder threshold', () => {
   assert.equal(isLowInventory({ quantity: 5, minimum_quantity: 5 }), true);
@@ -15,6 +20,16 @@ test('adds and deducts stock while rejecting invalid or insufficient movements',
   assert.equal(calculateInventoryBalance(2, 'out', 3), null);
   assert.equal(calculateInventoryBalance(2, 'in', 0), null);
   assert.equal(calculateInventoryBalance(-1, 'in', 1), null);
+});
+
+test('only links valid order codes to outbound inventory movements', () => {
+  assert.deepEqual(validateInventoryOrderReference('out', 'int-ab12cd'), {
+    orderCode: 'INT-AB12CD',
+    error: null,
+  });
+  assert.deepEqual(validateInventoryOrderReference('out', undefined), { orderCode: null, error: null });
+  assert.match(validateInventoryOrderReference('out', 'not-an-order').error ?? '', /Kode pesanan/);
+  assert.match(validateInventoryOrderReference('in', 'INT-AB12CD').error ?? '', /stok keluar/);
 });
 
 test('validates item fields and limits', () => {

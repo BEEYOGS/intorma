@@ -1707,6 +1707,18 @@ function calculateInventoryBalance(current, type, quantity) {
   if (next < 0 || !Number.isFinite(next)) return null;
   return { previous: current, next };
 }
+function validateInventoryOrderReference(type, value) {
+  if (value === void 0 || value === null || value === "") {
+    return { orderCode: null, error: null };
+  }
+  if (type !== "out") {
+    return { orderCode: null, error: "Pesanan hanya dapat ditautkan ke transaksi stok keluar." };
+  }
+  if (typeof value !== "string" || !isValidCode(value)) {
+    return { orderCode: null, error: "Kode pesanan terkait tidak valid." };
+  }
+  return { orderCode: normalizeCode(value), error: null };
+}
 function validateInventoryItemInput(input) {
   if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 100) {
     return "Nama bahan wajib diisi (maksimal 100 karakter).";
@@ -1963,11 +1975,45 @@ async function ensureNeonSchema(sql, databaseUrl) {
         new_quantity numeric(14,3) not null check (new_quantity >= 0),
         note text not null,
         actor text not null default 'admin',
+        order_code text,
         created_at timestamptz not null default now()
       )`);
+      await sql.query(`alter table inventory_movements add column if not exists order_code text`);
       await sql.query(`create unique index if not exists inventory_items_name_ci_idx on inventory_items (lower(name))`);
       await sql.query(`create index if not exists inventory_movements_created_idx on inventory_movements (created_at desc)`);
       await sql.query(`create index if not exists inventory_movements_item_idx on inventory_movements (item_id, created_at desc)`);
+      await sql.query(`create table if not exists suppliers (
+        id text primary key,
+        name text not null,
+        contact_name text not null default '',
+        wa text not null default '',
+        email text not null default '',
+        address text not null default '',
+        lead_days int not null default 0 check (lead_days >= 0),
+        notes text not null default '',
+        active boolean not null default true,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create unique index if not exists suppliers_name_ci_idx on suppliers (lower(name))`);
+      await sql.query(`create table if not exists purchase_orders (
+        id text primary key,
+        code text unique not null,
+        supplier_id text not null references suppliers(id),
+        supplier_name text not null,
+        status text not null default 'draft' check (status in ('draft', 'dipesan', 'diterima', 'dibatalkan')),
+        expected_at date,
+        note text not null default '',
+        lines jsonb not null default '[]'::jsonb,
+        total numeric(16,2) not null default 0,
+        created_by text not null default 'admin',
+        received_at timestamptz,
+        received_by text,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create index if not exists purchase_orders_status_created_idx on purchase_orders (status, created_at desc)`);
+      await sql.query(`create index if not exists purchase_orders_supplier_idx on purchase_orders (supplier_id, created_at desc)`);
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
@@ -2166,7 +2212,9 @@ function createInitialLocalState() {
     payments: [],
     customers: [],
     inventoryItems: [],
-    inventoryMovements: []
+    inventoryMovements: [],
+    suppliers: [],
+    purchaseOrders: []
   };
 }
 function readLocalStore() {
@@ -2197,7 +2245,9 @@ function readLocalStore() {
       orderProofs: parsed.orderProofs ?? [],
       customers: parsed.customers ?? [],
       inventoryItems: parsed.inventoryItems ?? [],
-      inventoryMovements: parsed.inventoryMovements ?? []
+      inventoryMovements: parsed.inventoryMovements ?? [],
+      suppliers: parsed.suppliers ?? [],
+      purchaseOrders: parsed.purchaseOrders ?? []
     };
   } catch {
     return createInitialLocalState();
@@ -2280,6 +2330,72 @@ function mapPgOrderProof(row) {
     decided_at: isoOrNull(row.decided_at),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
   };
+}
+function mapPgSupplier(row) {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    contact_name: String(row.contact_name ?? ""),
+    wa: String(row.wa ?? ""),
+    email: String(row.email ?? ""),
+    address: String(row.address ?? ""),
+    lead_days: Number(row.lead_days ?? 0),
+    notes: String(row.notes ?? ""),
+    active: Boolean(row.active),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+  };
+}
+function asPurchaseOrderStatus(value) {
+  return value === "dipesan" || value === "diterima" || value === "dibatalkan" ? value : "draft";
+}
+function parsePurchaseOrderLines(value) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const line = entry;
+    const itemId = String(line.item_id ?? "").trim();
+    if (!itemId) return [];
+    const quantity = Number(line.quantity);
+    const unitCost = Number(line.unit_cost);
+    return [{
+      item_id: itemId,
+      item_name: String(line.item_name ?? itemId),
+      unit: String(line.unit ?? "pcs"),
+      quantity: Number.isFinite(quantity) ? quantity : 0,
+      unit_cost: Number.isFinite(unitCost) ? unitCost : 0
+    }];
+  });
+}
+function mapPgPurchaseOrder(row) {
+  return {
+    id: String(row.id),
+    code: String(row.code),
+    supplier_id: String(row.supplier_id),
+    supplier_name: String(row.supplier_name ?? ""),
+    status: asPurchaseOrderStatus(row.status),
+    expected_at: row.expected_at ? new Date(String(row.expected_at)).toISOString().slice(0, 10) : null,
+    note: String(row.note ?? ""),
+    lines: parsePurchaseOrderLines(row.lines),
+    total: Number(row.total ?? 0),
+    created_by: String(row.created_by ?? "admin"),
+    received_at: isoOrNull(row.received_at),
+    received_by: row.received_by ? String(row.received_by) : null,
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+  };
+}
+function makePurchaseOrderCode() {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit"
+  }).formatToParts(/* @__PURE__ */ new Date());
+  const part = (type) => parts.find((p) => p.type === type)?.value ?? "00";
+  const dayKey = `${part("year")}${part("month")}${part("day")}`;
+  const suffix = crypto2.randomBytes(3).toString("hex").toUpperCase();
+  return `PO-${dayKey}-${suffix}`;
 }
 function makeLocalOrderCode(store) {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -3521,7 +3637,7 @@ var storeRepo = {
     const sql = await getReadySql();
     if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
     const rows = await sql.query(
-      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at
+      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at
        from inventory_movements order by created_at desc limit $1`,
       [limit]
     );
@@ -3535,6 +3651,7 @@ var storeRepo = {
       new_quantity: Number(row.new_quantity),
       note: String(row.note ?? ""),
       actor: String(row.actor ?? "admin"),
+      order_code: row.order_code ? String(row.order_code) : null,
       created_at: new Date(String(row.created_at)).toISOString()
     }));
   },
@@ -3681,7 +3798,7 @@ var storeRepo = {
     } : null;
     return { item, movement };
   },
-  async recordInventoryMovement(itemId, type, quantity, note, actor) {
+  async recordInventoryMovement(itemId, type, quantity, note, actor, orderCode = null) {
     const sql = await getReadySql();
     const id = crypto2.randomUUID();
     if (!sql) {
@@ -3700,6 +3817,7 @@ var storeRepo = {
         new_quantity: balance.next,
         note,
         actor,
+        order_code: orderCode,
         created_at: (/* @__PURE__ */ new Date()).toISOString()
       };
       item.quantity = balance.next;
@@ -3716,10 +3834,10 @@ var storeRepo = {
          where id = $2 and active = true and quantity + $1 >= 0
          returning id, name, quantity - $1 as previous_quantity, quantity as new_quantity
        )
-       insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
-       select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7 from updated
-       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at`,
-      [delta, itemId, id, type, quantity, note, actor]
+       insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code)
+       select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7, $8 from updated
+       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at`,
+      [delta, itemId, id, type, quantity, note, actor, orderCode]
     );
     const row = rows[0];
     if (!row) return null;
@@ -3733,8 +3851,301 @@ var storeRepo = {
       new_quantity: Number(row.new_quantity),
       note: String(row.note),
       actor: String(row.actor),
+      order_code: row.order_code ? String(row.order_code) : null,
       created_at: new Date(String(row.created_at)).toISOString()
     };
+  },
+  async getSuppliers(includeInactive = false) {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().suppliers.filter((supplier) => includeInactive || supplier.active).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "id"));
+    }
+    const rows = await sql.query(
+      `select id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at
+       from suppliers ${includeInactive ? "" : "where active = true"}
+       order by active desc, lower(name) asc`
+    );
+    return rows.map(mapPgSupplier);
+  },
+  async createSupplier(input) {
+    const sql = await getReadySql();
+    const id = crypto2.randomUUID();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (!sql) {
+      const store = readLocalStore();
+      const supplier = { ...input, id, active: true, created_at: now, updated_at: now };
+      store.suppliers.push(supplier);
+      writeLocalStore(store);
+      return supplier;
+    }
+    const rows = await sql.query(
+      `insert into suppliers (id, name, contact_name, wa, email, address, lead_days, notes)
+       values ($1,$2,$3,$4,$5,$6,$7,$8)
+       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
+      [id, input.name, input.contact_name, input.wa, input.email, input.address, input.lead_days, input.notes]
+    );
+    return mapPgSupplier(rows[0]);
+  },
+  async updateSupplier(id, patch) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const index = store.suppliers.findIndex((supplier) => supplier.id === id);
+      if (index < 0) return null;
+      store.suppliers[index] = {
+        ...store.suppliers[index],
+        ...patch,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      writeLocalStore(store);
+      return store.suppliers[index];
+    }
+    const rows = await sql.query(
+      `update suppliers
+       set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, notes=$8, active=$9, updated_at=now()
+       where id=$1
+       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
+      [id, patch.name, patch.contact_name, patch.wa, patch.email, patch.address, patch.lead_days, patch.notes, patch.active]
+    );
+    return rows[0] ? mapPgSupplier(rows[0]) : null;
+  },
+  async getPurchaseOrders(limit = 100) {
+    const sql = await getReadySql();
+    if (!sql) {
+      return [...readLocalStore().purchaseOrders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, limit);
+    }
+    const rows = await sql.query(
+      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+              created_by, received_at, received_by, created_at, updated_at
+       from purchase_orders order by created_at desc limit $1`,
+      [limit]
+    );
+    return rows.map(mapPgPurchaseOrder);
+  },
+  async getPurchaseOrder(id) {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().purchaseOrders.find((order) => order.id === id) ?? null;
+    }
+    const rows = await sql.query(
+      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+              created_by, received_at, received_by, created_at, updated_at
+       from purchase_orders where id=$1`,
+      [id]
+    );
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+  async createPurchaseOrder(input) {
+    const sql = await getReadySql();
+    const id = crypto2.randomUUID();
+    const code = makePurchaseOrderCode();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = {
+        id,
+        code,
+        supplier_id: input.supplier_id,
+        supplier_name: input.supplier_name,
+        status: "draft",
+        expected_at: input.expected_at,
+        note: input.note,
+        lines: input.lines,
+        total: input.total,
+        created_by: input.actor,
+        received_at: null,
+        received_by: null,
+        created_at: now,
+        updated_at: now
+      };
+      store.purchaseOrders.unshift(order);
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = await sql.query(
+      `insert into purchase_orders
+         (id, code, supplier_id, supplier_name, expected_at, note, lines, total, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [
+        id,
+        code,
+        input.supplier_id,
+        input.supplier_name,
+        input.expected_at,
+        input.note,
+        JSON.stringify(input.lines),
+        input.total,
+        input.actor
+      ]
+    );
+    return mapPgPurchaseOrder(rows[0]);
+  },
+  async updatePurchaseOrder(id, patch) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
+      if (!order) return null;
+      Object.assign(order, {
+        supplier_id: patch.supplier_id,
+        supplier_name: patch.supplier_name,
+        expected_at: patch.expected_at,
+        note: patch.note,
+        lines: patch.lines,
+        total: patch.total,
+        updated_at: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = await sql.query(
+      `update purchase_orders
+       set supplier_id=$2, supplier_name=$3, expected_at=$4, note=$5, lines=$6::jsonb, total=$7, updated_at=now()
+       where id=$1 and status='draft'
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [
+        id,
+        patch.supplier_id,
+        patch.supplier_name,
+        patch.expected_at,
+        patch.note,
+        JSON.stringify(patch.lines),
+        patch.total
+      ]
+    );
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+  async markPurchaseOrderOrdered(id) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
+      if (!order) return null;
+      order.status = "dipesan";
+      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = await sql.query(
+      `update purchase_orders set status='dipesan', updated_at=now()
+       where id=$1 and status='draft'
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [id]
+    );
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+  async cancelPurchaseOrder(id) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find(
+        (entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan")
+      );
+      if (!order) return null;
+      order.status = "dibatalkan";
+      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = await sql.query(
+      `update purchase_orders set status='dibatalkan', updated_at=now()
+       where id=$1 and status in ('draft', 'dipesan')
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [id]
+    );
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+  async receivePurchaseOrder(id, actor) {
+    const sql = await getReadySql();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find(
+        (entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan")
+      );
+      if (!order || order.lines.length === 0) return null;
+      const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
+      const resolved = order.lines.map((line) => {
+        const item = items.get(line.item_id);
+        return item ? { line, item } : null;
+      });
+      if (resolved.some((entry) => entry === null)) return null;
+      const movements = [];
+      for (const entry of resolved) {
+        if (!entry) continue;
+        const { line, item } = entry;
+        const movement = {
+          id: crypto2.randomUUID(),
+          item_id: item.id,
+          item_name: item.name,
+          type: "in",
+          quantity: line.quantity,
+          previous_quantity: item.quantity,
+          new_quantity: item.quantity + line.quantity,
+          note: `Penerimaan PO ${order.code}`,
+          actor,
+          order_code: null,
+          created_at: now
+        };
+        item.quantity = movement.new_quantity;
+        item.updated_at = now;
+        movements.push(movement);
+      }
+      order.status = "diterima";
+      order.received_at = now;
+      order.received_by = actor;
+      order.updated_at = now;
+      store.inventoryMovements.unshift(...movements);
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = await sql.query(
+      `with target as (
+         select * from purchase_orders where id = $1 and status in ('draft', 'dipesan') for update
+       ), lines as (
+         select * from jsonb_to_recordset((select lines from target))
+           as x(item_id text, item_name text, unit text, quantity numeric, unit_cost numeric)
+       ), valid as (
+         select target.* from target
+         where jsonb_array_length(target.lines) > 0
+           and (select count(*) from lines) = (
+             select count(*) from lines l
+             join inventory_items item on item.id = l.item_id and item.active = true
+           )
+       ), updated as (
+         update inventory_items as item
+         set quantity = item.quantity + l.quantity, updated_at = now()
+         from valid
+         cross join jsonb_to_recordset(valid.lines)
+           as l(item_id text, item_name text, quantity numeric, unit_cost numeric)
+         where item.id = l.item_id and item.active = true
+         returning item.id, item.name, l.quantity,
+                   item.quantity - l.quantity as previous_quantity,
+                   item.quantity as new_quantity
+       ), moved as (
+         insert into inventory_movements
+           (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+         select 'mv-' || md5(random()::text || clock_timestamp()::text || updated.id),
+                updated.id, updated.name, 'in', updated.quantity, updated.previous_quantity,
+                updated.new_quantity, 'Penerimaan PO ' || (select code from valid), $2
+         from updated
+         returning id
+       )
+       update purchase_orders po
+       set status='diterima', received_at=now(), received_by=$2, updated_at=now()
+       from valid
+       where po.id = valid.id
+       returning po.id, po.code, po.supplier_id, po.supplier_name, po.status, po.expected_at,
+                 po.note, po.lines, po.total, po.created_by, po.received_at, po.received_by,
+                 po.created_at, po.updated_at`,
+      [id, actor]
+    );
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
   },
   async addAudit(actor, action, target, detail) {
     const sql = await getReadySql();
@@ -6046,6 +6457,94 @@ function buildPaymentReminderMessage(input) {
   return lines.join("\n");
 }
 
+// src/lib/procurement.ts
+function normalizeSupplierInput(input) {
+  const rawWa = String(input.wa ?? "").trim();
+  const lead = Number(input.lead_days ?? 0);
+  return {
+    name: String(input.name ?? "").trim(),
+    contact_name: String(input.contact_name ?? "").trim(),
+    wa: rawWa ? normalizeWA(rawWa) || rawWa.replace(/\D/g, "") : "",
+    email: String(input.email ?? "").trim().toLowerCase(),
+    address: String(input.address ?? "").trim(),
+    lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
+    notes: String(input.notes ?? "").trim()
+  };
+}
+function validateSupplierInput(input) {
+  const values = normalizeSupplierInput(input);
+  if (!values.name) return "Nama pemasok wajib diisi.";
+  if (values.name.length > 100) return "Nama pemasok maksimal 100 karakter.";
+  if (values.contact_name.length > 100) return "Nama kontak maksimal 100 karakter.";
+  if (values.wa && !normalizeWA(values.wa)) return "Nomor WhatsApp pemasok tidak valid.";
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+    return "Alamat email pemasok tidak valid.";
+  }
+  if (values.email.length > 160) return "Email pemasok maksimal 160 karakter.";
+  if (values.address.length > 240) return "Alamat pemasok maksimal 240 karakter.";
+  if (values.notes.length > 300) return "Catatan pemasok maksimal 300 karakter.";
+  if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) {
+    return "Estimasi hari kirim harus 0 sampai 90 hari.";
+  }
+  return null;
+}
+function calculatePurchaseOrderTotal(lines) {
+  return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unit_cost), 0);
+}
+function roundQuantity(value) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 1e3) / 1e3;
+}
+function normalizePurchaseOrderLines(raw, items) {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { lines: [], error: "Tambahkan minimal satu bahan untuk dipesan." };
+  }
+  if (raw.length > 30) return { lines: [], error: "Satu PO maksimal berisi 30 baris bahan." };
+  const byId = new Map(items.filter((item) => item.active).map((item) => [item.id, item]));
+  const seen = /* @__PURE__ */ new Set();
+  const lines = [];
+  for (const value of raw) {
+    if (!value || typeof value !== "object") return { lines: [], error: "Baris bahan tidak valid." };
+    const row = value;
+    const itemId = String(row.item_id ?? "").trim();
+    const item = byId.get(itemId);
+    if (!item) return { lines: [], error: "Ada bahan yang tidak aktif atau tidak ditemukan." };
+    if (seen.has(itemId)) return { lines: [], error: `Bahan ${item.name} muncul lebih dari sekali.` };
+    seen.add(itemId);
+    const quantity = roundQuantity(Number(row.quantity));
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e6) {
+      return { lines: [], error: `Jumlah ${item.name} harus lebih dari nol.` };
+    }
+    const unitCost = Number(row.unit_cost ?? 0);
+    if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1e12) {
+      return { lines: [], error: `Harga satuan ${item.name} tidak valid.` };
+    }
+    lines.push({
+      item_id: item.id,
+      item_name: item.name,
+      unit: item.unit,
+      quantity,
+      unit_cost: Math.round(unitCost)
+    });
+  }
+  return { lines, error: null };
+}
+function validatePurchaseOrderInput(input) {
+  const supplierId = String(input.supplier_id ?? "").trim();
+  if (!supplierId) return "Pilih pemasok untuk pesanan pembelian ini.";
+  const note = String(input.note ?? "").trim();
+  if (note.length > 300) return "Catatan PO maksimal 300 karakter.";
+  const expected = String(input.expected_at ?? "").trim();
+  if (expected) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expected)) return "Tanggal perkiraan tiba tidak valid.";
+    const parsed = /* @__PURE__ */ new Date(`${expected}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expected) {
+      return "Tanggal perkiraan tiba tidak valid.";
+    }
+  }
+  return null;
+}
+
 // server/routes/admin.ts
 function mountAdminRoutes(app2) {
   app2.get("/api/admin/auth-status", async (_req, res) => {
@@ -6279,6 +6778,11 @@ function mountAdminRoutes(app2) {
     if (type !== "in" && type !== "out") {
       return res.status(400).json({ error: "Jenis transaksi stok tidak valid." });
     }
+    const orderReference = validateInventoryOrderReference(type, req.body?.order_code);
+    if (orderReference.error) return res.status(400).json({ error: orderReference.error });
+    if (orderReference.orderCode && !await storeRepo.getOrderByCode(orderReference.orderCode)) {
+      return res.status(404).json({ error: "Pesanan terkait tidak ditemukan." });
+    }
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) {
       return res.status(400).json({ error: "Jumlah harus lebih dari nol (maksimal 3 angka desimal)." });
     }
@@ -6290,7 +6794,8 @@ function mountAdminRoutes(app2) {
       type,
       quantity,
       note,
-      auth.actor
+      auth.actor,
+      orderReference.orderCode
     );
     if (!movement) {
       const item = (await storeRepo.getInventoryItems()).find((candidate) => candidate.id === req.params.id);
@@ -6302,9 +6807,216 @@ function mountAdminRoutes(app2) {
       auth.actor,
       type === "in" ? "INVENTORY_STOCK_IN" : "INVENTORY_STOCK_OUT",
       movement.item_id,
-      `${type === "in" ? "Stok masuk" : "Stok keluar"} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} \u2192 ${movement.new_quantity}. ${movement.note}`
+      `${type === "in" ? "Stok masuk" : "Stok keluar"} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} \u2192 ${movement.new_quantity}.${movement.order_code ? ` Pesanan ${movement.order_code}.` : ""} ${movement.note}`
     );
     res.status(201).json({ movement });
+  });
+  app2.get("/api/admin/procurement", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const [suppliers, purchaseOrders] = await Promise.all([
+      storeRepo.getSuppliers(true),
+      storeRepo.getPurchaseOrders(200)
+    ]);
+    res.json({ suppliers, purchaseOrders });
+  });
+  app2.post("/api/admin/suppliers", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const raw = {
+      name: req.body?.name,
+      contact_name: req.body?.contact_name,
+      wa: req.body?.wa,
+      email: req.body?.email,
+      address: req.body?.address,
+      lead_days: req.body?.lead_days,
+      notes: req.body?.notes
+    };
+    const validationError = validateSupplierInput(raw);
+    if (validationError) return res.status(400).json({ error: validationError });
+    const values = normalizeSupplierInput(raw);
+    const duplicate = (await storeRepo.getSuppliers(true)).find(
+      (supplier2) => supplier2.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id")
+    );
+    if (duplicate) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
+    const supplier = await storeRepo.createSupplier(values);
+    await storeRepo.addAudit(
+      auth.actor,
+      "SUPPLIER_CREATED",
+      supplier.id,
+      `Pemasok baru: ${supplier.name}${supplier.wa ? ` (${supplier.wa})` : ""}.`
+    );
+    res.status(201).json({ supplier });
+  });
+  app2.patch("/api/admin/suppliers/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const id = String(req.params.id ?? "");
+    const current = (await storeRepo.getSuppliers(true)).find((supplier2) => supplier2.id === id);
+    if (!current) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+    if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") {
+      return res.status(400).json({ error: "Status aktif pemasok tidak valid." });
+    }
+    const raw = {
+      name: req.body?.name ?? current.name,
+      contact_name: req.body?.contact_name ?? current.contact_name,
+      wa: req.body?.wa ?? current.wa,
+      email: req.body?.email ?? current.email,
+      address: req.body?.address ?? current.address,
+      lead_days: req.body?.lead_days ?? current.lead_days,
+      notes: req.body?.notes ?? current.notes
+    };
+    const validationError = validateSupplierInput(raw);
+    if (validationError) return res.status(400).json({ error: validationError });
+    const values = normalizeSupplierInput(raw);
+    const duplicate = (await storeRepo.getSuppliers(true)).find(
+      (supplier2) => supplier2.id !== id && supplier2.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id")
+    );
+    if (duplicate) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
+    const nextActive = req.body?.active ?? current.active;
+    if (current.active && !nextActive) {
+      const openOrder = (await storeRepo.getPurchaseOrders(1e3)).find(
+        (order) => order.supplier_id === id && (order.status === "draft" || order.status === "dipesan")
+      );
+      if (openOrder) {
+        return res.status(409).json({
+          error: `Pemasok masih memiliki PO berjalan ${openOrder.code}. Terima atau batalkan PO tersebut terlebih dahulu.`
+        });
+      }
+    }
+    const supplier = await storeRepo.updateSupplier(id, { ...values, active: nextActive });
+    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+    await storeRepo.addAudit(
+      auth.actor,
+      "SUPPLIER_UPDATED",
+      supplier.id,
+      `${supplier.name} diperbarui${supplier.active ? "." : " dan diarsipkan."}`
+    );
+    res.json({ supplier });
+  });
+  app2.post("/api/admin/purchase-orders", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const header = {
+      supplier_id: req.body?.supplier_id,
+      expected_at: req.body?.expected_at ?? "",
+      note: req.body?.note ?? ""
+    };
+    const headerError = validatePurchaseOrderInput(header);
+    if (headerError) return res.status(400).json({ error: headerError });
+    const supplierId = String(header.supplier_id).trim();
+    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
+    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+    if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
+    const items = await storeRepo.getInventoryItems();
+    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
+    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
+    const total = calculatePurchaseOrderTotal(parsedLines.lines);
+    const purchaseOrder = await storeRepo.createPurchaseOrder({
+      supplier_id: supplier.id,
+      supplier_name: supplier.name,
+      expected_at: header.expected_at ? String(header.expected_at) : null,
+      note: String(header.note).trim(),
+      lines: parsedLines.lines,
+      total,
+      actor: auth.actor
+    });
+    await storeRepo.addAudit(
+      auth.actor,
+      "PURCHASE_ORDER_CREATED",
+      purchaseOrder.id,
+      `${purchaseOrder.code} untuk ${supplier.name}: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`
+    );
+    res.status(201).json({ purchaseOrder });
+  });
+  app2.patch("/api/admin/purchase-orders/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const id = String(req.params.id ?? "");
+    const current = await storeRepo.getPurchaseOrder(id);
+    if (!current) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
+    if (current.status !== "draft") {
+      return res.status(409).json({ error: "Hanya PO berstatus draft yang dapat diubah." });
+    }
+    const header = {
+      supplier_id: req.body?.supplier_id,
+      expected_at: req.body?.expected_at ?? "",
+      note: req.body?.note ?? ""
+    };
+    const headerError = validatePurchaseOrderInput(header);
+    if (headerError) return res.status(400).json({ error: headerError });
+    const supplierId = String(header.supplier_id).trim();
+    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
+    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+    if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
+    const items = await storeRepo.getInventoryItems();
+    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
+    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
+    const total = calculatePurchaseOrderTotal(parsedLines.lines);
+    const purchaseOrder = await storeRepo.updatePurchaseOrder(id, {
+      supplier_id: supplier.id,
+      supplier_name: supplier.name,
+      expected_at: header.expected_at ? String(header.expected_at) : null,
+      note: String(header.note).trim(),
+      lines: parsedLines.lines,
+      total
+    });
+    if (!purchaseOrder) return res.status(409).json({ error: "PO sudah berubah; muat ulang data." });
+    await storeRepo.addAudit(
+      auth.actor,
+      "PURCHASE_ORDER_UPDATED",
+      purchaseOrder.id,
+      `${purchaseOrder.code} diperbarui: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`
+    );
+    res.json({ purchaseOrder });
+  });
+  app2.post("/api/admin/purchase-orders/:id/order", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const purchaseOrder = await storeRepo.markPurchaseOrderOrdered(String(req.params.id ?? ""));
+    if (!purchaseOrder) {
+      return res.status(409).json({ error: "Hanya PO draft yang dapat ditandai dipesan." });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      "PURCHASE_ORDER_ORDERED",
+      purchaseOrder.id,
+      `${purchaseOrder.code} ditandai dipesan ke ${purchaseOrder.supplier_name}.`
+    );
+    res.json({ purchaseOrder });
+  });
+  app2.post("/api/admin/purchase-orders/:id/receive", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const id = String(req.params.id ?? "");
+    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor);
+    if (!purchaseOrder) {
+      return res.status(409).json({
+        error: "PO tidak dapat diterima. Pastikan status masih draft/dipesan dan semua bahan masih aktif."
+      });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      "PURCHASE_ORDER_RECEIVED",
+      purchaseOrder.id,
+      `${purchaseOrder.code} diterima dari ${purchaseOrder.supplier_name}; stok ${purchaseOrder.lines.length} bahan bertambah otomatis.`
+    );
+    res.json({ purchaseOrder });
+  });
+  app2.post("/api/admin/purchase-orders/:id/cancel", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const purchaseOrder = await storeRepo.cancelPurchaseOrder(String(req.params.id ?? ""));
+    if (!purchaseOrder) {
+      return res.status(409).json({ error: "PO ini tidak dapat dibatalkan lagi." });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      "PURCHASE_ORDER_CANCELLED",
+      purchaseOrder.id,
+      `${purchaseOrder.code} dibatalkan.`
+    );
+    res.json({ purchaseOrder });
   });
   app2.patch("/api/admin/orders/:code", async (req, res) => {
     const auth = verifyAdminHeader(req);

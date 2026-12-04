@@ -96,6 +96,8 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/layanan': { title: `Layanan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/pelanggan': { title: `Pelanggan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/pembayaran': { title: `Pembayaran — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/inventaris': { title: `Inventaris — Admin ${SITE_NAME}`, description: 'Konsol inventaris in.torma.', noindex: true },
+  '/admin/pengadaan': { title: `Pengadaan — Admin ${SITE_NAME}`, description: 'Konsol pengadaan dan pemasok in.torma.', noindex: true },
   '/admin/promo': { title: `Promo — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/ulasan': { title: `Ulasan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/pengaturan': { title: `Pengaturan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },

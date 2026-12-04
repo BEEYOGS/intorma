@@ -14,7 +14,14 @@ import { asStatus, canTransition } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
 import { sanitizeProductionTasks } from '../../src/lib/production';
 import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
-import { validateInventoryItemInput } from '../../src/lib/inventory';
+import { validateInventoryItemInput, validateInventoryOrderReference } from '../../src/lib/inventory';
+import {
+  calculatePurchaseOrderTotal,
+  normalizePurchaseOrderLines,
+  normalizeSupplierInput,
+  validatePurchaseOrderInput,
+  validateSupplierInput,
+} from '../../src/lib/procurement';
 import { signAdminToken, verifyAdminHeader } from '../lib/middleware';
 import { authLimiter } from '../lib/rate-limit';
 import type { InventoryCategory, InventoryMovementType, ProductionTask, Service } from '../../src/lib/types';
@@ -270,6 +277,11 @@ export function mountAdminRoutes(app: express.Express): void {
     if (type !== 'in' && type !== 'out') {
       return res.status(400).json({ error: 'Jenis transaksi stok tidak valid.' });
     }
+    const orderReference = validateInventoryOrderReference(type as InventoryMovementType, req.body?.order_code);
+    if (orderReference.error) return res.status(400).json({ error: orderReference.error });
+    if (orderReference.orderCode && !(await storeRepo.getOrderByCode(orderReference.orderCode))) {
+      return res.status(404).json({ error: 'Pesanan terkait tidak ditemukan.' });
+    }
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 || Number(quantity.toFixed(3)) !== quantity) {
       return res.status(400).json({ error: 'Jumlah harus lebih dari nol (maksimal 3 angka desimal).' });
     }
@@ -278,6 +290,7 @@ export function mountAdminRoutes(app: express.Express): void {
     }
     const movement = await storeRepo.recordInventoryMovement(
       String(req.params.id ?? ''), type as InventoryMovementType, quantity, note, auth.actor,
+      orderReference.orderCode,
     );
     if (!movement) {
       const item = (await storeRepo.getInventoryItems()).find((candidate) => candidate.id === req.params.id);
@@ -289,9 +302,228 @@ export function mountAdminRoutes(app: express.Express): void {
       auth.actor,
       type === 'in' ? 'INVENTORY_STOCK_IN' : 'INVENTORY_STOCK_OUT',
       movement.item_id,
-      `${type === 'in' ? 'Stok masuk' : 'Stok keluar'} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} → ${movement.new_quantity}. ${movement.note}`,
+      `${type === 'in' ? 'Stok masuk' : 'Stok keluar'} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} → ${movement.new_quantity}.${movement.order_code ? ` Pesanan ${movement.order_code}.` : ''} ${movement.note}`,
     );
     res.status(201).json({ movement });
+  });
+
+  app.get('/api/admin/procurement', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const [suppliers, purchaseOrders] = await Promise.all([
+      storeRepo.getSuppliers(true),
+      storeRepo.getPurchaseOrders(200),
+    ]);
+    res.json({ suppliers, purchaseOrders });
+  });
+
+  app.post('/api/admin/suppliers', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const raw = {
+      name: req.body?.name,
+      contact_name: req.body?.contact_name,
+      wa: req.body?.wa,
+      email: req.body?.email,
+      address: req.body?.address,
+      lead_days: req.body?.lead_days,
+      notes: req.body?.notes,
+    };
+    const validationError = validateSupplierInput(raw);
+    if (validationError) return res.status(400).json({ error: validationError });
+    const values = normalizeSupplierInput(raw);
+    const duplicate = (await storeRepo.getSuppliers(true)).find(
+      (supplier) => supplier.name.toLocaleLowerCase('id') === values.name.toLocaleLowerCase('id'),
+    );
+    if (duplicate) return res.status(409).json({ error: 'Nama pemasok tersebut sudah terdaftar.' });
+    const supplier = await storeRepo.createSupplier(values);
+    await storeRepo.addAudit(
+      auth.actor,
+      'SUPPLIER_CREATED',
+      supplier.id,
+      `Pemasok baru: ${supplier.name}${supplier.wa ? ` (${supplier.wa})` : ''}.`,
+    );
+    res.status(201).json({ supplier });
+  });
+
+  app.patch('/api/admin/suppliers/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const id = String(req.params.id ?? '');
+    const current = (await storeRepo.getSuppliers(true)).find((supplier) => supplier.id === id);
+    if (!current) return res.status(404).json({ error: 'Pemasok tidak ditemukan.' });
+    if (req.body?.active !== undefined && typeof req.body.active !== 'boolean') {
+      return res.status(400).json({ error: 'Status aktif pemasok tidak valid.' });
+    }
+    const raw = {
+      name: req.body?.name ?? current.name,
+      contact_name: req.body?.contact_name ?? current.contact_name,
+      wa: req.body?.wa ?? current.wa,
+      email: req.body?.email ?? current.email,
+      address: req.body?.address ?? current.address,
+      lead_days: req.body?.lead_days ?? current.lead_days,
+      notes: req.body?.notes ?? current.notes,
+    };
+    const validationError = validateSupplierInput(raw);
+    if (validationError) return res.status(400).json({ error: validationError });
+    const values = normalizeSupplierInput(raw);
+    const duplicate = (await storeRepo.getSuppliers(true)).find(
+      (supplier) => supplier.id !== id && supplier.name.toLocaleLowerCase('id') === values.name.toLocaleLowerCase('id'),
+    );
+    if (duplicate) return res.status(409).json({ error: 'Nama pemasok tersebut sudah terdaftar.' });
+    const nextActive = req.body?.active ?? current.active;
+    if (current.active && !nextActive) {
+      const openOrder = (await storeRepo.getPurchaseOrders(1000)).find(
+        (order) => order.supplier_id === id && (order.status === 'draft' || order.status === 'dipesan'),
+      );
+      if (openOrder) {
+        return res.status(409).json({
+          error: `Pemasok masih memiliki PO berjalan ${openOrder.code}. Terima atau batalkan PO tersebut terlebih dahulu.`,
+        });
+      }
+    }
+    const supplier = await storeRepo.updateSupplier(id, { ...values, active: nextActive });
+    if (!supplier) return res.status(404).json({ error: 'Pemasok tidak ditemukan.' });
+    await storeRepo.addAudit(
+      auth.actor,
+      'SUPPLIER_UPDATED',
+      supplier.id,
+      `${supplier.name} diperbarui${supplier.active ? '.' : ' dan diarsipkan.'}`,
+    );
+    res.json({ supplier });
+  });
+
+  app.post('/api/admin/purchase-orders', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const header = {
+      supplier_id: req.body?.supplier_id,
+      expected_at: req.body?.expected_at ?? '',
+      note: req.body?.note ?? '',
+    };
+    const headerError = validatePurchaseOrderInput(header);
+    if (headerError) return res.status(400).json({ error: headerError });
+
+    const supplierId = String(header.supplier_id).trim();
+    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
+    if (!supplier) return res.status(404).json({ error: 'Pemasok tidak ditemukan.' });
+    if (!supplier.active) return res.status(409).json({ error: 'Pemasok sudah diarsipkan.' });
+
+    const items = await storeRepo.getInventoryItems();
+    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
+    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
+    const total = calculatePurchaseOrderTotal(parsedLines.lines);
+
+    const purchaseOrder = await storeRepo.createPurchaseOrder({
+      supplier_id: supplier.id,
+      supplier_name: supplier.name,
+      expected_at: header.expected_at ? String(header.expected_at) : null,
+      note: String(header.note).trim(),
+      lines: parsedLines.lines,
+      total,
+      actor: auth.actor,
+    });
+    await storeRepo.addAudit(
+      auth.actor,
+      'PURCHASE_ORDER_CREATED',
+      purchaseOrder.id,
+      `${purchaseOrder.code} untuk ${supplier.name}: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString('id-ID')}.`,
+    );
+    res.status(201).json({ purchaseOrder });
+  });
+
+  app.patch('/api/admin/purchase-orders/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const id = String(req.params.id ?? '');
+    const current = await storeRepo.getPurchaseOrder(id);
+    if (!current) return res.status(404).json({ error: 'Pesanan pembelian tidak ditemukan.' });
+    if (current.status !== 'draft') {
+      return res.status(409).json({ error: 'Hanya PO berstatus draft yang dapat diubah.' });
+    }
+    const header = {
+      supplier_id: req.body?.supplier_id,
+      expected_at: req.body?.expected_at ?? '',
+      note: req.body?.note ?? '',
+    };
+    const headerError = validatePurchaseOrderInput(header);
+    if (headerError) return res.status(400).json({ error: headerError });
+    const supplierId = String(header.supplier_id).trim();
+    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
+    if (!supplier) return res.status(404).json({ error: 'Pemasok tidak ditemukan.' });
+    if (!supplier.active) return res.status(409).json({ error: 'Pemasok sudah diarsipkan.' });
+
+    const items = await storeRepo.getInventoryItems();
+    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
+    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
+    const total = calculatePurchaseOrderTotal(parsedLines.lines);
+    const purchaseOrder = await storeRepo.updatePurchaseOrder(id, {
+      supplier_id: supplier.id,
+      supplier_name: supplier.name,
+      expected_at: header.expected_at ? String(header.expected_at) : null,
+      note: String(header.note).trim(),
+      lines: parsedLines.lines,
+      total,
+    });
+    if (!purchaseOrder) return res.status(409).json({ error: 'PO sudah berubah; muat ulang data.' });
+    await storeRepo.addAudit(
+      auth.actor,
+      'PURCHASE_ORDER_UPDATED',
+      purchaseOrder.id,
+      `${purchaseOrder.code} diperbarui: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString('id-ID')}.`,
+    );
+    res.json({ purchaseOrder });
+  });
+
+  app.post('/api/admin/purchase-orders/:id/order', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const purchaseOrder = await storeRepo.markPurchaseOrderOrdered(String(req.params.id ?? ''));
+    if (!purchaseOrder) {
+      return res.status(409).json({ error: 'Hanya PO draft yang dapat ditandai dipesan.' });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      'PURCHASE_ORDER_ORDERED',
+      purchaseOrder.id,
+      `${purchaseOrder.code} ditandai dipesan ke ${purchaseOrder.supplier_name}.`,
+    );
+    res.json({ purchaseOrder });
+  });
+
+  app.post('/api/admin/purchase-orders/:id/receive', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const id = String(req.params.id ?? '');
+    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor);
+    if (!purchaseOrder) {
+      return res.status(409).json({
+        error: 'PO tidak dapat diterima. Pastikan status masih draft/dipesan dan semua bahan masih aktif.',
+      });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      'PURCHASE_ORDER_RECEIVED',
+      purchaseOrder.id,
+      `${purchaseOrder.code} diterima dari ${purchaseOrder.supplier_name}; stok ${purchaseOrder.lines.length} bahan bertambah otomatis.`,
+    );
+    res.json({ purchaseOrder });
+  });
+
+  app.post('/api/admin/purchase-orders/:id/cancel', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const purchaseOrder = await storeRepo.cancelPurchaseOrder(String(req.params.id ?? ''));
+    if (!purchaseOrder) {
+      return res.status(409).json({ error: 'PO ini tidak dapat dibatalkan lagi.' });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      'PURCHASE_ORDER_CANCELLED',
+      purchaseOrder.id,
+      `${purchaseOrder.code} dibatalkan.`,
+    );
+    res.json({ purchaseOrder });
   });
 
   // Admin update order

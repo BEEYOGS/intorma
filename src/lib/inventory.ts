@@ -1,3 +1,4 @@
+import { isValidCode, normalizeCode } from './format';
 import type { InventoryItem, InventoryMovementType } from './types';
 
 export const INVENTORY_CATEGORIES = [
@@ -23,6 +24,22 @@ export function calculateInventoryBalance(
   const next = current + (type === 'in' ? quantity : -quantity);
   if (next < 0 || !Number.isFinite(next)) return null;
   return { previous: current, next };
+}
+
+export function validateInventoryOrderReference(
+  type: InventoryMovementType,
+  value: unknown,
+): { orderCode: string | null; error: string | null } {
+  if (value === undefined || value === null || value === '') {
+    return { orderCode: null, error: null };
+  }
+  if (type !== 'out') {
+    return { orderCode: null, error: 'Pesanan hanya dapat ditautkan ke transaksi stok keluar.' };
+  }
+  if (typeof value !== 'string' || !isValidCode(value)) {
+    return { orderCode: null, error: 'Kode pesanan terkait tidak valid.' };
+  }
+  return { orderCode: normalizeCode(value), error: null };
 }
 
 export function validateInventoryItemInput(input: {

@@ -21,9 +21,11 @@ import type {
   PaymentSettings,
   ProductionTask,
   PromoCode,
+  PurchaseOrder,
   QuoteSelection,
   Review,
   Service,
+  Supplier,
 } from './types';
 
 export interface BootstrapResponse {
@@ -51,6 +53,29 @@ export interface AdminDashboardResponse {
   messageUnread?: Record<string, number>;
   /** Status versi proof desain terbaru, per kode pesanan. */
   proofStatus?: Record<string, ProofStatus>;
+}
+
+export interface SupplierPayload {
+  name: string;
+  contact_name: string;
+  wa: string;
+  email: string;
+  address: string;
+  lead_days: number;
+  notes: string;
+}
+
+export interface PurchaseOrderLinePayload {
+  item_id: string;
+  quantity: number;
+  unit_cost: number;
+}
+
+export interface PurchaseOrderPayload {
+  supplier_id: string;
+  expected_at: string | null;
+  note: string;
+  lines: PurchaseOrderLinePayload[];
 }
 
 const CUSTOMER_STORAGE_KEY = 'intorma-customer-session';
@@ -394,6 +419,7 @@ export const api = {
     type: InventoryMovementType;
     quantity: number;
     note: string;
+    order_code?: string | null;
   }) =>
     requestJson<{ movement: InventoryMovement }>(
       `/api/admin/inventory/items/${encodeURIComponent(id)}/movements`,
@@ -512,4 +538,59 @@ export const api = {
       headers: adminHeaders(),
       body: JSON.stringify(payload),
     }),
+
+  adminGetProcurement: () =>
+    requestJson<{ suppliers: Supplier[]; purchaseOrders: PurchaseOrder[] }>(
+      '/api/admin/procurement',
+      { headers: adminHeaders() },
+    ),
+
+  adminCreateSupplier: (payload: SupplierPayload) =>
+    requestJson<{ supplier: Supplier }>('/api/admin/suppliers', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateSupplier: (id: string, payload: SupplierPayload & { active: boolean }) =>
+    requestJson<{ supplier: Supplier }>(`/api/admin/suppliers/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminCreatePurchaseOrder: (payload: PurchaseOrderPayload) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>('/api/admin/purchase-orders', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdatePurchaseOrder: (id: string, payload: PurchaseOrderPayload) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  adminMarkPurchaseOrderOrdered: (id: string) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}/order`,
+      { method: 'POST', headers: adminHeaders() },
+    ),
+
+  adminReceivePurchaseOrder: (id: string) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}/receive`,
+      { method: 'POST', headers: adminHeaders() },
+    ),
+
+  adminCancelPurchaseOrder: (id: string) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}/cancel`,
+      { method: 'POST', headers: adminHeaders() },
+    ),
 };

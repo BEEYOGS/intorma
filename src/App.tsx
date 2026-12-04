@@ -64,6 +64,9 @@ const AdminPaymentsPage = lazy(() =>
 const AdminInventoryPage = lazy(() =>
   import('./pages/admin/AdminInventoryPage').then((m) => ({ default: m.AdminInventoryPage })),
 );
+const AdminProcurementPage = lazy(() =>
+  import('./pages/admin/AdminProcurementPage').then((m) => ({ default: m.AdminProcurementPage })),
+);
 const AdminPromosPage = lazy(() =>
   import('./pages/admin/AdminPromosPage').then((m) => ({ default: m.AdminPromosPage })),
 );
@@ -120,6 +123,7 @@ function RouteSwitch() {
   if (path === '/admin/pelanggan') return <AdminCustomersPage />;
   if (path === '/admin/pembayaran') return <AdminPaymentsPage />;
   if (path === '/admin/inventaris') return <AdminInventoryPage />;
+  if (path === '/admin/pengadaan') return <AdminProcurementPage />;
   if (path === '/admin/promo') return <AdminPromosPage />;
   if (path === '/admin/ulasan') return <AdminReviewsPage />;
   if (path === '/admin/pengaturan') return <AdminSettingsPage />;

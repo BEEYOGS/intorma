@@ -1,0 +1,1084 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Archive,
+  ArchiveRestore,
+  Boxes,
+  CalendarDays,
+  CheckCircle2,
+  CircleAlert,
+  ClipboardList,
+  Pencil,
+  Plus,
+  Search,
+  Send,
+  ShoppingCart,
+  Truck,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { AdminShell } from '../../components/layout/AdminShell';
+import { Button } from '../../components/ui/Button';
+import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
+import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
+import { useToast } from '../../components/ui/Toast';
+import { useAdminData } from './useAdminData';
+import { api, type PurchaseOrderPayload, type SupplierPayload } from '../../lib/api';
+import { formatQty, rupiah, tanggal, waHref } from '../../lib/format';
+import { INVENTORY_CATEGORIES } from '../../lib/inventory';
+import {
+  buildRestockPlan,
+  calculatePurchaseOrderTotal,
+  collectIncomingPurchaseOrderLines,
+  knownUnitCosts,
+  purchaseOrderStatusLabel,
+  supplierInitials,
+} from '../../lib/procurement';
+import type {
+  InventoryItem,
+  PurchaseOrder,
+  PurchaseOrderLine,
+  PurchaseOrderStatus,
+  RestockSuggestion,
+  Supplier,
+} from '../../lib/types';
+
+type ProcurementTab = 'orders' | 'restock' | 'suppliers';
+type OrderFilter = 'semua' | PurchaseOrderStatus;
+type SupplierFilter = 'aktif' | 'arsip' | 'semua';
+
+interface PrefillLine {
+  item_id: string;
+  quantity: number;
+  unit_cost: number;
+}
+
+type PendingAction =
+  | { kind: 'receive'; order: PurchaseOrder }
+  | { kind: 'cancel-order'; order: PurchaseOrder }
+  | { kind: 'archive-supplier'; supplier: Supplier };
+
+const CATEGORY_LABELS = Object.fromEntries(
+  INVENTORY_CATEGORIES.map((category) => [category.value, category.label]),
+) as Record<string, string>;
+
+const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
+  draft: 'border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
+  dipesan: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  diterima: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  dibatalkan: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
+};
+
+function formatQtyUnit(value: number, unit: string) {
+  return `${formatQty(value)} ${unit}`;
+}
+
+function supplierPayload(supplier: Supplier): SupplierPayload {
+  return {
+    name: supplier.name,
+    contact_name: supplier.contact_name,
+    wa: supplier.wa,
+    email: supplier.email,
+    address: supplier.address,
+    lead_days: supplier.lead_days,
+    notes: supplier.notes,
+  };
+}
+
+function addDaysIso(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function DialogFrame({
+  open,
+  onClose,
+  title,
+  eyebrow,
+  children,
+  wide = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  eyebrow?: string;
+  children: React.ReactNode;
+  wide?: boolean;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border)] bg-[var(--bg)] shadow-xl sm:rounded-lg ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+      >
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--border)] bg-[var(--bg)] px-5 py-4">
+          <div className="min-w-0">
+            {eyebrow && <p className="font-mono text-xs text-[var(--text-muted)]">{eyebrow}</p>}
+            <h2 className="mt-0.5 truncate font-display text-lg font-semibold text-[var(--text-primary)]">{title}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={`Tutup ${title}`}
+            className="shrink-0 rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+interface PurchaseOrderDialogProps {
+  open: boolean;
+  suppliers: Supplier[];
+  items: InventoryItem[];
+  latestCosts: Record<string, number>;
+  order: PurchaseOrder | null;
+  prefill: PrefillLine | null;
+  onClose: () => void;
+  onSaved: (order: PurchaseOrder) => void;
+}
+
+function PurchaseOrderDialog({
+  open,
+  suppliers,
+  items,
+  latestCosts,
+  order,
+  prefill,
+  onClose,
+  onSaved,
+}: PurchaseOrderDialogProps) {
+  const { showToast } = useToast();
+  const [supplierId, setSupplierId] = useState('');
+  const [expectedAt, setExpectedAt] = useState('');
+  const [note, setNote] = useState('');
+  const [lines, setLines] = useState<Array<{ item_id: string; quantity: string; unit_cost: string }>>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setSupplierId(order?.supplier_id ?? '');
+    setExpectedAt(order?.expected_at ?? '');
+    setNote(order?.note ?? '');
+    setLines(
+      order
+        ? order.lines.map((line) => ({
+            item_id: line.item_id,
+            quantity: String(line.quantity),
+            unit_cost: String(line.unit_cost),
+          }))
+        : [{
+            item_id: prefill?.item_id ?? '',
+            quantity: String(prefill?.quantity ?? 1),
+            unit_cost: prefill?.unit_cost ? String(prefill.unit_cost) : '',
+          }],
+    );
+    setError('');
+    setSaving(false);
+  }, [open, order, prefill]);
+
+  const activeSuppliers = useMemo(() => suppliers.filter((supplier) => supplier.active), [suppliers]);
+  const activeItems = useMemo(() => items.filter((item) => item.active), [items]);
+  const total = useMemo(
+    () => calculatePurchaseOrderTotal(lines
+      .filter((line) => line.item_id)
+      .map((line) => ({ quantity: Number(line.quantity) || 0, unit_cost: Number(line.unit_cost) || 0 }))),
+    [lines],
+  );
+
+  const selectSupplier = (value: string) => {
+    setSupplierId(value);
+    const supplier = suppliers.find((entry) => entry.id === value);
+    if (supplier && supplier.lead_days > 0) setExpectedAt(addDaysIso(supplier.lead_days));
+  };
+
+  const selectItem = (index: number, itemId: string) => {
+    setLines((prev) => prev.map((line, lineIndex) => {
+      if (lineIndex !== index) return line;
+      const cost = line.unit_cost || (latestCosts[itemId] ? String(latestCosts[itemId]) : '');
+      return { ...line, item_id: itemId, unit_cost: cost };
+    }));
+  };
+
+  const updateLine = (index: number, patch: Partial<{ quantity: string; unit_cost: string }>) => {
+    setLines((prev) => prev.map((line, lineIndex) => (lineIndex === index ? { ...line, ...patch } : line)));
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    const filledLines = lines.filter((line) => line.item_id);
+    if (!supplierId) {
+      setError('Pilih pemasok terlebih dahulu.');
+      return;
+    }
+    if (filledLines.length === 0) {
+      setError('Tambahkan minimal satu bahan untuk dipesan.');
+      return;
+    }
+    const payload: PurchaseOrderPayload = {
+      supplier_id: supplierId,
+      expected_at: expectedAt || null,
+      note: note.trim(),
+      lines: filledLines.map((line) => ({
+        item_id: line.item_id,
+        quantity: Number(line.quantity),
+        unit_cost: Number(line.unit_cost) || 0,
+      })),
+    };
+    setSaving(true);
+    try {
+      const response = order
+        ? await api.adminUpdatePurchaseOrder(order.id, payload)
+        : await api.adminCreatePurchaseOrder(payload);
+      showToast(order ? 'PO berhasil diperbarui.' : `PO ${response.purchaseOrder.code} dibuat sebagai draft.`, 'success');
+      onSaved(response.purchaseOrder);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pesanan pembelian.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <DialogFrame
+      open={open}
+      onClose={onClose}
+      title={order ? `Ubah ${order.code}` : 'Buat pesanan pembelian'}
+      eyebrow={order ? 'Draft pengadaan' : 'Pengadaan baru'}
+      wide
+    >
+      <form onSubmit={submit} className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="po-supplier" label="Pemasok" required>
+            <Select
+              id="po-supplier"
+              value={supplierId}
+              onValueChange={selectSupplier}
+              options={[
+                { value: '', label: 'Pilih pemasok...' },
+                ...activeSuppliers.map((supplier) => ({ value: supplier.id, label: supplier.name })),
+              ]}
+            />
+          </FormField>
+          <FormField id="po-expected" label="Perkiraan tiba" hint="Opsional, sesuai estimasi pemasok.">
+            <Input
+              id="po-expected"
+              type="date"
+              value={expectedAt}
+              onChange={(event) => setExpectedAt(event.target.value)}
+            />
+          </FormField>
+        </div>
+
+        <FormField id="po-note" label="Catatan PO" hint="Misalnya nomor referensi pemasok atau instruksi pengiriman.">
+          <Textarea
+            id="po-note"
+            value={note}
+            maxLength={300}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Opsional"
+            className="min-h-20"
+          />
+        </FormField>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-[var(--text-primary)]">Bahan yang dipesan</p>
+              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Harga satuan dipakai untuk nilai PO, bukan mengubah harga jual.</p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setLines((prev) => [...prev, { item_id: '', quantity: '1', unit_cost: '' }])}
+            >
+              <Plus className="size-3.5" />Tambah baris
+            </Button>
+          </div>
+
+          <div className="space-y-2">
+            {lines.map((line, index) => {
+              const item = activeItems.find((entry) => entry.id === line.item_id);
+              const amount = (Number(line.quantity) || 0) * (Number(line.unit_cost) || 0);
+              return (
+                <div key={index} className="grid gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 sm:grid-cols-[minmax(0,1fr)_92px_118px_32px] sm:items-start">
+                  <Select
+                    value={line.item_id}
+                    onValueChange={(value) => selectItem(index, value)}
+                    options={[
+                      { value: '', label: 'Pilih bahan...' },
+                      ...activeItems.map((entry) => ({
+                        value: entry.id,
+                        label: `${entry.name} · ${formatQty(entry.quantity)} ${entry.unit}`,
+                      })),
+                    ]}
+                    aria-label={`Bahan baris ${index + 1}`}
+                  />
+                  <Input
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    value={line.quantity}
+                    onChange={(event) => updateLine(index, { quantity: event.target.value })}
+                    placeholder={`Jml${item ? ` (${item.unit})` : ''}`}
+                    aria-label={`Jumlah baris ${index + 1}`}
+                  />
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={line.unit_cost}
+                    onChange={(event) => updateLine(index, { unit_cost: event.target.value })}
+                    placeholder="Harga satuan"
+                    aria-label={`Harga satuan baris ${index + 1}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLines((prev) => (prev.length === 1 ? prev.map((entry, i) => (i === 0 ? { item_id: '', quantity: '1', unit_cost: '' } : entry)) : prev.filter((_, i) => i !== index)))}
+                    aria-label={`Hapus baris ${index + 1}`}
+                    className="comfort-target flex size-9 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
+                  >
+                    <X className="size-4" />
+                  </button>
+                  {line.item_id && (
+                    <p className="text-[11px] text-[var(--text-muted)] sm:col-span-4 sm:text-right">
+                      Subtotal {rupiah(amount)}{item ? ` · stok saat ini ${formatQtyUnit(item.quantity, item.unit)}` : ''}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+          <span className="text-xs text-[var(--text-secondary)]">Total nilai PO</span>
+          <span className="font-mono text-base font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(total)}</span>
+        </div>
+
+        {error && (
+          <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">{error}</p>
+        )}
+
+        <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button type="submit" loading={saving}>{order ? 'Simpan perubahan' : 'Simpan sebagai draft'}</Button>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+const EMPTY_SUPPLIER_FORM = {
+  name: '',
+  contact_name: '',
+  wa: '',
+  email: '',
+  address: '',
+  lead_days: '0',
+  notes: '',
+};
+
+function SupplierDialog({
+  open,
+  supplier,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  supplier: Supplier | null;
+  onClose: () => void;
+  onSaved: (supplier: Supplier) => void;
+}) {
+  const { showToast } = useToast();
+  const [form, setForm] = useState(EMPTY_SUPPLIER_FORM);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setForm(supplier ? {
+      name: supplier.name,
+      contact_name: supplier.contact_name,
+      wa: supplier.wa,
+      email: supplier.email,
+      address: supplier.address,
+      lead_days: String(supplier.lead_days),
+      notes: supplier.notes,
+    } : EMPTY_SUPPLIER_FORM);
+    setError('');
+    setSaving(false);
+  }, [open, supplier]);
+
+  const update = (key: keyof typeof EMPTY_SUPPLIER_FORM, value: string) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    const payload: SupplierPayload = {
+      name: form.name.trim(),
+      contact_name: form.contact_name.trim(),
+      wa: form.wa.trim(),
+      email: form.email.trim(),
+      address: form.address.trim(),
+      lead_days: Number(form.lead_days),
+      notes: form.notes.trim(),
+    };
+    setSaving(true);
+    try {
+      const response = supplier
+        ? await api.adminUpdateSupplier(supplier.id, { ...payload, active: supplier.active })
+        : await api.adminCreateSupplier(payload);
+      showToast(supplier ? 'Data pemasok diperbarui.' : 'Pemasok baru berhasil ditambahkan.', 'success');
+      onSaved(response.supplier);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan pemasok.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <DialogFrame open={open} onClose={onClose} title={supplier ? 'Ubah pemasok' : 'Tambah pemasok'} eyebrow="Direktori pemasok">
+      <form onSubmit={submit} className="space-y-4">
+        <FormField id="supplier-name" label="Nama pemasok" required>
+          <Input id="supplier-name" value={form.name} onChange={(event) => update('name', event.target.value)} placeholder="Mis. CV Sinar Media" maxLength={100} />
+        </FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="supplier-contact" label="Nama kontak">
+            <Input id="supplier-contact" value={form.contact_name} onChange={(event) => update('contact_name', event.target.value)} placeholder="Opsional" maxLength={100} />
+          </FormField>
+          <FormField id="supplier-wa" label="WhatsApp" hint="Format 08xx atau 62xx.">
+            <Input id="supplier-wa" value={form.wa} onChange={(event) => update('wa', event.target.value)} placeholder="0812xxxx" inputMode="tel" />
+          </FormField>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="supplier-email" label="Email">
+            <Input id="supplier-email" type="email" value={form.email} onChange={(event) => update('email', event.target.value)} placeholder="Opsional" maxLength={160} />
+          </FormField>
+          <FormField id="supplier-lead" label="Estimasi kirim (hari)" hint="Dipakai untuk saran tanggal tiba.">
+            <Input id="supplier-lead" type="number" min="0" max="90" step="1" value={form.lead_days} onChange={(event) => update('lead_days', event.target.value)} />
+          </FormField>
+        </div>
+        <FormField id="supplier-address" label="Alamat">
+          <Textarea id="supplier-address" value={form.address} onChange={(event) => update('address', event.target.value)} placeholder="Opsional" maxLength={240} className="min-h-20" />
+        </FormField>
+        <FormField id="supplier-notes" label="Catatan">
+          <Textarea id="supplier-notes" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Kondisi pembayaran, jam kirim, dll." maxLength={300} className="min-h-20" />
+        </FormField>
+        {error && <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+        <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
+          <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
+          <Button type="submit" loading={saving}>Simpan pemasok</Button>
+        </div>
+      </form>
+    </DialogFrame>
+  );
+}
+
+function PurchaseOrderDetail({
+  order,
+  supplier,
+  busy,
+  onClose,
+  onEdit,
+  onOrder,
+  onReceive,
+  onCancel,
+}: {
+  order: PurchaseOrder | null;
+  supplier: Supplier | null;
+  busy: boolean;
+  onClose: () => void;
+  onEdit: (order: PurchaseOrder) => void;
+  onOrder: (order: PurchaseOrder) => void;
+  onReceive: (order: PurchaseOrder) => void;
+  onCancel: (order: PurchaseOrder) => void;
+}) {
+  const open = Boolean(order);
+  return (
+    <DialogFrame open={open} onClose={onClose} title={order?.code ?? 'Detail PO'} eyebrow={order?.supplier_name} wide>
+      {order && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>
+              {purchaseOrderStatusLabel(order.status)}
+            </span>
+            <span className="text-xs text-[var(--text-muted)]">Dibuat {tanggal(order.created_at)} oleh {order.created_by}</span>
+          </div>
+
+          <div className="grid gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs sm:grid-cols-3">
+            <div>
+              <p className="text-[var(--text-muted)]">Pemasok</p>
+              <p className="mt-1 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
+              {supplier?.contact_name && <p className="mt-0.5 text-[var(--text-muted)]">{supplier.contact_name}</p>}
+              {supplier?.wa && <a href={waHref(supplier.wa, `Halo ${supplier.name}, kami ingin menanyakan pesanan ${order.code}.`)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[#0070f3] hover:underline">{supplier.wa}</a>}
+            </div>
+            <div>
+              <p className="text-[var(--text-muted)]">Perkiraan tiba</p>
+              <p className="mt-1 font-medium text-[var(--text-primary)]">{tanggal(order.expected_at)}</p>
+              {supplier && <p className="mt-0.5 text-[var(--text-muted)]">Lead time {supplier.lead_days} hari</p>}
+            </div>
+            <div>
+              <p className="text-[var(--text-muted)]">Nilai PO</p>
+              <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</p>
+              {order.received_at && <p className="mt-0.5 text-[var(--text-muted)]">Diterima {tanggal(order.received_at)}</p>}
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-md border border-[var(--border)]">
+            <table className="w-full text-xs">
+              <thead className="bg-[var(--bg-subtle)] text-left text-[var(--text-muted)]">
+                <tr>
+                  <th className="px-3 py-2.5 font-medium">Bahan</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Jumlah</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Harga satuan</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {order.lines.map((line) => (
+                  <tr key={line.item_id}>
+                    <td className="px-3 py-2.5 text-[var(--text-primary)]">{line.item_name}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.quantity, line.unit)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{rupiah(line.unit_cost)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-primary)]">{rupiah(Math.round(line.quantity * line.unit_cost))}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t border-[var(--border)] bg-[var(--bg-subtle)]">
+                <tr>
+                  <td colSpan={3} className="px-3 py-2.5 text-right font-medium text-[var(--text-secondary)]">Total</td>
+                  <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+
+          {order.note && (
+            <div className="rounded-md border border-[var(--border)] p-3 text-xs">
+              <p className="text-[var(--text-muted)]">Catatan</p>
+              <p className="mt-1 whitespace-pre-wrap text-[var(--text-secondary)]">{order.note}</p>
+            </div>
+          )}
+
+          {order.status === 'diterima' && (
+            <div className="flex items-start gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+              <p>Stok untuk {order.lines.length} bahan sudah bertambah otomatis saat PO diterima.</p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-4">
+            {order.status === 'draft' && (
+              <>
+                <Button variant="secondary" onClick={() => onEdit(order)} disabled={busy}><Pencil className="size-4" />Ubah draft</Button>
+                <Button onClick={() => onOrder(order)} disabled={busy}><Send className="size-4" />Tandai dipesan</Button>
+              </>
+            )}
+            {(order.status === 'draft' || order.status === 'dipesan') && (
+              <>
+                <Button variant="secondary" onClick={() => onCancel(order)} disabled={busy}><XCircle className="size-4" />Batalkan</Button>
+                <Button onClick={() => onReceive(order)} disabled={busy}><TriangleIcon />Terima barang</Button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </DialogFrame>
+  );
+}
+
+function TriangleIcon() {
+  return <Truck className="size-4" />;
+}
+
+export function AdminProcurementPage() {
+  const { data: adminData, loading: sessionLoading, error: sessionError } = useAdminData();
+  const { showToast } = useToast();
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [orders, setOrders] = useState<PurchaseOrder[]>([]);
+  const [items, setItems] = useState<InventoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [tab, setTab] = useState<ProcurementTab>('orders');
+  const [orderQuery, setOrderQuery] = useState('');
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>('semua');
+  const [supplierQuery, setSupplierQuery] = useState('');
+  const [supplierFilter, setSupplierFilter] = useState<SupplierFilter>('aktif');
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false);
+  const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null);
+  const [prefillLine, setPrefillLine] = useState<PrefillLine | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
+  const [supplierDialogOpen, setSupplierDialogOpen] = useState(false);
+  const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [procurement, inventory] = await Promise.all([
+        api.adminGetProcurement(),
+        api.adminGetInventory(),
+      ]);
+      setSuppliers(procurement.suppliers);
+      setOrders(procurement.purchaseOrders);
+      setItems(inventory.items);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat data pengadaan.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!sessionLoading && !sessionError) void reload();
+  }, [sessionLoading, sessionError, reload]);
+
+  const latestCosts = useMemo(() => knownUnitCosts(orders), [orders]);
+  const incomingLines = useMemo(() => collectIncomingPurchaseOrderLines(orders), [orders]);
+  const restockPlan = useMemo(() => buildRestockPlan(items, incomingLines), [items, incomingLines]);
+  const activeSuppliers = useMemo(() => suppliers.filter((supplier) => supplier.active), [suppliers]);
+  const openOrders = useMemo(() => orders.filter((order) => order.status === 'draft' || order.status === 'dipesan'), [orders]);
+  const openValue = useMemo(() => openOrders.reduce((sum, order) => sum + order.total, 0), [openOrders]);
+
+  const filteredOrders = useMemo(() => {
+    const query = orderQuery.trim().toLocaleLowerCase('id');
+    return orders.filter((order) => {
+      if (orderFilter !== 'semua' && order.status !== orderFilter) return false;
+      if (!query) return true;
+      const haystack = `${order.code} ${order.supplier_name} ${order.note} ${order.lines.map((line) => line.item_name).join(' ')}`;
+      return haystack.toLocaleLowerCase('id').includes(query);
+    });
+  }, [orders, orderFilter, orderQuery]);
+
+  const filteredSuppliers = useMemo(() => {
+    const query = supplierQuery.trim().toLocaleLowerCase('id');
+    return suppliers.filter((supplier) => {
+      if (supplierFilter === 'aktif' && !supplier.active) return false;
+      if (supplierFilter === 'arsip' && supplier.active) return false;
+      if (!query) return true;
+      return `${supplier.name} ${supplier.contact_name} ${supplier.wa} ${supplier.email} ${supplier.address}`
+        .toLocaleLowerCase('id')
+        .includes(query);
+    });
+  }, [suppliers, supplierFilter, supplierQuery]);
+
+  const selectedSupplier = selectedOrder
+    ? suppliers.find((supplier) => supplier.id === selectedOrder.supplier_id) ?? null
+    : null;
+
+  const openNewOrder = () => {
+    setEditingOrder(null);
+    setPrefillLine(null);
+    setOrderDialogOpen(true);
+  };
+
+  const openNewOrderFromRestock = (entry: RestockSuggestion) => {
+    setEditingOrder(null);
+    setPrefillLine({
+      item_id: entry.item.id,
+      quantity: Math.max(entry.suggested_quantity, 1),
+      unit_cost: latestCosts[entry.item.id] ?? 0,
+    });
+    setOrderDialogOpen(true);
+  };
+
+  const openEditOrder = (order: PurchaseOrder) => {
+    setSelectedOrder(null);
+    setEditingOrder(order);
+    setPrefillLine(null);
+    setOrderDialogOpen(true);
+  };
+
+  const openNewSupplier = () => {
+    setEditingSupplier(null);
+    setSupplierDialogOpen(true);
+  };
+
+  const openEditSupplier = (supplier: Supplier) => {
+    setEditingSupplier(supplier);
+    setSupplierDialogOpen(true);
+  };
+
+  const handleOrderSaved = (order: PurchaseOrder) => {
+    setOrderDialogOpen(false);
+    setEditingOrder(null);
+    setPrefillLine(null);
+    setSelectedOrder(order);
+    setTab('orders');
+    void reload();
+  };
+
+  const handleSupplierSaved = () => {
+    setSupplierDialogOpen(false);
+    setEditingSupplier(null);
+    void reload();
+  };
+
+  const markOrdered = async (order: PurchaseOrder) => {
+    setBusy(true);
+    try {
+      const response = await api.adminMarkPurchaseOrderOrdered(order.id);
+      setSelectedOrder(response.purchaseOrder);
+      showToast(`${order.code} ditandai dipesan.`, 'success');
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menandai PO.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleSupplierActive = async (supplier: Supplier) => {
+    if (supplier.active) {
+      setPendingAction({ kind: 'archive-supplier', supplier });
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.adminUpdateSupplier(supplier.id, { ...supplierPayload(supplier), active: true });
+      showToast(`${supplier.name} diaktifkan kembali.`, 'success');
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengaktifkan pemasok.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmAction = async () => {
+    if (!pendingAction) return;
+    setBusy(true);
+    try {
+      if (pendingAction.kind === 'receive') {
+        const response = await api.adminReceivePurchaseOrder(pendingAction.order.id);
+        setSelectedOrder(response.purchaseOrder);
+        showToast(`Barang ${response.purchaseOrder.code} diterima; stok sudah bertambah.`, 'success');
+      } else if (pendingAction.kind === 'cancel-order') {
+        const response = await api.adminCancelPurchaseOrder(pendingAction.order.id);
+        setSelectedOrder(response.purchaseOrder);
+        showToast(`${response.purchaseOrder.code} dibatalkan.`, 'success');
+      } else {
+        await api.adminUpdateSupplier(pendingAction.supplier.id, {
+          ...supplierPayload(pendingAction.supplier),
+          active: false,
+        });
+        showToast(`${pendingAction.supplier.name} diarsipkan.`, 'success');
+      }
+      setPendingAction(null);
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Aksi tidak dapat diselesaikan.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (sessionError) {
+    return <AdminShell active="procurement" title="Pengadaan"><ErrorState description={sessionError} /></AdminShell>;
+  }
+  if (sessionLoading || loading) {
+    return <AdminShell active="procurement" title="Pengadaan"><LoadingSkeleton rows={6} /></AdminShell>;
+  }
+
+  const tabs: Array<{ key: ProcurementTab; label: string; count: number }> = [
+    { key: 'orders', label: 'Pesanan Pembelian', count: orders.length },
+    { key: 'restock', label: 'Rencana Restok', count: restockPlan.length },
+    { key: 'suppliers', label: 'Pemasok', count: suppliers.length },
+  ];
+
+  return (
+    <AdminShell
+      active="procurement"
+      title="Pengadaan"
+      actions={
+        tab === 'suppliers' ? (
+          <Button size="sm" onClick={openNewSupplier}><Plus className="size-4" />Tambah pemasok</Button>
+        ) : (
+          <Button size="sm" onClick={openNewOrder}><Plus className="size-4" />Buat PO</Button>
+        )
+      }
+    >
+      <div className="space-y-6">
+        <section className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] lg:grid-cols-4">
+          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--text-muted)]">PO berjalan</p>
+            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] sm:text-2xl">{openOrders.length}</p>
+          </div>
+          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--text-muted)]">Nilai PO berjalan</p>
+            <p className="mt-1 truncate font-mono text-lg font-semibold tabular-nums text-[var(--text-primary)] sm:text-2xl">{rupiah(openValue)}</p>
+          </div>
+          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--text-muted)]">Bahan perlu restok</p>
+            <p className={`mt-1 font-mono text-xl font-semibold tabular-nums sm:text-2xl ${restockPlan.length ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--text-primary)]'}`}>{restockPlan.length}</p>
+          </div>
+          <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
+            <p className="text-xs text-[var(--text-muted)]">Pemasok aktif</p>
+            <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--text-primary)] sm:text-2xl">{activeSuppliers.length}</p>
+          </div>
+        </section>
+
+        <div role="tablist" aria-label="Bagian pengadaan" className="flex gap-1 overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1">
+          {tabs.map((entry) => (
+            <button
+              key={entry.key}
+              type="button"
+              role="tab"
+              aria-selected={tab === entry.key}
+              onClick={() => setTab(entry.key)}
+              className={`comfort-target shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${tab === entry.key ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+            >
+              {entry.label}
+              <span className="ml-1.5 font-mono text-[11px] text-[var(--text-muted)]">{entry.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {error && <ErrorState description={error} onRetry={() => void reload()} />}
+
+        {tab === 'orders' && (
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full sm:max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                <Input value={orderQuery} onChange={(event) => setOrderQuery(event.target.value)} placeholder="Cari kode, pemasok, atau bahan..." className="h-9 pl-8 text-xs" />
+              </div>
+              <Select
+                value={orderFilter}
+                onValueChange={(value) => setOrderFilter(value as OrderFilter)}
+                options={[
+                  { value: 'semua', label: 'Semua status' },
+                  { value: 'draft', label: 'Draft' },
+                  { value: 'dipesan', label: 'Dipesan' },
+                  { value: 'diterima', label: 'Diterima' },
+                  { value: 'dibatalkan', label: 'Dibatalkan' },
+                ]}
+                className="w-full sm:w-40"
+                aria-label="Filter status PO"
+              />
+            </div>
+
+            {filteredOrders.length === 0 ? (
+              <EmptyState
+                title={orders.length === 0 ? 'Belum ada pesanan pembelian' : 'Tidak ada PO yang cocok'}
+                description={orders.length === 0 ? 'Buat PO untuk mencatat pembelian bahan dan menambah stok secara otomatis saat barang tiba.' : 'Ubah kata kunci atau filter status untuk melihat PO lain.'}
+                actionLabel={orders.length === 0 ? 'Buat PO pertama' : undefined}
+                onAction={orders.length === 0 ? openNewOrder : undefined}
+              />
+            ) : (
+              <>
+                <div className="space-y-3 md:hidden">
+                  {filteredOrders.map((order) => (
+                    <button key={order.id} type="button" onClick={() => setSelectedOrder(order)} className="w-full cursor-pointer space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-left transition-colors hover:border-[var(--border-strong)]">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs text-[var(--text-muted)]">{order.code}</p>
+                          <p className="mt-0.5 truncate text-sm font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span>
+                      </div>
+                      <div className="flex items-end justify-between gap-3 border-t border-[var(--border)] pt-2.5">
+                        <div>
+                          <p className="text-[11px] text-[var(--text-muted)]">{order.lines.length} bahan · tiba {tanggal(order.expected_at)}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Dibuat {tanggal(order.created_at)}</p>
+                        </div>
+                        <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="hidden overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] md:block">
+                  <table className="w-full text-sm">
+                    <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] text-left text-xs text-[var(--text-muted)]">
+                      <tr>
+                        <th className="px-4 py-3 font-medium">PO / Pemasok</th>
+                        <th className="px-4 py-3 font-medium">Status</th>
+                        <th className="px-4 py-3 font-medium">Bahan</th>
+                        <th className="px-4 py-3 font-medium">Perkiraan tiba</th>
+                        <th className="px-4 py-3 text-right font-medium">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--border)]">
+                      {filteredOrders.map((order) => (
+                        <tr key={order.id} onClick={() => setSelectedOrder(order)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelectedOrder(order); } }} className="cursor-pointer transition-colors hover:bg-[var(--surface-hover)]">
+                          <td className="px-4 py-3">
+                            <p className="font-mono text-xs text-[var(--text-muted)]">{order.code}</p>
+                            <p className="mt-0.5 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
+                          </td>
+                          <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span></td>
+                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{order.lines.length} bahan</td>
+                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{tanggal(order.expected_at)}</td>
+                          <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
+        {tab === 'restock' && (
+          <section className="space-y-4">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs text-[var(--text-secondary)]">
+              <div className="flex items-start gap-2.5">
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p>Rencana restok otomatis menyorot bahan aktif dengan stok di bawah minimum. Target pengisian adalah dua kali batas minimum, dikurangi stok saat ini dan jumlah yang sudah masuk PO draft/dipesan.</p>
+              </div>
+            </div>
+
+            {restockPlan.length === 0 ? (
+              <EmptyState title="Stok dalam kondisi aman" description="Semua bahan aktif berada di atas batas minimum atau sudah tercakup pesanan pembelian berjalan." />
+            ) : (
+              <div className="space-y-3">
+                {restockPlan.map((entry) => {
+                  const estimated = Math.round((latestCosts[entry.item.id] ?? 0) * entry.suggested_quantity);
+                  return (
+                    <div key={entry.item.id} className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${entry.urgency === 'kritis' ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
+                          <Boxes className="size-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-medium text-[var(--text-primary)]">{entry.item.name}</p>
+                            <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${entry.urgency === 'kritis' ? 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{entry.urgency === 'kritis' ? 'Kritis' : 'Menipis'}</span>
+                          </div>
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">Stok {formatQtyUnit(entry.item.quantity, entry.item.unit)} · minimum {formatQtyUnit(entry.item.minimum_quantity, entry.item.unit)}{entry.incoming_quantity > 0 ? ` · ${formatQty(entry.incoming_quantity)} ${entry.item.unit} dalam PO` : ''}</p>
+                          <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{CATEGORY_LABELS[entry.item.category] ?? entry.item.category} · target {formatQtyUnit(entry.target_quantity, entry.item.unit)}{estimated > 0 ? ` · estimasi ${rupiah(estimated)}` : ''}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3 sm:border-0 sm:pt-0">
+                        <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">+{formatQty(entry.suggested_quantity)} {entry.item.unit}</p>
+                        <Button size="sm" variant="secondary" onClick={() => openNewOrderFromRestock(entry)}><ShoppingCart className="size-3.5" />Buat PO</Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === 'suppliers' && (
+          <section className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full sm:max-w-sm">
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+                <Input value={supplierQuery} onChange={(event) => setSupplierQuery(event.target.value)} placeholder="Cari pemasok atau kontak..." className="h-9 pl-8 text-xs" />
+              </div>
+              <Select value={supplierFilter} onValueChange={(value) => setSupplierFilter(value as SupplierFilter)} options={[{ value: 'aktif', label: 'Pemasok aktif' }, { value: 'arsip', label: 'Diarsipkan' }, { value: 'semua', label: 'Semua pemasok' }]} className="w-full sm:w-40" aria-label="Filter pemasok" />
+            </div>
+
+            {filteredSuppliers.length === 0 ? (
+              <EmptyState title={suppliers.length === 0 ? 'Belum ada pemasok' : 'Tidak ada pemasok yang cocok'} description={suppliers.length === 0 ? 'Tambahkan pemasok agar rencana restok bisa langsung menjadi pesanan pembelian.' : 'Ubah filter atau kata kunci untuk melihat pemasok lain.'} actionLabel={suppliers.length === 0 ? 'Tambah pemasok' : undefined} onAction={suppliers.length === 0 ? openNewSupplier : undefined} />
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {filteredSuppliers.map((supplier) => {
+                  const supplierOrders = orders.filter((order) => order.supplier_id === supplier.id && (order.status === 'draft' || order.status === 'dipesan'));
+                  return (
+                    <article key={supplier.id} className={`flex flex-col rounded-lg border bg-[var(--bg)] p-4 ${supplier.active ? 'border-[var(--border)]' : 'border-dashed border-[var(--border)] opacity-75'}`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-xs font-semibold text-[var(--text-primary)]">{supplierInitials(supplier.name)}</span>
+                          <div className="min-w-0">
+                            <h3 className="truncate text-sm font-semibold text-[var(--text-primary)]">{supplier.name}</h3>
+                            <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa nama kontak'}</p>
+                          </div>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${supplier.active ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-zinc-400/30 bg-zinc-500/10 text-zinc-500'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
+                      </div>
+                      <dl className="mt-4 flex-1 space-y-1.5 text-xs">
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.wa || '-'}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Lead time</dt><dd className="text-right text-[var(--text-secondary)]">{supplier.lead_days} hari</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">PO berjalan</dt><dd className="text-right text-[var(--text-secondary)]">{supplierOrders.length}</dd></div>
+                      </dl>
+                      {supplier.address && <p className="mt-2 line-clamp-2 text-[11px] text-[var(--text-muted)]">{supplier.address}</p>}
+                      <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
+                        <div className="flex gap-1">
+                          {supplier.wa && <a href={waHref(supplier.wa, `Halo ${supplier.contact_name || supplier.name},`)} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]">Chat</a>}
+                          <button type="button" onClick={() => openEditSupplier(supplier)} className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer">Ubah</button>
+                        </div>
+                        <button type="button" onClick={() => void toggleSupplierActive(supplier)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer">
+                          {supplier.active ? <Archive className="size-3.5" /> : <ArchiveRestore className="size-3.5" />}
+                          {supplier.active ? 'Arsipkan' : 'Aktifkan'}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+
+      <PurchaseOrderDialog
+        open={orderDialogOpen}
+        suppliers={suppliers}
+        items={items}
+        latestCosts={latestCosts}
+        order={editingOrder}
+        prefill={prefillLine}
+        onClose={() => { setOrderDialogOpen(false); setEditingOrder(null); setPrefillLine(null); }}
+        onSaved={handleOrderSaved}
+      />
+      <SupplierDialog
+        open={supplierDialogOpen}
+        supplier={editingSupplier}
+        onClose={() => { setSupplierDialogOpen(false); setEditingSupplier(null); }}
+        onSaved={handleSupplierSaved}
+      />
+      <PurchaseOrderDetail
+        order={selectedOrder}
+        supplier={selectedSupplier}
+        busy={busy}
+        onClose={() => setSelectedOrder(null)}
+        onEdit={openEditOrder}
+        onOrder={(order) => void markOrdered(order)}
+        onReceive={(order) => setPendingAction({ kind: 'receive', order })}
+        onCancel={(order) => setPendingAction({ kind: 'cancel-order', order })}
+      />
+      <ConfirmationDialog
+        open={Boolean(pendingAction)}
+        title={pendingAction?.kind === 'receive' ? 'Terima barang dan tambah stok?' : pendingAction?.kind === 'cancel-order' ? 'Batalkan pesanan pembelian?' : 'Arsipkan pemasok?'}
+        description={pendingAction?.kind === 'receive' ? `Stok untuk ${pendingAction.order.lines.length} bahan pada ${pendingAction.order.code} akan bertambah otomatis sesuai jumlah PO. Pastikan barang sudah diterima.` : pendingAction?.kind === 'cancel-order' ? `${pendingAction.order.code} akan ditandai dibatalkan. Stok tidak berubah.` : `Pemasok ${pendingAction?.supplier.name ?? ''} tidak akan muncul saat membuat PO baru. Riwayat PO tetap tersimpan.`}
+        confirmLabel={pendingAction?.kind === 'receive' ? 'Terima & tambah stok' : pendingAction?.kind === 'cancel-order' ? 'Batalkan PO' : 'Arsipkan' }
+        destructive={pendingAction?.kind !== 'receive'}
+        loading={busy}
+        onConfirm={() => void confirmAction()}
+        onCancel={() => setPendingAction(null)}
+      />
+    </AdminShell>
+  );
+}

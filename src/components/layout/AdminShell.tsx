@@ -10,6 +10,7 @@ import {
   MessageSquareQuote,
   Moon,
   Settings2,
+  ShoppingCart,
   Sun,
   Tag,
   UsersRound,
@@ -27,6 +28,7 @@ export type AdminNavKey =
   | 'customers'
   | 'payments'
   | 'inventory'
+  | 'procurement'
   | 'promos'
   | 'reviews'
   | 'settings';
@@ -41,6 +43,7 @@ const ADMIN_NAV: Array<{
   { key: 'orders', href: '/admin', label: 'Pesanan', group: 'Operasional', icon: ClipboardList },
   { key: 'payments', href: '/admin/pembayaran', label: 'Pembayaran', group: 'Operasional', icon: Wallet },
   { key: 'inventory', href: '/admin/inventaris', label: 'Inventaris', group: 'Operasional', icon: Boxes },
+  { key: 'procurement', href: '/admin/pengadaan', label: 'Pengadaan', group: 'Operasional', icon: ShoppingCart },
   { key: 'customers', href: '/admin/pelanggan', label: 'Pelanggan', group: 'Operasional', icon: UsersRound },
   { key: 'analytics', href: '/admin/analitik', label: 'Laporan & Analitik', group: 'Pertumbuhan', icon: BarChart3 },
   { key: 'promos', href: '/admin/promo', label: 'Promo', group: 'Pertumbuhan', icon: Tag },

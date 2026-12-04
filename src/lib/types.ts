@@ -26,7 +26,59 @@ export interface InventoryMovement {
   new_quantity: number;
   note: string;
   actor: string;
+  order_code?: string | null;
   created_at: string;
+}
+
+/** Pemasok bahan baku; dipakai untuk pengadaan dan rencana restok. */
+export interface Supplier {
+  id: string;
+  name: string;
+  contact_name: string;
+  wa: string;
+  email: string;
+  address: string;
+  lead_days: number;
+  notes: string;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PurchaseOrderStatus = 'draft' | 'dipesan' | 'diterima' | 'dibatalkan';
+
+export interface PurchaseOrderLine {
+  item_id: string;
+  item_name: string;
+  unit: string;
+  quantity: number;
+  unit_cost: number;
+}
+
+/** Pesanan pembelian ke pemasok. Stok baru bertambah saat status menjadi 'diterima'. */
+export interface PurchaseOrder {
+  id: string;
+  code: string;
+  supplier_id: string;
+  supplier_name: string;
+  status: PurchaseOrderStatus;
+  expected_at: string | null;
+  note: string;
+  lines: PurchaseOrderLine[];
+  total: number;
+  created_by: string;
+  received_at: string | null;
+  received_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RestockSuggestion {
+  item: InventoryItem;
+  target_quantity: number;
+  incoming_quantity: number;
+  suggested_quantity: number;
+  urgency: 'kritis' | 'menipis';
 }
 
 export interface ServiceOption {

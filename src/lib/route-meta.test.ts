@@ -40,10 +40,12 @@ test('rute lacak dan nota dinamis memakai kode serta noindex', () => {
 });
 
 test('portal, favorit, dan seluruh konsol admin tidak diindeks', () => {
-  for (const path of ['/portal', '/masuk', '/favorit', '/admin', '/admin/login', '/admin/pembayaran', '/admin/ulasan']) {
+  for (const path of ['/portal', '/masuk', '/favorit', '/admin', '/admin/login', '/admin/pembayaran', '/admin/ulasan', '/admin/inventaris', '/admin/pengadaan']) {
     assert.equal(getRouteMeta(path).noindex, true, path);
   }
   assert.match(getRouteMeta('/admin/pembayaran').title, /Pembayaran/);
+  assert.match(getRouteMeta('/admin/inventaris').title, /Inventaris/);
+  assert.match(getRouteMeta('/admin/pengadaan').title, /Pengadaan/);
   assert.match(getRouteMeta('/admin/tidak-ada').title, /Admin/);
 });
 

@@ -33,10 +33,14 @@ import type {
   PaymentSettings,
   ProductionTask,
   PromoCode,
+  PurchaseOrder,
+  PurchaseOrderLine,
+  PurchaseOrderStatus,
   QuoteSnapshot,
   Review,
   Service,
   ServiceOptionGroup,
+  Supplier,
 } from '../src/lib/types';
 
 const scryptAsync = promisify(crypto.scrypt);
@@ -81,6 +85,8 @@ interface LocalStoreState {
   customers: CustomerProfile[];
   inventoryItems: InventoryItem[];
   inventoryMovements: InventoryMovement[];
+  suppliers: Supplier[];
+  purchaseOrders: PurchaseOrder[];
   adminPasswordHash?: string;
 }
 
@@ -350,11 +356,46 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         new_quantity numeric(14,3) not null check (new_quantity >= 0),
         note text not null,
         actor text not null default 'admin',
+        order_code text,
         created_at timestamptz not null default now()
       )`);
+      await sql.query(`alter table inventory_movements add column if not exists order_code text`);
       await sql.query(`create unique index if not exists inventory_items_name_ci_idx on inventory_items (lower(name))`);
       await sql.query(`create index if not exists inventory_movements_created_idx on inventory_movements (created_at desc)`);
       await sql.query(`create index if not exists inventory_movements_item_idx on inventory_movements (item_id, created_at desc)`);
+
+      await sql.query(`create table if not exists suppliers (
+        id text primary key,
+        name text not null,
+        contact_name text not null default '',
+        wa text not null default '',
+        email text not null default '',
+        address text not null default '',
+        lead_days int not null default 0 check (lead_days >= 0),
+        notes text not null default '',
+        active boolean not null default true,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create unique index if not exists suppliers_name_ci_idx on suppliers (lower(name))`);
+      await sql.query(`create table if not exists purchase_orders (
+        id text primary key,
+        code text unique not null,
+        supplier_id text not null references suppliers(id),
+        supplier_name text not null,
+        status text not null default 'draft' check (status in ('draft', 'dipesan', 'diterima', 'dibatalkan')),
+        expected_at date,
+        note text not null default '',
+        lines jsonb not null default '[]'::jsonb,
+        total numeric(16,2) not null default 0,
+        created_by text not null default 'admin',
+        received_at timestamptz,
+        received_by text,
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create index if not exists purchase_orders_status_created_idx on purchase_orders (status, created_at desc)`);
+      await sql.query(`create index if not exists purchase_orders_supplier_idx on purchase_orders (supplier_id, created_at desc)`);
 
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
@@ -578,6 +619,8 @@ function createInitialLocalState(): LocalStoreState {
     customers: [],
     inventoryItems: [],
     inventoryMovements: [],
+    suppliers: [],
+    purchaseOrders: [],
   };
 }
 
@@ -614,6 +657,8 @@ function readLocalStore(): LocalStoreState {
  customers: parsed.customers ?? [],
       inventoryItems: parsed.inventoryItems ?? [],
       inventoryMovements: parsed.inventoryMovements ?? [],
+      suppliers: parsed.suppliers ?? [],
+      purchaseOrders: parsed.purchaseOrders ?? [],
     };
   } catch {
     return createInitialLocalState();
@@ -710,6 +755,79 @@ function mapPgOrderProof(row: Record<string, unknown>): OrderProof {
     decided_at: isoOrNull(row.decided_at),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
   };
+}
+
+function mapPgSupplier(row: Record<string, unknown>): Supplier {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    contact_name: String(row.contact_name ?? ''),
+    wa: String(row.wa ?? ''),
+    email: String(row.email ?? ''),
+    address: String(row.address ?? ''),
+    lead_days: Number(row.lead_days ?? 0),
+    notes: String(row.notes ?? ''),
+    active: Boolean(row.active),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString(),
+  };
+}
+
+function asPurchaseOrderStatus(value: unknown): PurchaseOrderStatus {
+  return value === 'dipesan' || value === 'diterima' || value === 'dibatalkan'
+    ? value
+    : 'draft';
+}
+
+function parsePurchaseOrderLines(value: unknown): PurchaseOrderLine[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const line = entry as Record<string, unknown>;
+    const itemId = String(line.item_id ?? '').trim();
+    if (!itemId) return [];
+    const quantity = Number(line.quantity);
+    const unitCost = Number(line.unit_cost);
+    return [{
+      item_id: itemId,
+      item_name: String(line.item_name ?? itemId),
+      unit: String(line.unit ?? 'pcs'),
+      quantity: Number.isFinite(quantity) ? quantity : 0,
+      unit_cost: Number.isFinite(unitCost) ? unitCost : 0,
+    }];
+  });
+}
+
+function mapPgPurchaseOrder(row: Record<string, unknown>): PurchaseOrder {
+  return {
+    id: String(row.id),
+    code: String(row.code),
+    supplier_id: String(row.supplier_id),
+    supplier_name: String(row.supplier_name ?? ''),
+    status: asPurchaseOrderStatus(row.status),
+    expected_at: row.expected_at ? new Date(String(row.expected_at)).toISOString().slice(0, 10) : null,
+    note: String(row.note ?? ''),
+    lines: parsePurchaseOrderLines(row.lines),
+    total: Number(row.total ?? 0),
+    created_by: String(row.created_by ?? 'admin'),
+    received_at: isoOrNull(row.received_at),
+    received_by: row.received_by ? String(row.received_by) : null,
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString(),
+  };
+}
+
+function makePurchaseOrderCode(): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    day: '2-digit',
+    month: '2-digit',
+    year: '2-digit',
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '00';
+  const dayKey = `${part('year')}${part('month')}${part('day')}`;
+  const suffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+  return `PO-${dayKey}-${suffix}`;
 }
 
 function makeLocalOrderCode(store: LocalStoreState): string {
@@ -2102,7 +2220,7 @@ export const storeRepo = {
     const sql = await getReadySql();
     if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
     const rows = (await sql.query(
-      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at
+      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at
        from inventory_movements order by created_at desc limit $1`,
       [limit],
     )) as Array<Record<string, unknown>>;
@@ -2116,6 +2234,7 @@ export const storeRepo = {
       new_quantity: Number(row.new_quantity),
       note: String(row.note ?? ''),
       actor: String(row.actor ?? 'admin'),
+      order_code: row.order_code ? String(row.order_code) : null,
       created_at: new Date(String(row.created_at)).toISOString(),
     }));
   },
@@ -2265,6 +2384,7 @@ export const storeRepo = {
     quantity: number,
     note: string,
     actor: string,
+    orderCode: string | null = null,
   ): Promise<InventoryMovement | null> {
     const sql = await getReadySql();
     const id = crypto.randomUUID();
@@ -2277,6 +2397,7 @@ export const storeRepo = {
       const movement: InventoryMovement = {
         id, item_id: item.id, item_name: item.name, type, quantity,
         previous_quantity: balance.previous, new_quantity: balance.next, note, actor,
+        order_code: orderCode,
         created_at: new Date().toISOString(),
       };
       item.quantity = balance.next;
@@ -2293,10 +2414,10 @@ export const storeRepo = {
          where id = $2 and active = true and quantity + $1 >= 0
          returning id, name, quantity - $1 as previous_quantity, quantity as new_quantity
        )
-       insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
-       select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7 from updated
-       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at`,
-      [delta, itemId, id, type, quantity, note, actor],
+       insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code)
+       select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7, $8 from updated
+       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at`,
+      [delta, itemId, id, type, quantity, note, actor, orderCode],
     )) as Array<Record<string, unknown>>;
     const row = rows[0];
     if (!row) return null;
@@ -2304,8 +2425,358 @@ export const storeRepo = {
       id: String(row.id), item_id: String(row.item_id), item_name: String(row.item_name),
       type: row.type as InventoryMovementType, quantity: Number(row.quantity),
       previous_quantity: Number(row.previous_quantity), new_quantity: Number(row.new_quantity),
-      note: String(row.note), actor: String(row.actor), created_at: new Date(String(row.created_at)).toISOString(),
+      note: String(row.note), actor: String(row.actor),
+      order_code: row.order_code ? String(row.order_code) : null,
+      created_at: new Date(String(row.created_at)).toISOString(),
     };
+  },
+
+  async getSuppliers(includeInactive = false): Promise<Supplier[]> {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().suppliers
+        .filter((supplier) => includeInactive || supplier.active)
+        .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'id'));
+    }
+    const rows = (await sql.query(
+      `select id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at
+       from suppliers ${includeInactive ? '' : 'where active = true'}
+       order by active desc, lower(name) asc`,
+    )) as Array<Record<string, unknown>>;
+    return rows.map(mapPgSupplier);
+  },
+
+  async createSupplier(input: {
+    name: string;
+    contact_name: string;
+    wa: string;
+    email: string;
+    address: string;
+    lead_days: number;
+    notes: string;
+  }): Promise<Supplier> {
+    const sql = await getReadySql();
+    const id = crypto.randomUUID();
+    const now = new Date().toISOString();
+    if (!sql) {
+      const store = readLocalStore();
+      const supplier: Supplier = { ...input, id, active: true, created_at: now, updated_at: now };
+      store.suppliers.push(supplier);
+      writeLocalStore(store);
+      return supplier;
+    }
+    const rows = (await sql.query(
+      `insert into suppliers (id, name, contact_name, wa, email, address, lead_days, notes)
+       values ($1,$2,$3,$4,$5,$6,$7,$8)
+       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
+      [id, input.name, input.contact_name, input.wa, input.email, input.address, input.lead_days, input.notes],
+    )) as Array<Record<string, unknown>>;
+    return mapPgSupplier(rows[0]);
+  },
+
+  async updateSupplier(
+    id: string,
+    patch: {
+      name: string;
+      contact_name: string;
+      wa: string;
+      email: string;
+      address: string;
+      lead_days: number;
+      notes: string;
+      active: boolean;
+    },
+  ): Promise<Supplier | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const index = store.suppliers.findIndex((supplier) => supplier.id === id);
+      if (index < 0) return null;
+      store.suppliers[index] = {
+        ...store.suppliers[index],
+        ...patch,
+        updated_at: new Date().toISOString(),
+      };
+      writeLocalStore(store);
+      return store.suppliers[index];
+    }
+    const rows = (await sql.query(
+      `update suppliers
+       set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, notes=$8, active=$9, updated_at=now()
+       where id=$1
+       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
+      [id, patch.name, patch.contact_name, patch.wa, patch.email, patch.address, patch.lead_days, patch.notes, patch.active],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgSupplier(rows[0]) : null;
+  },
+
+  async getPurchaseOrders(limit = 100): Promise<PurchaseOrder[]> {
+    const sql = await getReadySql();
+    if (!sql) {
+      return [...readLocalStore().purchaseOrders]
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        .slice(0, limit);
+    }
+    const rows = (await sql.query(
+      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+              created_by, received_at, received_by, created_at, updated_at
+       from purchase_orders order by created_at desc limit $1`,
+      [limit],
+    )) as Array<Record<string, unknown>>;
+    return rows.map(mapPgPurchaseOrder);
+  },
+
+  async getPurchaseOrder(id: string): Promise<PurchaseOrder | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().purchaseOrders.find((order) => order.id === id) ?? null;
+    }
+    const rows = (await sql.query(
+      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+              created_by, received_at, received_by, created_at, updated_at
+       from purchase_orders where id=$1`,
+      [id],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+
+  async createPurchaseOrder(input: {
+    supplier_id: string;
+    supplier_name: string;
+    expected_at: string | null;
+    note: string;
+    lines: PurchaseOrderLine[];
+    total: number;
+    actor: string;
+  }): Promise<PurchaseOrder> {
+    const sql = await getReadySql();
+    const id = crypto.randomUUID();
+    const code = makePurchaseOrderCode();
+    const now = new Date().toISOString();
+    if (!sql) {
+      const store = readLocalStore();
+      const order: PurchaseOrder = {
+        id,
+        code,
+        supplier_id: input.supplier_id,
+        supplier_name: input.supplier_name,
+        status: 'draft',
+        expected_at: input.expected_at,
+        note: input.note,
+        lines: input.lines,
+        total: input.total,
+        created_by: input.actor,
+        received_at: null,
+        received_by: null,
+        created_at: now,
+        updated_at: now,
+      };
+      store.purchaseOrders.unshift(order);
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = (await sql.query(
+      `insert into purchase_orders
+         (id, code, supplier_id, supplier_name, expected_at, note, lines, total, created_by)
+       values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [
+        id,
+        code,
+        input.supplier_id,
+        input.supplier_name,
+        input.expected_at,
+        input.note,
+        JSON.stringify(input.lines),
+        input.total,
+        input.actor,
+      ],
+    )) as Array<Record<string, unknown>>;
+    return mapPgPurchaseOrder(rows[0]);
+  },
+
+  async updatePurchaseOrder(
+    id: string,
+    patch: {
+      supplier_id: string;
+      supplier_name: string;
+      expected_at: string | null;
+      note: string;
+      lines: PurchaseOrderLine[];
+      total: number;
+    },
+  ): Promise<PurchaseOrder | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === 'draft');
+      if (!order) return null;
+      Object.assign(order, {
+        supplier_id: patch.supplier_id,
+        supplier_name: patch.supplier_name,
+        expected_at: patch.expected_at,
+        note: patch.note,
+        lines: patch.lines,
+        total: patch.total,
+        updated_at: new Date().toISOString(),
+      });
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = (await sql.query(
+      `update purchase_orders
+       set supplier_id=$2, supplier_name=$3, expected_at=$4, note=$5, lines=$6::jsonb, total=$7, updated_at=now()
+       where id=$1 and status='draft'
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [
+        id,
+        patch.supplier_id,
+        patch.supplier_name,
+        patch.expected_at,
+        patch.note,
+        JSON.stringify(patch.lines),
+        patch.total,
+      ],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+
+  async markPurchaseOrderOrdered(id: string): Promise<PurchaseOrder | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === 'draft');
+      if (!order) return null;
+      order.status = 'dipesan';
+      order.updated_at = new Date().toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = (await sql.query(
+      `update purchase_orders set status='dipesan', updated_at=now()
+       where id=$1 and status='draft'
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [id],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+
+  async cancelPurchaseOrder(id: string): Promise<PurchaseOrder | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find(
+        (entry) => entry.id === id && (entry.status === 'draft' || entry.status === 'dipesan'),
+      );
+      if (!order) return null;
+      order.status = 'dibatalkan';
+      order.updated_at = new Date().toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+    const rows = (await sql.query(
+      `update purchase_orders set status='dibatalkan', updated_at=now()
+       where id=$1 and status in ('draft', 'dipesan')
+       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`,
+      [id],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+  },
+
+  async receivePurchaseOrder(id: string, actor: string): Promise<PurchaseOrder | null> {
+    const sql = await getReadySql();
+    const now = new Date().toISOString();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.purchaseOrders.find(
+        (entry) => entry.id === id && (entry.status === 'draft' || entry.status === 'dipesan'),
+      );
+      if (!order || order.lines.length === 0) return null;
+
+      const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
+      const resolved = order.lines.map((line) => {
+        const item = items.get(line.item_id);
+        return item ? { line, item } : null;
+      });
+      if (resolved.some((entry) => entry === null)) return null;
+
+      const movements: InventoryMovement[] = [];
+      for (const entry of resolved) {
+        if (!entry) continue;
+        const { line, item } = entry;
+        const movement: InventoryMovement = {
+          id: crypto.randomUUID(),
+          item_id: item.id,
+          item_name: item.name,
+          type: 'in',
+          quantity: line.quantity,
+          previous_quantity: item.quantity,
+          new_quantity: item.quantity + line.quantity,
+          note: `Penerimaan PO ${order.code}`,
+          actor,
+          order_code: null,
+          created_at: now,
+        };
+        item.quantity = movement.new_quantity;
+        item.updated_at = now;
+        movements.push(movement);
+      }
+
+      order.status = 'diterima';
+      order.received_at = now;
+      order.received_by = actor;
+      order.updated_at = now;
+      store.inventoryMovements.unshift(...movements);
+      writeLocalStore(store);
+      return order;
+    }
+
+    const rows = (await sql.query(
+      `with target as (
+         select * from purchase_orders where id = $1 and status in ('draft', 'dipesan') for update
+       ), lines as (
+         select * from jsonb_to_recordset((select lines from target))
+           as x(item_id text, item_name text, unit text, quantity numeric, unit_cost numeric)
+       ), valid as (
+         select target.* from target
+         where jsonb_array_length(target.lines) > 0
+           and (select count(*) from lines) = (
+             select count(*) from lines l
+             join inventory_items item on item.id = l.item_id and item.active = true
+           )
+       ), updated as (
+         update inventory_items as item
+         set quantity = item.quantity + l.quantity, updated_at = now()
+         from valid
+         cross join jsonb_to_recordset(valid.lines)
+           as l(item_id text, item_name text, quantity numeric, unit_cost numeric)
+         where item.id = l.item_id and item.active = true
+         returning item.id, item.name, l.quantity,
+                   item.quantity - l.quantity as previous_quantity,
+                   item.quantity as new_quantity
+       ), moved as (
+         insert into inventory_movements
+           (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+         select 'mv-' || md5(random()::text || clock_timestamp()::text || updated.id),
+                updated.id, updated.name, 'in', updated.quantity, updated.previous_quantity,
+                updated.new_quantity, 'Penerimaan PO ' || (select code from valid), $2
+         from updated
+         returning id
+       )
+       update purchase_orders po
+       set status='diterima', received_at=now(), received_by=$2, updated_at=now()
+       from valid
+       where po.id = valid.id
+       returning po.id, po.code, po.supplier_id, po.supplier_name, po.status, po.expected_at,
+                 po.note, po.lines, po.total, po.created_by, po.received_at, po.received_by,
+                 po.created_at, po.updated_at`,
+      [id, actor],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {
