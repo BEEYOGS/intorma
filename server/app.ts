@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
 import express from 'express';
+import helmet from 'helmet';
+import rateLimit, { type RateLimitRequestHandler } from 'express-rate-limit';
 import { getEnv } from './env';
 import { storeRepo } from './store';
+import { logger, newRequestId } from './logger';
 import {
   formatStudioWhatsAppOrderCreated,
   formatStudioWhatsAppStatusUpdate,
@@ -79,8 +82,54 @@ function verifyAdminHeader(req: express.Request): { ok: boolean; actor: string }
   }
 }
 
+/**
+ * Rate limiter presets.
+ * - `authLimiter` untuk endpoint login/auth: ketat untuk mitigasi brute force.
+ * - `writeLimiter` untuk endpoint customer-facing yang membuat record: sedang.
+ * - `webhookLimiter` longgar untuk webhook Midtrans/WA: longgar agar tidak drop event.
+ */
+function authLimiter(): RateLimitRequestHandler {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { ok: false, error: 'Terlalu banyak percobaan. Coba lagi beberapa menit.' },
+  });
+}
+function writeLimiter(): RateLimitRequestHandler {
+  return rateLimit({
+    windowMs: 10 * 60 * 1000,
+    limit: 60,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { ok: false, error: 'Permohonan terlalu sering. Harap tunggu sebentar.' },
+  });
+}
+function webhookLimiter(): RateLimitRequestHandler {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    limit: 240,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { ok: false, error: 'Rate limit exceeded' },
+  });
+}
+
 export function createApiApp(): express.Express {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Security headers (helmet). KontenPreview & storefront masih di domain yang sama,
+  // dan tidak memuat iframe pihak ketiga, jadi default CSP sudah cukup.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // SPA di-serve statis; CSP diurus oleh Vercel/Netlify headers
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+
   app.use(
     express.json({
       limit: '5mb',
@@ -89,6 +138,24 @@ export function createApiApp(): express.Express {
       },
     }),
   );
+
+  // Request logger + ID correlation
+  app.use((req, res, next) => {
+    const id = newRequestId();
+    (req as express.Request & { id?: string }).id = id;
+    res.setHeader('x-request-id', id);
+    const started = Date.now();
+    res.on('finish', () => {
+      logger.info('http', {
+        reqId: id,
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        ms: Date.now() - started,
+      });
+    });
+    next();
+  });
 
   // API root
   app.get('/api', (_req, res) => {
@@ -152,7 +219,7 @@ export function createApiApp(): express.Express {
   });
 
   // Validate promo code
-  app.post('/api/promo/validate', async (req, res) => {
+  app.post('/api/promo/validate', writeLimiter(), async (req, res) => {
     const { code, subtotal } = req.body ?? {};
     const normalized = String(code ?? '').trim().toUpperCase();
     if (!normalized) {
@@ -176,7 +243,7 @@ export function createApiApp(): express.Express {
   });
 
   // Create new order
-  app.post('/api/orders', async (req, res) => {
+  app.post('/api/orders', writeLimiter(), async (req, res) => {
     const body = req.body ?? {};
     const services = await storeRepo.getServices(false);
     const service = services.find((s) => s.id === body.serviceId && s.active);
@@ -265,7 +332,9 @@ export function createApiApp(): express.Express {
       snapshot,
     });
 
-    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(() => null);
+    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(
+      logger.swallow(null, { msg: 'upsert customer failed (create order)', fields: { orderCode: newOrder.code } }),
+    );
  await storeRepo.addAudit('pelanggan', 'ORDER_CREATED', newOrder.code, `${name} memesan ${service.name}`);
 
     const env = getEnv();
@@ -321,7 +390,7 @@ export function createApiApp(): express.Express {
  const customer =
  (await storeRepo
  .upsertCustomer({ wa: order.wa, name: order.name })
- .catch(() => null)) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
+ .catch(logger.swallow(null, { msg: 'get customer profile failed', fields: { orderCode: order.code } }))) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
  const env = getEnv();
  res.json({
  order,
@@ -332,7 +401,7 @@ export function createApiApp(): express.Express {
   });
 
   // Submit manual payment proof
-  app.post('/api/orders/:code/payment-proof', async (req, res) => {
+  app.post('/api/orders/:code/payment-proof', writeLimiter(), async (req, res) => {
     const code = normalizeCode(req.params.code);
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const note = String(req.body?.note ?? '').trim().slice(0, 500);
@@ -356,7 +425,7 @@ export function createApiApp(): express.Express {
   });
 
   // Midtrans Payment Charge (QRIS / Virtual Account)
-  app.post('/api/payment/charge', async (req, res) => {
+  app.post('/api/payment/charge', writeLimiter(), async (req, res) => {
     const env = getEnv();
     if (!env.midtrans.enabled) {
       return res.status(503).json({ error: 'Payment gateway Midtrans belum diaktifkan.' });
@@ -443,7 +512,9 @@ export function createApiApp(): express.Express {
       return res.json({ ok: true, paid: false, pending: false, status: order.status });
     }
 
-    const status = await getMidtransStatus(pending.order_id_used).catch(() => null);
+    const status = await getMidtransStatus(pending.order_id_used).catch(
+      logger.swallow(null, { msg: 'midtrans status check failed (reusable charge)', fields: { txId: pending.order_id_used } }),
+    );
     const amountMatches = Boolean(status && matchesMidtransInvoice({
       receivedOrderId: pending.order_id_used,
       expectedOrderId: pending.order_id_used,
@@ -470,7 +541,7 @@ export function createApiApp(): express.Express {
   });
 
   // Midtrans Webhook
-  app.post('/api/payment/webhook', async (req, res) => {
+  app.post('/api/payment/webhook', webhookLimiter(), async (req, res) => {
     const env = getEnv();
     if (!env.midtrans.enabled) return res.status(503).json({ ok: false });
     const body = req.body ?? {};
@@ -489,7 +560,9 @@ export function createApiApp(): express.Express {
       return res.status(400).json({ ok: false, error: 'ID transaksi tidak valid.' });
     }
 
-    const fresh = await getMidtransStatus(orderId).catch(() => null);
+    const fresh = await getMidtransStatus(orderId).catch(
+      logger.swallow(null, { msg: 'midtrans status check failed (webhook)', fields: { txId: orderId } }),
+    );
     if (!fresh) return res.status(503).json({ ok: false, error: 'Status transaksi belum dapat diverifikasi.' });
     const txStatus = fresh.transactionStatus;
     const orderCode = orderCodeFromMidtransId(orderId);
@@ -683,8 +756,8 @@ export function createApiApp(): express.Express {
 
   app.get('/api/wa/webhook', handleWaWebhookGet);
   app.get('/api/wa/webhook/:secret', handleWaWebhookGet);
-  app.post('/api/wa/webhook', handleWaWebhookPost);
-  app.post('/api/wa/webhook/:secret', handleWaWebhookPost);
+  app.post('/api/wa/webhook', webhookLimiter(), handleWaWebhookPost);
+  app.post('/api/wa/webhook/:secret', webhookLimiter(), handleWaWebhookPost);
 
   // Scheduled Reminders Cron (/api/cron/reminders)
   const handleCronReminders = async (req: express.Request, res: express.Response) => {
@@ -761,11 +834,15 @@ export function createApiApp(): express.Express {
  : 'Untuk melihat pesanan, masukkan nomor WhatsApp yang dipakai saat memesan.',
  });
  }
- const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(() => [])).filter((o) =>
+ const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(
+   logger.swallow<Order[]>([], { msg: 'getOrdersByWa failed', fields: { wa: parsed.wa } }),
+ )).filter((o) =>
  isOrderOwnedBy(o, parsed.wa),
  );
  const customer = orders.length
- ? await storeRepo.upsertCustomer({ wa: parsed.wa, name: orders[0].name }).catch(() => null)
+ ? await storeRepo.upsertCustomer({ wa: parsed.wa, name: orders[0].name }).catch(
+   logger.swallow(null, { msg: 'upsert customer failed (customers lookup)', fields: { wa: parsed.wa } }),
+ )
  : null;
  res.json({
  kind: orders.length ? 'wa' : 'none',
@@ -777,17 +854,21 @@ export function createApiApp(): express.Express {
  });
 
  // Portal pelanggan: daftar pesanan berdasarkan nomor WA (wajib).
-  app.post('/api/customer/auth', async (req, res) => {
+  app.post('/api/customer/auth', authLimiter(), async (req, res) => {
  const wa = normalizeWA(String(req.body?.wa ?? ''));
  const name = String(req.body?.name ?? '').trim();
  if (!wa) {
  return res.status(400).json({ error: 'Masukkan nomor WhatsApp yang dipakai saat memesan.' });
  }
  const orders = await storeRepo.getOrdersByWa(wa);
- const registered = await storeRepo.getCustomerProfile(wa).catch(() => null);
+ const registered = await storeRepo.getCustomerProfile(wa).catch(
+   logger.swallow(null, { msg: 'getCustomerProfile failed', fields: { wa } }),
+ );
  const resolvedName = registered?.name || orders[0]?.name || name || 'Pelanggan in.torma';
  if (orders.length) {
- await storeRepo.upsertCustomer({ wa, name: resolvedName }).catch(() => null);
+ await storeRepo.upsertCustomer({ wa, name: resolvedName }).catch(
+   logger.swallow(null, { msg: 'upsert customer failed (customer auth)', fields: { wa } }),
+ );
  }
  res.json({
  customer: { name: resolvedName, wa },
@@ -797,7 +878,7 @@ export function createApiApp(): express.Express {
  });
 
   // Submit customer review
-  app.post('/api/reviews', async (req, res) => {
+  app.post('/api/reviews', writeLimiter(), async (req, res) => {
     const { orderCode, name, role, rating, comment } = req.body ?? {};
     const cleanComment = String(comment ?? '').trim();
     const cleanName = String(name ?? '').trim();
@@ -839,7 +920,7 @@ export function createApiApp(): express.Express {
   });
 
   // One-time initial admin password setup (locked once claimed or ADMIN_PASSWORD is set)
-  app.post('/api/admin/bootstrap', async (req, res) => {
+  app.post('/api/admin/bootstrap', authLimiter(), async (req, res) => {
     const password = String(req.body?.password ?? '');
     const claimed = await storeRepo.claimInitialAdmin(password);
     if (!claimed.ok) {
@@ -851,7 +932,7 @@ export function createApiApp(): express.Express {
   });
 
   // Admin authentication
-  app.post('/api/admin/login', async (req, res) => {
+  app.post('/api/admin/login', authLimiter(), async (req, res) => {
     const password = String(req.body?.password ?? '');
     const verified = await storeRepo.verifyAdminPassword(password);
     if (!verified.ok) {
