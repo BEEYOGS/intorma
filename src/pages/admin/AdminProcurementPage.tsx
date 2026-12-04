@@ -23,15 +23,19 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/Emp
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
 import { useAdminData } from './useAdminData';
-import { api, type PurchaseOrderPayload, type SupplierPayload } from '../../lib/api';
+import { api, type PurchaseOrderPayload, type PurchaseOrderReceiptPayload, type SupplierPayload } from '../../lib/api';
 import { formatQty, rupiah, tanggal, waHref } from '../../lib/format';
 import { INVENTORY_CATEGORIES } from '../../lib/inventory';
 import {
   buildRestockPlan,
   calculatePurchaseOrderTotal,
+  calculateReceivedPurchaseOrderTotal,
   collectIncomingPurchaseOrderLines,
   knownUnitCosts,
+  normalizePurchaseOrderReceipts,
+  purchaseOrderProgress,
   purchaseOrderStatusLabel,
+  remainingPurchaseOrderQuantity,
   supplierInitials,
 } from '../../lib/procurement';
 import type {
@@ -54,7 +58,6 @@ interface PrefillLine {
 }
 
 type PendingAction =
-  | { kind: 'receive'; order: PurchaseOrder }
   | { kind: 'cancel-order'; order: PurchaseOrder }
   | { kind: 'archive-supplier'; supplier: Supplier };
 
@@ -71,6 +74,12 @@ const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
 
 function formatQtyUnit(value: number, unit: string) {
   return `${formatQty(value)} ${unit}`;
+}
+
+function orderReceiptHint(order: PurchaseOrder): string | null {
+  const progress = purchaseOrderProgress(order);
+  if (progress.partial) return `${progress.lines_complete}/${progress.lines_total} baris sudah diterima`;
+  return null;
 }
 
 function supplierPayload(supplier: Supplier): SupplierPayload {
@@ -520,18 +529,24 @@ function PurchaseOrderDetail({
   onCancel: (order: PurchaseOrder) => void;
 }) {
   const open = Boolean(order);
+  const progress = order ? purchaseOrderProgress(order) : null;
   return (
     <DialogFrame open={open} onClose={onClose} title={order?.code ?? 'Detail PO'} eyebrow={order?.supplier_name} wide>
-      {order && (
+      {order && progress && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>
               {purchaseOrderStatusLabel(order.status)}
             </span>
+            {progress.partial && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                Diterima sebagian
+              </span>
+            )}
             <span className="text-xs text-[var(--text-muted)]">Dibuat {tanggal(order.created_at)} oleh {order.created_by}</span>
           </div>
 
-          <div className="grid gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs sm:grid-cols-3">
+          <div className="grid gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <p className="text-[var(--text-muted)]">Pemasok</p>
               <p className="mt-1 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
@@ -548,31 +563,46 @@ function PurchaseOrderDetail({
               <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</p>
               {order.received_at && <p className="mt-0.5 text-[var(--text-muted)]">Diterima {tanggal(order.received_at)}</p>}
             </div>
+            <div>
+              <p className="text-[var(--text-muted)]">Progres penerimaan</p>
+              <p className="mt-1 text-[var(--text-primary)]"><span className="font-mono font-semibold tabular-nums">{progress.lines_complete}</span> / {progress.lines_total} baris selesai</p>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
+                <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${progress.percent}%` }} />
+              </div>
+              <p className="mt-1 text-[var(--text-muted)]">{rupiah(calculateReceivedPurchaseOrderTotal(order.lines))} sudah masuk stok</p>
+            </div>
           </div>
 
-          <div className="overflow-hidden rounded-md border border-[var(--border)]">
-            <table className="w-full text-xs">
+          <div className="overflow-x-auto rounded-md border border-[var(--border)]">
+            <table className="w-full min-w-[560px] text-xs">
               <thead className="bg-[var(--bg-subtle)] text-left text-[var(--text-muted)]">
                 <tr>
                   <th className="px-3 py-2.5 font-medium">Bahan</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Jumlah</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Dipesan</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Diterima</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Sisa</th>
                   <th className="px-3 py-2.5 text-right font-medium">Harga satuan</th>
                   <th className="px-3 py-2.5 text-right font-medium">Subtotal</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {order.lines.map((line) => (
-                  <tr key={line.item_id}>
-                    <td className="px-3 py-2.5 text-[var(--text-primary)]">{line.item_name}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.quantity, line.unit)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{rupiah(line.unit_cost)}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-primary)]">{rupiah(Math.round(line.quantity * line.unit_cost))}</td>
-                  </tr>
-                ))}
+                {order.lines.map((line) => {
+                  const remaining = remainingPurchaseOrderQuantity(line);
+                  return (
+                    <tr key={line.item_id}>
+                      <td className="px-3 py-2.5 text-[var(--text-primary)]">{line.item_name}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.quantity, line.unit)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.received_quantity, line.unit)}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums ${remaining > 0 ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}>{formatQtyUnit(remaining, line.unit)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{rupiah(line.unit_cost)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-primary)]">{rupiah(Math.round(line.quantity * line.unit_cost))}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot className="border-t border-[var(--border)] bg-[var(--bg-subtle)]">
                 <tr>
-                  <td colSpan={3} className="px-3 py-2.5 text-right font-medium text-[var(--text-secondary)]">Total</td>
+                  <td colSpan={5} className="px-3 py-2.5 text-right font-medium text-[var(--text-secondary)]">Total</td>
                   <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</td>
                 </tr>
               </tfoot>
@@ -586,12 +616,22 @@ function PurchaseOrderDetail({
             </div>
           )}
 
-          {order.status === 'diterima' && (
+          {order.status === 'diterima' ? (
             <div className="flex items-start gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-              <p>Stok untuk {order.lines.length} bahan sudah bertambah otomatis saat PO diterima.</p>
+              <p>Semua barang sudah diterima dan stok untuk {order.lines.length} bahan bertambah otomatis.</p>
             </div>
-          )}
+          ) : progress.partial && (order.status === 'draft' || order.status === 'dipesan') ? (
+            <div className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+              <Truck className="mt-0.5 size-4 shrink-0" />
+              <p>Sebagian barang sudah masuk stok. Terima sisa barang saat sudah tiba; status PO berubah menjadi diterima setelah semua baris lengkap.</p>
+            </div>
+          ) : order.status === 'dibatalkan' && progress.received > 0 ? (
+            <div className="flex items-start gap-2.5 rounded-md border border-zinc-400/30 bg-zinc-500/5 p-3 text-xs text-[var(--text-secondary)]">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              <p>PO dibatalkan, tetapi barang yang sudah tercatat diterima tetap masuk stok dan tidak dikurangi otomatis.</p>
+            </div>
+          ) : null}
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--border)] pt-4">
             {order.status === 'draft' && (
@@ -608,6 +648,156 @@ function PurchaseOrderDetail({
             )}
           </div>
         </div>
+      )}
+    </DialogFrame>
+  );
+}
+
+function ReceivePurchaseOrderDialog({
+  order,
+  busy,
+  onClose,
+  onReceive,
+}: {
+  order: PurchaseOrder | null;
+  busy: boolean;
+  onClose: () => void;
+  onReceive: (order: PurchaseOrder, receipts: PurchaseOrderReceiptPayload[]) => Promise<void>;
+}) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!order) return;
+    setValues(Object.fromEntries(
+      order.lines.map((line) => [line.item_id, String(remainingPurchaseOrderQuantity(line))]),
+    ));
+    setError('');
+  }, [order]);
+
+  const remainingLines = order
+    ? order.lines
+        .map((line) => ({ line, remaining: remainingPurchaseOrderQuantity(line) }))
+        .filter((entry) => entry.remaining > 0)
+    : [];
+  const projectedLines = order
+    ? order.lines.map((line) => {
+        const added = Number(String(values[line.item_id] ?? '').replace(',', '.')) || 0;
+        return {
+          ...line,
+          received_quantity: Math.min(line.quantity, (line.received_quantity || 0) + Math.max(added, 0)),
+        };
+      })
+    : [];
+  const projected = purchaseOrderProgress({ lines: projectedLines });
+  const additionValue = remainingLines.reduce((sum, { line, remaining }) => {
+    const requested = Number(String(values[line.item_id] ?? '').replace(',', '.')) || 0;
+    return sum + Math.round(Math.max(0, Math.min(requested, remaining)) * line.unit_cost);
+  }, 0);
+
+  const fillAll = () => {
+    if (!order) return;
+    setValues(Object.fromEntries(
+      order.lines.map((line) => [line.item_id, String(remainingPurchaseOrderQuantity(line))]),
+    ));
+    setError('');
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!order) return;
+    const raw = order.lines
+      .map((line) => ({
+        item_id: line.item_id,
+        quantity: Number(String(values[line.item_id] ?? '').replace(',', '.')) || 0,
+      }))
+      .filter((entry) => entry.quantity > 0);
+    const parsed = normalizePurchaseOrderReceipts(order, raw);
+    if (parsed.error) {
+      setError(parsed.error);
+      return;
+    }
+    setError('');
+    try {
+      await onReceive(order, parsed.receipts);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Penerimaan barang gagal disimpan.');
+    }
+  };
+
+  return (
+    <DialogFrame
+      open={Boolean(order)}
+      onClose={() => { if (!busy) onClose(); }}
+      title="Terima barang"
+      eyebrow={order?.code}
+      wide
+    >
+      {order && (
+        <form onSubmit={(event) => void submit(event)} className="space-y-4">
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+            Isi jumlah yang benar-benar tiba. Boleh diterima bertahap; stok hanya bertambah sesuai jumlah yang dicatat di sini dan tidak mengirim WhatsApp otomatis.
+          </p>
+
+          <div className="divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)]">
+            {remainingLines.map(({ line, remaining }) => (
+              <div key={line.item_id} className="grid items-center gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-[var(--text-primary)]">{line.item_name}</p>
+                  <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                    Dipesan {formatQtyUnit(line.quantity, line.unit)} · diterima {formatQtyUnit(line.received_quantity, line.unit)} · sisa <span className="font-medium text-amber-700 dark:text-amber-300">{formatQtyUnit(remaining, line.unit)}</span>
+                  </p>
+                </div>
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.001"
+                  min="0"
+                  max={remaining}
+                  value={values[line.item_id] ?? ''}
+                  onChange={(event) => setValues((prev) => ({ ...prev, [line.item_id]: event.target.value }))}
+                  aria-label={`Jumlah diterima ${line.item_name}`}
+                  className="text-right tabular-nums"
+                  disabled={busy}
+                />
+              </div>
+            ))}
+            {remainingLines.length === 0 && (
+              <p className="p-4 text-sm text-[var(--text-muted)]">Semua barang pada PO ini sudah diterima.</p>
+            )}
+          </div>
+
+          <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-xs">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[var(--text-secondary)]">Progres setelah penerimaan ini</span>
+              <span className="font-medium text-[var(--text-primary)]">{projected.lines_complete} / {projected.lines_total} baris · {projected.percent}%</span>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
+              <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${projected.percent}%` }} />
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-3 text-[var(--text-muted)]">
+              <span>Tambahan nilai stok</span>
+              <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(additionValue)}</span>
+            </div>
+          </div>
+
+          {error && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-md border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
+              <CircleAlert className="mt-0.5 size-4 shrink-0" />
+              <p>{error}</p>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+            <Button type="button" variant="secondary" size="sm" onClick={fillAll} disabled={busy || remainingLines.length === 0}>Terima semua sisa</Button>
+            <div className="flex gap-2">
+              <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Batal</Button>
+              <Button type="submit" disabled={busy || remainingLines.length === 0}>
+                <CheckCircle2 className="size-4" />{busy ? 'Menyimpan...' : 'Terima & tambah stok'}
+              </Button>
+            </div>
+          </div>
+        </form>
       )}
     </DialogFrame>
   );
@@ -634,6 +824,7 @@ export function AdminProcurementPage() {
   const [editingOrder, setEditingOrder] = useState<PurchaseOrder | null>(null);
   const [prefillLine, setPrefillLine] = useState<PrefillLine | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
+  const [receiveTarget, setReceiveTarget] = useState<PurchaseOrder | null>(null);
   const [supplierDialogOpen, setSupplierDialogOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
@@ -756,6 +947,24 @@ export function AdminProcurementPage() {
     }
   };
 
+  const submitReceiveOrder = async (order: PurchaseOrder, receipts: PurchaseOrderReceiptPayload[]) => {
+    setBusy(true);
+    try {
+      const response = await api.adminReceivePurchaseOrder(order.id, receipts);
+      setSelectedOrder(response.purchaseOrder);
+      setReceiveTarget(null);
+      showToast(
+        response.purchaseOrder.status === 'diterima'
+          ? `Barang ${response.purchaseOrder.code} diterima lengkap; stok sudah bertambah.`
+          : `Penerimaan ${response.purchaseOrder.code} dicatat; sisa PO masih berjalan.`,
+        'success',
+      );
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleSupplierActive = async (supplier: Supplier) => {
     if (supplier.active) {
       setPendingAction({ kind: 'archive-supplier', supplier });
@@ -777,11 +986,7 @@ export function AdminProcurementPage() {
     if (!pendingAction) return;
     setBusy(true);
     try {
-      if (pendingAction.kind === 'receive') {
-        const response = await api.adminReceivePurchaseOrder(pendingAction.order.id);
-        setSelectedOrder(response.purchaseOrder);
-        showToast(`Barang ${response.purchaseOrder.code} diterima; stok sudah bertambah.`, 'success');
-      } else if (pendingAction.kind === 'cancel-order') {
+      if (pendingAction.kind === 'cancel-order') {
         const response = await api.adminCancelPurchaseOrder(pendingAction.order.id);
         setSelectedOrder(response.purchaseOrder);
         showToast(`${response.purchaseOrder.code} dibatalkan.`, 'success');
@@ -908,6 +1113,7 @@ export function AdminProcurementPage() {
                       <div className="flex items-end justify-between gap-3 border-t border-[var(--border)] pt-2.5">
                         <div>
                           <p className="text-[11px] text-[var(--text-muted)]">{order.lines.length} bahan · tiba {tanggal(order.expected_at)}</p>
+                          {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">{orderReceiptHint(order)}</p>}
                           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Dibuat {tanggal(order.created_at)}</p>
                         </div>
                         <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</p>
@@ -935,7 +1141,10 @@ export function AdminProcurementPage() {
                             <p className="mt-0.5 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
                           </td>
                           <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span></td>
-                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{order.lines.length} bahan</td>
+                          <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
+                            {order.lines.length} bahan
+                            {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">{orderReceiptHint(order)}</p>}
+                          </td>
                           <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{tanggal(order.expected_at)}</td>
                           <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</td>
                         </tr>
@@ -953,7 +1162,7 @@ export function AdminProcurementPage() {
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs text-[var(--text-secondary)]">
               <div className="flex items-start gap-2.5">
                 <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                <p>Rencana restok otomatis menyorot bahan aktif dengan stok di bawah minimum. Target pengisian adalah dua kali batas minimum, dikurangi stok saat ini dan jumlah yang sudah masuk PO draft/dipesan.</p>
+                <p>Rencana restok otomatis menyorot bahan aktif dengan stok di bawah minimum. Target pengisian adalah dua kali batas minimum, dikurangi stok saat ini dan sisa barang yang belum diterima pada PO draft/dipesan.</p>
               </div>
             </div>
 
@@ -1066,15 +1275,21 @@ export function AdminProcurementPage() {
         onClose={() => setSelectedOrder(null)}
         onEdit={openEditOrder}
         onOrder={(order) => void markOrdered(order)}
-        onReceive={(order) => setPendingAction({ kind: 'receive', order })}
+        onReceive={(order) => setReceiveTarget(order)}
         onCancel={(order) => setPendingAction({ kind: 'cancel-order', order })}
+      />
+      <ReceivePurchaseOrderDialog
+        order={receiveTarget}
+        busy={busy}
+        onClose={() => setReceiveTarget(null)}
+        onReceive={submitReceiveOrder}
       />
       <ConfirmationDialog
         open={Boolean(pendingAction)}
-        title={pendingAction?.kind === 'receive' ? 'Terima barang dan tambah stok?' : pendingAction?.kind === 'cancel-order' ? 'Batalkan pesanan pembelian?' : 'Arsipkan pemasok?'}
-        description={pendingAction?.kind === 'receive' ? `Stok untuk ${pendingAction.order.lines.length} bahan pada ${pendingAction.order.code} akan bertambah otomatis sesuai jumlah PO. Pastikan barang sudah diterima.` : pendingAction?.kind === 'cancel-order' ? `${pendingAction.order.code} akan ditandai dibatalkan. Stok tidak berubah.` : `Pemasok ${pendingAction?.supplier.name ?? ''} tidak akan muncul saat membuat PO baru. Riwayat PO tetap tersimpan.`}
-        confirmLabel={pendingAction?.kind === 'receive' ? 'Terima & tambah stok' : pendingAction?.kind === 'cancel-order' ? 'Batalkan PO' : 'Arsipkan' }
-        destructive={pendingAction?.kind !== 'receive'}
+        title={pendingAction?.kind === 'cancel-order' ? 'Batalkan pesanan pembelian?' : 'Arsipkan pemasok?'}
+        description={pendingAction?.kind === 'cancel-order' ? `${pendingAction.order.code} akan ditandai dibatalkan. Barang yang sudah diterima tetap tercatat di stok dan tidak dikurangi otomatis.` : `Pemasok ${pendingAction?.supplier.name ?? ''} tidak akan muncul saat membuat PO baru. Riwayat PO tetap tersimpan.`}
+        confirmLabel={pendingAction?.kind === 'cancel-order' ? 'Batalkan PO' : 'Arsipkan' }
+        destructive
         loading={busy}
         onConfirm={() => void confirmAction()}
         onCancel={() => setPendingAction(null)}

@@ -18,6 +18,7 @@ import { validateInventoryItemInput, validateInventoryOrderReference } from '../
 import {
   calculatePurchaseOrderTotal,
   normalizePurchaseOrderLines,
+  normalizePurchaseOrderReceipts,
   normalizeSupplierInput,
   validatePurchaseOrderInput,
   validateSupplierInput,
@@ -495,17 +496,26 @@ export function mountAdminRoutes(app: express.Express): void {
     const auth = verifyAdminHeader(req);
     if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
     const id = String(req.params.id ?? '');
-    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor);
+    const existing = await storeRepo.getPurchaseOrder(id);
+    if (!existing) return res.status(404).json({ error: 'Pesanan pembelian tidak ditemukan.' });
+    if (existing.status !== 'draft' && existing.status !== 'dipesan') {
+      return res.status(409).json({ error: 'PO ini sudah selesai dan tidak dapat diterima lagi.' });
+    }
+    const parsed = normalizePurchaseOrderReceipts(existing, req.body?.lines);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+
+    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor, parsed.receipts);
     if (!purchaseOrder) {
       return res.status(409).json({
-        error: 'PO tidak dapat diterima. Pastikan status masih draft/dipesan dan semua bahan masih aktif.',
+        error: 'PO berubah saat diproses. Muat ulang data lalu coba lagi.',
       });
     }
+    const done = purchaseOrder.status === 'diterima';
     await storeRepo.addAudit(
       auth.actor,
       'PURCHASE_ORDER_RECEIVED',
       purchaseOrder.id,
-      `${purchaseOrder.code} diterima dari ${purchaseOrder.supplier_name}; stok ${purchaseOrder.lines.length} bahan bertambah otomatis.`,
+      `${purchaseOrder.code} ${done ? 'diterima lengkap' : 'diterima sebagian'} dari ${purchaseOrder.supplier_name}; ${parsed.receipts.length} bahan ditambahkan ke stok.${done ? '' : ' Sisa PO masih berjalan.'}`,
     );
     res.json({ purchaseOrder });
   });

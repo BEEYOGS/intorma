@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import {
   buildRestockPlan,
   calculatePurchaseOrderTotal,
+  calculateReceivedPurchaseOrderTotal,
   collectIncomingPurchaseOrderLines,
   isPurchaseOrderStatus,
   normalizePurchaseOrderLines,
+  normalizePurchaseOrderReceipts,
   normalizeSupplierInput,
+  purchaseOrderProgress,
   purchaseOrderStatusLabel,
+  remainingPurchaseOrderQuantity,
   validatePurchaseOrderInput,
   validateSupplierInput,
 } from './procurement';
@@ -62,6 +66,7 @@ test('normalizes purchase order lines from active inventory only', () => {
     item_name: 'Vinyl reflectif',
     unit: 'meter',
     quantity: 2.5,
+    received_quantity: 0,
     unit_cost: 45000,
   }]);
 
@@ -112,7 +117,7 @@ test('collects incoming lines only from open purchase orders', () => {
     status,
     expected_at: null,
     note: '',
-    lines: [{ item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 4, unit_cost: 45000 }],
+    lines: [{ item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 4, received_quantity: 0, unit_cost: 45000 }],
     total: 180000,
     created_by: 'admin',
     received_at: null,
@@ -129,6 +134,85 @@ test('collects incoming lines only from open purchase orders', () => {
     { item_id: 'item-1', quantity: 4 },
     { item_id: 'item-1', quantity: 4 },
   ]);
+});
+
+test('tracks remaining quantities and partial receiving progress', () => {
+  const line = { item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 10, received_quantity: 3, unit_cost: 45000 };
+  assert.equal(remainingPurchaseOrderQuantity(line), 7);
+  assert.deepEqual(purchaseOrderProgress({ lines: [line, {
+    item_id: 'item-2', item_name: 'Kertas', unit: 'lembar', quantity: 5, received_quantity: 5, unit_cost: 2000,
+  }] }), {
+    ordered: 15,
+    received: 8,
+    remaining: 7,
+    lines_total: 2,
+    lines_complete: 1,
+    percent: 65,
+    complete: false,
+    partial: true,
+  });
+  assert.equal(calculateReceivedPurchaseOrderTotal([line]), 135000);
+});
+
+test('validates progressive receipts against remaining PO quantities', () => {
+  const order: Pick<PurchaseOrder, 'lines'> = {
+    lines: [
+      { item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 10, received_quantity: 3, unit_cost: 45000 },
+      { item_id: 'item-2', item_name: 'Kertas', unit: 'lembar', quantity: 5, received_quantity: 5, unit_cost: 2000 },
+    ],
+  };
+  assert.deepEqual(normalizePurchaseOrderReceipts(order, undefined), {
+    receipts: [{ item_id: 'item-1', quantity: 7 }],
+    error: null,
+  });
+  assert.deepEqual(normalizePurchaseOrderReceipts(order, [
+    { item_id: 'item-1', quantity: '2.5004' },
+  ]), {
+    receipts: [{ item_id: 'item-1', quantity: 2.5 }],
+    error: null,
+  });
+  assert.match(normalizePurchaseOrderReceipts(order, []).error ?? '', /minimal satu/);
+  assert.match(normalizePurchaseOrderReceipts(order, [{ item_id: 'unknown', quantity: 1 }]).error ?? '', /tidak termasuk/);
+  assert.match(normalizePurchaseOrderReceipts(order, [{ item_id: 'item-1', quantity: 8 }]).error ?? '', /melebihi sisa/);
+  assert.match(normalizePurchaseOrderReceipts(order, [{ item_id: 'item-1', quantity: 0 }]).error ?? '', /lebih dari nol/);
+  assert.match(normalizePurchaseOrderReceipts(order, [
+    { item_id: 'item-1', quantity: 1 },
+    { item_id: 'item-1', quantity: 2 },
+  ]).error ?? '', /lebih dari sekali/);
+  assert.match(normalizePurchaseOrderReceipts({ lines: [order.lines[1]] }, []).error ?? '', /minimal satu/);
+});
+
+test('open incoming quantities use only the unreceived remainder', () => {
+  const makeOrder = (status: PurchaseOrder['status'], received: number): PurchaseOrder => ({
+    id: `po-${status}`,
+    code: `PO-${status}`,
+    supplier_id: 'sup-1',
+    supplier_name: 'CV Sinar Media',
+    status,
+    expected_at: null,
+    note: '',
+    lines: [{ item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 10, received_quantity: received, unit_cost: 45000 }],
+    total: 450000,
+    created_by: 'admin',
+    received_at: null,
+    received_by: null,
+    created_at: '2026-03-01T00:00:00.000Z',
+    updated_at: '2026-03-01T00:00:00.000Z',
+  });
+  assert.deepEqual(collectIncomingPurchaseOrderLines([
+    makeOrder('draft', 0),
+    makeOrder('dipesan', 3),
+    makeOrder('diterima', 10),
+    makeOrder('dibatalkan', 2),
+  ]), [
+    { item_id: 'item-1', quantity: 10 },
+    { item_id: 'item-1', quantity: 7 },
+  ]);
+  const plan = buildRestockPlan([item({ quantity: 0, minimum_quantity: 5 })], [
+    { item_id: 'item-1', quantity: 3 },
+  ]);
+  assert.equal(plan[0]?.suggested_quantity, 7);
+  assert.equal(plan[0]?.incoming_quantity, 3);
 });
 
 test('exposes safe status helpers', () => {

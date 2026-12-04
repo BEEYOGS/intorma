@@ -18,6 +18,11 @@ import { asStatus } from '../src/lib/status';
 import { normalizeProofFeedback, normalizeProofLink, normalizeProofNote, nextProofVersion } from '../src/lib/proofs';
 import { defaultProductionTasks, sanitizeProductionTasks } from '../src/lib/production';
 import { calculateInventoryBalance } from '../src/lib/inventory';
+import {
+  normalizePurchaseOrderReceipts,
+  remainingPurchaseOrderQuantity,
+  roundQuantity,
+} from '../src/lib/procurement';
 import type {
   AuditEntry,
   CustomerProfile,
@@ -93,14 +98,34 @@ interface LocalStoreState {
 let schemaReadyForUrl: string | null = null;
 let schemaInitPromise: Promise<void> | null = null;
 
-interface PgCompatSql {
+interface PgExecutor {
   query(text: string, params?: any[]): Promise<any[]>;
+}
+
+interface PgCompatSql extends PgExecutor {
+  transaction<T>(work: (tx: PgExecutor) => Promise<T>): Promise<T>;
 }
 
 function createPgSql(databaseUrl: string): PgCompatSql {
   const pool = new Pool({ connectionString: databaseUrl, max: 5 });
   return {
     query: (text: string, params: any[] = []) => pool.query(text, params).then((result) => result.rows),
+    transaction: async <T>(work: (tx: PgExecutor) => Promise<T>): Promise<T> => {
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        const result = await work({
+          query: (text: string, params: any[] = []) => client.query(text, params).then((response) => response.rows),
+        });
+        await client.query('commit');
+        return result;
+      } catch (error) {
+        await client.query('rollback').catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
   };
 }
 
@@ -571,11 +596,11 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
   return schemaInitPromise;
 }
 
-async function getReadySql() {
+async function getReadySql(): Promise<PgCompatSql | null> {
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
-  const sql = createPgSql(databaseUrl) as unknown as NeonQueryFunction<false, false>;
-  await ensureNeonSchema(sql, databaseUrl).catch(() => undefined);
+  const sql = createPgSql(databaseUrl);
+  await ensureNeonSchema(sql as unknown as NeonQueryFunction<false, false>, databaseUrl).catch(() => undefined);
   return sql;
 }
 
@@ -658,7 +683,10 @@ function readLocalStore(): LocalStoreState {
       inventoryItems: parsed.inventoryItems ?? [],
       inventoryMovements: parsed.inventoryMovements ?? [],
       suppliers: parsed.suppliers ?? [],
-      purchaseOrders: parsed.purchaseOrders ?? [],
+      purchaseOrders: (parsed.purchaseOrders ?? []).map((order) => ({
+        ...order,
+        lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status)),
+      })),
     };
   } catch {
     return createInitialLocalState();
@@ -779,7 +807,7 @@ function asPurchaseOrderStatus(value: unknown): PurchaseOrderStatus {
     : 'draft';
 }
 
-function parsePurchaseOrderLines(value: unknown): PurchaseOrderLine[] {
+function parsePurchaseOrderLines(value: unknown, status: PurchaseOrderStatus): PurchaseOrderLine[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
     if (!entry || typeof entry !== 'object') return [];
@@ -788,11 +816,17 @@ function parsePurchaseOrderLines(value: unknown): PurchaseOrderLine[] {
     if (!itemId) return [];
     const quantity = Number(line.quantity);
     const unitCost = Number(line.unit_cost);
+    const ordered = Number.isFinite(quantity) ? quantity : 0;
+    const storedReceived = Number(line.received_quantity);
+    const received = line.received_quantity === undefined
+      ? (status === 'diterima' ? ordered : 0)
+      : Number.isFinite(storedReceived) ? storedReceived : 0;
     return [{
       item_id: itemId,
       item_name: String(line.item_name ?? itemId),
       unit: String(line.unit ?? 'pcs'),
-      quantity: Number.isFinite(quantity) ? quantity : 0,
+      quantity: ordered,
+      received_quantity: Math.max(0, Math.min(ordered, Math.round(received * 1000) / 1000)),
       unit_cost: Number.isFinite(unitCost) ? unitCost : 0,
     }];
   });
@@ -807,7 +841,7 @@ function mapPgPurchaseOrder(row: Record<string, unknown>): PurchaseOrder {
     status: asPurchaseOrderStatus(row.status),
     expected_at: row.expected_at ? new Date(String(row.expected_at)).toISOString().slice(0, 10) : null,
     note: String(row.note ?? ''),
-    lines: parsePurchaseOrderLines(row.lines),
+    lines: parsePurchaseOrderLines(row.lines, asPurchaseOrderStatus(row.status)),
     total: Number(row.total ?? 0),
     created_by: String(row.created_by ?? 'admin'),
     received_at: isoOrNull(row.received_at),
@@ -2687,7 +2721,7 @@ export const storeRepo = {
     return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
   },
 
-  async receivePurchaseOrder(id: string, actor: string): Promise<PurchaseOrder | null> {
+  async receivePurchaseOrder(id: string, actor: string, rawReceipts: unknown): Promise<PurchaseOrder | null> {
     const sql = await getReadySql();
     const now = new Date().toISOString();
     if (!sql) {
@@ -2695,88 +2729,121 @@ export const storeRepo = {
       const order = store.purchaseOrders.find(
         (entry) => entry.id === id && (entry.status === 'draft' || entry.status === 'dipesan'),
       );
-      if (!order || order.lines.length === 0) return null;
+      if (!order) return null;
+      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+      if (parsed.error) return null;
 
       const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
-      const resolved = order.lines.map((line) => {
-        const item = items.get(line.item_id);
-        return item ? { line, item } : null;
-      });
-      if (resolved.some((entry) => entry === null)) return null;
+      if (parsed.receipts.some((receipt) => !items.has(receipt.item_id))) return null;
 
+      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+      const complete = order.lines.every((line) =>
+        roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)) >= line.quantity,
+      );
+      const lineByItem = new Map(order.lines.map((line) => [line.item_id, line]));
+      if (parsed.receipts.some((receipt) => !lineByItem.has(receipt.item_id))) return null;
       const movements: InventoryMovement[] = [];
-      for (const entry of resolved) {
-        if (!entry) continue;
-        const { line, item } = entry;
+      for (const receipt of parsed.receipts) {
+        const item = items.get(receipt.item_id);
+        const line = lineByItem.get(receipt.item_id);
+        if (!item || !line) throw new Error('Bahan penerimaan PO tidak konsisten.');
         const movement: InventoryMovement = {
           id: crypto.randomUUID(),
           item_id: item.id,
           item_name: item.name,
           type: 'in',
-          quantity: line.quantity,
+          quantity: receipt.quantity,
           previous_quantity: item.quantity,
-          new_quantity: item.quantity + line.quantity,
-          note: `Penerimaan PO ${order.code}`,
+          new_quantity: roundQuantity(item.quantity + receipt.quantity),
+          note: complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
           actor,
           order_code: null,
           created_at: now,
         };
         item.quantity = movement.new_quantity;
         item.updated_at = now;
+        line.received_quantity = roundQuantity((line.received_quantity ?? 0) + receipt.quantity);
         movements.push(movement);
       }
 
-      order.status = 'diterima';
-      order.received_at = now;
-      order.received_by = actor;
+      order.status = complete ? 'diterima' : 'dipesan';
+      order.received_at = complete ? now : null;
+      order.received_by = complete ? actor : null;
       order.updated_at = now;
       store.inventoryMovements.unshift(...movements);
       writeLocalStore(store);
       return order;
     }
 
-    const rows = (await sql.query(
-      `with target as (
-         select * from purchase_orders where id = $1 and status in ('draft', 'dipesan') for update
-       ), lines as (
-         select * from jsonb_to_recordset((select lines from target))
-           as x(item_id text, item_name text, unit text, quantity numeric, unit_cost numeric)
-       ), valid as (
-         select target.* from target
-         where jsonb_array_length(target.lines) > 0
-           and (select count(*) from lines) = (
-             select count(*) from lines l
-             join inventory_items item on item.id = l.item_id and item.active = true
-           )
-       ), updated as (
-         update inventory_items as item
-         set quantity = item.quantity + l.quantity, updated_at = now()
-         from valid
-         cross join jsonb_to_recordset(valid.lines)
-           as l(item_id text, item_name text, quantity numeric, unit_cost numeric)
-         where item.id = l.item_id and item.active = true
-         returning item.id, item.name, l.quantity,
-                   item.quantity - l.quantity as previous_quantity,
-                   item.quantity as new_quantity
-       ), moved as (
-         insert into inventory_movements
-           (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
-         select 'mv-' || md5(random()::text || clock_timestamp()::text || updated.id),
-                updated.id, updated.name, 'in', updated.quantity, updated.previous_quantity,
-                updated.new_quantity, 'Penerimaan PO ' || (select code from valid), $2
-         from updated
-         returning id
-       )
-       update purchase_orders po
-       set status='diterima', received_at=now(), received_by=$2, updated_at=now()
-       from valid
-       where po.id = valid.id
-       returning po.id, po.code, po.supplier_id, po.supplier_name, po.status, po.expected_at,
-                 po.note, po.lines, po.total, po.created_by, po.received_at, po.received_by,
-                 po.created_at, po.updated_at`,
-      [id, actor],
-    )) as Array<Record<string, unknown>>;
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+    return sql.transaction(async (tx) => {
+      const orderRows = (await tx.query(
+        `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                created_by, received_at, received_by, created_at, updated_at
+         from purchase_orders where id=$1 and status in ('draft', 'dipesan') for update`,
+        [id],
+      )) as Array<Record<string, unknown>>;
+      if (!orderRows[0]) return null;
+      const order = mapPgPurchaseOrder(orderRows[0]);
+      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+      if (parsed.error) return null;
+
+      const itemIds = [...new Set(parsed.receipts.map((receipt) => receipt.item_id))];
+      const itemRows = (await tx.query(
+        `select id, name, quantity from inventory_items
+         where id = any($1::text[]) and active = true for update`,
+        [itemIds],
+      )) as Array<Record<string, unknown>>;
+      if (itemRows.length !== itemIds.length) return null;
+      const items = new Map(itemRows.map((row) => [String(row.id), {
+        id: String(row.id),
+        name: String(row.name),
+        quantity: Number(row.quantity),
+      }]));
+
+      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+      const nextLines = order.lines.map((line) => ({
+        ...line,
+        received_quantity: roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)),
+      }));
+      const complete = nextLines.every((line) => remainingPurchaseOrderQuantity(line) <= 0);
+
+      for (const receipt of parsed.receipts) {
+        const item = items.get(receipt.item_id);
+        if (!item) throw new Error('Bahan penerimaan PO tidak konsisten.');
+        const previousQuantity = item.quantity;
+        const newQuantity = roundQuantity(previousQuantity + receipt.quantity);
+        await tx.query(
+          `update inventory_items set quantity=$2, updated_at=now() where id=$1`,
+          [item.id, newQuantity],
+        );
+        await tx.query(
+          `insert into inventory_movements
+             (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+           values ($1,$2,$3,'in',$4,$5,$6,$7,$8)`,
+          [
+            crypto.randomUUID(),
+            item.id,
+            item.name,
+            receipt.quantity,
+            previousQuantity,
+            newQuantity,
+            complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
+            actor,
+          ],
+        );
+        item.quantity = newQuantity;
+      }
+
+      const rows = (await tx.query(
+        `update purchase_orders
+         set status=$2, lines=$3::jsonb, received_at=$4, received_by=$5, updated_at=now()
+         where id=$1
+         returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                   created_by, received_at, received_by, created_at, updated_at`,
+        [id, complete ? 'diterima' : 'dipesan', JSON.stringify(nextLines), complete ? now : null, complete ? actor : null],
+      )) as Array<Record<string, unknown>>;
+      return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+    });
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {

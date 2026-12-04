@@ -52,6 +52,8 @@ export interface PurchaseOrderLine {
   item_name: string;
   unit: string;
   quantity: number;
+  /** Jumlah yang sudah benar-benar diterima; sisa dihitung dari quantity - received_quantity. */
+  received_quantity: number;
   unit_cost: number;
 }
 

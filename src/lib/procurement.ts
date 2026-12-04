@@ -118,17 +118,124 @@ export function buildRestockPlan(
     });
 }
 
-/** Baris dari PO draft/dipesan dianggap sebagai barang yang sedang dalam rencana. */
+/** Sisa barang yang belum diterima pada satu baris PO. */
+export function remainingPurchaseOrderQuantity(line: Pick<PurchaseOrderLine, 'quantity'> & { received_quantity?: number }): number {
+  return roundQuantity(Math.max(line.quantity - (Number(line.received_quantity) || 0), 0));
+}
+
+export interface PurchaseOrderProgress {
+  ordered: number;
+  received: number;
+  remaining: number;
+  lines_total: number;
+  lines_complete: number;
+  percent: number;
+  complete: boolean;
+  partial: boolean;
+}
+
+export function purchaseOrderProgress(order: Pick<PurchaseOrder, 'lines'>): PurchaseOrderProgress {
+  const ordered = roundQuantity(order.lines.reduce((sum, line) => sum + Math.max(line.quantity, 0), 0));
+  const received = roundQuantity(order.lines.reduce(
+    (sum, line) => sum + Math.min(Math.max(Number(line.received_quantity) || 0, 0), Math.max(line.quantity, 0)),
+    0,
+  ));
+  const remaining = roundQuantity(Math.max(ordered - received, 0));
+  const lineRatios = order.lines.map((line) => {
+    const quantity = Math.max(Number(line.quantity) || 0, 0);
+    if (quantity <= 0) return 1;
+    return Math.min(Math.max(Number(line.received_quantity) || 0, 0) / quantity, 1);
+  });
+  return {
+    ordered,
+    received,
+    remaining,
+    lines_total: order.lines.length,
+    lines_complete: order.lines.filter((line) => remainingPurchaseOrderQuantity(line) <= 0).length,
+    percent: lineRatios.length
+      ? Math.min(100, Math.round((lineRatios.reduce((sum, ratio) => sum + ratio, 0) / lineRatios.length) * 100))
+      : 0,
+    complete: ordered > 0 && remaining === 0,
+    partial: received > 0 && remaining > 0,
+  };
+}
+
+/** Baris dari PO draft/dipesan yang masih memiliki sisa dianggap sedang dalam rencana. */
 export function collectIncomingPurchaseOrderLines(
   orders: PurchaseOrder[],
 ): Array<{ item_id: string; quantity: number }> {
   return orders
     .filter((order) => order.status === 'draft' || order.status === 'dipesan')
-    .flatMap((order) => order.lines.map((line) => ({ item_id: line.item_id, quantity: line.quantity })));
+    .flatMap((order) => order.lines.flatMap((line) => {
+      const quantity = remainingPurchaseOrderQuantity(line);
+      return quantity > 0 ? [{ item_id: line.item_id, quantity }] : [];
+    }));
+}
+
+export interface PurchaseOrderReceipt {
+  item_id: string;
+  quantity: number;
+}
+
+/** Validasi form penerimaan. Tanpa input, seluruh sisa PO diterima sekaligus. */
+export function normalizePurchaseOrderReceipts(
+  order: Pick<PurchaseOrder, 'lines'>,
+  raw: unknown,
+): { receipts: PurchaseOrderReceipt[]; error: string | null } {
+  const remaining = new Map(order.lines.map((line) => [line.item_id, {
+    name: line.item_name,
+    quantity: remainingPurchaseOrderQuantity(line),
+  }]));
+
+  if (raw === undefined || raw === null) {
+    const receipts = [...remaining.entries()]
+      .filter(([, info]) => info.quantity > 0)
+      .map(([itemId, info]) => ({ item_id: itemId, quantity: info.quantity }));
+    return receipts.length > 0
+      ? { receipts, error: null }
+      : { receipts: [], error: 'Semua barang pada PO ini sudah diterima.' };
+  }
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { receipts: [], error: 'Isi minimal satu jumlah penerimaan barang.' };
+  }
+
+  const seen = new Set<string>();
+  const receipts: PurchaseOrderReceipt[] = [];
+  for (const value of raw) {
+    if (!value || typeof value !== 'object') return { receipts: [], error: 'Baris penerimaan tidak valid.' };
+    const row = value as Record<string, unknown>;
+    const itemId = String(row.item_id ?? '').trim();
+    const line = remaining.get(itemId);
+    if (!line) return { receipts: [], error: 'Ada bahan yang tidak termasuk dalam PO ini.' };
+    if (seen.has(itemId)) return { receipts: [], error: `Bahan ${line.name} muncul lebih dari sekali.` };
+    seen.add(itemId);
+
+    const quantity = roundQuantity(Number(row.quantity));
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      return { receipts: [], error: `Jumlah diterima ${line.name} harus lebih dari nol.` };
+    }
+    if (quantity > line.quantity) {
+      return { receipts: [], error: `Jumlah diterima ${line.name} melebihi sisa PO (${line.quantity}).` };
+    }
+    receipts.push({ item_id: itemId, quantity });
+  }
+
+  return receipts.length > 0
+    ? { receipts, error: null }
+    : { receipts: [], error: 'Isi minimal satu jumlah penerimaan barang.' };
 }
 
 export function calculatePurchaseOrderTotal(lines: Array<Pick<PurchaseOrderLine, 'quantity' | 'unit_cost'>>): number {
   return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unit_cost), 0);
+}
+
+export function calculateReceivedPurchaseOrderTotal(
+  lines: Array<Pick<PurchaseOrderLine, 'received_quantity' | 'unit_cost'>>,
+): number {
+  return lines.reduce(
+    (sum, line) => sum + Math.round(Math.min(Math.max(Number(line.received_quantity) || 0, 0), 1_000_000_000) * line.unit_cost),
+    0,
+  );
 }
 
 export function roundQuantity(value: number): number {
@@ -172,6 +279,7 @@ export function normalizePurchaseOrderLines(
       item_name: item.name,
       unit: item.unit,
       quantity,
+      received_quantity: 0,
       unit_cost: Math.round(unitCost),
     });
   }

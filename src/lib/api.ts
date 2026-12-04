@@ -78,6 +78,11 @@ export interface PurchaseOrderPayload {
   lines: PurchaseOrderLinePayload[];
 }
 
+export interface PurchaseOrderReceiptPayload {
+  item_id: string;
+  quantity: number;
+}
+
 const CUSTOMER_STORAGE_KEY = 'intorma-customer-session';
 let memoryAdminToken: string | null = null;
 
@@ -582,10 +587,14 @@ export const api = {
       { method: 'POST', headers: adminHeaders() },
     ),
 
-  adminReceivePurchaseOrder: (id: string) =>
+  adminReceivePurchaseOrder: (id: string, lines?: PurchaseOrderReceiptPayload[]) =>
     requestJson<{ purchaseOrder: PurchaseOrder }>(
       `/api/admin/purchase-orders/${encodeURIComponent(id)}/receive`,
-      { method: 'POST', headers: adminHeaders() },
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ lines }),
+      },
     ),
 
   adminCancelPurchaseOrder: (id: string) =>
