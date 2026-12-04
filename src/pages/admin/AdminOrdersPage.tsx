@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   FileCheck2,
+  ListChecks,
   Receipt,
   Search,
   Table2,
@@ -35,6 +36,7 @@ import {
 } from '../../lib/export-csv';
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
+import { productionProgress } from '../../lib/production';
 import { useLiveNow } from '../../lib/use-live-now';
 import {
   deadlineInputToIso,
@@ -54,7 +56,8 @@ import { DriveFileVerifier } from '../../components/admin/DriveFileVerifier';
 import { ReportExportBar } from '../../components/admin/ReportExportBar';
 import { OrderConversation } from '../../components/ui/OrderConversation';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
-import type { Order, OrderStatus, ProofStatus } from '../../lib/types';
+import { ProductionChecklist } from '../../components/ui/ProductionChecklist';
+import type { Order, OrderStatus, ProductionTask, ProofStatus } from '../../lib/types';
 
 type OrderFilter =
   | 'all'
@@ -64,8 +67,25 @@ type OrderFilter =
   | 'soon'
   | 'cancel'
   | 'messages'
-  | 'proofs';
+  | 'proofs'
+  | 'checklist';
 type ViewMode = 'table' | 'board';
+
+function ChecklistMini({ tasks }: { tasks?: ProductionTask[] }) {
+  const progress = productionProgress(tasks);
+  if (progress.total === 0) return null;
+  return (
+    <p
+      title={`${progress.done} dari ${progress.total} tahap produksi selesai`}
+      className={`mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] tabular-nums ${
+        progress.complete ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'
+      }`}
+    >
+      <ListChecks aria-hidden="true" className="size-3" />
+      {progress.done}/{progress.total} tahap · {progress.percent}%
+    </p>
+  );
+}
 
 function ProofOrderBadge({ status }: { status?: ProofStatus }) {
   if (status === 'revisi') {
@@ -152,6 +172,32 @@ export function AdminOrdersPage() {
   };
 
   /** Hitungan live untuk pita fokus: terlambat dan yang mendekati tenggat. */
+  /** Ringkasan kesiapan produksi untuk strip di bawah KPI. */
+  const checklistWatch = useMemo(() => {
+    let active = 0;
+    let doneTasks = 0;
+    let totalTasks = 0;
+    let completeOrders = 0;
+    let missingChecklist = 0;
+    for (const order of orders) {
+      if (order.status === 'selesai' || order.status === 'batal') continue;
+      active += 1;
+      const progress = productionProgress(order.production_tasks);
+      doneTasks += progress.done;
+      totalTasks += progress.total;
+      if (progress.total === 0) missingChecklist += 1;
+      else if (progress.complete) completeOrders += 1;
+    }
+    return {
+      active,
+      doneTasks,
+      totalTasks,
+      completeOrders,
+      missingChecklist,
+      percent: totalTasks === 0 ? 0 : Math.round((doneTasks / totalTasks) * 100),
+    };
+  }, [orders]);
+
   const deadlineWatch = useMemo(() => {
     let overdue = 0;
     let soon = 0;
@@ -185,6 +231,11 @@ export function AdminOrdersPage() {
         const proofStatus = proofByCode[o.code];
         if (proofStatus !== 'menunggu' && proofStatus !== 'revisi') return false;
       }
+      if (filter === 'checklist') {
+        if (o.status === 'selesai' || o.status === 'batal') return false;
+        const progress = productionProgress(o.production_tasks);
+        if (progress.total > 0 && progress.complete) return false;
+      }
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
@@ -193,6 +244,7 @@ export function AdminOrdersPage() {
         filter !== 'cancel' &&
         filter !== 'messages' &&
         filter !== 'proofs' &&
+        filter !== 'checklist' &&
         o.status !== filter
       ) {
         return false;
@@ -226,6 +278,13 @@ export function AdminOrdersPage() {
       { header: 'Promo', value: (o) => o.promo_code },
       { header: 'Diskon (Rp)', value: (o) => o.discount_amount },
       { header: 'Tenggat', value: (o) => (o.deadline_at ? tanggalJam(o.deadline_at) : '') },
+      {
+        header: 'Checklist Produksi',
+        value: (o) => {
+          const progress = productionProgress(o.production_tasks);
+          return progress.total > 0 ? `${progress.done}/${progress.total} (${progress.percent}%)` : '';
+        },
+      },
       { header: 'Catatan Admin', value: (o) => o.admin_note },
       { header: 'Link File', value: (o) => o.file_link },
     ];
@@ -351,6 +410,7 @@ export function AdminOrdersPage() {
     { key: 'overdue', label: 'Terlambat' },
     { key: 'soon', label: 'Segera' },
     { key: 'cancel', label: 'Minta Batal' },
+    { key: 'checklist', label: 'Checklist' },
     { key: 'messages', label: messageTotal > 0 ? `Pesan Baru (${messageTotal})` : 'Pesan Baru' },
     { key: 'proofs', label: proofAttention > 0 ? `Proof Desain (${proofAttention})` : 'Proof Desain' },
   ];
@@ -462,6 +522,72 @@ export function AdminOrdersPage() {
                     Segera · {deadlineWatch.soon}
                   </button>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* Kesiapan checklist produksi aktif. */}
+          {checklistWatch.active > 0 && (
+            <div className="detail-rise rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]">
+                    <ListChecks aria-hidden="true" className="size-4" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold">Kesiapan produksi</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {checklistWatch.completeOrders} pesanan checklist-nya lengkap
+                      {checklistWatch.missingChecklist > 0 &&
+                        ` · ${checklistWatch.missingChecklist} belum punya checklist`}
+                      .
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="font-mono text-xl font-semibold tabular-nums">
+                    {checklistWatch.percent}%
+                  </p>
+                  <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                    {checklistWatch.doneTasks}/{checklistWatch.totalTasks} tahap
+                  </p>
+                </div>
+              </div>
+              <div
+                className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={checklistWatch.percent}
+                aria-label={`Kesiapan produksi ${checklistWatch.percent}%`}
+              >
+                <div
+                  className={`h-full rounded-full transition-[width] duration-500 ${
+                    checklistWatch.percent === 100 ? 'bg-emerald-500' : 'bg-[#0070f3]'
+                  }`}
+                  style={{ width: `${checklistWatch.percent}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                  {checklistWatch.doneTasks} tahap selesai dari {checklistWatch.totalTasks}
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {checklistWatch.missingChecklist > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFilter('checklist')}
+                      className="rounded-md border border-[var(--border)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      Lengkapi checklist
+                    </button>
+                  )}
+                  {checklistWatch.completeOrders > 0 && (
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                      {checklistWatch.completeOrders} siap diserahkan
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -604,6 +730,7 @@ export function AdminOrdersPage() {
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
                             <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
+                            <ChecklistMini tasks={o.production_tasks} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
@@ -736,6 +863,7 @@ export function AdminOrdersPage() {
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
                             <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
+                            <ChecklistMini tasks={o.production_tasks} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
@@ -751,6 +879,7 @@ export function AdminOrdersPage() {
                           </td>
                           <td className="px-3 py-3">
                             <p className="font-medium">{o.service_label}</p>
+                            <ChecklistMini tasks={o.production_tasks} />
                             {sla && (
                               <p
                                 title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
@@ -860,6 +989,7 @@ export function AdminOrdersPage() {
                             <CustomerNameBadge name={o.name} wa={o.wa} />
                             <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
  <p className="text-sm font-semibold">{o.service_label}</p>
+                            <ChecklistMini tasks={o.production_tasks} />
                             <p className="text-xs text-[var(--text-muted)]">{o.name}</p>
                           </div>
                           <div className="flex items-center justify-between border-t border-[var(--border)] pt-2">
@@ -996,6 +1126,15 @@ export function AdminOrdersPage() {
               onStatusChange={(status) => {
                 if (!status) return;
                 setProofOverrides((prev) => ({ ...prev, [activeOrder.code]: status }));
+              }}
+            />
+
+            {/* Checklist produksi: tersinkron ke halaman lacak pelanggan. */}
+            <ProductionChecklist
+              order={activeOrder}
+              onOrderChange={(updated) => {
+                setActiveOrder(updated);
+                void reload();
               }}
             />
 

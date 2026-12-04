@@ -423,6 +423,131 @@ import crypto2 from "node:crypto";
 import { promisify } from "node:util";
 import { neon } from "@neondatabase/serverless";
 
+// src/lib/production.ts
+var PRODUCTION_TASK_MAX = 40;
+var PRODUCTION_LABEL_MAX = 80;
+var DAY_MS = 864e5;
+var DESIGN_TEMPLATE = [
+  "Brief & riset arah visual",
+  "Eksplorasi konsep",
+  "Revisi & approval",
+  "Finalisasi file",
+  "Serah terima"
+];
+var PRINT_TEMPLATE = [
+  "Cek materi & spesifikasi",
+  "Siapkan desain layout",
+  "Approval desain",
+  "Produksi cetak",
+  "Quality check",
+  "Packing & serah terima"
+];
+var SERVICE_TEMPLATES = {
+  logo: [
+    "Brief & riset brand",
+    "Eksplorasi konsep",
+    "Revisi & penyempurnaan",
+    "Finalisasi file",
+    "Serah terima paket logo"
+  ],
+  "kaos-dtf": [
+    "Cek brief, ukuran & jumlah",
+    "Mockup desain",
+    "Approval desain",
+    "Cetak DTF",
+    "Press & jahit",
+    "Quality check",
+    "Packing & serah terima"
+  ],
+  "spanduk-flexi": [
+    "Cek materi & ukuran",
+    "Siapkan desain layout",
+    "Approval desain",
+    "Cetak flexi",
+    "Mata ayam & finishing",
+    "Quality check",
+    "Packing & serah terima"
+  ],
+  "kartu-nama": [
+    "Cek data & jumlah",
+    "Siapkan desain layout",
+    "Approval desain",
+    "Cetak & potong",
+    "Quality check",
+    "Packing & serah terima"
+  ],
+  "kemasan": [
+    "Cek brief & dieline",
+    "Siapkan desain label",
+    "Approval desain",
+    "Produksi cetak",
+    "Finishing & lem",
+    "Quality check",
+    "Packing & serah terima"
+  ]
+};
+function productionTemplateFor(serviceId, category) {
+  return SERVICE_TEMPLATES[serviceId] ?? (category === "design" ? DESIGN_TEMPLATE : PRINT_TEMPLATE);
+}
+function cleanLabel(raw) {
+  return raw.replace(/\s+/g, " ").trim();
+}
+function toIso(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+function randomTaskId() {
+  const uuid = globalThis.crypto?.randomUUID?.();
+  if (uuid) return `task-${uuid.slice(0, 8)}`;
+  return `task-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+function uniqueTaskId(used) {
+  let id = randomTaskId();
+  while (used.has(id)) id = randomTaskId();
+  return id;
+}
+function defaultProductionTasks(serviceId, category, now = Date.now()) {
+  const createdAt = new Date(now).toISOString();
+  const used = /* @__PURE__ */ new Set();
+  return productionTemplateFor(serviceId, category).map((label) => {
+    const id = uniqueTaskId(used);
+    used.add(id);
+    return { id, label, done: false, done_at: null, created_at: createdAt };
+  });
+}
+function seedProductionTasks(serviceId, category, completed = 0, now = Date.now()) {
+  return defaultProductionTasks(serviceId, category, now).map(
+    (task, index) => index < completed ? {
+      ...task,
+      done: true,
+      done_at: new Date(now - (completed - index) * DAY_MS).toISOString()
+    } : task
+  );
+}
+function sanitizeProductionTasks(input, previous = [], now = Date.now()) {
+  if (!Array.isArray(input) || input.length > PRODUCTION_TASK_MAX) return null;
+  const prevById = new Map(previous.map((task) => [task.id, task]));
+  const used = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const raw of input) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const item = raw;
+    const label = cleanLabel(typeof item.label === "string" ? item.label : "");
+    if (!label || label.length > PRODUCTION_LABEL_MAX) return null;
+    const rawId = typeof item.id === "string" ? item.id.trim() : "";
+    let id = /^[a-zA-Z0-9_-]{3,64}$/.test(rawId) && !used.has(rawId) ? rawId : uniqueTaskId(used);
+    while (used.has(id)) id = uniqueTaskId(used);
+    used.add(id);
+    const previousTask = prevById.get(id) ?? (rawId ? prevById.get(rawId) : void 0);
+    const done = item.done === true;
+    const doneAt = done ? toIso(item.done_at) ?? previousTask?.done_at ?? new Date(now).toISOString() : null;
+    const createdAt = toIso(item.created_at) ?? previousTask?.created_at ?? new Date(now).toISOString();
+    result.push({ id, label, done, done_at: doneAt, created_at: createdAt });
+  }
+  return result;
+}
+
 // src/lib/catalog-data.ts
 var INITIAL_PAYMENT_SETTINGS = {
   enabled: true,
@@ -1267,6 +1392,7 @@ var INITIAL_ORDERS = [
     payment_proof_note: "BCA ref #88412 a.n. Raka Pratama",
     status: "dikerjakan",
     deadline_at: new Date(Date.now() + 2 * 864e5).toISOString(),
+    production_tasks: seedProductionTasks("logo", "design", 2),
     admin_note: "Konsep 1 dan 2 sudah masuk tahap vektorisasi.",
     snapshot: {
       version: 1,
@@ -1321,6 +1447,7 @@ var INITIAL_ORDERS = [
     payment_proof_at: new Date(Date.now() - 3 * 36e5).toISOString(),
     status: "menunggu",
     deadline_at: new Date(Date.now() + 5 * 36e5).toISOString(),
+    production_tasks: seedProductionTasks("spanduk-flexi", "print", 0),
     admin_note: "Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.",
     snapshot: {
       version: 1,
@@ -1373,6 +1500,7 @@ var INITIAL_ORDERS = [
     payment_status: "approved",
     status: "selesai",
     deadline_at: new Date(Date.now() - 1 * 864e5).toISOString(),
+    production_tasks: seedProductionTasks("kaos-dtf", "print", 7),
     admin_note: "Sudah dipacking dan diambil kurir.",
     snapshot: {
       version: 1,
@@ -1422,6 +1550,7 @@ var INITIAL_ORDERS = [
     payment_status: "approved",
     status: "revisi",
     deadline_at: new Date(Date.now() + 1 * 864e5).toISOString(),
+    production_tasks: seedProductionTasks("kartu-nama", "print", 3),
     admin_note: "Klien minta penyesuaian margin QR pada sisi belakang.",
     snapshot: {
       version: 1,
@@ -1471,6 +1600,7 @@ var INITIAL_ORDERS = [
     payment_status: "approved",
     status: "selesai",
     deadline_at: new Date(Date.now() - 2 * 864e5).toISOString(),
+    production_tasks: seedProductionTasks("kemasan", "print", 7),
     admin_note: "Master PDF & AI dikirim via Drive.",
     snapshot: null,
     created_at: new Date(Date.now() - 6 * 864e5).toISOString(),
@@ -1670,6 +1800,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           file_name text,
           deadline date,
           deadline_at timestamptz,
+          production_tasks jsonb not null default '[]'::jsonb,
           status text not null default 'menunggu',
           cancel_requested_at timestamptz,
           cancel_reason text not null default '',
@@ -1776,6 +1907,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
+      await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
       const svcCountRows = await sql.query(
         "select count(*)::int as total from services"
       );
@@ -1984,10 +2116,15 @@ function readLocalStore() {
     const services = (parsed.services ?? base.services).map(
       (s) => s.id === "kaos-dtf" && !s.option_groups.some((g) => g.select_type === "breakdown") ? { ...s, option_groups: base.services.find((b) => b.id === "kaos-dtf")?.option_groups ?? s.option_groups } : s
     );
+    const orders = (parsed.orders ?? base.orders).map((order) => ({
+      ...order,
+      production_tasks: sanitizeProductionTasks(order.production_tasks ?? [], [], Date.now()) ?? []
+    }));
     return {
       ...base,
       ...parsed,
       services,
+      orders,
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
       orderMessages: parsed.orderMessages ?? [],
@@ -2044,6 +2181,7 @@ function mapPgOrder(row, unitLabel = "paket") {
     cancel_requested_at: row.cancel_requested_at ? new Date(String(row.cancel_requested_at)).toISOString() : null,
     cancel_reason: String(row.cancel_reason ?? ""),
     deadline_at: row.deadline_at ? new Date(String(row.deadline_at)).toISOString() : row.deadline ? new Date(String(row.deadline)).toISOString() : null,
+    production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
     admin_note: String(row.note ?? ""),
     snapshot: row.options ?? null,
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -2707,6 +2845,7 @@ var storeRepo = {
         payment_status: "none",
         status: "menunggu",
         deadline_at: input.deadlineAt,
+        production_tasks: defaultProductionTasks(input.service.id, input.service.category),
         admin_note: "",
         cancel_requested_at: null,
         cancel_reason: "",
@@ -2745,11 +2884,12 @@ var storeRepo = {
       `insert into orders (
          code, name, wa, service_id, service_label, brief, ref_link, file_url,
          deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
-         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token
+         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
+         production_tasks
        ) values (
          $1,$2,$3,$4,$5,$6,$7,$7,
          $8,$9,'menunggu',$10,$11,$12,$13,
-         $14,$15,$16,$17,$18,false,'unpaid',$19
+         $14,$15,$16,$17,$18,false,'unpaid',$19,$20
        ) returning *`,
       [
         code,
@@ -2770,7 +2910,8 @@ var storeRepo = {
         input.heightCm,
         input.unitRate,
         input.snapshot ? JSON.stringify(input.snapshot) : null,
-        accessToken
+        accessToken,
+        JSON.stringify(defaultProductionTasks(input.service.id, input.service.category))
       ]
     );
     return mapPgOrder(rows[0], input.service.unit_label);
@@ -2868,6 +3009,7 @@ var storeRepo = {
       if (patch.price !== void 0) order2.price = patch.price;
       if (patch.admin_note !== void 0) order2.admin_note = patch.admin_note;
       if (patch.deadline_at !== void 0) order2.deadline_at = patch.deadline_at;
+      if (patch.production_tasks !== void 0) order2.production_tasks = patch.production_tasks;
       order2.updated_at = (/* @__PURE__ */ new Date()).toISOString();
       writeLocalStore(store);
       return order2;
@@ -2882,6 +3024,7 @@ var storeRepo = {
     const nextPrice = patch.price !== void 0 ? patch.price : order.price;
     const nextNote = patch.admin_note !== void 0 ? patch.admin_note : order.admin_note;
     const nextDeadline = patch.deadline_at !== void 0 ? patch.deadline_at : order.deadline_at;
+    const nextTasks = patch.production_tasks !== void 0 ? patch.production_tasks : order.production_tasks ?? [];
     await sql.query(
       `update orders set
          status = $2,
@@ -2892,6 +3035,7 @@ var storeRepo = {
          note = $6,
          deadline_at = $7,
          deadline = $8,
+         production_tasks = $9,
          updated_at = now()
        where id = $1`,
       [
@@ -2902,7 +3046,8 @@ var storeRepo = {
         nextPrice,
         nextNote,
         nextDeadline,
-        nextDeadline ? nextDeadline.slice(0, 10) : null
+        nextDeadline ? nextDeadline.slice(0, 10) : null,
+        JSON.stringify(nextTasks)
       ]
     );
     return this.getOrderByCode(clean);
@@ -5655,6 +5800,17 @@ function mountAdminRoutes(app2) {
     const existing = await storeRepo.getOrderByCode(code);
     if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
     const body = req.body ?? {};
+    let nextProductionTasks;
+    if (body.production_tasks !== void 0) {
+      const sanitized = sanitizeProductionTasks(
+        body.production_tasks,
+        existing.production_tasks ?? []
+      );
+      if (!sanitized) {
+        return res.status(400).json({ error: "Checklist produksi tidak valid." });
+      }
+      nextProductionTasks = sanitized;
+    }
     if (body.status && body.status !== existing.status) {
       const nextStatus = asStatus(String(body.status));
       if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
@@ -5675,10 +5831,16 @@ function mountAdminRoutes(app2) {
       payment_status: body.payment_status,
       price: body.price !== void 0 ? body.price === null || body.price === "" ? null : Math.max(0, Number(body.price)) : void 0,
       admin_note: body.admin_note !== void 0 ? String(body.admin_note) : void 0,
-      deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0
+      deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0,
+      production_tasks: nextProductionTasks
     });
     if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}`);
+    await storeRepo.addAudit(
+      auth.actor,
+      "ORDER_UPDATED",
+      code,
+      `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}`
+    );
     const env = getEnv();
     if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
       const msg = formatStudioWhatsAppStatusUpdate({

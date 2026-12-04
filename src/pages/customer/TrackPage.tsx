@@ -33,6 +33,7 @@ import {
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { OrderConversation } from '../../components/ui/OrderConversation';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
+import { ProductionProgressCard } from '../../components/ui/ProductionProgressCard';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { isOrderOwnedBy } from '../../lib/customer';
@@ -730,6 +731,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
                   {/* Branching Order Status Tree */}
                   <OrderStatusTree order={order} />
+
+                  <ProductionProgressCard order={order} className="mt-5" />
 
                   {deadlineInfo && (
                     <p className="mt-5 font-mono text-xs text-[var(--text-muted)]">

@@ -14,6 +14,7 @@ import { EmptyState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { GeistGrid, GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
 import { buildReorderHref } from '../../lib/reorder';
+import { productionProgress } from '../../lib/production';
 import type { Order } from '../../lib/types';
 
 export function PortalPage() {
@@ -283,6 +284,21 @@ export function PortalPage() {
                               <p className="text-sm font-medium text-[var(--text-primary)] truncate">
                                 {o.service_label}
                               </p>
+                              {(() => {
+                                const progress = productionProgress(o.production_tasks);
+                                if (progress.total === 0) return null;
+                                return (
+                                  <p
+                                    className={`font-mono text-[10px] tabular-nums ${
+                                      progress.complete
+                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        : 'text-[#0070f3] dark:text-[#3291ff]'
+                                    }`}
+                                  >
+                                    Progres {progress.done}/{progress.total} · {progress.percent}%
+                                  </p>
+                                );
+                              })()}
                               <p className="text-xs text-[var(--text-muted)]">
                                 {o.paid ? 'Lunas' : 'Belum lunas'}
                               </p>
@@ -345,6 +361,21 @@ export function PortalPage() {
                               </td>
                               <td className="px-4 py-3.5">
                                 <p className="font-medium">{o.service_label}</p>
+                                {(() => {
+                                  const progress = productionProgress(o.production_tasks);
+                                  if (progress.total === 0) return null;
+                                  return (
+                                    <p
+                                      className={`font-mono text-[10px] tabular-nums ${
+                                        progress.complete
+                                          ? 'text-emerald-600 dark:text-emerald-400'
+                                          : 'text-[#0070f3] dark:text-[#3291ff]'
+                                      }`}
+                                    >
+                                      Progres {progress.done}/{progress.total} · {progress.percent}%
+                                    </p>
+                                  );
+                                })()}
                                 <p className="text-xs text-[var(--text-muted)]">
                                   {o.paid ? 'Lunas' : 'Belum lunas'}
                                 </p>

@@ -12,9 +12,10 @@ import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
 import { asStatus, canTransition } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
+import { sanitizeProductionTasks } from '../../src/lib/production';
 import { signAdminToken, verifyAdminHeader } from '../lib/middleware';
 import { authLimiter } from '../lib/rate-limit';
-import type { Service } from '../../src/lib/types';
+import type { ProductionTask, Service } from '../../src/lib/types';
 
 export function mountAdminRoutes(app: express.Express): void {
   // Admin setup status check
@@ -114,6 +115,17 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 
     const body = req.body ?? {};
+    let nextProductionTasks: ProductionTask[] | undefined;
+    if (body.production_tasks !== undefined) {
+      const sanitized = sanitizeProductionTasks(
+        body.production_tasks,
+        existing.production_tasks ?? [],
+      );
+      if (!sanitized) {
+        return res.status(400).json({ error: 'Checklist produksi tidak valid.' });
+      }
+      nextProductionTasks = sanitized;
+    }
     if (body.status && body.status !== existing.status) {
       const nextStatus = asStatus(String(body.status));
       if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
@@ -149,10 +161,16 @@ export function mountAdminRoutes(app: express.Express): void {
             ? String(body.deadline_at)
             : null
           : undefined,
+      production_tasks: nextProductionTasks,
     });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 
-    await storeRepo.addAudit(auth.actor, 'ORDER_UPDATED', code, `status=${updated.status}, paid=${String(updated.paid)}`);
+    await storeRepo.addAudit(
+      auth.actor,
+      'ORDER_UPDATED',
+      code,
+      `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}`,
+    );
 
     const env = getEnv();
     if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {

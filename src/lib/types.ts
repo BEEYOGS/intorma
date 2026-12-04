@@ -114,6 +114,15 @@ export interface PromoCode {
   used_count: number;
 }
 
+/** Satu tahap kerja pada checklist produksi sebuah pesanan. */
+export interface ProductionTask {
+  id: string;
+  label: string;
+  done: boolean;
+  done_at: string | null;
+  created_at: string;
+}
+
 export interface Order {
   id: number;
   code: string;
@@ -140,6 +149,8 @@ export interface Order {
   payment_proof_at?: string;
   status: OrderStatus;
   deadline_at: string | null;
+  /** Tahap produksi yang dicentang admin; terlihat di halaman lacak pelanggan. */
+  production_tasks?: ProductionTask[];
   admin_note: string;
   /** Waktu pelanggan mengajukan pembatalan; kosong bila tidak ada permintaan. */
   cancel_requested_at?: string | null;

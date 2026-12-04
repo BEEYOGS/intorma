@@ -1,4 +1,5 @@
 import type { Order, PaymentSettings, PromoCode, Review, Service } from './types';
+import { seedProductionTasks } from './production';
 
 export const INITIAL_PAYMENT_SETTINGS: PaymentSettings = {
   enabled: true,
@@ -874,6 +875,7 @@ export const INITIAL_ORDERS: Order[] = [
     payment_proof_note: 'BCA ref #88412 a.n. Raka Pratama',
     status: 'dikerjakan',
     deadline_at: new Date(Date.now() + 2 * 86400_000).toISOString(),
+    production_tasks: seedProductionTasks('logo', 'design', 2),
     admin_note: 'Konsep 1 dan 2 sudah masuk tahap vektorisasi.',
     snapshot: {
       version: 1,
@@ -928,6 +930,7 @@ export const INITIAL_ORDERS: Order[] = [
     payment_proof_at: new Date(Date.now() - 3 * 3600_000).toISOString(),
     status: 'menunggu',
     deadline_at: new Date(Date.now() + 5 * 3600_000).toISOString(),
+    production_tasks: seedProductionTasks('spanduk-flexi', 'print', 0),
     admin_note: 'Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.',
     snapshot: {
       version: 1,
@@ -980,6 +983,7 @@ export const INITIAL_ORDERS: Order[] = [
     payment_status: 'approved',
     status: 'selesai',
     deadline_at: new Date(Date.now() - 1 * 86400_000).toISOString(),
+    production_tasks: seedProductionTasks('kaos-dtf', 'print', 7),
     admin_note: 'Sudah dipacking dan diambil kurir.',
     snapshot: {
       version: 1,
@@ -1029,6 +1033,7 @@ export const INITIAL_ORDERS: Order[] = [
     payment_status: 'approved',
     status: 'revisi',
     deadline_at: new Date(Date.now() + 1 * 86400_000).toISOString(),
+    production_tasks: seedProductionTasks('kartu-nama', 'print', 3),
     admin_note: 'Klien minta penyesuaian margin QR pada sisi belakang.',
     snapshot: {
       version: 1,
@@ -1078,6 +1083,7 @@ export const INITIAL_ORDERS: Order[] = [
     payment_status: 'approved',
     status: 'selesai',
     deadline_at: new Date(Date.now() - 2 * 86400_000).toISOString(),
+    production_tasks: seedProductionTasks('kemasan', 'print', 7),
     admin_note: 'Master PDF & AI dikirim via Drive.',
     snapshot: null,
     created_at: new Date(Date.now() - 6 * 86400_000).toISOString(),

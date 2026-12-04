@@ -16,6 +16,7 @@ import type {
   ProofStatus,
   PaymentReviewStatus,
   PaymentSettings,
+  ProductionTask,
   PromoCode,
   QuoteSelection,
   Review,
@@ -336,6 +337,7 @@ export const api = {
       price?: number | null;
       admin_note?: string;
       deadline_at?: string | null;
+      production_tasks?: ProductionTask[];
       forceStatus?: boolean;
     },
   ) =>

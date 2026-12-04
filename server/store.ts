@@ -15,6 +15,7 @@ import { normalizeCode, normalizeWA } from '../src/lib/format';
 import { MESSAGE_BODY_MAX, normalizeMessageBody } from '../src/lib/messages';
 import { asStatus } from '../src/lib/status';
 import { normalizeProofFeedback, normalizeProofLink, normalizeProofNote, nextProofVersion } from '../src/lib/proofs';
+import { defaultProductionTasks, sanitizeProductionTasks } from '../src/lib/production';
 import type {
   AuditEntry,
   CustomerProfile,
@@ -24,6 +25,7 @@ import type {
   OrderStatus,
   PaymentReviewStatus,
   PaymentSettings,
+  ProductionTask,
   PromoCode,
   QuoteSnapshot,
   Review,
@@ -193,6 +195,7 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
           file_name text,
           deadline date,
           deadline_at timestamptz,
+          production_tasks jsonb not null default '[]'::jsonb,
           status text not null default 'menunggu',
           cancel_requested_at timestamptz,
           cancel_reason text not null default '',
@@ -311,6 +314,7 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
+      await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
 
       const svcCountRows = (await sql.query(
         'select count(*)::int as total from services',
@@ -546,10 +550,16 @@ function readLocalStore(): LocalStoreState {
         ? { ...s, option_groups: base.services.find((b) => b.id === 'kaos-dtf')?.option_groups ?? s.option_groups }
         : s,
     );
+    const orders = (parsed.orders ?? base.orders).map((order) => ({
+      ...order,
+      production_tasks:
+        sanitizeProductionTasks(order.production_tasks ?? [], [], Date.now()) ?? [],
+    }));
     return {
       ...base,
       ...parsed,
       services,
+      orders,
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
       orderMessages: parsed.orderMessages ?? [],
@@ -618,6 +628,7 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
       : row.deadline
         ? new Date(String(row.deadline)).toISOString()
         : null,
+    production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
     admin_note: String(row.note ?? ''),
     snapshot: (row.options as QuoteSnapshot | null) ?? null,
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -1358,6 +1369,7 @@ export const storeRepo = {
         payment_status: 'none',
         status: 'menunggu',
         deadline_at: input.deadlineAt,
+        production_tasks: defaultProductionTasks(input.service.id, input.service.category),
         admin_note: '',
         cancel_requested_at: null,
         cancel_reason: '',
@@ -1399,11 +1411,12 @@ export const storeRepo = {
       `insert into orders (
          code, name, wa, service_id, service_label, brief, ref_link, file_url,
          deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
-         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token
+         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
+         production_tasks
        ) values (
          $1,$2,$3,$4,$5,$6,$7,$7,
          $8,$9,'menunggu',$10,$11,$12,$13,
-         $14,$15,$16,$17,$18,false,'unpaid',$19
+         $14,$15,$16,$17,$18,false,'unpaid',$19,$20
        ) returning *`,
       [
         code,
@@ -1425,6 +1438,7 @@ export const storeRepo = {
         input.unitRate,
         input.snapshot ? JSON.stringify(input.snapshot) : null,
         accessToken,
+        JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
       ],
     )) as Array<Record<string, unknown>>;
 
@@ -1519,6 +1533,7 @@ export const storeRepo = {
       price?: number | null;
       admin_note?: string;
       deadline_at?: string | null;
+      production_tasks?: ProductionTask[];
     },
   ): Promise<Order | null> {
     const clean = normalizeCode(code);
@@ -1540,6 +1555,7 @@ export const storeRepo = {
       if (patch.price !== undefined) order.price = patch.price;
       if (patch.admin_note !== undefined) order.admin_note = patch.admin_note;
       if (patch.deadline_at !== undefined) order.deadline_at = patch.deadline_at;
+      if (patch.production_tasks !== undefined) order.production_tasks = patch.production_tasks;
       order.updated_at = new Date().toISOString();
       writeLocalStore(store);
       return order;
@@ -1555,6 +1571,7 @@ export const storeRepo = {
     const nextPrice = patch.price !== undefined ? patch.price : order.price;
     const nextNote = patch.admin_note !== undefined ? patch.admin_note : order.admin_note;
     const nextDeadline = patch.deadline_at !== undefined ? patch.deadline_at : order.deadline_at;
+    const nextTasks = patch.production_tasks !== undefined ? patch.production_tasks : order.production_tasks ?? [];
 
     await sql.query(
       `update orders set
@@ -1566,6 +1583,7 @@ export const storeRepo = {
          note = $6,
          deadline_at = $7,
          deadline = $8,
+         production_tasks = $9,
          updated_at = now()
        where id = $1`,
       [
@@ -1577,6 +1595,7 @@ export const storeRepo = {
         nextNote,
         nextDeadline,
         nextDeadline ? nextDeadline.slice(0, 10) : null,
+        JSON.stringify(nextTasks),
       ],
     );
     return this.getOrderByCode(clean);
