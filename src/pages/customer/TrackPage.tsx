@@ -31,6 +31,7 @@ import {
   cancelReasonError,
 } from '../../lib/cancellation';
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
+import { OrderConversation } from '../../components/ui/OrderConversation';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { isOrderOwnedBy } from '../../lib/customer';
@@ -1297,6 +1298,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     )}
                   </div>
                 </div>
+
+                <OrderConversation order={order} viewer="customer" />
               </div>
             )}
           </div>

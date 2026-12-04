@@ -111,7 +111,7 @@ function RouteSwitch() {
   if (path === '/favorit') return <FavoritesPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
-  if (path === '/admin') return <AdminOrdersPage />;
+  if (path === '/admin' || path === '/admin/pesanan') return <AdminOrdersPage />;
   if (path === '/admin/analitik') return <AdminAnalyticsPage />;
   if (path === '/admin/layanan') return <AdminServicesPage />;
   if (path === '/admin/pelanggan') return <AdminCustomersPage />;

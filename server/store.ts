@@ -12,11 +12,13 @@ import {
   INITIAL_SERVICES,
 } from '../src/lib/catalog-data';
 import { normalizeCode, normalizeWA } from '../src/lib/format';
+import { MESSAGE_BODY_MAX, normalizeMessageBody } from '../src/lib/messages';
 import { asStatus } from '../src/lib/status';
 import type {
   AuditEntry,
   CustomerProfile,
   Order,
+  OrderMessage,
   OrderStatus,
   PaymentReviewStatus,
   PaymentSettings,
@@ -56,6 +58,7 @@ export interface PaymentRecord {
 interface LocalStoreState {
   services: Service[];
   orders: Order[];
+  orderMessages: OrderMessage[];
   promos: PromoCode[];
   reviews: Review[];
   settings: PaymentSettings;
@@ -397,6 +400,23 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
  updated_at timestamptz not null default now()
  )`);
 
+ // Ruang kerja pesanan: percakapan dua arah pelanggan <-> studio.
+ await sql.query(`create table if not exists order_messages (
+   id bigserial primary key,
+   order_code text not null references orders(code) on delete cascade,
+   sender text not null check (sender in ('customer', 'studio')),
+   body text not null,
+   read_by_customer_at timestamptz,
+   read_by_studio_at timestamptz,
+   created_at timestamptz not null default now()
+ )`);
+ await sql.query(`create index if not exists order_messages_order_created_idx
+   on order_messages (order_code, created_at)`);
+ await sql.query(`create index if not exists order_messages_studio_unread_idx
+   on order_messages (order_code) where sender = 'customer' and read_by_studio_at is null`);
+ await sql.query(`create index if not exists order_messages_customer_unread_idx
+   on order_messages (order_code) where sender = 'studio' and read_by_customer_at is null`);
+
  // Migrasi katalog sekali jalan (aman diulang): Desain Web & Copywriting dinonaktifkan
  // (riwayat pesanan tetap utuh), mata ayam Flexi menjadi grup hitung dengan 4 pcs gratis.
  const catalogMigration = (await sql.query(
@@ -463,6 +483,7 @@ function createInitialLocalState(): LocalStoreState {
   return {
     services: structuredClone(INITIAL_SERVICES),
     orders: structuredClone(INITIAL_ORDERS),
+    orderMessages: [],
     promos: structuredClone(INITIAL_PROMOS),
     reviews: structuredClone(INITIAL_REVIEWS),
     settings: {
@@ -509,6 +530,7 @@ function readLocalStore(): LocalStoreState {
       services,
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
+      orderMessages: parsed.orderMessages ?? [],
  customers: parsed.customers ?? [],
     };
   } catch {
@@ -577,6 +599,18 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
     snapshot: (row.options as QuoteSnapshot | null) ?? null,
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
     updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString(),
+  };
+}
+
+function mapPgOrderMessage(row: Record<string, unknown>): OrderMessage {
+  return {
+    id: String(row.id),
+    order_code: String(row.order_code),
+    sender: row.sender === 'studio' ? 'studio' : 'customer',
+    body: String(row.body ?? ''),
+    read_by_customer_at: isoOrNull(row.read_by_customer_at),
+    read_by_studio_at: isoOrNull(row.read_by_studio_at),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
   };
 }
 
@@ -1665,6 +1699,149 @@ export const storeRepo = {
     if (rows.length === 0) return null;
     const list = await this.getReviews(false);
     return list.find((review) => review.id === id) ?? null;
+  },
+
+  async getOrderMessages(rawCode: string, limit = 200): Promise<OrderMessage[]> {
+    const code = normalizeCode(rawCode);
+    const max = Math.max(1, Math.min(500, Math.floor(limit)));
+    const sql = await getReadySql();
+    if (!sql) {
+      const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+      messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      return messages.slice(-max);
+    }
+    const rows = (await sql.query(
+      `select * from (
+         select * from order_messages
+         where order_code = $1
+         order by created_at desc
+         limit $2
+       ) recent order by created_at asc`,
+      [code, max],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => mapPgOrderMessage(row));
+  },
+
+  async getOrderMessageUnread(rawCode: string): Promise<{ customer: number; studio: number }> {
+    const code = normalizeCode(rawCode);
+    const sql = await getReadySql();
+    if (!sql) {
+      const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+      return {
+        customer: messages.filter((m) => m.sender === 'studio' && !m.read_by_customer_at).length,
+        studio: messages.filter((m) => m.sender === 'customer' && !m.read_by_studio_at).length,
+      };
+    }
+    const rows = (await sql.query(
+      `select
+         count(*) filter (where sender = 'studio' and read_by_customer_at is null)::int as customer_unread,
+         count(*) filter (where sender = 'customer' and read_by_studio_at is null)::int as studio_unread
+       from order_messages where order_code = $1`,
+      [code],
+    )) as Array<{ customer_unread: number; studio_unread: number }>;
+    return {
+      customer: Number(rows[0]?.customer_unread ?? 0),
+      studio: Number(rows[0]?.studio_unread ?? 0),
+    };
+  },
+
+  async getStudioUnreadMessageCounts(): Promise<Record<string, number>> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const counts: Record<string, number> = {};
+      for (const message of readLocalStore().orderMessages ?? []) {
+        if (message.sender === 'customer' && !message.read_by_studio_at) {
+          counts[message.order_code] = (counts[message.order_code] ?? 0) + 1;
+        }
+      }
+      return counts;
+    }
+    try {
+      const rows = (await sql.query(
+        `select order_code, count(*)::int as total from order_messages
+         where sender = 'customer' and read_by_studio_at is null
+         group by order_code`,
+      )) as Array<{ order_code: string; total: number }>;
+      const counts: Record<string, number> = {};
+      for (const row of rows) counts[String(row.order_code)] = Number(row.total ?? 0);
+      return counts;
+    } catch {
+      return {};
+    }
+  },
+
+  async createOrderMessage(input: {
+    orderCode: string;
+    sender: 'customer' | 'studio';
+    body: string;
+  }): Promise<OrderMessage> {
+    const code = normalizeCode(input.orderCode);
+    const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = new Date().toISOString();
+      const message: OrderMessage = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        order_code: code,
+        sender: input.sender,
+        body,
+        read_by_customer_at: input.sender === 'customer' ? now : null,
+        read_by_studio_at: input.sender === 'studio' ? now : null,
+        created_at: now,
+      };
+      store.orderMessages = [...(store.orderMessages ?? []), message].slice(-5_000);
+      writeLocalStore(store);
+      return message;
+    }
+
+    const rows = (await sql.query(
+      `insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
+       values ($1, $2, $3,
+         case when $2 = 'customer' then now() else null end,
+         case when $2 = 'studio' then now() else null end)
+       returning *`,
+      [code, input.sender, body],
+    )) as Array<Record<string, unknown>>;
+    return mapPgOrderMessage(rows[0] ?? {});
+  },
+
+  async markOrderMessagesRead(
+    rawCode: string,
+    reader: 'customer' | 'studio',
+  ): Promise<number> {
+    const code = normalizeCode(rawCode);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = new Date().toISOString();
+      let updated = 0;
+      for (const message of store.orderMessages ?? []) {
+        if (message.order_code !== code) continue;
+        if (reader === 'customer' && message.sender === 'studio' && !message.read_by_customer_at) {
+          message.read_by_customer_at = now;
+          updated += 1;
+        }
+        if (reader === 'studio' && message.sender === 'customer' && !message.read_by_studio_at) {
+          message.read_by_studio_at = now;
+          updated += 1;
+        }
+      }
+      if (updated > 0) writeLocalStore(store);
+      return updated;
+    }
+
+    const rows = (await sql.query(
+      reader === 'customer'
+        ? `update order_messages set read_by_customer_at = now()
+           where order_code = $1 and sender = 'studio' and read_by_customer_at is null
+           returning id`
+        : `update order_messages set read_by_studio_at = now()
+           where order_code = $1 and sender = 'customer' and read_by_studio_at is null
+           returning id`,
+      [code],
+    )) as Array<{ id: number }>;
+    return rows.length;
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {

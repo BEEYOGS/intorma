@@ -8,6 +8,8 @@ import type {
   GatewayFlags,
   MidtransChargeResult,
   Order,
+  OrderConversation,
+  OrderMessage,
   OrderStatus,
   PaymentReviewStatus,
   PaymentSettings,
@@ -38,6 +40,8 @@ export interface AdminDashboardResponse {
   customers: CustomerSummary[];
   settings: PaymentSettings;
   audits: AuditEntry[];
+  /** Jumlah pesan pelanggan yang belum dibaca studio, per kode pesanan. */
+  messageUnread?: Record<string, number>;
 }
 
 const CUSTOMER_STORAGE_KEY = 'intorma-customer-session';
@@ -135,6 +139,28 @@ export const api = {
         ? { ...(adminHeaders() as Record<string, string>), 'x-customer-wa': customerWa }
         : adminHeaders(),
     }),
+
+  /** Percakapan pesanan; pelanggan wajib menyertakan nomor WA pemilik. */
+  getOrderMessages: (code: string, customerWa?: string) =>
+    requestJson<OrderConversation>(`/api/orders/${encodeURIComponent(code)}/messages`, {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  sendOrderMessage: (code: string, body: string, customerWa?: string) =>
+    requestJson<{ message: OrderMessage }>(`/api/orders/${encodeURIComponent(code)}/messages`, {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      body: JSON.stringify({ body }),
+    }),
+
+  markOrderMessagesRead: (code: string, customerWa?: string) =>
+    requestJson<{ ok: boolean; updated: number }>(
+      `/api/orders/${encodeURIComponent(code)}/messages/read`,
+      {
+        method: 'PATCH',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    ),
 
   createMidtransCharge: (
     code: string,

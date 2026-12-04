@@ -1478,6 +1478,24 @@ var INITIAL_ORDERS = [
   }
 ];
 
+// src/lib/messages.ts
+var MESSAGE_BODY_MIN = 2;
+var MESSAGE_BODY_MAX = 2e3;
+function normalizeMessageBody(value) {
+  return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+}
+function messageBodyError(value) {
+  const body = normalizeMessageBody(value);
+  if (body.length < MESSAGE_BODY_MIN) return "Tulis pesan minimal 2 karakter.";
+  if (body.length > MESSAGE_BODY_MAX) return `Pesan maksimal ${MESSAGE_BODY_MAX.toLocaleString("id-ID")} karakter.`;
+  return null;
+}
+function messageSnippet(value, maxLength = 90) {
+  const flat = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!flat) return "";
+  return flat.length > maxLength ? `${flat.slice(0, Math.max(0, maxLength - 1)).trimEnd()}\u2026` : flat;
+}
+
 // server/store.ts
 var scryptAsync = promisify(crypto2.scrypt);
 var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
@@ -1775,6 +1793,21 @@ async function ensureNeonSchema(sql, databaseUrl) {
  last_seen_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
  )`);
+      await sql.query(`create table if not exists order_messages (
+   id bigserial primary key,
+   order_code text not null references orders(code) on delete cascade,
+   sender text not null check (sender in ('customer', 'studio')),
+   body text not null,
+   read_by_customer_at timestamptz,
+   read_by_studio_at timestamptz,
+   created_at timestamptz not null default now()
+ )`);
+      await sql.query(`create index if not exists order_messages_order_created_idx
+   on order_messages (order_code, created_at)`);
+      await sql.query(`create index if not exists order_messages_studio_unread_idx
+   on order_messages (order_code) where sender = 'customer' and read_by_studio_at is null`);
+      await sql.query(`create index if not exists order_messages_customer_unread_idx
+   on order_messages (order_code) where sender = 'studio' and read_by_customer_at is null`);
       const catalogMigration = await sql.query(
         `insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
     on conflict (key) do nothing returning key`
@@ -1832,6 +1865,7 @@ function createInitialLocalState() {
   return {
     services: structuredClone(INITIAL_SERVICES),
     orders: structuredClone(INITIAL_ORDERS),
+    orderMessages: [],
     promos: structuredClone(INITIAL_PROMOS),
     reviews: structuredClone(INITIAL_REVIEWS),
     settings: {
@@ -1874,6 +1908,7 @@ function readLocalStore() {
       services,
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
+      orderMessages: parsed.orderMessages ?? [],
       customers: parsed.customers ?? []
     };
   } catch {
@@ -1930,6 +1965,17 @@ function mapPgOrder(row, unitLabel = "paket") {
     snapshot: row.options ?? null,
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
     updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+  };
+}
+function mapPgOrderMessage(row) {
+  return {
+    id: String(row.id),
+    order_code: String(row.order_code),
+    sender: row.sender === "studio" ? "studio" : "customer",
+    body: String(row.body ?? ""),
+    read_by_customer_at: isoOrNull(row.read_by_customer_at),
+    read_by_studio_at: isoOrNull(row.read_by_studio_at),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
   };
 }
 function makeLocalOrderCode(store) {
@@ -2904,6 +2950,133 @@ var storeRepo = {
     if (rows.length === 0) return null;
     const list = await this.getReviews(false);
     return list.find((review) => review.id === id) ?? null;
+  },
+  async getOrderMessages(rawCode, limit = 200) {
+    const code = normalizeCode(rawCode);
+    const max = Math.max(1, Math.min(500, Math.floor(limit)));
+    const sql = await getReadySql();
+    if (!sql) {
+      const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+      messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+      return messages.slice(-max);
+    }
+    const rows = await sql.query(
+      `select * from (
+         select * from order_messages
+         where order_code = $1
+         order by created_at desc
+         limit $2
+       ) recent order by created_at asc`,
+      [code, max]
+    );
+    return rows.map((row) => mapPgOrderMessage(row));
+  },
+  async getOrderMessageUnread(rawCode) {
+    const code = normalizeCode(rawCode);
+    const sql = await getReadySql();
+    if (!sql) {
+      const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+      return {
+        customer: messages.filter((m) => m.sender === "studio" && !m.read_by_customer_at).length,
+        studio: messages.filter((m) => m.sender === "customer" && !m.read_by_studio_at).length
+      };
+    }
+    const rows = await sql.query(
+      `select
+         count(*) filter (where sender = 'studio' and read_by_customer_at is null)::int as customer_unread,
+         count(*) filter (where sender = 'customer' and read_by_studio_at is null)::int as studio_unread
+       from order_messages where order_code = $1`,
+      [code]
+    );
+    return {
+      customer: Number(rows[0]?.customer_unread ?? 0),
+      studio: Number(rows[0]?.studio_unread ?? 0)
+    };
+  },
+  async getStudioUnreadMessageCounts() {
+    const sql = await getReadySql();
+    if (!sql) {
+      const counts = {};
+      for (const message of readLocalStore().orderMessages ?? []) {
+        if (message.sender === "customer" && !message.read_by_studio_at) {
+          counts[message.order_code] = (counts[message.order_code] ?? 0) + 1;
+        }
+      }
+      return counts;
+    }
+    try {
+      const rows = await sql.query(
+        `select order_code, count(*)::int as total from order_messages
+         where sender = 'customer' and read_by_studio_at is null
+         group by order_code`
+      );
+      const counts = {};
+      for (const row of rows) counts[String(row.order_code)] = Number(row.total ?? 0);
+      return counts;
+    } catch {
+      return {};
+    }
+  },
+  async createOrderMessage(input) {
+    const code = normalizeCode(input.orderCode);
+    const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      const message = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        order_code: code,
+        sender: input.sender,
+        body,
+        read_by_customer_at: input.sender === "customer" ? now : null,
+        read_by_studio_at: input.sender === "studio" ? now : null,
+        created_at: now
+      };
+      store.orderMessages = [...store.orderMessages ?? [], message].slice(-5e3);
+      writeLocalStore(store);
+      return message;
+    }
+    const rows = await sql.query(
+      `insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
+       values ($1, $2, $3,
+         case when $2 = 'customer' then now() else null end,
+         case when $2 = 'studio' then now() else null end)
+       returning *`,
+      [code, input.sender, body]
+    );
+    return mapPgOrderMessage(rows[0] ?? {});
+  },
+  async markOrderMessagesRead(rawCode, reader) {
+    const code = normalizeCode(rawCode);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      let updated = 0;
+      for (const message of store.orderMessages ?? []) {
+        if (message.order_code !== code) continue;
+        if (reader === "customer" && message.sender === "studio" && !message.read_by_customer_at) {
+          message.read_by_customer_at = now;
+          updated += 1;
+        }
+        if (reader === "studio" && message.sender === "customer" && !message.read_by_studio_at) {
+          message.read_by_studio_at = now;
+          updated += 1;
+        }
+      }
+      if (updated > 0) writeLocalStore(store);
+      return updated;
+    }
+    const rows = await sql.query(
+      reader === "customer" ? `update order_messages set read_by_customer_at = now()
+           where order_code = $1 and sender = 'studio' and read_by_customer_at is null
+           returning id` : `update order_messages set read_by_studio_at = now()
+           where order_code = $1 and sender = 'customer' and read_by_studio_at is null
+           returning id`,
+      [code]
+    );
+    return rows.length;
   },
   async addAudit(actor, action, target, detail) {
     const sql = await getReadySql();
@@ -4048,6 +4221,99 @@ ${newOrder.service_label}`;
       midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch
     });
   });
+  app2.get("/api/orders/:code/messages", async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get("x-customer-wa") ?? "");
+    if (!isAdmin && !normalizeWA(claimedWa)) {
+      return res.status(401).json({ error: "Masukkan nomor WhatsApp pemesan untuk membuka percakapan.", needsWa: true });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || !isAdmin && !isOwner) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    const [messages, unread] = await Promise.all([
+      storeRepo.getOrderMessages(code),
+      storeRepo.getOrderMessageUnread(code)
+    ]);
+    res.set("Cache-Control", "no-store");
+    res.json({ messages, unread });
+  });
+  app2.post("/api/orders/:code/messages", writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get("x-customer-wa") ?? "");
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || !isAdmin && !isOwner) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    const body = normalizeMessageBody(req.body?.body);
+    const bodyError = messageBodyError(body);
+    if (bodyError) return res.status(400).json({ error: bodyError });
+    const sender = isAdmin ? "studio" : "customer";
+    const message = await storeRepo.createOrderMessage({ orderCode: code, sender, body });
+    if (!message.body) {
+      return res.status(400).json({ error: "Pesan tidak boleh kosong." });
+    }
+    await storeRepo.addAudit(
+      isAdmin ? "admin" : "pelanggan",
+      isAdmin ? "MESSAGE_STUDIO" : "MESSAGE_CUSTOMER",
+      code,
+      messageSnippet(body, 140)
+    );
+    const env = getEnv();
+    if (env.waConfigured) {
+      const snippet = messageSnippet(body, 260);
+      if (sender === "customer" && env.adminWaNumber && env.adminWaNumber !== existing.wa) {
+        const adminMsg = `Pesan baru untuk ${code}
+${existing.name} (+${existing.wa})
+"${snippet}"
+
+Balas di panel admin: ${env.siteUrl}/admin/pesanan`;
+        const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+        await storeRepo.enqueueWaOutbox(
+          env.adminWaNumber,
+          adminMsg,
+          `msg-admin-${code}-${message.id}`,
+          wa.ok,
+          wa.error
+        );
+      }
+      if (sender === "studio") {
+        const customerMsg = `Halo ${existing.name}, ada pesan baru dari studio untuk pesanan ${code}:
+
+"${snippet}"
+
+Lihat & balas: ${env.siteUrl}/lacak/${code}`;
+        const wa = await sendWhatsAppMessage(existing.wa, customerMsg);
+        await storeRepo.enqueueWaOutbox(
+          existing.wa,
+          customerMsg,
+          `msg-customer-${code}-${message.id}`,
+          wa.ok,
+          wa.error
+        );
+      }
+    }
+    res.status(201).json({ message });
+  });
+  app2.patch("/api/orders/:code/messages/read", writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get("x-customer-wa") ?? "");
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || !isAdmin && !isOwner) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    const updated = await storeRepo.markOrderMessagesRead(code, isAdmin ? "studio" : "customer");
+    res.json({ ok: true, updated });
+  });
   app2.post("/api/orders/:code/payment-proof", writeLimiter(), async (req, res) => {
     const code = normalizeCode(String(req.params.code ?? ""));
     if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
@@ -5032,16 +5298,17 @@ function mountAdminRoutes(app2) {
     if (!verifyAdminHeader(req).ok) {
       return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
     }
-    const [orders, services, promos, reviews, settings, audits] = await Promise.all([
+    const [orders, services, promos, reviews, settings, audits, messageUnread] = await Promise.all([
       storeRepo.getOrders(),
       storeRepo.getServices(true),
       storeRepo.getPromos(false),
       storeRepo.getReviews(false),
       storeRepo.getSettings(),
-      storeRepo.getAudits(60)
+      storeRepo.getAudits(60),
+      storeRepo.getStudioUnreadMessageCounts()
     ]);
     const customers = buildCustomerSummaries(orders);
-    res.json({ orders, services, promos, reviews, customers, settings, audits });
+    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread });
   });
   app2.patch("/api/admin/orders/:code", async (req, res) => {
     const auth = verifyAdminHeader(req);

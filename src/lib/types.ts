@@ -150,6 +150,22 @@ export interface Order {
   updated_at: string;
 }
 
+/** Satu pesan pada ruang kerja pesanan (percakapan pelanggan <-> studio). */
+export interface OrderMessage {
+  id: string;
+  order_code: string;
+  sender: 'customer' | 'studio';
+  body: string;
+  read_by_customer_at?: string | null;
+  read_by_studio_at?: string | null;
+  created_at: string;
+}
+
+export interface OrderConversation {
+  messages: OrderMessage[];
+  unread: { customer: number; studio: number };
+}
+
 export interface Review {
   id: string;
   order_code?: string;

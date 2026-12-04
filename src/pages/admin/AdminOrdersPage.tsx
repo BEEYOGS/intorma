@@ -5,6 +5,7 @@ import {
   Columns3,
   Copy,
   ExternalLink,
+  MessageCircle,
   Receipt,
   Search,
   Table2,
@@ -43,9 +44,10 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/Emp
 import { useToast } from '../../components/ui/Toast';
 import { DriveFileVerifier } from '../../components/admin/DriveFileVerifier';
 import { ReportExportBar } from '../../components/admin/ReportExportBar';
+import { OrderConversation } from '../../components/ui/OrderConversation';
 import type { Order, OrderStatus } from '../../lib/types';
 
-type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue' | 'cancel';
+type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue' | 'cancel' | 'messages';
 type ViewMode = 'table' | 'board';
 
 export function AdminOrdersPage() {
@@ -57,6 +59,7 @@ export function AdminOrdersPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
+  const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
 
   const [editStatus, setEditStatus] = useState<OrderStatus>('menunggu');
   const [editPaid, setEditPaid] = useState(false);
@@ -71,6 +74,11 @@ export function AdminOrdersPage() {
 
   const orders = data?.orders ?? [];
   const metrics = useMemo(() => computeOrderMetrics(orders), [orders]);
+  const messageUnread = data?.messageUnread ?? {};
+  const messageTotal = orders.reduce(
+    (total, order) => total + (readOverrides[order.code] ? 0 : messageUnread[order.code] ?? 0),
+    0,
+  );
 
   useEffect(() => {
     if (!activeOrder) return;
@@ -98,11 +106,14 @@ export function AdminOrdersPage() {
         if (!info || info.tone !== 'overdue') return false;
       }
       if (filter === 'cancel' && !o.cancel_requested_at) return false;
+      const unread = readOverrides[o.code] ? 0 : messageUnread[o.code] ?? 0;
+      if (filter === 'messages' && unread === 0) return false;
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
         filter !== 'overdue' &&
         filter !== 'cancel' &&
+        filter !== 'messages' &&
         o.status !== filter
       ) {
         return false;
@@ -113,7 +124,7 @@ export function AdminOrdersPage() {
       }
       return true;
     });
-  }, [orders, filter, query]);
+  }, [orders, filter, query, messageUnread, readOverrides]);
 
   const exportOrders = useMemo(
     () => filterByDateRange(filteredOrders, exportFrom, exportTo, (order) => order.created_at),
@@ -259,6 +270,7 @@ export function AdminOrdersPage() {
     { key: 'unpaid', label: 'Belum Lunas' },
     { key: 'overdue', label: 'Terlambat' },
     { key: 'cancel', label: 'Minta Batal' },
+    { key: 'messages', label: messageTotal > 0 ? `Pesan Baru (${messageTotal})` : 'Pesan Baru' },
   ];
 
   return (
@@ -465,6 +477,12 @@ export function AdminOrdersPage() {
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
  </div>
+ {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
+   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+     <MessageCircle aria-hidden="true" className="size-3" />
+     {messageUnread[o.code]} pesan baru
+   </p>
+ )}
  <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
                           </div>
                         </div>
@@ -589,6 +607,12 @@ export function AdminOrdersPage() {
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
  </div>
+ {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
+   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+     <MessageCircle aria-hidden="true" className="size-3" />
+     {messageUnread[o.code]} pesan baru
+   </p>
+ )}
  <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
                           </td>
                           <td className="px-3 py-3">
@@ -831,6 +855,16 @@ export function AdminOrdersPage() {
 
             {/* Drive File Verification */}
             <DriveFileVerifier order={activeOrder} />
+
+            {/* Ruang kerja pesanan: balasan studio langsung tercatat dan dikirim ke WhatsApp pelanggan. */}
+            <OrderConversation
+              order={activeOrder}
+              viewer="studio"
+              onUnreadChange={(count) => {
+                if (count > 0) return;
+                setReadOverrides((prev) => ({ ...prev, [activeOrder.code]: true }));
+              }}
+            />
 
             {/* Permintaan pembatalan dari pelanggan */}
             {activeOrder.cancel_requested_at && (

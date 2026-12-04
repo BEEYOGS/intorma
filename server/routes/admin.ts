@@ -91,16 +91,17 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!verifyAdminHeader(req).ok) {
       return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
     }
-    const [orders, services, promos, reviews, settings, audits] = await Promise.all([
+    const [orders, services, promos, reviews, settings, audits, messageUnread] = await Promise.all([
       storeRepo.getOrders(),
       storeRepo.getServices(true),
       storeRepo.getPromos(false),
       storeRepo.getReviews(false),
       storeRepo.getSettings(),
       storeRepo.getAudits(60),
+      storeRepo.getStudioUnreadMessageCounts(),
     ]);
     const customers = buildCustomerSummaries(orders);
-    res.json({ orders, services, promos, reviews, customers, settings, audits });
+    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread });
   });
 
   // Admin update order

@@ -17,6 +17,7 @@ import {
   normalizeCancelReason,
 } from '../../src/lib/cancellation';
 import { isValidCode, normalizeCode, normalizeWA } from '../../src/lib/format';
+import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
 import { writeLimiter } from '../lib/rate-limit';
@@ -178,6 +179,102 @@ export function mountOrderRoutes(app: express.Express): void {
  customer,
  midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
  });
+  });
+
+  // Ruang kerja pesanan: ambil percakapan + jumlah pesan belum dibaca.
+  app.get('/api/orders/:code/messages', async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    if (!isAdmin && !normalizeWA(claimedWa)) {
+      return res.status(401).json({ error: 'Masukkan nomor WhatsApp pemesan untuk membuka percakapan.', needsWa: true });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || (!isAdmin && !isOwner)) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+    const [messages, unread] = await Promise.all([
+      storeRepo.getOrderMessages(code),
+      storeRepo.getOrderMessageUnread(code),
+    ]);
+    res.set('Cache-Control', 'no-store');
+    res.json({ messages, unread });
+  });
+
+  // Kirim pesan baru ke ruang kerja pesanan (pelanggan atau studio).
+  app.post('/api/orders/:code/messages', writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || (!isAdmin && !isOwner)) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+
+    const body = normalizeMessageBody(req.body?.body);
+    const bodyError = messageBodyError(body);
+    if (bodyError) return res.status(400).json({ error: bodyError });
+
+    const sender = isAdmin ? 'studio' : 'customer';
+    const message = await storeRepo.createOrderMessage({ orderCode: code, sender, body });
+    if (!message.body) {
+      return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
+    }
+
+    await storeRepo.addAudit(
+      isAdmin ? 'admin' : 'pelanggan',
+      isAdmin ? 'MESSAGE_STUDIO' : 'MESSAGE_CUSTOMER',
+      code,
+      messageSnippet(body, 140),
+    );
+
+    const env = getEnv();
+    if (env.waConfigured) {
+      const snippet = messageSnippet(body, 260);
+      if (sender === 'customer' && env.adminWaNumber && env.adminWaNumber !== existing.wa) {
+        const adminMsg = `Pesan baru untuk ${code}\n${existing.name} (+${existing.wa})\n"${snippet}"\n\nBalas di panel admin: ${env.siteUrl}/admin/pesanan`;
+        const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+        await storeRepo.enqueueWaOutbox(
+          env.adminWaNumber,
+          adminMsg,
+          `msg-admin-${code}-${message.id}`,
+          wa.ok,
+          wa.error,
+        );
+      }
+      if (sender === 'studio') {
+        const customerMsg = `Halo ${existing.name}, ada pesan baru dari studio untuk pesanan ${code}:\n\n"${snippet}"\n\nLihat & balas: ${env.siteUrl}/lacak/${code}`;
+        const wa = await sendWhatsAppMessage(existing.wa, customerMsg);
+        await storeRepo.enqueueWaOutbox(
+          existing.wa,
+          customerMsg,
+          `msg-customer-${code}-${message.id}`,
+          wa.ok,
+          wa.error,
+        );
+      }
+    }
+
+    res.status(201).json({ message });
+  });
+
+  // Tandai pesan dari lawan bicara sebagai sudah dibaca.
+  app.patch('/api/orders/:code/messages/read', writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    const existing = await storeRepo.getOrderByCode(code);
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+    if (!existing || (!isAdmin && !isOwner)) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+    const updated = await storeRepo.markOrderMessagesRead(code, isAdmin ? 'studio' : 'customer');
+    res.json({ ok: true, updated });
   });
 
   // Submit manual payment proof
