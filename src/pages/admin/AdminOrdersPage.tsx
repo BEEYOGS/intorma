@@ -35,6 +35,7 @@ import {
 } from '../../lib/export-csv';
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
+import { useLiveNow } from '../../lib/use-live-now';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
 import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
@@ -50,7 +51,15 @@ import { OrderConversation } from '../../components/ui/OrderConversation';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import type { Order, OrderStatus, ProofStatus } from '../../lib/types';
 
-type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue' | 'cancel' | 'messages' | 'proofs';
+type OrderFilter =
+  | 'all'
+  | OrderStatus
+  | 'unpaid'
+  | 'overdue'
+  | 'soon'
+  | 'cancel'
+  | 'messages'
+  | 'proofs';
 type ViewMode = 'table' | 'board';
 
 function ProofOrderBadge({ status }: { status?: ProofStatus }) {
@@ -96,6 +105,7 @@ export function AdminOrdersPage() {
   const [exportFrom, setExportFrom] = useState('');
   const [exportTo, setExportTo] = useState('');
 
+  const liveNow = useLiveNow(30_000);
   const orders = data?.orders ?? [];
   const metrics = useMemo(() => computeOrderMetrics(orders), [orders]);
   const messageUnread = data?.messageUnread ?? {};
@@ -134,13 +144,26 @@ export function AdminOrdersPage() {
     setEditNote(order.admin_note || '');
   };
 
+  /** Hitungan live untuk pita fokus: terlambat dan yang mendekati tenggat. */
+  const deadlineWatch = useMemo(() => {
+    let overdue = 0;
+    let soon = 0;
+    for (const order of orders) {
+      const info = deadlineBadgeInfo(order.deadline_at, order.status, liveNow);
+      if (!info) continue;
+      if (info.tone === 'overdue') overdue += 1;
+      else if (info.tone === 'soon') soon += 1;
+    }
+    return { overdue, soon, total: overdue + soon };
+  }, [orders, liveNow]);
+
   const filteredOrders = useMemo(() => {
     const q = query.trim().toLowerCase();
     return orders.filter((o) => {
       if (filter === 'unpaid' && (o.paid || o.status === 'batal')) return false;
-      if (filter === 'overdue') {
-        const info = deadlineBadgeInfo(o.deadline_at, o.status);
-        if (!info || info.tone !== 'overdue') return false;
+      if (filter === 'overdue' || filter === 'soon') {
+        const info = deadlineBadgeInfo(o.deadline_at, o.status, liveNow);
+        if (!info || info.tone !== filter) return false;
       }
       if (filter === 'cancel' && !o.cancel_requested_at) return false;
       const unread = readOverrides[o.code] ? 0 : messageUnread[o.code] ?? 0;
@@ -154,6 +177,7 @@ export function AdminOrdersPage() {
         filter !== 'all' &&
         filter !== 'unpaid' &&
         filter !== 'overdue' &&
+        filter !== 'soon' &&
         filter !== 'cancel' &&
         filter !== 'messages' &&
         filter !== 'proofs' &&
@@ -167,7 +191,7 @@ export function AdminOrdersPage() {
       }
       return true;
     });
-  }, [orders, filter, query, messageUnread, readOverrides, proofByCode]);
+  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow]);
 
   const exportOrders = useMemo(
     () => filterByDateRange(filteredOrders, exportFrom, exportTo, (order) => order.created_at),
@@ -312,6 +336,7 @@ export function AdminOrdersPage() {
     { key: 'selesai', label: 'Selesai' },
     { key: 'unpaid', label: 'Belum Lunas' },
     { key: 'overdue', label: 'Terlambat' },
+    { key: 'soon', label: 'Segera' },
     { key: 'cancel', label: 'Minta Batal' },
     { key: 'messages', label: messageTotal > 0 ? `Pesan Baru (${messageTotal})` : 'Pesan Baru' },
     { key: 'proofs', label: proofAttention > 0 ? `Proof Desain (${proofAttention})` : 'Proof Desain' },
@@ -384,6 +409,49 @@ export function AdminOrdersPage() {
               </p>
             </div>
           </div>
+
+          {/* Pita fokus: membantu studio memprioritaskan pesanan yang mepet tenggat. */}
+          {deadlineWatch.total > 0 && (
+            <div className="detail-rise flex flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <AlertTriangle aria-hidden="true" className="size-4" />
+                </span>
+                <div>
+                  <p className="flex items-center gap-1.5 text-sm font-semibold">
+                    <span className="live-dot text-amber-500" aria-hidden="true" />
+                    Ada yang perlu ditengok
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {deadlineWatch.overdue > 0 && `${deadlineWatch.overdue} pesanan melewati tenggat`}
+                    {deadlineWatch.overdue > 0 && deadlineWatch.soon > 0 && ' dan '}
+                    {deadlineWatch.soon > 0 && `${deadlineWatch.soon} mendekati batas`}.
+                    {' '}Buka filter untuk memprioritaskan produksi.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
+                {deadlineWatch.overdue > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFilter('overdue')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-red-500/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400 cursor-pointer"
+                  >
+                    Terlambat · {deadlineWatch.overdue}
+                  </button>
+                )}
+                {deadlineWatch.soon > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFilter('soon')}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/10 dark:text-amber-300 cursor-pointer"
+                  >
+                    Segera · {deadlineWatch.soon}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Filter & Search Bar */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -492,7 +560,7 @@ export function AdminOrdersPage() {
                 </div>
 
                 {filteredOrders.map((o) => {
-                  const sla = deadlineBadgeInfo(o.deadline_at, o.status);
+                  const sla = deadlineBadgeInfo(o.deadline_at, o.status, liveNow);
                   const isSelected = selectedCodes.includes(o.code);
                   return (
                     <article
@@ -563,6 +631,7 @@ export function AdminOrdersPage() {
                         </p>
                         {sla && (
                           <p
+                            title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
                             className={`font-mono text-[11px] ${
                               sla.tone === 'overdue'
                                 ? 'text-red-600 dark:text-red-400'
@@ -629,7 +698,7 @@ export function AdminOrdersPage() {
                   </thead>
                   <tbody className="divide-y divide-[var(--border)]">
                     {filteredOrders.map((o) => {
-                      const sla = deadlineBadgeInfo(o.deadline_at, o.status);
+                      const sla = deadlineBadgeInfo(o.deadline_at, o.status, liveNow);
                       return (
                         <tr
                           key={o.code}
@@ -671,6 +740,7 @@ export function AdminOrdersPage() {
                             <p className="font-medium">{o.service_label}</p>
                             {sla && (
                               <p
+                                title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
                                 className={`font-mono text-[11px] ${
                                   sla.tone === 'overdue'
                                     ? 'text-red-600 dark:text-red-400'

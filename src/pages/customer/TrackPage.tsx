@@ -61,6 +61,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Textarea } from '../../components/ui/Input';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
+import { useLiveNow } from '../../lib/use-live-now';
 import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
 import { QRCodeSVG } from 'qrcode.react';
@@ -457,9 +458,10 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
     }
   };
 
+  const liveNow = useLiveNow(30_000);
   const deadlineInfo = useMemo(
-    () => (order ? deadlineBadgeInfo(order.deadline_at, order.status) : null),
-    [order],
+    () => (order ? deadlineBadgeInfo(order.deadline_at, order.status, liveNow) : null),
+    [order, liveNow],
   );
   const parsedProof = useMemo(
     () => parsePaymentProofNote(order?.payment_proof_note),

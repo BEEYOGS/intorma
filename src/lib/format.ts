@@ -73,6 +73,20 @@ export function isValidCode(code: string): boolean {
   return /^INT-[A-Z0-9]{4,16}$/.test(normalizeCode(code));
 }
 
+/** Ringkasan durasi ringkas untuk badge tenggat: "12 mnt", "4 j 12 m", "2 hr 4 j". */
+function compactDuration(ms: number): string {
+  const totalMinutes = Math.max(1, Math.floor(ms / 60_000));
+  if (totalMinutes < 60) return `${totalMinutes} mnt`;
+  const totalHours = Math.floor(totalMinutes / 60);
+  if (totalHours < 24) {
+    const minutes = totalMinutes % 60;
+    return minutes === 0 ? `${totalHours} j` : `${totalHours} j ${minutes} m`;
+  }
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return hours === 0 ? `${days} hr` : `${days} hr ${hours} j`;
+}
+
 export function deadlineBadgeInfo(
   deadlineAt: string | null | undefined,
   status: string,
@@ -82,13 +96,16 @@ export function deadlineBadgeInfo(
   const target = new Date(deadlineAt);
   if (Number.isNaN(target.getTime())) return null;
   const diff = target.getTime() - nowMs;
+  if (diff < 0 && diff > -60_000) {
+    return { label: 'Baru saja lewat tenggat', tone: 'overdue' };
+  }
   if (diff < 0) {
-    return { label: `Terlambat · ${jam(target)}`, tone: 'overdue' };
+    return { label: `Terlambat ${compactDuration(Math.abs(diff))}`, tone: 'overdue' };
   }
   if (diff <= 6 * 3600_000) {
-    return { label: `Segera (< 6 jam) · ${jam(target)}`, tone: 'soon' };
+    return { label: `Sisa ${compactDuration(diff)}`, tone: 'soon' };
   }
-  return { label: `Tenggat · ${jam(target)}`, tone: 'ok' };
+  return { label: `Sisa ${compactDuration(diff)}`, tone: 'ok' };
 }
 
 /** Angka nominal untuk input: hanya digit, ditampilkan dengan titik ribuan (1.000.000). */
