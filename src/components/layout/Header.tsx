@@ -148,7 +148,10 @@ export function Header() {
               className={`size-4 ${favorites.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`}
             />
             {favorites.length > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-semibold leading-none text-white">
+              <span
+                key={favorites.length}
+                className="badge-pop absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-semibold leading-none text-white"
+              >
                 {favorites.length > 99 ? '99+' : favorites.length}
               </span>
             )}
@@ -168,7 +171,10 @@ export function Header() {
             >
               <ShoppingBag aria-hidden="true" className="size-4" />
               {totalQty > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0070f3] px-1 font-mono text-[10px] font-semibold leading-none text-white">
+                <span
+                  key={totalQty}
+                  className="badge-pop absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0070f3] px-1 font-mono text-[10px] font-semibold leading-none text-white"
+                >
                   {badgeLabel}
                 </span>
               )}

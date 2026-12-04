@@ -15,6 +15,8 @@ import { buildCsv, downloadCsv, type CsvColumn } from '../../lib/export-csv';
 import { STATUS_META, STATUSES } from '../../lib/status';
 import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
+import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
 
 export function AdminAnalyticsPage() {
   const { data, loading, error, reload } = useAdminData();
@@ -87,28 +89,28 @@ export function AdminAnalyticsPage() {
             <div className="bg-[var(--bg)] p-5">
               <p className="text-xs text-[var(--text-muted)]">Pendapatan Lunas</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-                {rupiah(metrics.revenue)}
+                <AnimatedRupiah value={metrics.revenue} />
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.paidCount} transaksi lunas</p>
             </div>
             <div className="bg-[var(--bg)] p-5">
               <p className="text-xs text-[var(--text-muted)]">Piutang Berjalan</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-                {rupiah(metrics.unpaidAmount)}
+                <AnimatedRupiah value={metrics.unpaidAmount} />
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.unpaidCount} belum dibayar</p>
             </div>
             <div className="bg-[var(--bg)] p-5">
               <p className="text-xs text-[var(--text-muted)]">Rata-rata Nilai Pesanan</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-                {rupiah(metrics.avgPrice)}
+                <AnimatedRupiah value={metrics.avgPrice} />
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">Dari {metrics.total} pesanan</p>
             </div>
             <div className="bg-[var(--bg)] p-5">
               <p className="text-xs text-[var(--text-muted)]">Tingkat Penyelesaian</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">
-                {metrics.completionRate}%
+                <AnimatedNumber value={metrics.completionRate} suffix="%" />
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.doneCount} pesanan selesai</p>
             </div>

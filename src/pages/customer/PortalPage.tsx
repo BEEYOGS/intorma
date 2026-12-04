@@ -6,6 +6,8 @@ import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { formatWaDisplay, normalizeWA, rupiah, tanggal, tanggalJam } from '../../lib/format';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
+import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select } from '../../components/ui/Input';
 import { EmptyState, LoadingSkeleton } from '../../components/ui/EmptyState';
@@ -202,10 +204,10 @@ export function PortalPage() {
                 {/* KPI Grid */}
                 <GeistGrid colsClass="grid-cols-2 sm:grid-cols-4" className="rounded-lg overflow-hidden">
                   {[
-                    { label: 'Total Pesanan', value: String(stats.total) },
-                    { label: 'Menunggu Bayar', value: String(stats.unpaid) },
-                    { label: 'Selesai', value: String(stats.done) },
-                    { label: 'Total Nilai', value: rupiah(stats.totalValue) },
+                    { label: 'Total Pesanan', value: <AnimatedNumber value={stats.total} /> },
+                    { label: 'Menunggu Bayar', value: <AnimatedNumber value={stats.unpaid} /> },
+                    { label: 'Selesai', value: <AnimatedNumber value={stats.done} /> },
+                    { label: 'Total Nilai', value: <AnimatedRupiah value={stats.totalValue} /> },
                   ].map((stat) => (
                     <div key={stat.label} className="bg-[var(--bg)] p-4 sm:p-5 min-w-0">
                       <p className="text-xs text-[var(--text-muted)]">{stat.label}</p>

@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, CheckCheck, Loader2, MessageCircle, RefreshCw, Send, Inbox } from 'lucide-react';
+import { ArrowDown, Check, CheckCheck, Loader2, MessageCircle, RefreshCw, Send, Inbox } from 'lucide-react';
 import { api } from '../../lib/api';
 import type { Order, OrderMessage } from '../../lib/types';
 import {
   MESSAGE_BODY_MAX,
   messageBodyError,
-  messageTime,
   normalizeMessageBody,
   quickRepliesFor,
   type MessageViewer,
 } from '../../lib/messages';
+import { relativeTimeLabel } from '../../lib/live-time';
+import { useLiveNow } from '../../lib/use-live-now';
+import { tanggalJam } from '../../lib/format';
 import { Button } from './Button';
 import { Textarea } from './Input';
 import { useToast } from './Toast';
@@ -36,14 +38,28 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [newBelow, setNewBelow] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
+  const stickBottomRef = useRef(true);
+  const prevCountRef = useRef(0);
+  const liveNow = useLiveNow(30_000);
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const onUnreadRef = useRef(onUnreadChange);
+  const activeCodeRef = useRef(order.code);
 
   useEffect(() => {
     onUnreadRef.current = onUnreadChange;
   }, [onUnreadChange]);
+
+  // Saat berpindah pesanan, mulai lagi dari dasar percakapan baru.
+  useEffect(() => {
+    if (activeCodeRef.current === order.code) return;
+    activeCodeRef.current = order.code;
+    prevCountRef.current = 0;
+    stickBottomRef.current = true;
+    setNewBelow(0);
+  }, [order.code]);
 
   const customerWa = viewer === 'customer' ? order.wa : undefined;
 
@@ -88,9 +104,42 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
     return () => window.clearInterval(timer);
   }, [load]);
 
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'smooth') => {
+    const element = listRef.current;
+    if (!element) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    element.scrollTo({ top: element.scrollHeight, behavior: reduced ? 'auto' : behavior });
+    stickBottomRef.current = true;
+    setNewBelow(0);
+  }, []);
+
+  const handleListScroll = () => {
+    const element = listRef.current;
+    if (!element) return;
+    const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight < 28;
+    stickBottomRef.current = atBottom;
+    if (atBottom) setNewBelow(0);
+  };
+
   useEffect(() => {
     const element = listRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
+    if (!element) return;
+    const previous = prevCountRef.current;
+    prevCountRef.current = messages.length;
+    if (messages.length === 0) return;
+
+    if (previous === 0 || stickBottomRef.current) {
+      const frame = requestAnimationFrame(() => {
+        element.scrollTop = element.scrollHeight;
+        stickBottomRef.current = true;
+        setNewBelow(0);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
+    if (messages.length > previous) {
+      setNewBelow((count) => count + (messages.length - previous));
+    }
   }, [messages.length]);
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -106,6 +155,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
     setError('');
     try {
       const result = await api.sendOrderMessage(order.code, body, customerWa);
+      stickBottomRef.current = true;
       setMessages((prev) => appendMessage(prev, result.message));
       setDraft('');
       setUnread(0);
@@ -138,7 +188,8 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                 {viewer === 'studio' ? 'Percakapan Pelanggan' : 'Ruang Kerja Pesanan'}
               </h3>
               {unread > 0 && (
-                <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                  <span className="live-dot" aria-hidden="true" />
                   {unread} baru
                 </span>
               )}
@@ -162,11 +213,13 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
         </button>
       </div>
 
-      <div
-        ref={listRef}
-        aria-live="polite"
-        className="max-h-80 space-y-3 overflow-y-auto overscroll-contain p-4"
-      >
+      <div className="relative">
+        <div
+          ref={listRef}
+          aria-live="polite"
+          onScroll={handleListScroll}
+          className="max-h-80 space-y-3 overflow-y-auto overscroll-contain p-4"
+        >
         {loading && !loaded ? (
           <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--text-muted)]">
             <Loader2 aria-hidden="true" className="size-4 animate-spin" />
@@ -187,12 +240,16 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
             </p>
           </div>
         ) : (
-          messages.map((message) => {
+          messages.map((message, index) => {
             const mine = message.sender === viewer;
+            const isNewest = index === messages.length - 1;
             const readAt =
               message.sender === 'studio' ? message.read_by_customer_at : message.read_by_studio_at;
             return (
-              <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+              <div
+                key={message.id}
+                className={`flex ${mine ? 'justify-end' : 'justify-start'} ${isNewest ? 'message-in' : ''}`}
+              >
                 <div className={`max-w-[85%] ${mine ? 'items-end text-right' : 'items-start text-left'} flex flex-col gap-1`}>
                   <div
                     className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
@@ -208,7 +265,13 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                       {mine ? 'Anda' : message.sender === 'studio' ? 'Studio in.torma' : order.name}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <time dateTime={message.created_at}>{messageTime(message.created_at)}</time>
+                    <time
+                      dateTime={message.created_at}
+                      title={tanggalJam(message.created_at)}
+                      className="cursor-help"
+                    >
+                      {relativeTimeLabel(message.created_at, liveNow)}
+                    </time>
                     {mine && (
                       <span title={readAt ? 'Sudah dibaca' : 'Terkirim'} aria-label={readAt ? 'Sudah dibaca' : 'Terkirim'}>
                         {readAt ? (
@@ -223,6 +286,18 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
               </div>
             );
           })
+        )}
+        </div>
+
+        {newBelow > 0 && (
+          <button
+            type="button"
+            onClick={() => scrollToBottom('smooth')}
+            className="detail-rise absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-neutral-950 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 cursor-pointer"
+          >
+            <ArrowDown aria-hidden="true" className="size-3.5" />
+            <span>{newBelow} pesan baru</span>
+          </button>
         )}
       </div>
 

@@ -220,6 +220,59 @@ select:focus-visible,
   outline: none;
 }
 
+/* Detail hidup: transisi kecil untuk konten yang baru muncul */
+@keyframes detail-rise {
+  from { opacity: 0; transform: translateY(6px) scale(0.995); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes message-in {
+  from { opacity: 0; transform: translateY(5px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes badge-pop {
+  0% { transform: scale(0.72); }
+  55% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes live-ping {
+  0% { opacity: 0.55; transform: scale(0.8); }
+  70%, 100% { opacity: 0; transform: scale(1.9); }
+}
+
+.detail-rise {
+  animation: detail-rise 320ms var(--motion-ease) both;
+}
+
+.message-in {
+  animation: message-in 260ms var(--motion-ease) both;
+}
+
+.badge-pop {
+  animation: badge-pop 280ms var(--motion-ease);
+}
+
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+.live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  animation: live-ping 1.9s ease-out infinite;
+}
+
 /* Motion respect */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -6,7 +6,6 @@ import {
   Copy,
   ExternalLink,
   FileCheck2,
-  MessageCircle,
   Receipt,
   Search,
   Table2,
@@ -37,6 +36,8 @@ import {
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
+import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
 import { CustomerNameBadge } from '../../components/ui/CustomerNameBadge';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
@@ -360,24 +361,26 @@ export function AdminOrdersPage() {
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] sm:grid-cols-4">
             <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
               <p className="text-xs text-[var(--text-muted)]">Total Pesanan</p>
-              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums">{metrics.total}</p>
+              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums">
+                <AnimatedNumber value={metrics.total} />
+              </p>
             </div>
             <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
               <p className="text-xs text-[var(--text-muted)]">Menunggu Konfirmasi</p>
               <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
-                {metrics.waitingCount}
+                <AnimatedNumber value={metrics.waitingCount} />
               </p>
             </div>
             <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
               <p className="text-xs text-[var(--text-muted)]">Sedang Dikerjakan</p>
               <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#0070f3]">
-                {metrics.activeCount}
+                <AnimatedNumber value={metrics.activeCount} />
               </p>
             </div>
             <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
               <p className="text-xs text-[var(--text-muted)]">Omzet Lunas</p>
               <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate">
-                {rupiah(metrics.revenue)}
+                <AnimatedRupiah value={metrics.revenue} />
               </p>
             </div>
           </div>
@@ -523,7 +526,7 @@ export function AdminOrdersPage() {
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
-     <MessageCircle aria-hidden="true" className="size-3" />
+     <span className="live-dot" aria-hidden="true" />
      {messageUnread[o.code]} pesan baru
    </p>
  )}
@@ -654,7 +657,7 @@ export function AdminOrdersPage() {
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
    <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
-     <MessageCircle aria-hidden="true" className="size-3" />
+     <span className="live-dot" aria-hidden="true" />
      {messageUnread[o.code]} pesan baru
    </p>
  )}

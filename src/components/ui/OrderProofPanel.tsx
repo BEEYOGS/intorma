@@ -293,7 +293,10 @@ export function OrderProofPanel({
           </div>
         ) : (
           <>
-            <article className={`rounded-lg border bg-[var(--bg-subtle)] p-4 ${tone?.border ?? ''}`}>
+            <article
+              key={`${current.id}-${current.status}`}
+              className={`detail-rise rounded-lg border bg-[var(--bg-subtle)] p-4 ${tone?.border ?? ''}`}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 items-start gap-3">
                   <span className={`inline-flex size-9 shrink-0 items-center justify-center rounded-md ${tone?.icon ?? ''}`}>
