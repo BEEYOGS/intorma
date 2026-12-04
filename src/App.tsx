@@ -2,32 +2,89 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { AppProvider, AppLink, useApp } from './lib/router';
 import { ToastProvider } from './components/ui/Toast';
 import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
 import { MotionEffects } from './components/ui/MotionEffects';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { HomePage } from './pages/customer/HomePage';
-import { CatalogPage } from './pages/customer/CatalogPage';
-import { CalculatorPage } from './pages/customer/CalculatorPage';
-import { OrderPage } from './pages/customer/OrderPage';
-import { TrackPage } from './pages/customer/TrackPage';
-import { NotaPage } from './pages/customer/NotaPage';
-import { PortalPage } from './pages/customer/PortalPage';
-import { FaqPage } from './pages/customer/FaqPage';
-import { ReviewsPage } from './pages/customer/ReviewsPage';
-import { DownloadPage } from './pages/customer/DownloadPage';
 import { useOnlineStatus } from './lib/pwa';
-import { AdminLoginPage } from './pages/admin/AdminLoginPage';
-import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
-import { AdminAnalyticsPage } from './pages/admin/AdminAnalyticsPage';
-import { AdminServicesPage } from './pages/admin/AdminServicesPage';
-import { AdminCustomersPage } from './pages/admin/AdminCustomersPage';
-import { AdminPaymentsPage } from './pages/admin/AdminPaymentsPage';
-import { AdminPromosPage } from './pages/admin/AdminPromosPage';
-import { AdminReviewsPage } from './pages/admin/AdminReviewsPage';
-import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+import { useRouteMeta } from './lib/seo';
+
+// Halaman selain beranda dimuat sesuai rute agar bundel awal tetap ringan.
+const CatalogPage = lazy(() =>
+  import('./pages/customer/CatalogPage').then((m) => ({ default: m.CatalogPage })),
+);
+const CalculatorPage = lazy(() =>
+  import('./pages/customer/CalculatorPage').then((m) => ({ default: m.CalculatorPage })),
+);
+const OrderPage = lazy(() =>
+  import('./pages/customer/OrderPage').then((m) => ({ default: m.OrderPage })),
+);
+const TrackPage = lazy(() =>
+  import('./pages/customer/TrackPage').then((m) => ({ default: m.TrackPage })),
+);
+const NotaPage = lazy(() =>
+  import('./pages/customer/NotaPage').then((m) => ({ default: m.NotaPage })),
+);
+const PortalPage = lazy(() =>
+  import('./pages/customer/PortalPage').then((m) => ({ default: m.PortalPage })),
+);
+const FaqPage = lazy(() =>
+  import('./pages/customer/FaqPage').then((m) => ({ default: m.FaqPage })),
+);
+const ReviewsPage = lazy(() =>
+  import('./pages/customer/ReviewsPage').then((m) => ({ default: m.ReviewsPage })),
+);
+const FavoritesPage = lazy(() =>
+  import('./pages/customer/FavoritesPage').then((m) => ({ default: m.FavoritesPage })),
+);
+const DownloadPage = lazy(() =>
+  import('./pages/customer/DownloadPage').then((m) => ({ default: m.DownloadPage })),
+);
+const AdminLoginPage = lazy(() =>
+  import('./pages/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
+);
+const AdminOrdersPage = lazy(() =>
+  import('./pages/admin/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })),
+);
+const AdminAnalyticsPage = lazy(() =>
+  import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })),
+);
+const AdminServicesPage = lazy(() =>
+  import('./pages/admin/AdminServicesPage').then((m) => ({ default: m.AdminServicesPage })),
+);
+const AdminCustomersPage = lazy(() =>
+  import('./pages/admin/AdminCustomersPage').then((m) => ({ default: m.AdminCustomersPage })),
+);
+const AdminPaymentsPage = lazy(() =>
+  import('./pages/admin/AdminPaymentsPage').then((m) => ({ default: m.AdminPaymentsPage })),
+);
+const AdminPromosPage = lazy(() =>
+  import('./pages/admin/AdminPromosPage').then((m) => ({ default: m.AdminPromosPage })),
+);
+const AdminReviewsPage = lazy(() =>
+  import('./pages/admin/AdminReviewsPage').then((m) => ({ default: m.AdminReviewsPage })),
+);
+const AdminSettingsPage = lazy(() =>
+  import('./pages/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-[60dvh] items-center justify-center bg-[var(--bg)]"
+    >
+      <div className="space-y-3 px-6 text-center">
+        <p className="font-mono text-xs text-[var(--text-muted)]">Memuat halaman…</p>
+        <div className="mx-auto h-2 w-40 animate-pulse rounded-full bg-[var(--border)]" />
+      </div>
+    </div>
+  );
+}
 
 function RouteSwitch() {
   const { location } = useApp();
@@ -51,6 +108,7 @@ function RouteSwitch() {
   if (path === '/download' || path === '/aplikasi' || path === '/app') return <DownloadPage />;
   if (path === '/faq') return <FaqPage />;
   if (path === '/ulasan') return <ReviewsPage />;
+  if (path === '/favorit') return <FavoritesPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/admin') return <AdminOrdersPage />;
@@ -108,10 +166,14 @@ function AppShell() {
   const showMobileBottomNav =
     !rawPath.startsWith('/admin') && !rawPath.startsWith('/nota/');
 
+  useRouteMeta(location.pathname || '/');
+
   return (
     <>
       <MotionEffects />
-      <RouteSwitch />
+      <Suspense fallback={<RouteFallback />}>
+        <RouteSwitch />
+      </Suspense>
       <OfflineBanner />
       {showMobileBottomNav && <MobileBottomNav />}
     </>

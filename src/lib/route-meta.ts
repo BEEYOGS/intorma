@@ -1,0 +1,160 @@
+/**
+ * Metadata SEO per rute.
+ *
+ * Dipakai oleh `applyRouteMeta` di App agar judul tab, deskripsi, dan
+ * arahan robots selalu sesuai halaman yang sedang dibuka. Modul ini murni
+ * (tanpa React/DOM) sehingga mudah diuji.
+ */
+
+export interface RouteMeta {
+  /** Judul tab browser lengkap, termasuk akhiran brand. */
+  title: string;
+  description: string;
+  /** Halaman privat/transaksional: jangan diindeks mesin pencari. */
+  noindex?: boolean;
+}
+
+export const SITE_NAME = 'in.torma';
+
+export const DEFAULT_DESCRIPTION =
+  'Studio desain dan cetak presisi di Indonesia. Hitung spesifikasi otomatis, pesan online, dan pantau progres produksi secara transparan.';
+
+export const NOT_FOUND_META: RouteMeta = {
+  title: `Halaman Tidak Ditemukan — ${SITE_NAME}`,
+  description: 'Halaman yang Anda cari tidak tersedia atau sudah dipindahkan.',
+  noindex: true,
+};
+
+const STATIC_ROUTES: Record<string, RouteMeta> = {
+  '/': {
+    title: `${SITE_NAME} — Studio Desain & Cetak`,
+    description: DEFAULT_DESCRIPTION,
+  },
+  '/katalog': {
+    title: `Katalog Layanan — ${SITE_NAME}`,
+    description:
+      'Jelajahi layanan desain dan cetak in.torma: logo, poster, kemasan, spanduk, stiker, kaos DTF, dan lainnya dengan harga transparan.',
+  },
+  '/kalkulator': {
+    title: `Kalkulator Cetak — ${SITE_NAME}`,
+    description:
+      'Hitung estimasi biaya cetak secara otomatis berdasarkan layanan, ukuran, jumlah, dan opsi finishing sebelum memesan.',
+  },
+  '/order': {
+    title: `Buat Pesanan — ${SITE_NAME}`,
+    description:
+      'Susun spesifikasi cetak, pilih layanan, dan buat pesanan online dengan estimasi harga yang jelas sejak awal.',
+  },
+  '/lacak': {
+    title: `Lacak Pesanan — ${SITE_NAME}`,
+    description:
+      'Pantau progres produksi pesanan Anda secara transparan menggunakan kode pesanan in.torma.',
+  },
+  '/masuk': {
+    title: `Portal Klien — ${SITE_NAME}`,
+    description: 'Masuk ke portal klien in.torma untuk melihat riwayat dan status pesanan Anda.',
+    noindex: true,
+  },
+  '/portal': {
+    title: `Portal Klien — ${SITE_NAME}`,
+    description: 'Masuk ke portal klien in.torma untuk melihat riwayat dan status pesanan Anda.',
+    noindex: true,
+  },
+  '/download': {
+    title: `Unduh Aplikasi — ${SITE_NAME}`,
+    description: 'Pasang aplikasi in.torma di perangkat Anda untuk akses katalog dan pesanan yang lebih cepat.',
+  },
+  '/aplikasi': {
+    title: `Unduh Aplikasi — ${SITE_NAME}`,
+    description: 'Pasang aplikasi in.torma di perangkat Anda untuk akses katalog dan pesanan yang lebih cepat.',
+  },
+  '/app': {
+    title: `Unduh Aplikasi — ${SITE_NAME}`,
+    description: 'Pasang aplikasi in.torma di perangkat Anda untuk akses katalog dan pesanan yang lebih cepat.',
+  },
+  '/faq': {
+    title: `Pertanyaan Umum — ${SITE_NAME}`,
+    description:
+      'Jawaban seputar layanan, pembayaran, produksi, pengiriman, dan cara memesan di in.torma Studio.',
+  },
+  '/ulasan': {
+    title: `Ulasan Klien — ${SITE_NAME}`,
+    description:
+      'Ulasan terverifikasi dari klien in.torma yang pesanannya sudah selesai dan telah diperiksa admin.',
+  },
+  '/favorit': {
+    title: `Favorit Saya — ${SITE_NAME}`,
+    description: 'Layanan in.torma yang Anda simpan untuk dipesan atau dibandingkan nanti.',
+    noindex: true,
+  },
+};
+
+const ADMIN_ROUTES: Record<string, RouteMeta> = {
+  '/admin': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/login': { title: `Masuk Admin — ${SITE_NAME}`, description: 'Masuk ke konsol admin in.torma.', noindex: true },
+  '/admin/analitik': { title: `Analitik — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/layanan': { title: `Layanan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/pelanggan': { title: `Pelanggan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/pembayaran': { title: `Pembayaran — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/promo': { title: `Promo — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/ulasan': { title: `Ulasan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/pengaturan': { title: `Pengaturan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+};
+
+const ADMIN_FALLBACK: RouteMeta = {
+  title: `Admin — ${SITE_NAME}`,
+  description: 'Konsol admin in.torma.',
+  noindex: true,
+};
+
+function normalizePath(pathname: string): string {
+  let path = (pathname || '/').split('?')[0].split('#')[0];
+  if (!path.startsWith('/')) path = '/' + path;
+  if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+  return path;
+}
+
+function cleanParam(raw: string): string {
+  let value = raw;
+  try {
+    value = decodeURIComponent(raw);
+  } catch {
+    // Biarkan nilai mentah bila encoding tidak valid.
+  }
+  return value.trim().slice(0, 32).toUpperCase();
+}
+
+/**
+ * Ambil metadata untuk pathname tertentu.
+ * Rute dinamis (`/lacak/...`, `/nota/...`) dan halaman admin selalu noindex.
+ */
+export function getRouteMeta(pathname: string): RouteMeta {
+  const path = normalizePath(pathname);
+
+  if (path.startsWith('/lacak/')) {
+    const code = cleanParam(path.slice('/lacak/'.length));
+    return {
+      title: `Lacak ${code || 'Pesanan'} — ${SITE_NAME}`,
+      description: 'Pantau progres produksi pesanan in.torma Anda.',
+      noindex: true,
+    };
+  }
+
+  if (path.startsWith('/nota/')) {
+    const code = cleanParam(path.slice('/nota/'.length));
+    return {
+      title: `Nota ${code || 'Pesanan'} — ${SITE_NAME}`,
+      description: 'Nota pesanan in.torma.',
+      noindex: true,
+    };
+  }
+
+  const staticMeta = STATIC_ROUTES[path];
+  if (staticMeta) return staticMeta;
+
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    return ADMIN_ROUTES[path] ?? ADMIN_FALLBACK;
+  }
+
+  return NOT_FOUND_META;
+}
