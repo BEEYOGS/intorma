@@ -1,6 +1,61 @@
 // server/app.ts
-import crypto6 from "node:crypto";
 import express from "express";
+import helmet from "helmet";
+
+// server/logger.ts
+import { randomUUID } from "node:crypto";
+var LEVEL_ORDER = { debug: 10, info: 20, warn: 30, error: 40 };
+function resolveMinLevel() {
+  const raw = (process.env.LOG_LEVEL ?? "info").toLowerCase();
+  return LEVEL_ORDER[raw] ?? LEVEL_ORDER.info;
+}
+var MIN_LEVEL = resolveMinLevel();
+var PRETTY = process.env.LOG_PRETTY === "1" || process.env.NODE_ENV !== "production";
+function emit(level, msg, fields) {
+  if (LEVEL_ORDER[level] < MIN_LEVEL) return;
+  const payload = { ts: (/* @__PURE__ */ new Date()).toISOString(), level, msg, ...fields };
+  const line = PRETTY ? `${payload.ts} ${level.toUpperCase().padEnd(5)} ${msg}` + (fields && Object.keys(fields).length ? " " + JSON.stringify(fields, replaceError) : "") : JSON.stringify(payload, replaceError);
+  if (level === "warn" || level === "error") {
+    process.stderr.write(line + "\n");
+  } else {
+    process.stdout.write(line + "\n");
+  }
+}
+function replaceError(_key, value) {
+  if (value instanceof Error) {
+    return { name: value.name, message: value.message, stack: value.stack };
+  }
+  return value;
+}
+var logger = {
+  debug: (msg, fields) => emit("debug", msg, fields),
+  info: (msg, fields) => emit("info", msg, fields),
+  warn: (msg, fields) => emit("warn", msg, fields),
+  error: (msg, fields) => emit("error", msg, fields),
+  /**
+   * Buat child logger dengan request ID tetap untuk correlation antar log.
+   */
+  child: (bindings) => {
+    const log = (level) => (msg, fields) => emit(level, msg, { ...bindings, ...fields });
+    return {
+      debug: log("debug"),
+      info: log("info"),
+      warn: log("warn"),
+      error: log("error")
+    };
+  },
+  /** Convenience: log error + return fallback supaya promise chain tidak pecah. */
+  swallow: (fallback, context) => (err) => {
+    logger.error(context.msg, {
+      ...context.fields,
+      err: err instanceof Error ? { message: err.message, stack: err.stack } : { value: String(err) }
+    });
+    return fallback;
+  }
+};
+function newRequestId() {
+  return randomUUID();
+}
 
 // server/env.ts
 import crypto from "node:crypto";
@@ -223,6 +278,15 @@ function midtransConfiguration(serverKey, productionFlag) {
 }
 function orderCodeFromMidtransId(orderIdUsed) {
   return orderIdUsed.replace(/-P[A-Z0-9-]+$/i, "").toUpperCase();
+}
+function matchesMidtransInvoice(input) {
+  const notificationAmount = Number(input.notificationAmount);
+  const transactionAmount = Number(input.transactionAmount);
+  const invoiceAmount = Number(input.invoiceAmount);
+  const orderAmount = Number(input.orderAmount);
+  return Boolean(
+    input.receivedOrderId && input.receivedOrderId === input.expectedOrderId && Number.isFinite(notificationAmount) && Number.isFinite(transactionAmount) && Number.isFinite(invoiceAmount) && Number.isFinite(orderAmount) && Math.round(notificationAmount) === Math.round(invoiceAmount) && Math.round(transactionAmount) === Math.round(invoiceAmount) && Math.round(invoiceAmount) === Math.round(orderAmount)
+  );
 }
 function resolveStudioWaNumber(configured) {
   return normalizeWA(configured?.trim() || "6289617607952") || "6289617607952";
@@ -804,14 +868,38 @@ var INITIAL_SERVICES = [
     price_note: "Harga per pcs sudah termasuk kaos cotton combed + sablon DTF 1 titik.",
     option_groups: [
       {
-        code: "ukuran",
-        label: "Ukuran kaos",
-        help: "Ukuran dewasa.",
+        code: "jenis",
+        label: "Jenis kaos",
+        help: "Reguler: potongan standar. Oversized: lebih longgar dan lebih lebar.",
         select_type: "single",
         required: true,
         options: [
-          { code: "s", label: "S", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "m", label: "M", price_delta: 0, delta_basis: "unit" },
+          { code: "reguler", label: "Reguler", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "oversized", label: "Oversized", price_delta: 1e4, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "warna",
+        label: "Warna kaos",
+        select_type: "single",
+        required: true,
+        options: [
+          { code: "putih", label: "Putih", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "hitam", label: "Hitam", price_delta: 0, delta_basis: "unit" },
+          { code: "navy", label: "Navy", price_delta: 0, delta_basis: "unit" },
+          { code: "abu", label: "Abu-abu", price_delta: 0, delta_basis: "unit" },
+          { code: "maroon", label: "Maroon", price_delta: 0, delta_basis: "unit" }
+        ]
+      },
+      {
+        code: "rincian",
+        label: "Rincian ukuran",
+        help: "Isi jumlah pcs per ukuran. Total harus sama dengan jumlah pesanan.",
+        select_type: "breakdown",
+        required: true,
+        options: [
+          { code: "s", label: "S", price_delta: 0, delta_basis: "unit" },
+          { code: "m", label: "M", price_delta: 0, delta_basis: "unit", is_default: true },
           { code: "l", label: "L", price_delta: 0, delta_basis: "unit" },
           { code: "xl", label: "XL", price_delta: 0, delta_basis: "unit" },
           { code: "xxl", label: "XXL", price_delta: 5e3, delta_basis: "unit" },
@@ -819,14 +907,15 @@ var INITIAL_SERVICES = [
         ]
       },
       {
-        code: "posisi",
-        label: "Posisi sablon",
+        code: "titik",
+        label: "Jumlah titik sablon",
+        help: "Titik tambahan dihitung per pcs.",
         select_type: "single",
         required: true,
         options: [
-          { code: "depan", label: "Depan", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "belakang", label: "Belakang", price_delta: 5e3, delta_basis: "unit" },
-          { code: "dua", label: "Depan + belakang", price_delta: 1e4, delta_basis: "unit" }
+          { code: "1", label: "1 titik (depan)", price_delta: 0, delta_basis: "unit", is_default: true },
+          { code: "2", label: "2 titik (depan + belakang)", price_delta: 1e4, delta_basis: "unit" },
+          { code: "3", label: "3 titik (depan, belakang, lengan)", price_delta: 2e4, delta_basis: "unit" }
         ]
       },
       {
@@ -1394,6 +1483,40 @@ var scryptAsync = promisify(crypto2.scrypt);
 var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 var schemaReadyForUrl = null;
 var schemaInitPromise = null;
+async function seedOptionGroups(sql, serviceId, groups) {
+  for (let gIdx = 0; gIdx < groups.length; gIdx++) {
+    const grp = groups[gIdx];
+    const gRows = await sql.query(
+      `insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+       values ($1,$2,$3,$4,$5,$6,$7,true)
+       on conflict (service_id, code) do update set label = excluded.label, help = excluded.help,
+         select_type = excluded.select_type, required = excluded.required, sort = excluded.sort, active = true
+       returning id`,
+      [serviceId, grp.code, grp.label, grp.help ?? null, grp.select_type, grp.required, gIdx + 1]
+    );
+    const groupId = Number(gRows[0]?.id);
+    if (!groupId) continue;
+    for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
+      const opt = grp.options[oIdx];
+      await sql.query(
+        `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9)
+         on conflict (group_id, code) do nothing`,
+        [
+          groupId,
+          opt.code,
+          opt.label,
+          opt.description ?? null,
+          opt.price_delta,
+          opt.delta_basis,
+          Boolean(opt.is_default),
+          oIdx + 1,
+          Math.max(0, Math.floor(opt.free_qty ?? 0))
+        ]
+      );
+    }
+  }
+}
 async function ensureNeonSchema(sql, databaseUrl) {
   if (schemaReadyForUrl === databaseUrl) return;
   if (schemaInitPromise) return schemaInitPromise;
@@ -1620,37 +1743,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
               svc.price_note
             ]
           );
-          for (let gIdx = 0; gIdx < svc.option_groups.length; gIdx++) {
-            const grp = svc.option_groups[gIdx];
-            const gRows = await sql.query(
-              `insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
-               values ($1,$2,$3,$4,$5,$6,$7,true)
-               on conflict (service_id, code) do update set label = excluded.label
-               returning id`,
-              [svc.id, grp.code, grp.label, grp.help ?? null, grp.select_type, grp.required, gIdx + 1]
-            );
-            const groupId = Number(gRows[0]?.id);
-            if (!groupId) continue;
-            for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
-              const opt = grp.options[oIdx];
-              await sql.query(
-                `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9)
-                 on conflict (group_id, code) do nothing`,
-                [
-                  groupId,
-                  opt.code,
-                  opt.label,
-                  opt.description ?? null,
-                  opt.price_delta,
-                  opt.delta_basis,
-                  Boolean(opt.is_default),
-                  oIdx + 1,
-                  Math.max(0, Math.floor(opt.free_qty ?? 0))
-                ]
-              );
-            }
-          }
+          await seedOptionGroups(sql, svc.id, svc.option_groups);
         }
       }
       if (!hasAdmin) {
@@ -1692,6 +1785,16 @@ async function ensureNeonSchema(sql, databaseUrl) {
      from service_option_groups where service_id = 'spanduk-flexi' and code = 'mata-ayam'
      on conflict (group_id, code) do update set price_delta = excluded.price_delta,
        free_qty = excluded.free_qty, delta_basis = excluded.delta_basis, active = true`);
+      }
+      const kaosMigration = await sql.query(
+        `insert into app_settings (key, value) values ('catalog_migration_kaos', 'jenis_warna_rincian_titik')
+    on conflict (key) do nothing returning key`
+      );
+      if (kaosMigration.length > 0) {
+        await sql.query(`update service_option_groups set active = false
+     where service_id = 'kaos-dtf' and code in ('ukuran', 'posisi')`);
+        const kaos = INITIAL_SERVICES.find((s) => s.id === "kaos-dtf");
+        if (kaos) await seedOptionGroups(sql, kaos.id, kaos.option_groups);
       }
       schemaReadyForUrl = databaseUrl;
     } finally {
@@ -1754,9 +1857,13 @@ function readLocalStore() {
     }
     const parsed = JSON.parse(fs.readFileSync(storePath, "utf-8"));
     const base = createInitialLocalState();
+    const services = (parsed.services ?? base.services).map(
+      (s) => s.id === "kaos-dtf" && !s.option_groups.some((g) => g.select_type === "breakdown") ? { ...s, option_groups: base.services.find((b) => b.id === "kaos-dtf")?.option_groups ?? s.option_groups } : s
+    );
     return {
       ...base,
       ...parsed,
+      services,
       uploads: parsed.uploads ?? [],
       payments: parsed.payments ?? [],
       customers: parsed.customers ?? []
@@ -2664,7 +2771,7 @@ var storeRepo = {
         role: input.role,
         rating: input.rating,
         comment: input.comment,
-        approved: true,
+        approved: input.orderCode ? false : true,
         created_at: (/* @__PURE__ */ new Date()).toISOString()
       };
       store.reviews.unshift(review);
@@ -2678,8 +2785,8 @@ var storeRepo = {
     }
     const rows = await sql.query(
       `insert into reviews (order_id, name, rating, comment, approved)
-       values ($1, $2, $3, $4, true) returning id, created_at`,
-      [orderId, input.name, input.rating, input.comment]
+       values ($1, $2, $3, $4, $5) returning id, created_at`,
+      [orderId, input.name, input.rating, input.comment, !input.orderCode]
     );
     return {
       id: String(rows[0]?.id ?? Date.now()),
@@ -2688,7 +2795,7 @@ var storeRepo = {
       role: input.role,
       rating: input.rating,
       comment: input.comment,
-      approved: true,
+      approved: !input.orderCode,
       created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString()
     };
   },
@@ -2910,152 +3017,434 @@ var storeRepo = {
   }
 };
 
-// server/gateways/midtrans.ts
-import crypto3 from "node:crypto";
-import QRCode from "qrcode";
-var EXPIRY_MINUTES = 60;
-function midtransBaseUrl() {
-  const env = getEnv();
-  return env.midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+// src/lib/pricing.ts
+var MAX_COUNT_PIECES = 1e4;
+function countGroupOption(group) {
+  return group.options.find((o) => o.active !== false);
 }
-function midtransAuthHeader() {
-  const env = getEnv();
-  return `Basic ${Buffer.from(`${env.midtransServerKey}:`).toString("base64")}`;
+function countGroupFree(option) {
+  return Math.max(0, Math.floor(Number(option?.free_qty ?? 0)));
 }
-function makeUniqueMidtransOrderId(code, method, price, attempt = 1) {
-  const digest = crypto3.createHash("sha256").update(`${code}|${method}|${Math.round(price)}|${attempt}`).digest("hex").slice(0, 8).toUpperCase();
-  return `${code}-P${digest}`;
-}
-async function qrDataUrlFromString(qrString) {
-  return QRCode.toDataURL(qrString, {
-    margin: 1,
-    width: 512,
-    errorCorrectionLevel: "M",
-    color: { dark: "#09090b", light: "#ffffff" }
-  });
-}
-async function createMidtransCharge(order, method, attempt = 1) {
-  const env = getEnv();
-  if (!env.midtrans.enabled) {
-    throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
+function parseBreakdown(group, values) {
+  const active = group.options.filter((o) => o.active !== false);
+  if (values === void 0) {
+    const def = active.find((o) => o.is_default) ?? active[0];
+    return def ? { [def.code]: 1 } : `Isi ${group.label.toLowerCase()} terlebih dahulu.`;
   }
-  if (env.midtrans.mismatch) {
-    throw new Error(
-      `Konfigurasi Midtrans tidak cocok (${env.midtrans.keyEnvironment} vs ${env.midtrans.environment}).`
+  const counts = {};
+  for (const entry of values) {
+    const [code, raw] = entry.split(":");
+    if (!active.some((o) => o.code === code) || code in counts) {
+      return `Pilihan ${group.label.toLowerCase()} tidak valid.`;
+    }
+    if (!/^\d+$/.test(raw ?? "") || Number(raw) > MAX_COUNT_PIECES) {
+      return `Jumlah per pilihan ${group.label.toLowerCase()} harus bilangan bulat 0\u2013${MAX_COUNT_PIECES}.`;
+    }
+    counts[code] = Number(raw);
+  }
+  return counts;
+}
+function countDetail(free, count, chargeable, price) {
+  if (chargeable === 0) return `Gratis, ${free} pcs pertama`;
+  if (free === 0) return `${count} pcs \xD7 ${rupiah(price)}`;
+  return `${free} pcs pertama gratis \xB7 ${chargeable} pcs \xD7 ${rupiah(price)}`;
+}
+function toNumber(value) {
+  if (value === null || value === void 0 || value === "") return NaN;
+  return Number(String(value).replace(/[^\d.,]/g, "").replace(",", "."));
+}
+function round2(value) {
+  return Math.round(value * 100) / 100;
+}
+function normalizeSelection(selected) {
+  const out = {};
+  if (!selected) return out;
+  for (const [key, value] of Object.entries(selected)) {
+    const list = Array.isArray(value) ? value : value ? [value] : [];
+    const clean = Array.from(
+      new Set(list.filter((v) => typeof v === "string" && v.length > 0))
+    );
+    out[key] = clean;
+  }
+  return out;
+}
+function emptyQuote(unit, error) {
+  return {
+    price: null,
+    subtotal: null,
+    qty: null,
+    unitRate: null,
+    area: null,
+    unit,
+    lines: [],
+    options: [],
+    snapshot: null,
+    error
+  };
+}
+function optionDeltaDetail(option, mode, unit) {
+  if (option.delta_basis === "order" || mode === "flat") {
+    return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)} sekali`;
+  }
+  const suffix = mode === "area" ? "/m\xB2" : `/${unit}`;
+  return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)}${suffix}`;
+}
+function calculateQuote(service, input = {}) {
+  const mode = service.pricing_model ?? "flat";
+  const unit = service.unit_label || (mode === "area" ? "m\xB2" : "unit");
+  const rate = Number(service.price_from ?? 0);
+  const groups = service.option_groups ?? [];
+  const selected = normalizeSelection(input.selected);
+  let multiplier = 1;
+  let qty = null;
+  let area = null;
+  let width = null;
+  let height = null;
+  const breakdownGroup = groups.find((g) => g.select_type === "breakdown");
+  let breakdownCounts = null;
+  if (breakdownGroup) {
+    const parsed = parseBreakdown(breakdownGroup, selected[breakdownGroup.code]);
+    if (typeof parsed === "string") return emptyQuote(unit, parsed);
+    breakdownCounts = parsed;
+  }
+  if (mode === "area") {
+    width = toNumber(input.widthCm);
+    height = toNumber(input.heightCm);
+    if (!Number.isFinite(width) || width <= 0) {
+      return emptyQuote(unit, "Isi lebar dalam cm (contoh: 300).");
+    }
+    if (!Number.isFinite(height) || height <= 0) {
+      return emptyQuote(unit, "Isi tinggi dalam cm (contoh: 100).");
+    }
+    if (width > 2e3 || height > 2e3) {
+      return emptyQuote(unit, "Ukuran maksimal 2000 cm (20 meter) per sisi.");
+    }
+    const minArea = Math.max(0.01, Number(service.min_area_m2 ?? 1));
+    area = round2(width * height / 1e4);
+    multiplier = Math.max(minArea, area);
+    qty = round2(multiplier);
+  } else if (mode === "per_unit") {
+    qty = breakdownCounts ? Object.values(breakdownCounts).reduce((sum, n) => sum + n, 0) : toNumber(input.qty);
+    const minQty = Number(service.min_qty ?? 1);
+    const maxQty = Number(service.max_qty ?? 1e4);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      return emptyQuote(unit, breakdownCounts ? "Isi rincian minimal 1 pcs." : `Isi jumlah dalam ${unit}.`);
+    }
+    if (qty < minQty) return emptyQuote(unit, `Minimal ${formatQty(minQty)} ${unit}.`);
+    if (qty > maxQty) return emptyQuote(unit, `Maksimal ${formatQty(maxQty)} ${unit}.`);
+    multiplier = qty;
+  }
+  if (rate <= 0) {
+    return emptyQuote(
+      unit,
+      "Harga layanan menyesuaikan brief. Kirim detail kebutuhan agar admin mengonfirmasi harga."
     );
   }
-  const meta = GATEWAY_PAYMENT_METHODS.find((m) => m.id === method);
-  if (!meta) {
-    throw new Error("Metode pembayaran gateway tidak dikenal.");
-  }
-  const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
-  const body = {
-    payment_type: meta.kind === "qris" ? "qris" : "bank_transfer",
-    transaction_details: {
-      order_id: orderIdUsed,
-      gross_amount: Math.round(order.price)
-    },
-    customer_details: {
-      first_name: order.name,
-      phone: order.wa
-    },
-    custom_expiry: {
-      expiry_duration: EXPIRY_MINUTES,
-      unit: "minute"
-    }
-  };
-  if (meta.kind === "qris") {
-    body.qris = { acquirer: "gopay" };
+  const baseAmount = Math.round(rate * multiplier);
+  const lines = [];
+  const options = [];
+  if (mode === "area") {
+    lines.push({
+      label: service.name,
+      detail: `${formatQty(multiplier)} m\xB2 \xD7 ${rupiah(rate)}`,
+      amount: baseAmount
+    });
+  } else if (mode === "per_unit") {
+    lines.push({
+      label: service.name,
+      detail: `${formatQty(multiplier)} ${unit} \xD7 ${rupiah(rate)}`,
+      amount: baseAmount
+    });
   } else {
-    body.bank_transfer = { bank: method.replace("_va", "") };
+    lines.push({
+      label: service.name,
+      detail: "Harga paket dasar",
+      amount: baseAmount
+    });
   }
-  const response = await fetch(`${midtransBaseUrl()}/v2/charge`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-      authorization: midtransAuthHeader(),
-      "Idempotency-Key": orderIdUsed
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(2e4)
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.transaction_id || !data.transaction_status) {
-    throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
-  }
-  const qrString = data.qr_string;
-  let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
-  if (!qrDataUrl && method === "qris") {
-    const action = data.actions?.find((item) => item.name === "generate-qr-code-v2") ?? data.actions?.find((item) => item.name === "generate-qr-code");
-    if (action?.url) {
-      const qrRes = await fetch(action.url, {
-        headers: { authorization: midtransAuthHeader() },
-        signal: AbortSignal.timeout(12e3)
-      }).catch(() => null);
-      if (qrRes?.ok) {
-        const buf = Buffer.from(await qrRes.arrayBuffer());
-        const contentType = qrRes.headers.get("content-type") ?? "image/png";
-        qrDataUrl = `data:${contentType};base64,${buf.toString("base64")}`;
+  let optionsSum = 0;
+  for (const group of groups) {
+    if (group.select_type === "breakdown") {
+      const counts = breakdownCounts ?? {};
+      for (const opt of group.options) {
+        const count = opt.active === false ? 0 : counts[opt.code] ?? 0;
+        if (count <= 0) continue;
+        const amount = Math.round(count * opt.price_delta);
+        optionsSum += amount;
+        options.push({
+          group: group.code,
+          group_label: group.label,
+          code: opt.code,
+          label: `${opt.label} (${count} pcs)`,
+          amount
+        });
+        if (amount > 0) {
+          lines.push({
+            label: `${group.label}: ${opt.label}`,
+            detail: `${count} pcs \xD7 +${rupiah(opt.price_delta)}/pcs`,
+            amount
+          });
+        }
+      }
+      continue;
+    }
+    if (group.select_type === "count") {
+      const opt = countGroupOption(group);
+      if (!opt) continue;
+      const free = countGroupFree(opt);
+      const raw = selected[group.code]?.[0] ?? String(free);
+      const count = Number(raw);
+      if (!/^\d+$/.test(raw) || count > MAX_COUNT_PIECES) {
+        return emptyQuote(unit, `Jumlah ${group.label.toLowerCase()} harus bilangan bulat 0\u2013${MAX_COUNT_PIECES}.`);
+      }
+      const chargeable = Math.max(0, count - free);
+      const amount = Math.round(chargeable * opt.price_delta);
+      optionsSum += amount;
+      if (count > 0) {
+        options.push({
+          group: group.code,
+          group_label: group.label,
+          code: opt.code,
+          label: `${count} pcs`,
+          amount
+        });
+        lines.push({
+          label: `${group.label}: ${count} pcs`,
+          detail: countDetail(free, count, chargeable, opt.price_delta),
+          amount
+        });
+      }
+      continue;
+    }
+    const chosen = selected[group.code]?.length ? selected[group.code] : group.options.filter((o) => o.is_default).map((o) => o.code);
+    if (group.select_type === "single" && chosen.length > 1) {
+      return emptyQuote(unit, `Pilih satu opsi untuk ${group.label}.`);
+    }
+    if (group.required && chosen.length === 0) {
+      return emptyQuote(unit, `Pilih ${group.label.toLowerCase()} terlebih dahulu.`);
+    }
+    for (const code of chosen) {
+      const opt = group.options.find((o) => o.code === code && o.active !== false);
+      if (!opt) continue;
+      const amount = opt.delta_basis === "order" || mode === "flat" ? Math.round(opt.price_delta) : Math.round(opt.price_delta * multiplier);
+      optionsSum += amount;
+      options.push({
+        group: group.code,
+        group_label: group.label,
+        code: opt.code,
+        label: opt.label,
+        amount
+      });
+      if (amount > 0) {
+        lines.push({
+          label: `${group.label}: ${opt.label}`,
+          detail: optionDeltaDetail(opt, mode, unit),
+          amount
+        });
       }
     }
   }
-  const va = data.va_numbers?.[0];
-  const expiresAt = data.expiry_time ? (/* @__PURE__ */ new Date(data.expiry_time.replace(" ", "T") + "+07:00")).toISOString() : new Date(Date.now() + EXPIRY_MINUTES * 6e4).toISOString();
-  return {
-    method,
-    transactionId: data.transaction_id,
-    orderIdUsed: data.order_id ?? orderIdUsed,
-    status: data.transaction_status,
-    expiresAt,
-    qrString,
-    qrDataUrl,
-    vaNumber: va?.va_number ?? data.permata_va_number,
-    bank: meta.bank ?? va?.bank?.toUpperCase()
-  };
-}
-async function getMidtransStatus(orderIdUsed) {
-  const env = getEnv();
-  if (!env.midtrans.enabled) return null;
-  const response = await fetch(
-    `${midtransBaseUrl()}/v2/${encodeURIComponent(orderIdUsed)}/status`,
-    {
-      method: "GET",
-      headers: {
-        accept: "application/json",
-        authorization: midtransAuthHeader()
-      },
-      signal: AbortSignal.timeout(15e3)
+  const rawSubtotal = baseAmount + optionsSum;
+  let total = rawSubtotal;
+  let minAdjustment = 0;
+  const minPrice = Number(service.min_price ?? 0);
+  if (minPrice > 0 && total < minPrice) {
+    minAdjustment = minPrice - total;
+    total = minPrice;
+    lines.push({
+      label: "Penyesuaian minimum order",
+      detail: `Minimum ${rupiah(minPrice)}`,
+      amount: minAdjustment
+    });
+  }
+  let roundingAdjustment = 0;
+  const roundTo = Number(service.round_to ?? 0);
+  if (roundTo > 0) {
+    const rounded = Math.ceil((total - 1e-6) / roundTo) * roundTo;
+    roundingAdjustment = rounded - total;
+    if (roundingAdjustment > 0) {
+      lines.push({
+        label: `Pembulatan ke ${rupiah(roundTo)}`,
+        amount: roundingAdjustment
+      });
+      total = rounded;
     }
-  );
-  if (!response.ok) return null;
-  const data = await response.json().catch(() => null);
-  if (!data?.transaction_status || !data.gross_amount) return null;
+  }
+  const measure = [];
+  if (mode === "area" && width != null && height != null) {
+    measure.push(
+      `Ukuran: ${formatQty(width)} \xD7 ${formatQty(height)} cm (${formatQty(area ?? 0)} m\xB2, tagih ${formatQty(multiplier)} m\xB2)`
+    );
+  } else if (mode === "per_unit" && qty != null) {
+    measure.push(`Jumlah: ${formatQty(qty)} ${unit}`);
+  }
+  for (const group of groups) {
+    const chosen = options.filter((o) => o.group === group.code);
+    if (chosen.length) {
+      measure.push(`${group.label}: ${chosen.map((o) => o.label).join(", ")}`);
+    }
+  }
+  const snapshot = {
+    version: 1,
+    mode,
+    summary: measure.join("\n"),
+    qty,
+    unit,
+    width_cm: width,
+    height_cm: height,
+    area_m2: area,
+    rate,
+    base_amount: baseAmount,
+    lines,
+    options,
+    subtotal: rawSubtotal,
+    min_adjustment: minAdjustment,
+    rounding_adjustment: roundingAdjustment,
+    total
+  };
   return {
-    transactionStatus: data.transaction_status,
-    fraudStatus: data.fraud_status,
-    grossAmount: data.gross_amount,
-    transactionId: data.transaction_id,
-    paymentType: data.payment_type
+    price: total,
+    subtotal: rawSubtotal,
+    qty,
+    unitRate: rate,
+    area,
+    unit,
+    lines,
+    options,
+    snapshot
   };
 }
-function verifyMidtransSignature(orderId, statusCode, grossAmount, given) {
-  if (!/^[0-9a-f]{128}$/i.test(given)) return false;
-  const env = getEnv();
-  const actual = Buffer.from(given, "hex");
-  const keys = [env.midtransSignatureKey, env.midtransServerKey].filter(Boolean);
-  return keys.some((key) => {
-    const expectedHex = crypto3.createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${key}`).digest("hex");
-    const expected = Buffer.from(expectedHex, "hex");
-    return expected.length === actual.length && crypto3.timingSafeEqual(expected, actual);
+function calculatePromoDiscount(promo, subtotal) {
+  if (!promo) return { discount: 0, error: "Kode promo tidak ditemukan." };
+  if (!promo.active) return { discount: 0, error: "Kode promo sudah tidak aktif." };
+  const base = Number(subtotal ?? 0);
+  if (base <= 0) return { discount: 0, error: "Isi spesifikasi pesanan terlebih dahulu." };
+  if (promo.min_order > 0 && base < promo.min_order) {
+    return {
+      discount: 0,
+      error: `Minimum order untuk kode ini ${rupiah(promo.min_order)}.`
+    };
+  }
+  let discount = 0;
+  if (promo.type === "percent") {
+    discount = Math.round(base * Math.max(0, promo.value) / 100);
+    if (promo.max_discount != null && promo.max_discount > 0) {
+      discount = Math.min(discount, Math.round(promo.max_discount));
+    }
+  } else {
+    discount = Math.round(Math.max(0, promo.value));
+  }
+  return { discount: Math.max(0, Math.min(discount, base)) };
+}
+
+// server/lib/rate-limit.ts
+import rateLimit from "express-rate-limit";
+function authLimiter() {
+  return rateLimit({
+    windowMs: 15 * 60 * 1e3,
+    limit: 20,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { ok: false, error: "Terlalu banyak percobaan. Coba lagi beberapa menit." }
   });
 }
-function isMidtransSettled(status) {
-  return status === "settlement" || status === "capture";
+function writeLimiter() {
+  return rateLimit({
+    windowMs: 10 * 60 * 1e3,
+    limit: 60,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { ok: false, error: "Permohonan terlalu sering. Harap tunggu sebentar." }
+  });
+}
+function webhookLimiter() {
+  return rateLimit({
+    windowMs: 60 * 1e3,
+    limit: 240,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: { ok: false, error: "Rate limit exceeded" }
+  });
+}
+
+// server/routes/public.ts
+function mountPublicRoutes(app2) {
+  app2.get("/api", (_req, res) => {
+    res.json({ ok: true, name: "in.torma api", status: "ready" });
+  });
+  app2.get("/api/health", async (_req, res) => {
+    const env = getEnv();
+    const db = await storeRepo.checkHealth();
+    res.status(db.ok ? 200 : 503).json({
+      ok: db.ok,
+      db: db.driver,
+      latencyMs: db.latencyMs,
+      gateways: {
+        midtrans: env.midtrans.enabled,
+        midtransEnv: env.midtrans.environment,
+        wa: env.waConfigured,
+        waProvider: env.waProvider,
+        drive: env.driveEnabled
+      },
+      time: (/* @__PURE__ */ new Date()).toISOString()
+    });
+  });
+  app2.get("/api/bootstrap", async (_req, res) => {
+    const env = getEnv();
+    const [activeServices, settings, approvedReviews, orders] = await Promise.all([
+      storeRepo.getServices(false),
+      storeRepo.getSettings(),
+      storeRepo.getReviews(true),
+      storeRepo.getOrders()
+    ]);
+    const publicActivity = orders.filter((o) => o.status !== "batal").slice(0, 6).map((o) => ({
+      id: o.id,
+      service: o.service_label,
+      status: o.status,
+      created_at: o.created_at
+    }));
+    res.json({
+      services: activeServices,
+      settings,
+      reviews: approvedReviews,
+      activity: publicActivity,
+      gateways: {
+        midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+        midtransEnvironment: env.midtrans.environment,
+        driveEnabled: env.driveEnabled,
+        waProvider: env.waProvider,
+        waConfigured: env.waConfigured,
+        siteUrl: env.siteUrl,
+        vapidPublicKey: env.vapidPublicKey
+      }
+    });
+  });
+  app2.post("/api/promo/validate", writeLimiter(), async (req, res) => {
+    const { code, subtotal } = req.body ?? {};
+    const normalized = String(code ?? "").trim().toUpperCase();
+    if (!normalized) {
+      return res.status(400).json({ valid: false, error: "Masukkan kode promo." });
+    }
+    const promo = await storeRepo.findPromoByCode(normalized);
+    const result = calculatePromoDiscount(promo, Number(subtotal ?? 0));
+    if (result.error) {
+      return res.status(400).json({ valid: false, error: result.error });
+    }
+    res.json({
+      valid: true,
+      promo: {
+        code: promo.code,
+        description: promo.description,
+        type: promo.type,
+        value: promo.value
+      },
+      discount: result.discount
+    });
+  });
 }
 
 // server/gateways/whatsapp.ts
-import crypto4 from "node:crypto";
+import crypto3 from "node:crypto";
 var FONNTE_BASE = "https://api.fonnte.com";
 var META_GRAPH_BASE = "https://graph.facebook.com";
 var MAX_LENGTH = 4e3;
@@ -3294,28 +3683,583 @@ async function lookupWhatsAppStatus() {
 }
 function verifyWebhookSecret(given, expected) {
   if (!given || !expected) return false;
-  const a = crypto4.createHash("sha256").update(given).digest();
-  const b = crypto4.createHash("sha256").update(expected).digest();
-  return a.length === b.length && crypto4.timingSafeEqual(a, b);
+  const a = crypto3.createHash("sha256").update(given).digest();
+  const b = crypto3.createHash("sha256").update(expected).digest();
+  return a.length === b.length && crypto3.timingSafeEqual(a, b);
 }
 function verifyMetaSignature(rawBody, signatureHeader) {
   const env = getEnv();
   if (!env.metaWaAppSecret || !signatureHeader) return false;
-  const expected = `sha256=${crypto4.createHmac("sha256", env.metaWaAppSecret).update(rawBody).digest("hex")}`;
+  const expected = `sha256=${crypto3.createHmac("sha256", env.metaWaAppSecret).update(rawBody).digest("hex")}`;
   const a = Buffer.from(signatureHeader);
   const b = Buffer.from(expected);
-  return a.length === b.length && crypto4.timingSafeEqual(a, b);
+  return a.length === b.length && crypto3.timingSafeEqual(a, b);
 }
 
-// server/gateways/drive.ts
+// src/lib/customer.ts
+var WA_SHAPE_RE = /^\+?[\d\s().-]{6,}$/;
+function parseCustomerQuery(raw) {
+  const text = String(raw ?? "").trim();
+  const code = normalizeCode(text);
+  const wa = normalizeWA(text);
+  let kind = "none";
+  if (text) {
+    if (/^INT-?/.test(code)) kind = "code";
+    else if (WA_SHAPE_RE.test(text) && wa) kind = "wa";
+    else if (isValidCode(code)) kind = "code";
+    else kind = "nama";
+  }
+  return { kind, code, wa, text };
+}
+function digitsOf(value) {
+  return String(value ?? "").replace(/\D/g, "");
+}
+function phoneOf(value) {
+  return normalizeWA(value) || digitsOf(value);
+}
+function isOrderOwnedBy(order, wa) {
+  const claimed = phoneOf(wa);
+  return claimed.length >= 8 && phoneOf(order.wa) === claimed;
+}
+function orderTime(order) {
+  const time = new Date(order.created_at).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+function buildCustomerProfile(orders, overrides) {
+  const sorted = [...orders].sort((a, b) => orderTime(a) - orderTime(b));
+  const first = sorted[0] ?? null;
+  const last = sorted[sorted.length - 1] ?? null;
+  const wa = phoneOf(overrides?.wa ?? "") || (last ? phoneOf(last.wa) : "");
+  const name = (overrides?.name ?? "").trim() || (last?.name ?? "").trim() || "Pelanggan in.torma";
+  if (!wa && !orders.length) return null;
+  return {
+    wa,
+    name,
+    orders: orders.length,
+    first_at: first?.created_at ?? null,
+    last_at: last?.created_at ?? null
+  };
+}
+function toCustomerOrderMatch(order) {
+  return {
+    code: order.code,
+    service_label: order.service_label,
+    status: order.status,
+    customer_name: order.name,
+    price: order.price,
+    paid: order.paid,
+    created_at: order.created_at
+  };
+}
+
+// server/lib/middleware.ts
+import crypto4 from "node:crypto";
+function timingSafeEqualStr(a, b) {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ab.length !== bb.length) return false;
+  return crypto4.timingSafeEqual(ab, bb);
+}
+function signAdminToken(actor) {
+  const env = getEnv();
+  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1e3;
+  const nonce = crypto4.randomBytes(8).toString("hex");
+  const actorB64 = Buffer.from(actor).toString("base64url");
+  const payload = `${actorB64}.${expiresAt}.${nonce}`;
+  const sig = crypto4.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
+  return `${payload}.${sig}`;
+}
+function verifyAdminHeader(req) {
+  const auth = req.headers.authorization;
+  if (!auth?.startsWith("Bearer ")) return { ok: false, actor: "admin" };
+  const token = auth.slice(7).trim();
+  const parts = token.split(".");
+  if (parts.length !== 4) return { ok: false, actor: "admin" };
+  const [actorB64, expStr, nonce, sig] = parts;
+  const expiresAt = Number(expStr);
+  if (!actorB64 || !Number.isFinite(expiresAt) || expiresAt < Date.now()) {
+    return { ok: false, actor: "admin" };
+  }
+  const env = getEnv();
+  const payload = `${actorB64}.${expStr}.${nonce}`;
+  const expected = crypto4.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
+  if (!timingSafeEqualStr(sig, expected)) return { ok: false, actor: "admin" };
+  try {
+    return { ok: true, actor: Buffer.from(actorB64, "base64url").toString("utf8") || "admin" };
+  } catch {
+    return { ok: true, actor: "admin" };
+  }
+}
+
+// server/routes/orders.ts
+function mountOrderRoutes(app2) {
+  app2.post("/api/orders", writeLimiter(), async (req, res) => {
+    const body = req.body ?? {};
+    const services = await storeRepo.getServices(false);
+    const service = services.find((s) => s.id === body.serviceId && s.active);
+    if (!service) {
+      return res.status(400).json({ error: "Layanan tidak ditemukan atau sedang nonaktif." });
+    }
+    const name = String(body.name ?? "").trim();
+    const wa = normalizeWA(String(body.wa ?? ""));
+    const brief = String(body.brief ?? "").trim();
+    const fileLink = String(body.fileLink ?? "").trim();
+    const fileName = String(body.fileName ?? "").trim();
+    const promoInput = String(body.promoCode ?? "").trim().toUpperCase();
+    const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
+    if (name.length < 2) {
+      return res.status(400).json({ error: "Nama lengkap minimal 2 karakter." });
+    }
+    if (!wa) {
+      return res.status(400).json({ error: "Nomor WhatsApp tidak valid (contoh: 081234567890)." });
+    }
+    if (service.category === "design" && !body.designAck) {
+      return res.status(400).json({ error: "Centang persetujuan spesifikasi paket desain sebelum mengirim." });
+    }
+    if (service.requires_file && !fileLink && !fileName && brief.length < 10) {
+      return res.status(400).json({
+        error: "Layanan cetak memerlukan link file siap cetak atau catatan spesifikasi di brief."
+      });
+    }
+    let subtotal = null;
+    let total = null;
+    let discountAmount = 0;
+    let appliedPromo = "";
+    let snapshot = null;
+    let qty = null;
+    let widthCm = null;
+    let heightCm = null;
+    let unitRate = null;
+    if (service.price_from > 0) {
+      const quote = calculateQuote(service, {
+        qty: body.qty,
+        widthCm: body.widthCm,
+        heightCm: body.heightCm,
+        selected: body.selected
+      });
+      if (quote.error || quote.price == null) {
+        return res.status(400).json({ error: quote.error || "Spesifikasi belum lengkap." });
+      }
+      subtotal = quote.price;
+      total = quote.price;
+      snapshot = quote.snapshot;
+      qty = quote.qty;
+      widthCm = quote.snapshot?.width_cm ?? null;
+      heightCm = quote.snapshot?.height_cm ?? null;
+      unitRate = quote.unitRate;
+      if (promoInput) {
+        const promo = await storeRepo.findPromoByCode(promoInput);
+        const promoRes = calculatePromoDiscount(promo, subtotal);
+        if (!promoRes.error && promo) {
+          discountAmount = promoRes.discount;
+          total = Math.max(0, subtotal - discountAmount);
+          appliedPromo = promo.code;
+        }
+      }
+    }
+    const newOrder = await storeRepo.createOrder({
+      service,
+      name,
+      wa,
+      brief,
+      fileLink,
+      fileName: fileName || void 0,
+      qty,
+      widthCm,
+      heightCm,
+      unitRate,
+      subtotal,
+      discountAmount,
+      promoCode: appliedPromo,
+      total,
+      deadlineAt,
+      snapshot
+    });
+    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(
+      logger.swallow(null, { msg: "upsert customer failed (create order)", fields: { orderCode: newOrder.code } })
+    );
+    await storeRepo.addAudit("pelanggan", "ORDER_CREATED", newOrder.code, `${name} memesan ${service.name}`);
+    const env = getEnv();
+    if (env.waConfigured) {
+      const trackUrl = `${env.siteUrl}/lacak/${newOrder.code}`;
+      const customerMsg = formatStudioWhatsAppOrderCreated({
+        code: newOrder.code,
+        name: newOrder.name,
+        service: newOrder.service_label,
+        total: newOrder.price,
+        deadlineAt: newOrder.deadline_at,
+        trackUrl
+      });
+      const waCust = await sendWhatsAppMessage(newOrder.wa, customerMsg);
+      await storeRepo.enqueueWaOutbox(newOrder.wa, customerMsg, `order-${newOrder.code}`, waCust.ok, waCust.error);
+      if (env.adminWaNumber && env.adminWaNumber !== newOrder.wa) {
+        const adminMsg = `Pesanan baru ${newOrder.code}
+${newOrder.name} (${newOrder.wa})
+${newOrder.service_label}`;
+        const waAdm = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+        await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `admin-${newOrder.code}`, waAdm.ok, waAdm.error);
+      }
+    }
+    res.status(201).json({ order: newOrder });
+  });
+  app2.get("/api/orders/:code", async (req, res) => {
+    const code = normalizeCode(req.params.code);
+    if (!isValidCode(code)) {
+      return res.status(400).json({ error: "Format kode pesanan tidak valid (contoh: INT-011226001)." });
+    }
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get("x-customer-wa") ?? "");
+    if (!isAdmin && !normalizeWA(claimedWa)) {
+      return res.status(401).json({
+        error: "Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.",
+        needsWa: true
+      });
+    }
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order || !isAdmin && !isOrderOwnedBy(order, claimedWa)) {
+      return res.status(404).json({
+        error: "Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai."
+      });
+    }
+    const [related, settings] = await Promise.all([
+      storeRepo.getOrdersByWa(order.wa),
+      storeRepo.getSettings()
+    ]);
+    const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
+    const customer = await storeRepo.upsertCustomer({ wa: order.wa, name: order.name }).catch(logger.swallow(null, { msg: "get customer profile failed", fields: { orderCode: order.code } })) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
+    const env = getEnv();
+    res.json({
+      order,
+      settings,
+      customer,
+      midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch
+    });
+  });
+  app2.post("/api/orders/:code/payment-proof", writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const note = String(req.body?.note ?? "").trim().slice(0, 500);
+    if (note.length < 4) {
+      return res.status(400).json({ error: "Tulis nama pengirim atau nomor referensi transfer." });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    const isAdmin = verifyAdminHeader(req).ok;
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
+    if (!existing || !isAdmin && !isOwner) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    if (existing.paid) return res.status(409).json({ error: "Pesanan ini sudah lunas." });
+    if (existing.payment_status === "pending_review") {
+      return res.status(409).json({ error: "Bukti pembayaran pesanan ini sedang menunggu pemeriksaan admin." });
+    }
+    const order = await storeRepo.saveManualPaymentProof(code, note);
+    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", "PAYMENT_PROOF_SUBMITTED", code, note);
+    res.json({ order });
+  });
+}
+
+// server/gateways/midtrans.ts
 import crypto5 from "node:crypto";
+import QRCode from "qrcode";
+var EXPIRY_MINUTES = 60;
+function midtransBaseUrl() {
+  const env = getEnv();
+  return env.midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+}
+function midtransAuthHeader() {
+  const env = getEnv();
+  return `Basic ${Buffer.from(`${env.midtransServerKey}:`).toString("base64")}`;
+}
+function makeUniqueMidtransOrderId(code, method, price, attempt = 1) {
+  const digest = crypto5.createHash("sha256").update(`${code}|${method}|${Math.round(price)}|${attempt}`).digest("hex").slice(0, 8).toUpperCase();
+  return `${code}-P${digest}`;
+}
+async function qrDataUrlFromString(qrString) {
+  return QRCode.toDataURL(qrString, {
+    margin: 1,
+    width: 512,
+    errorCorrectionLevel: "M",
+    color: { dark: "#09090b", light: "#ffffff" }
+  });
+}
+async function createMidtransCharge(order, method, attempt = 1) {
+  const env = getEnv();
+  if (!env.midtrans.enabled) {
+    throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
+  }
+  if (env.midtrans.mismatch) {
+    throw new Error(
+      `Konfigurasi Midtrans tidak cocok (${env.midtrans.keyEnvironment} vs ${env.midtrans.environment}).`
+    );
+  }
+  const meta = GATEWAY_PAYMENT_METHODS.find((m) => m.id === method);
+  if (!meta) {
+    throw new Error("Metode pembayaran gateway tidak dikenal.");
+  }
+  const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
+  const body = {
+    payment_type: meta.kind === "qris" ? "qris" : "bank_transfer",
+    transaction_details: {
+      order_id: orderIdUsed,
+      gross_amount: Math.round(order.price)
+    },
+    customer_details: {
+      first_name: order.name,
+      phone: order.wa
+    },
+    custom_expiry: {
+      expiry_duration: EXPIRY_MINUTES,
+      unit: "minute"
+    }
+  };
+  if (meta.kind === "qris") {
+    body.qris = { acquirer: "gopay" };
+  } else {
+    body.bank_transfer = { bank: method.replace("_va", "") };
+  }
+  const response = await fetch(`${midtransBaseUrl()}/v2/charge`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json",
+      authorization: midtransAuthHeader(),
+      "Idempotency-Key": orderIdUsed
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(2e4)
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.transaction_id || !data.transaction_status) {
+    throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
+  }
+  const qrString = data.qr_string;
+  let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
+  if (!qrDataUrl && method === "qris") {
+    const action = data.actions?.find((item) => item.name === "generate-qr-code-v2") ?? data.actions?.find((item) => item.name === "generate-qr-code");
+    if (action?.url) {
+      const qrRes = await fetch(action.url, {
+        headers: { authorization: midtransAuthHeader() },
+        signal: AbortSignal.timeout(12e3)
+      }).catch(() => null);
+      if (qrRes?.ok) {
+        const buf = Buffer.from(await qrRes.arrayBuffer());
+        const contentType = qrRes.headers.get("content-type") ?? "image/png";
+        qrDataUrl = `data:${contentType};base64,${buf.toString("base64")}`;
+      }
+    }
+  }
+  const va = data.va_numbers?.[0];
+  const expiresAt = data.expiry_time ? (/* @__PURE__ */ new Date(data.expiry_time.replace(" ", "T") + "+07:00")).toISOString() : new Date(Date.now() + EXPIRY_MINUTES * 6e4).toISOString();
+  return {
+    method,
+    transactionId: data.transaction_id,
+    orderIdUsed: data.order_id ?? orderIdUsed,
+    status: data.transaction_status,
+    expiresAt,
+    qrString,
+    qrDataUrl,
+    vaNumber: va?.va_number ?? data.permata_va_number,
+    bank: meta.bank ?? va?.bank?.toUpperCase()
+  };
+}
+async function getMidtransStatus(orderIdUsed) {
+  const env = getEnv();
+  if (!env.midtrans.enabled) return null;
+  const response = await fetch(
+    `${midtransBaseUrl()}/v2/${encodeURIComponent(orderIdUsed)}/status`,
+    {
+      method: "GET",
+      headers: {
+        accept: "application/json",
+        authorization: midtransAuthHeader()
+      },
+      signal: AbortSignal.timeout(15e3)
+    }
+  );
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => null);
+  if (!data?.transaction_status || !data.gross_amount) return null;
+  return {
+    transactionStatus: data.transaction_status,
+    fraudStatus: data.fraud_status,
+    grossAmount: data.gross_amount,
+    transactionId: data.transaction_id,
+    paymentType: data.payment_type
+  };
+}
+function verifyMidtransSignature(orderId, statusCode, grossAmount, given) {
+  if (!/^[0-9a-f]{128}$/i.test(given)) return false;
+  const env = getEnv();
+  const actual = Buffer.from(given, "hex");
+  const keys = [env.midtransSignatureKey, env.midtransServerKey].filter(Boolean);
+  return keys.some((key) => {
+    const expectedHex = crypto5.createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${key}`).digest("hex");
+    const expected = Buffer.from(expectedHex, "hex");
+    return expected.length === actual.length && crypto5.timingSafeEqual(expected, actual);
+  });
+}
+function isMidtransSettled(status) {
+  return status === "settlement" || status === "capture";
+}
+
+// server/routes/payment.ts
+function mountPaymentRoutes(app2) {
+  app2.post("/api/payment/charge", writeLimiter(), async (req, res) => {
+    const env = getEnv();
+    if (!env.midtrans.enabled) {
+      return res.status(503).json({ error: "Payment gateway Midtrans belum diaktifkan." });
+    }
+    const code = normalizeCode(String(req.body?.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const method = String(req.body?.method ?? "qris");
+    const order = await storeRepo.getOrderByCode(code);
+    const isAdmin = verifyAdminHeader(req).ok;
+    if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    if (order.paid) return res.status(400).json({ error: "Pesanan ini sudah lunas." });
+    if (!order.price || order.price < 1e3) {
+      return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
+    }
+    try {
+      const pending = await storeRepo.getPendingMidtransCharge(order);
+      const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (method === "qris" ? pending.qr_string : pending.va_number);
+      if (pending && reusable) {
+        return res.json({
+          method,
+          transactionId: pending.order_id_used,
+          orderIdUsed: pending.order_id_used,
+          status: "pending",
+          expiresAt: pending.expires_at,
+          qrString: pending.qr_string,
+          qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
+          vaNumber: pending.va_number,
+          bank: pending.bank
+        });
+      }
+      const charge = await createMidtransCharge(
+        { code: order.code, price: order.price, name: order.name, wa: order.wa },
+        method,
+        Date.now()
+      );
+      await storeRepo.saveMidtransCharge(order.id, {
+        order_code: order.code,
+        provider: "midtrans",
+        method: charge.method,
+        amount: order.price,
+        status: "pending",
+        order_id_used: charge.orderIdUsed,
+        expires_at: charge.expiresAt,
+        qr_string: charge.qrString,
+        va_number: charge.vaNumber,
+        bank: charge.bank
+      });
+      await storeRepo.addAudit("pelanggan", "MIDTRANS_CHARGE_CREATED", order.code, `${charge.method} \xB7 ${charge.orderIdUsed}`);
+      res.json(charge);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : "Gagal membuat tagihan Midtrans."
+      });
+    }
+  });
+  app2.get("/api/payment/status", async (req, res) => {
+    const code = normalizeCode(String(req.query.code ?? ""));
+    if (!isValidCode(code)) {
+      return res.status(400).json({ ok: false, error: "Kode pesanan tidak valid." });
+    }
+    const order = await storeRepo.getOrderByCode(code);
+    const isAdmin = verifyAdminHeader(req).ok;
+    if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) {
+      return res.status(404).json({ ok: false, error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    if (order.paid) return res.json({ ok: true, paid: true, status: order.status });
+    const pending = await storeRepo.getPendingMidtransCharge(order);
+    if (!pending?.order_id_used) {
+      return res.json({ ok: true, paid: false, pending: false, status: order.status });
+    }
+    const status = await getMidtransStatus(pending.order_id_used).catch(
+      logger.swallow(null, { msg: "midtrans status check failed (reusable charge)", fields: { txId: pending.order_id_used } })
+    );
+    const amountMatches = Boolean(status && matchesMidtransInvoice({
+      receivedOrderId: pending.order_id_used,
+      expectedOrderId: pending.order_id_used,
+      notificationAmount: pending.amount,
+      transactionAmount: status.grossAmount,
+      invoiceAmount: pending.amount,
+      orderAmount: order.price
+    }));
+    if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
+      const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
+      if (!updated) return res.status(409).json({ ok: false, error: "Invoice tidak lagi cocok dengan pesanan." });
+      await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
+      return res.json({ ok: true, paid: true, status: updated.status });
+    }
+    res.json({
+      ok: true,
+      paid: false,
+      pending: true,
+      method: pending.method,
+      expiresAt: pending.expires_at,
+      transactionStatus: status?.transactionStatus ?? "pending"
+    });
+  });
+  app2.post("/api/payment/webhook", webhookLimiter(), async (req, res) => {
+    const env = getEnv();
+    if (!env.midtrans.enabled) return res.status(503).json({ ok: false });
+    const body = req.body ?? {};
+    const orderId = String(body.order_id ?? "");
+    const statusCode = String(body.status_code ?? "");
+    const grossAmount = String(body.gross_amount ?? "");
+    const signature = String(body.signature_key ?? "");
+    if (!orderId || !statusCode || !grossAmount || !signature) {
+      return res.status(400).json({ ok: false, error: "Payload tidak lengkap." });
+    }
+    if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) {
+      return res.status(403).json({ ok: false, error: "Signature tidak cocok." });
+    }
+    if (!/^INT-\d{9,12}(?:-P[A-Z0-9-]+)?$/i.test(orderId)) {
+      return res.status(400).json({ ok: false, error: "ID transaksi tidak valid." });
+    }
+    const fresh = await getMidtransStatus(orderId).catch(
+      logger.swallow(null, { msg: "midtrans status check failed (webhook)", fields: { txId: orderId } })
+    );
+    if (!fresh) return res.status(503).json({ ok: false, error: "Status transaksi belum dapat diverifikasi." });
+    const txStatus = fresh.transactionStatus;
+    const orderCode = orderCodeFromMidtransId(orderId);
+    if (!isValidCode(orderCode)) return res.status(400).json({ ok: false, error: "Referensi transaksi tidak valid." });
+    const order = await storeRepo.getOrderByCode(orderCode);
+    const pending = order ? await storeRepo.getPendingMidtransCharge(order) : null;
+    const expectedAmount = Number(grossAmount);
+    const freshAmount = Number(fresh.grossAmount);
+    const invoiceMatches = Boolean(order && pending && matchesMidtransInvoice({
+      receivedOrderId: orderId,
+      expectedOrderId: pending.order_id_used,
+      notificationAmount: expectedAmount,
+      transactionAmount: freshAmount,
+      invoiceAmount: pending.amount,
+      orderAmount: order.price
+    }));
+    if (isMidtransSettled(txStatus) && invoiceMatches) {
+      const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
+      if (updated) await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
+    }
+    res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
+  });
+}
+
+// server/routes/drive.ts
+import crypto7 from "node:crypto";
+
+// server/gateways/drive.ts
+import crypto6 from "node:crypto";
 var cachedToken = null;
 function createUploadToken(sessionId) {
   const env = getEnv();
   const expiresAt = Date.now() + 2 * 60 * 60 * 1e3;
-  const nonce = crypto5.randomBytes(8).toString("hex");
+  const nonce = crypto6.randomBytes(8).toString("hex");
   const payload = `${sessionId}.${expiresAt}.${nonce}`;
-  const sig = crypto5.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
+  const sig = crypto6.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
   return `${payload}.${sig}`;
 }
 function verifyUploadToken(token) {
@@ -3327,10 +4271,10 @@ function verifyUploadToken(token) {
   if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
   const env = getEnv();
   const payload = `${sessionId}.${expStr}.${nonce}`;
-  const expected = crypto5.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
+  const expected = crypto6.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto5.timingSafeEqual(a, b)) return null;
+  if (a.length !== b.length || !crypto6.timingSafeEqual(a, b)) return null;
   return { sessionId };
 }
 function parseServiceAccountCredentials(raw) {
@@ -3389,7 +4333,7 @@ async function getDriveAccessToken() {
     exp: now + 3600,
     iat: now
   })}`;
-  const sig = crypto5.sign("RSA-SHA256", Buffer.from(unsigned), crypto5.createPrivateKey(creds.private_key)).toString("base64url");
+  const sig = crypto6.sign("RSA-SHA256", Buffer.from(unsigned), crypto6.createPrivateKey(creds.private_key)).toString("base64url");
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -3527,751 +4471,14 @@ async function streamDriveFile(fileId, range) {
   return response;
 }
 
-// src/lib/pricing.ts
-var MAX_COUNT_PIECES = 1e4;
-function countGroupOption(group) {
-  return group.options.find((o) => o.active !== false);
-}
-function countGroupFree(option) {
-  return Math.max(0, Math.floor(Number(option?.free_qty ?? 0)));
-}
-function countDetail(free, count, chargeable, price) {
-  if (chargeable === 0) return `Gratis, ${free} pcs pertama`;
-  if (free === 0) return `${count} pcs \xD7 ${rupiah(price)}`;
-  return `${free} pcs pertama gratis \xB7 ${chargeable} pcs \xD7 ${rupiah(price)}`;
-}
-function toNumber(value) {
-  if (value === null || value === void 0 || value === "") return NaN;
-  return Number(String(value).replace(/[^\d.,]/g, "").replace(",", "."));
-}
-function round2(value) {
-  return Math.round(value * 100) / 100;
-}
-function normalizeSelection(selected) {
-  const out = {};
-  if (!selected) return out;
-  for (const [key, value] of Object.entries(selected)) {
-    const list = Array.isArray(value) ? value : value ? [value] : [];
-    const clean = Array.from(
-      new Set(list.filter((v) => typeof v === "string" && v.length > 0))
-    );
-    if (clean.length) out[key] = clean;
-  }
-  return out;
-}
-function emptyQuote(unit, error) {
-  return {
-    price: null,
-    subtotal: null,
-    qty: null,
-    unitRate: null,
-    area: null,
-    unit,
-    lines: [],
-    options: [],
-    snapshot: null,
-    error
-  };
-}
-function optionDeltaDetail(option, mode, unit) {
-  if (option.delta_basis === "order" || mode === "flat") {
-    return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)} sekali`;
-  }
-  const suffix = mode === "area" ? "/m\xB2" : `/${unit}`;
-  return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)}${suffix}`;
-}
-function calculateQuote(service, input = {}) {
-  const mode = service.pricing_model ?? "flat";
-  const unit = service.unit_label || (mode === "area" ? "m\xB2" : "unit");
-  const rate = Number(service.price_from ?? 0);
-  const groups = service.option_groups ?? [];
-  const selected = normalizeSelection(input.selected);
-  let multiplier = 1;
-  let qty = null;
-  let area = null;
-  let width = null;
-  let height = null;
-  if (mode === "area") {
-    width = toNumber(input.widthCm);
-    height = toNumber(input.heightCm);
-    if (!Number.isFinite(width) || width <= 0) {
-      return emptyQuote(unit, "Isi lebar dalam cm (contoh: 300).");
-    }
-    if (!Number.isFinite(height) || height <= 0) {
-      return emptyQuote(unit, "Isi tinggi dalam cm (contoh: 100).");
-    }
-    if (width > 2e3 || height > 2e3) {
-      return emptyQuote(unit, "Ukuran maksimal 2000 cm (20 meter) per sisi.");
-    }
-    const minArea = Math.max(0.01, Number(service.min_area_m2 ?? 1));
-    area = round2(width * height / 1e4);
-    multiplier = Math.max(minArea, area);
-    qty = round2(multiplier);
-  } else if (mode === "per_unit") {
-    qty = toNumber(input.qty);
-    const minQty = Number(service.min_qty ?? 1);
-    const maxQty = Number(service.max_qty ?? 1e4);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      return emptyQuote(unit, `Isi jumlah dalam ${unit}.`);
-    }
-    if (qty < minQty) return emptyQuote(unit, `Minimal ${formatQty(minQty)} ${unit}.`);
-    if (qty > maxQty) return emptyQuote(unit, `Maksimal ${formatQty(maxQty)} ${unit}.`);
-    multiplier = qty;
-  }
-  if (rate <= 0) {
-    return emptyQuote(
-      unit,
-      "Harga layanan menyesuaikan brief. Kirim detail kebutuhan agar admin mengonfirmasi harga."
-    );
-  }
-  const baseAmount = Math.round(rate * multiplier);
-  const lines = [];
-  const options = [];
-  if (mode === "area") {
-    lines.push({
-      label: service.name,
-      detail: `${formatQty(multiplier)} m\xB2 \xD7 ${rupiah(rate)}`,
-      amount: baseAmount
-    });
-  } else if (mode === "per_unit") {
-    lines.push({
-      label: service.name,
-      detail: `${formatQty(multiplier)} ${unit} \xD7 ${rupiah(rate)}`,
-      amount: baseAmount
-    });
-  } else {
-    lines.push({
-      label: service.name,
-      detail: "Harga paket dasar",
-      amount: baseAmount
-    });
-  }
-  let optionsSum = 0;
-  for (const group of groups) {
-    if (group.select_type === "count") {
-      const opt = countGroupOption(group);
-      if (!opt) continue;
-      const free = countGroupFree(opt);
-      const raw = selected[group.code]?.[0] ?? String(free);
-      const count = Number(raw);
-      if (!/^\d+$/.test(raw) || count > MAX_COUNT_PIECES) {
-        return emptyQuote(unit, `Jumlah ${group.label.toLowerCase()} harus bilangan bulat 0\u2013${MAX_COUNT_PIECES}.`);
-      }
-      const chargeable = Math.max(0, count - free);
-      const amount = Math.round(chargeable * opt.price_delta);
-      optionsSum += amount;
-      if (count > 0) {
-        options.push({
-          group: group.code,
-          group_label: group.label,
-          code: opt.code,
-          label: `${count} pcs`,
-          amount
-        });
-        lines.push({
-          label: `${group.label}: ${count} pcs`,
-          detail: countDetail(free, count, chargeable, opt.price_delta),
-          amount
-        });
-      }
-      continue;
-    }
-    const chosen = selected[group.code]?.length ? selected[group.code] : group.options.filter((o) => o.is_default).map((o) => o.code);
-    if (group.select_type === "single" && chosen.length > 1) {
-      return emptyQuote(unit, `Pilih satu opsi untuk ${group.label}.`);
-    }
-    if (group.required && chosen.length === 0) {
-      return emptyQuote(unit, `Pilih ${group.label.toLowerCase()} terlebih dahulu.`);
-    }
-    for (const code of chosen) {
-      const opt = group.options.find((o) => o.code === code && o.active !== false);
-      if (!opt) continue;
-      const amount = opt.delta_basis === "order" || mode === "flat" ? Math.round(opt.price_delta) : Math.round(opt.price_delta * multiplier);
-      optionsSum += amount;
-      options.push({
-        group: group.code,
-        group_label: group.label,
-        code: opt.code,
-        label: opt.label,
-        amount
-      });
-      if (amount > 0) {
-        lines.push({
-          label: `${group.label}: ${opt.label}`,
-          detail: optionDeltaDetail(opt, mode, unit),
-          amount
-        });
-      }
-    }
-  }
-  const rawSubtotal = baseAmount + optionsSum;
-  let total = rawSubtotal;
-  let minAdjustment = 0;
-  const minPrice = Number(service.min_price ?? 0);
-  if (minPrice > 0 && total < minPrice) {
-    minAdjustment = minPrice - total;
-    total = minPrice;
-    lines.push({
-      label: "Penyesuaian minimum order",
-      detail: `Minimum ${rupiah(minPrice)}`,
-      amount: minAdjustment
-    });
-  }
-  let roundingAdjustment = 0;
-  const roundTo = Number(service.round_to ?? 0);
-  if (roundTo > 0) {
-    const rounded = Math.ceil((total - 1e-6) / roundTo) * roundTo;
-    roundingAdjustment = rounded - total;
-    if (roundingAdjustment > 0) {
-      lines.push({
-        label: `Pembulatan ke ${rupiah(roundTo)}`,
-        amount: roundingAdjustment
-      });
-      total = rounded;
-    }
-  }
-  const measure = [];
-  if (mode === "area" && width != null && height != null) {
-    measure.push(
-      `Ukuran: ${formatQty(width)} \xD7 ${formatQty(height)} cm (${formatQty(area ?? 0)} m\xB2, tagih ${formatQty(multiplier)} m\xB2)`
-    );
-  } else if (mode === "per_unit" && qty != null) {
-    measure.push(`Jumlah: ${formatQty(qty)} ${unit}`);
-  }
-  for (const group of groups) {
-    const chosen = options.filter((o) => o.group === group.code);
-    if (chosen.length) {
-      measure.push(`${group.label}: ${chosen.map((o) => o.label).join(", ")}`);
-    }
-  }
-  const snapshot = {
-    version: 1,
-    mode,
-    summary: measure.join("\n"),
-    qty,
-    unit,
-    width_cm: width,
-    height_cm: height,
-    area_m2: area,
-    rate,
-    base_amount: baseAmount,
-    lines,
-    options,
-    subtotal: rawSubtotal,
-    min_adjustment: minAdjustment,
-    rounding_adjustment: roundingAdjustment,
-    total
-  };
-  return {
-    price: total,
-    subtotal: rawSubtotal,
-    qty,
-    unitRate: rate,
-    area,
-    unit,
-    lines,
-    options,
-    snapshot
-  };
-}
-function calculatePromoDiscount(promo, subtotal) {
-  if (!promo) return { discount: 0, error: "Kode promo tidak ditemukan." };
-  if (!promo.active) return { discount: 0, error: "Kode promo sudah tidak aktif." };
-  const base = Number(subtotal ?? 0);
-  if (base <= 0) return { discount: 0, error: "Isi spesifikasi pesanan terlebih dahulu." };
-  if (promo.min_order > 0 && base < promo.min_order) {
-    return {
-      discount: 0,
-      error: `Minimum order untuk kode ini ${rupiah(promo.min_order)}.`
-    };
-  }
-  let discount = 0;
-  if (promo.type === "percent") {
-    discount = Math.round(base * Math.max(0, promo.value) / 100);
-    if (promo.max_discount != null && promo.max_discount > 0) {
-      discount = Math.min(discount, Math.round(promo.max_discount));
-    }
-  } else {
-    discount = Math.round(Math.max(0, promo.value));
-  }
-  return { discount: Math.max(0, Math.min(discount, base)) };
-}
-
-// src/lib/analytics.ts
-function buildCustomerSummaries(orders) {
-  const byWa = /* @__PURE__ */ new Map();
-  const sorted = [...orders].sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
-  for (const order of sorted) {
-    const key = order.wa || `anon-${order.name}`;
-    const existing = byWa.get(key);
-    const price = Number(order.price ?? 0);
-    if (!existing) {
-      byWa.set(key, {
-        wa: order.wa,
-        name: order.name,
-        orders: 1,
-        paid_orders: order.paid ? 1 : 0,
-        spent: order.paid ? price : 0,
-        due: !order.paid && order.status !== "batal" ? price : 0,
-        last_at: order.created_at,
-        first_at: order.created_at,
-        history: [order]
-      });
-    } else {
-      existing.orders += 1;
-      if (order.paid) {
-        existing.paid_orders += 1;
-        existing.spent += price;
-      } else if (order.status !== "batal") {
-        existing.due += price;
-      }
-      if (new Date(order.created_at).getTime() < new Date(existing.first_at).getTime()) {
-        existing.first_at = order.created_at;
-      }
-      existing.history.push(order);
-    }
-  }
-  return Array.from(byWa.values()).sort(
-    (a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()
-  );
-}
-
-// src/lib/customer.ts
-var WA_SHAPE_RE = /^\+?[\d\s().-]{6,}$/;
-function parseCustomerQuery(raw) {
-  const text = String(raw ?? "").trim();
-  const code = normalizeCode(text);
-  const wa = normalizeWA(text);
-  let kind = "none";
-  if (text) {
-    if (/^INT-?/.test(code)) kind = "code";
-    else if (WA_SHAPE_RE.test(text) && wa) kind = "wa";
-    else if (isValidCode(code)) kind = "code";
-    else kind = "nama";
-  }
-  return { kind, code, wa, text };
-}
-function digitsOf(value) {
-  return String(value ?? "").replace(/\D/g, "");
-}
-function phoneOf(value) {
-  return normalizeWA(value) || digitsOf(value);
-}
-function isOrderOwnedBy(order, wa) {
-  const claimed = phoneOf(wa);
-  return claimed.length >= 8 && phoneOf(order.wa) === claimed;
-}
-function orderTime(order) {
-  const time = new Date(order.created_at).getTime();
-  return Number.isFinite(time) ? time : 0;
-}
-function buildCustomerProfile(orders, overrides) {
-  const sorted = [...orders].sort((a, b) => orderTime(a) - orderTime(b));
-  const first = sorted[0] ?? null;
-  const last = sorted[sorted.length - 1] ?? null;
-  const wa = phoneOf(overrides?.wa ?? "") || (last ? phoneOf(last.wa) : "");
-  const name = (overrides?.name ?? "").trim() || (last?.name ?? "").trim() || "Pelanggan in.torma";
-  if (!wa && !orders.length) return null;
-  return {
-    wa,
-    name,
-    orders: orders.length,
-    first_at: first?.created_at ?? null,
-    last_at: last?.created_at ?? null
-  };
-}
-function toCustomerOrderMatch(order) {
-  return {
-    code: order.code,
-    service_label: order.service_label,
-    status: order.status,
-    customer_name: order.name,
-    price: order.price,
-    paid: order.paid,
-    created_at: order.created_at
-  };
-}
-
-// server/app.ts
-function signAdminToken(actor) {
-  const env = getEnv();
-  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1e3;
-  const nonce = crypto6.randomBytes(8).toString("hex");
-  const actorB64 = Buffer.from(actor).toString("base64url");
-  const payload = `${actorB64}.${expiresAt}.${nonce}`;
-  const sig = crypto6.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
-  return `${payload}.${sig}`;
-}
-function verifyAdminHeader(req) {
-  const auth = req.headers.authorization;
-  if (!auth?.startsWith("Bearer ")) return { ok: false, actor: "admin" };
-  const token = auth.slice(7).trim();
-  const parts = token.split(".");
-  if (parts.length !== 4) return { ok: false, actor: "admin" };
-  const [actorB64, expStr, nonce, sig] = parts;
-  const expiresAt = Number(expStr);
-  if (!actorB64 || !Number.isFinite(expiresAt) || expiresAt < Date.now()) {
-    return { ok: false, actor: "admin" };
-  }
-  const env = getEnv();
-  const payload = `${actorB64}.${expStr}.${nonce}`;
-  const expected = crypto6.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto6.timingSafeEqual(a, b)) {
-    return { ok: false, actor: "admin" };
-  }
-  try {
-    return { ok: true, actor: Buffer.from(actorB64, "base64url").toString("utf8") || "admin" };
-  } catch {
-    return { ok: true, actor: "admin" };
-  }
-}
-function createApiApp() {
-  const app2 = express();
-  app2.use(
-    express.json({
-      limit: "5mb",
-      verify: (req, _res, buf) => {
-        req.rawBody = buf.toString("utf8");
-      }
-    })
-  );
-  app2.get("/api", (_req, res) => {
-    res.json({ ok: true, name: "in.torma api", status: "ready" });
-  });
-  app2.get("/api/health", async (_req, res) => {
-    const env = getEnv();
-    const db = await storeRepo.checkHealth();
-    res.status(db.ok ? 200 : 503).json({
-      ok: db.ok,
-      db: db.driver,
-      latencyMs: db.latencyMs,
-      gateways: {
-        midtrans: env.midtrans.enabled,
-        midtransEnv: env.midtrans.environment,
-        wa: env.waConfigured,
-        waProvider: env.waProvider,
-        drive: env.driveEnabled
-      },
-      time: (/* @__PURE__ */ new Date()).toISOString()
-    });
-  });
-  app2.get("/api/bootstrap", async (_req, res) => {
-    const env = getEnv();
-    const [activeServices, settings, approvedReviews, orders] = await Promise.all([
-      storeRepo.getServices(false),
-      storeRepo.getSettings(),
-      storeRepo.getReviews(true),
-      storeRepo.getOrders()
-    ]);
-    const publicActivity = orders.filter((o) => o.status !== "batal").slice(0, 6).map((o) => ({
-      id: o.id,
-      service: o.service_label,
-      status: o.status,
-      created_at: o.created_at
-    }));
-    res.json({
-      services: activeServices,
-      settings,
-      reviews: approvedReviews,
-      activity: publicActivity,
-      gateways: {
-        midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
-        midtransEnvironment: env.midtrans.environment,
-        driveEnabled: env.driveEnabled,
-        waProvider: env.waProvider,
-        waConfigured: env.waConfigured,
-        siteUrl: env.siteUrl,
-        vapidPublicKey: env.vapidPublicKey
-      }
-    });
-  });
-  app2.post("/api/promo/validate", async (req, res) => {
-    const { code, subtotal } = req.body ?? {};
-    const normalized = String(code ?? "").trim().toUpperCase();
-    if (!normalized) {
-      return res.status(400).json({ valid: false, error: "Masukkan kode promo." });
-    }
-    const promo = await storeRepo.findPromoByCode(normalized);
-    const result = calculatePromoDiscount(promo, Number(subtotal ?? 0));
-    if (result.error) {
-      return res.status(400).json({ valid: false, error: result.error });
-    }
-    res.json({
-      valid: true,
-      promo: {
-        code: promo.code,
-        description: promo.description,
-        type: promo.type,
-        value: promo.value
-      },
-      discount: result.discount
-    });
-  });
-  app2.post("/api/orders", async (req, res) => {
-    const body = req.body ?? {};
-    const services = await storeRepo.getServices(false);
-    const service = services.find((s) => s.id === body.serviceId && s.active);
-    if (!service) {
-      return res.status(400).json({ error: "Layanan tidak ditemukan atau sedang nonaktif." });
-    }
-    const name = String(body.name ?? "").trim();
-    const wa = normalizeWA(String(body.wa ?? ""));
-    const brief = String(body.brief ?? "").trim();
-    const fileLink = String(body.fileLink ?? "").trim();
-    const fileName = String(body.fileName ?? "").trim();
-    const promoInput = String(body.promoCode ?? "").trim().toUpperCase();
-    const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
-    if (name.length < 2) {
-      return res.status(400).json({ error: "Nama lengkap minimal 2 karakter." });
-    }
-    if (!wa) {
-      return res.status(400).json({ error: "Nomor WhatsApp tidak valid (contoh: 081234567890)." });
-    }
-    if (service.category === "design" && !body.designAck) {
-      return res.status(400).json({ error: "Centang persetujuan spesifikasi paket desain sebelum mengirim." });
-    }
-    if (service.requires_file && !fileLink && !fileName && brief.length < 10) {
-      return res.status(400).json({
-        error: "Layanan cetak memerlukan link file siap cetak atau catatan spesifikasi di brief."
-      });
-    }
-    let subtotal = null;
-    let total = null;
-    let discountAmount = 0;
-    let appliedPromo = "";
-    let snapshot = null;
-    let qty = null;
-    let widthCm = null;
-    let heightCm = null;
-    let unitRate = null;
-    if (service.price_from > 0) {
-      const quote = calculateQuote(service, {
-        qty: body.qty,
-        widthCm: body.widthCm,
-        heightCm: body.heightCm,
-        selected: body.selected
-      });
-      if (quote.error || quote.price == null) {
-        return res.status(400).json({ error: quote.error || "Spesifikasi belum lengkap." });
-      }
-      subtotal = quote.price;
-      total = quote.price;
-      snapshot = quote.snapshot;
-      qty = quote.qty;
-      widthCm = quote.snapshot?.width_cm ?? null;
-      heightCm = quote.snapshot?.height_cm ?? null;
-      unitRate = quote.unitRate;
-      if (promoInput) {
-        const promo = await storeRepo.findPromoByCode(promoInput);
-        const promoRes = calculatePromoDiscount(promo, subtotal);
-        if (!promoRes.error && promo) {
-          discountAmount = promoRes.discount;
-          total = Math.max(0, subtotal - discountAmount);
-          appliedPromo = promo.code;
-        }
-      }
-    }
-    const newOrder = await storeRepo.createOrder({
-      service,
-      name,
-      wa,
-      brief,
-      fileLink,
-      fileName: fileName || void 0,
-      qty,
-      widthCm,
-      heightCm,
-      unitRate,
-      subtotal,
-      discountAmount,
-      promoCode: appliedPromo,
-      total,
-      deadlineAt,
-      snapshot
-    });
-    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(() => null);
-    await storeRepo.addAudit("pelanggan", "ORDER_CREATED", newOrder.code, `${name} memesan ${service.name}`);
-    const env = getEnv();
-    if (env.waConfigured) {
-      const trackUrl = `${env.siteUrl}/lacak/${newOrder.code}`;
-      const customerMsg = formatStudioWhatsAppOrderCreated({
-        code: newOrder.code,
-        name: newOrder.name,
-        service: newOrder.service_label,
-        total: newOrder.price,
-        deadlineAt: newOrder.deadline_at,
-        trackUrl
-      });
-      const waCust = await sendWhatsAppMessage(newOrder.wa, customerMsg);
-      await storeRepo.enqueueWaOutbox(newOrder.wa, customerMsg, `order-${newOrder.code}`, waCust.ok, waCust.error);
-      if (env.adminWaNumber && env.adminWaNumber !== newOrder.wa) {
-        const adminMsg = `Pesanan baru ${newOrder.code}
-${newOrder.name} (${newOrder.wa})
-${newOrder.service_label}`;
-        const waAdm = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
-        await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `admin-${newOrder.code}`, waAdm.ok, waAdm.error);
-      }
-    }
-    res.status(201).json({ order: newOrder });
-  });
-  app2.get("/api/orders/:code", async (req, res) => {
-    const code = normalizeCode(req.params.code);
-    if (!isValidCode(code)) {
-      return res.status(400).json({ error: "Format kode pesanan tidak valid (contoh: INT-011226001)." });
-    }
-    const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get("x-customer-wa") ?? "");
-    if (!isAdmin && !normalizeWA(claimedWa)) {
-      return res.status(401).json({
-        error: "Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.",
-        needsWa: true
-      });
-    }
-    const order = await storeRepo.getOrderByCode(code);
-    if (!order || !isAdmin && !isOrderOwnedBy(order, claimedWa)) {
-      return res.status(404).json({
-        error: "Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai."
-      });
-    }
-    const [related, settings] = await Promise.all([
-      storeRepo.getOrdersByWa(order.wa),
-      storeRepo.getSettings()
-    ]);
-    const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
-    const customer = await storeRepo.upsertCustomer({ wa: order.wa, name: order.name }).catch(() => null) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
-    const env = getEnv();
-    res.json({
-      order,
-      settings,
-      customer,
-      midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch
-    });
-  });
-  app2.post("/api/orders/:code/payment-proof", async (req, res) => {
-    const code = normalizeCode(req.params.code);
-    const note = String(req.body?.note ?? "").trim();
-    if (!note || note.length < 4) {
-      return res.status(400).json({ error: "Tulis nama pengirim atau nomor referensi transfer." });
-    }
-    const order = await storeRepo.saveManualPaymentProof(code, note);
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    await storeRepo.addAudit("pelanggan", "PAYMENT_PROOF_SUBMITTED", code, note);
-    res.json({ order });
-  });
-  app2.post("/api/payment/charge", async (req, res) => {
-    const env = getEnv();
-    if (!env.midtrans.enabled) {
-      return res.status(503).json({ error: "Payment gateway Midtrans belum diaktifkan." });
-    }
-    const code = normalizeCode(String(req.body?.code ?? ""));
-    const method = String(req.body?.method ?? "qris");
-    const order = await storeRepo.getOrderByCode(code);
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    if (order.paid) return res.status(400).json({ error: "Pesanan ini sudah lunas." });
-    if (!order.price || order.price < 1e3) {
-      return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
-    }
-    try {
-      const pending = await storeRepo.getPendingMidtransCharge(order);
-      const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (method === "qris" ? pending.qr_string : pending.va_number);
-      if (pending && reusable) {
-        return res.json({
-          method,
-          transactionId: pending.order_id_used,
-          orderIdUsed: pending.order_id_used,
-          status: "pending",
-          expiresAt: pending.expires_at,
-          qrString: pending.qr_string,
-          qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
-          vaNumber: pending.va_number,
-          bank: pending.bank
-        });
-      }
-      const charge = await createMidtransCharge(
-        { code: order.code, price: order.price, name: order.name, wa: order.wa },
-        method,
-        Date.now()
-      );
-      await storeRepo.saveMidtransCharge(order.id, {
-        order_code: order.code,
-        provider: "midtrans",
-        method: charge.method,
-        amount: order.price,
-        status: "pending",
-        order_id_used: charge.orderIdUsed,
-        expires_at: charge.expiresAt,
-        qr_string: charge.qrString,
-        va_number: charge.vaNumber,
-        bank: charge.bank
-      });
-      await storeRepo.addAudit("pelanggan", "MIDTRANS_CHARGE_CREATED", order.code, `${charge.method} \xB7 ${charge.orderIdUsed}`);
-      res.json(charge);
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : "Gagal membuat tagihan Midtrans."
-      });
-    }
-  });
-  app2.get("/api/payment/status", async (req, res) => {
-    const code = normalizeCode(String(req.query.code ?? ""));
-    if (!isValidCode(code)) {
-      return res.status(400).json({ ok: false, error: "Kode pesanan tidak valid." });
-    }
-    const order = await storeRepo.getOrderByCode(code);
-    if (!order) return res.status(404).json({ ok: false, error: "Pesanan tidak ditemukan." });
-    if (order.paid) return res.json({ ok: true, paid: true, status: order.status });
-    const pending = await storeRepo.getPendingMidtransCharge(order);
-    if (!pending?.order_id_used) {
-      return res.json({ ok: true, paid: false, pending: false, status: order.status });
-    }
-    const status = await getMidtransStatus(pending.order_id_used).catch(() => null);
-    if (status && isMidtransSettled(status.transactionStatus)) {
-      const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
-      await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
-      return res.json({ ok: true, paid: true, status: updated?.status ?? order.status });
-    }
-    res.json({
-      ok: true,
-      paid: false,
-      pending: true,
-      method: pending.method,
-      expiresAt: pending.expires_at,
-      transactionStatus: status?.transactionStatus ?? "pending"
-    });
-  });
-  app2.post("/api/payment/webhook", async (req, res) => {
-    const env = getEnv();
-    if (!env.midtrans.enabled) return res.status(503).json({ ok: false });
-    const body = req.body ?? {};
-    const orderId = String(body.order_id ?? "");
-    const statusCode = String(body.status_code ?? "");
-    const grossAmount = String(body.gross_amount ?? "");
-    const signature = String(body.signature_key ?? "");
-    if (!orderId || !statusCode || !grossAmount || !signature) {
-      return res.status(400).json({ ok: false, error: "Payload tidak lengkap." });
-    }
-    if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) {
-      return res.status(403).json({ ok: false, error: "Signature tidak cocok." });
-    }
-    const fresh = await getMidtransStatus(orderId).catch(() => null);
-    const txStatus = fresh?.transactionStatus ?? String(body.transaction_status ?? "");
-    const orderCode = orderCodeFromMidtransId(orderId);
-    if (isMidtransSettled(txStatus)) {
-      await storeRepo.settleMidtransOrder(orderCode, orderId);
-      await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
-    }
-    res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
-  });
+// server/routes/drive.ts
+function mountDriveRoutes(app2) {
   app2.get("/api/upload/session", (_req, res) => {
     const env = getEnv();
     if (!env.driveEnabled) {
       return res.status(503).json({ error: "Google Drive belum aktif di server.", drive: false });
     }
-    const sessionId = crypto6.randomBytes(8).toString("hex");
+    const sessionId = crypto7.randomBytes(8).toString("hex");
     const token = createUploadToken(sessionId);
     res.setHeader("Cache-Control", "private, no-store");
     res.json({ token, drive: true });
@@ -4365,6 +4572,10 @@ ${newOrder.service_label}`;
       res.status(502).send("Gagal mengambil file dari Google Drive.");
     }
   });
+}
+
+// server/routes/wa.ts
+function mountWaRoutes(app2) {
   const handleWaWebhookGet = (req, res) => {
     const env = getEnv();
     const mode = String(req.query["hub.mode"] ?? "");
@@ -4418,8 +4629,8 @@ ${newOrder.service_label}`;
   };
   app2.get("/api/wa/webhook", handleWaWebhookGet);
   app2.get("/api/wa/webhook/:secret", handleWaWebhookGet);
-  app2.post("/api/wa/webhook", handleWaWebhookPost);
-  app2.post("/api/wa/webhook/:secret", handleWaWebhookPost);
+  app2.post("/api/wa/webhook", webhookLimiter(), handleWaWebhookPost);
+  app2.post("/api/wa/webhook/:secret", webhookLimiter(), handleWaWebhookPost);
   const handleCronReminders = async (req, res) => {
     const env = getEnv();
     const auth = String(req.headers.authorization ?? "");
@@ -4463,6 +4674,10 @@ ${newOrder.service_label}`;
   };
   app2.get("/api/cron/reminders", handleCronReminders);
   app2.post("/api/cron/reminders", handleCronReminders);
+}
+
+// server/routes/customers.ts
+function mountCustomerRoutes(app2) {
   app2.post("/api/customers/lookup", async (req, res) => {
     const raw = String(req.body?.query ?? "").trim();
     if (raw.length < 2) {
@@ -4478,10 +4693,14 @@ ${newOrder.service_label}`;
         notice: parsed.kind === "code" ? "Masukkan kode pesanan lengkap (INT-DDMMYY001) untuk membuka pesanan." : "Untuk melihat pesanan, masukkan nomor WhatsApp yang dipakai saat memesan."
       });
     }
-    const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(() => [])).filter(
+    const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(
+      logger.swallow([], { msg: "getOrdersByWa failed", fields: { wa: parsed.wa } })
+    )).filter(
       (o) => isOrderOwnedBy(o, parsed.wa)
     );
-    const customer = orders.length ? await storeRepo.upsertCustomer({ wa: parsed.wa, name: orders[0].name }).catch(() => null) : null;
+    const customer = orders.length ? await storeRepo.upsertCustomer({ wa: parsed.wa, name: orders[0].name }).catch(
+      logger.swallow(null, { msg: "upsert customer failed (customers lookup)", fields: { wa: parsed.wa } })
+    ) : null;
     res.json({
       kind: orders.length ? "wa" : "none",
       query: raw,
@@ -4490,17 +4709,21 @@ ${newOrder.service_label}`;
       notice: orders.length ? void 0 : "Belum ada pesanan dengan nomor WhatsApp ini."
     });
   });
-  app2.post("/api/customer/auth", async (req, res) => {
+  app2.post("/api/customer/auth", authLimiter(), async (req, res) => {
     const wa = normalizeWA(String(req.body?.wa ?? ""));
     const name = String(req.body?.name ?? "").trim();
     if (!wa) {
       return res.status(400).json({ error: "Masukkan nomor WhatsApp yang dipakai saat memesan." });
     }
     const orders = await storeRepo.getOrdersByWa(wa);
-    const registered = await storeRepo.getCustomerProfile(wa).catch(() => null);
+    const registered = await storeRepo.getCustomerProfile(wa).catch(
+      logger.swallow(null, { msg: "getCustomerProfile failed", fields: { wa } })
+    );
     const resolvedName = registered?.name || orders[0]?.name || name || "Pelanggan in.torma";
     if (orders.length) {
-      await storeRepo.upsertCustomer({ wa, name: resolvedName }).catch(() => null);
+      await storeRepo.upsertCustomer({ wa, name: resolvedName }).catch(
+        logger.swallow(null, { msg: "upsert customer failed (customer auth)", fields: { wa } })
+      );
     }
     res.json({
       customer: { name: resolvedName, wa },
@@ -4508,28 +4731,94 @@ ${newOrder.service_label}`;
       notice: orders.length ? void 0 : "Belum ada pesanan tercatat untuk nomor ini."
     });
   });
-  app2.post("/api/reviews", async (req, res) => {
+}
+
+// server/routes/reviews.ts
+function mountReviewRoutes(app2) {
+  app2.post("/api/reviews", writeLimiter(), async (req, res) => {
     const { orderCode, name, role, rating, comment } = req.body ?? {};
     const cleanComment = String(comment ?? "").trim();
     const cleanName = String(name ?? "").trim();
-    if (cleanName.length < 2 || cleanComment.length < 8) {
-      return res.status(400).json({ error: "Nama dan ulasan singkat wajib diisi." });
+    const cleanRole = String(role ?? "Pelanggan in.torma").trim() || "Pelanggan in.torma";
+    const score = Number(rating ?? 5);
+    if (cleanName.length < 2 || cleanName.length > 80 || cleanComment.length < 8 || cleanComment.length > 1e3) {
+      return res.status(400).json({ error: "Nama harus 2\u201380 karakter dan ulasan 8\u20131000 karakter." });
+    }
+    if (!Number.isInteger(score) || score < 1 || score > 5) {
+      return res.status(400).json({ error: "Nilai ulasan harus bilangan bulat 1\u20135." });
+    }
+    if (orderCode) {
+      const code = normalizeCode(String(orderCode));
+      if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+      const order = await storeRepo.getOrderByCode(code);
+      const isAdmin = verifyAdminHeader(req).ok;
+      if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) {
+        return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+      }
+      if (order.status !== "selesai") {
+        return res.status(409).json({ error: "Ulasan hanya dapat dikirim setelah pesanan selesai." });
+      }
     }
     const review = await storeRepo.createReview({
       orderCode: orderCode ? normalizeCode(String(orderCode)) : void 0,
       name: cleanName,
-      role: String(role ?? "Pelanggan in.torma").trim() || "Pelanggan in.torma",
-      rating: Math.min(5, Math.max(1, Number(rating ?? 5))),
+      role: cleanRole.slice(0, 80),
+      rating: score,
       comment: cleanComment
     });
     await storeRepo.addAudit("pelanggan", "REVIEW_SUBMITTED", review.order_code || review.name, cleanComment);
     res.status(201).json({ review });
   });
+}
+
+// src/lib/analytics.ts
+function buildCustomerSummaries(orders) {
+  const byWa = /* @__PURE__ */ new Map();
+  const sorted = [...orders].sort(
+    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  );
+  for (const order of sorted) {
+    const key = order.wa || `anon-${order.name}`;
+    const existing = byWa.get(key);
+    const price = Number(order.price ?? 0);
+    if (!existing) {
+      byWa.set(key, {
+        wa: order.wa,
+        name: order.name,
+        orders: 1,
+        paid_orders: order.paid ? 1 : 0,
+        spent: order.paid ? price : 0,
+        due: !order.paid && order.status !== "batal" ? price : 0,
+        last_at: order.created_at,
+        first_at: order.created_at,
+        history: [order]
+      });
+    } else {
+      existing.orders += 1;
+      if (order.paid) {
+        existing.paid_orders += 1;
+        existing.spent += price;
+      } else if (order.status !== "batal") {
+        existing.due += price;
+      }
+      if (new Date(order.created_at).getTime() < new Date(existing.first_at).getTime()) {
+        existing.first_at = order.created_at;
+      }
+      existing.history.push(order);
+    }
+  }
+  return Array.from(byWa.values()).sort(
+    (a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()
+  );
+}
+
+// server/routes/admin.ts
+function mountAdminRoutes(app2) {
   app2.get("/api/admin/auth-status", async (_req, res) => {
     const status = await storeRepo.needsAdminSetup();
     res.json(status);
   });
-  app2.post("/api/admin/bootstrap", async (req, res) => {
+  app2.post("/api/admin/bootstrap", authLimiter(), async (req, res) => {
     const password = String(req.body?.password ?? "");
     const claimed = await storeRepo.claimInitialAdmin(password);
     if (!claimed.ok) {
@@ -4539,7 +4828,7 @@ ${newOrder.service_label}`;
     await storeRepo.addAudit(claimed.actor, "ADMIN_BOOTSTRAP", "auth", "Setup password admin awal");
     res.status(201).json({ token, actor: claimed.actor });
   });
-  app2.post("/api/admin/login", async (req, res) => {
+  app2.post("/api/admin/login", authLimiter(), async (req, res) => {
     const password = String(req.body?.password ?? "");
     const verified = await storeRepo.verifyAdminPassword(password);
     if (!verified.ok) {
@@ -4936,32 +5225,78 @@ ${newOrder.service_label}`;
       });
     }
   });
-  function formatBytes(bytes) {
-    if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-    const units = ["B", "KB", "MB", "GB", "TB"];
-    let value = bytes;
-    let unitIndex = 0;
-    while (value >= 1024 && unitIndex < units.length - 1) {
-      value /= 1024;
-      unitIndex += 1;
-    }
-    const fixed = value >= 10 || unitIndex === 0 ? Math.round(value) : value.toFixed(1);
-    return `${fixed} ${units[unitIndex]}`;
+}
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
   }
-  function formatTimeAgo(ms) {
-    const diff = Date.now() - ms;
-    if (!Number.isFinite(diff) || diff <= 0) return "baru saja";
-    const minutes = Math.floor(diff / 6e4);
-    if (minutes < 1) return "baru saja";
-    if (minutes < 60) return `${minutes} menit`;
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} jam`;
-    const days = Math.floor(hours / 24);
-    if (days < 30) return `${days} hari`;
-    const months = Math.floor(days / 30);
-    if (months < 12) return `${months} bulan`;
-    return `${Math.floor(months / 12)} tahun`;
-  }
+  const fixed = value >= 10 || unitIndex === 0 ? Math.round(value) : value.toFixed(1);
+  return `${fixed} ${units[unitIndex]}`;
+}
+function formatTimeAgo(ms) {
+  const diff = Date.now() - ms;
+  if (!Number.isFinite(diff) || diff <= 0) return "baru saja";
+  const minutes = Math.floor(diff / 6e4);
+  if (minutes < 1) return "baru saja";
+  if (minutes < 60) return `${minutes} menit`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} jam`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} hari`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} bulan`;
+  return `${Math.floor(months / 12)} tahun`;
+}
+
+// server/app.ts
+function createApiApp() {
+  const app2 = express();
+  app2.disable("x-powered-by");
+  app2.set("trust proxy", 1);
+  app2.use(
+    helmet({
+      contentSecurityPolicy: false,
+      // SPA di-serve statis; CSP diurus oleh Vercel/Netlify headers
+      crossOriginResourcePolicy: { policy: "same-site" }
+    })
+  );
+  app2.use(
+    express.json({
+      limit: "5mb",
+      verify: (req, _res, buf) => {
+        req.rawBody = buf.toString("utf8");
+      }
+    })
+  );
+  app2.use((req, res, next) => {
+    const id = newRequestId();
+    req.id = id;
+    res.setHeader("x-request-id", id);
+    const started = Date.now();
+    res.on("finish", () => {
+      logger.info("http", {
+        reqId: id,
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        ms: Date.now() - started
+      });
+    });
+    next();
+  });
+  mountPublicRoutes(app2);
+  mountOrderRoutes(app2);
+  mountPaymentRoutes(app2);
+  mountDriveRoutes(app2);
+  mountWaRoutes(app2);
+  mountCustomerRoutes(app2);
+  mountReviewRoutes(app2);
+  mountAdminRoutes(app2);
   return app2;
 }
 

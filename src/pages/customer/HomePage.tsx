@@ -765,10 +765,21 @@ export function HomePage() {
             {/* Client Reviews Column */}
             <div className="lg:col-span-7 flex flex-col border-t border-[var(--border)] lg:border-t-0">
               <div data-motion="reveal" className="border-b border-[var(--border)] p-6 sm:px-10 sm:py-8">
-                <p className="font-mono text-xs text-[var(--text-muted)]">Ulasan Klien Terverifikasi</p>
-                <h2 className="mt-1 font-display text-2xl font-semibold tracking-[-0.025em]">
-                  Pengalaman dari proyek nyata.
-                </h2>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-xs text-[var(--text-muted)]">Ulasan Klien Terverifikasi</p>
+                    <h2 className="mt-1 font-display text-2xl font-semibold tracking-[-0.025em]">
+                      Pengalaman dari proyek nyata.
+                    </h2>
+                  </div>
+                  <AppLink
+                    href="/ulasan"
+                    className="comfort-target inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors"
+                  >
+                    <span>Lihat semua ulasan</span>
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </AppLink>
+                </div>
               </div>
 
               <div data-motion="stagger" className="divide-y divide-[var(--border)] flex-1">

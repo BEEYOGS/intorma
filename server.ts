@@ -17,7 +17,8 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    // Express 5 (path-to-regexp v8) tidak menerima wildcard '*'; gunakan splat bernama.
+    app.get('/*splat', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

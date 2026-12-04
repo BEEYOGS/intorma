@@ -95,6 +95,11 @@ export function Footer() {
                 </AppLink>
               </li>
               <li>
+                <AppLink href="/ulasan" className="hover:text-[var(--text-primary)] transition-colors">
+                  Ulasan Klien
+                </AppLink>
+              </li>
+              <li>
                 <AppLink href="/faq" className="hover:text-[var(--text-primary)] transition-colors">
                   Pertanyaan Umum
                 </AppLink>

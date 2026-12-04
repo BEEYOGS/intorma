@@ -1,6 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, type BootstrapResponse } from './api';
 import { INITIAL_PAYMENT_SETTINGS, INITIAL_REVIEWS, INITIAL_SERVICES } from './catalog-data';
+import {
+  addCartItem,
+  cartTotalQty,
+  loadCart,
+  removeCartItem,
+  saveCart,
+  updateCartQty,
+  type CartItem,
+} from './cart';
 
 interface LocationState {
   pathname: string;
@@ -20,6 +29,12 @@ interface AppContextValue {
   refreshBootstrap: () => Promise<void>;
   favorites: string[];
   toggleFavorite: (serviceId: string) => void;
+  cart: CartItem[];
+  cartQty: number;
+  addToCart: (serviceId: string, qty?: number) => void;
+  updateCartItemQty: (serviceId: string, qty: number) => void;
+  removeFromCart: (serviceId: string) => void;
+  clearCart: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -48,6 +63,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return [];
     }
   });
+  const [cart, setCart] = useState<CartItem[]>(() => loadCart());
 
   const [bootstrap, setBootstrap] = useState<BootstrapResponse>({
     services: INITIAL_SERVICES,
@@ -154,6 +170,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const addToCart = useCallback((serviceId: string, qty = 1) => {
+    setCart((prev) => {
+      const next = addCartItem(prev, serviceId, qty);
+      saveCart(next);
+      return next;
+    });
+  }, []);
+
+  const updateCartItemQty = useCallback((serviceId: string, qty: number) => {
+    setCart((prev) => {
+      const next = updateCartQty(prev, serviceId, qty);
+      saveCart(next);
+      return next;
+    });
+  }, []);
+
+  const removeFromCart = useCallback((serviceId: string) => {
+    setCart((prev) => {
+      const next = removeCartItem(prev, serviceId);
+      saveCart(next);
+      return next;
+    });
+  }, []);
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+    saveCart([]);
+  }, []);
+
   const toggleFavorite = useCallback((serviceId: string) => {
     setFavorites((prev) => {
       const next = prev.includes(serviceId)
@@ -180,6 +225,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshBootstrap,
         favorites,
         toggleFavorite,
+        cart,
+        cartQty: cartTotalQty(cart),
+        addToCart,
+        updateCartItemQty,
+        removeFromCart,
+        clearCart,
       }}
     >
       {children}

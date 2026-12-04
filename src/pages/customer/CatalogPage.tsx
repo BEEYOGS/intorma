@@ -6,6 +6,7 @@ import {
   Copy,
   Heart,
   Search,
+  ShoppingBag,
   SlidersHorizontal,
   Wallet,
 } from 'lucide-react';
@@ -28,7 +29,7 @@ type BudgetFilter = 'all' | 'under100' | '100to300' | 'over300';
 type SortKey = 'recommended' | 'cheapest' | 'fastest';
 
 export function CatalogPage() {
-  const { location, bootstrap, favorites, toggleFavorite, navigate } = useApp();
+  const { location, bootstrap, favorites, toggleFavorite, navigate, cart, addToCart } = useApp();
   const { showToast } = useToast();
 
   const initialCat = useMemo(() => {
@@ -262,6 +263,7 @@ export function CatalogPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {filtered.map((svc) => {
                   const isFav = favorites.includes(svc.id);
+                  const inCart = cart.some((item) => item.serviceId === svc.id);
                   return (
                     <article
                       key={svc.id}
@@ -356,6 +358,35 @@ export function CatalogPage() {
                               <Check className="size-3.5 text-emerald-500" />
                             ) : (
                               <Copy className="size-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              addToCart(svc.id);
+                              showToast(
+                                inCart
+                                  ? `Jumlah ${svc.name} di keranjang ditambah.`
+                                  : `${svc.name} ditambahkan ke keranjang.`,
+                                'success',
+                              );
+                            }}
+                            aria-label={
+                              inCart
+                                ? `Tambah jumlah ${svc.name} di keranjang`
+                                : `Tambah ${svc.name} ke keranjang`
+                            }
+                            aria-pressed={inCart}
+                            className={`comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md border cursor-pointer transition-colors ${
+                              inCart
+                                ? 'border-[#0070f3]/50 bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]'
+                                : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {inCart ? (
+                              <Check aria-hidden="true" className="size-3.5" />
+                            ) : (
+                              <ShoppingBag aria-hidden="true" className="size-3.5" />
                             )}
                           </button>
                         </div>

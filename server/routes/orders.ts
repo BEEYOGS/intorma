@@ -1,0 +1,201 @@
+/**
+ * Order route handlers (customer-facing):
+ * - POST /api/orders — buat pesanan baru
+ * - GET  /api/orders/:code — lacak pesanan berdasarkan kode
+ * - POST /api/orders/:code/payment-proof — kirim bukti transfer manual
+ */
+import express from 'express';
+import { getEnv } from '../env';
+import { storeRepo } from '../store';
+import { logger } from '../logger';
+import { formatStudioWhatsAppOrderCreated } from '../../src/lib/gateway-config';
+import { sendWhatsAppMessage } from '../gateways/whatsapp';
+import { calculatePromoDiscount, calculateQuote } from '../../src/lib/pricing';
+import { isValidCode, normalizeCode, normalizeWA } from '../../src/lib/format';
+import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
+import { verifyAdminHeader } from '../lib/middleware';
+import { writeLimiter } from '../lib/rate-limit';
+
+export function mountOrderRoutes(app: express.Express): void {
+  // Create new order
+  app.post('/api/orders', writeLimiter(), async (req, res) => {
+    const body = req.body ?? {};
+    const services = await storeRepo.getServices(false);
+    const service = services.find((s) => s.id === body.serviceId && s.active);
+    if (!service) {
+      return res.status(400).json({ error: 'Layanan tidak ditemukan atau sedang nonaktif.' });
+    }
+
+    const name = String(body.name ?? '').trim();
+    const wa = normalizeWA(String(body.wa ?? ''));
+    const brief = String(body.brief ?? '').trim();
+    const fileLink = String(body.fileLink ?? '').trim();
+    const fileName = String(body.fileName ?? '').trim();
+    const promoInput = String(body.promoCode ?? '').trim().toUpperCase();
+    const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
+
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Nama lengkap minimal 2 karakter.' });
+    }
+    if (!wa) {
+      return res.status(400).json({ error: 'Nomor WhatsApp tidak valid (contoh: 081234567890).' });
+    }
+    if (service.category === 'design' && !body.designAck) {
+      return res.status(400).json({ error: 'Centang persetujuan spesifikasi paket desain sebelum mengirim.' });
+    }
+    if (service.requires_file && !fileLink && !fileName && brief.length < 10) {
+      return res.status(400).json({
+        error: 'Layanan cetak memerlukan link file siap cetak atau catatan spesifikasi di brief.',
+      });
+    }
+
+    let subtotal: number | null = null;
+    let total: number | null = null;
+    let discountAmount = 0;
+    let appliedPromo = '';
+    let snapshot = null;
+    let qty: number | null = null;
+    let widthCm: number | null = null;
+    let heightCm: number | null = null;
+    let unitRate: number | null = null;
+
+    if (service.price_from > 0) {
+      const quote = calculateQuote(service, {
+        qty: body.qty,
+        widthCm: body.widthCm,
+        heightCm: body.heightCm,
+        selected: body.selected,
+      });
+      if (quote.error || quote.price == null) {
+        return res.status(400).json({ error: quote.error || 'Spesifikasi belum lengkap.' });
+      }
+      subtotal = quote.price;
+      total = quote.price;
+      snapshot = quote.snapshot;
+      qty = quote.qty;
+      widthCm = quote.snapshot?.width_cm ?? null;
+      heightCm = quote.snapshot?.height_cm ?? null;
+      unitRate = quote.unitRate;
+
+      if (promoInput) {
+        const promo = await storeRepo.findPromoByCode(promoInput);
+        const promoRes = calculatePromoDiscount(promo, subtotal);
+        if (!promoRes.error && promo) {
+          discountAmount = promoRes.discount;
+          total = Math.max(0, subtotal - discountAmount);
+          appliedPromo = promo.code;
+        }
+      }
+    }
+
+    const newOrder = await storeRepo.createOrder({
+      service,
+      name,
+      wa,
+      brief,
+      fileLink,
+      fileName: fileName || undefined,
+      qty,
+      widthCm,
+      heightCm,
+      unitRate,
+      subtotal,
+      discountAmount,
+      promoCode: appliedPromo,
+      total,
+      deadlineAt,
+      snapshot,
+    });
+
+    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(
+      logger.swallow(null, { msg: 'upsert customer failed (create order)', fields: { orderCode: newOrder.code } }),
+    );
+ await storeRepo.addAudit('pelanggan', 'ORDER_CREATED', newOrder.code, `${name} memesan ${service.name}`);
+
+    const env = getEnv();
+    if (env.waConfigured) {
+      const trackUrl = `${env.siteUrl}/lacak/${newOrder.code}`;
+      const customerMsg = formatStudioWhatsAppOrderCreated({
+        code: newOrder.code,
+        name: newOrder.name,
+        service: newOrder.service_label,
+        total: newOrder.price,
+        deadlineAt: newOrder.deadline_at,
+        trackUrl,
+      });
+      const waCust = await sendWhatsAppMessage(newOrder.wa, customerMsg);
+      await storeRepo.enqueueWaOutbox(newOrder.wa, customerMsg, `order-${newOrder.code}`, waCust.ok, waCust.error);
+      if (env.adminWaNumber && env.adminWaNumber !== newOrder.wa) {
+        const adminMsg = `Pesanan baru ${newOrder.code}\n${newOrder.name} (${newOrder.wa})\n${newOrder.service_label}`;
+        const waAdm = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+        await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `admin-${newOrder.code}`, waAdm.ok, waAdm.error);
+      }
+    }
+
+    res.status(201).json({ order: newOrder });
+  });
+
+  // Track single order by code
+  app.get('/api/orders/:code', async (req, res) => {
+    const code = normalizeCode(req.params.code);
+    if (!isValidCode(code)) {
+      return res.status(400).json({ error: 'Format kode pesanan tidak valid (contoh: INT-011226001).' });
+    }
+ // Pelanggan hanya boleh melihat pesanannya sendiri (dibuktikan dengan nomor WA);
+ // admin dengan token boleh melihat semua pesanan.
+ const isAdmin = verifyAdminHeader(req).ok;
+ const claimedWa = String(req.get('x-customer-wa') ?? '');
+ if (!isAdmin && !normalizeWA(claimedWa)) {
+ return res.status(401).json({
+ error: 'Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.',
+ needsWa: true,
+ });
+ }
+ const order = await storeRepo.getOrderByCode(code);
+ if (!order || (!isAdmin && !isOrderOwnedBy(order, claimedWa))) {
+ return res.status(404).json({
+ error: 'Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai.',
+ });
+ }
+ const [related, settings] = await Promise.all([
+ storeRepo.getOrdersByWa(order.wa),
+ storeRepo.getSettings(),
+ ]);
+ const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
+ const customer =
+ (await storeRepo
+ .upsertCustomer({ wa: order.wa, name: order.name })
+ .catch(logger.swallow(null, { msg: 'get customer profile failed', fields: { orderCode: order.code } }))) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
+ const env = getEnv();
+ res.json({
+ order,
+ settings,
+ customer,
+ midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+ });
+  });
+
+  // Submit manual payment proof
+  app.post('/api/orders/:code/payment-proof', writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    const note = String(req.body?.note ?? '').trim().slice(0, 500);
+    if (note.length < 4) {
+      return res.status(400).json({ error: 'Tulis nama pengirim atau nomor referensi transfer.' });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    const isAdmin = verifyAdminHeader(req).ok;
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get('x-customer-wa') ?? '')));
+    if (!existing || (!isAdmin && !isOwner)) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+    if (existing.paid) return res.status(409).json({ error: 'Pesanan ini sudah lunas.' });
+    if (existing.payment_status === 'pending_review') {
+      return res.status(409).json({ error: 'Bukti pembayaran pesanan ini sedang menunggu pemeriksaan admin.' });
+    }
+    const order = await storeRepo.saveManualPaymentProof(code, note);
+    if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(isAdmin ? 'admin' : 'pelanggan', 'PAYMENT_PROOF_SUBMITTED', code, note);
+    res.json({ order });
+  });
+}

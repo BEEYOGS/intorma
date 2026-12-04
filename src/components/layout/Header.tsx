@@ -1,17 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { BrandLogo } from '../ui/BrandLogo';
+import { rupiah } from '../../lib/format';
+import { CART_MAX_QTY } from '../../lib/cart';
 
 const NAV_LINKS = [
   { href: '/katalog', label: 'Katalog' },
   { href: '/kalkulator', label: 'Hitung Cetak' },
   { href: '/lacak', label: 'Lacak' },
+  { href: '/ulasan', label: 'Ulasan' },
   { href: '/faq', label: 'FAQ' },
 ] as const;
 
 export function Header() {
-  const { location } = useApp();
+  const { location, bootstrap, cart, updateCartItemQty, removeFromCart, clearCart } = useApp();
   const [scrolled, setScrolled] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const cartRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => {
@@ -21,6 +27,40 @@ export function Header() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    setCartOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!cartOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (cartRef.current && !cartRef.current.contains(event.target as Node)) {
+        setCartOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setCartOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [cartOpen]);
+
+  const cartDetails = useMemo(
+    () =>
+      cart.flatMap((item) => {
+        const service = bootstrap.services.find((entry) => entry.id === item.serviceId);
+        return service ? [{ item, service }] : [];
+      }),
+    [cart, bootstrap.services],
+  );
+  const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+  const firstItem = cartDetails[0];
+  const badgeLabel = totalQty > 99 ? '99+' : String(totalQty);
 
   return (
     <header
@@ -66,8 +106,148 @@ export function Header() {
           })}
         </nav>
 
-        {/* Zone 3: Single Primary Action */}
-        <div className="flex items-center shrink-0">
+        {/* Zone 3: Cart + Single Primary Action */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div ref={cartRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setCartOpen((prev) => !prev)}
+              aria-label={`Buka keranjang, ${totalQty} item`}
+              aria-expanded={cartOpen}
+              aria-haspopup="dialog"
+              className="comfort-target relative inline-flex size-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              <ShoppingBag aria-hidden="true" className="size-4" />
+              {totalQty > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0070f3] px-1 font-mono text-[10px] font-semibold leading-none text-white">
+                  {badgeLabel}
+                </span>
+              )}
+            </button>
+
+            {cartOpen && (
+              <div
+                role="dialog"
+                aria-label="Keranjang belanja"
+                className="absolute right-0 z-50 mt-2 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                  <div>
+                    <p className="font-display text-sm font-semibold">Keranjang</p>
+                    <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                      {cartDetails.length} layanan · {totalQty} item
+                    </p>
+                  </div>
+                  {cartDetails.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearCart}
+                      className="comfort-target inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                    >
+                      <Trash2 aria-hidden="true" className="size-3" />
+                      <span>Kosongkan</span>
+                    </button>
+                  )}
+                </div>
+
+                {cartDetails.length === 0 ? (
+                  <div className="space-y-3 px-4 py-8 text-center">
+                    <p className="text-sm font-medium text-[var(--text-primary)]">
+                      Keranjang masih kosong
+                    </p>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      Tambahkan layanan dari katalog untuk menyusun kebutuhan cetakmu.
+                    </p>
+                    <AppLink
+                      href="/katalog"
+                      onClick={() => setCartOpen(false)}
+                      className="comfort-target inline-flex items-center gap-1.5 rounded-md bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+                    >
+                      <span>Jelajahi katalog</span>
+                      <ArrowRight aria-hidden="true" className="size-3.5" />
+                    </AppLink>
+                  </div>
+                ) : (
+                  <>
+                    <ul className="max-h-72 divide-y divide-[var(--border)] overflow-y-auto">
+                      {cartDetails.map(({ item, service }) => (
+                        <li key={item.serviceId} className="space-y-2.5 px-4 py-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <AppLink
+                              href={`/order?layanan=${service.id}&qty=${item.qty}`}
+                              onClick={() => setCartOpen(false)}
+                              className="text-sm font-medium text-[var(--text-primary)] transition-colors hover:text-[#0070f3]"
+                            >
+                              {service.name}
+                            </AppLink>
+                            <button
+                              type="button"
+                              onClick={() => removeFromCart(service.id)}
+                              aria-label={`Hapus ${service.name} dari keranjang`}
+                              className="comfort-target inline-flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                            >
+                              <Trash2 aria-hidden="true" className="size-3.5" />
+                            </button>
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="inline-flex items-center rounded-md border border-[var(--border)]">
+                              <button
+                                type="button"
+                                onClick={() => updateCartItemQty(service.id, item.qty - 1)}
+                                aria-label={`Kurangi jumlah ${service.name}`}
+                                className="comfort-target inline-flex size-7 items-center justify-center rounded-l-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                              >
+                                <Minus aria-hidden="true" className="size-3" />
+                              </button>
+                              <span
+                                aria-live="polite"
+                                className="w-8 text-center font-mono text-xs tabular-nums"
+                              >
+                                {item.qty}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => updateCartItemQty(service.id, item.qty + 1)}
+                                disabled={item.qty >= CART_MAX_QTY}
+                                aria-label={`Tambah jumlah ${service.name}`}
+                                className="comfort-target inline-flex size-7 items-center justify-center rounded-r-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                              >
+                                <Plus aria-hidden="true" className="size-3" />
+                              </button>
+                            </div>
+                            <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                              mulai {rupiah(service.price_from)}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {firstItem && (
+                      <div className="space-y-2 border-t border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[var(--text-secondary)]">Total item</span>
+                          <span className="font-mono tabular-nums font-medium">{totalQty} item</span>
+                        </div>
+                        <AppLink
+                          href={`/order?layanan=${firstItem.service.id}&qty=${firstItem.item.qty}`}
+                          onClick={() => setCartOpen(false)}
+                          className="comfort-target inline-flex w-full items-center justify-center gap-2 rounded-md bg-neutral-950 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+                        >
+                          <span>Pesan {firstItem.service.name}</span>
+                          <ArrowRight aria-hidden="true" className="size-3.5" />
+                        </AppLink>
+                        <p className="text-center text-[10px] leading-relaxed text-[var(--text-muted)]">
+                          Harga final dihitung berdasarkan spesifikasi di halaman pesanan.
+                        </p>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
           <AppLink
             href="/order"
             className="comfort-target inline-flex h-9 items-center justify-center whitespace-nowrap shrink-0 rounded-md bg-neutral-950 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"

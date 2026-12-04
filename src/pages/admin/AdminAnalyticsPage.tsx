@@ -11,6 +11,7 @@ import {
   type RangeKey,
 } from '../../lib/analytics';
 import { rupiah, tanggal } from '../../lib/format';
+import { buildCsv, downloadCsv, type CsvColumn } from '../../lib/export-csv';
 import { STATUS_META, STATUSES } from '../../lib/status';
 import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
@@ -33,25 +34,17 @@ export function AdminAnalyticsPage() {
   );
 
   const handleExportCsv = () => {
-    const header = ['Kode', 'Tanggal', 'Pemesan', 'WhatsApp', 'Layanan', 'Status', 'Lunas', 'Total'];
-    const rows = scopedOrders.map((o) => [
-      o.code,
-      tanggal(o.created_at),
-      `"${o.name.replace(/"/g, '""')}"`,
-      o.wa,
-      `"${o.service_label.replace(/"/g, '""')}"`,
-      o.status,
-      o.paid ? 'Lunas' : 'Belum',
-      String(o.price ?? 0),
-    ]);
-    const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `intorma-laporan-${range}d.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const columns: CsvColumn<(typeof scopedOrders)[number]>[] = [
+      { header: 'Kode', value: (o) => o.code },
+      { header: 'Tanggal', value: (o) => tanggal(o.created_at) },
+      { header: 'Pemesan', value: (o) => o.name },
+      { header: 'WhatsApp', value: (o) => o.wa },
+      { header: 'Layanan', value: (o) => o.service_label },
+      { header: 'Status', value: (o) => o.status },
+      { header: 'Lunas', value: (o) => (o.paid ? 'Lunas' : 'Belum') },
+      { header: 'Total (Rp)', value: (o) => o.price },
+    ];
+    downloadCsv(`intorma-laporan-${range}d.csv`, buildCsv(scopedOrders, columns));
   };
 
   return (

@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Search,
   Send,
-  Star,
   Store,
   UserRound,
   Zap,
@@ -22,6 +21,7 @@ import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { BcaBankCard } from '../../components/ui/BcaBankCard';
 import { ContextCard } from '../../components/ui/ContextCard';
+import { ReviewForm } from '../../components/ui/ReviewForm';
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
@@ -176,10 +176,6 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const [proofExtraNote, setProofExtraNote] = useState('');
   const [proofLoading, setProofLoading] = useState(false);
 
-  const [reviewComment, setReviewComment] = useState('');
-  const [reviewRole, setReviewRole] = useState('');
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewSubmitted, setReviewSubmitted] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const [midtransEnabled, setMidtransEnabled] = useState(Boolean(bootstrap.gateways?.midtransEnabled));
@@ -376,28 +372,6 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       showToast(err instanceof Error ? err.message : 'Gagal mengirim konfirmasi.', 'error');
     } finally {
       setProofLoading(false);
-    }
-  };
-
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!order || reviewComment.trim().length < 8) {
-      showToast('Tulis ulasan minimal 8 karakter.', 'error');
-      return;
-    }
-    try {
-      await api.submitReview({
-        orderCode: order.code,
-        name: order.name,
-        role: reviewRole.trim() || 'Pelanggan in.torma',
-        rating: reviewRating,
-        comment: reviewComment.trim(),
-        customerWa: order.wa,
-      });
-      setReviewSubmitted(true);
-      showToast('Terima kasih! Ulasanmu dikirim dan menunggu pemeriksaan admin.', 'success');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal mengirim ulasan.', 'error');
     }
   };
 
@@ -1170,56 +1144,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     </div>
 
                     {/* Ulasan hanya bisa ditulis untuk pesanan selesai; admin memoderasi sebelum tampil. */}
-                    {reviewSubmitted && (
-                      <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
-                        Ulasan terkirim dan menunggu pemeriksaan admin sebelum ditampilkan.
-                      </p>
-                    )}
-                    {order.status === 'selesai' && !reviewSubmitted && (
-                      <form
-                        onSubmit={handleReviewSubmit}
-                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-4"
-                      >
-                        <h3 className="font-display text-base font-semibold">Beri Ulasan</h3>
-                        <div className="flex items-center gap-1.5">
-                          {[1, 2, 3, 4, 5].map((star) => (
-                            <button
-                              key={star}
-                              type="button"
-                              onClick={() => setReviewRating(star)}
-                              aria-label={`${star} bintang`}
-                              className="p-1 cursor-pointer"
-                            >
-                              <Star
-                                className={`size-5 ${
-                                  star <= reviewRating
-                                    ? 'fill-amber-500 text-amber-500'
-                                    : 'text-neutral-300 dark:text-neutral-700'
-                                }`}
-                              />
-                            </button>
-                          ))}
-                        </div>
-                        <FormField id="review-role" label="Profesi / Usaha (opsional)">
-                          <Input
-                            id="review-role"
-                            value={reviewRole}
-                            onChange={(e) => setReviewRole(e.target.value)}
-                            placeholder="Mis. Pemilik Brand Kopi"
-                          />
-                        </FormField>
-                        <FormField id="review-comment" label="Pengalamanmu">
-                          <Textarea
-                            id="review-comment"
-                            value={reviewComment}
-                            onChange={(e) => setReviewComment(e.target.value)}
-                            placeholder="Bagaimana hasil desain atau cetaknya?"
-                          />
-                        </FormField>
-                        <Button type="submit" size="sm" variant="secondary" className="w-full">
-                          Kirim Ulasan
-                        </Button>
-                      </form>
+                    {order.status === 'selesai' && (
+                      <ReviewForm
+                        orderCode={order.code}
+                        customerWa={order.wa}
+                        defaultName={order.name}
+                      />
                     )}
                   </div>
                 </div>
