@@ -1588,6 +1588,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
           deadline date,
           deadline_at timestamptz,
           status text not null default 'menunggu',
+          cancel_requested_at timestamptz,
+          cancel_reason text not null default '',
           price int,
           subtotal int,
           discount_amount int not null default 0,
@@ -1689,6 +1691,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
       }
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
+      await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
+      await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
       const svcCountRows = await sql.query(
         "select count(*)::int as total from services"
       );
@@ -1919,6 +1923,8 @@ function mapPgOrder(row, unitLabel = "paket") {
     payment_proof_note: row.payment_proof_note ? String(row.payment_proof_note) : void 0,
     payment_proof_at: row.payment_proof_at ? String(row.payment_proof_at) : void 0,
     status: asStatus(String(row.status ?? "menunggu")),
+    cancel_requested_at: row.cancel_requested_at ? new Date(String(row.cancel_requested_at)).toISOString() : null,
+    cancel_reason: String(row.cancel_reason ?? ""),
     deadline_at: row.deadline_at ? new Date(String(row.deadline_at)).toISOString() : row.deadline ? new Date(String(row.deadline)).toISOString() : null,
     admin_note: String(row.note ?? ""),
     snapshot: row.options ?? null,
@@ -2559,6 +2565,8 @@ var storeRepo = {
         status: "menunggu",
         deadline_at: input.deadlineAt,
         admin_note: "",
+        cancel_requested_at: null,
+        cancel_reason: "",
         snapshot: input.snapshot,
         created_at: now,
         updated_at: now
@@ -2648,6 +2656,52 @@ var storeRepo = {
     await sql.query(
       `update orders set payment_status = 'pending_review', updated_at = now() where id = $1`,
       [existing.id]
+    );
+    return this.getOrderByCode(clean);
+  },
+  async saveCancelRequest(code, reason) {
+    const clean = normalizeCode(code);
+    const cleanReason = reason.trim().slice(0, 500);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      order.cancel_requested_at = (/* @__PURE__ */ new Date()).toISOString();
+      order.cancel_reason = cleanReason;
+      order.updated_at = order.cancel_requested_at;
+      writeLocalStore(store);
+      return order;
+    }
+    await sql.query(
+      `update orders set cancel_requested_at = now(), cancel_reason = $2, updated_at = now()
+       where code = $1`,
+      [clean, cleanReason]
+    );
+    return this.getOrderByCode(clean);
+  },
+  async resolveCancelRequest(code, action) {
+    const clean = normalizeCode(code);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      if (action === "approve") order.status = "batal";
+      order.cancel_requested_at = null;
+      order.cancel_reason = "";
+      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+    await sql.query(
+      `update orders set
+         status = case when $2 = 'approve' then 'batal' else status end,
+         cancel_requested_at = null,
+         cancel_reason = '',
+         updated_at = now()
+       where code = $1`,
+      [clean, action]
     );
     return this.getOrderByCode(clean);
   },
@@ -3734,6 +3788,27 @@ function verifyMetaSignature(rawBody, signatureHeader) {
   return a.length === b.length && crypto3.timingSafeEqual(a, b);
 }
 
+// src/lib/cancellation.ts
+var CANCEL_REASON_MIN = 8;
+var CANCEL_REASON_MAX = 500;
+function normalizeCancelReason(value) {
+  return String(value ?? "").trim().slice(0, CANCEL_REASON_MAX);
+}
+function cancelReasonError(reason) {
+  if (reason.length < CANCEL_REASON_MIN) {
+    return `Ceritakan alasan pembatalan minimal ${CANCEL_REASON_MIN} karakter.`;
+  }
+  return null;
+}
+function cancelRequestBlocker(order) {
+  if (order.status === "selesai") return "Pesanan yang sudah selesai tidak dapat dibatalkan.";
+  if (order.status === "batal") return "Pesanan ini sudah dibatalkan.";
+  if (order.cancel_requested_at) {
+    return "Permintaan pembatalan sedang menunggu tinjauan admin.";
+  }
+  return null;
+}
+
 // src/lib/customer.ts
 var WA_SHAPE_RE = /^\+?[\d\s().-]{6,}$/;
 function parseCustomerQuery(raw) {
@@ -3993,6 +4068,47 @@ ${newOrder.service_label}`;
     const order = await storeRepo.saveManualPaymentProof(code, note);
     if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
     await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", "PAYMENT_PROOF_SUBMITTED", code, note);
+    res.json({ order });
+  });
+  app2.post("/api/orders/:code/cancel-request", writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ""));
+    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+    const reason = normalizeCancelReason(req.body?.reason);
+    const reasonError = cancelReasonError(reason);
+    if (reasonError) return res.status(400).json({ error: reasonError });
+    const existing = await storeRepo.getOrderByCode(code);
+    const isAdmin = verifyAdminHeader(req).ok;
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
+    if (!existing || !isAdmin && !isOwner) {
+      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+    }
+    const blocker = cancelRequestBlocker(existing);
+    if (blocker) return res.status(409).json({ error: blocker });
+    const order = await storeRepo.saveCancelRequest(code, reason);
+    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    await storeRepo.addAudit(
+      isAdmin ? "admin" : "pelanggan",
+      "CANCEL_REQUESTED",
+      code,
+      reason
+    );
+    const env = getEnv();
+    if (env.waConfigured && env.adminWaNumber) {
+      const adminMsg = `Permintaan pembatalan ${code}
+${order.name} (+${order.wa})
+${order.service_label}
+Alasan: ${reason}
+
+Tinjau di panel admin: ${env.siteUrl}/admin/pesanan`;
+      const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+      await storeRepo.enqueueWaOutbox(
+        env.adminWaNumber,
+        adminMsg,
+        `cancel-${code}-${Date.now()}`,
+        wa.ok,
+        wa.error
+      );
+    }
     res.json({ order });
   });
 }
@@ -4965,6 +5081,35 @@ function mountAdminRoutes(app2) {
       await storeRepo.enqueueWaOutbox(updated.wa, msg, `upd-${updated.code}-${Date.now()}`, r.ok, r.error);
     }
     res.json({ order: updated });
+  });
+  app2.patch("/api/admin/orders/:code/cancel-request", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const code = normalizeCode(String(req.params.code ?? ""));
+    const action = String(req.body?.action ?? "");
+    if (action !== "approve" && action !== "reject") {
+      return res.status(400).json({ error: "Aksi pembatalan tidak valid." });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    if (!existing.cancel_requested_at) {
+      return res.status(409).json({ error: "Pesanan ini tidak memiliki permintaan pembatalan aktif." });
+    }
+    const order = await storeRepo.resolveCancelRequest(code, action);
+    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    await storeRepo.addAudit(
+      auth.actor,
+      action === "approve" ? "CANCEL_APPROVED" : "CANCEL_REJECTED",
+      code,
+      action === "approve" ? "Pembatalan disetujui" : "Permintaan pembatalan ditolak"
+    );
+    const env = getEnv();
+    if (env.waConfigured) {
+      const msg = action === "approve" ? `Halo ${order.name}, pesanan ${order.code} (${order.service_label}) telah dibatalkan. Jika ada pembayaran yang masuk, admin studio akan menghubungi Anda untuk pengembalian dana.` : `Halo ${order.name}, permintaan pembatalan pesanan ${order.code} belum dapat disetujui. Pesanan tetap diproses. Hubungi admin studio bila perlu penyesuaian.`;
+      const wa = await sendWhatsAppMessage(order.wa, msg);
+      await storeRepo.enqueueWaOutbox(order.wa, msg, `cancel-${action}-${order.code}-${Date.now()}`, wa.ok, wa.error);
+    }
+    res.json({ order });
   });
   app2.post("/api/admin/orders/bulk", async (req, res) => {
     const auth = verifyAdminHeader(req);

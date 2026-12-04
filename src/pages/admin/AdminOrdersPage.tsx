@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   Columns3,
   Copy,
@@ -44,7 +45,7 @@ import { DriveFileVerifier } from '../../components/admin/DriveFileVerifier';
 import { ReportExportBar } from '../../components/admin/ReportExportBar';
 import type { Order, OrderStatus } from '../../lib/types';
 
-type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue';
+type OrderFilter = 'all' | OrderStatus | 'unpaid' | 'overdue' | 'cancel';
 type ViewMode = 'table' | 'board';
 
 export function AdminOrdersPage() {
@@ -62,6 +63,7 @@ export function AdminOrdersPage() {
   const [editPrice, setEditPrice] = useState('');
   const [editNote, setEditNote] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
+  const [cancelSaving, setCancelSaving] = useState<'' | 'approve' | 'reject'>('');
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [exportFrom, setExportFrom] = useState('');
@@ -95,10 +97,12 @@ export function AdminOrdersPage() {
         const info = deadlineBadgeInfo(o.deadline_at, o.status);
         if (!info || info.tone !== 'overdue') return false;
       }
+      if (filter === 'cancel' && !o.cancel_requested_at) return false;
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
         filter !== 'overdue' &&
+        filter !== 'cancel' &&
         o.status !== filter
       ) {
         return false;
@@ -175,6 +179,27 @@ export function AdminOrdersPage() {
     }
   };
 
+  const handleResolveCancellation = async (action: 'approve' | 'reject') => {
+    if (!activeOrder) return;
+    setCancelSaving(action);
+    try {
+      const res = await api.adminResolveCancellation(activeOrder.code, action);
+      showToast(
+        action === 'approve'
+          ? `Pesanan ${activeOrder.code} dibatalkan.`
+          : `Permintaan pembatalan ${activeOrder.code} ditolak.`,
+        'success',
+      );
+      setActiveOrder(res.order);
+      setEditStatus(res.order.status);
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal meninjau pembatalan.', 'error');
+    } finally {
+      setCancelSaving('');
+    }
+  };
+
   const handleBulkAction = async (payload: { status?: OrderStatus; paid?: boolean }) => {
     if (selectedCodes.length === 0) return;
     try {
@@ -233,6 +258,7 @@ export function AdminOrdersPage() {
     { key: 'selesai', label: 'Selesai' },
     { key: 'unpaid', label: 'Belum Lunas' },
     { key: 'overdue', label: 'Terlambat' },
+    { key: 'cancel', label: 'Minta Batal' },
   ];
 
   return (
@@ -483,6 +509,12 @@ export function AdminOrdersPage() {
                             {sla.label}
                           </p>
                         )}
+                        {o.cancel_requested_at && (
+                          <p className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                            <AlertTriangle aria-hidden="true" className="size-3" />
+                            Minta batal
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
@@ -581,6 +613,12 @@ export function AdminOrdersPage() {
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap">
                             <StatusBadge status={o.status} compact />
+                            {o.cancel_requested_at && (
+                              <span className="mt-1 flex items-center gap-1 font-mono text-[10px] text-amber-600 dark:text-amber-400">
+                                <AlertTriangle aria-hidden="true" className="size-3" />
+                                Minta batal
+                              </span>
+                            )}
                           </td>
                           <td className="px-3 py-3 text-xs whitespace-nowrap">
                             <span
@@ -793,6 +831,55 @@ export function AdminOrdersPage() {
 
             {/* Drive File Verification */}
             <DriveFileVerifier order={activeOrder} />
+
+            {/* Permintaan pembatalan dari pelanggan */}
+            {activeOrder.cancel_requested_at && (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/[0.08] p-4 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+                      Pelanggan meminta pembatalan
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-amber-700 dark:text-amber-300">
+                      Diajukan {tanggalJam(activeOrder.cancel_requested_at)}
+                    </p>
+                  </div>
+                </div>
+                <p className="whitespace-pre-line rounded-md border border-amber-500/25 bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {activeOrder.cancel_reason || 'Tanpa alasan tertulis.'}
+                </p>
+                {activeOrder.paid && (
+                  <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                    Pesanan sudah lunas. Siapkan pengembalian dana atau kredit produksi sebelum menyetujui pembatalan.
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={cancelSaving === 'reject'}
+                    disabled={Boolean(cancelSaving)}
+                    onClick={() => handleResolveCancellation('reject')}
+                  >
+                    <X className="size-3.5" />
+                    <span>Tolak Permintaan</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    loading={cancelSaving === 'approve'}
+                    disabled={Boolean(cancelSaving)}
+                    onClick={() => handleResolveCancellation('approve')}
+                  >
+                    <Check className="size-3.5" />
+                    <span>Setujui &amp; Batalkan Pesanan</span>
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* Edit Form */}
             <form onSubmit={handleSaveOrder} className="space-y-4">

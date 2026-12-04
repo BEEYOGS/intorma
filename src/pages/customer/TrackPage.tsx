@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   Building2,
   Check,
@@ -24,6 +25,11 @@ import { BcaBankCard } from '../../components/ui/BcaBankCard';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { ReviewForm } from '../../components/ui/ReviewForm';
 import { buildReorderHref } from '../../lib/reorder';
+import {
+  CANCEL_REASON_MAX,
+  CANCEL_REASON_MIN,
+  cancelReasonError,
+} from '../../lib/cancellation';
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
@@ -177,6 +183,10 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const [payRef, setPayRef] = useState('');
   const [proofExtraNote, setProofExtraNote] = useState('');
   const [proofLoading, setProofLoading] = useState(false);
+
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelLoading, setCancelLoading] = useState(false);
 
   const [copiedCode, setCopiedCode] = useState(false);
 
@@ -374,6 +384,29 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       showToast(err instanceof Error ? err.message : 'Gagal mengirim konfirmasi.', 'error');
     } finally {
       setProofLoading(false);
+    }
+  };
+
+  const handleCancelRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!order) return;
+    const reason = cancelReason.trim();
+    const reasonError = cancelReasonError(reason);
+    if (reasonError) {
+      showToast(reasonError, 'error');
+      return;
+    }
+    setCancelLoading(true);
+    try {
+      const res = await api.requestOrderCancellation(order.code, reason, order.wa);
+      setOrder(res.order);
+      setCancelOpen(false);
+      setCancelReason('');
+      showToast('Permintaan pembatalan terkirim. Admin akan meninjau pesanan ini.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim permintaan pembatalan.', 'error');
+    } finally {
+      setCancelLoading(false);
     }
   };
 
@@ -1160,6 +1193,99 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         </>
                       )}
                     </div>
+
+                    {/* Permintaan pembatalan: pelanggan mengirim alasan, admin meninjau. */}
+                    {order.status !== 'selesai' && order.status !== 'batal' && (
+                      <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 space-y-3">
+                        <div className="flex items-start gap-2.5">
+                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                            <AlertTriangle aria-hidden="true" className="size-4" />
+                          </span>
+                          <div>
+                            <h3 className="font-display text-base font-semibold">Pembatalan Pesanan</h3>
+                            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                              {order.cancel_requested_at
+                                ? 'Permintaan Anda sudah diterima dan sedang ditinjau admin studio.'
+                                : 'Perlu membatalkan? Kirim alasan singkat, admin akan menghubungi Anda untuk konfirmasi.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {order.cancel_requested_at ? (
+                          <div className="rounded-md border border-amber-500/30 bg-amber-500/[0.07] p-3.5 space-y-1.5 text-xs">
+                            <p className="font-medium text-amber-800 dark:text-amber-200">
+                              Menunggu tinjauan admin
+                            </p>
+                            <p className="text-[var(--text-secondary)]">
+                              Diajukan {tanggalJam(order.cancel_requested_at)}
+                            </p>
+                            {order.cancel_reason && (
+                              <p className="whitespace-pre-line text-[var(--text-secondary)]">
+                                “{order.cancel_reason}”
+                              </p>
+                            )}
+                            <p className="text-[var(--text-muted)]">
+                              Status pesanan tidak berubah sampai admin menyetujui pembatalan.
+                            </p>
+                          </div>
+                        ) : cancelOpen ? (
+                          <form onSubmit={handleCancelRequest} className="space-y-3">
+                            <FormField id="cancel-reason" label="Alasan pembatalan" required>
+                              <Textarea
+                                id="cancel-reason"
+                                value={cancelReason}
+                                onChange={(e) => setCancelReason(e.target.value.slice(0, CANCEL_REASON_MAX))}
+                                placeholder="Mis. perubahan konsep mendadak, jadwal acara bergeser, atau kebutuhan batal karena anggaran."
+                                autoFocus
+                              />
+                            </FormField>
+                            {order.paid && (
+                              <p className="rounded-md border border-amber-500/30 bg-amber-500/[0.07] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                                Pesanan ini sudah lunas. Jika disetujui, admin akan menghubungi Anda untuk proses pengembalian dana atau kredit produksi.
+                              </p>
+                            )}
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                                {cancelReason.trim().length}/{CANCEL_REASON_MAX}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setCancelOpen(false);
+                                    setCancelReason('');
+                                  }}
+                                >
+                                  Batal
+                                </Button>
+                                <Button
+                                  type="submit"
+                                  size="sm"
+                                  variant="danger"
+                                  loading={cancelLoading}
+                                  disabled={cancelReason.trim().length < CANCEL_REASON_MIN}
+                                >
+                                  <Send className="size-3.5" />
+                                  <span>Kirim Permintaan</span>
+                                </Button>
+                              </div>
+                            </div>
+                          </form>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setCancelOpen(true)}
+                            className="w-full"
+                          >
+                            <span>Ajukan Pembatalan</span>
+                          </Button>
+                        )}
+                      </div>
+                    )}
 
                     {/* Ulasan hanya bisa ditulis untuk pesanan selesai; admin memoderasi sebelum tampil. */}
                     {order.status === 'selesai' && (

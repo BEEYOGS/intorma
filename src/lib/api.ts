@@ -198,6 +198,16 @@ export const api = {
       },
     ),
 
+  requestOrderCancellation: (code: string, reason: string, customerWa: string) =>
+    requestJson<{ order: Order }>(
+      `/api/orders/${encodeURIComponent(code)}/cancel-request`,
+      {
+        method: 'POST',
+        headers: { 'x-customer-wa': customerWa },
+        body: JSON.stringify({ reason }),
+      },
+    ),
+
   submitReview: (payload: {
     orderCode?: string;
     name: string;
@@ -271,6 +281,16 @@ export const api = {
       headers: adminHeaders(),
       body: JSON.stringify(payload),
     }),
+
+  adminResolveCancellation: (code: string, action: 'approve' | 'reject') =>
+    requestJson<{ order: Order }>(
+      `/api/admin/orders/${encodeURIComponent(code)}/cancel-request`,
+      {
+        method: 'PATCH',
+        headers: adminHeaders(),
+        body: JSON.stringify({ action }),
+      },
+    ),
 
   adminBulkOrders: (codes: string[], payload: { status?: OrderStatus; paid?: boolean }) =>
     requestJson<{ updated: number }>('/api/admin/orders/bulk', {

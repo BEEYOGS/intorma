@@ -188,6 +188,8 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
           deadline date,
           deadline_at timestamptz,
           status text not null default 'menunggu',
+          cancel_requested_at timestamptz,
+          cancel_reason text not null default '',
           price int,
           subtotal int,
           discount_amount int not null default 0,
@@ -301,6 +303,8 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
       }
 
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
+      await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
+      await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
 
       const svcCountRows = (await sql.query(
         'select count(*)::int as total from services',
@@ -560,6 +564,10 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
     payment_proof_note: row.payment_proof_note ? String(row.payment_proof_note) : undefined,
     payment_proof_at: row.payment_proof_at ? String(row.payment_proof_at) : undefined,
     status: asStatus(String(row.status ?? 'menunggu')),
+    cancel_requested_at: row.cancel_requested_at
+      ? new Date(String(row.cancel_requested_at)).toISOString()
+      : null,
+    cancel_reason: String(row.cancel_reason ?? ''),
     deadline_at: row.deadline_at
       ? new Date(String(row.deadline_at)).toISOString()
       : row.deadline
@@ -1279,6 +1287,8 @@ export const storeRepo = {
         status: 'menunggu',
         deadline_at: input.deadlineAt,
         admin_note: '',
+        cancel_requested_at: null,
+        cancel_reason: '',
         snapshot: input.snapshot,
         created_at: now,
         updated_at: now,
@@ -1374,6 +1384,56 @@ export const storeRepo = {
     await sql.query(
       `update orders set payment_status = 'pending_review', updated_at = now() where id = $1`,
       [existing.id],
+    );
+    return this.getOrderByCode(clean);
+  },
+
+  async saveCancelRequest(code: string, reason: string): Promise<Order | null> {
+    const clean = normalizeCode(code);
+    const cleanReason = reason.trim().slice(0, 500);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      order.cancel_requested_at = new Date().toISOString();
+      order.cancel_reason = cleanReason;
+      order.updated_at = order.cancel_requested_at;
+      writeLocalStore(store);
+      return order;
+    }
+
+    await sql.query(
+      `update orders set cancel_requested_at = now(), cancel_reason = $2, updated_at = now()
+       where code = $1`,
+      [clean, cleanReason],
+    );
+    return this.getOrderByCode(clean);
+  },
+
+  async resolveCancelRequest(code: string, action: 'approve' | 'reject'): Promise<Order | null> {
+    const clean = normalizeCode(code);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const order = store.orders.find((o) => o.code === clean);
+      if (!order) return null;
+      if (action === 'approve') order.status = 'batal';
+      order.cancel_requested_at = null;
+      order.cancel_reason = '';
+      order.updated_at = new Date().toISOString();
+      writeLocalStore(store);
+      return order;
+    }
+
+    await sql.query(
+      `update orders set
+         status = case when $2 = 'approve' then 'batal' else status end,
+         cancel_requested_at = null,
+         cancel_reason = '',
+         updated_at = now()
+       where code = $1`,
+      [clean, action],
     );
     return this.getOrderByCode(clean);
   },

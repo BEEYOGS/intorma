@@ -11,6 +11,11 @@ import { logger } from '../logger';
 import { formatStudioWhatsAppOrderCreated } from '../../src/lib/gateway-config';
 import { sendWhatsAppMessage } from '../gateways/whatsapp';
 import { calculatePromoDiscount, calculateQuote } from '../../src/lib/pricing';
+import {
+  cancelReasonError,
+  cancelRequestBlocker,
+  normalizeCancelReason,
+} from '../../src/lib/cancellation';
 import { isValidCode, normalizeCode, normalizeWA } from '../../src/lib/format';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
@@ -196,6 +201,48 @@ export function mountOrderRoutes(app: express.Express): void {
     const order = await storeRepo.saveManualPaymentProof(code, note);
     if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
     await storeRepo.addAudit(isAdmin ? 'admin' : 'pelanggan', 'PAYMENT_PROOF_SUBMITTED', code, note);
+    res.json({ order });
+  });
+
+  // Ajukan pembatalan pesanan (butuh bukti nomor WA pemilik pesanan).
+  app.post('/api/orders/:code/cancel-request', writeLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
+    if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
+    const reason = normalizeCancelReason(req.body?.reason);
+    const reasonError = cancelReasonError(reason);
+    if (reasonError) return res.status(400).json({ error: reasonError });
+
+    const existing = await storeRepo.getOrderByCode(code);
+    const isAdmin = verifyAdminHeader(req).ok;
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get('x-customer-wa') ?? '')));
+    if (!existing || (!isAdmin && !isOwner)) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
+    }
+    const blocker = cancelRequestBlocker(existing);
+    if (blocker) return res.status(409).json({ error: blocker });
+
+    const order = await storeRepo.saveCancelRequest(code, reason);
+    if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(
+      isAdmin ? 'admin' : 'pelanggan',
+      'CANCEL_REQUESTED',
+      code,
+      reason,
+    );
+
+    const env = getEnv();
+    if (env.waConfigured && env.adminWaNumber) {
+      const adminMsg = `Permintaan pembatalan ${code}\n${order.name} (+${order.wa})\n${order.service_label}\nAlasan: ${reason}\n\nTinjau di panel admin: ${env.siteUrl}/admin/pesanan`;
+      const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+      await storeRepo.enqueueWaOutbox(
+        env.adminWaNumber,
+        adminMsg,
+        `cancel-${code}-${Date.now()}`,
+        wa.ok,
+        wa.error,
+      );
+    }
+
     res.json({ order });
   });
 }

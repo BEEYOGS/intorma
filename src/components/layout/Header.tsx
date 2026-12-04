@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Heart, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { ArrowRight, Heart, Menu, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { BrandLogo } from '../ui/BrandLogo';
-import { rupiah } from '../../lib/format';
+import { formatWaDisplay, rupiah, waHref } from '../../lib/format';
 import { CART_MAX_QTY } from '../../lib/cart';
 
 const NAV_LINKS = [
@@ -18,6 +18,7 @@ export function Header() {
     useApp();
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const cartRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,7 +32,17 @@ export function Header() {
 
   useEffect(() => {
     setCartOpen(false);
+    setMobileOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
 
   useEffect(() => {
     if (!cartOpen) return;
@@ -107,8 +118,26 @@ export function Header() {
           })}
         </nav>
 
-        {/* Zone 3: Favorites + Cart + Single Primary Action */}
+        {/* Zone 3: Mobile Menu + Favorites + Cart + Single Primary Action */}
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen((prev) => !prev);
+              setCartOpen(false);
+            }}
+            aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+            aria-expanded={mobileOpen}
+            aria-controls="navigasi-mobile"
+            className="comfort-target inline-flex size-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer md:hidden"
+          >
+            {mobileOpen ? (
+              <X aria-hidden="true" className="size-4" />
+            ) : (
+              <Menu aria-hidden="true" className="size-4" />
+            )}
+          </button>
+
           <AppLink
             href="/favorit"
             aria-label={`Buka favorit, ${favorites.length} layanan`}
@@ -128,7 +157,10 @@ export function Header() {
           <div ref={cartRef} className="relative">
             <button
               type="button"
-              onClick={() => setCartOpen((prev) => !prev)}
+              onClick={() => {
+                setCartOpen((prev) => !prev);
+                setMobileOpen(false);
+              }}
               aria-label={`Buka keranjang, ${totalQty} item`}
               aria-expanded={cartOpen}
               aria-haspopup="dialog"
@@ -267,12 +299,96 @@ export function Header() {
 
           <AppLink
             href="/order"
-            className="comfort-target inline-flex h-9 items-center justify-center whitespace-nowrap shrink-0 rounded-md bg-neutral-950 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+            className="comfort-target inline-flex h-9 items-center justify-center whitespace-nowrap shrink-0 rounded-md bg-neutral-950 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 max-[359px]:hidden"
           >
             Mulai Pesan
           </AppLink>
         </div>
       </div>
+
+      {mobileOpen && (
+        <div
+          id="navigasi-mobile"
+          className="border-t border-[var(--border)] bg-[var(--bg)] md:hidden"
+        >
+          <div className="mx-auto max-w-[1200px] px-4 py-4 sm:px-6">
+            <nav aria-label="Navigasi seluler" className="grid grid-cols-2 gap-2">
+              {NAV_LINKS.map((item) => {
+                const active =
+                  location.pathname === item.href ||
+                  location.pathname.startsWith(item.href + '/');
+                return (
+                  <AppLink
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    aria-current={active ? 'page' : undefined}
+                    className={`comfort-target flex items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                      active
+                        ? 'border-[#0070f3]/35 bg-[#0070f3]/[0.06] text-[#0070f3] dark:text-[#38bdf8]'
+                        : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </AppLink>
+                );
+              })}
+            </nav>
+
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <AppLink
+                href="/favorit"
+                onClick={() => setMobileOpen(false)}
+                className="comfort-target inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+              >
+                <Heart
+                  aria-hidden="true"
+                  className={`size-4 ${favorites.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`}
+                />
+                <span>Favorit</span>
+                {favorites.length > 0 && (
+                  <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                    {favorites.length > 99 ? '99+' : favorites.length}
+                  </span>
+                )}
+              </AppLink>
+              <AppLink
+                href="/portal"
+                onClick={() => setMobileOpen(false)}
+                className="comfort-target inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+              >
+                <ShoppingBag aria-hidden="true" className="size-4" />
+                <span>Portal Klien</span>
+              </AppLink>
+            </div>
+
+            <AppLink
+              href="/order"
+              onClick={() => setMobileOpen(false)}
+              className="comfort-target mt-2 inline-flex w-full items-center justify-center gap-2 rounded-md bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+            >
+              <span>Mulai Pesan</span>
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </AppLink>
+
+            <p className="mt-3 text-center text-xs text-[var(--text-muted)]">
+              Butuh bantuan?{' '}
+              <a
+                href={waHref(
+                  bootstrap.settings.waNumber,
+                  'Halo in.torma, saya ingin bertanya tentang layanan desain dan cetak.',
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="comfort-target font-medium text-[#0070f3] underline underline-offset-4 dark:text-[#38bdf8]"
+              >
+                WhatsApp {formatWaDisplay(bootstrap.settings.waNumber)}
+              </a>
+            </p>
+          </div>
+        </div>
+      )}
     </header>
   );
 }

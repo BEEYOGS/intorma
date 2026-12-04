@@ -159,6 +159,43 @@ export function mountAdminRoutes(app: express.Express): void {
     res.json({ order: updated });
   });
 
+  // Tinjau permintaan pembatalan pesanan: setujui (status batal) atau tolak.
+  app.patch('/api/admin/orders/:code/cancel-request', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const code = normalizeCode(String(req.params.code ?? ''));
+    const action = String(req.body?.action ?? '');
+    if (action !== 'approve' && action !== 'reject') {
+      return res.status(400).json({ error: 'Aksi pembatalan tidak valid.' });
+    }
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    if (!existing.cancel_requested_at) {
+      return res.status(409).json({ error: 'Pesanan ini tidak memiliki permintaan pembatalan aktif.' });
+    }
+
+    const order = await storeRepo.resolveCancelRequest(code, action);
+    if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(
+      auth.actor,
+      action === 'approve' ? 'CANCEL_APPROVED' : 'CANCEL_REJECTED',
+      code,
+      action === 'approve' ? 'Pembatalan disetujui' : 'Permintaan pembatalan ditolak',
+    );
+
+    const env = getEnv();
+    if (env.waConfigured) {
+      const msg =
+        action === 'approve'
+          ? `Halo ${order.name}, pesanan ${order.code} (${order.service_label}) telah dibatalkan. Jika ada pembayaran yang masuk, admin studio akan menghubungi Anda untuk pengembalian dana.`
+          : `Halo ${order.name}, permintaan pembatalan pesanan ${order.code} belum dapat disetujui. Pesanan tetap diproses. Hubungi admin studio bila perlu penyesuaian.`;
+      const wa = await sendWhatsAppMessage(order.wa, msg);
+      await storeRepo.enqueueWaOutbox(order.wa, msg, `cancel-${action}-${order.code}-${Date.now()}`, wa.ok, wa.error);
+    }
+
+    res.json({ order });
+  });
+
   // Admin bulk order action
   app.post('/api/admin/orders/bulk', async (req, res) => {
     const auth = verifyAdminHeader(req);

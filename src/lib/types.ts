@@ -141,6 +141,10 @@ export interface Order {
   status: OrderStatus;
   deadline_at: string | null;
   admin_note: string;
+  /** Waktu pelanggan mengajukan pembatalan; kosong bila tidak ada permintaan. */
+  cancel_requested_at?: string | null;
+  /** Alasan pembatalan dari pelanggan, untuk ditinjau admin. */
+  cancel_reason?: string;
   snapshot: QuoteSnapshot | null;
   created_at: string;
   updated_at: string;
