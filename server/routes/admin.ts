@@ -1,0 +1,544 @@
+/**
+ * Admin route handlers — seluruh endpoint di bawah /api/admin.
+ * Setiap handler memverifikasi header Authorization admin secara eksplisit.
+ */
+import express from 'express';
+import { getEnv } from '../env';
+import { storeRepo } from '../store';
+import { logger } from '../logger';
+import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
+import { lookupWhatsAppStatus, sendWhatsAppMessage } from '../gateways/whatsapp';
+import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
+import { normalizeCode, normalizeWA } from '../../src/lib/format';
+import { asStatus, canTransition } from '../../src/lib/status';
+import { buildCustomerSummaries } from '../../src/lib/analytics';
+import { signAdminToken, verifyAdminHeader } from '../lib/middleware';
+import { authLimiter } from '../lib/rate-limit';
+import type { Service } from '../../src/lib/types';
+
+export function mountAdminRoutes(app: express.Express): void {
+  // Admin setup status check
+  app.get('/api/admin/auth-status', async (_req, res) => {
+    const status = await storeRepo.needsAdminSetup();
+    res.json(status);
+  });
+
+  // One-time initial admin password setup (locked once claimed or ADMIN_PASSWORD is set)
+  app.post('/api/admin/bootstrap', authLimiter(), async (req, res) => {
+    const password = String(req.body?.password ?? '');
+    const claimed = await storeRepo.claimInitialAdmin(password);
+    if (!claimed.ok) {
+      return res.status(409).json({ error: claimed.error || 'Setup awal admin sudah dikunci.' });
+    }
+    const token = signAdminToken(claimed.actor);
+    await storeRepo.addAudit(claimed.actor, 'ADMIN_BOOTSTRAP', 'auth', 'Setup password admin awal');
+    res.status(201).json({ token, actor: claimed.actor });
+  });
+
+  // Admin authentication
+  app.post('/api/admin/login', authLimiter(), async (req, res) => {
+    const password = String(req.body?.password ?? '');
+    const verified = await storeRepo.verifyAdminPassword(password);
+    if (!verified.ok) {
+      return res.status(401).json({ error: 'Password admin tidak sesuai.' });
+    }
+    const token = signAdminToken(verified.actor);
+    await storeRepo.addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin');
+    res.json({ token, actor: verified.actor });
+  });
+
+  app.post('/api/admin/logout', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  // Admin Gateway & Env Diagnostics (non-secret status only)
+  app.get('/api/admin/integrations', async (req, res) => {
+    if (!verifyAdminHeader(req).ok) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const env = getEnv();
+    const [dbHealth, waStatus] = await Promise.all([
+      storeRepo.checkHealth(),
+      lookupWhatsAppStatus(),
+    ]);
+    res.json({
+      siteUrl: env.siteUrl,
+      database: dbHealth,
+      whatsapp: waStatus,
+      midtrans: {
+        enabled: env.midtrans.enabled,
+        environment: env.midtrans.environment,
+        keyEnvironment: env.midtrans.keyEnvironment,
+        mismatch: env.midtrans.mismatch,
+        clientKeyConfigured: env.midtransClientKeyConfigured,
+      },
+      drive: {
+        enabled: env.driveEnabled,
+        authMode: env.driveAuthMode,
+        folderConfigured: Boolean(env.driveFolderId),
+      },
+      security: {
+        cronConfigured: Boolean(env.cronSecret),
+        vapidConfigured: env.vapidConfigured,
+        adminPasswordEnabled: env.adminPasswordEnabled,
+        waWebhookSecretConfigured: Boolean(env.waWebhookSecret),
+      },
+    });
+  });
+
+  // Admin dashboard state
+  app.get('/api/admin/dashboard', async (req, res) => {
+    if (!verifyAdminHeader(req).ok) {
+      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
+    }
+    const [orders, services, promos, reviews, settings, audits] = await Promise.all([
+      storeRepo.getOrders(),
+      storeRepo.getServices(true),
+      storeRepo.getPromos(false),
+      storeRepo.getReviews(false),
+      storeRepo.getSettings(),
+      storeRepo.getAudits(60),
+    ]);
+    const customers = buildCustomerSummaries(orders);
+    res.json({ orders, services, promos, reviews, customers, settings, audits });
+  });
+
+  // Admin update order
+  app.patch('/api/admin/orders/:code', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const code = normalizeCode(req.params.code);
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+
+    const body = req.body ?? {};
+    if (body.status && body.status !== existing.status) {
+      const nextStatus = asStatus(String(body.status));
+      if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
+        return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
+      }
+    }
+
+    const updated = await storeRepo.updateOrder(code, {
+      status: body.status ? asStatus(String(body.status)) : undefined,
+      paid: typeof body.paid === 'boolean' ? body.paid : undefined,
+      payment_status: body.payment_status,
+      price:
+        body.price !== undefined
+          ? body.price === null || body.price === ''
+            ? null
+            : Math.max(0, Number(body.price))
+          : undefined,
+      admin_note: body.admin_note !== undefined ? String(body.admin_note) : undefined,
+      deadline_at:
+        body.deadline_at !== undefined
+          ? body.deadline_at
+            ? String(body.deadline_at)
+            : null
+          : undefined,
+    });
+    if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+
+    await storeRepo.addAudit(auth.actor, 'ORDER_UPDATED', code, `status=${updated.status}, paid=${String(updated.paid)}`);
+
+    const env = getEnv();
+    if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
+      const msg = formatStudioWhatsAppStatusUpdate({
+        code: updated.code,
+        name: updated.name,
+        status: updated.status,
+        price: updated.price,
+        paid: updated.paid,
+        note: updated.admin_note,
+        trackUrl: `${env.siteUrl}/lacak/${updated.code}`,
+      });
+      const r = await sendWhatsAppMessage(updated.wa, msg);
+      await storeRepo.enqueueWaOutbox(updated.wa, msg, `upd-${updated.code}-${Date.now()}`, r.ok, r.error);
+    }
+
+    res.json({ order: updated });
+  });
+
+  // Admin bulk order action
+  app.post('/api/admin/orders/bulk', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const { codes, status, paid } = req.body ?? {};
+    if (!Array.isArray(codes) || codes.length === 0) {
+      return res.status(400).json({ error: 'Pilih minimal satu pesanan.' });
+    }
+    const updated = await storeRepo.bulkUpdateOrders(codes.map(String), {
+      status: status ? asStatus(String(status)) : undefined,
+      paid: typeof paid === 'boolean' ? paid : undefined,
+    });
+    await storeRepo.addAudit(auth.actor, 'ORDER_BULK_UPDATE', `${updated} pesanan`, `status=${status || '-'}, paid=${String(paid)}`);
+    res.json({ updated });
+  });
+
+  // Admin delete order
+  app.delete('/api/admin/orders/:code', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const code = normalizeCode(req.params.code);
+    const ok = await storeRepo.deleteOrder(code);
+    if (!ok) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'ORDER_DELETED', code, 'Pesanan dihapus');
+    res.json({ ok: true });
+  });
+
+  // Admin services CRUD
+  app.post('/api/admin/services', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const body = req.body ?? {};
+    const name = String(body.name ?? '').trim();
+    if (name.length < 2) return res.status(400).json({ error: 'Nama layanan wajib diisi.' });
+    const id =
+      String(body.id ?? '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-') || `svc-${Date.now()}`;
+    const existing = await storeRepo.getServices(true);
+    const service: Service = {
+      id,
+      name,
+      blurb: String(body.blurb ?? '').trim() || 'Layanan desain & cetak in.torma.',
+      category: body.category === 'print' || body.category === 'other' ? body.category : 'design',
+      pricing_model: body.pricing_model === 'area' || body.pricing_model === 'per_unit' ? body.pricing_model : 'flat',
+      unit_label: String(body.unit_label ?? '').trim(),
+      price_from: Math.max(0, Number(body.price_from ?? 0)),
+      min_price: Math.max(0, Number(body.min_price ?? body.price_from ?? 0)),
+      min_qty: Math.max(1, Number(body.min_qty ?? 1)),
+      max_qty: Math.max(1, Number(body.max_qty ?? 10000)),
+      round_to: Math.max(0, Number(body.round_to ?? 0)),
+      min_area_m2: Math.max(0.1, Number(body.min_area_m2 ?? 1)),
+      requires_file: Boolean(body.requires_file),
+      days: Math.max(1, Number(body.days ?? 2)),
+      sort: existing.length + 1,
+      active: true,
+      price_note: String(body.price_note ?? '').trim(),
+      option_groups: Array.isArray(body.option_groups) ? body.option_groups : [],
+    };
+    try {
+      const created = await storeRepo.createService(service);
+      await storeRepo.addAudit(auth.actor, 'SERVICE_CREATED', id, name);
+      res.status(201).json({ service: created });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal membuat layanan.' });
+    }
+  });
+
+  app.patch('/api/admin/services/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const body = req.body ?? {};
+    const updated = await storeRepo.updateService(req.params.id, {
+      ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
+      ...(body.blurb !== undefined ? { blurb: String(body.blurb).trim() } : {}),
+      ...(body.price_from !== undefined ? { price_from: Math.max(0, Number(body.price_from)) } : {}),
+      ...(body.min_price !== undefined ? { min_price: Math.max(0, Number(body.min_price)) } : {}),
+      ...(body.days !== undefined ? { days: Math.max(1, Number(body.days)) } : {}),
+      ...(body.active !== undefined ? { active: Boolean(body.active) } : {}),
+      ...(body.price_note !== undefined ? { price_note: String(body.price_note).trim() } : {}),
+      ...(body.category !== undefined ? { category: body.category } : {}),
+      ...(body.pricing_model !== undefined ? { pricing_model: body.pricing_model } : {}),
+      ...(body.unit_label !== undefined ? { unit_label: String(body.unit_label).trim() } : {}),
+    });
+    if (!updated) return res.status(404).json({ error: 'Layanan tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'SERVICE_UPDATED', updated.id, `${updated.name} · aktif=${String(updated.active)}`);
+    res.json({ service: updated });
+  });
+
+  app.delete('/api/admin/services/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    await storeRepo.deleteService(req.params.id);
+    await storeRepo.addAudit(auth.actor, 'SERVICE_DELETED', req.params.id, 'Layanan dinonaktifkan/dihapus');
+    res.json({ ok: true });
+  });
+
+  // Admin promos CRUD
+  app.post('/api/admin/promos', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const body = req.body ?? {};
+    const code = String(body.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (code.length < 3) return res.status(400).json({ error: 'Kode promo minimal 3 karakter.' });
+    try {
+      const promo = await storeRepo.createPromo({
+        code,
+        description: String(body.description ?? '').trim() || `Potongan kode ${code}`,
+        type: body.type === 'fixed' ? 'fixed' : 'percent',
+        value: Math.max(1, Number(body.value ?? 10)),
+        min_order: Math.max(0, Number(body.min_order ?? 0)),
+        max_discount: body.max_discount ? Math.max(0, Number(body.max_discount)) : null,
+        active: true,
+        used_count: 0,
+      });
+      await storeRepo.addAudit(auth.actor, 'PROMO_CREATED', code, promo.description);
+      res.status(201).json({ promo });
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Gagal membuat promo.' });
+    }
+  });
+
+  app.patch('/api/admin/promos/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const promo = await storeRepo.updatePromoActive(req.params.id, Boolean(req.body?.active));
+    if (!promo) return res.status(404).json({ error: 'Promo tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'PROMO_UPDATED', promo.code, `aktif=${String(promo.active)}`);
+    res.json({ promo });
+  });
+
+  app.delete('/api/admin/promos/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    await storeRepo.deletePromo(req.params.id);
+    await storeRepo.addAudit(auth.actor, 'PROMO_DELETED', req.params.id, 'Promo dihapus');
+    res.json({ ok: true });
+  });
+
+  // Admin reviews moderation
+  app.patch('/api/admin/reviews/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const review = await storeRepo.moderateReview(req.params.id, Boolean(req.body?.approved));
+    if (!review) return res.status(404).json({ error: 'Ulasan tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'REVIEW_MODERATED', review.name, `tampil=${String(review.approved)}`);
+    res.json({ review });
+  });
+
+  // Admin settings
+  app.put('/api/admin/settings', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const body = req.body ?? {};
+    const updated = await storeRepo.updateSettings({
+      ...(body.enabled !== undefined ? { enabled: Boolean(body.enabled) } : {}),
+      ...(body.bankName !== undefined ? { bankName: String(body.bankName).trim() } : {}),
+      ...(body.bankAccount !== undefined ? { bankAccount: String(body.bankAccount).trim() } : {}),
+      ...(body.bankHolder !== undefined ? { bankHolder: String(body.bankHolder).trim() } : {}),
+      ...(body.note !== undefined ? { note: String(body.note).trim() } : {}),
+      ...(body.waNumber !== undefined
+        ? { waNumber: normalizeWA(String(body.waNumber)) || undefined }
+        : {}),
+      ...(body.waDisplay !== undefined ? { waDisplay: String(body.waDisplay).trim() } : {}),
+      ...(body.reminderEnabled !== undefined
+        ? { reminderEnabled: Boolean(body.reminderEnabled) }
+        : {}),
+      ...(body.digestEnabled !== undefined ? { digestEnabled: Boolean(body.digestEnabled) } : {}),
+      ...(body.reorderEnabled !== undefined ? { reorderEnabled: Boolean(body.reorderEnabled) } : {}),
+    });
+    await storeRepo.addAudit(auth.actor, 'SETTINGS_UPDATED', 'pembayaran & wa', `${updated.bankName} ${updated.bankAccount}`);
+    res.json({ settings: updated });
+  });
+
+  // Admin: verify a customer-uploaded file by inspecting its Google Drive metadata directly
+app.post('/api/admin/drive/verify', async (req, res) => {
+  const auth = verifyAdminHeader(req);
+  if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+  const env = getEnv();
+  if (!env.driveEnabled) {
+    return res.status(503).json({
+      error: 'Google Drive belum diaktifkan. Atur kredensial & folder Drive terlebih dahulu.',
+    });
+  }
+
+  const body = req.body ?? {};
+  const url = String(body.url ?? '').trim();
+  const rawFileId = String(body.fileId ?? '').trim();
+  const orderCodeRaw = String(body.orderCode ?? '').trim();
+
+  let fileId = rawFileId;
+  if (!fileId && url) {
+    fileId = extractDriveFileId(url) || '';
+  }
+
+  if (!fileId) {
+    return res.status(400).json({
+      error:
+        'Tautan atau ID Google Drive tidak valid. Gunakan URL drive.google.com atau ID file langsung.',
+    });
+  }
+
+  let orderCode = '';
+  let expectedName = '';
+  let expectedSummary = '';
+  if (orderCodeRaw) {
+    const normalized = normalizeCode(orderCodeRaw);
+    const order = normalized ? await storeRepo.getOrderByCode(normalized) : null;
+    if (!order) {
+      return res.status(404).json({ error: `Pesanan ${normalized || orderCodeRaw} tidak ditemukan.` });
+    }
+    orderCode = order.code;
+    expectedName = (order.file_name || '').trim();
+    expectedSummary = (order.snapshot?.summary || '').toLowerCase();
+  }
+
+  try {
+    const meta = await getDriveFileMeta(fileId);
+
+    const checks: Array<{ key: string; tone: 'ok' | 'warn' | 'bad'; message: string }> = [];
+    const inStudioFolder =
+      Boolean(env.driveFolderId) &&
+      Array.isArray(meta.parents) &&
+      meta.parents.includes(env.driveFolderId);
+
+    if (env.driveFolderId) {
+      checks.push({
+        key: 'folder',
+        tone: inStudioFolder ? 'ok' : 'warn',
+        message: inStudioFolder
+          ? 'Berada di folder studio yang dikonfigurasi.'
+          : 'File berada di luar folder studio — periksa apakah ini benar file pelanggan.',
+      });
+    }
+
+    if (expectedName) {
+      const expected = expectedName.toLowerCase();
+      const actual = meta.name.toLowerCase();
+      const matches = actual === expected;
+      const fuzzier =
+        !matches &&
+        (actual.includes(expected.split('.')[0]) || expected.includes(actual.split('.')[0]));
+      if (matches) {
+        checks.push({
+          key: 'name',
+          tone: 'ok',
+          message: `Nama file cocok dengan catatan pesanan (${meta.name}).`,
+        });
+      } else if (fuzzier) {
+        checks.push({
+          key: 'name',
+          tone: 'warn',
+          message: `Nama file mirip tetapi tidak identik: catatan "${expectedName}" vs Drive "${meta.name}".`,
+        });
+      } else {
+        checks.push({
+          key: 'name',
+          tone: 'bad',
+          message: `Nama file tidak cocok: catatan "${expectedName}" vs Drive "${meta.name}".`,
+        });
+      }
+    }
+
+    const mime = (meta.mimeType || '').toLowerCase();
+    const suspiciousMime =
+      !mime ||
+      mime.includes('application/x-msdownload') ||
+      mime.includes('application/x-msdos-program') ||
+      mime.includes('application/x-sh') ||
+      mime.includes('application/x-exe');
+    checks.push({
+      key: 'mime',
+      tone: suspiciousMime ? 'bad' : 'ok',
+      message: suspiciousMime
+        ? `Tipe MIME mencurigakan: ${meta.mimeType}. Tolak & minta pelanggan mengirim ulang.`
+        : `Tipe file: ${meta.mimeType || 'tidak diketahui'}.`,
+    });
+
+    if (meta.size <= 0) {
+      checks.push({
+        key: 'size',
+        tone: 'warn',
+        message: 'Ukuran file tercatat 0 byte — kemungkinan file kosong atau folder Drive.',
+      });
+    } else if (meta.size > 200 * 1024 * 1024) {
+      checks.push({
+        key: 'size',
+        tone: 'warn',
+        message: `Ukuran file ${formatBytes(meta.size)} melebihi batas unggah studio (200 MB).`,
+      });
+    } else if (expectedSummary.includes('pdf') && mime !== 'application/pdf') {
+      checks.push({
+        key: 'format',
+        tone: 'warn',
+        message: `Pesanan tampak meminta PDF, tetapi file Drive bertipe ${meta.mimeType}.`,
+      });
+    }
+
+    let tamperedHint = '';
+    if (meta.createdTime && meta.modifiedTime) {
+      const c = new Date(meta.createdTime).getTime();
+      const m = new Date(meta.modifiedTime).getTime();
+      if (Number.isFinite(c) && Number.isFinite(m) && m - c > 5 * 60_000) {
+        tamperedHint = `File dimodifikasi ${formatTimeAgo(m)} setelah dibuat — pastikan ini revisi yang dikehendaki.`;
+      }
+    }
+    if (tamperedHint) {
+      checks.push({ key: 'recency', tone: 'warn', message: tamperedHint });
+    }
+
+    const allOk = checks.every((c) => c.tone === 'ok');
+    const anyBad = checks.some((c) => c.tone === 'bad');
+    const summary = anyBad
+      ? 'Ditemukan catatan penting — tinjau dulu sebelum menerima pesanan.'
+      : allOk
+      ? 'Semua pemeriksaan lulus. File aman untuk dilanjutkan ke produksi.'
+      : 'File dapat diterima dengan beberapa catatan minor.';
+
+    await storeRepo.addAudit(
+      auth.actor,
+      'DRIVE_FILE_VERIFIED',
+      orderCode || fileId,
+      `${meta.name} · ${meta.mimeType} · ${formatBytes(meta.size)} · folder=${inStudioFolder ? 'ok' : 'luar'}`,
+    );
+
+    res.json({
+      ok: true,
+      summary,
+      orderCode: orderCode || null,
+      fileId: meta.id,
+      file: {
+        id: meta.id,
+        name: meta.name,
+        mimeType: meta.mimeType,
+        size: meta.size,
+        sizeLabel: formatBytes(meta.size),
+        webViewLink: meta.webViewLink,
+        createdTime: meta.createdTime ?? null,
+        modifiedTime: meta.modifiedTime ?? null,
+        md5Checksum: meta.md5Checksum ?? null,
+        version: meta.version ?? null,
+        owners: meta.owners ?? [],
+        parents: meta.parents ?? [],
+        inStudioFolder,
+      },
+      checks,
+      checkedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Gagal memverifikasi file di Google Drive.',
+    });
+  }
+});
+}
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let value = bytes;
+  let unitIndex = 0;
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+  const fixed = value >= 10 || unitIndex === 0 ? Math.round(value) : value.toFixed(1);
+  return `${fixed} ${units[unitIndex]}`;
+}
+
+function formatTimeAgo(ms: number): string {
+  const diff = Date.now() - ms;
+  if (!Number.isFinite(diff) || diff <= 0) return 'baru saja';
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return 'baru saja';
+  if (minutes < 60) return `${minutes} menit`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} jam`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} hari`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} bulan`;
+  return `${Math.floor(months / 12)} tahun`;
+}
