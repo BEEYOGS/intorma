@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Receipt,
   RefreshCw,
+  RotateCw,
   Search,
   Send,
   Store,
@@ -22,6 +23,7 @@ import { Footer } from '../../components/layout/Footer';
 import { BcaBankCard } from '../../components/ui/BcaBankCard';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { ReviewForm } from '../../components/ui/ReviewForm';
+import { buildReorderHref } from '../../lib/reorder';
 import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
@@ -428,6 +430,13 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
     () => parsePaymentProofNote(order?.payment_proof_note),
     [order?.payment_proof_note],
   );
+  const reorderService = order
+    ? bootstrap.services.find((service) => service.id === order.service_id)
+    : undefined;
+  const reorderHref =
+    order && reorderService && bootstrap.settings.reorderEnabled
+      ? buildReorderHref(reorderService, order)
+      : null;
 
   return (
     <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
@@ -658,6 +667,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         <Receipt className="size-3.5" />
                         <span>Lihat &amp; Cetak Nota</span>
                       </AppLink>
+                      {reorderHref && (
+                        <AppLink
+                          href={reorderHref}
+                          className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+                        >
+                          <RotateCw className="size-3.5" />
+                          <span>Pesan Lagi</span>
+                        </AppLink>
+                      )}
                       <a
                         href={waHref(
                           settings.waNumber,

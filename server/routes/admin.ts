@@ -309,6 +309,25 @@ export function mountAdminRoutes(app: express.Express): void {
     res.json({ review });
   });
 
+  // Balasan resmi studio untuk ulasan yang tampil di beranda.
+  app.patch('/api/admin/reviews/:id/reply', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const reply = String(req.body?.reply ?? '').trim();
+    if (reply.length > 1000) {
+      return res.status(400).json({ error: 'Balasan maksimal 1000 karakter.' });
+    }
+    const review = await storeRepo.replyToReview(String(req.params.id ?? ''), reply);
+    if (!review) return res.status(404).json({ error: 'Ulasan tidak ditemukan.' });
+    await storeRepo.addAudit(
+      auth.actor,
+      reply ? 'REVIEW_REPLIED' : 'REVIEW_REPLY_REMOVED',
+      review.name,
+      reply ? reply.slice(0, 140) : 'Balasan studio dihapus',
+    );
+    res.json({ review });
+  });
+
   // Admin settings
   app.put('/api/admin/settings', async (req, res) => {
     const auth = verifyAdminHeader(req);

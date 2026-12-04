@@ -248,8 +248,14 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
           rating int not null check (rating between 1 and 5),
           comment text not null,
           approved boolean not null default false,
+          reply text not null default '',
+          replied_at timestamptz,
           created_at timestamptz not null default now()
         )`);
+
+        // Migrasi aman untuk database lama: balasan studio pada ulasan.
+        await sql.query(`alter table reviews add column if not exists reply text not null default ''`);
+        await sql.query(`alter table reviews add column if not exists replied_at timestamptz`);
 
         await sql.query(`create table if not exists uploads (
           id serial primary key,
@@ -1476,7 +1482,11 @@ export const storeRepo = {
   async getReviews(onlyApproved = false): Promise<Review[]> {
     const sql = await getReadySql();
     if (!sql) {
-      const reviews = readLocalStore().reviews;
+      const reviews = readLocalStore().reviews.map((review) => ({
+        ...review,
+        reply: review.reply ?? '',
+        replied_at: review.replied_at ?? null,
+      }));
       return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
     }
     try {
@@ -1496,6 +1506,8 @@ export const storeRepo = {
         rating: Number(r.rating ?? 5),
         comment: String(r.comment ?? ''),
         approved: Boolean(r.approved),
+        reply: String(r.reply ?? ''),
+        replied_at: r.replied_at ? new Date(String(r.replied_at)).toISOString() : null,
         created_at: new Date(String(r.created_at ?? Date.now())).toISOString(),
       }));
     } catch {
@@ -1521,6 +1533,8 @@ export const storeRepo = {
         rating: input.rating,
         comment: input.comment,
         approved: input.orderCode ? false : true,
+        reply: '',
+        replied_at: null,
         created_at: new Date().toISOString(),
       };
       store.reviews.unshift(review);
@@ -1546,6 +1560,8 @@ export const storeRepo = {
       rating: input.rating,
       comment: input.comment,
       approved: !input.orderCode,
+      reply: '',
+      replied_at: null,
       created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString(),
     };
   },
@@ -1563,6 +1579,32 @@ export const storeRepo = {
     await sql.query('update reviews set approved = $2 where id = $1', [Number(id), approved]);
     const list = await this.getReviews(false);
     return list.find((r) => r.id === id) ?? null;
+  },
+
+  async replyToReview(id: string, reply: string): Promise<Review | null> {
+    const clean = reply.trim().slice(0, 1000);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = store.reviews.find((review) => review.id === id);
+      if (!found) return null;
+      found.reply = clean;
+      found.replied_at = clean ? new Date().toISOString() : null;
+      writeLocalStore(store);
+      return { ...found, reply: clean, replied_at: found.replied_at };
+    }
+
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId)) return null;
+    const rows = (await sql.query(
+      `update reviews set reply = $2,
+         replied_at = case when $2 = '' then null else now() end
+       where id = $1 returning id`,
+      [numericId, clean],
+    )) as Array<{ id: number }>;
+    if (rows.length === 0) return null;
+    const list = await this.getReviews(false);
+    return list.find((review) => review.id === id) ?? null;
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {

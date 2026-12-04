@@ -4,17 +4,18 @@ import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
-import { formatWaDisplay, normalizeWA, rupiah, tanggal } from '../../lib/format';
+import { formatWaDisplay, normalizeWA, rupiah, tanggal, tanggalJam } from '../../lib/format';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select } from '../../components/ui/Input';
 import { EmptyState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { GeistGrid, GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
+import { buildReorderHref } from '../../lib/reorder';
 import type { Order } from '../../lib/types';
 
 export function PortalPage() {
-  const { navigate } = useApp();
+  const { navigate, bootstrap } = useApp();
   const { showToast } = useToast();
 
   const [customer, setCustomer] = useState<{ name: string; wa: string } | null>(() =>
@@ -91,6 +92,12 @@ export function PortalPage() {
       return true;
     });
   }, [orders, statusFilter, query]);
+
+  const reorderLink = (order: Order): string | null => {
+    if (!bootstrap.settings.reorderEnabled) return null;
+    const service = bootstrap.services.find((entry) => entry.id === order.service_id);
+    return service ? buildReorderHref(service, order) : null;
+  };
 
   const stats = useMemo(() => {
     const unpaid = orders.filter((o) => !o.paid && o.status !== 'batal').length;
@@ -260,6 +267,11 @@ export function PortalPage() {
                                 {o.code}
                               </AppLink>
                               <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                              {o.deadline_at && o.status !== 'selesai' && o.status !== 'batal' && (
+                                <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                                  Target {tanggalJam(o.deadline_at)}
+                                </p>
+                              )}
                             </div>
                             <StatusBadge status={o.status} compact />
                           </div>
@@ -281,17 +293,23 @@ export function PortalPage() {
                           <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
                             <AppLink
                               href={`/lacak/${o.code}`}
-                              className="rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
+                              className={`comfort-target rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                                o.paid
+                                  ? 'border border-[var(--border)] hover:bg-[var(--surface-hover)]'
+                                  : 'bg-neutral-950 text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200'
+                              }`}
                             >
-                              Lacak
+                              {o.paid ? 'Lacak' : 'Bayar'}
                             </AppLink>
-                            <AppLink
-                              href={`/order?layanan=${o.service_id}`}
-                              className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
-                            >
-                              <RotateCw className="size-3" />
-                              <span>Pesan Lagi</span>
-                            </AppLink>
+                            {reorderLink(o) && (
+                              <AppLink
+                                href={reorderLink(o)!}
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
+                              >
+                                <RotateCw className="size-3" />
+                                <span>Pesan Lagi</span>
+                              </AppLink>
+                            )}
                           </div>
                         </article>
                       ))}
@@ -317,6 +335,11 @@ export function PortalPage() {
                                   {o.code}
                                 </AppLink>
                                 <p className="font-sans font-normal text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                                {o.deadline_at && o.status !== 'selesai' && o.status !== 'batal' && (
+                                  <p className="font-mono font-normal text-[10px] text-[var(--text-muted)]">
+                                    Target {tanggalJam(o.deadline_at)}
+                                  </p>
+                                )}
                               </td>
                               <td className="px-4 py-3.5">
                                 <p className="font-medium">{o.service_label}</p>
@@ -338,13 +361,15 @@ export function PortalPage() {
                                   >
                                     Lacak
                                   </AppLink>
-                                  <AppLink
-                                    href={`/order?layanan=${o.service_id}`}
-                                    className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-hover)] transition-colors"
-                                  >
-                                    <RotateCw className="size-3" />
-                                    <span>Pesan Lagi</span>
-                                  </AppLink>
+                                  {reorderLink(o) && (
+                                    <AppLink
+                                      href={reorderLink(o)!}
+                                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs hover:bg-[var(--surface-hover)] transition-colors"
+                                    >
+                                      <RotateCw className="size-3" />
+                                      <span>Pesan Lagi</span>
+                                    </AppLink>
+                                  )}
                                 </div>
                               </td>
                             </tr>

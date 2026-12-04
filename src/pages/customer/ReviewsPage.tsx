@@ -15,6 +15,7 @@ import { Button } from '../../components/ui/Button';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { GeistSection } from '../../components/ui/GeistGrid';
 import { Select } from '../../components/ui/Input';
+import { StudioReply } from '../../components/ui/StudioReply';
 import { tanggal, waHref } from '../../lib/format';
 
 const PAGE_SIZE = 6;
@@ -269,6 +270,7 @@ export function ReviewsPage() {
                           <blockquote className="flex-1 text-sm leading-relaxed text-[var(--text-primary)]">
                             “{review.comment}”
                           </blockquote>
+                          <StudioReply reply={review.reply} repliedAt={review.replied_at} />
                           <div className="border-t border-[var(--border)] pt-3">
                             <p className="text-sm font-medium text-[var(--text-primary)]">
                               {review.name}

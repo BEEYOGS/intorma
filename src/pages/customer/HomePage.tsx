@@ -11,6 +11,7 @@ import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import { ContextCard } from '../../components/ui/ContextCard';
+import { StudioReply } from '../../components/ui/StudioReply';
 import { StudioModal } from '../../components/ui/StudioModal';
 import { Button } from '../../components/ui/Button';
 import { ServiceIllustration } from '../../components/ui/ServiceIllustration';
@@ -801,6 +802,7 @@ export function HomePage() {
                     <p className="text-sm leading-relaxed text-[var(--text-primary)]">
                       “{rev.comment}”
                     </p>
+                    <StudioReply reply={rev.reply} repliedAt={rev.replied_at} />
                     <p className="text-xs text-[var(--text-muted)]">
                       <span className="font-medium text-[var(--text-primary)]">
                         {rev.name}

@@ -1644,8 +1644,12 @@ async function ensureNeonSchema(sql, databaseUrl) {
           rating int not null check (rating between 1 and 5),
           comment text not null,
           approved boolean not null default false,
+          reply text not null default '',
+          replied_at timestamptz,
           created_at timestamptz not null default now()
         )`);
+        await sql.query(`alter table reviews add column if not exists reply text not null default ''`);
+        await sql.query(`alter table reviews add column if not exists replied_at timestamptz`);
         await sql.query(`create table if not exists uploads (
           id serial primary key,
           code text not null unique,
@@ -2734,7 +2738,11 @@ var storeRepo = {
   async getReviews(onlyApproved = false) {
     const sql = await getReadySql();
     if (!sql) {
-      const reviews = readLocalStore().reviews;
+      const reviews = readLocalStore().reviews.map((review) => ({
+        ...review,
+        reply: review.reply ?? "",
+        replied_at: review.replied_at ?? null
+      }));
       return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
     }
     try {
@@ -2754,6 +2762,8 @@ var storeRepo = {
         rating: Number(r.rating ?? 5),
         comment: String(r.comment ?? ""),
         approved: Boolean(r.approved),
+        reply: String(r.reply ?? ""),
+        replied_at: r.replied_at ? new Date(String(r.replied_at)).toISOString() : null,
         created_at: new Date(String(r.created_at ?? Date.now())).toISOString()
       }));
     } catch {
@@ -2772,6 +2782,8 @@ var storeRepo = {
         rating: input.rating,
         comment: input.comment,
         approved: input.orderCode ? false : true,
+        reply: "",
+        replied_at: null,
         created_at: (/* @__PURE__ */ new Date()).toISOString()
       };
       store.reviews.unshift(review);
@@ -2796,6 +2808,8 @@ var storeRepo = {
       rating: input.rating,
       comment: input.comment,
       approved: !input.orderCode,
+      reply: "",
+      replied_at: null,
       created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString()
     };
   },
@@ -2812,6 +2826,30 @@ var storeRepo = {
     await sql.query("update reviews set approved = $2 where id = $1", [Number(id), approved]);
     const list = await this.getReviews(false);
     return list.find((r) => r.id === id) ?? null;
+  },
+  async replyToReview(id, reply) {
+    const clean = reply.trim().slice(0, 1e3);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = store.reviews.find((review) => review.id === id);
+      if (!found) return null;
+      found.reply = clean;
+      found.replied_at = clean ? (/* @__PURE__ */ new Date()).toISOString() : null;
+      writeLocalStore(store);
+      return { ...found, reply: clean, replied_at: found.replied_at };
+    }
+    const numericId = Number(id);
+    if (!Number.isInteger(numericId)) return null;
+    const rows = await sql.query(
+      `update reviews set reply = $2,
+         replied_at = case when $2 = '' then null else now() end
+       where id = $1 returning id`,
+      [numericId, clean]
+    );
+    if (rows.length === 0) return null;
+    const list = await this.getReviews(false);
+    return list.find((review) => review.id === id) ?? null;
   },
   async addAudit(actor, action, target, detail) {
     const sql = await getReadySql();
@@ -5058,6 +5096,23 @@ function mountAdminRoutes(app2) {
     const review = await storeRepo.moderateReview(req.params.id, Boolean(req.body?.approved));
     if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
     await storeRepo.addAudit(auth.actor, "REVIEW_MODERATED", review.name, `tampil=${String(review.approved)}`);
+    res.json({ review });
+  });
+  app2.patch("/api/admin/reviews/:id/reply", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const reply = String(req.body?.reply ?? "").trim();
+    if (reply.length > 1e3) {
+      return res.status(400).json({ error: "Balasan maksimal 1000 karakter." });
+    }
+    const review = await storeRepo.replyToReview(String(req.params.id ?? ""), reply);
+    if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
+    await storeRepo.addAudit(
+      auth.actor,
+      reply ? "REVIEW_REPLIED" : "REVIEW_REPLY_REMOVED",
+      review.name,
+      reply ? reply.slice(0, 140) : "Balasan studio dihapus"
+    );
     res.json({ review });
   });
   app2.put("/api/admin/settings", async (req, res) => {

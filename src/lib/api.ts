@@ -332,6 +332,13 @@ export const api = {
       body: JSON.stringify({ approved }),
     }),
 
+  adminReplyReview: (id: string, reply: string) =>
+    requestJson<{ review: Review }>(`/api/admin/reviews/${encodeURIComponent(id)}/reply`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify({ reply }),
+    }),
+
   adminUpdateSettings: (payload: Partial<PaymentSettings>) =>
     requestJson<{ settings: PaymentSettings }>('/api/admin/settings', {
       method: 'PUT',

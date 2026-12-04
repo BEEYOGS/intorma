@@ -154,6 +154,9 @@ export interface Review {
   rating: number;
   comment: string;
   approved: boolean;
+  /** Balasan resmi studio yang tampil bersama ulasan. */
+  reply?: string;
+  replied_at?: string | null;
   created_at: string;
 }
 
