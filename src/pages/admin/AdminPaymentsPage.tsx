@@ -6,6 +6,7 @@ import {
   Copy,
   ExternalLink,
   Receipt,
+  Send,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -29,6 +30,8 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { Button } from '../../components/ui/Button';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
+import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
+import { isPaymentReminderEligible } from '../../lib/payment-reminder';
 import type { Order } from '../../lib/types';
 
 type PayTab = 'review' | 'unpaid' | 'paid';
@@ -39,6 +42,7 @@ export function AdminPaymentsPage() {
 
   const [tab, setTab] = useState<PayTab>('review');
   const [busyCode, setBusyCode] = useState<string | null>(null);
+  const [reminderOrder, setReminderOrder] = useState<Order | null>(null);
   const [copiedAcc, setCopiedAcc] = useState(false);
   const [exportFrom, setExportFrom] = useState('');
   const [exportTo, setExportTo] = useState('');
@@ -97,6 +101,21 @@ export function AdminPaymentsPage() {
 
   const totalUnpaidAmount = unpaidOrders.reduce((sum, o) => sum + (o.price ?? 0), 0);
   const totalPaidAmount = paidOrders.reduce((sum, o) => sum + (o.price ?? 0), 0);
+
+  const handleSendPaymentReminder = async () => {
+    if (!reminderOrder) return;
+    const order = reminderOrder;
+    setBusyCode(order.code);
+    try {
+      await api.adminSendPaymentReminder(order.code);
+      showToast(`Pengingat pembayaran ${order.code} terkirim via WhatsApp.`, 'success');
+      setReminderOrder(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengirim pengingat pembayaran.', 'error');
+    } finally {
+      setBusyCode(null);
+    }
+  };
 
   const handleCopyAccount = async () => {
     if (!settings?.bankAccount) return;
@@ -343,6 +362,17 @@ export function AdminPaymentsPage() {
                       </Button>
                     )}
 
+                    {tab === 'unpaid' && isPaymentReminderEligible(order) && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setReminderOrder(order)}
+                      >
+                        <Send className="size-3.5" />
+                        Kirim Pengingat
+                      </Button>
+                    )}
+
                     {order.payment_status === 'pending_review' && (
                       <Button
                         size="sm"
@@ -384,6 +414,21 @@ export function AdminPaymentsPage() {
           </div>
         )}
       </div>
+      <ConfirmationDialog
+        open={Boolean(reminderOrder)}
+        title="Kirim pengingat pembayaran?"
+        description={
+          reminderOrder
+            ? `Kirim pesan WhatsApp ke ${reminderOrder.name} (${reminderOrder.wa}) untuk pesanan ${reminderOrder.code} sebesar ${rupiah(reminderOrder.price)}?`
+            : ''
+        }
+        confirmLabel="Kirim WhatsApp"
+        loading={Boolean(reminderOrder && busyCode === reminderOrder.code)}
+        onConfirm={handleSendPaymentReminder}
+        onCancel={() => {
+          if (!busyCode) setReminderOrder(null);
+        }}
+      />
     </AdminShell>
   );
 }

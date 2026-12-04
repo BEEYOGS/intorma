@@ -17,9 +17,14 @@ import { MESSAGE_BODY_MAX, normalizeMessageBody } from '../src/lib/messages';
 import { asStatus } from '../src/lib/status';
 import { normalizeProofFeedback, normalizeProofLink, normalizeProofNote, nextProofVersion } from '../src/lib/proofs';
 import { defaultProductionTasks, sanitizeProductionTasks } from '../src/lib/production';
+import { calculateInventoryBalance } from '../src/lib/inventory';
 import type {
   AuditEntry,
   CustomerProfile,
+  InventoryCategory,
+  InventoryItem,
+  InventoryMovement,
+  InventoryMovementType,
   Order,
   OrderMessage,
   OrderProof,
@@ -74,6 +79,8 @@ interface LocalStoreState {
   uploads: UploadRecord[];
   payments: PaymentRecord[];
   customers: CustomerProfile[];
+  inventoryItems: InventoryItem[];
+  inventoryMovements: InventoryMovement[];
   adminPasswordHash?: string;
 }
 
@@ -323,6 +330,32 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
       }
 
+      await sql.query(`create table if not exists inventory_items (
+        id text primary key,
+        name text not null,
+        category text not null check (category in ('media', 'ink', 'paper', 'finishing', 'other')),
+        unit text not null,
+        quantity numeric(14,3) not null default 0 check (quantity >= 0),
+        minimum_quantity numeric(14,3) not null default 0 check (minimum_quantity >= 0),
+        active boolean not null default true,
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create table if not exists inventory_movements (
+        id text primary key,
+        item_id text not null references inventory_items(id),
+        item_name text not null,
+        type text not null check (type in ('in', 'out')),
+        quantity numeric(14,3) not null check (quantity > 0),
+        previous_quantity numeric(14,3) not null,
+        new_quantity numeric(14,3) not null check (new_quantity >= 0),
+        note text not null,
+        actor text not null default 'admin',
+        created_at timestamptz not null default now()
+      )`);
+      await sql.query(`create unique index if not exists inventory_items_name_ci_idx on inventory_items (lower(name))`);
+      await sql.query(`create index if not exists inventory_movements_created_idx on inventory_movements (created_at desc)`);
+      await sql.query(`create index if not exists inventory_movements_item_idx on inventory_movements (item_id, created_at desc)`);
+
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
@@ -542,7 +575,9 @@ function createInitialLocalState(): LocalStoreState {
     dailyCounters: {},
     uploads: [],
     payments: [],
- customers: [],
+    customers: [],
+    inventoryItems: [],
+    inventoryMovements: [],
   };
 }
 
@@ -577,6 +612,8 @@ function readLocalStore(): LocalStoreState {
       orderMessages: parsed.orderMessages ?? [],
       orderProofs: parsed.orderProofs ?? [],
  customers: parsed.customers ?? [],
+      inventoryItems: parsed.inventoryItems ?? [],
+      inventoryMovements: parsed.inventoryMovements ?? [],
     };
   } catch {
     return createInitialLocalState();
@@ -2038,6 +2075,237 @@ export const storeRepo = {
     } catch {
       return {};
     }
+  },
+
+  async getInventoryItems(): Promise<InventoryItem[]> {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().inventoryItems.sort((a, b) => a.name.localeCompare(b.name, 'id'));
+    }
+    const rows = (await sql.query(
+      `select id, name, category, unit, quantity, minimum_quantity, active, updated_at
+       from inventory_items order by active desc, lower(name) asc`,
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      category: row.category as InventoryCategory,
+      unit: String(row.unit),
+      quantity: Number(row.quantity),
+      minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active),
+      updated_at: new Date(String(row.updated_at)).toISOString(),
+    }));
+  },
+
+  async getInventoryMovements(limit = 100): Promise<InventoryMovement[]> {
+    const sql = await getReadySql();
+    if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
+    const rows = (await sql.query(
+      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at
+       from inventory_movements order by created_at desc limit $1`,
+      [limit],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      id: String(row.id),
+      item_id: String(row.item_id),
+      item_name: String(row.item_name),
+      type: row.type as InventoryMovementType,
+      quantity: Number(row.quantity),
+      previous_quantity: Number(row.previous_quantity),
+      new_quantity: Number(row.new_quantity),
+      note: String(row.note ?? ''),
+      actor: String(row.actor ?? 'admin'),
+      created_at: new Date(String(row.created_at)).toISOString(),
+    }));
+  },
+
+  async createInventoryItem(input: {
+    name: string;
+    category: InventoryCategory;
+    unit: string;
+    minimum_quantity: number;
+  }): Promise<InventoryItem> {
+    const sql = await getReadySql();
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    if (!sql) {
+      const store = readLocalStore();
+      const item: InventoryItem = { ...input, id, quantity: 0, active: true, updated_at: now };
+      store.inventoryItems.push(item);
+      writeLocalStore(store);
+      return item;
+    }
+    const rows = (await sql.query(
+      `insert into inventory_items (id, name, category, unit, minimum_quantity)
+       values ($1,$2,$3,$4,$5)
+       returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
+      [id, input.name, input.category, input.unit, input.minimum_quantity],
+    )) as Array<Record<string, unknown>>;
+    const row = rows[0];
+    return {
+      id: String(row.id), name: String(row.name), category: row.category as InventoryCategory,
+      unit: String(row.unit), quantity: Number(row.quantity), minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active), updated_at: new Date(String(row.updated_at)).toISOString(),
+    };
+  },
+
+  async updateInventoryItem(
+    id: string,
+    patch: { name: string; category: InventoryCategory; unit: string; minimum_quantity: number; active: boolean },
+  ): Promise<InventoryItem | null> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const index = store.inventoryItems.findIndex((item) => item.id === id);
+      if (index < 0) return null;
+      store.inventoryItems[index] = { ...store.inventoryItems[index], ...patch, updated_at: new Date().toISOString() };
+      writeLocalStore(store);
+      return store.inventoryItems[index];
+    }
+    const rows = (await sql.query(
+      `update inventory_items set name=$2, category=$3, unit=$4, minimum_quantity=$5, active=$6, updated_at=now()
+       where id=$1 returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
+      [id, patch.name, patch.category, patch.unit, patch.minimum_quantity, patch.active],
+    )) as Array<Record<string, unknown>>;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: String(row.id), name: String(row.name), category: row.category as InventoryCategory,
+      unit: String(row.unit), quantity: Number(row.quantity), minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active), updated_at: new Date(String(row.updated_at)).toISOString(),
+    };
+  },
+
+  async adjustInventoryToCount(
+    itemId: string,
+    actualQuantity: number,
+    note: string,
+    actor: string,
+  ): Promise<{ item: InventoryItem; movement: InventoryMovement | null } | null> {
+    const sql = await getReadySql();
+    const id = crypto.randomUUID();
+    if (!sql) {
+      const store = readLocalStore();
+      const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+      if (!item) return null;
+      const previous = item.quantity;
+      const now = new Date().toISOString();
+      item.quantity = actualQuantity;
+      item.updated_at = now;
+      let movement: InventoryMovement | null = null;
+      if (actualQuantity !== previous) {
+        movement = {
+          id,
+          item_id: item.id,
+          item_name: item.name,
+          type: actualQuantity > previous ? 'in' : 'out',
+          quantity: Math.abs(actualQuantity - previous),
+          previous_quantity: previous,
+          new_quantity: actualQuantity,
+          note: `Stock opname: ${note}`,
+          actor,
+          created_at: now,
+        };
+        store.inventoryMovements.unshift(movement);
+      }
+      writeLocalStore(store);
+      return { item, movement };
+    }
+    const rows = (await sql.query(
+      `with target as (
+         select id, quantity as previous_quantity
+         from inventory_items where id = $2 and active = true for update
+       ), updated as (
+         update inventory_items as item
+         set quantity = $1, updated_at = now()
+         from target
+         where item.id = target.id
+         returning item.id, item.name, item.category, item.unit, item.quantity,
+                   item.minimum_quantity, item.active, item.updated_at, target.previous_quantity
+       ), inserted as (
+         insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+         select $3, updated.id, updated.name,
+                case when updated.quantity > updated.previous_quantity then 'in' else 'out' end,
+                abs(updated.quantity - updated.previous_quantity), updated.previous_quantity,
+                updated.quantity, $4, $5
+         from updated where updated.quantity <> updated.previous_quantity
+         returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at
+       )
+       select updated.id, updated.name, updated.category, updated.unit, updated.quantity,
+              updated.minimum_quantity, updated.active, updated.updated_at,
+              inserted.id as movement_id, inserted.item_id as movement_item_id,
+              inserted.item_name as movement_item_name, inserted.type as movement_type,
+              inserted.quantity as movement_quantity, inserted.previous_quantity as movement_previous_quantity,
+              inserted.new_quantity as movement_new_quantity, inserted.note as movement_note,
+              inserted.actor as movement_actor, inserted.created_at as movement_created_at
+       from updated left join inserted on inserted.item_id = updated.id`,
+      [actualQuantity, itemId, id, `Stock opname: ${note}`, actor],
+    )) as Array<Record<string, unknown>>;
+    const row = rows[0];
+    if (!row) return null;
+    const item: InventoryItem = {
+      id: String(row.id), name: String(row.name), category: row.category as InventoryCategory,
+      unit: String(row.unit), quantity: Number(row.quantity), minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active), updated_at: new Date(String(row.updated_at)).toISOString(),
+    };
+    const movement: InventoryMovement | null = row.movement_id ? {
+      id: String(row.movement_id), item_id: String(row.movement_item_id),
+      item_name: String(row.movement_item_name), type: row.movement_type as InventoryMovementType,
+      quantity: Number(row.movement_quantity), previous_quantity: Number(row.movement_previous_quantity),
+      new_quantity: Number(row.movement_new_quantity), note: String(row.movement_note),
+      actor: String(row.movement_actor), created_at: new Date(String(row.movement_created_at)).toISOString(),
+    } : null;
+    return { item, movement };
+  },
+
+  async recordInventoryMovement(
+    itemId: string,
+    type: InventoryMovementType,
+    quantity: number,
+    note: string,
+    actor: string,
+  ): Promise<InventoryMovement | null> {
+    const sql = await getReadySql();
+    const id = crypto.randomUUID();
+    if (!sql) {
+      const store = readLocalStore();
+      const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+      if (!item) return null;
+      const balance = calculateInventoryBalance(item.quantity, type, quantity);
+      if (!balance) return null;
+      const movement: InventoryMovement = {
+        id, item_id: item.id, item_name: item.name, type, quantity,
+        previous_quantity: balance.previous, new_quantity: balance.next, note, actor,
+        created_at: new Date().toISOString(),
+      };
+      item.quantity = balance.next;
+      item.updated_at = movement.created_at;
+      store.inventoryMovements.unshift(movement);
+      writeLocalStore(store);
+      return movement;
+    }
+    const delta = type === 'in' ? quantity : -quantity;
+    const rows = (await sql.query(
+      `with updated as (
+         update inventory_items
+         set quantity = quantity + $1, updated_at = now()
+         where id = $2 and active = true and quantity + $1 >= 0
+         returning id, name, quantity - $1 as previous_quantity, quantity as new_quantity
+       )
+       insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+       select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7 from updated
+       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at`,
+      [delta, itemId, id, type, quantity, note, actor],
+    )) as Array<Record<string, unknown>>;
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: String(row.id), item_id: String(row.item_id), item_name: String(row.item_name),
+      type: row.type as InventoryMovementType, quantity: Number(row.quantity),
+      previous_quantity: Number(row.previous_quantity), new_quantity: Number(row.new_quantity),
+      note: String(row.note), actor: String(row.actor), created_at: new Date(String(row.created_at)).toISOString(),
+    };
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {

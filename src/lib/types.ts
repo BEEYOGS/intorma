@@ -2,6 +2,32 @@ export type PricingMode = 'flat' | 'per_unit' | 'area';
 export type ServiceCategory = 'design' | 'print' | 'other';
 export type OrderStatus = 'menunggu' | 'dikerjakan' | 'revisi' | 'selesai' | 'batal';
 export type PaymentReviewStatus = 'none' | 'pending_review' | 'approved' | 'rejected';
+export type InventoryCategory = 'media' | 'ink' | 'paper' | 'finishing' | 'other';
+export type InventoryMovementType = 'in' | 'out';
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  category: InventoryCategory;
+  unit: string;
+  quantity: number;
+  minimum_quantity: number;
+  active: boolean;
+  updated_at: string;
+}
+
+export interface InventoryMovement {
+  id: string;
+  item_id: string;
+  item_name: string;
+  type: InventoryMovementType;
+  quantity: number;
+  previous_quantity: number;
+  new_quantity: number;
+  note: string;
+  actor: string;
+  created_at: string;
+}
 
 export interface ServiceOption {
   code: string;

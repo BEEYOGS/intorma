@@ -382,7 +382,7 @@ function getEnv() {
     isVercel,
     isProduction,
     databaseUrl,
-    databaseDriver: databaseUrl ? "neon" : "local-json",
+    databaseDriver: databaseUrl ? "postgres" : "local-json",
     adminSecret,
     adminPassword,
     adminPasswordEnabled,
@@ -421,7 +421,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto2 from "node:crypto";
 import { promisify } from "node:util";
-import { neon } from "@neondatabase/serverless";
+import { Pool } from "pg";
 
 // src/lib/production.ts
 var PRODUCTION_TASK_MAX = 40;
@@ -1691,11 +1691,50 @@ function formatProofDecisionWhatsApp(input) {
   return [headline, feedback ? `Catatan pelanggan: ${feedback.slice(0, 400)}` : "", `Buka panel admin: ${input.siteUrl}/admin`].filter(Boolean).join("\n");
 }
 
+// src/lib/inventory.ts
+var INVENTORY_CATEGORIES = [
+  { value: "media", label: "Media & bahan cetak" },
+  { value: "ink", label: "Tinta" },
+  { value: "paper", label: "Kertas" },
+  { value: "finishing", label: "Finishing" },
+  { value: "other", label: "Lainnya" }
+];
+function calculateInventoryBalance(current, type, quantity) {
+  if (!Number.isFinite(current) || current < 0 || !Number.isFinite(quantity) || quantity <= 0) {
+    return null;
+  }
+  const next = current + (type === "in" ? quantity : -quantity);
+  if (next < 0 || !Number.isFinite(next)) return null;
+  return { previous: current, next };
+}
+function validateInventoryItemInput(input) {
+  if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 100) {
+    return "Nama bahan wajib diisi (maksimal 100 karakter).";
+  }
+  if (!INVENTORY_CATEGORIES.some((category) => category.value === input.category)) {
+    return "Kategori bahan tidak valid.";
+  }
+  if (typeof input.unit !== "string" || !input.unit.trim() || input.unit.trim().length > 20) {
+    return "Satuan wajib diisi (maksimal 20 karakter).";
+  }
+  const minimum = Number(input.minimum_quantity);
+  if (!Number.isFinite(minimum) || minimum < 0 || minimum > 1e9) {
+    return "Batas stok minimum harus berupa angka nol atau lebih.";
+  }
+  return null;
+}
+
 // server/store.ts
 var scryptAsync = promisify(crypto2.scrypt);
 var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 var schemaReadyForUrl = null;
 var schemaInitPromise = null;
+function createPgSql(databaseUrl) {
+  const pool = new Pool({ connectionString: databaseUrl, max: 5 });
+  return {
+    query: (text, params = []) => pool.query(text, params).then((result) => result.rows)
+  };
+}
 async function seedOptionGroups(sql, serviceId, groups) {
   for (let gIdx = 0; gIdx < groups.length; gIdx++) {
     const grp = groups[gIdx];
@@ -1904,6 +1943,31 @@ async function ensureNeonSchema(sql, databaseUrl) {
         )`);
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
       }
+      await sql.query(`create table if not exists inventory_items (
+        id text primary key,
+        name text not null,
+        category text not null check (category in ('media', 'ink', 'paper', 'finishing', 'other')),
+        unit text not null,
+        quantity numeric(14,3) not null default 0 check (quantity >= 0),
+        minimum_quantity numeric(14,3) not null default 0 check (minimum_quantity >= 0),
+        active boolean not null default true,
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create table if not exists inventory_movements (
+        id text primary key,
+        item_id text not null references inventory_items(id),
+        item_name text not null,
+        type text not null check (type in ('in', 'out')),
+        quantity numeric(14,3) not null check (quantity > 0),
+        previous_quantity numeric(14,3) not null,
+        new_quantity numeric(14,3) not null check (new_quantity >= 0),
+        note text not null,
+        actor text not null default 'admin',
+        created_at timestamptz not null default now()
+      )`);
+      await sql.query(`create unique index if not exists inventory_items_name_ci_idx on inventory_items (lower(name))`);
+      await sql.query(`create index if not exists inventory_movements_created_idx on inventory_movements (created_at desc)`);
+      await sql.query(`create index if not exists inventory_movements_item_idx on inventory_movements (item_id, created_at desc)`);
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
@@ -2060,7 +2124,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
 async function getReadySql() {
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
-  const sql = neon(databaseUrl);
+  const sql = createPgSql(databaseUrl);
   await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
   return sql;
 }
@@ -2100,7 +2164,9 @@ function createInitialLocalState() {
     dailyCounters: {},
     uploads: [],
     payments: [],
-    customers: []
+    customers: [],
+    inventoryItems: [],
+    inventoryMovements: []
   };
 }
 function readLocalStore() {
@@ -2129,7 +2195,9 @@ function readLocalStore() {
       payments: parsed.payments ?? [],
       orderMessages: parsed.orderMessages ?? [],
       orderProofs: parsed.orderProofs ?? [],
-      customers: parsed.customers ?? []
+      customers: parsed.customers ?? [],
+      inventoryItems: parsed.inventoryItems ?? [],
+      inventoryMovements: parsed.inventoryMovements ?? []
     };
   } catch {
     return createInitialLocalState();
@@ -2271,9 +2339,9 @@ var storeRepo = {
     }
     try {
       await sql.query("select 1");
-      return { ok: true, driver: "neon", latencyMs: Date.now() - started };
+      return { ok: true, driver: "postgres", latencyMs: Date.now() - started };
     } catch {
-      return { ok: false, driver: "neon", latencyMs: Date.now() - started };
+      return { ok: false, driver: "postgres", latencyMs: Date.now() - started };
     }
   },
   async needsAdminSetup() {
@@ -3428,6 +3496,245 @@ var storeRepo = {
     } catch {
       return {};
     }
+  },
+  async getInventoryItems() {
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().inventoryItems.sort((a, b) => a.name.localeCompare(b.name, "id"));
+    }
+    const rows = await sql.query(
+      `select id, name, category, unit, quantity, minimum_quantity, active, updated_at
+       from inventory_items order by active desc, lower(name) asc`
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      name: String(row.name),
+      category: row.category,
+      unit: String(row.unit),
+      quantity: Number(row.quantity),
+      minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active),
+      updated_at: new Date(String(row.updated_at)).toISOString()
+    }));
+  },
+  async getInventoryMovements(limit = 100) {
+    const sql = await getReadySql();
+    if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
+    const rows = await sql.query(
+      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at
+       from inventory_movements order by created_at desc limit $1`,
+      [limit]
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      item_id: String(row.item_id),
+      item_name: String(row.item_name),
+      type: row.type,
+      quantity: Number(row.quantity),
+      previous_quantity: Number(row.previous_quantity),
+      new_quantity: Number(row.new_quantity),
+      note: String(row.note ?? ""),
+      actor: String(row.actor ?? "admin"),
+      created_at: new Date(String(row.created_at)).toISOString()
+    }));
+  },
+  async createInventoryItem(input) {
+    const sql = await getReadySql();
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const id = crypto2.randomUUID();
+    if (!sql) {
+      const store = readLocalStore();
+      const item = { ...input, id, quantity: 0, active: true, updated_at: now };
+      store.inventoryItems.push(item);
+      writeLocalStore(store);
+      return item;
+    }
+    const rows = await sql.query(
+      `insert into inventory_items (id, name, category, unit, minimum_quantity)
+       values ($1,$2,$3,$4,$5)
+       returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
+      [id, input.name, input.category, input.unit, input.minimum_quantity]
+    );
+    const row = rows[0];
+    return {
+      id: String(row.id),
+      name: String(row.name),
+      category: row.category,
+      unit: String(row.unit),
+      quantity: Number(row.quantity),
+      minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active),
+      updated_at: new Date(String(row.updated_at)).toISOString()
+    };
+  },
+  async updateInventoryItem(id, patch) {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const index = store.inventoryItems.findIndex((item) => item.id === id);
+      if (index < 0) return null;
+      store.inventoryItems[index] = { ...store.inventoryItems[index], ...patch, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
+      writeLocalStore(store);
+      return store.inventoryItems[index];
+    }
+    const rows = await sql.query(
+      `update inventory_items set name=$2, category=$3, unit=$4, minimum_quantity=$5, active=$6, updated_at=now()
+       where id=$1 returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
+      [id, patch.name, patch.category, patch.unit, patch.minimum_quantity, patch.active]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: String(row.id),
+      name: String(row.name),
+      category: row.category,
+      unit: String(row.unit),
+      quantity: Number(row.quantity),
+      minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active),
+      updated_at: new Date(String(row.updated_at)).toISOString()
+    };
+  },
+  async adjustInventoryToCount(itemId, actualQuantity, note, actor) {
+    const sql = await getReadySql();
+    const id = crypto2.randomUUID();
+    if (!sql) {
+      const store = readLocalStore();
+      const item2 = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+      if (!item2) return null;
+      const previous = item2.quantity;
+      const now = (/* @__PURE__ */ new Date()).toISOString();
+      item2.quantity = actualQuantity;
+      item2.updated_at = now;
+      let movement2 = null;
+      if (actualQuantity !== previous) {
+        movement2 = {
+          id,
+          item_id: item2.id,
+          item_name: item2.name,
+          type: actualQuantity > previous ? "in" : "out",
+          quantity: Math.abs(actualQuantity - previous),
+          previous_quantity: previous,
+          new_quantity: actualQuantity,
+          note: `Stock opname: ${note}`,
+          actor,
+          created_at: now
+        };
+        store.inventoryMovements.unshift(movement2);
+      }
+      writeLocalStore(store);
+      return { item: item2, movement: movement2 };
+    }
+    const rows = await sql.query(
+      `with target as (
+         select id, quantity as previous_quantity
+         from inventory_items where id = $2 and active = true for update
+       ), updated as (
+         update inventory_items as item
+         set quantity = $1, updated_at = now()
+         from target
+         where item.id = target.id
+         returning item.id, item.name, item.category, item.unit, item.quantity,
+                   item.minimum_quantity, item.active, item.updated_at, target.previous_quantity
+       ), inserted as (
+         insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+         select $3, updated.id, updated.name,
+                case when updated.quantity > updated.previous_quantity then 'in' else 'out' end,
+                abs(updated.quantity - updated.previous_quantity), updated.previous_quantity,
+                updated.quantity, $4, $5
+         from updated where updated.quantity <> updated.previous_quantity
+         returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at
+       )
+       select updated.id, updated.name, updated.category, updated.unit, updated.quantity,
+              updated.minimum_quantity, updated.active, updated.updated_at,
+              inserted.id as movement_id, inserted.item_id as movement_item_id,
+              inserted.item_name as movement_item_name, inserted.type as movement_type,
+              inserted.quantity as movement_quantity, inserted.previous_quantity as movement_previous_quantity,
+              inserted.new_quantity as movement_new_quantity, inserted.note as movement_note,
+              inserted.actor as movement_actor, inserted.created_at as movement_created_at
+       from updated left join inserted on inserted.item_id = updated.id`,
+      [actualQuantity, itemId, id, `Stock opname: ${note}`, actor]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    const item = {
+      id: String(row.id),
+      name: String(row.name),
+      category: row.category,
+      unit: String(row.unit),
+      quantity: Number(row.quantity),
+      minimum_quantity: Number(row.minimum_quantity),
+      active: Boolean(row.active),
+      updated_at: new Date(String(row.updated_at)).toISOString()
+    };
+    const movement = row.movement_id ? {
+      id: String(row.movement_id),
+      item_id: String(row.movement_item_id),
+      item_name: String(row.movement_item_name),
+      type: row.movement_type,
+      quantity: Number(row.movement_quantity),
+      previous_quantity: Number(row.movement_previous_quantity),
+      new_quantity: Number(row.movement_new_quantity),
+      note: String(row.movement_note),
+      actor: String(row.movement_actor),
+      created_at: new Date(String(row.movement_created_at)).toISOString()
+    } : null;
+    return { item, movement };
+  },
+  async recordInventoryMovement(itemId, type, quantity, note, actor) {
+    const sql = await getReadySql();
+    const id = crypto2.randomUUID();
+    if (!sql) {
+      const store = readLocalStore();
+      const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+      if (!item) return null;
+      const balance = calculateInventoryBalance(item.quantity, type, quantity);
+      if (!balance) return null;
+      const movement = {
+        id,
+        item_id: item.id,
+        item_name: item.name,
+        type,
+        quantity,
+        previous_quantity: balance.previous,
+        new_quantity: balance.next,
+        note,
+        actor,
+        created_at: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      item.quantity = balance.next;
+      item.updated_at = movement.created_at;
+      store.inventoryMovements.unshift(movement);
+      writeLocalStore(store);
+      return movement;
+    }
+    const delta = type === "in" ? quantity : -quantity;
+    const rows = await sql.query(
+      `with updated as (
+         update inventory_items
+         set quantity = quantity + $1, updated_at = now()
+         where id = $2 and active = true and quantity + $1 >= 0
+         returning id, name, quantity - $1 as previous_quantity, quantity as new_quantity
+       )
+       insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+       select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7 from updated
+       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at`,
+      [delta, itemId, id, type, quantity, note, actor]
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      id: String(row.id),
+      item_id: String(row.item_id),
+      item_name: String(row.item_name),
+      type: row.type,
+      quantity: Number(row.quantity),
+      previous_quantity: Number(row.previous_quantity),
+      new_quantity: Number(row.new_quantity),
+      note: String(row.note),
+      actor: String(row.actor),
+      created_at: new Date(String(row.created_at)).toISOString()
+    };
   },
   async addAudit(actor, action, target, detail) {
     const sql = await getReadySql();
@@ -5714,6 +6021,31 @@ function buildCustomerSummaries(orders) {
   );
 }
 
+// src/lib/payment-reminder.ts
+function isPaymentReminderEligible(order) {
+  return Boolean(
+    !order.paid && order.status !== "selesai" && order.status !== "batal" && order.payment_status !== "pending_review" && typeof order.price === "number" && Number.isFinite(order.price) && order.price > 0
+  );
+}
+function buildPaymentReminderMessage(input) {
+  const lines = [
+    `Halo ${input.name}, kami mengingatkan pembayaran untuk pesanan ${input.code} (${input.serviceLabel}).`,
+    `Total tagihan: ${rupiah(input.amount)}.`
+  ];
+  const account = input.settings.bankAccount.trim();
+  if (input.settings.enabled && account) {
+    const bank = input.settings.bankName.trim() || "rekening studio";
+    const holder = input.settings.bankHolder.trim();
+    lines.push(`Transfer ke ${bank}: ${account}${holder ? ` a.n. ${holder}` : ""}.`);
+  } else {
+    lines.push("Detail metode pembayaran tersedia di halaman lacak pesanan.");
+  }
+  const note = input.settings.note.trim();
+  if (note) lines.push(note);
+  lines.push(`Lihat detail dan konfirmasi pembayaran: ${input.trackUrl}`);
+  return lines.join("\n");
+}
+
 // server/routes/admin.ts
 function mountAdminRoutes(app2) {
   app2.get("/api/admin/auth-status", async (_req, res) => {
@@ -5792,6 +6124,187 @@ function mountAdminRoutes(app2) {
     ]);
     const customers = buildCustomerSummaries(orders);
     res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
+  });
+  app2.post("/api/admin/orders/:code/payment-reminder", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const code = normalizeCode(String(req.params.code ?? ""));
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+    if (!isPaymentReminderEligible(order)) {
+      return res.status(409).json({ error: "Pesanan ini tidak memenuhi syarat untuk pengingat pembayaran." });
+    }
+    const env = getEnv();
+    if (!env.waConfigured) {
+      return res.status(503).json({ error: "Gateway WhatsApp belum dikonfigurasi." });
+    }
+    const settings = await storeRepo.getSettings();
+    const message = buildPaymentReminderMessage({
+      code: order.code,
+      name: order.name,
+      serviceLabel: order.service_label,
+      amount: order.price ?? 0,
+      settings,
+      trackUrl: `${env.siteUrl}/lacak/${order.code}`
+    });
+    const result = await sendWhatsAppMessage(order.wa, message);
+    await storeRepo.enqueueWaOutbox(
+      order.wa,
+      message,
+      `admin-payment-reminder-${order.code}-${Date.now()}`,
+      result.ok,
+      result.error
+    );
+    await storeRepo.addAudit(
+      auth.actor,
+      result.ok ? "PAYMENT_REMINDER_SENT" : "PAYMENT_REMINDER_FAILED",
+      order.code,
+      result.ok ? `Pengingat pembayaran dikirim melalui ${result.provider}.` : `Pengiriman gagal melalui ${result.provider}.`
+    );
+    if (!result.ok) {
+      return res.status(result.configured ? 502 : 503).json({
+        error: result.error || "Pengingat pembayaran gagal dikirim."
+      });
+    }
+    res.json({ ok: true });
+  });
+  app2.get("/api/admin/inventory", async (req, res) => {
+    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+    const [items, movements] = await Promise.all([
+      storeRepo.getInventoryItems(),
+      storeRepo.getInventoryMovements(100)
+    ]);
+    res.json({ items, movements });
+  });
+  app2.post("/api/admin/inventory/items", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const input = {
+      name: req.body?.name,
+      category: req.body?.category,
+      unit: req.body?.unit,
+      minimum_quantity: req.body?.minimum_quantity
+    };
+    const validationError = validateInventoryItemInput(input);
+    if (validationError) return res.status(400).json({ error: validationError });
+    const name = String(input.name).trim();
+    const duplicate = (await storeRepo.getInventoryItems()).some(
+      (item2) => item2.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
+    );
+    if (duplicate) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
+    const item = await storeRepo.createInventoryItem({
+      name,
+      category: input.category,
+      unit: String(input.unit).trim(),
+      minimum_quantity: Number(input.minimum_quantity)
+    });
+    await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_CREATED", item.id, `Bahan baru: ${item.name}.`);
+    res.status(201).json({ item });
+  });
+  app2.patch("/api/admin/inventory/items/:id", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const id = String(req.params.id ?? "");
+    const current = (await storeRepo.getInventoryItems()).find((item2) => item2.id === id);
+    if (!current) return res.status(404).json({ error: "Bahan tidak ditemukan." });
+    const input = {
+      name: req.body?.name,
+      category: req.body?.category,
+      unit: req.body?.unit,
+      minimum_quantity: req.body?.minimum_quantity
+    };
+    const validationError = validateInventoryItemInput(input);
+    if (validationError) return res.status(400).json({ error: validationError });
+    if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") {
+      return res.status(400).json({ error: "Status aktif bahan tidak valid." });
+    }
+    const name = String(input.name).trim();
+    const duplicate = (await storeRepo.getInventoryItems()).some(
+      (item2) => item2.id !== id && item2.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
+    );
+    if (duplicate) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
+    const item = await storeRepo.updateInventoryItem(id, {
+      name,
+      category: input.category,
+      unit: String(input.unit).trim(),
+      minimum_quantity: Number(input.minimum_quantity),
+      active: req.body?.active ?? current.active
+    });
+    if (!item) return res.status(404).json({ error: "Bahan tidak ditemukan." });
+    await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_UPDATED", item.id, `${item.name} diperbarui${item.active ? "." : " dan diarsipkan."}`);
+    res.json({ item });
+  });
+  app2.post("/api/admin/inventory/items/:id/stocktake", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const rawQuantity = req.body?.quantity;
+    const quantity = Number(rawQuantity);
+    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    if (rawQuantity === void 0 || rawQuantity === null || String(rawQuantity).trim() === "" || !Number.isFinite(quantity) || quantity < 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) {
+      return res.status(400).json({ error: "Jumlah fisik harus nol atau lebih (maksimal 3 angka desimal)." });
+    }
+    if (!note || note.length > 200) {
+      return res.status(400).json({ error: "Catatan stock opname wajib diisi (maksimal 200 karakter)." });
+    }
+    const result = await storeRepo.adjustInventoryToCount(
+      String(req.params.id ?? ""),
+      quantity,
+      note,
+      auth.actor
+    );
+    if (!result) return res.status(404).json({ error: "Bahan tidak ditemukan atau sudah diarsipkan." });
+    if (!result.movement) {
+      await storeRepo.addAudit(
+        auth.actor,
+        "INVENTORY_STOCKTAKE_UNCHANGED",
+        result.item.id,
+        `Stock opname ${result.item.name}: jumlah fisik ${quantity} ${result.item.unit}; saldo sudah sesuai. ${note}`
+      );
+      return res.json({ item: result.item, movement: null, unchanged: true });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      "INVENTORY_STOCKTAKE_ADJUSTED",
+      result.item.id,
+      `Stock opname ${result.item.name}: ${result.movement.previous_quantity} \u2192 ${result.movement.new_quantity} ${result.item.unit}. ${note}`
+    );
+    res.status(201).json({ item: result.item, movement: result.movement, unchanged: false });
+  });
+  app2.post("/api/admin/inventory/items/:id/movements", async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+    const type = req.body?.type;
+    const quantity = Number(req.body?.quantity);
+    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    if (type !== "in" && type !== "out") {
+      return res.status(400).json({ error: "Jenis transaksi stok tidak valid." });
+    }
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) {
+      return res.status(400).json({ error: "Jumlah harus lebih dari nol (maksimal 3 angka desimal)." });
+    }
+    if (!note || note.length > 200) {
+      return res.status(400).json({ error: "Catatan transaksi wajib diisi (maksimal 200 karakter)." });
+    }
+    const movement = await storeRepo.recordInventoryMovement(
+      String(req.params.id ?? ""),
+      type,
+      quantity,
+      note,
+      auth.actor
+    );
+    if (!movement) {
+      const item = (await storeRepo.getInventoryItems()).find((candidate) => candidate.id === req.params.id);
+      return res.status(item?.active ? 409 : 404).json({
+        error: item?.active ? "Stok tidak mencukupi untuk transaksi keluar." : "Bahan tidak ditemukan atau sudah diarsipkan."
+      });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      type === "in" ? "INVENTORY_STOCK_IN" : "INVENTORY_STOCK_OUT",
+      movement.item_id,
+      `${type === "in" ? "Stok masuk" : "Stok keluar"} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} \u2192 ${movement.new_quantity}. ${movement.note}`
+    );
+    res.status(201).json({ movement });
   });
   app2.patch("/api/admin/orders/:code", async (req, res) => {
     const auth = verifyAdminHeader(req);

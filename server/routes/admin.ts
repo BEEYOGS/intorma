@@ -13,9 +13,11 @@ import { normalizeCode, normalizeWA } from '../../src/lib/format';
 import { asStatus, canTransition } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
 import { sanitizeProductionTasks } from '../../src/lib/production';
+import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
+import { validateInventoryItemInput } from '../../src/lib/inventory';
 import { signAdminToken, verifyAdminHeader } from '../lib/middleware';
 import { authLimiter } from '../lib/rate-limit';
-import type { ProductionTask, Service } from '../../src/lib/types';
+import type { InventoryCategory, InventoryMovementType, ProductionTask, Service } from '../../src/lib/types';
 
 export function mountAdminRoutes(app: express.Express): void {
   // Admin setup status check
@@ -104,6 +106,192 @@ export function mountAdminRoutes(app: express.Express): void {
     ]);
     const customers = buildCustomerSummaries(orders);
     res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
+  });
+
+  // Send one-off payment reminders through the configured WhatsApp gateway.
+  app.post('/api/admin/orders/:code/payment-reminder', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+
+    const code = normalizeCode(String(req.params.code ?? ''));
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    if (!isPaymentReminderEligible(order)) {
+      return res.status(409).json({ error: 'Pesanan ini tidak memenuhi syarat untuk pengingat pembayaran.' });
+    }
+
+    const env = getEnv();
+    if (!env.waConfigured) {
+      return res.status(503).json({ error: 'Gateway WhatsApp belum dikonfigurasi.' });
+    }
+
+    const settings = await storeRepo.getSettings();
+    const message = buildPaymentReminderMessage({
+      code: order.code,
+      name: order.name,
+      serviceLabel: order.service_label,
+      amount: order.price ?? 0,
+      settings,
+      trackUrl: `${env.siteUrl}/lacak/${order.code}`,
+    });
+    const result = await sendWhatsAppMessage(order.wa, message);
+    await storeRepo.enqueueWaOutbox(
+      order.wa,
+      message,
+      `admin-payment-reminder-${order.code}-${Date.now()}`,
+      result.ok,
+      result.error,
+    );
+    await storeRepo.addAudit(
+      auth.actor,
+      result.ok ? 'PAYMENT_REMINDER_SENT' : 'PAYMENT_REMINDER_FAILED',
+      order.code,
+      result.ok ? `Pengingat pembayaran dikirim melalui ${result.provider}.` : `Pengiriman gagal melalui ${result.provider}.`,
+    );
+
+    if (!result.ok) {
+      return res.status(result.configured ? 502 : 503).json({
+        error: result.error || 'Pengingat pembayaran gagal dikirim.',
+      });
+    }
+    res.json({ ok: true });
+  });
+
+  app.get('/api/admin/inventory', async (req, res) => {
+    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: 'Unauthorized' });
+    const [items, movements] = await Promise.all([
+      storeRepo.getInventoryItems(),
+      storeRepo.getInventoryMovements(100),
+    ]);
+    res.json({ items, movements });
+  });
+
+  app.post('/api/admin/inventory/items', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const input = {
+      name: req.body?.name,
+      category: req.body?.category,
+      unit: req.body?.unit,
+      minimum_quantity: req.body?.minimum_quantity,
+    };
+    const validationError = validateInventoryItemInput(input);
+    if (validationError) return res.status(400).json({ error: validationError });
+    const name = String(input.name).trim();
+    const duplicate = (await storeRepo.getInventoryItems()).some(
+      (item) => item.name.toLocaleLowerCase('id') === name.toLocaleLowerCase('id'),
+    );
+    if (duplicate) return res.status(409).json({ error: 'Nama bahan tersebut sudah terdaftar.' });
+    const item = await storeRepo.createInventoryItem({
+      name,
+      category: input.category as InventoryCategory,
+      unit: String(input.unit).trim(),
+      minimum_quantity: Number(input.minimum_quantity),
+    });
+    await storeRepo.addAudit(auth.actor, 'INVENTORY_ITEM_CREATED', item.id, `Bahan baru: ${item.name}.`);
+    res.status(201).json({ item });
+  });
+
+  app.patch('/api/admin/inventory/items/:id', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const id = String(req.params.id ?? '');
+    const current = (await storeRepo.getInventoryItems()).find((item) => item.id === id);
+    if (!current) return res.status(404).json({ error: 'Bahan tidak ditemukan.' });
+    const input = {
+      name: req.body?.name,
+      category: req.body?.category,
+      unit: req.body?.unit,
+      minimum_quantity: req.body?.minimum_quantity,
+    };
+    const validationError = validateInventoryItemInput(input);
+    if (validationError) return res.status(400).json({ error: validationError });
+    if (req.body?.active !== undefined && typeof req.body.active !== 'boolean') {
+      return res.status(400).json({ error: 'Status aktif bahan tidak valid.' });
+    }
+    const name = String(input.name).trim();
+    const duplicate = (await storeRepo.getInventoryItems()).some(
+      (item) => item.id !== id && item.name.toLocaleLowerCase('id') === name.toLocaleLowerCase('id'),
+    );
+    if (duplicate) return res.status(409).json({ error: 'Nama bahan tersebut sudah terdaftar.' });
+    const item = await storeRepo.updateInventoryItem(id, {
+      name,
+      category: input.category as InventoryCategory,
+      unit: String(input.unit).trim(),
+      minimum_quantity: Number(input.minimum_quantity),
+      active: req.body?.active ?? current.active,
+    });
+    if (!item) return res.status(404).json({ error: 'Bahan tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'INVENTORY_ITEM_UPDATED', item.id, `${item.name} diperbarui${item.active ? '.' : ' dan diarsipkan.'}`);
+    res.json({ item });
+  });
+
+  app.post('/api/admin/inventory/items/:id/stocktake', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const rawQuantity = req.body?.quantity;
+    const quantity = Number(rawQuantity);
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+    if (rawQuantity === undefined || rawQuantity === null || String(rawQuantity).trim() === '' ||
+        !Number.isFinite(quantity) || quantity < 0 || quantity > 1_000_000_000 || Number(quantity.toFixed(3)) !== quantity) {
+      return res.status(400).json({ error: 'Jumlah fisik harus nol atau lebih (maksimal 3 angka desimal).' });
+    }
+    if (!note || note.length > 200) {
+      return res.status(400).json({ error: 'Catatan stock opname wajib diisi (maksimal 200 karakter).' });
+    }
+    const result = await storeRepo.adjustInventoryToCount(
+      String(req.params.id ?? ''), quantity, note, auth.actor,
+    );
+    if (!result) return res.status(404).json({ error: 'Bahan tidak ditemukan atau sudah diarsipkan.' });
+    if (!result.movement) {
+      await storeRepo.addAudit(
+        auth.actor,
+        'INVENTORY_STOCKTAKE_UNCHANGED',
+        result.item.id,
+        `Stock opname ${result.item.name}: jumlah fisik ${quantity} ${result.item.unit}; saldo sudah sesuai. ${note}`,
+      );
+      return res.json({ item: result.item, movement: null, unchanged: true });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      'INVENTORY_STOCKTAKE_ADJUSTED',
+      result.item.id,
+      `Stock opname ${result.item.name}: ${result.movement.previous_quantity} → ${result.movement.new_quantity} ${result.item.unit}. ${note}`,
+    );
+    res.status(201).json({ item: result.item, movement: result.movement, unchanged: false });
+  });
+
+  app.post('/api/admin/inventory/items/:id/movements', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const type = req.body?.type;
+    const quantity = Number(req.body?.quantity);
+    const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+    if (type !== 'in' && type !== 'out') {
+      return res.status(400).json({ error: 'Jenis transaksi stok tidak valid.' });
+    }
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000 || Number(quantity.toFixed(3)) !== quantity) {
+      return res.status(400).json({ error: 'Jumlah harus lebih dari nol (maksimal 3 angka desimal).' });
+    }
+    if (!note || note.length > 200) {
+      return res.status(400).json({ error: 'Catatan transaksi wajib diisi (maksimal 200 karakter).' });
+    }
+    const movement = await storeRepo.recordInventoryMovement(
+      String(req.params.id ?? ''), type as InventoryMovementType, quantity, note, auth.actor,
+    );
+    if (!movement) {
+      const item = (await storeRepo.getInventoryItems()).find((candidate) => candidate.id === req.params.id);
+      return res.status(item?.active ? 409 : 404).json({
+        error: item?.active ? 'Stok tidak mencukupi untuk transaksi keluar.' : 'Bahan tidak ditemukan atau sudah diarsipkan.',
+      });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      type === 'in' ? 'INVENTORY_STOCK_IN' : 'INVENTORY_STOCK_OUT',
+      movement.item_id,
+      `${type === 'in' ? 'Stok masuk' : 'Stok keluar'} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} → ${movement.new_quantity}. ${movement.note}`,
+    );
+    res.status(201).json({ movement });
   });
 
   // Admin update order

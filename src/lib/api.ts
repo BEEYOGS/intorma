@@ -6,6 +6,9 @@ import type {
   CustomerSummary,
   DriveVerifyResult,
   GatewayFlags,
+  InventoryItem,
+  InventoryMovement,
+  InventoryMovementType,
   MidtransChargeResult,
   Order,
   OrderConversation,
@@ -346,6 +349,69 @@ export const api = {
       headers: adminHeaders(),
       body: JSON.stringify(payload),
     }),
+
+  adminGetInventory: () =>
+    requestJson<{ items: InventoryItem[]; movements: InventoryMovement[] }>('/api/admin/inventory', {
+      headers: adminHeaders(),
+    }),
+
+  adminCreateInventoryItem: (payload: {
+    name: string;
+    category: InventoryItem['category'];
+    unit: string;
+    minimum_quantity: number;
+  }) =>
+    requestJson<{ item: InventoryItem }>('/api/admin/inventory/items', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateInventoryItem: (id: string, payload: {
+    name: string;
+    category: InventoryItem['category'];
+    unit: string;
+    minimum_quantity: number;
+    active: boolean;
+  }) =>
+    requestJson<{ item: InventoryItem }>(`/api/admin/inventory/items/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminRecordInventoryStocktake: (id: string, payload: { quantity: number; note: string }) =>
+    requestJson<{ item: InventoryItem; movement: InventoryMovement | null; unchanged: boolean }>(
+      `/api/admin/inventory/items/${encodeURIComponent(id)}/stocktake`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  adminRecordInventoryMovement: (id: string, payload: {
+    type: InventoryMovementType;
+    quantity: number;
+    note: string;
+  }) =>
+    requestJson<{ movement: InventoryMovement }>(
+      `/api/admin/inventory/items/${encodeURIComponent(id)}/movements`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  adminSendPaymentReminder: (code: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/admin/orders/${encodeURIComponent(code)}/payment-reminder`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+      },
+    ),
 
   adminResolveCancellation: (code: string, action: 'approve' | 'reject') =>
     requestJson<{ order: Order }>(

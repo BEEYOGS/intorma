@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   BarChart3,
+  Boxes,
   ClipboardList,
   ExternalLink,
   Layers3,
@@ -25,6 +26,7 @@ export type AdminNavKey =
   | 'services'
   | 'customers'
   | 'payments'
+  | 'inventory'
   | 'promos'
   | 'reviews'
   | 'settings';
@@ -38,6 +40,7 @@ const ADMIN_NAV: Array<{
 }> = [
   { key: 'orders', href: '/admin', label: 'Pesanan', group: 'Operasional', icon: ClipboardList },
   { key: 'payments', href: '/admin/pembayaran', label: 'Pembayaran', group: 'Operasional', icon: Wallet },
+  { key: 'inventory', href: '/admin/inventaris', label: 'Inventaris', group: 'Operasional', icon: Boxes },
   { key: 'customers', href: '/admin/pelanggan', label: 'Pelanggan', group: 'Operasional', icon: UsersRound },
   { key: 'analytics', href: '/admin/analitik', label: 'Laporan & Analitik', group: 'Pertumbuhan', icon: BarChart3 },
   { key: 'promos', href: '/admin/promo', label: 'Promo', group: 'Pertumbuhan', icon: Tag },
@@ -204,7 +207,7 @@ export function AdminShell({
             [
               { key: 'orders', href: '/admin', label: 'Pesanan', icon: ClipboardList },
               { key: 'payments', href: '/admin/pembayaran', label: 'Bayar', icon: Wallet },
-              { key: 'services', href: '/admin/layanan', label: 'Layanan', icon: Layers3 },
+              { key: 'inventory', href: '/admin/inventaris', label: 'Stok', icon: Boxes },
               { key: 'analytics', href: '/admin/analitik', label: 'Analitik', icon: BarChart3 },
             ] as const
           ).map((item) => {
@@ -248,12 +251,12 @@ export function AdminShell({
             onClick={() => setSidebarOpen(true)}
             aria-label="Menu admin lainnya"
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 cursor-pointer ${
-              active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings'
+              active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings' || active === 'services'
                 ? 'text-[#0070f3] dark:text-[#3291ff]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {(active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings') && (
+            {(active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings' || active === 'services') && (
               <span
                 aria-hidden="true"
                 className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
