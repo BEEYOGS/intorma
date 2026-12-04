@@ -145,18 +145,9 @@ export function AdminReviewsPage() {
 
                   {rev.reply && replyTarget !== rev.id && (
                     <div className="rounded-md border border-[#0070f3]/25 bg-[#0070f3]/[0.05] p-3.5 space-y-1">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0070f3] dark:text-[#3291ff]">
-                          Balasan studio
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => startReply(rev)}
-                          className="comfort-target rounded px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-                        >
-                          Ubah
-                        </button>
-                      </div>
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0070f3] dark:text-[#3291ff]">
+                        Balasan studio
+                      </p>
                       <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
                         {rev.reply}
                       </p>
@@ -179,8 +170,9 @@ export function AdminReviewsPage() {
                           <button
                             key={template.label}
                             type="button"
+                            disabled={replySaving}
                             onClick={() => setReplyDraft(template.text)}
-                            className="comfort-target rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                            className="comfort-target rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {template.label}
                           </button>
