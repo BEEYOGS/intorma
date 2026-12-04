@@ -177,7 +177,7 @@ export function mountOrderRoutes(app: express.Express): void {
 
   // Submit manual payment proof
   app.post('/api/orders/:code/payment-proof', writeLimiter(), async (req, res) => {
-    const code = normalizeCode(req.params.code);
+    const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const note = String(req.body?.note ?? '').trim().slice(0, 500);
     if (note.length < 4) {
