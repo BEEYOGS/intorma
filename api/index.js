@@ -1736,6 +1736,131 @@ function validateInventoryItemInput(input) {
   return null;
 }
 
+// src/lib/procurement.ts
+function normalizeSupplierInput(input) {
+  const rawWa = String(input.wa ?? "").trim();
+  const lead = Number(input.lead_days ?? 0);
+  return {
+    name: String(input.name ?? "").trim(),
+    contact_name: String(input.contact_name ?? "").trim(),
+    wa: rawWa ? normalizeWA(rawWa) || rawWa.replace(/\D/g, "") : "",
+    email: String(input.email ?? "").trim().toLowerCase(),
+    address: String(input.address ?? "").trim(),
+    lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
+    notes: String(input.notes ?? "").trim()
+  };
+}
+function validateSupplierInput(input) {
+  const values = normalizeSupplierInput(input);
+  if (!values.name) return "Nama pemasok wajib diisi.";
+  if (values.name.length > 100) return "Nama pemasok maksimal 100 karakter.";
+  if (values.contact_name.length > 100) return "Nama kontak maksimal 100 karakter.";
+  if (values.wa && !normalizeWA(values.wa)) return "Nomor WhatsApp pemasok tidak valid.";
+  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+    return "Alamat email pemasok tidak valid.";
+  }
+  if (values.email.length > 160) return "Email pemasok maksimal 160 karakter.";
+  if (values.address.length > 240) return "Alamat pemasok maksimal 240 karakter.";
+  if (values.notes.length > 300) return "Catatan pemasok maksimal 300 karakter.";
+  if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) {
+    return "Estimasi hari kirim harus 0 sampai 90 hari.";
+  }
+  return null;
+}
+function remainingPurchaseOrderQuantity(line) {
+  return roundQuantity(Math.max(line.quantity - (Number(line.received_quantity) || 0), 0));
+}
+function normalizePurchaseOrderReceipts(order, raw) {
+  const remaining = new Map(order.lines.map((line) => [line.item_id, {
+    name: line.item_name,
+    quantity: remainingPurchaseOrderQuantity(line)
+  }]));
+  if (raw === void 0 || raw === null) {
+    const receipts2 = [...remaining.entries()].filter(([, info]) => info.quantity > 0).map(([itemId, info]) => ({ item_id: itemId, quantity: info.quantity }));
+    return receipts2.length > 0 ? { receipts: receipts2, error: null } : { receipts: [], error: "Semua barang pada PO ini sudah diterima." };
+  }
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { receipts: [], error: "Isi minimal satu jumlah penerimaan barang." };
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const receipts = [];
+  for (const value of raw) {
+    if (!value || typeof value !== "object") return { receipts: [], error: "Baris penerimaan tidak valid." };
+    const row = value;
+    const itemId = String(row.item_id ?? "").trim();
+    const line = remaining.get(itemId);
+    if (!line) return { receipts: [], error: "Ada bahan yang tidak termasuk dalam PO ini." };
+    if (seen.has(itemId)) return { receipts: [], error: `Bahan ${line.name} muncul lebih dari sekali.` };
+    seen.add(itemId);
+    const quantity = roundQuantity(Number(row.quantity));
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      return { receipts: [], error: `Jumlah diterima ${line.name} harus lebih dari nol.` };
+    }
+    if (quantity > line.quantity) {
+      return { receipts: [], error: `Jumlah diterima ${line.name} melebihi sisa PO (${line.quantity}).` };
+    }
+    receipts.push({ item_id: itemId, quantity });
+  }
+  return receipts.length > 0 ? { receipts, error: null } : { receipts: [], error: "Isi minimal satu jumlah penerimaan barang." };
+}
+function calculatePurchaseOrderTotal(lines) {
+  return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unit_cost), 0);
+}
+function roundQuantity(value) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round(value * 1e3) / 1e3;
+}
+function normalizePurchaseOrderLines(raw, items) {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return { lines: [], error: "Tambahkan minimal satu bahan untuk dipesan." };
+  }
+  if (raw.length > 30) return { lines: [], error: "Satu PO maksimal berisi 30 baris bahan." };
+  const byId = new Map(items.filter((item) => item.active).map((item) => [item.id, item]));
+  const seen = /* @__PURE__ */ new Set();
+  const lines = [];
+  for (const value of raw) {
+    if (!value || typeof value !== "object") return { lines: [], error: "Baris bahan tidak valid." };
+    const row = value;
+    const itemId = String(row.item_id ?? "").trim();
+    const item = byId.get(itemId);
+    if (!item) return { lines: [], error: "Ada bahan yang tidak aktif atau tidak ditemukan." };
+    if (seen.has(itemId)) return { lines: [], error: `Bahan ${item.name} muncul lebih dari sekali.` };
+    seen.add(itemId);
+    const quantity = roundQuantity(Number(row.quantity));
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e6) {
+      return { lines: [], error: `Jumlah ${item.name} harus lebih dari nol.` };
+    }
+    const unitCost = Number(row.unit_cost ?? 0);
+    if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1e12) {
+      return { lines: [], error: `Harga satuan ${item.name} tidak valid.` };
+    }
+    lines.push({
+      item_id: item.id,
+      item_name: item.name,
+      unit: item.unit,
+      quantity,
+      received_quantity: 0,
+      unit_cost: Math.round(unitCost)
+    });
+  }
+  return { lines, error: null };
+}
+function validatePurchaseOrderInput(input) {
+  const supplierId = String(input.supplier_id ?? "").trim();
+  if (!supplierId) return "Pilih pemasok untuk pesanan pembelian ini.";
+  const note = String(input.note ?? "").trim();
+  if (note.length > 300) return "Catatan PO maksimal 300 karakter.";
+  const expected = String(input.expected_at ?? "").trim();
+  if (expected) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expected)) return "Tanggal perkiraan tiba tidak valid.";
+    const parsed = /* @__PURE__ */ new Date(`${expected}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expected) {
+      return "Tanggal perkiraan tiba tidak valid.";
+    }
+  }
+  return null;
+}
+
 // server/store.ts
 var scryptAsync = promisify(crypto2.scrypt);
 var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
@@ -1744,7 +1869,23 @@ var schemaInitPromise = null;
 function createPgSql(databaseUrl) {
   const pool = new Pool({ connectionString: databaseUrl, max: 5 });
   return {
-    query: (text, params = []) => pool.query(text, params).then((result) => result.rows)
+    query: (text, params = []) => pool.query(text, params).then((result) => result.rows),
+    transaction: async (work) => {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        const result = await work({
+          query: (text, params = []) => client.query(text, params).then((response) => response.rows)
+        });
+        await client.query("commit");
+        return result;
+      } catch (error) {
+        await client.query("rollback").catch(() => void 0);
+        throw error;
+      } finally {
+        client.release();
+      }
+    }
   };
 }
 async function seedOptionGroups(sql, serviceId, groups) {
@@ -2247,7 +2388,10 @@ function readLocalStore() {
       inventoryItems: parsed.inventoryItems ?? [],
       inventoryMovements: parsed.inventoryMovements ?? [],
       suppliers: parsed.suppliers ?? [],
-      purchaseOrders: parsed.purchaseOrders ?? []
+      purchaseOrders: (parsed.purchaseOrders ?? []).map((order) => ({
+        ...order,
+        lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status))
+      }))
     };
   } catch {
     return createInitialLocalState();
@@ -2349,7 +2493,7 @@ function mapPgSupplier(row) {
 function asPurchaseOrderStatus(value) {
   return value === "dipesan" || value === "diterima" || value === "dibatalkan" ? value : "draft";
 }
-function parsePurchaseOrderLines(value) {
+function parsePurchaseOrderLines(value, status) {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry) => {
     if (!entry || typeof entry !== "object") return [];
@@ -2358,11 +2502,15 @@ function parsePurchaseOrderLines(value) {
     if (!itemId) return [];
     const quantity = Number(line.quantity);
     const unitCost = Number(line.unit_cost);
+    const ordered = Number.isFinite(quantity) ? quantity : 0;
+    const storedReceived = Number(line.received_quantity);
+    const received = line.received_quantity === void 0 ? status === "diterima" ? ordered : 0 : Number.isFinite(storedReceived) ? storedReceived : 0;
     return [{
       item_id: itemId,
       item_name: String(line.item_name ?? itemId),
       unit: String(line.unit ?? "pcs"),
-      quantity: Number.isFinite(quantity) ? quantity : 0,
+      quantity: ordered,
+      received_quantity: Math.max(0, Math.min(ordered, Math.round(received * 1e3) / 1e3)),
       unit_cost: Number.isFinite(unitCost) ? unitCost : 0
     }];
   });
@@ -2376,7 +2524,7 @@ function mapPgPurchaseOrder(row) {
     status: asPurchaseOrderStatus(row.status),
     expected_at: row.expected_at ? new Date(String(row.expected_at)).toISOString().slice(0, 10) : null,
     note: String(row.note ?? ""),
-    lines: parsePurchaseOrderLines(row.lines),
+    lines: parsePurchaseOrderLines(row.lines, asPurchaseOrderStatus(row.status)),
     total: Number(row.total ?? 0),
     created_by: String(row.created_by ?? "admin"),
     received_at: isoOrNull(row.received_at),
@@ -4060,7 +4208,7 @@ var storeRepo = {
     );
     return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
   },
-  async receivePurchaseOrder(id, actor) {
+  async receivePurchaseOrder(id, actor, rawReceipts) {
     const sql = await getReadySql();
     const now = (/* @__PURE__ */ new Date()).toISOString();
     if (!sql) {
@@ -4068,84 +4216,113 @@ var storeRepo = {
       const order = store.purchaseOrders.find(
         (entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan")
       );
-      if (!order || order.lines.length === 0) return null;
+      if (!order) return null;
+      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+      if (parsed.error) return null;
       const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
-      const resolved = order.lines.map((line) => {
-        const item = items.get(line.item_id);
-        return item ? { line, item } : null;
-      });
-      if (resolved.some((entry) => entry === null)) return null;
+      if (parsed.receipts.some((receipt) => !items.has(receipt.item_id))) return null;
+      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+      const complete = order.lines.every(
+        (line) => roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)) >= line.quantity
+      );
+      const lineByItem = new Map(order.lines.map((line) => [line.item_id, line]));
+      if (parsed.receipts.some((receipt) => !lineByItem.has(receipt.item_id))) return null;
       const movements = [];
-      for (const entry of resolved) {
-        if (!entry) continue;
-        const { line, item } = entry;
+      for (const receipt of parsed.receipts) {
+        const item = items.get(receipt.item_id);
+        const line = lineByItem.get(receipt.item_id);
+        if (!item || !line) throw new Error("Bahan penerimaan PO tidak konsisten.");
         const movement = {
           id: crypto2.randomUUID(),
           item_id: item.id,
           item_name: item.name,
           type: "in",
-          quantity: line.quantity,
+          quantity: receipt.quantity,
           previous_quantity: item.quantity,
-          new_quantity: item.quantity + line.quantity,
-          note: `Penerimaan PO ${order.code}`,
+          new_quantity: roundQuantity(item.quantity + receipt.quantity),
+          note: complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
           actor,
           order_code: null,
           created_at: now
         };
         item.quantity = movement.new_quantity;
         item.updated_at = now;
+        line.received_quantity = roundQuantity((line.received_quantity ?? 0) + receipt.quantity);
         movements.push(movement);
       }
-      order.status = "diterima";
-      order.received_at = now;
-      order.received_by = actor;
+      order.status = complete ? "diterima" : "dipesan";
+      order.received_at = complete ? now : null;
+      order.received_by = complete ? actor : null;
       order.updated_at = now;
       store.inventoryMovements.unshift(...movements);
       writeLocalStore(store);
       return order;
     }
-    const rows = await sql.query(
-      `with target as (
-         select * from purchase_orders where id = $1 and status in ('draft', 'dipesan') for update
-       ), lines as (
-         select * from jsonb_to_recordset((select lines from target))
-           as x(item_id text, item_name text, unit text, quantity numeric, unit_cost numeric)
-       ), valid as (
-         select target.* from target
-         where jsonb_array_length(target.lines) > 0
-           and (select count(*) from lines) = (
-             select count(*) from lines l
-             join inventory_items item on item.id = l.item_id and item.active = true
-           )
-       ), updated as (
-         update inventory_items as item
-         set quantity = item.quantity + l.quantity, updated_at = now()
-         from valid
-         cross join jsonb_to_recordset(valid.lines)
-           as l(item_id text, item_name text, quantity numeric, unit_cost numeric)
-         where item.id = l.item_id and item.active = true
-         returning item.id, item.name, l.quantity,
-                   item.quantity - l.quantity as previous_quantity,
-                   item.quantity as new_quantity
-       ), moved as (
-         insert into inventory_movements
-           (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
-         select 'mv-' || md5(random()::text || clock_timestamp()::text || updated.id),
-                updated.id, updated.name, 'in', updated.quantity, updated.previous_quantity,
-                updated.new_quantity, 'Penerimaan PO ' || (select code from valid), $2
-         from updated
-         returning id
-       )
-       update purchase_orders po
-       set status='diterima', received_at=now(), received_by=$2, updated_at=now()
-       from valid
-       where po.id = valid.id
-       returning po.id, po.code, po.supplier_id, po.supplier_name, po.status, po.expected_at,
-                 po.note, po.lines, po.total, po.created_by, po.received_at, po.received_by,
-                 po.created_at, po.updated_at`,
-      [id, actor]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+    return sql.transaction(async (tx) => {
+      const orderRows = await tx.query(
+        `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                created_by, received_at, received_by, created_at, updated_at
+         from purchase_orders where id=$1 and status in ('draft', 'dipesan') for update`,
+        [id]
+      );
+      if (!orderRows[0]) return null;
+      const order = mapPgPurchaseOrder(orderRows[0]);
+      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+      if (parsed.error) return null;
+      const itemIds = [...new Set(parsed.receipts.map((receipt) => receipt.item_id))];
+      const itemRows = await tx.query(
+        `select id, name, quantity from inventory_items
+         where id = any($1::text[]) and active = true for update`,
+        [itemIds]
+      );
+      if (itemRows.length !== itemIds.length) return null;
+      const items = new Map(itemRows.map((row) => [String(row.id), {
+        id: String(row.id),
+        name: String(row.name),
+        quantity: Number(row.quantity)
+      }]));
+      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+      const nextLines = order.lines.map((line) => ({
+        ...line,
+        received_quantity: roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0))
+      }));
+      const complete = nextLines.every((line) => remainingPurchaseOrderQuantity(line) <= 0);
+      for (const receipt of parsed.receipts) {
+        const item = items.get(receipt.item_id);
+        if (!item) throw new Error("Bahan penerimaan PO tidak konsisten.");
+        const previousQuantity = item.quantity;
+        const newQuantity = roundQuantity(previousQuantity + receipt.quantity);
+        await tx.query(
+          `update inventory_items set quantity=$2, updated_at=now() where id=$1`,
+          [item.id, newQuantity]
+        );
+        await tx.query(
+          `insert into inventory_movements
+             (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
+           values ($1,$2,$3,'in',$4,$5,$6,$7,$8)`,
+          [
+            crypto2.randomUUID(),
+            item.id,
+            item.name,
+            receipt.quantity,
+            previousQuantity,
+            newQuantity,
+            complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
+            actor
+          ]
+        );
+        item.quantity = newQuantity;
+      }
+      const rows = await tx.query(
+        `update purchase_orders
+         set status=$2, lines=$3::jsonb, received_at=$4, received_by=$5, updated_at=now()
+         where id=$1
+         returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                   created_by, received_at, received_by, created_at, updated_at`,
+        [id, complete ? "diterima" : "dipesan", JSON.stringify(nextLines), complete ? now : null, complete ? actor : null]
+      );
+      return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+    });
   },
   async addAudit(actor, action, target, detail) {
     const sql = await getReadySql();
@@ -6457,94 +6634,6 @@ function buildPaymentReminderMessage(input) {
   return lines.join("\n");
 }
 
-// src/lib/procurement.ts
-function normalizeSupplierInput(input) {
-  const rawWa = String(input.wa ?? "").trim();
-  const lead = Number(input.lead_days ?? 0);
-  return {
-    name: String(input.name ?? "").trim(),
-    contact_name: String(input.contact_name ?? "").trim(),
-    wa: rawWa ? normalizeWA(rawWa) || rawWa.replace(/\D/g, "") : "",
-    email: String(input.email ?? "").trim().toLowerCase(),
-    address: String(input.address ?? "").trim(),
-    lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
-    notes: String(input.notes ?? "").trim()
-  };
-}
-function validateSupplierInput(input) {
-  const values = normalizeSupplierInput(input);
-  if (!values.name) return "Nama pemasok wajib diisi.";
-  if (values.name.length > 100) return "Nama pemasok maksimal 100 karakter.";
-  if (values.contact_name.length > 100) return "Nama kontak maksimal 100 karakter.";
-  if (values.wa && !normalizeWA(values.wa)) return "Nomor WhatsApp pemasok tidak valid.";
-  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-    return "Alamat email pemasok tidak valid.";
-  }
-  if (values.email.length > 160) return "Email pemasok maksimal 160 karakter.";
-  if (values.address.length > 240) return "Alamat pemasok maksimal 240 karakter.";
-  if (values.notes.length > 300) return "Catatan pemasok maksimal 300 karakter.";
-  if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) {
-    return "Estimasi hari kirim harus 0 sampai 90 hari.";
-  }
-  return null;
-}
-function calculatePurchaseOrderTotal(lines) {
-  return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unit_cost), 0);
-}
-function roundQuantity(value) {
-  if (!Number.isFinite(value)) return 0;
-  return Math.round(value * 1e3) / 1e3;
-}
-function normalizePurchaseOrderLines(raw, items) {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return { lines: [], error: "Tambahkan minimal satu bahan untuk dipesan." };
-  }
-  if (raw.length > 30) return { lines: [], error: "Satu PO maksimal berisi 30 baris bahan." };
-  const byId = new Map(items.filter((item) => item.active).map((item) => [item.id, item]));
-  const seen = /* @__PURE__ */ new Set();
-  const lines = [];
-  for (const value of raw) {
-    if (!value || typeof value !== "object") return { lines: [], error: "Baris bahan tidak valid." };
-    const row = value;
-    const itemId = String(row.item_id ?? "").trim();
-    const item = byId.get(itemId);
-    if (!item) return { lines: [], error: "Ada bahan yang tidak aktif atau tidak ditemukan." };
-    if (seen.has(itemId)) return { lines: [], error: `Bahan ${item.name} muncul lebih dari sekali.` };
-    seen.add(itemId);
-    const quantity = roundQuantity(Number(row.quantity));
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e6) {
-      return { lines: [], error: `Jumlah ${item.name} harus lebih dari nol.` };
-    }
-    const unitCost = Number(row.unit_cost ?? 0);
-    if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1e12) {
-      return { lines: [], error: `Harga satuan ${item.name} tidak valid.` };
-    }
-    lines.push({
-      item_id: item.id,
-      item_name: item.name,
-      unit: item.unit,
-      quantity,
-      unit_cost: Math.round(unitCost)
-    });
-  }
-  return { lines, error: null };
-}
-function validatePurchaseOrderInput(input) {
-  const supplierId = String(input.supplier_id ?? "").trim();
-  if (!supplierId) return "Pilih pemasok untuk pesanan pembelian ini.";
-  const note = String(input.note ?? "").trim();
-  if (note.length > 300) return "Catatan PO maksimal 300 karakter.";
-  const expected = String(input.expected_at ?? "").trim();
-  if (expected) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expected)) return "Tanggal perkiraan tiba tidak valid.";
-    const parsed = /* @__PURE__ */ new Date(`${expected}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expected) {
-      return "Tanggal perkiraan tiba tidak valid.";
-    }
-  }
-  return null;
-}
-
 // server/routes/admin.ts
 function mountAdminRoutes(app2) {
   app2.get("/api/admin/auth-status", async (_req, res) => {
@@ -6989,17 +7078,25 @@ function mountAdminRoutes(app2) {
     const auth = verifyAdminHeader(req);
     if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
     const id = String(req.params.id ?? "");
-    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor);
+    const existing = await storeRepo.getPurchaseOrder(id);
+    if (!existing) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
+    if (existing.status !== "draft" && existing.status !== "dipesan") {
+      return res.status(409).json({ error: "PO ini sudah selesai dan tidak dapat diterima lagi." });
+    }
+    const parsed = normalizePurchaseOrderReceipts(existing, req.body?.lines);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor, parsed.receipts);
     if (!purchaseOrder) {
       return res.status(409).json({
-        error: "PO tidak dapat diterima. Pastikan status masih draft/dipesan dan semua bahan masih aktif."
+        error: "PO berubah saat diproses. Muat ulang data lalu coba lagi."
       });
     }
+    const done = purchaseOrder.status === "diterima";
     await storeRepo.addAudit(
       auth.actor,
       "PURCHASE_ORDER_RECEIVED",
       purchaseOrder.id,
-      `${purchaseOrder.code} diterima dari ${purchaseOrder.supplier_name}; stok ${purchaseOrder.lines.length} bahan bertambah otomatis.`
+      `${purchaseOrder.code} ${done ? "diterima lengkap" : "diterima sebagian"} dari ${purchaseOrder.supplier_name}; ${parsed.receipts.length} bahan ditambahkan ke stok.${done ? "" : " Sisa PO masih berjalan."}`
     );
     res.json({ purchaseOrder });
   });
