@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { ArrowRight, Heart, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { BrandLogo } from '../ui/BrandLogo';
 import { rupiah } from '../../lib/format';
@@ -14,7 +14,8 @@ const NAV_LINKS = [
 ] as const;
 
 export function Header() {
-  const { location, bootstrap, cart, updateCartItemQty, removeFromCart, clearCart } = useApp();
+  const { location, bootstrap, cart, updateCartItemQty, removeFromCart, clearCart, favorites } =
+    useApp();
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const cartRef = useRef<HTMLDivElement>(null);
@@ -106,8 +107,24 @@ export function Header() {
           })}
         </nav>
 
-        {/* Zone 3: Cart + Single Primary Action */}
+        {/* Zone 3: Favorites + Cart + Single Primary Action */}
         <div className="flex items-center gap-2 shrink-0">
+          <AppLink
+            href="/favorit"
+            aria-label={`Buka favorit, ${favorites.length} layanan`}
+            className="comfort-target relative hidden sm:inline-flex size-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            <Heart
+              aria-hidden="true"
+              className={`size-4 ${favorites.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`}
+            />
+            {favorites.length > 0 && (
+              <span className="absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-semibold leading-none text-white">
+                {favorites.length > 99 ? '99+' : favorites.length}
+              </span>
+            )}
+          </AppLink>
+
           <div ref={cartRef} className="relative">
             <button
               type="button"

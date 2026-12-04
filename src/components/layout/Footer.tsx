@@ -100,6 +100,11 @@ export function Footer() {
                 </AppLink>
               </li>
               <li>
+                <AppLink href="/favorit" className="hover:text-[var(--text-primary)] transition-colors">
+                  Favorit Saya
+                </AppLink>
+              </li>
+              <li>
                 <AppLink href="/faq" className="hover:text-[var(--text-primary)] transition-colors">
                   Pertanyaan Umum
                 </AppLink>
