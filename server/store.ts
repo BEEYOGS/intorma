@@ -680,7 +680,11 @@ async function getReadySql(): Promise<PgCompatSql | null> {
 }
 
 function resolveStorePath(): string {
-  const preferredDir = path.resolve(process.cwd(), '.data');
+  // INTORMA_DATA_DIR memisahkan data uji/staging dari data pengembangan lokal.
+  const overrideDir = (process.env.INTORMA_DATA_DIR || '').trim();
+  const preferredDir = overrideDir
+    ? path.resolve(overrideDir)
+    : path.resolve(process.cwd(), '.data');
   try {
     if (!fs.existsSync(preferredDir)) fs.mkdirSync(preferredDir, { recursive: true });
     return path.join(preferredDir, 'intorma-store.json');

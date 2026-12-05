@@ -19,9 +19,11 @@ import type {
   ProofStatus,
   PaymentReviewStatus,
   PaymentSettings,
+  PricingAuditResult,
   ProductionTask,
   PromoCode,
   PurchaseOrder,
+  QuoteResponse,
   QuoteSelection,
   Review,
   Service,
@@ -158,6 +160,29 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ code, subtotal }),
     }),
+
+  /**
+   * Harga resmi dari server. Dipakai kalkulator, simulator admin, dan
+   * pembuatan pesanan supaya total yang tampil sama dengan yang ditagih.
+   */
+  quote: (payload: {
+    serviceId: string;
+    qty?: string | number;
+    widthCm?: string | number;
+    heightCm?: string | number;
+    selected?: QuoteSelection;
+    promoCode?: string;
+    includeInactive?: boolean;
+  }) =>
+    requestJson<{ quote: QuoteResponse }>('/api/quote', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  /** Temuan audit konfigurasi harga untuk seluruh layanan. */
+  pricingAudit: () =>
+    requestJson<PricingAuditResult>('/api/admin/pricing-audit', { headers: adminHeaders() }),
 
   createOrder: (payload: {
     serviceId: string;

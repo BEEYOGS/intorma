@@ -11,6 +11,7 @@ import { logger, newRequestId } from './logger';
 import { mountPublicRoutes } from './routes/public';
 import { mountOrderRoutes } from './routes/orders';
 import { mountPaymentRoutes } from './routes/payment';
+import { mountQuoteRoutes } from './routes/quote';
 import { mountDriveRoutes } from './routes/drive';
 import { mountWaRoutes } from './routes/wa';
 import { mountCustomerRoutes } from './routes/customers';
@@ -60,6 +61,7 @@ export function createApiApp(): express.Express {
   });
 
   mountPublicRoutes(app);
+  mountQuoteRoutes(app);
   mountOrderRoutes(app);
   mountPaymentRoutes(app);
   mountDriveRoutes(app);

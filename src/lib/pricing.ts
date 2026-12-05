@@ -1,6 +1,7 @@
 import { formatQty, rupiah } from './format';
 import type {
   PricingMode,
+  PricingWarning,
   PromoCode,
   QuoteInput,
   QuoteLine,
@@ -417,6 +418,120 @@ export function priceLabel(service: Service): string {
     return rate > 0 ? `${rupiah(rate)}/${service.unit_label}` : 'Sesuai brief';
   }
   return rate > 0 ? `Mulai ${rupiah(rate)}` : 'Sesuai brief';
+}
+
+/** Membaca angka minimum yang disebut di catatan harga, mis. "Minimum cetak 100 lembar". */
+export function parsePriceNoteMinimum(
+  note: string | null | undefined,
+): { qty: number; unit: string } | null {
+  const text = String(note ?? '');
+  const match = /minim(?:al|um)\s*(?:cetak\s*)?(\d[\d.,]*)\s*(lembar|pcs|buah|unit|eksemplar|m²|meter)/i.exec(text);
+  if (!match) return null;
+  const qty = Number(match[1].replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.'));
+  if (!Number.isFinite(qty) || qty <= 0) return null;
+  return { qty, unit: match[2].toLowerCase() };
+}
+
+/**
+ * Audit konfigurasi harga per layanan. Dipakai admin sebelum mengubah katalog:
+ * menangkap aturan minimum yang tidak ditegakkan mesin harga, opsi kosong, dan
+ * angka yang saling bertentangan. Tidak mengubah data apa pun.
+ */
+export function auditServicePricing(services: readonly Service[]): PricingWarning[] {
+  const warnings: PricingWarning[] = [];
+  for (const service of services) {
+    const mode = service.pricing_model ?? 'flat';
+    const unit = service.unit_label || (mode === 'area' ? 'm²' : 'unit');
+    const rate = Number(service.price_from ?? 0);
+    const minQty = Number(service.min_qty ?? 1);
+    const maxQty = Number(service.max_qty ?? 10_000);
+    const minPrice = Number(service.min_price ?? 0);
+    const roundTo = Number(service.round_to ?? 0);
+    const minArea = Number(service.min_area_m2 ?? 1);
+    const add = (level: 'error' | 'warn', code: string, message: string) => {
+      warnings.push({
+        service_id: service.id,
+        service_name: service.name,
+        level,
+        code,
+        message,
+      });
+    };
+
+    if (mode === 'per_unit') {
+      if (!Number.isFinite(minQty) || minQty < 1) {
+        add('error', 'min_qty_invalid', `Minimum jumlah harus minimal 1 ${unit} (sekarang ${minQty}).`);
+      }
+      if (!Number.isFinite(maxQty) || maxQty < 1 || maxQty < minQty) {
+        add('error', 'max_qty_invalid', `Maksimum jumlah (${maxQty}) lebih kecil dari minimum (${minQty}).`);
+      }
+    }
+
+    if (mode === 'area') {
+      if (!Number.isFinite(minArea) || minArea < 0.01) {
+        add('error', 'min_area_invalid', 'Luas minimum harus lebih besar dari 0 m².');
+      }
+      if (rate <= 0) {
+        add('error', 'rate_missing', 'Model harga area tanpa tarif per m² akan selalu ditolak kalkulator.');
+      }
+    }
+
+    if (minPrice > 0 && rate > 0) {
+      const lowestBillable = mode === 'area' ? rate * Math.max(minArea, 0.01) : rate;
+      if (minPrice < lowestBillable) {
+        add(
+          'warn',
+          'min_price_below_rate',
+          `Harga minimum ${rupiah(minPrice)} lebih kecil dari tagihan terendah ${rupiah(lowestBillable)}, jadi minimum order tidak pernah berlaku.`,
+        );
+      }
+    }
+
+    if (roundTo > 0 && roundTo % 100 !== 0) {
+      add('warn', 'round_to_odd', `Pembulatan ${rupiah(roundTo)} bukan kelipatan Rp100.`);
+    }
+
+    const seenCodes = new Set<string>();
+    for (const group of service.option_groups ?? []) {
+      const active = group.options.filter((option) => option.active !== false);
+      if (active.length === 0) {
+        add('error', 'group_empty', `Grup opsi "${group.label}" tidak punya opsi aktif.`);
+      }
+      for (const option of group.options) {
+        if (seenCodes.has(`${group.code}:${option.code}`)) {
+          add('error', 'option_duplicate', `Kode opsi "${option.code}" dipakai lebih dari sekali di grup "${group.label}".`);
+        }
+        seenCodes.add(`${group.code}:${option.code}`);
+      }
+      if (group.select_type === 'count') {
+        const pricingOption = countGroupOption(group);
+        if (pricingOption && pricingOption.price_delta <= 0 && countGroupFree(pricingOption) === 0) {
+          add('warn', 'count_rate_zero', `Grup jumlah "${group.label}" tidak menambah biaya apa pun.`);
+        }
+      }
+    }
+
+    const note = parsePriceNoteMinimum(service.price_note);
+    if (note && mode === 'per_unit' && note.qty !== minQty) {
+      add(
+        'warn',
+        'min_qty_note_mismatch',
+        `Catatan harga menyebut minimum ${formatQty(note.qty)} ${note.unit}, tetapi minimum order di mesin harga ${formatQty(minQty)} ${unit}.`,
+      );
+    }
+  }
+  return warnings;
+}
+
+export function summarizePricingAudit(
+  warnings: readonly PricingWarning[],
+  checked: number,
+): { warnings: PricingWarning[]; checked: number; errors: number } {
+  return {
+    warnings: [...warnings],
+    checked,
+    errors: warnings.filter((warning) => warning.level === 'error').length,
+  };
 }
 
 export function calculatePromoDiscount(

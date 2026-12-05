@@ -24,7 +24,7 @@ import {
 import { isValidCode, normalizeCode } from '../../src/lib/format';
 import { isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
-import { writeLimiter, webhookLimiter } from '../lib/rate-limit';
+import { orderLookupLimiter, writeLimiter, webhookLimiter } from '../lib/rate-limit';
 
 export function mountPaymentRoutes(app: express.Express): void {
   // Midtrans Payment Charge (QRIS / Virtual Account)
@@ -97,8 +97,9 @@ export function mountPaymentRoutes(app: express.Express): void {
     }
   });
 
-  // Midtrans Payment Status Polling
-  app.get('/api/payment/status', async (req, res) => {
+  // Midtrans Payment Status Polling. Polling yang sukses (200) tidak dihitung
+  // limiter; hanya percobaan dengan kode/nomor salah yang dihitung.
+  app.get('/api/payment/status', orderLookupLimiter(), async (req, res) => {
     const code = normalizeCode(String(req.query.code ?? ''));
     if (!isValidCode(code)) {
       return res.status(400).json({ ok: false, error: 'Kode pesanan tidak valid.' });
@@ -108,6 +109,7 @@ export function mountPaymentRoutes(app: express.Express): void {
     if (!order || (!isAdmin && !isOrderOwnedBy(order, String(req.get('x-customer-wa') ?? '')))) {
       return res.status(404).json({ ok: false, error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
     }
+    res.set('Cache-Control', 'no-store');
     if (order.paid) return res.json({ ok: true, paid: true, status: order.status });
 
     const pending = await storeRepo.getPendingMidtransCharge(order);

@@ -15,6 +15,7 @@ import { asStatus, canTransition, STATUS_META } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
 import { sanitizeProductionTasks } from '../../src/lib/production';
 import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
+import { auditServicePricing, summarizePricingAudit } from '../../src/lib/pricing';
 import { validateInventoryItemInput, validateInventoryOrderReference } from '../../src/lib/inventory';
 import {
   calculatePurchaseOrderTotal,
@@ -52,6 +53,10 @@ export function mountAdminRoutes(app: express.Express): void {
     const password = String(req.body?.password ?? '');
     const verified = await storeRepo.verifyAdminPassword(password);
     if (!verified.ok) {
+      // Catat percobaan gagal (tanpa menyimpan password) agar brute-force terlihat di audit log.
+      await storeRepo
+        .addAudit('unknown', 'ADMIN_LOGIN_FAILED', 'auth', 'Percobaan masuk admin gagal')
+        .catch(() => undefined);
       return res.status(401).json({ error: 'Password admin tidak sesuai.' });
     }
     const token = signAdminToken(verified.actor);
@@ -717,6 +722,14 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!ok) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
     await storeRepo.addAudit(auth.actor, 'ORDER_DELETED', code, 'Pesanan dihapus');
     res.json({ ok: true });
+  });
+
+  // Audit konfigurasi harga: temuan dihitung ulang dari data layanan terbaru.
+  app.get('/api/admin/pricing-audit', async (req, res) => {
+    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: 'Unauthorized' });
+    const services = await storeRepo.getServices(true);
+    const warnings = auditServicePricing(services);
+    res.json(summarizePricingAudit(warnings, services.length));
   });
 
   // Admin services CRUD

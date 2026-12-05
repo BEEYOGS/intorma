@@ -33,7 +33,7 @@ import {
 import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
-import { writeLimiter } from '../lib/rate-limit';
+import { orderLookupLimiter, writeLimiter } from '../lib/rate-limit';
 
 export function mountOrderRoutes(app: express.Express): void {
   // Create new order
@@ -162,48 +162,53 @@ export function mountOrderRoutes(app: express.Express): void {
     res.status(201).json({ order: newOrder });
   });
 
-  // Track single order by code
-  app.get('/api/orders/:code', async (req, res) => {
-    const code = normalizeCode(req.params.code);
+  // Track single order by code. Limiter hanya menghitung kegagalan supaya
+  // tebakan kode pesanan berurutan berhenti tanpa mengganggu pelanggan sah.
+  app.get('/api/orders/:code', orderLookupLimiter(), async (req, res) => {
+    const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) {
       return res.status(400).json({ error: 'Format kode pesanan tidak valid (contoh: INT-011226001).' });
     }
- // Pelanggan hanya boleh melihat pesanannya sendiri (dibuktikan dengan nomor WA);
- // admin dengan token boleh melihat semua pesanan.
- const isAdmin = verifyAdminHeader(req).ok;
- const claimedWa = String(req.get('x-customer-wa') ?? '');
- if (!isAdmin && !normalizeWA(claimedWa)) {
- return res.status(401).json({
- error: 'Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.',
- needsWa: true,
- });
- }
- const order = await storeRepo.getOrderByCode(code);
- if (!order || (!isAdmin && !isOrderOwnedBy(order, claimedWa))) {
- return res.status(404).json({
- error: 'Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai.',
- });
- }
- const [related, settings] = await Promise.all([
- storeRepo.getOrdersByWa(order.wa),
- storeRepo.getSettings(),
- ]);
- const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
- const customer =
- (await storeRepo
- .upsertCustomer({ wa: order.wa, name: order.name })
- .catch(logger.swallow(null, { msg: 'get customer profile failed', fields: { orderCode: order.code } }))) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
- const env = getEnv();
- res.json({
- order,
- settings,
- customer,
- midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
- });
+    // Pelanggan hanya boleh melihat pesanannya sendiri (dibuktikan dengan nomor WA);
+    // admin dengan token boleh melihat semua pesanan. Pesan error dibuat seragam
+    // agar kode pesanan yang ada tidak bisa dibedakan dari kode yang tidak ada.
+    const isAdmin = verifyAdminHeader(req).ok;
+    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    if (!isAdmin && !normalizeWA(claimedWa)) {
+      return res.status(401).json({
+        error: 'Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.',
+        needsWa: true,
+      });
+    }
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order || (!isAdmin && !isOrderOwnedBy(order, claimedWa))) {
+      return res.status(404).json({
+        error: 'Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai.',
+      });
+    }
+    const [related, settings] = await Promise.all([
+      storeRepo.getOrdersByWa(order.wa),
+      storeRepo.getSettings(),
+    ]);
+    const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
+    const customer =
+      (await storeRepo
+        .upsertCustomer({ wa: order.wa, name: order.name })
+        .catch(logger.swallow(null, { msg: 'get customer profile failed', fields: { orderCode: order.code } }))) ??
+      buildCustomerProfile(history, { wa: order.wa, name: order.name });
+    const env = getEnv();
+    // Data pelanggan tidak boleh tersimpan di cache browser/proxy.
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      order,
+      settings,
+      customer,
+      midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+    });
   });
 
   // Ruang kerja pesanan: ambil percakapan + jumlah pesan belum dibaca.
-  app.get('/api/orders/:code/messages', async (req, res) => {
+  app.get('/api/orders/:code/messages', orderLookupLimiter(), async (req, res) => {
     const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const isAdmin = verifyAdminHeader(req).ok;
@@ -317,7 +322,7 @@ export function mountOrderRoutes(app: express.Express): void {
   });
 
   // Persetujuan desain: pelanggan (dan studio) melihat seluruh versi proof.
-  app.get('/api/orders/:code/proofs', async (req, res) => {
+  app.get('/api/orders/:code/proofs', orderLookupLimiter(), async (req, res) => {
     const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const isAdmin = verifyAdminHeader(req).ok;

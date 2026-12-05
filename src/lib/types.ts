@@ -182,6 +182,45 @@ export interface QuoteResult {
   error?: string;
 }
 
+/** Hasil kalkulasi harga dari server — sumber kebenaran untuk katalog & simulator. */
+export interface QuoteResponse {
+  serviceId: string;
+  serviceName: string;
+  /** Harga sebelum promo. */
+  price: number;
+  subtotal: number;
+  discount: number;
+  /** Nominal yang harus dibayar (price - discount, tidak pernah negatif). */
+  total: number;
+  promoCode: string | null;
+  /** Alasan kode promo ditolak; null jika tidak ada promo atau promo valid. */
+  promoError: string | null;
+  qty: number | null;
+  area: number | null;
+  unit: string;
+  unitRate: number | null;
+  lines: QuoteLine[];
+  options: QuoteOption[];
+  snapshot: QuoteSnapshot;
+}
+
+export type PricingWarningLevel = 'error' | 'warn';
+
+/** Temuan audit konfigurasi harga sebuah layanan. */
+export interface PricingWarning {
+  service_id: string;
+  service_name: string;
+  level: PricingWarningLevel;
+  code: string;
+  message: string;
+}
+
+export interface PricingAuditResult {
+  warnings: PricingWarning[];
+  checked: number;
+  errors: number;
+}
+
 export interface PromoCode {
   id: string;
   code: string;

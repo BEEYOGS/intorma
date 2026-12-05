@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Calculator, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
@@ -9,9 +9,10 @@ import { priceLabel } from '../../lib/pricing';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
+import { PriceSimulator } from '../../components/admin/PriceSimulator';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
-import type { PricingMode, Service, ServiceCategory } from '../../lib/types';
+import type { PricingAuditResult, PricingMode, Service, ServiceCategory } from '../../lib/types';
 
 type CategoryFilter = 'all' | ServiceCategory;
 
@@ -71,20 +72,36 @@ export function AdminServicesPage() {
   const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [inspectService, setInspectService] = useState<Service | null>(null);
+  const [pricingAudit, setPricingAudit] = useState<PricingAuditResult | null>(null);
+  const [simulatorServiceId, setSimulatorServiceId] = useState<string | null>(null);
 
   const services = data?.services ?? [];
 
+  const refreshPricingAudit = useCallback(async () => {
+    try {
+      setPricingAudit(await api.pricingAudit());
+    } catch {
+      // Audit bersifat bantuan; kegagalan memuat tidak boleh menghalangi CRUD layanan.
+      setPricingAudit(null);
+    }
+  }, []);
+
   useEffect(() => {
-    if (!modalOpen && !inspectService) return;
+    if (data?.services) void refreshPricingAudit();
+  }, [data?.services, refreshPricingAudit]);
+
+  useEffect(() => {
+    if (!modalOpen && !inspectService && simulatorServiceId === null) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setModalOpen(false);
         setInspectService(null);
+        setSimulatorServiceId(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modalOpen, inspectService]);
+  }, [modalOpen, inspectService, simulatorServiceId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -193,10 +210,21 @@ export function AdminServicesPage() {
       active="services"
       title="Layanan & Harga"
       actions={
-        <Button size="sm" onClick={openCreate}>
-          <Plus className="size-3.5" />
-          Tambah Layanan
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setSimulatorServiceId(services[0]?.id ?? '')}
+            disabled={services.length === 0}
+          >
+            <Calculator className="size-3.5" />
+            Simulator Harga
+          </Button>
+          <Button size="sm" onClick={openCreate}>
+            <Plus className="size-3.5" />
+            Tambah Layanan
+          </Button>
+        </div>
       }
     >
       <div className="space-y-6">
@@ -227,6 +255,56 @@ export function AdminServicesPage() {
             </p>
           </div>
         </section>
+
+        {/* Audit konfigurasi harga — temuan dihitung server dari data terbaru. */}
+        {pricingAudit && pricingAudit.warnings.length > 0 && (
+          <section className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
+            <div className="flex items-start gap-2">
+              <AlertTriangle
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+              />
+              <div>
+                <p className="text-sm font-semibold text-[var(--text-primary)]">
+                  Audit harga: {pricingAudit.warnings.length} temuan pada {pricingAudit.checked} layanan
+                </p>
+                <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+                  {pricingAudit.errors > 0
+                    ? `${pricingAudit.errors} konfigurasi perlu diperbaiki agar harga di katalog dan invoice konsisten.`
+                    : 'Tidak ada konfigurasi yang memblokir; periksa catatan harga sebelum publikasi.'}
+                </p>
+              </div>
+            </div>
+            <ul className="mt-3 space-y-1.5">
+              {pricingAudit.warnings.slice(0, 6).map((warning) => (
+                <li key={`${warning.service_id}-${warning.code}-${warning.message}`}>
+                  <button
+                    type="button"
+                    onClick={() => setSimulatorServiceId(warning.service_id)}
+                    className="flex w-full flex-wrap items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] cursor-pointer"
+                  >
+                    <span
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                        warning.level === 'error'
+                          ? 'bg-red-500/15 text-red-600 dark:text-red-400'
+                          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                      }`}
+                    >
+                      {warning.level === 'error' ? 'Error' : 'Catatan'}
+                    </span>
+                    <span className="font-medium text-[var(--text-primary)]">{warning.service_name}</span>
+                    <span className="min-w-0">{warning.message}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {pricingAudit.warnings.length > 6 && (
+              <p className="mt-2 text-[11px] text-[var(--text-muted)]">
+                +{pricingAudit.warnings.length - 6} temuan lain — buka simulator per layanan untuk memeriksa detailnya.
+              </p>
+            )}
+          </section>
+        )}
 
         {/* Search & Filter Toolbar */}
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -708,13 +786,31 @@ export function AdminServicesPage() {
                 </div>
               ))}
             </div>
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  if (inspectService) setSimulatorServiceId(inspectService.id);
+                }}
+              >
+                <Calculator className="size-3.5" />
+                Simulasikan Harga
+              </Button>
               <Button variant="secondary" size="sm" onClick={() => setInspectService(null)}>
                 Tutup
               </Button>
             </div>
           </div>
         </div>
+      )}
+
+      {simulatorServiceId !== null && (
+        <PriceSimulator
+          services={services}
+          initialServiceId={simulatorServiceId || undefined}
+          onClose={() => setSimulatorServiceId(null)}
+        />
       )}
 
       <ConfirmationDialog

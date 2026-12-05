@@ -12,12 +12,12 @@ import {
   toCustomerOrderMatch,
 } from '../../src/lib/customer';
 import { normalizeWA } from '../../src/lib/format';
-import { authLimiter } from '../lib/rate-limit';
+import { authLimiter, customerLookupLimiter } from '../lib/rate-limit';
 import type { Order } from '../../src/lib/types';
 
 export function mountCustomerRoutes(app: express.Express): void {
   // Cari pesanan dari nomor WA (pelacakan tanpa kode). Nama tidak pernah membuka daftar pesanan.
- app.post('/api/customers/lookup', async (req, res) => {
+ app.post('/api/customers/lookup', customerLookupLimiter(), async (req, res) => {
  const raw = String(req.body?.query ?? '').trim();
  if (raw.length < 2) {
  return res.status(400).json({ error: 'Masukkan kode pesanan atau nomor WhatsApp.' });
