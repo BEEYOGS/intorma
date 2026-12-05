@@ -33,11 +33,31 @@ export function mountAdminRoutes(app: express.Express): void {
   // Admin setup status check
   app.get('/api/admin/auth-status', async (_req, res) => {
     const status = await storeRepo.needsAdminSetup();
-    res.json(status);
+    const env = getEnv();
+    // Hanya menandai konfigurasi, bukan nilai rahasianya. Di lokal, secret sementara
+    // masih wajar karena hanya ada satu proses; di produksi login diblokir.
+    res.json({
+      ...status,
+      secretConfigured: !env.adminSecretEphemeral,
+      secretRequired: env.isProduction && env.adminSecretEphemeral,
+    });
   });
+
+  // Token admin ditandatangani dengan secret; tanpa secret tetap, login di produksi
+  // akan tampak berhasil lalu langsung ditolak oleh instance lain. Tolak lebih awal
+  // dengan pesan yang jelas alih-alih membiarkan admin menebak-nebak.
+  const adminSecretMissing = (): boolean => {
+    const env = getEnv();
+    return env.isProduction && env.adminSecretEphemeral;
+  };
+  const adminSecretMissingError =
+    'Konsol admin belum siap: ADMIN_SECRET belum diset di server. Hubungi pemilik deployment.';
 
   // One-time initial admin password setup (locked once claimed or ADMIN_PASSWORD is set)
   app.post('/api/admin/bootstrap', authLimiter(), async (req, res) => {
+    if (adminSecretMissing()) {
+      return res.status(503).json({ error: adminSecretMissingError, secretMissing: true });
+    }
     const password = String(req.body?.password ?? '');
     const claimed = await storeRepo.claimInitialAdmin(password);
     if (!claimed.ok) {
@@ -50,6 +70,10 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin authentication
   app.post('/api/admin/login', authLimiter(), async (req, res) => {
+    if (adminSecretMissing()) {
+      logger.error('admin login ditolak: ADMIN_SECRET belum diset', { msg: 'admin secret missing' });
+      return res.status(503).json({ error: adminSecretMissingError, secretMissing: true });
+    }
     const password = String(req.body?.password ?? '');
     const verified = await storeRepo.verifyAdminPassword(password);
     if (!verified.ok) {
@@ -98,6 +122,7 @@ export function mountAdminRoutes(app: express.Express): void {
         folderConfigured: Boolean(env.driveFolderId),
       },
       security: {
+        adminSecretConfigured: !env.adminSecretEphemeral,
         cronConfigured: Boolean(env.cronSecret),
         vapidConfigured: env.vapidConfigured,
         pushSubscriptions,

@@ -374,7 +374,12 @@ export const api = {
     }),
 
   adminAuthStatus: () =>
-    requestJson<{ needsSetup: boolean; envPasswordConfigured: boolean }>('/api/admin/auth-status'),
+    requestJson<{
+      needsSetup: boolean;
+      envPasswordConfigured: boolean;
+      secretConfigured?: boolean;
+      secretRequired?: boolean;
+    }>('/api/admin/auth-status'),
 
   adminBootstrap: (password: string) =>
     requestJson<{ token: string; actor: string }>('/api/admin/bootstrap', {

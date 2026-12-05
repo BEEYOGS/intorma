@@ -30,12 +30,16 @@
   refresh halaman berarti login ulang.
 - Login & setup awal memakai `authLimiter` (20 percobaan / 15 menit / IP).
 - Login gagal menulis audit `ADMIN_LOGIN_FAILED` tanpa menyimpan kata sandi.
+- **Produksi tanpa `ADMIN_SECRET`**: `POST /api/admin/login` dan `/api/admin/bootstrap`
+  menjawab **503** dengan pesan konfigurasi; `GET /api/admin/auth-status` mengirim
+  `secretRequired: true` sehingga halaman login menonaktifkan formulir dan menjelaskan
+  penyebabnya. Di lokal, secret sementara tetap dipakai agar pengembangan tidak terhambat.
 
 ### Celah yang diketahui
 
 | # | Celah | Dampak | Rencana |
 | --- | --- | --- | --- |
-| A1 | `ADMIN_SECRET` kosong → secret acak per proses | Token admin tidak valid antar instance/restart; di serverless login tampak "acak gagal" | P0: wajibkan `ADMIN_SECRET` di produksi (gagal cepat saat boot) |
+| A1 | `ADMIN_SECRET` kosong → secret acak per proses | Token admin tidak valid antar instance/restart | **Ditutup sebagian:** produksi menolak login dengan 503 + pesan konfigurasi (lihat §2) |
 | A2 | Token tidak bisa dicabut sebelum kedaluwarsa | Logout hanya menghapus token di klien; token yang bocor berlaku 7 hari | P1: `admin_accounts.token_version` + pemeriksaan di middleware |
 | A3 | Kolom `role` tidak ditegakkan | Operator bisa melakukan aksi setara owner (mis. pengaturan, hapus) | P1: matriks izin per peran |
 | A4 | `UPLOAD_TOKEN_SECRET` jatuh ke `ADMIN_SECRET` bila kosong | Satu kebocoran membuka dua jenis token | P1: wajibkan secret terpisah |
@@ -118,8 +122,8 @@ membaca riwayat ini untuk konsol admin.
 
 ## 10. Urutan Penutupan (rujukan tiket)
 
-1. **P0-03** — audit login gagal (**selesai**); wajibkan `ADMIN_SECRET` di produksi
-   dan dokumentasikan rotasi kunci (**belum**).
+1. **P0-03** — audit login gagal dan penolakan login produksi tanpa `ADMIN_SECRET`
+   (**selesai**); dokumentasikan rotasi kunci (**belum**).
 2. **P0-02** — kepemilikan pesanan + anti-enumerasi + limiter (selesai di route inti).
 3. **P0-01** — harga server: `POST /api/quote`, audit konfigurasi, simulator admin (selesai).
 4. **P1** — OTP pelanggan, pencabutan token (`token_version`), peran admin, dedupe webhook,

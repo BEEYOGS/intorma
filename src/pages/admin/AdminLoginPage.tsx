@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
 import { Button } from '../../components/ui/Button';
@@ -9,6 +9,7 @@ import { BrandLogo } from '../../components/ui/BrandLogo';
 export function AdminLoginPage() {
   const { navigate } = useApp();
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [secretRequired, setSecretRequired] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -23,6 +24,7 @@ export function AdminLoginPage() {
       .then((res) => {
         if (!active) return;
         setNeedsSetup(res.needsSetup);
+        setSecretRequired(res.secretRequired === true);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -99,6 +101,19 @@ export function AdminLoginPage() {
             </p>
           </div>
 
+          {secretRequired && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+            >
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                Server belum dikonfigurasi: <code className="font-mono">ADMIN_SECRET</code> belum diset.
+                Login admin dinonaktifkan sampai pemilik deployment mengisi variabel tersebut.
+              </span>
+            </p>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormField
               id="admin-password"
@@ -140,7 +155,12 @@ export function AdminLoginPage() {
               </FormField>
             )}
 
-            <Button type="submit" loading={loading || checkingStatus} className="w-full">
+            <Button
+              type="submit"
+              loading={loading || checkingStatus}
+              disabled={secretRequired}
+              className="w-full"
+            >
               <span>{needsSetup ? 'Simpan & Masuk' : 'Masuk ke Konsol'}</span>
               <ArrowRight className="size-4" />
             </Button>

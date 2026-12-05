@@ -117,9 +117,10 @@ export function getEnv() {
   const isVercel = Boolean(process.env.VERCEL);
   const isProduction = process.env.NODE_ENV === 'production';
 
-  const adminSecret =
-    (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || '').trim() ||
-    EPHEMERAL_ADMIN_SECRET;
+  const configuredAdminSecret = (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || '').trim();
+  // Tanpa secret tetap, token admin hanya valid di proses yang menandatanganinya.
+  // Di produksi/serverless itu berarti login tampak berhasil lalu langsung ditolak.
+  const adminSecret = configuredAdminSecret || EPHEMERAL_ADMIN_SECRET;
   const adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
   const adminPasswordEnabled = process.env.ADMIN_PASSWORD_ENABLED !== '0';
 
@@ -156,6 +157,7 @@ export function getEnv() {
     databaseUrl,
     databaseDriver: databaseUrl ? ('postgres' as const) : ('local-json' as const),
     adminSecret,
+    adminSecretEphemeral: !configuredAdminSecret,
     adminPassword,
     adminPasswordEnabled,
     uploadSecret,

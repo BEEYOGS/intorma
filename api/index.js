@@ -395,7 +395,8 @@ function getEnv() {
   const databaseUrl = (process.env.DATABASE_URL || "").trim();
   const isVercel = Boolean(process.env.VERCEL);
   const isProduction = process.env.NODE_ENV === "production";
-  const adminSecret = (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || "").trim() || EPHEMERAL_ADMIN_SECRET;
+  const configuredAdminSecret = (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || "").trim();
+  const adminSecret = configuredAdminSecret || EPHEMERAL_ADMIN_SECRET;
   const adminPassword = (process.env.ADMIN_PASSWORD || "").trim();
   const adminPasswordEnabled = process.env.ADMIN_PASSWORD_ENABLED !== "0";
   const uploadSecret = (process.env.UPLOAD_TOKEN_SECRET || "").trim() || adminSecret;
@@ -419,6 +420,7 @@ function getEnv() {
     databaseUrl,
     databaseDriver: databaseUrl ? "postgres" : "local-json",
     adminSecret,
+    adminSecretEphemeral: !configuredAdminSecret,
     adminPassword,
     adminPasswordEnabled,
     uploadSecret,
@@ -7353,9 +7355,22 @@ function buildPaymentReminderMessage(input) {
 function mountAdminRoutes(app2) {
   app2.get("/api/admin/auth-status", async (_req, res) => {
     const status = await storeRepo.needsAdminSetup();
-    res.json(status);
+    const env = getEnv();
+    res.json({
+      ...status,
+      secretConfigured: !env.adminSecretEphemeral,
+      secretRequired: env.isProduction && env.adminSecretEphemeral
+    });
   });
+  const adminSecretMissing = () => {
+    const env = getEnv();
+    return env.isProduction && env.adminSecretEphemeral;
+  };
+  const adminSecretMissingError = "Konsol admin belum siap: ADMIN_SECRET belum diset di server. Hubungi pemilik deployment.";
   app2.post("/api/admin/bootstrap", authLimiter(), async (req, res) => {
+    if (adminSecretMissing()) {
+      return res.status(503).json({ error: adminSecretMissingError, secretMissing: true });
+    }
     const password = String(req.body?.password ?? "");
     const claimed = await storeRepo.claimInitialAdmin(password);
     if (!claimed.ok) {
@@ -7366,6 +7381,10 @@ function mountAdminRoutes(app2) {
     res.status(201).json({ token, actor: claimed.actor });
   });
   app2.post("/api/admin/login", authLimiter(), async (req, res) => {
+    if (adminSecretMissing()) {
+      logger.error("admin login ditolak: ADMIN_SECRET belum diset", { msg: "admin secret missing" });
+      return res.status(503).json({ error: adminSecretMissingError, secretMissing: true });
+    }
     const password = String(req.body?.password ?? "");
     const verified = await storeRepo.verifyAdminPassword(password);
     if (!verified.ok) {
@@ -7408,6 +7427,7 @@ function mountAdminRoutes(app2) {
         folderConfigured: Boolean(env.driveFolderId)
       },
       security: {
+        adminSecretConfigured: !env.adminSecretEphemeral,
         cronConfigured: Boolean(env.cronSecret),
         vapidConfigured: env.vapidConfigured,
         pushSubscriptions,

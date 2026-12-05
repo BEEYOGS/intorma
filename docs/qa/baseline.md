@@ -18,18 +18,19 @@
 | Perintah | Hasil | Waktu |
 | --- | --- | --- |
 | `npm run lint` (`tsc --noEmit`) | **0 error** | ~40 dtk |
-| `npm test` | **124 test lulus, 0 gagal** | ~1,2 dtk |
+| `npm test` | **126 test lulus, 0 gagal** | ~1,2 dtk |
 | `npm run build` | **sukses**; `dist/` + `api/index.js` (esbuild) dihasilkan | ~1 mnt |
 
 ## 3. Peta Pengujian
 
-23 berkas uji unit di `src/lib/` + 1 berkas uji integrasi HTTP di `server/routes/`.
+23 berkas uji unit di `src/lib/` + 2 berkas uji integrasi HTTP di `server/routes/`.
 
 | Area | Berkas uji | Yang dijaga |
 | --- | --- | --- |
 | Harga | `pricing.test.ts` | Area, minimum, pembulatan, opsi count/breakdown, promo |
 | Audit harga | `pricing-audit.test.ts` | `min_qty`, `max_qty`, `min_price`, `round_to`, grup kosong, catatan minimum |
 | Pesanan (HTTP) | `routes/api.integration.test.ts` | `POST /api/quote`, promo server, kepemilikan pesanan, anti-enumerasi |
+| Login admin (HTTP) | `routes/admin-secret.test.ts` | Produksi tanpa `ADMIN_SECRET` → 503, bukan 401 misterius |
 | Status | `status.test.ts` | Transisi status yang sah |
 | Pembayaran | `payment.test.ts`, `payment-reminder.test.ts` | Instruksi bayar, kelayakan pengingat |
 | Pelanggan | `customer.test.ts` | Kepemilikan & ringkasan pelanggan |
