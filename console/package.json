@@ -1,0 +1,15 @@
+{
+  "name": "intorma-console",
+  "version": "5.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Konsol operasi ringan untuk home server in.torma",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "check": "node --check server.mjs && node --check lib/util.mjs && node --check lib/store.mjs && node --check lib/probes.mjs && node --check lib/files.mjs && node --check public/app.js",
+    "test": "node --test test/*.test.mjs"
+  }
+}
