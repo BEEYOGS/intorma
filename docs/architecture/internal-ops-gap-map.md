@@ -33,7 +33,7 @@ Poin stack di spesifikasi diperlakukan sebagai arah jangka panjang, bukan syarat
 | 6.2 | Gerbang QC + tiket rework + catat waste | **Belum** — "Quality check" hanya satu baris checklist | `src/lib/production.ts` |
 | 7.1 | Histori multi-filter (tanggal `DDMMYY`, item, PIC) | **Sebagian** — pencarian & filter status/kanal ada; filter tanggal presisi belum | `AdminOrdersPage` |
 | 7.1 | Quick re-order | **Selesai** | `src/lib/reorder.ts` |
-| 7.2 | Badge & tier pelanggan | **Belum** | — |
+| 7.2 | Badge & tier pelanggan | **Sebagian** — otomatis (baru, langganan, VIP, perlu perhatian); RESELLER & EVENT belum bisa ditandai manual | `src/lib/customer-badges.ts`, tab Pelanggan |
 | 8.1 | Stok bahan + reorder point + auto-deduct SPK | **Sebagian** — stok, mutasi, saran restock manual; auto-deduct per SPK belum | `src/lib/inventory.ts`, `src/lib/procurement.ts` |
 | 8.2 | Direktori vendor + 1-click WA + link marketplace + histori harga | **Sebagian** — pemasok punya WA/lead time; link marketplace belum, histori harga beli terbaca dari PO | tab Pemasok di `/admin/pengadaan` |
 | 9 | Dashboard tim lapangan (GPS, foto before/after, e-signature) | **Belum** | — |
@@ -55,6 +55,13 @@ Poin stack di spesifikasi diperlakukan sebagai arah jangka panjang, bukan syarat
 
 Tiap alat punya tombol **Salin ringkasan** untuk ditempel ke catatan SPK/WhatsApp.
 Logika murni ada di `src/lib/print-tools.ts` dengan 13 uji di `src/lib/print-tools.test.ts`.
+
+**Badge pelanggan** (§7.2) — dihitung dari histori yang sudah dimuat konsol admin,
+tanpa tabel baru: `Perlu perhatian` (pembatalan berulang), `VIP / Corporate`
+(belanja lunas ≥ Rp5 juta), `Langganan` (≥5 pesanan), `Pelanggan baru` (≤1 pesanan).
+Ambang batas adalah konstanta kebijakan di `src/lib/customer-badges.ts`; badge tampil
+di tab Pelanggan dengan tooltip alasan. RESELLER dan EVENT_ORGANIZER sengaja tidak
+ditebak dari nominal — keduanya butuh penanda manual yang belum disimpan di mana pun.
 
 ## 4. Urutan Pengerjaan yang Disarankan
 

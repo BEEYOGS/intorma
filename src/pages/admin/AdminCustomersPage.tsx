@@ -7,6 +7,7 @@ import { rupiah, tanggal, waHref } from '../../lib/format';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import type { CustomerSummary } from '../../lib/types';
+import { BADGE_TONE_CLASS, evaluateCustomerBadges } from '../../lib/customer-badges';
 
 export function AdminCustomersPage() {
   const { data, loading, error, reload } = useAdminData();
@@ -166,11 +167,29 @@ export function AdminCustomersPage() {
                     >
                       <td className="py-3 px-4">
                         <p className="font-medium text-[var(--text-primary)]">{cust.name}</p>
-                        {cust.orders >= 2 && (
-                          <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
-                            Pelanggan repeat
-                          </p>
-                        )}
+                        {(() => {
+                          const badges = evaluateCustomerBadges(cust);
+                          if (badges.length > 0) {
+                            return (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {badges.slice(0, 3).map((badge) => (
+                                  <span
+                                    key={badge.id}
+                                    title={badge.reason}
+                                    className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium ${BADGE_TONE_CLASS[badge.tone]}`}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          }
+                          return cust.orders >= 2 ? (
+                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                              Pelanggan repeat
+                            </p>
+                          ) : null;
+                        })()}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap font-mono text-xs text-[var(--text-secondary)]">
                         {cust.wa}
