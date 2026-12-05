@@ -86,7 +86,7 @@ OPENWA_SESSION="intorma"
 OPENWA_WEBHOOK_SECRET=""
 ```
 
-4. Hapus atau kosongkan `FONNTE_TOKEN`.
+4. `FONNTE_TOKEN` boleh tetap terpasang; selama OpenWA punya base URL + API key, OpenWA yang dipakai. Tambahkan `WA_PROVIDER=fonnte` hanya bila ingin memaksa Fonnte.
 5. Buka **Admin → Pengaturan**. Kartu WhatsApp harus menampilkan provider `OPENWA`, status session, dan latensi. Jika gagal, pesan error dari OpenWA tampil di kartu tersebut.
 
 Endpoint yang dipakai:
