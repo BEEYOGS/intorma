@@ -1,59 +1,24 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   Boxes,
   ClipboardList,
   ExternalLink,
-  Layers3,
   LogOut,
   Menu,
-  MessageSquareQuote,
   Moon,
-  Settings2,
-  ShoppingCart,
+  Search,
   Sun,
-  Tag,
-  UsersRound,
   Wallet,
-  Wrench,
   X,
 } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
 import { BrandLogo } from '../ui/BrandLogo';
+import { ADMIN_NAV, ADMIN_NAV_GROUPS, type AdminNavKey } from './admin-nav';
+import { CommandPalette } from './CommandPalette';
 
-export type AdminNavKey =
-  | 'tools'
-  | 'orders'
-  | 'analytics'
-  | 'services'
-  | 'customers'
-  | 'payments'
-  | 'inventory'
-  | 'procurement'
-  | 'promos'
-  | 'reviews'
-  | 'settings';
-
-const ADMIN_NAV: Array<{
-  key: AdminNavKey;
-  href: string;
-  label: string;
-  group: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { key: 'tools', href: '/admin/tools', label: 'Studio Desain', group: 'Produksi', icon: Wrench },
-  { key: 'orders', href: '/admin', label: 'Pesanan', group: 'Operasional', icon: ClipboardList },
-  { key: 'payments', href: '/admin/pembayaran', label: 'Pembayaran', group: 'Operasional', icon: Wallet },
-  { key: 'inventory', href: '/admin/inventaris', label: 'Inventaris', group: 'Operasional', icon: Boxes },
-  { key: 'procurement', href: '/admin/pengadaan', label: 'Pengadaan', group: 'Operasional', icon: ShoppingCart },
-  { key: 'customers', href: '/admin/pelanggan', label: 'Pelanggan', group: 'Operasional', icon: UsersRound },
-  { key: 'analytics', href: '/admin/analitik', label: 'Laporan & Analitik', group: 'Pertumbuhan', icon: BarChart3 },
-  { key: 'promos', href: '/admin/promo', label: 'Promo', group: 'Pertumbuhan', icon: Tag },
-  { key: 'reviews', href: '/admin/ulasan', label: 'Ulasan', group: 'Pertumbuhan', icon: MessageSquareQuote },
-  { key: 'services', href: '/admin/layanan', label: 'Layanan & Harga', group: 'Pengelolaan', icon: Layers3 },
-  { key: 'settings', href: '/admin/pengaturan', label: 'Pengaturan', group: 'Pengelolaan', icon: Settings2 },
-];
+export type { AdminNavKey } from './admin-nav';
 
 export function AdminShell({
   active,
@@ -68,6 +33,19 @@ export function AdminShell({
 }) {
   const { navigate, theme, toggleTheme } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -77,7 +55,15 @@ export function AdminShell({
     navigate('/admin/login');
   };
 
-  const groups = ['Produksi', 'Operasional', 'Pertumbuhan', 'Pengelolaan'];
+  const menuActive = [
+    'customers',
+    'promos',
+    'reviews',
+    'settings',
+    'services',
+    'physics',
+    'system',
+  ].includes(active);
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
@@ -90,7 +76,7 @@ export function AdminShell({
         </div>
 
         <nav aria-label="Navigasi admin" className="space-y-5">
-          {groups.map((group) => (
+          {ADMIN_NAV_GROUPS.map((group) => (
             <div key={group} className="space-y-1">
               <p className="px-2.5 text-[11px] font-medium text-[var(--text-muted)]">{group}</p>
               {ADMIN_NAV.filter((item) => item.group === group).map((item) => {
@@ -193,7 +179,21 @@ export function AdminShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">{actions}</div>
+          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Cari perintah admin (Ctrl K)"
+              className="hidden h-8 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer"
+            >
+              <Search aria-hidden="true" className="size-3.5" />
+              <span className="hidden md:inline">Cari</span>
+              <kbd className="rounded border border-[var(--border)] px-1 py-0.5 font-mono text-[10px] leading-none">
+                Ctrl K
+              </kbd>
+            </button>
+            {actions}
+          </div>
         </header>
 
         <main className="flex-1 px-4 py-5 pb-24 lg:pb-8 sm:px-6 lg:px-8 max-w-[1320px] w-full mx-auto">
@@ -257,12 +257,12 @@ export function AdminShell({
             onClick={() => setSidebarOpen(true)}
             aria-label="Menu admin lainnya"
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 cursor-pointer ${
-              active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings' || active === 'services'
+              menuActive
                 ? 'text-[#0070f3] dark:text-[#3291ff]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {(active === 'customers' || active === 'promos' || active === 'reviews' || active === 'settings' || active === 'services') && (
+            {menuActive && (
               <span
                 aria-hidden="true"
                 className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
@@ -275,6 +275,8 @@ export function AdminShell({
           </button>
         </div>
       </nav>
+
+      <CommandPalette open={paletteOpen} onClose={closePalette} />
     </div>
   );
 }

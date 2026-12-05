@@ -29,6 +29,36 @@ import type {
   Service,
   Supplier,
 } from './types';
+import type { StudioCapacity } from './capacity';
+
+export interface BuildMeta {
+  bundler: string;
+  version: string;
+  commit: string;
+  builtAt: string | null;
+  mode: string;
+  node: string;
+  uptimeSec: number;
+}
+
+export interface HealthResponse {
+  ok: boolean;
+  db: 'postgres' | 'local-json';
+  latencyMs: number;
+  gateways: {
+    midtrans: boolean;
+    midtransEnv: string;
+    wa: boolean;
+    waProvider: string;
+    drive: boolean;
+  };
+  build: BuildMeta;
+  time: string;
+}
+
+export interface StudioCapacityResponse {
+  capacity: StudioCapacity;
+}
 
 export interface BootstrapResponse {
   services: Service[];
@@ -128,7 +158,11 @@ export function setSavedCustomer(customer: { name: string; wa: string } | null) 
   } catch {}
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function requestJson<T>(
+  url: string,
+  init?: RequestInit,
+  options?: { acceptStatus?: number[] },
+): Promise<T> {
   const res = await fetch(url, {
     ...init,
     headers: {
@@ -137,7 +171,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     },
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
+  if (!res.ok && !options?.acceptStatus?.includes(res.status)) {
     throw new Error(data?.error || `Permintaan gagal (${res.status})`);
   }
   return data as T;
@@ -150,6 +184,11 @@ function adminHeaders(): HeadersInit {
 
 export const api = {
   bootstrap: () => requestJson<BootstrapResponse>('/api/bootstrap'),
+
+  /** Health probe; status 503 tetap dikembalikan agar UI bisa menampilkan degradasi. */
+  health: () => requestJson<HealthResponse>('/api/health', undefined, { acceptStatus: [503] }),
+
+  studioCapacity: () => requestJson<StudioCapacityResponse>('/api/studio/capacity'),
 
   validatePromo: (code: string, subtotal: number) =>
     requestJson<{

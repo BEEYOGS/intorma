@@ -121,6 +121,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     const url = new URL(to, window.location.origin);
     const nextPath = url.pathname + url.search + url.hash;
+    // Navigasi selalu commit sinkron. View Transitions API sempat dicoba di
+    // sini, tetapi callback-nya bisa tertunda pada tab non-aktif sehingga URL
+    // tidak pernah berubah. Animasi antar-halaman ditangani CSS route-enter.
     window.history.pushState({}, '', nextPath);
     setLocation({
       pathname: url.pathname,

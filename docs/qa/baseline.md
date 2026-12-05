@@ -1,16 +1,16 @@
 # in.torma — Baseline QA
 
-> Dokumen Fase 0. Merekam kondisi pengujian **sebelum** perubahan besar dimulai,
-> agar setiap kemunduran di fase berikutnya bisa dibuktikan terhadap angka ini.
+> Dokumen Fase 0. Merekam kondisi pengujian awal dan diperbarui mengikuti kondisi
+> saat ini, agar setiap kemunduran bisa dibuktikan terhadap angka ini.
 
 ## 1. Lingkungan Pengukuran
 
 | Item | Nilai |
 | --- | --- |
 | OS | Windows (PowerShell 7) |
-| Node.js | v24.18.0 |
+| Node.js | v26.3.1 |
 | npm | 11.16.0 |
-| Commit | `71ef137` (`main`, sinkron dengan `origin/main`) |
+| Commit | `216b03d` (`main`) |
 | Database | Tidak ada `DATABASE_URL` → store JSON lokal |
 
 ## 2. Hasil Baseline
@@ -18,12 +18,12 @@
 | Perintah | Hasil | Waktu |
 | --- | --- | --- |
 | `npm run lint` (`tsc --noEmit`) | **0 error** | ~40 dtk |
-| `npm test` | **160 test lulus, 0 gagal** | ~1,6 dtk |
-| `npm run build` | **sukses**; `dist/` + `api/index.js` (esbuild) dihasilkan | ~1 mnt |
+| `npm test` | **181 test lulus, 0 gagal** | ~3 dtk |
+| `npm run build` | **sukses**; `dist/` + `api/index.js` (SSR Vite) dihasilkan | ~4 dtk |
 
 ## 3. Peta Pengujian
 
-23 berkas uji unit di `src/lib/` + 2 berkas uji integrasi HTTP di `server/routes/`.
+29 berkas uji unit di `src/lib/` + 3 berkas uji integrasi HTTP di `server/routes/`.
 
 | Area | Berkas uji | Yang dijaga |
 | --- | --- | --- |
@@ -43,6 +43,9 @@
 | Format & tenggat | `format.test.ts`, `deadline-input.test.ts`, `calendar.test.ts` | Normalisasi WA/kode, input tenggat |
 | Analitik & ekspor | `analytics` (tak langsung), `export-csv.test.ts` | Metrik & CSV |
 | Alat cetak | `print-tools.test.ts` | Konversi satuan, mata ayam, imposition, jarak baca/DPI |
+| Fisika cetak | `print-physics.test.ts` | Kaliber kertas, geometri gulungan, pemakaian tinta, waktu kering |
+| Kapasitas studio | `capacity.test.ts` | Beban harian, antrean, keterlambatan, ambang tone |
+| Command palette | `command.test.ts` | Skor fuzzy, filter hasil, navigasi indeks |
 | Badge pelanggan | `customer-badges.test.ts` | Ambang langganan/VIP, pembatalan berulang, prioritas badge |
 | Filter tanggal | `date-filter.test.ts` | `DDMMYY`, bentuk berpemisah, tanggal mustahil, preset minggu/bulan |
 | Ganti password | `admin-password.test.ts` | Boot app: bootstrap, password lama salah, password pendek, tanpa token, password baru berlaku |
@@ -90,17 +93,19 @@ yang hanya diverifikasi manual.
 [ ] /admin/pesanan   -> ubah status, checklist produksi, balas WA
 [ ] /admin/layanan   -> audit harga tampil, simulator menghitung, simpan layanan
 [ ] /admin/inventori -> tambah item, mutasi stok
+[ ] /admin/fisika    -> kalkulator kertas, gulungan, tinta, waktu kering berubah
+[ ] /admin/sistem    -> health, build, kapasitas, dan cache tampil
+[ ] Ctrl+K           -> palette terbuka, filter berjalan, Enter membuka halaman
 [ ] /admin/pengaturan-> simpan pengaturan pembayaran
 [ ] Logout admin     -> token dibuang, route admin 401
 ```
 
 ## 7. Catatan Perkakas
 
-- Repo memuat `bun.lock` (acuan) **dan** `package-lock.json` sisa commit WIP.
-  `npm install` penuh gagal karena konflik peer opsional `esbuild` pada `tsx`.
-  Sampai itu dibereskan: jangan hapus `node_modules`, dan pasang dependensi baru dengan
-  `npm install --no-save --no-audit --no-fund <paket>`.
+- Satu lockfile: `package-lock.json`. `npm install` berjalan normal; `bun.lock` lama
+  sudah dihapus agar tidak ada dua sumber dependensi.
 - `api/index.js` dan `dist/` adalah artefak build. Regenerasi dengan `npm run build`,
   jangan menyunting atau menyelesaikan konflik file tersebut secara manual.
+- `api/index.js` menyertakan timestamp build, sehingga selalu berubah setelah build.
 - Uji dijalankan dengan `tsx --test`; pola glob harus dikutip di PowerShell:
   `npx tsx --test "server/routes/*.test.ts"`.

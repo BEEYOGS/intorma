@@ -21,6 +21,7 @@ import { Button } from '../../components/ui/Button';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
+import { DatePicker } from '../../components/ui/DatePicker';
 import { useToast } from '../../components/ui/Toast';
 import { useAdminData } from './useAdminData';
 import { api, type PurchaseOrderPayload, type PurchaseOrderReceiptPayload, type SupplierPayload } from '../../lib/api';
@@ -31,6 +32,7 @@ import {
   calculatePurchaseOrderTotal,
   calculateReceivedPurchaseOrderTotal,
   collectIncomingPurchaseOrderLines,
+  buildSupplierPerformance,
   knownUnitCosts,
   normalizePurchaseOrderReceipts,
   purchaseOrderProgress,
@@ -292,11 +294,11 @@ function PurchaseOrderDialog({
             />
           </FormField>
           <FormField id="po-expected" label="Perkiraan tiba" hint="Opsional, sesuai estimasi pemasok.">
-            <Input
+            <DatePicker
               id="po-expected"
-              type="date"
               value={expectedAt}
-              onChange={(event) => setExpectedAt(event.target.value)}
+              onChange={setExpectedAt}
+              aria-label="Perkiraan tiba"
             />
           </FormField>
         </div>
@@ -881,6 +883,8 @@ export function AdminProcurementPage() {
     });
   }, [suppliers, supplierFilter, supplierQuery]);
 
+  const performanceById = useMemo(() => new Map(buildSupplierPerformance(suppliers, orders).map((entry) => [entry.supplier.id, entry])), [suppliers, orders]);
+
   const selectedSupplier = selectedOrder
     ? suppliers.find((supplier) => supplier.id === selectedOrder.supplier_id) ?? null
     : null;
@@ -1215,6 +1219,7 @@ export function AdminProcurementPage() {
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {filteredSuppliers.map((supplier) => {
                   const supplierOrders = orders.filter((order) => order.supplier_id === supplier.id && (order.status === 'draft' || order.status === 'dipesan'));
+                  const performance = performanceById.get(supplier.id);
                   return (
                     <article key={supplier.id} className={`flex flex-col rounded-lg border bg-[var(--bg)] p-4 ${supplier.active ? 'border-[var(--border)]' : 'border-dashed border-[var(--border)] opacity-75'}`}>
                       <div className="flex items-start justify-between gap-3">
@@ -1231,6 +1236,9 @@ export function AdminProcurementPage() {
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.wa || '-'}</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Lead time</dt><dd className="text-right text-[var(--text-secondary)]">{supplier.lead_days} hari</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">PO berjalan</dt><dd className="text-right text-[var(--text-secondary)]">{supplierOrders.length}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Tepat waktu</dt><dd className="text-right text-[var(--text-secondary)]">{performance?.on_time_percent != null ? `${performance.on_time_percent}% (${performance.on_time_orders}/${performance.scheduled_orders})` : '-'}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Lead time aktual</dt><dd className="text-right text-[var(--text-secondary)]">{performance?.avg_lead_days != null ? `${performance.avg_lead_days} hari` : '-'}</dd></div>
+                        {performance && performance.overdue_orders > 0 && <div className="flex justify-between gap-3"><dt className="text-amber-700 dark:text-amber-300">Terlambat</dt><dd className="text-right font-medium text-amber-700 dark:text-amber-300">{performance.overdue_orders} PO</dd></div>}
                       </dl>
                       {supplier.address && <p className="mt-2 line-clamp-2 text-[11px] text-[var(--text-muted)]">{supplier.address}</p>}
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">

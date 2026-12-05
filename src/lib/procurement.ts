@@ -160,6 +160,171 @@ export function purchaseOrderProgress(order: Pick<PurchaseOrder, 'lines'>): Purc
   };
 }
 
+/** Selisih hari kalender lokal untuk perkiraan tiba yang sudah lewat pada PO berjalan. */
+export function purchaseOrderOverdueDays(
+  order: Pick<PurchaseOrder, 'status' | 'expected_at'>,
+  now = new Date(),
+): number | null {
+  if (order.status !== 'dipesan' || !order.expected_at) return null;
+  const expected = dateKey(order.expected_at);
+  const today = dateKey(now);
+  if (!expected || !today || today <= expected) return null;
+  const expectedDate = new Date(`${expected}T00:00:00`);
+  const currentDate = new Date(`${today}T00:00:00`);
+  if (!Number.isFinite(expectedDate.getTime()) || !Number.isFinite(currentDate.getTime())) return null;
+  return Math.max(1, Math.round((currentDate.getTime() - expectedDate.getTime()) / 86_400_000));
+}
+
+export interface SupplierPerformance {
+  supplier: Supplier;
+  po_total: number;
+  completed_orders: number;
+  open_orders: number;
+  overdue_orders: number;
+  cancelled_orders: number;
+  open_value: number;
+  received_value: number;
+  scheduled_orders: number;
+  on_time_orders: number;
+  on_time_percent: number | null;
+  lead_time_orders: number;
+  avg_lead_days: number | null;
+  last_order_at: string | null;
+  last_received_at: string | null;
+}
+
+export interface SupplierPerformanceSummary {
+  suppliers: number;
+  active_suppliers: number;
+  completed_orders: number;
+  open_orders: number;
+  overdue_orders: number;
+  open_value: number;
+  received_value: number;
+  scheduled_orders: number;
+  on_time_orders: number;
+  on_time_percent: number | null;
+  lead_time_orders: number;
+  avg_lead_days: number | null;
+}
+
+function dateKey(value: string | Date): string | null {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const pad = (number: number) => String(number).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function leadTimeDays(createdAt: string, receivedAt: string): number | null {
+  const created = new Date(createdAt).getTime();
+  const received = new Date(receivedAt).getTime();
+  if (!Number.isFinite(created) || !Number.isFinite(received) || received < created) return null;
+  return Math.round(((received - created) / 86_400_000) * 10) / 10;
+}
+
+/** Ringkasan keandalan pemasok: ketepatan waktu, lead time aktual, dan nilai yang sudah masuk stok. */
+export function buildSupplierPerformance(
+  suppliers: readonly Supplier[],
+  orders: readonly PurchaseOrder[],
+  now = new Date(),
+): SupplierPerformance[] {
+  return suppliers.map((supplier) => {
+    const supplierOrders = orders.filter((order) => order.supplier_id === supplier.id);
+    const completed = supplierOrders.filter((order) => order.status === 'diterima');
+    const open = supplierOrders.filter((order) => order.status === 'draft' || order.status === 'dipesan');
+    const cancelled = supplierOrders.filter((order) => order.status === 'dibatalkan');
+
+    let scheduledOrders = 0;
+    let onTimeOrders = 0;
+    let leadTimeOrders = 0;
+    let leadTimeTotal = 0;
+    let lastOrderAt: string | null = null;
+    let lastReceivedAt: string | null = null;
+
+    for (const order of supplierOrders) {
+      if (!lastOrderAt || new Date(order.created_at).getTime() > new Date(lastOrderAt).getTime()) {
+        lastOrderAt = order.created_at;
+      }
+      if (order.received_at && (!lastReceivedAt || new Date(order.received_at).getTime() > new Date(lastReceivedAt).getTime())) {
+        lastReceivedAt = order.received_at;
+      }
+    }
+
+    for (const order of completed) {
+      if (order.received_at) {
+        const lead = leadTimeDays(order.created_at, order.received_at);
+        if (lead != null) {
+          leadTimeOrders += 1;
+          leadTimeTotal += lead;
+        }
+        const receivedKey = dateKey(order.received_at);
+        if (order.expected_at && receivedKey) {
+          scheduledOrders += 1;
+          if (receivedKey <= order.expected_at) onTimeOrders += 1;
+        }
+      }
+    }
+
+    return {
+      supplier,
+      po_total: supplierOrders.length,
+      completed_orders: completed.length,
+      open_orders: open.length,
+      overdue_orders: open.filter((order) => purchaseOrderOverdueDays(order, now) != null).length,
+      cancelled_orders: cancelled.length,
+      open_value: open.reduce((sum, order) => sum + Math.max(Number(order.total) || 0, 0), 0),
+      received_value: supplierOrders.reduce((sum, order) => sum + calculateReceivedPurchaseOrderTotal(order.lines), 0),
+      scheduled_orders: scheduledOrders,
+      on_time_orders: onTimeOrders,
+      on_time_percent: scheduledOrders > 0 ? Math.round((onTimeOrders / scheduledOrders) * 100) : null,
+      lead_time_orders: leadTimeOrders,
+      avg_lead_days: leadTimeOrders > 0 ? Math.round((leadTimeTotal / leadTimeOrders) * 10) / 10 : null,
+      last_order_at: lastOrderAt,
+      last_received_at: lastReceivedAt,
+    };
+  });
+}
+
+export function summarizeSupplierPerformance(entries: readonly SupplierPerformance[]): SupplierPerformanceSummary {
+  let completedOrders = 0;
+  let openOrders = 0;
+  let overdueOrders = 0;
+  let openValue = 0;
+  let receivedValue = 0;
+  let scheduledOrders = 0;
+  let onTimeOrders = 0;
+  let leadTimeOrders = 0;
+  let leadTimeTotal = 0;
+
+  for (const entry of entries) {
+    completedOrders += entry.completed_orders;
+    openOrders += entry.open_orders;
+    overdueOrders += entry.overdue_orders;
+    openValue += entry.open_value;
+    receivedValue += entry.received_value;
+    scheduledOrders += entry.scheduled_orders;
+    onTimeOrders += entry.on_time_orders;
+    leadTimeOrders += entry.lead_time_orders;
+    leadTimeTotal += (entry.avg_lead_days ?? 0) * entry.lead_time_orders;
+  }
+
+  return {
+    suppliers: entries.length,
+    active_suppliers: entries.filter((entry) => entry.supplier.active).length,
+    completed_orders: completedOrders,
+    open_orders: openOrders,
+    overdue_orders: overdueOrders,
+    open_value: openValue,
+    received_value: receivedValue,
+    scheduled_orders: scheduledOrders,
+    on_time_orders: onTimeOrders,
+    on_time_percent: scheduledOrders > 0 ? Math.round((onTimeOrders / scheduledOrders) * 100) : null,
+    lead_time_orders: leadTimeOrders,
+    avg_lead_days: leadTimeOrders > 0 ? Math.round((leadTimeTotal / leadTimeOrders) * 10) / 10 : null,
+  };
+}
+
 /** Baris dari PO draft/dipesan yang masih memiliki sisa dianggap sedang dalam rencana. */
 export function collectIncomingPurchaseOrderLines(
   orders: PurchaseOrder[],

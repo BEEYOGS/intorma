@@ -9,13 +9,16 @@ import {
   normalizePurchaseOrderLines,
   normalizePurchaseOrderReceipts,
   normalizeSupplierInput,
+  buildSupplierPerformance,
+  purchaseOrderOverdueDays,
   purchaseOrderProgress,
   purchaseOrderStatusLabel,
   remainingPurchaseOrderQuantity,
+  summarizeSupplierPerformance,
   validatePurchaseOrderInput,
   validateSupplierInput,
 } from './procurement';
-import type { InventoryItem, PurchaseOrder } from './types';
+import type { InventoryItem, PurchaseOrder, Supplier } from './types';
 
 const item = (patch: Partial<InventoryItem>): InventoryItem => ({
   id: 'item-1',
@@ -219,4 +222,61 @@ test('exposes safe status helpers', () => {
   assert.equal(isPurchaseOrderStatus('dipesan'), true);
   assert.equal(isPurchaseOrderStatus('unknown'), false);
   assert.equal(purchaseOrderStatusLabel('diterima'), 'Diterima');
+});
+
+test('menghitung keandalan pemasok dari PO diterima dan berjalan', () => {
+  const supplier = {
+    id: 'sup-1', name: 'CV Sinar Media', contact_name: '', wa: '', email: '', address: '',
+    lead_days: 3, notes: '', active: true, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z',
+  } as Supplier;
+  const order = (patch: Partial<PurchaseOrder>): PurchaseOrder => ({
+    id: 'po', code: 'PO-1', supplier_id: 'sup-1', supplier_name: 'CV Sinar Media', status: 'diterima',
+    expected_at: '2026-03-10', note: '', total: 100_000, created_by: 'admin', received_at: null, received_by: null,
+    created_at: '2026-03-01T00:00:00.000Z', updated_at: '2026-03-01T00:00:00.000Z',
+    lines: [{ item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 10, received_quantity: 10, unit_cost: 10_000 }],
+    ...patch,
+  });
+  const orders = [
+    order({ id: 'on-time', received_at: '2026-03-10T09:00:00.000Z' }),
+    order({ id: 'late', received_at: '2026-03-13T09:00:00.000Z', created_at: '2026-03-02T00:00:00.000Z' }),
+    order({ id: 'open-late', status: 'dipesan', expected_at: '2026-03-05', lines: [{ item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 4, received_quantity: 0, unit_cost: 5_000 }], total: 20_000 }),
+    order({ id: 'cancelled', status: 'dibatalkan', lines: [{ item_id: 'item-1', item_name: 'Vinyl', unit: 'meter', quantity: 10, received_quantity: 0, unit_cost: 10_000 }] }),
+    order({ id: 'other', supplier_id: 'sup-2', received_at: '2026-03-01T00:00:00.000Z' }),
+  ];
+  const now = new Date('2026-03-08T12:00:00');
+
+  assert.equal(purchaseOrderOverdueDays(orders[2], now), 3);
+  assert.equal(purchaseOrderOverdueDays(orders[0], now), null);
+
+  const [perf] = buildSupplierPerformance([supplier], orders, now);
+  assert.equal(perf.po_total, 4);
+  assert.equal(perf.completed_orders, 2);
+  assert.equal(perf.open_orders, 1);
+  assert.equal(perf.overdue_orders, 1);
+  assert.equal(perf.cancelled_orders, 1);
+  assert.equal(perf.open_value, 20_000);
+  assert.equal(perf.received_value, 200_000);
+  assert.equal(perf.scheduled_orders, 2);
+  assert.equal(perf.on_time_orders, 1);
+  assert.equal(perf.on_time_percent, 50);
+  assert.equal(perf.lead_time_orders, 2);
+  assert.equal(perf.avg_lead_days, 10.4);
+  assert.equal(perf.last_order_at, '2026-03-02T00:00:00.000Z');
+  assert.equal(perf.last_received_at, '2026-03-13T09:00:00.000Z');
+
+  const summary = summarizeSupplierPerformance([perf]);
+  assert.equal(summary.suppliers, 1);
+  assert.equal(summary.active_suppliers, 1);
+  assert.equal(summary.on_time_percent, 50);
+  assert.equal(summary.avg_lead_days, 10.4);
+  assert.equal(summary.open_value, 20_000);
+});
+
+test('pemasok tanpa PO selesai tidak punya persentase tepat waktu', () => {
+  const supplier = { id: 'sup-9', name: 'Baru', active: false } as Supplier;
+  const [perf] = buildSupplierPerformance([supplier], [], new Date('2026-03-08T12:00:00'));
+  assert.equal(perf.po_total, 0);
+  assert.equal(perf.on_time_percent, null);
+  assert.equal(perf.avg_lead_days, null);
+  assert.equal(summarizeSupplierPerformance([perf]).active_suppliers, 0);
 });

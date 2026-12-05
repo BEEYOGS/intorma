@@ -56,6 +56,7 @@ import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
 import { CustomerNameBadge } from '../../components/ui/CustomerNameBadge';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
+import { DateTimePicker } from '../../components/ui/DatePicker';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
@@ -1316,12 +1317,10 @@ export function AdminOrdersPage() {
 
               <div className="space-y-2">
                 <FormField id="edit-deadline" label="Tenggat Produksi">
-                  <Input
+                  <DateTimePicker
                     id="edit-deadline"
-                    type="datetime-local"
                     value={editDeadline}
-                    onChange={(e) => setEditDeadline(e.target.value)}
-                    className="font-mono"
+                    onChange={setEditDeadline}
                   />
                 </FormField>
                 <div className="flex flex-wrap items-center gap-1.5">

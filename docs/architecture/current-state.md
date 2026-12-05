@@ -4,7 +4,7 @@
 > Tujuan: memberi peta jujur tentang apa yang sudah ada sebelum perubahan besar,
 > supaya tidak ada modul yang diduplikasi dan fitur yang berjalan tidak rusak.
 >
-> Terakhir diperbarui: pemeriksaan kode pada commit `71ef137` (branch `main`, sinkron `origin/main`).
+> Terakhir diperbarui: pemeriksaan kode pada commit `216b03d` (branch `main`).
 
 ## 1. Ringkasan
 
@@ -15,11 +15,11 @@ notifikasi WhatsApp/web push — semuanya dalam satu aplikasi React + Express.
 
 | Aspek | Pilihan saat ini |
 | --- | --- |
-| Frontend | React 19 + TypeScript, Vite 8, Tailwind 4, routing SPA ringan buatan sendiri (`src/lib/router.tsx`) |
+| Frontend | React 19 + TypeScript, Vite 8 (Rolldown), Tailwind 4, routing SPA ringan buatan sendiri (`src/lib/router.tsx`) |
 | Backend | Express 5 (`server/app.ts`), satu proses Node, tanpa framework ORM |
 | Database | Neon Postgres via `@neondatabase/serverless` (fallback driver `pg`) |
 | Fallback lokal | JSON store di `.data/intorma-store.json` bila `DATABASE_URL` kosong |
-| Deploy | Vercel: `dist/` statis + `api/index.js` (hasil bundel esbuild dari `server/api-entry.ts`) |
+| Deploy | Vercel: `dist/` statis + `api/index.js` (hasil SSR build Vite dari `server/api-entry.ts`) |
 | Bahasa | Seluruh kode, komentar, pesan error, dan UI berbahasa Indonesia |
 
 ## 2. Peta Direktori
@@ -38,23 +38,23 @@ server/
 src/
   App.tsx                 Registrasi rute SPA (lazy loaded)
   pages/customer/         Home, Catalog, Calculator, Order, Track, Portal, Nota, Reviews, FAQ, Favorites, Download
-  pages/admin/            Login, Orders, Services, Payments, Customers, Inventory, Procurement, Promos, Reviews, Analytics, Settings
-  components/             44 komponen UI (shell admin, input, dialog, dsb.)
-  lib/                    Mesin harga, tipe domain, API client, util format/status/analitik
+  pages/admin/            Login, Orders, Services, Payments, Customers, Inventory, Procurement, Promos, Reviews, Analytics, Settings, Physics, System
+  components/             44 komponen UI (shell admin, input, dialog, command palette, dsb.)
+  lib/                    Mesin harga, tipe domain, API client, util format/status/analitik, kapasitas studio, fisika cetak, fuzzy command
 db/schema.sql             Skema Postgres (migrasi idempoten, dijalankan otomatis)
 docs/                     Dokumentasi arsitektur, QA, keamanan (mulai Fase 0)
 ```
 
 ## 3. Permukaan API
 
-70 route HTTP di 10 router. Semua route admin berada di bawah `/api/admin/*`.
+71 route HTTP di 10 router. Semua route admin berada di bawah `/api/admin/*`.
 
 | Router | Jumlah | Tanggung jawab |
 | --- | --- | --- |
 | `routes/admin.ts` | 35 | CRUD pesanan, layanan, promo, pelanggan, inventori, pengadaan, pengaturan, audit, login |
 | `routes/orders.ts` | 10 | Buat pesanan, lacak, pesan, proof, pembatalan |
 | `routes/wa.ts` | 6 | Webhook WhatsApp (Fonnte/Meta/OpenWA), balasan admin, outbox |
-| `routes/public.ts` | 4 | `/api`, `/api/health`, `/api/bootstrap`, validasi promo |
+| `routes/public.ts` | 5 | `/api`, `/api/health` (+ metadata build), `/api/bootstrap`, `/api/studio/capacity`, validasi promo |
 | `routes/drive.ts` | 4 | Verifikasi link Drive, upload, callback OAuth |
 | `routes/push.ts` | 4 | Konfigurasi, subscribe, unsubscribe, tes web push |
 | `routes/payment.ts` | 3 | Charge Midtrans, status, webhook |
@@ -114,8 +114,11 @@ Nama variabel environment ada di `.env.example`; nilai rahasia tidak pernah ditu
 npm run dev        # tsx server.ts (Express + Vite middleware, mode pengembangan)
 npm run lint       # tsc --noEmit
 npm test           # tsx --test src/lib/*.test.ts server/routes/*.test.ts
-npm run build      # vite build && esbuild server/api-entry.ts -> api/index.js
+npm run build      # build:web (vite build) + build:api (vite SSR -> api/index.js)
 ```
+
+Plugin `plugins/build-info.ts` mengisi `__BUILD_*` untuk server, menyediakan modul
+virtual `virtual:build-info` untuk UI, dan menulis `dist/build-info.json`.
 
 `api/index.js` dan `dist/` adalah artefak build: jangan diedit manual dan jangan
 diselesaikan konfliknya dengan tangan — jalankan `npm run build`.
@@ -128,5 +131,5 @@ diselesaikan konfliknya dengan tangan — jalankan `npm run build`.
   angka resmi untuk verifikasi dan simulator admin.
 - Belum ada sistem antrean kerja terpisah: pekerjaan berat (WA, push) dijalankan
   dalam request atau cron.
-- Repo memuat `bun.lock` (acuan) dan `package-lock.json` sisa commit WIP; `npm install`
-  penuh gagal karena konflik peer `esbuild`. Lihat `docs/qa/baseline.md`.
+- Repo memakai satu lockfile `package-lock.json` (npm). `api/index.js` memuat timestamp
+  build, jadi diff artefak berubah setiap kali build — bukan perubahan logika.

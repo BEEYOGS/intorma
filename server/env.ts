@@ -127,6 +127,12 @@ export function getEnv() {
   const uploadSecret =
     (process.env.UPLOAD_TOKEN_SECRET || '').trim() || adminSecret;
 
+  const parsedDailyCapacity = Number(process.env.STUDIO_DAILY_CAPACITY);
+  const studioDailyCapacity =
+    Number.isFinite(parsedDailyCapacity) && parsedDailyCapacity >= 1 && parsedDailyCapacity <= 100
+      ? Math.round(parsedDailyCapacity)
+      : 6;
+
   const waNumber = resolveStudioWaNumber(
     process.env.NEXT_PUBLIC_WA_NUMBER || process.env.VITE_WA_NUMBER,
   );
@@ -163,6 +169,7 @@ export function getEnv() {
     uploadSecret,
     cronSecret: (process.env.CRON_SECRET || '').trim(),
     allowLocalCron: process.env.ALLOW_LOCAL_CRON === '1',
+    studioDailyCapacity,
     waNumber,
     adminWaNumber,
     waProvider,

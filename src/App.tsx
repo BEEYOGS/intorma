@@ -49,6 +49,12 @@ const AdminLoginPage = lazy(() =>
 const AdminDesignToolsPage = lazy(() =>
   import('./pages/admin/AdminDesignToolsPage').then((m) => ({ default: m.AdminDesignToolsPage })),
 );
+const AdminPhysicsPage = lazy(() =>
+  import('./pages/admin/AdminPhysicsPage').then((m) => ({ default: m.AdminPhysicsPage })),
+);
+const AdminSystemPage = lazy(() =>
+  import('./pages/admin/AdminSystemPage').then((m) => ({ default: m.AdminSystemPage })),
+);
 const AdminOrdersPage = lazy(() =>
   import('./pages/admin/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })),
 );
@@ -122,6 +128,8 @@ function RouteSwitch() {
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/admin' || path === '/admin/pesanan') return <AdminOrdersPage />;
   if (path === '/admin/tools') return <AdminDesignToolsPage />;
+  if (path === '/admin/fisika') return <AdminPhysicsPage />;
+  if (path === '/admin/sistem') return <AdminSystemPage />;
   if (path === '/admin/analitik') return <AdminAnalyticsPage />;
   if (path === '/admin/layanan') return <AdminServicesPage />;
   if (path === '/admin/pelanggan') return <AdminCustomersPage />;
@@ -184,7 +192,9 @@ function AppShell() {
     <>
       <MotionEffects />
       <Suspense fallback={<RouteFallback />}>
-        <RouteSwitch />
+        <div key={rawPath} className="route-enter">
+          <RouteSwitch />
+        </div>
       </Suspense>
       <OfflineBanner />
       {showMobileBottomNav && <MobileBottomNav />}

@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { buildInfoPlugin } from './plugins/build-info.ts';
 
 export default defineConfig(() => {
   return {
@@ -14,6 +15,7 @@ export default defineConfig(() => {
       chunkSizeWarningLimit: 650,
     },
     plugins: [
+      buildInfoPlugin({ emitFile: true }),
       react(),
       tailwindcss(),
       VitePWA({

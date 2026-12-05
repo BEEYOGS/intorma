@@ -7,9 +7,32 @@
  */
 import express from 'express';
 import { getEnv } from '../env';
+import { logger } from '../logger';
 import { storeRepo } from '../store';
+import { studioCapacity } from '../../src/lib/capacity';
 import { calculatePromoDiscount } from '../../src/lib/pricing';
 import { writeLimiter } from '../lib/rate-limit';
+
+/** Metadata artefak yang sedang berjalan; konstanta diisi plugin Vite. */
+function buildMeta() {
+  const version =
+    typeof __BUILD_VERSION__ === 'string'
+      ? __BUILD_VERSION__
+      : process.env.npm_package_version || '0.0.0';
+  const commit =
+    typeof __BUILD_COMMIT__ === 'string'
+      ? __BUILD_COMMIT__
+      : (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 8) || 'lokal';
+  return {
+    bundler: 'vite',
+    version,
+    commit,
+    builtAt: typeof __BUILD_TIME__ === 'string' ? __BUILD_TIME__ : null,
+    mode: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
+    node: process.version,
+    uptimeSec: Math.round(process.uptime()),
+  };
+}
 
 export function mountPublicRoutes(app: express.Express): void {
   // API root
@@ -32,6 +55,7 @@ export function mountPublicRoutes(app: express.Express): void {
         waProvider: env.waProvider,
         drive: env.driveEnabled,
       },
+      build: buildMeta(),
       time: new Date().toISOString(),
     });
   });
@@ -71,6 +95,26 @@ export function mountPublicRoutes(app: express.Express): void {
         vapidPublicKey: env.vapidPublicKey,
       },
     });
+  });
+
+  // Beban studio untuk konsol admin (agregat, tanpa data pribadi).
+  app.get('/api/studio/capacity', async (_req, res) => {
+    try {
+      const env = getEnv();
+      const orders = await storeRepo.getOrders();
+      const capacity = studioCapacity(orders, {
+        now: new Date(),
+        dailyCapacity: env.studioDailyCapacity,
+      });
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=240');
+      res.json({ capacity });
+    } catch (error) {
+      logger.warn('studio-capacity', {
+        msg: 'gagal menghitung kapasitas',
+        fields: { error: error instanceof Error ? error.message.slice(0, 160) : 'unknown' },
+      });
+      res.status(500).json({ error: 'Kapasitas studio belum bisa dihitung.' });
+    }
   });
 
   // Validate promo code

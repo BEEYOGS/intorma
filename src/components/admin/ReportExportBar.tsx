@@ -1,7 +1,7 @@
 import React from 'react';
 import { Download, X } from 'lucide-react';
 import { Button } from '../ui/Button';
-import { Input } from '../ui/Input';
+import { DatePicker } from '../ui/DatePicker';
 
 interface ReportExportBarProps {
   from: string;
@@ -37,31 +37,25 @@ export function ReportExportBar({
         <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
           {label}
         </span>
-        <label className="inline-flex items-center gap-1.5">
-          <span className="sr-only">Dari tanggal</span>
-          <Input
-            type="date"
-            value={from}
-            max={to || undefined}
-            onChange={(e) => onFromChange(e.target.value)}
-            aria-label="Dari tanggal"
-            className="h-8 w-36 text-xs"
-          />
-        </label>
+        <DatePicker
+          size="sm"
+          value={from}
+          max={to || undefined}
+          onChange={onFromChange}
+          aria-label="Dari tanggal"
+          className="w-36"
+        />
         <span aria-hidden="true" className="text-xs text-[var(--text-muted)]">
           –
         </span>
-        <label className="inline-flex items-center gap-1.5">
-          <span className="sr-only">Sampai tanggal</span>
-          <Input
-            type="date"
-            value={to}
-            min={from || undefined}
-            onChange={(e) => onToChange(e.target.value)}
-            aria-label="Sampai tanggal"
-            className="h-8 w-36 text-xs"
-          />
-        </label>
+        <DatePicker
+          size="sm"
+          value={to}
+          min={from || undefined}
+          onChange={onToChange}
+          aria-label="Sampai tanggal"
+          className="w-36"
+        />
         {active && (
           <button
             type="button"

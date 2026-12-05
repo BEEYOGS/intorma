@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { useFloatingPanel } from './useFloatingPanel';
 
 interface FormFieldProps {
   id: string;
@@ -151,6 +153,8 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
     defaultValue !== undefined ? String(defaultValue) : '',
   );
   const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const position = useFloatingPanel(open, containerRef, panelRef, 140);
 
   const parsedOptions = useMemo(
     () => explicitOptions ?? extractOptionsFromChildren(children),
@@ -178,9 +182,9 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
   useEffect(() => {
     if (!open) return;
     const handleOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      const target = e.target as Node;
+      if (containerRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -275,11 +279,20 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         />
       </button>
 
-      {open && (
+      {open &&
+        createPortal(
         <div
+          ref={panelRef}
           id={listboxId}
           role="listbox"
-          className="absolute left-0 right-0 z-50 mt-1.5 min-w-[140px] max-h-60 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+          data-floating-panel="select"
+          onClick={(e) => e.stopPropagation()}
+          style={
+            position
+              ? { top: position.top, left: position.left, width: position.width }
+              : { top: 0, left: 0, visibility: 'hidden' }
+          }
+          className="fixed z-[80] max-h-60 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
         >
           {parsedOptions.map((opt, idx) => {
             const isSelected = opt.value === currentValue;
@@ -310,8 +323,9 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
               </button>
             );
           })}
-        </div>
-      )}
+        </div>,
+        document.body,
+        )}
     </div>
   );
 });

@@ -1,2053 +1,2705 @@
-// server/app.ts
 import express from "express";
 import helmet from "helmet";
-
+import crypto, { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import "dotenv/config";
+import { promisify } from "node:util";
+import { Pool } from "pg";
+import rateLimit from "express-rate-limit";
+import * as webpush from "web-push";
+import QRCode from "qrcode";
 // server/logger.ts
-import { randomUUID } from "node:crypto";
-var LEVEL_ORDER = { debug: 10, info: 20, warn: 30, error: 40 };
+/**
+* Logger terstruktur untuk server in.torma.
+*
+* Tujuan:
+* - Menggantikan `console.log` ad-hoc dan `.catch(() => null)` silent.
+* - Format konsisten (JSON di produksi, human-readable di dev) agar mudah
+*   di-aggregasi oleh Vercel Logs / Logflare / Loki.
+* - Mendukung child logger dengan request ID untuk correlation.
+*
+* Level: 'debug' | 'info' | 'warn' | 'error'.
+* Set LOG_LEVEL env (default: 'info'). Set LOG_PRETTY=1 untuk pretty output.
+*/
+var LEVEL_ORDER = {
+	debug: 10,
+	info: 20,
+	warn: 30,
+	error: 40
+};
 function resolveMinLevel() {
-  const raw = (process.env.LOG_LEVEL ?? "info").toLowerCase();
-  return LEVEL_ORDER[raw] ?? LEVEL_ORDER.info;
+	return LEVEL_ORDER[(process.env.LOG_LEVEL ?? "info").toLowerCase()] ?? LEVEL_ORDER.info;
 }
 var MIN_LEVEL = resolveMinLevel();
 var PRETTY = process.env.LOG_PRETTY === "1" || process.env.NODE_ENV !== "production";
 function emit(level, msg, fields) {
-  if (LEVEL_ORDER[level] < MIN_LEVEL) return;
-  const payload = { ts: (/* @__PURE__ */ new Date()).toISOString(), level, msg, ...fields };
-  const line = PRETTY ? `${payload.ts} ${level.toUpperCase().padEnd(5)} ${msg}` + (fields && Object.keys(fields).length ? " " + JSON.stringify(fields, replaceError) : "") : JSON.stringify(payload, replaceError);
-  if (level === "warn" || level === "error") {
-    process.stderr.write(line + "\n");
-  } else {
-    process.stdout.write(line + "\n");
-  }
+	if (LEVEL_ORDER[level] < MIN_LEVEL) return;
+	const payload = {
+		ts: (/* @__PURE__ */ new Date()).toISOString(),
+		level,
+		msg,
+		...fields
+	};
+	const line = PRETTY ? `${payload.ts} ${level.toUpperCase().padEnd(5)} ${msg}` + (fields && Object.keys(fields).length ? " " + JSON.stringify(fields, replaceError) : "") : JSON.stringify(payload, replaceError);
+	if (level === "warn" || level === "error") process.stderr.write(line + "\n");
+	else process.stdout.write(line + "\n");
 }
 function replaceError(_key, value) {
-  if (value instanceof Error) {
-    return { name: value.name, message: value.message, stack: value.stack };
-  }
-  return value;
+	if (value instanceof Error) return {
+		name: value.name,
+		message: value.message,
+		stack: value.stack
+	};
+	return value;
 }
 var logger = {
-  debug: (msg, fields) => emit("debug", msg, fields),
-  info: (msg, fields) => emit("info", msg, fields),
-  warn: (msg, fields) => emit("warn", msg, fields),
-  error: (msg, fields) => emit("error", msg, fields),
-  /**
-   * Buat child logger dengan request ID tetap untuk correlation antar log.
-   */
-  child: (bindings) => {
-    const log = (level) => (msg, fields) => emit(level, msg, { ...bindings, ...fields });
-    return {
-      debug: log("debug"),
-      info: log("info"),
-      warn: log("warn"),
-      error: log("error")
-    };
-  },
-  /** Convenience: log error + return fallback supaya promise chain tidak pecah. */
-  swallow: (fallback, context) => (err) => {
-    logger.error(context.msg, {
-      ...context.fields,
-      err: err instanceof Error ? { message: err.message, stack: err.stack } : { value: String(err) }
-    });
-    return fallback;
-  }
+	debug: (msg, fields) => emit("debug", msg, fields),
+	info: (msg, fields) => emit("info", msg, fields),
+	warn: (msg, fields) => emit("warn", msg, fields),
+	error: (msg, fields) => emit("error", msg, fields),
+	/**
+	* Buat child logger dengan request ID tetap untuk correlation antar log.
+	*/
+	child: (bindings) => {
+		const log = (level) => (msg, fields) => emit(level, msg, {
+			...bindings,
+			...fields
+		});
+		return {
+			debug: log("debug"),
+			info: log("info"),
+			warn: log("warn"),
+			error: log("error")
+		};
+	},
+	/** Convenience: log error + return fallback supaya promise chain tidak pecah. */
+	swallow: (fallback, context) => (err) => {
+		logger.error(context.msg, {
+			...context.fields,
+			err: err instanceof Error ? {
+				message: err.message,
+				stack: err.stack
+			} : { value: String(err) }
+		});
+		return fallback;
+	}
 };
 function newRequestId() {
-  return randomUUID();
+	return randomUUID();
 }
-
-// server/env.ts
-import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
-import "dotenv/config";
-
 // src/lib/format.ts
 function rupiah(value) {
-  if (value == null || !Number.isFinite(Number(value))) return "-";
-  return "Rp" + new Intl.NumberFormat("id-ID").format(Math.round(Number(value)));
+	if (value == null || !Number.isFinite(Number(value))) return "-";
+	return "Rp" + new Intl.NumberFormat("id-ID").format(Math.round(Number(value)));
 }
 function formatQty(value) {
-  return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(value);
+	return new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 }).format(value);
 }
 function tanggalJam(d) {
-  if (!d) return "-";
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return "-";
-  return date.toLocaleString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Jakarta"
-  });
+	if (!d) return "-";
+	const date = new Date(d);
+	if (Number.isNaN(date.getTime())) return "-";
+	return date.toLocaleString("id-ID", {
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: "Asia/Jakarta"
+	});
 }
 function normalizeWA(input) {
-  let n = input.replace(/\D/g, "");
-  if (n.startsWith("0")) n = "62" + n.slice(1);
-  else if (n.startsWith("8")) n = "62" + n;
-  return /^62\d{8,13}$/.test(n) ? n : "";
+	let n = input.replace(/\D/g, "");
+	if (n.startsWith("0")) n = "62" + n.slice(1);
+	else if (n.startsWith("8")) n = "62" + n;
+	return /^62\d{8,13}$/.test(n) ? n : "";
 }
 function normalizeCode(raw) {
-  return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+	return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
 }
 function isValidCode(code) {
-  return /^INT-[A-Z0-9]{4,16}$/.test(normalizeCode(code));
+	return /^INT-[A-Z0-9]{4,16}$/.test(normalizeCode(code));
 }
-
 // src/lib/status.ts
 var STATUSES = [
-  "menunggu",
-  "dikerjakan",
-  "revisi",
-  "selesai",
-  "batal"
+	"menunggu",
+	"dikerjakan",
+	"revisi",
+	"selesai",
+	"batal"
 ];
 var STATUS_META = {
-  menunggu: {
-    label: "Menunggu konfirmasi",
-    short: "Menunggu",
-    color: "#f59e0b",
-    printColor: "#92400e",
-    bgClass: "bg-amber-500/10",
-    textClass: "text-amber-600 dark:text-amber-400",
-    borderClass: "border-amber-500/30",
-    icon: "clock",
-    wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal jadwal produksi.`
-  },
-  dikerjakan: {
-    label: "Sedang dikerjakan",
-    short: "Dikerjakan",
-    color: "#3291ff",
-    printColor: "#1d4ed8",
-    bgClass: "bg-blue-500/10",
-    textClass: "text-blue-600 dark:text-blue-400",
-    borderClass: "border-blue-500/30",
-    icon: "hammer",
-    wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`
-  },
-  revisi: {
-    label: "Revisi",
-    short: "Revisi",
-    color: "#a78bfa",
-    printColor: "#6d28d9",
-    bgClass: "bg-violet-500/10",
-    textClass: "text-violet-600 dark:text-violet-400",
-    borderClass: "border-violet-500/30",
-    icon: "rotate",
-    wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`
-  },
-  selesai: {
-    label: "Selesai",
-    short: "Selesai",
-    color: "#22c55e",
-    printColor: "#15803d",
-    bgClass: "bg-emerald-500/10",
-    textClass: "text-emerald-600 dark:text-emerald-400",
-    borderClass: "border-emerald-500/30",
-    icon: "check",
-    wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final atau jadwal pengambilan siap dikirim.`
-  },
-  batal: {
-    label: "Dibatalkan",
-    short: "Batal",
-    color: "#ef4444",
-    printColor: "#b91c1c",
-    bgClass: "bg-red-500/10",
-    textClass: "text-red-600 dark:text-red-400",
-    borderClass: "border-red-500/30",
-    icon: "ban",
-    wa: (c, n) => `Halo ${n}, pesanan ${c} dibatalkan. Kalau ini keliru, balas chat ini.`
-  }
+	menunggu: {
+		label: "Menunggu konfirmasi",
+		short: "Menunggu",
+		color: "#f59e0b",
+		printColor: "#92400e",
+		bgClass: "bg-amber-500/10",
+		textClass: "text-amber-600 dark:text-amber-400",
+		borderClass: "border-amber-500/30",
+		icon: "clock",
+		wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal jadwal produksi.`
+	},
+	dikerjakan: {
+		label: "Sedang dikerjakan",
+		short: "Dikerjakan",
+		color: "#3291ff",
+		printColor: "#1d4ed8",
+		bgClass: "bg-blue-500/10",
+		textClass: "text-blue-600 dark:text-blue-400",
+		borderClass: "border-blue-500/30",
+		icon: "hammer",
+		wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`
+	},
+	revisi: {
+		label: "Revisi",
+		short: "Revisi",
+		color: "#a78bfa",
+		printColor: "#6d28d9",
+		bgClass: "bg-violet-500/10",
+		textClass: "text-violet-600 dark:text-violet-400",
+		borderClass: "border-violet-500/30",
+		icon: "rotate",
+		wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`
+	},
+	selesai: {
+		label: "Selesai",
+		short: "Selesai",
+		color: "#22c55e",
+		printColor: "#15803d",
+		bgClass: "bg-emerald-500/10",
+		textClass: "text-emerald-600 dark:text-emerald-400",
+		borderClass: "border-emerald-500/30",
+		icon: "check",
+		wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final atau jadwal pengambilan siap dikirim.`
+	},
+	batal: {
+		label: "Dibatalkan",
+		short: "Batal",
+		color: "#ef4444",
+		printColor: "#b91c1c",
+		bgClass: "bg-red-500/10",
+		textClass: "text-red-600 dark:text-red-400",
+		borderClass: "border-red-500/30",
+		icon: "ban",
+		wa: (c, n) => `Halo ${n}, pesanan ${c} dibatalkan. Kalau ini keliru, balas chat ini.`
+	}
 };
 function isStatus(value) {
-  return STATUSES.includes(value);
+	return STATUSES.includes(value);
 }
 function asStatus(value) {
-  return isStatus(value) ? value : "menunggu";
+	return isStatus(value) ? value : "menunggu";
 }
 var NEXT_STATUS = {
-  menunggu: ["dikerjakan", "batal"],
-  dikerjakan: ["selesai", "revisi", "batal"],
-  revisi: ["dikerjakan", "selesai", "batal"],
-  selesai: ["dikerjakan"],
-  batal: ["menunggu"]
+	menunggu: ["dikerjakan", "batal"],
+	dikerjakan: [
+		"selesai",
+		"revisi",
+		"batal"
+	],
+	revisi: [
+		"dikerjakan",
+		"selesai",
+		"batal"
+	],
+	selesai: ["dikerjakan"],
+	batal: ["menunggu"]
 };
 function canTransition(from, to) {
-  if (!isStatus(from) || !isStatus(to)) return false;
-  return from === to || NEXT_STATUS[from].includes(to);
+	if (!isStatus(from) || !isStatus(to)) return false;
+	return from === to || NEXT_STATUS[from].includes(to);
 }
-
 // src/lib/gateway-config.ts
 var GATEWAY_PAYMENT_METHODS = [
-  {
-    id: "qris",
-    label: "QRIS Otomatis",
-    hint: "Scan GoPay, OVO, DANA, ShopeePay, BCA Mobile, atau m-banking apa saja.",
-    kind: "qris"
-  },
-  {
-    id: "bca_va",
-    label: "BCA Virtual Account",
-    hint: "Transfer otomatis via m-BCA, KlikBCA, atau ATM BCA.",
-    kind: "va",
-    bank: "BCA"
-  },
-  {
-    id: "bni_va",
-    label: "BNI Virtual Account",
-    hint: "Transfer otomatis via BNI Mobile Banking atau ATM.",
-    kind: "va",
-    bank: "BNI"
-  },
-  {
-    id: "bri_va",
-    label: "BRI Virtual Account",
-    hint: "Transfer otomatis via BRImo atau ATM BRI.",
-    kind: "va",
-    bank: "BRI"
-  },
-  {
-    id: "permata_va",
-    label: "Permata Virtual Account",
-    hint: "Transfer otomatis via PermataMobile atau jaringan ATM Bersama.",
-    kind: "va",
-    bank: "Permata"
-  }
+	{
+		id: "qris",
+		label: "QRIS Otomatis",
+		hint: "Scan GoPay, OVO, DANA, ShopeePay, BCA Mobile, atau m-banking apa saja.",
+		kind: "qris"
+	},
+	{
+		id: "bca_va",
+		label: "BCA Virtual Account",
+		hint: "Transfer otomatis via m-BCA, KlikBCA, atau ATM BCA.",
+		kind: "va",
+		bank: "BCA"
+	},
+	{
+		id: "bni_va",
+		label: "BNI Virtual Account",
+		hint: "Transfer otomatis via BNI Mobile Banking atau ATM.",
+		kind: "va",
+		bank: "BNI"
+	},
+	{
+		id: "bri_va",
+		label: "BRI Virtual Account",
+		hint: "Transfer otomatis via BRImo atau ATM BRI.",
+		kind: "va",
+		bank: "BRI"
+	},
+	{
+		id: "permata_va",
+		label: "Permata Virtual Account",
+		hint: "Transfer otomatis via PermataMobile atau jaringan ATM Bersama.",
+		kind: "va",
+		bank: "Permata"
+	}
 ];
 var CANONICAL_SITE_URL = "https://in-torma.vercel.app";
 var LEGACY_SITE_URL = "https://intorma-psi.vercel.app";
 var RESERVED_SITE_URL = "https://in.torma.vercel.app";
 function resolveSiteUrl(env = {}) {
-  const candidates = [env.nextPublicSiteUrl, env.viteSiteUrl, env.appUrl].map((v) => v?.trim().replace(/\/+$/, "")).filter((v) => Boolean(v));
-  for (const val of candidates) {
-    if (val && val !== LEGACY_SITE_URL && val !== RESERVED_SITE_URL) {
-      return val;
-    }
-  }
-  const vercelHost = env.vercelProductionUrl?.trim() || env.vercelUrl?.trim();
-  if (vercelHost) {
-    const cleanHost = vercelHost.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    if (cleanHost && `https://${cleanHost}` !== RESERVED_SITE_URL) {
-      return `https://${cleanHost}`;
-    }
-  }
-  return CANONICAL_SITE_URL;
+	const candidates = [
+		env.nextPublicSiteUrl,
+		env.viteSiteUrl,
+		env.appUrl
+	].map((v) => v?.trim().replace(/\/+$/, "")).filter((v) => Boolean(v));
+	for (const val of candidates) if (val && val !== LEGACY_SITE_URL && val !== RESERVED_SITE_URL) return val;
+	const vercelHost = env.vercelProductionUrl?.trim() || env.vercelUrl?.trim();
+	if (vercelHost) {
+		const cleanHost = vercelHost.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+		if (cleanHost && `https://${cleanHost}` !== RESERVED_SITE_URL) return `https://${cleanHost}`;
+	}
+	return CANONICAL_SITE_URL;
 }
 function trustedUploadOrigin(originHeader, siteUrl, isProduction) {
-  const fallback = new URL(siteUrl).origin;
-  if (!originHeader) return fallback;
-  try {
-    const given = new URL(originHeader).origin;
-    const allowed = /* @__PURE__ */ new Set([fallback, new URL(CANONICAL_SITE_URL).origin, new URL(LEGACY_SITE_URL).origin]);
-    if (!isProduction || given.startsWith("http://localhost:") || given.startsWith("http://127.0.0.1:")) {
-      allowed.add(given);
-    }
-    return allowed.has(given) ? given : fallback;
-  } catch {
-    return fallback;
-  }
+	const fallback = new URL(siteUrl).origin;
+	if (!originHeader) return fallback;
+	try {
+		const given = new URL(originHeader).origin;
+		const allowed = /* @__PURE__ */ new Set([
+			fallback,
+			new URL(CANONICAL_SITE_URL).origin,
+			new URL(LEGACY_SITE_URL).origin
+		]);
+		if (!isProduction || given.startsWith("http://localhost:") || given.startsWith("http://127.0.0.1:")) allowed.add(given);
+		return allowed.has(given) ? given : fallback;
+	} catch {
+		return fallback;
+	}
 }
 function resolveWaProvider(env) {
-  const configured = (env.waProvider || "").trim().toLowerCase();
-  if (configured === "cloud" || configured === "fonnte" || configured === "openwa") {
-    return configured;
-  }
-  if (env.fonnteToken?.trim()) return "fonnte";
-  if (env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim()) return "openwa";
-  if (env.metaToken?.trim() && env.metaPhoneId?.trim()) return "cloud";
-  return "fonnte";
+	const configured = (env.waProvider || "").trim().toLowerCase();
+	if (configured === "cloud" || configured === "fonnte" || configured === "openwa") return configured;
+	if (env.fonnteToken?.trim()) return "fonnte";
+	if (env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim()) return "openwa";
+	if (env.metaToken?.trim() && env.metaPhoneId?.trim()) return "cloud";
+	return "fonnte";
 }
 function isWaConfigured(env) {
-  const provider = resolveWaProvider(env);
-  if (provider === "fonnte") return Boolean(env.fonnteToken?.trim());
-  if (provider === "cloud") return Boolean(env.metaToken?.trim() && env.metaPhoneId?.trim());
-  return Boolean(env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim());
+	const provider = resolveWaProvider(env);
+	if (provider === "fonnte") return Boolean(env.fonnteToken?.trim());
+	if (provider === "cloud") return Boolean(env.metaToken?.trim() && env.metaPhoneId?.trim());
+	return Boolean(env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim());
 }
 function midtransConfiguration(serverKey, productionFlag) {
-  const key = (serverKey || "").trim();
-  const flag = (productionFlag || "").trim();
-  const keyEnvironment = !key ? "missing" : key.startsWith("SB-Mid-server-") ? "sandbox" : key.startsWith("Mid-server-") ? "production" : "unknown";
-  const environment = flag === "1" || flag.toLowerCase() === "true" ? "production" : flag === "0" || flag.toLowerCase() === "false" ? "sandbox" : keyEnvironment === "production" ? "production" : "sandbox";
-  return {
-    enabled: Boolean(key),
-    environment,
-    keyEnvironment,
-    mismatch: keyEnvironment === "production" && environment !== "production" || keyEnvironment === "sandbox" && environment !== "sandbox"
-  };
+	const key = (serverKey || "").trim();
+	const flag = (productionFlag || "").trim();
+	const keyEnvironment = !key ? "missing" : key.startsWith("SB-Mid-server-") ? "sandbox" : key.startsWith("Mid-server-") ? "production" : "unknown";
+	const environment = flag === "1" || flag.toLowerCase() === "true" ? "production" : flag === "0" || flag.toLowerCase() === "false" ? "sandbox" : keyEnvironment === "production" ? "production" : "sandbox";
+	return {
+		enabled: Boolean(key),
+		environment,
+		keyEnvironment,
+		mismatch: keyEnvironment === "production" && environment !== "production" || keyEnvironment === "sandbox" && environment !== "sandbox"
+	};
 }
 function orderCodeFromMidtransId(orderIdUsed) {
-  return orderIdUsed.replace(/-P[A-Z0-9-]+$/i, "").toUpperCase();
+	return orderIdUsed.replace(/-P[A-Z0-9-]+$/i, "").toUpperCase();
 }
+/** Cocokkan notifikasi/status dengan invoice aktif sebelum menandai pesanan lunas. */
 function matchesMidtransInvoice(input) {
-  const notificationAmount = Number(input.notificationAmount);
-  const transactionAmount = Number(input.transactionAmount);
-  const invoiceAmount = Number(input.invoiceAmount);
-  const orderAmount = Number(input.orderAmount);
-  return Boolean(
-    input.receivedOrderId && input.receivedOrderId === input.expectedOrderId && Number.isFinite(notificationAmount) && Number.isFinite(transactionAmount) && Number.isFinite(invoiceAmount) && Number.isFinite(orderAmount) && Math.round(notificationAmount) === Math.round(invoiceAmount) && Math.round(transactionAmount) === Math.round(invoiceAmount) && Math.round(invoiceAmount) === Math.round(orderAmount)
-  );
+	const notificationAmount = Number(input.notificationAmount);
+	const transactionAmount = Number(input.transactionAmount);
+	const invoiceAmount = Number(input.invoiceAmount);
+	const orderAmount = Number(input.orderAmount);
+	return Boolean(input.receivedOrderId && input.receivedOrderId === input.expectedOrderId && Number.isFinite(notificationAmount) && Number.isFinite(transactionAmount) && Number.isFinite(invoiceAmount) && Number.isFinite(orderAmount) && Math.round(notificationAmount) === Math.round(invoiceAmount) && Math.round(transactionAmount) === Math.round(invoiceAmount) && Math.round(invoiceAmount) === Math.round(orderAmount));
 }
 function resolveStudioWaNumber(configured) {
-  return normalizeWA(configured?.trim() || "6289617607952") || "6289617607952";
+	return normalizeWA(configured?.trim() || "6289617607952") || "6289617607952";
 }
 function formatStudioWhatsAppOrderCreated(input) {
-  const totalText = input.total != null ? rupiah(input.total) : "Menunggu konfirmasi admin";
-  const deadlineText = input.deadlineAt ? tanggalJam(input.deadlineAt) : "Sesuai estimasi studio";
-  return [
-    `Halo ${input.name}, pesananmu ${input.code} sudah kami terima.`,
-    `${input.service}`,
-    `Total: ${totalText}`,
-    `Target selesai: ${deadlineText}`,
-    `Pantau & bayar: ${input.trackUrl}`
-  ].join("\n");
+	const totalText = input.total != null ? rupiah(input.total) : "Menunggu konfirmasi admin";
+	const deadlineText = input.deadlineAt ? tanggalJam(input.deadlineAt) : "Sesuai estimasi studio";
+	return [
+		`Halo ${input.name}, pesananmu ${input.code} sudah kami terima.`,
+		`${input.service}`,
+		`Total: ${totalText}`,
+		`Target selesai: ${deadlineText}`,
+		`Pantau & bayar: ${input.trackUrl}`
+	].join("\n");
 }
 function formatStudioWhatsAppStatusUpdate(input) {
-  const label = STATUS_META[input.status]?.label ?? input.status;
-  const parts = [
-    `Halo ${input.name}, update pesanan ${input.code}: ${label}.`,
-    input.price != null ? `Total: ${rupiah(input.price)}` : "",
-    input.paid ? "Pembayaran: Lunas." : input.price != null ? "Pembayaran: Menunggu pelunasan." : "",
-    input.note ? `Catatan studio: ${input.note}` : "",
-    `Pantau di: ${input.trackUrl}`
-  ];
-  return parts.filter(Boolean).join("\n");
+	const label = STATUS_META[input.status]?.label ?? input.status;
+	return [
+		`Halo ${input.name}, update pesanan ${input.code}: ${label}.`,
+		input.price != null ? `Total: ${rupiah(input.price)}` : "",
+		input.paid ? "Pembayaran: Lunas." : input.price != null ? "Pembayaran: Menunggu pelunasan." : "",
+		input.note ? `Catatan studio: ${input.note}` : "",
+		`Pantau di: ${input.trackUrl}`
+	].filter(Boolean).join("\n");
 }
-
 // server/env.ts
 var EPHEMERAL_ADMIN_SECRET = crypto.randomBytes(32).toString("hex");
 var cachedDevVapid;
+/**
+* Web Push butuh pasangan VAPID yang stabil. Di production wajib lewat env.
+* Untuk pengembangan lokal, kunci dibuat sekali dan disimpan di .data supaya
+* langganan browser tetap valid setelah server restart.
+*/
 function resolveDevVapidKeys() {
-  if (cachedDevVapid !== void 0) return cachedDevVapid;
-  cachedDevVapid = null;
-  if (process.env.NODE_ENV === "production") return null;
-  const file = path.join(process.cwd(), ".data", "vapid-keys.json");
-  try {
-    if (fs.existsSync(file)) {
-      const parsed = JSON.parse(fs.readFileSync(file, "utf-8"));
-      if (typeof parsed.publicKey === "string" && typeof parsed.privateKey === "string" && parsed.publicKey && parsed.privateKey) {
-        cachedDevVapid = { publicKey: parsed.publicKey, privateKey: parsed.privateKey };
-        return cachedDevVapid;
-      }
-    }
-    const ecdh = crypto.createECDH("prime256v1");
-    ecdh.generateKeys();
-    const keys = {
-      publicKey: ecdh.getPublicKey("base64url"),
-      privateKey: ecdh.getPrivateKey("base64url")
-    };
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(keys, null, 2), { mode: 384 });
-    cachedDevVapid = keys;
-    return cachedDevVapid;
-  } catch {
-    return null;
-  }
+	if (cachedDevVapid !== void 0) return cachedDevVapid;
+	cachedDevVapid = null;
+	if (process.env.NODE_ENV === "production") return null;
+	const file = path.join(process.cwd(), ".data", "vapid-keys.json");
+	try {
+		if (fs.existsSync(file)) {
+			const parsed = JSON.parse(fs.readFileSync(file, "utf-8"));
+			if (typeof parsed.publicKey === "string" && typeof parsed.privateKey === "string" && parsed.publicKey && parsed.privateKey) {
+				cachedDevVapid = {
+					publicKey: parsed.publicKey,
+					privateKey: parsed.privateKey
+				};
+				return cachedDevVapid;
+			}
+		}
+		const ecdh = crypto.createECDH("prime256v1");
+		ecdh.generateKeys();
+		const keys = {
+			publicKey: ecdh.getPublicKey("base64url"),
+			privateKey: ecdh.getPrivateKey("base64url")
+		};
+		fs.mkdirSync(path.dirname(file), { recursive: true });
+		fs.writeFileSync(file, JSON.stringify(keys, null, 2), { mode: 384 });
+		cachedDevVapid = keys;
+		return cachedDevVapid;
+	} catch {
+		return null;
+	}
 }
 function getEnv() {
-  const siteUrl = resolveSiteUrl({
-    nextPublicSiteUrl: process.env.NEXT_PUBLIC_SITE_URL,
-    viteSiteUrl: process.env.VITE_SITE_URL,
-    appUrl: process.env.APP_URL,
-    vercelProductionUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL,
-    vercelUrl: process.env.VERCEL_URL
-  });
-  const waProvider = resolveWaProvider({
-    waProvider: process.env.WA_PROVIDER,
-    fonnteToken: process.env.FONNTE_TOKEN,
-    metaToken: process.env.META_WA_TOKEN,
-    metaPhoneId: process.env.META_WA_PHONE_ID,
-    openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
-    openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
-  });
-  const waConfigured = isWaConfigured({
-    waProvider: process.env.WA_PROVIDER,
-    fonnteToken: process.env.FONNTE_TOKEN,
-    metaToken: process.env.META_WA_TOKEN,
-    metaPhoneId: process.env.META_WA_PHONE_ID,
-    openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
-    openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
-  });
-  const midtrans = midtransConfiguration(
-    process.env.MIDTRANS_SERVER_KEY,
-    process.env.MIDTRANS_IS_PRODUCTION
-  );
-  const midtransClientKey = (process.env.MIDTRANS_CLIENT_KEY || process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "").trim();
-  const requestedDriveAuth = (process.env.GOOGLE_DRIVE_AUTH || "").trim().toLowerCase();
-  const driveOAuthReady = Boolean(
-    process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim() && process.env.GOOGLE_REFRESH_TOKEN?.trim()
-  );
-  const driveServiceReady = Boolean(
-    process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() || process.env.GDRIVE_SERVICE_ACCOUNT?.trim()
-  );
-  let driveAuthMode = "none";
-  if (requestedDriveAuth === "service_account") {
-    driveAuthMode = driveServiceReady ? "service_account" : driveOAuthReady ? "oauth" : "none";
-  } else if (requestedDriveAuth === "oauth") {
-    driveAuthMode = driveOAuthReady ? "oauth" : driveServiceReady ? "service_account" : "none";
-  } else {
-    driveAuthMode = driveOAuthReady ? "oauth" : driveServiceReady ? "service_account" : "none";
-  }
-  const driveFolderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim() || process.env.GDRIVE_FOLDER?.trim() || "";
-  const driveEnabled = Boolean(driveFolderId && driveAuthMode !== "none");
-  const databaseUrl = (process.env.DATABASE_URL || "").trim();
-  const isVercel = Boolean(process.env.VERCEL);
-  const isProduction = process.env.NODE_ENV === "production";
-  const configuredAdminSecret = (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || "").trim();
-  const adminSecret = configuredAdminSecret || EPHEMERAL_ADMIN_SECRET;
-  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim();
-  const adminPasswordEnabled = process.env.ADMIN_PASSWORD_ENABLED !== "0";
-  const uploadSecret = (process.env.UPLOAD_TOKEN_SECRET || "").trim() || adminSecret;
-  const waNumber = resolveStudioWaNumber(
-    process.env.NEXT_PUBLIC_WA_NUMBER || process.env.VITE_WA_NUMBER
-  );
-  const adminWaNumber = resolveStudioWaNumber(
-    process.env.ADMIN_WHATSAPP_NUMBER || process.env.ADMIN_WA || waNumber
-  );
-  const configuredVapidPublicKey = (process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY || "").trim();
-  const configuredVapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || "").trim();
-  const devVapid = !configuredVapidPublicKey || !configuredVapidPrivateKey ? resolveDevVapidKeys() : null;
-  const vapidPublicKey = configuredVapidPublicKey || devVapid?.publicKey || "";
-  const vapidPrivateKey = configuredVapidPrivateKey || devVapid?.privateKey || "";
-  const vapidSubject = (process.env.VAPID_SUBJECT || "").trim() || `mailto:admin@${new URL(siteUrl).hostname}`;
-  const vapidConfigured = Boolean(vapidPublicKey && vapidPrivateKey);
-  return {
-    siteUrl,
-    isVercel,
-    isProduction,
-    databaseUrl,
-    databaseDriver: databaseUrl ? "postgres" : "local-json",
-    adminSecret,
-    adminSecretEphemeral: !configuredAdminSecret,
-    adminPassword,
-    adminPasswordEnabled,
-    uploadSecret,
-    cronSecret: (process.env.CRON_SECRET || "").trim(),
-    allowLocalCron: process.env.ALLOW_LOCAL_CRON === "1",
-    waNumber,
-    adminWaNumber,
-    waProvider,
-    waConfigured,
-    fonnteToken: (process.env.FONNTE_TOKEN || "").trim(),
-    waWebhookSecret: (process.env.WA_WEBHOOK_SECRET || process.env.OPENWA_WEBHOOK_SECRET || "").trim(),
-    metaWaToken: (process.env.META_WA_TOKEN || "").trim(),
-    metaWaPhoneId: (process.env.META_WA_PHONE_ID || "").trim(),
-    metaWaVersion: (process.env.META_WA_VERSION || "v25.0").trim(),
-    metaWaVerifyToken: (process.env.META_WA_VERIFY_TOKEN || "").trim(),
-    metaWaAppSecret: (process.env.META_WA_APP_SECRET || "").trim(),
-    openwaBaseUrl: (process.env.OPENWA_BASE_URL || process.env.OPENWA_URL || "").trim().replace(/\/+$/, ""),
-    openwaApiKey: (process.env.OPENWA_API_KEY || process.env.OPENWA_KEY || "").trim(),
-    openwaSession: (process.env.OPENWA_SESSION || "intorma").trim(),
-    midtrans,
-    midtransClientKey,
-    midtransClientKeyConfigured: Boolean(midtransClientKey),
-    midtransServerKey: (process.env.MIDTRANS_SERVER_KEY || "").trim(),
-    midtransSignatureKey: (process.env.MIDTRANS_SIGNATURE_SECRET_KEY || "").trim(),
-    driveEnabled,
-    driveAuthMode,
-    driveFolderId,
-    vapidPublicKey,
-    vapidPrivateKey,
-    vapidSubject,
-    vapidConfigured
-  };
+	const siteUrl = resolveSiteUrl({
+		nextPublicSiteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+		viteSiteUrl: process.env.VITE_SITE_URL,
+		appUrl: process.env.APP_URL,
+		vercelProductionUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL,
+		vercelUrl: process.env.VERCEL_URL
+	});
+	const waProvider = resolveWaProvider({
+		waProvider: process.env.WA_PROVIDER,
+		fonnteToken: process.env.FONNTE_TOKEN,
+		metaToken: process.env.META_WA_TOKEN,
+		metaPhoneId: process.env.META_WA_PHONE_ID,
+		openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
+		openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
+	});
+	const waConfigured = isWaConfigured({
+		waProvider: process.env.WA_PROVIDER,
+		fonnteToken: process.env.FONNTE_TOKEN,
+		metaToken: process.env.META_WA_TOKEN,
+		metaPhoneId: process.env.META_WA_PHONE_ID,
+		openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
+		openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
+	});
+	const midtrans = midtransConfiguration(process.env.MIDTRANS_SERVER_KEY, process.env.MIDTRANS_IS_PRODUCTION);
+	const midtransClientKey = (process.env.MIDTRANS_CLIENT_KEY || process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "").trim();
+	const requestedDriveAuth = (process.env.GOOGLE_DRIVE_AUTH || "").trim().toLowerCase();
+	const driveOAuthReady = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim() && process.env.GOOGLE_REFRESH_TOKEN?.trim());
+	const driveServiceReady = Boolean(process.env.GOOGLE_SERVICE_ACCOUNT_JSON?.trim() || process.env.GDRIVE_SERVICE_ACCOUNT?.trim());
+	let driveAuthMode = "none";
+	if (requestedDriveAuth === "service_account") driveAuthMode = driveServiceReady ? "service_account" : driveOAuthReady ? "oauth" : "none";
+	else if (requestedDriveAuth === "oauth") driveAuthMode = driveOAuthReady ? "oauth" : driveServiceReady ? "service_account" : "none";
+	else driveAuthMode = driveOAuthReady ? "oauth" : driveServiceReady ? "service_account" : "none";
+	const driveFolderId = process.env.GOOGLE_DRIVE_FOLDER_ID?.trim() || process.env.GDRIVE_FOLDER?.trim() || "";
+	const driveEnabled = Boolean(driveFolderId && driveAuthMode !== "none");
+	const databaseUrl = (process.env.DATABASE_URL || "").trim();
+	const isVercel = Boolean(process.env.VERCEL);
+	const isProduction = process.env.NODE_ENV === "production";
+	const configuredAdminSecret = (process.env.ADMIN_SECRET || process.env.SESSION_SECRET || "").trim();
+	const adminSecret = configuredAdminSecret || EPHEMERAL_ADMIN_SECRET;
+	const adminPassword = (process.env.ADMIN_PASSWORD || "").trim();
+	const adminPasswordEnabled = process.env.ADMIN_PASSWORD_ENABLED !== "0";
+	const uploadSecret = (process.env.UPLOAD_TOKEN_SECRET || "").trim() || adminSecret;
+	const parsedDailyCapacity = Number(process.env.STUDIO_DAILY_CAPACITY);
+	const studioDailyCapacity = Number.isFinite(parsedDailyCapacity) && parsedDailyCapacity >= 1 && parsedDailyCapacity <= 100 ? Math.round(parsedDailyCapacity) : 6;
+	const waNumber = resolveStudioWaNumber(process.env.NEXT_PUBLIC_WA_NUMBER || process.env.VITE_WA_NUMBER);
+	const adminWaNumber = resolveStudioWaNumber(process.env.ADMIN_WHATSAPP_NUMBER || process.env.ADMIN_WA || waNumber);
+	const configuredVapidPublicKey = (process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY || "").trim();
+	const configuredVapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || "").trim();
+	const devVapid = !configuredVapidPublicKey || !configuredVapidPrivateKey ? resolveDevVapidKeys() : null;
+	const vapidPublicKey = configuredVapidPublicKey || devVapid?.publicKey || "";
+	const vapidPrivateKey = configuredVapidPrivateKey || devVapid?.privateKey || "";
+	const vapidSubject = (process.env.VAPID_SUBJECT || "").trim() || `mailto:admin@${new URL(siteUrl).hostname}`;
+	const vapidConfigured = Boolean(vapidPublicKey && vapidPrivateKey);
+	return {
+		siteUrl,
+		isVercel,
+		isProduction,
+		databaseUrl,
+		databaseDriver: databaseUrl ? "postgres" : "local-json",
+		adminSecret,
+		adminSecretEphemeral: !configuredAdminSecret,
+		adminPassword,
+		adminPasswordEnabled,
+		uploadSecret,
+		cronSecret: (process.env.CRON_SECRET || "").trim(),
+		allowLocalCron: process.env.ALLOW_LOCAL_CRON === "1",
+		studioDailyCapacity,
+		waNumber,
+		adminWaNumber,
+		waProvider,
+		waConfigured,
+		fonnteToken: (process.env.FONNTE_TOKEN || "").trim(),
+		waWebhookSecret: (process.env.WA_WEBHOOK_SECRET || process.env.OPENWA_WEBHOOK_SECRET || "").trim(),
+		metaWaToken: (process.env.META_WA_TOKEN || "").trim(),
+		metaWaPhoneId: (process.env.META_WA_PHONE_ID || "").trim(),
+		metaWaVersion: (process.env.META_WA_VERSION || "v25.0").trim(),
+		metaWaVerifyToken: (process.env.META_WA_VERIFY_TOKEN || "").trim(),
+		metaWaAppSecret: (process.env.META_WA_APP_SECRET || "").trim(),
+		openwaBaseUrl: (process.env.OPENWA_BASE_URL || process.env.OPENWA_URL || "").trim().replace(/\/+$/, ""),
+		openwaApiKey: (process.env.OPENWA_API_KEY || process.env.OPENWA_KEY || "").trim(),
+		openwaSession: (process.env.OPENWA_SESSION || "intorma").trim(),
+		midtrans,
+		midtransClientKey,
+		midtransClientKeyConfigured: Boolean(midtransClientKey),
+		midtransServerKey: (process.env.MIDTRANS_SERVER_KEY || "").trim(),
+		midtransSignatureKey: (process.env.MIDTRANS_SIGNATURE_SECRET_KEY || "").trim(),
+		driveEnabled,
+		driveAuthMode,
+		driveFolderId,
+		vapidPublicKey,
+		vapidPrivateKey,
+		vapidSubject,
+		vapidConfigured
+	};
 }
-
-// server/store.ts
-import fs2 from "node:fs";
-import path2 from "node:path";
-import crypto2 from "node:crypto";
-import { promisify } from "node:util";
-import { Pool } from "pg";
-
-// src/lib/production.ts
-var PRODUCTION_TASK_MAX = 40;
-var PRODUCTION_LABEL_MAX = 80;
-var DAY_MS = 864e5;
+var DAY_MS$1 = 864e5;
 var DESIGN_TEMPLATE = [
-  "Brief & riset arah visual",
-  "Eksplorasi konsep",
-  "Revisi & approval",
-  "Finalisasi file",
-  "Serah terima"
+	"Brief & riset arah visual",
+	"Eksplorasi konsep",
+	"Revisi & approval",
+	"Finalisasi file",
+	"Serah terima"
 ];
 var PRINT_TEMPLATE = [
-  "Cek materi & spesifikasi",
-  "Siapkan desain layout",
-  "Approval desain",
-  "Produksi cetak",
-  "Quality check",
-  "Packing & serah terima"
+	"Cek materi & spesifikasi",
+	"Siapkan desain layout",
+	"Approval desain",
+	"Produksi cetak",
+	"Quality check",
+	"Packing & serah terima"
 ];
 var SERVICE_TEMPLATES = {
-  logo: [
-    "Brief & riset brand",
-    "Eksplorasi konsep",
-    "Revisi & penyempurnaan",
-    "Finalisasi file",
-    "Serah terima paket logo"
-  ],
-  "kaos-dtf": [
-    "Cek brief, ukuran & jumlah",
-    "Mockup desain",
-    "Approval desain",
-    "Cetak DTF",
-    "Press & jahit",
-    "Quality check",
-    "Packing & serah terima"
-  ],
-  "spanduk-flexi": [
-    "Cek materi & ukuran",
-    "Siapkan desain layout",
-    "Approval desain",
-    "Cetak flexi",
-    "Mata ayam & finishing",
-    "Quality check",
-    "Packing & serah terima"
-  ],
-  "kartu-nama": [
-    "Cek data & jumlah",
-    "Siapkan desain layout",
-    "Approval desain",
-    "Cetak & potong",
-    "Quality check",
-    "Packing & serah terima"
-  ],
-  "kemasan": [
-    "Cek brief & dieline",
-    "Siapkan desain label",
-    "Approval desain",
-    "Produksi cetak",
-    "Finishing & lem",
-    "Quality check",
-    "Packing & serah terima"
-  ]
+	logo: [
+		"Brief & riset brand",
+		"Eksplorasi konsep",
+		"Revisi & penyempurnaan",
+		"Finalisasi file",
+		"Serah terima paket logo"
+	],
+	"kaos-dtf": [
+		"Cek brief, ukuran & jumlah",
+		"Mockup desain",
+		"Approval desain",
+		"Cetak DTF",
+		"Press & jahit",
+		"Quality check",
+		"Packing & serah terima"
+	],
+	"spanduk-flexi": [
+		"Cek materi & ukuran",
+		"Siapkan desain layout",
+		"Approval desain",
+		"Cetak flexi",
+		"Mata ayam & finishing",
+		"Quality check",
+		"Packing & serah terima"
+	],
+	"kartu-nama": [
+		"Cek data & jumlah",
+		"Siapkan desain layout",
+		"Approval desain",
+		"Cetak & potong",
+		"Quality check",
+		"Packing & serah terima"
+	],
+	"kemasan": [
+		"Cek brief & dieline",
+		"Siapkan desain label",
+		"Approval desain",
+		"Produksi cetak",
+		"Finishing & lem",
+		"Quality check",
+		"Packing & serah terima"
+	]
 };
+/** Tahap awal yang masuk akal untuk tiap layanan. */
 function productionTemplateFor(serviceId, category) {
-  return SERVICE_TEMPLATES[serviceId] ?? (category === "design" ? DESIGN_TEMPLATE : PRINT_TEMPLATE);
+	return SERVICE_TEMPLATES[serviceId] ?? (category === "design" ? DESIGN_TEMPLATE : PRINT_TEMPLATE);
 }
 function cleanLabel(raw) {
-  return raw.replace(/\s+/g, " ").trim();
+	return raw.replace(/\s+/g, " ").trim();
 }
 function toIso(value) {
-  if (typeof value !== "string" || !value.trim()) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+	if (typeof value !== "string" || !value.trim()) return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 function randomTaskId() {
-  const uuid = globalThis.crypto?.randomUUID?.();
-  if (uuid) return `task-${uuid.slice(0, 8)}`;
-  return `task-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+	const uuid = globalThis.crypto?.randomUUID?.();
+	if (uuid) return `task-${uuid.slice(0, 8)}`;
+	return `task-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 function uniqueTaskId(used) {
-  let id = randomTaskId();
-  while (used.has(id)) id = randomTaskId();
-  return id;
+	let id = randomTaskId();
+	while (used.has(id)) id = randomTaskId();
+	return id;
 }
+/** Buat checklist bawaan tanpa menyentuh data yang sudah ada. */
 function defaultProductionTasks(serviceId, category, now = Date.now()) {
-  const createdAt = new Date(now).toISOString();
-  const used = /* @__PURE__ */ new Set();
-  return productionTemplateFor(serviceId, category).map((label) => {
-    const id = uniqueTaskId(used);
-    used.add(id);
-    return { id, label, done: false, done_at: null, created_at: createdAt };
-  });
+	const createdAt = new Date(now).toISOString();
+	const used = /* @__PURE__ */ new Set();
+	return productionTemplateFor(serviceId, category).map((label) => {
+		const id = uniqueTaskId(used);
+		used.add(id);
+		return {
+			id,
+			label,
+			done: false,
+			done_at: null,
+			created_at: createdAt
+		};
+	});
 }
+/** Checklist contoh untuk data awal: beberapa tahap pertama sudah selesai. */
 function seedProductionTasks(serviceId, category, completed = 0, now = Date.now()) {
-  return defaultProductionTasks(serviceId, category, now).map(
-    (task, index) => index < completed ? {
-      ...task,
-      done: true,
-      done_at: new Date(now - (completed - index) * DAY_MS).toISOString()
-    } : task
-  );
+	return defaultProductionTasks(serviceId, category, now).map((task, index) => index < completed ? {
+		...task,
+		done: true,
+		done_at: (/* @__PURE__ */ new Date(now - (completed - index) * DAY_MS$1)).toISOString()
+	} : task);
 }
+/**
+* Validasi data checklist dari klien.
+* Mengembalikan null bila bentuknya tidak sah; data lama dipakai untuk menjaga
+* waktu selesai/dibuat agar tidak berubah saat toggle.
+*/
 function sanitizeProductionTasks(input, previous = [], now = Date.now()) {
-  if (!Array.isArray(input) || input.length > PRODUCTION_TASK_MAX) return null;
-  const prevById = new Map(previous.map((task) => [task.id, task]));
-  const used = /* @__PURE__ */ new Set();
-  const result = [];
-  for (const raw of input) {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-    const item = raw;
-    const label = cleanLabel(typeof item.label === "string" ? item.label : "");
-    if (!label || label.length > PRODUCTION_LABEL_MAX) return null;
-    const rawId = typeof item.id === "string" ? item.id.trim() : "";
-    let id = /^[a-zA-Z0-9_-]{3,64}$/.test(rawId) && !used.has(rawId) ? rawId : uniqueTaskId(used);
-    while (used.has(id)) id = uniqueTaskId(used);
-    used.add(id);
-    const previousTask = prevById.get(id) ?? (rawId ? prevById.get(rawId) : void 0);
-    const done = item.done === true;
-    const doneAt = done ? toIso(item.done_at) ?? previousTask?.done_at ?? new Date(now).toISOString() : null;
-    const createdAt = toIso(item.created_at) ?? previousTask?.created_at ?? new Date(now).toISOString();
-    result.push({ id, label, done, done_at: doneAt, created_at: createdAt });
-  }
-  return result;
+	if (!Array.isArray(input) || input.length > 40) return null;
+	const prevById = new Map(previous.map((task) => [task.id, task]));
+	const used = /* @__PURE__ */ new Set();
+	const result = [];
+	for (const raw of input) {
+		if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+		const item = raw;
+		const label = cleanLabel(typeof item.label === "string" ? item.label : "");
+		if (!label || label.length > 80) return null;
+		const rawId = typeof item.id === "string" ? item.id.trim() : "";
+		let id = /^[a-zA-Z0-9_-]{3,64}$/.test(rawId) && !used.has(rawId) ? rawId : uniqueTaskId(used);
+		while (used.has(id)) id = uniqueTaskId(used);
+		used.add(id);
+		const previousTask = prevById.get(id) ?? (rawId ? prevById.get(rawId) : void 0);
+		const done = item.done === true;
+		const doneAt = done ? toIso(item.done_at) ?? previousTask?.done_at ?? new Date(now).toISOString() : null;
+		const createdAt = toIso(item.created_at) ?? previousTask?.created_at ?? new Date(now).toISOString();
+		result.push({
+			id,
+			label,
+			done,
+			done_at: doneAt,
+			created_at: createdAt
+		});
+	}
+	return result;
 }
-
 // src/lib/catalog-data.ts
 var INITIAL_PAYMENT_SETTINGS = {
-  enabled: true,
-  bankName: "BCA",
-  bankAccount: "8171700213",
-  bankHolder: "Yogi",
-  note: "Transfer sesuai total, lalu konfirmasi lewat halaman lacak atau WhatsApp.",
-  waNumber: "6289617607952",
-  waDisplay: "+62 896-1760-7952",
-  reminderEnabled: true,
-  digestEnabled: true,
-  reorderEnabled: true
+	enabled: true,
+	bankName: "BCA",
+	bankAccount: "8171700213",
+	bankHolder: "Yogi",
+	note: "Transfer sesuai total, lalu konfirmasi lewat halaman lacak atau WhatsApp.",
+	waNumber: "6289617607952",
+	waDisplay: "+62 896-1760-7952",
+	reminderEnabled: true,
+	digestEnabled: true,
+	reorderEnabled: true
 };
 var INITIAL_SERVICES = [
-  {
-    id: "logo",
-    name: "Logo dan identitas",
-    blurb: "Logo, palet warna, dan panduan pemakaian dasar.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 25e4,
-    min_price: 25e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 5,
-    sort: 1,
-    active: true,
-    price_note: "Harga paket desain. Revisi sesuai paket yang dipilih.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Paket desain",
-        help: "Pilih kedalaman proses dan jumlah revisi.",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "basic", label: "Basic \u2014 1 konsep, 2\xD7 revisi", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "standard", label: "Standard \u2014 3 konsep, 4\xD7 revisi", price_delta: 2e5, delta_basis: "order" },
-          { code: "premium", label: "Premium \u2014 5 konsep, 6\xD7 revisi + file master", price_delta: 55e4, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        help: "Opsional, boleh pilih lebih dari satu.",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "rush", label: "Pengerjaan cepat 2 hari", price_delta: 1e5, delta_basis: "order" },
-          { code: "brandguide", label: "Panduan warna & tipografi", price_delta: 15e4, delta_basis: "order" },
-          { code: "sosmed", label: "Paket feed IG 3 post", price_delta: 15e4, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "poster",
-    name: "Poster dan banner",
-    blurb: "Poster acara, spanduk, atau materi promosi cetak.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 1e5,
-    min_price: 1e5,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 2,
-    sort: 2,
-    active: true,
-    price_note: "Harga desain. Cetak bisa ditambahkan terpisah.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Paket desain",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "basic", label: "Basic \u2014 1 poster, 2\xD7 revisi", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "standard", label: "Standard \u2014 3 ukuran poster", price_delta: 18e4, delta_basis: "order" },
-          { code: "premium", label: "Premium \u2014 5 materi + mockup", price_delta: 3e5, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 5e4, delta_basis: "order" },
-          { code: "printready", label: "File siap cetak (PDF CMYK)", price_delta: 25e3, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "feed",
-    name: "Feed Instagram",
-    blurb: "Satu set postingan dengan gaya visual seragam.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 15e4,
-    min_price: 15e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 3,
-    sort: 3,
-    active: true,
-    price_note: "Harga per paket jumlah postingan, bukan per post.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Jumlah postingan",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "3post", label: "3 postingan", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "6post", label: "6 postingan", price_delta: 15e4, delta_basis: "order" },
-          { code: "9post", label: "9 postingan", price_delta: 3e5, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "caption", label: "Caption + hashtag", price_delta: 5e4, delta_basis: "order" },
-          { code: "story", label: "Set story (3 slide)", price_delta: 75e3, delta_basis: "order" },
-          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 75e3, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "kemasan",
-    name: "Kemasan dan label",
-    blurb: "Label produk, stiker, dan struktur desain kemasan.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 3e5,
-    min_price: 3e5,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 4,
-    sort: 4,
-    active: true,
-    price_note: "Harga desain kemasan. Cetak menyesuaikan bahan dan jumlah.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Jumlah varian",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "1varian", label: "1 varian", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "3varian", label: "3 varian", price_delta: 25e4, delta_basis: "order" },
-          { code: "5varian", label: "5 varian", price_delta: 45e4, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "mockup", label: "Mockup 3D", price_delta: 1e5, delta_basis: "order" },
-          { code: "dieline", label: "Dieline siap cetak", price_delta: 75e3, delta_basis: "order" },
-          { code: "rush", label: "Pengerjaan cepat 2 hari", price_delta: 1e5, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "thumbnail",
-    name: "Thumbnail dan cover",
-    blurb: "Thumbnail video, cover podcast, atau sampul publikasi.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 6e4,
-    min_price: 6e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 1,
-    sort: 5,
-    active: true,
-    price_note: "Harga desain thumbnail. File jadi dikirim lewat Drive / WhatsApp.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Jumlah thumbnail",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "1buah", label: "1 thumbnail", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "3buah", label: "3 thumbnail", price_delta: 1e5, delta_basis: "order" },
-          { code: "5buah", label: "5 thumbnail", price_delta: 18e4, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "psd", label: "File master PSD", price_delta: 25e3, delta_basis: "order" },
-          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 3e4, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "spanduk-flexi",
-    name: "Spanduk Flexi",
-    blurb: "Cetak banner outdoor tahan cuaca. Harga per meter persegi.",
-    category: "print",
-    pricing_model: "area",
-    unit_label: "m\xB2",
-    price_from: 25e3,
-    min_price: 3e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 1e3,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 2,
-    sort: 6,
-    active: true,
-    price_note: "Harga per m\xB2 (lebar \xD7 tinggi). Minimal 1 m\xB2, dibulatkan ke Rp1.000.",
-    option_groups: [
-      {
-        code: "bahan",
-        label: "Bahan",
-        help: "Bahan menentukan ketahanan di luar ruangan.",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "china280", label: "Flexi China 280gr \u2014 standar", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "korea440", label: "Flexi Korea 440gr \u2014 lebih tebal", price_delta: 7e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        help: "Opsional. Dihitung per m\xB2.",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "selongsong", label: "Selongsong atas\u2013bawah", price_delta: 3e3, delta_basis: "unit" },
-          { code: "talang", label: "Talang keliling", price_delta: 2500, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "mata-ayam",
-        label: "Mata ayam",
-        help: "4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.",
-        select_type: "count",
-        required: false,
-        options: [{ code: "pcs", label: "Mata ayam", price_delta: 2e3, delta_basis: "unit", free_qty: 4 }]
-      }
-    ]
-  },
-  {
-    id: "poster-a3",
-    name: "Cetak Poster A3+",
-    blurb: "Cetak poster A3+ full color, art paper 150gr. Harga per lembar.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "lembar",
-    price_from: 5e3,
-    min_price: 5e3,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 1,
-    sort: 7,
-    active: true,
-    price_note: "Harga per lembar A3+, cetak full color satu sisi.",
-    option_groups: [
-      {
-        code: "kertas",
-        label: "Kertas",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "artpaper150", label: "Art Paper 150gr", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "glossy", label: "Glossy 200gr", price_delta: 2e3, delta_basis: "unit" },
-          { code: "artcarton260", label: "Art Carton 260gr", price_delta: 3e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "laminasi-doff", label: "Laminasi doff", price_delta: 3e3, delta_basis: "unit" },
-          { code: "laminasi-glossy", label: "Laminasi glossy", price_delta: 3e3, delta_basis: "unit" },
-          { code: "potong", label: "Potong rapi", price_delta: 1e3, delta_basis: "unit" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "kartu-nama",
-    name: "Cetak Kartu Nama",
-    blurb: "Kartu nama art carton, 1 box isi 100 lembar. Harga per box.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "box",
-    price_from: 3e4,
-    min_price: 3e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 2,
-    sort: 8,
-    active: true,
-    price_note: "Harga per box (100 lembar), sudah termasuk box kartu nama.",
-    option_groups: [
-      {
-        code: "sisi",
-        label: "Cetak sisi",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "1sisi", label: "1 sisi", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "2sisi", label: "2 sisi", price_delta: 1e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "bahan",
-        label: "Bahan",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "ac260", label: "Art Carton 260gr", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "ac310", label: "Art Carton 310gr \u2014 lebih tebal", price_delta: 1e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "laminasi-doff", label: "Laminasi doff", price_delta: 15e3, delta_basis: "unit" },
-          { code: "laminasi-glossy", label: "Laminasi glossy", price_delta: 15e3, delta_basis: "unit" },
-          { code: "spot-uv", label: "Spot UV", price_delta: 3e4, delta_basis: "unit" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "stiker-vinyl",
-    name: "Cetak Stiker Vinyl A3+",
-    blurb: "Stiker vinyl tahan air, ukuran A3+. Harga per lembar.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "lembar",
-    price_from: 1e4,
-    min_price: 1e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 2,
-    sort: 9,
-    active: true,
-    price_note: "Harga per lembar A3+, pilihan potong kiss cut atau die cut tersedia.",
-    option_groups: [
-      {
-        code: "bahan",
-        label: "Bahan",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "vinyl", label: "Vinyl \u2014 tahan air", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "transparan", label: "Vinyl transparan", price_delta: 3e3, delta_basis: "unit" },
-          { code: "chrome", label: "Vinyl chrome", price_delta: 8e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "cutting",
-        label: "Potong",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "tanpa", label: "Tanpa potong", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "kiss", label: "Kiss cut", price_delta: 5e3, delta_basis: "unit" },
-          { code: "die", label: "Die cut sesuai bentuk", price_delta: 1e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [{ code: "laminasi", label: "Laminasi doff/glossy", price_delta: 3e3, delta_basis: "unit" }]
-      }
-    ]
-  },
-  {
-    id: "kaos-dtf",
-    name: "Kaos Sablon DTF",
-    blurb: "Kaos cotton combed 30s, sablon DTF full color. Minimum 1 pcs.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "pcs",
-    price_from: 65e3,
-    min_price: 65e3,
-    min_qty: 1,
-    max_qty: 500,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 3,
-    sort: 10,
-    active: true,
-    price_note: "Harga per pcs sudah termasuk kaos cotton combed + sablon DTF 1 titik.",
-    option_groups: [
-      {
-        code: "jenis",
-        label: "Jenis kaos",
-        help: "Reguler: potongan standar. Oversized: lebih longgar dan lebih lebar.",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "reguler", label: "Reguler", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "oversized", label: "Oversized", price_delta: 1e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "warna",
-        label: "Warna kaos",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "putih", label: "Putih", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "hitam", label: "Hitam", price_delta: 0, delta_basis: "unit" },
-          { code: "navy", label: "Navy", price_delta: 0, delta_basis: "unit" },
-          { code: "abu", label: "Abu-abu", price_delta: 0, delta_basis: "unit" },
-          { code: "maroon", label: "Maroon", price_delta: 0, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "rincian",
-        label: "Rincian ukuran",
-        help: "Isi jumlah pcs per ukuran. Total harus sama dengan jumlah pesanan.",
-        select_type: "breakdown",
-        required: true,
-        options: [
-          { code: "s", label: "S", price_delta: 0, delta_basis: "unit" },
-          { code: "m", label: "M", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "l", label: "L", price_delta: 0, delta_basis: "unit" },
-          { code: "xl", label: "XL", price_delta: 0, delta_basis: "unit" },
-          { code: "xxl", label: "XXL", price_delta: 5e3, delta_basis: "unit" },
-          { code: "xxxl", label: "XXXL", price_delta: 1e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "titik",
-        label: "Jumlah titik sablon",
-        help: "Titik tambahan dihitung per pcs.",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "1", label: "1 titik (depan)", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "2", label: "2 titik (depan + belakang)", price_delta: 1e4, delta_basis: "unit" },
-          { code: "3", label: "3 titik (depan, belakang, lengan)", price_delta: 2e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "bahan",
-        label: "Bahan kaos",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "combed30", label: "Cotton Combed 30s", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "combed24", label: "Cotton Combed 24s (lebih tebal)", price_delta: 5e3, delta_basis: "unit" },
-          { code: "combed40", label: "Cotton Combed 40s (premium)", price_delta: 15e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "lengan-panjang", label: "Lengan panjang", price_delta: 2e4, delta_basis: "unit" },
-          { code: "rush", label: "Pengerjaan cepat 1 hari", price_delta: 15e3, delta_basis: "unit" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "id-card",
-    name: "ID Card PVC",
-    blurb: "Kartu identitas CR80 sudut membulat, cetak UV dua sisi, plus slot tali.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "pcs",
-    price_from: 12e3,
-    min_price: 12e3,
-    min_qty: 1,
-    max_qty: 1e3,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 2,
-    sort: 8.5,
-    active: true,
-    price_note: "Harga per pcs. Ukuran CR80 8,6 \xD7 5,4 cm, bahan PVC/PET 0,76 mm, sudut membulat. Sudah termasuk finishing standar.",
-    option_groups: [
-      {
-        code: "orientasi",
-        label: "Orientasi kartu",
-        help: "Potret menukar sisi CR80 menjadi 5,4 \xD7 8,6 cm.",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "lanskap", label: "Lanskap (8,6 \xD7 5,4 cm)", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "potret", label: "Potret (5,4 \xD7 8,6 cm)", price_delta: 0, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "sisi",
-        label: "Cetak sisi",
-        help: "Pilih dua sisi untuk data atau desain di bagian belakang kartu.",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "1sisi", label: "1 sisi", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "2sisi", label: "2 sisi \u2014 bolak-balik", price_delta: 5e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "bahan",
-        label: "Bahan kartu",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "pvc", label: "PVC 0,76 mm \u2014 standar", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "pet", label: "PET 0,76 mm \u2014 lebih ramah lingkungan", price_delta: 3e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "laminasi-doff", label: "Laminasi doff", price_delta: 2e3, delta_basis: "unit" },
-          { code: "laminasi-glossy", label: "Laminasi glossy", price_delta: 2e3, delta_basis: "unit" },
-          { code: "spot-uv", label: "Spot UV", price_delta: 5e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "slot", label: "Slot tali + lubang", price_delta: 1500, delta_basis: "unit" },
-          { code: "lanyard", label: "Lanyard polos", price_delta: 3500, delta_basis: "unit" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "x-banner",
-    name: "X-Banner",
-    blurb: "Banner portable dengan rangka X, ideal untuk pameran dan promo.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "unit",
-    price_from: 85e3,
-    min_price: 85e3,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 2,
-    sort: 11,
-    active: true,
-    price_note: "Harga per unit X-Banner lengkap dengan rangka.",
-    option_groups: [
-      {
-        code: "ukuran",
-        label: "Ukuran",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "kecil", label: "60 \xD7 160 cm", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "sedang", label: "80 \xD7 180 cm", price_delta: 25e3, delta_basis: "unit" },
-          { code: "besar", label: "90 \xD7 200 cm", price_delta: 4e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "laminasi", label: "Laminasi anti air", price_delta: 15e3, delta_basis: "unit" },
-          { code: "talang", label: "Talang bawah", price_delta: 1e4, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [{ code: "2sisi", label: "Cetak dua sisi", price_delta: 3e4, delta_basis: "unit" }]
-      }
-    ]
-  },
-  {
-    id: "poster-a2",
-    name: "Cetak Poster A2",
-    blurb: "Poster A2 full color untuk display toko dan acara.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "lembar",
-    price_from: 15e3,
-    min_price: 15e3,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 1,
-    sort: 12,
-    active: true,
-    price_note: "Harga per lembar A2, cetak full color satu sisi.",
-    option_groups: [
-      {
-        code: "kertas",
-        label: "Kertas",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "artpaper150", label: "Art Paper 150gr", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "glossy", label: "Glossy 200gr", price_delta: 2e3, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "laminasi", label: "Laminasi doff/glossy", price_delta: 4e3, delta_basis: "unit" },
-          { code: "potong", label: "Potong rapi", price_delta: 1e3, delta_basis: "unit" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "kartu-pos",
-    name: "Kartu Pos",
-    blurb: "Kartu pos cetak full color untuk undangan dan merchandising.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "lembar",
-    price_from: 3500,
-    min_price: 3500,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 2,
-    sort: 13,
-    active: true,
-    price_note: "Harga per lembar kartu pos, sudah termasuk cetak full color.",
-    option_groups: [
-      {
-        code: "bahan",
-        label: "Bahan",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "ac260", label: "Art Carton 260gr", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "ac310", label: "Art Carton 310gr", price_delta: 800, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "laminasi", label: "Laminasi doff", price_delta: 700, delta_basis: "unit" },
-          { code: "spot-uv", label: "Spot UV", price_delta: 1200, delta_basis: "unit" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "stiker-label",
-    name: "Stiker Label Produk",
-    blurb: "Stiker label kemasan dalam berbagai ukuran, siap tempel.",
-    category: "print",
-    pricing_model: "per_unit",
-    unit_label: "lembar",
-    price_from: 500,
-    min_price: 5e4,
-    min_qty: 100,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: true,
-    days: 2,
-    sort: 14,
-    active: true,
-    price_note: "Harga per lembar label. Minimum cetak 100 lembar per desain.",
-    option_groups: [
-      {
-        code: "bahan",
-        label: "Bahan",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "vinyl", label: "Vinyl tahan air", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "kertas", label: "Kertas stiker", price_delta: 0, delta_basis: "unit" },
-          { code: "transparan", label: "Transparan", price_delta: 200, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "bentuk",
-        label: "Bentuk potong",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "kotak", label: "Kotak / persegi", price_delta: 0, delta_basis: "unit", is_default: true },
-          { code: "bundar", label: "Bundar", price_delta: 100, delta_basis: "unit" },
-          { code: "custom", label: "Die cut sesuai bentuk", price_delta: 250, delta_basis: "unit" }
-        ]
-      },
-      {
-        code: "finishing",
-        label: "Finishing",
-        select_type: "multi",
-        required: false,
-        options: [{ code: "laminasi", label: "Laminasi", price_delta: 150, delta_basis: "unit" }]
-      }
-    ]
-  },
-  {
-    id: "foto-produk",
-    name: "Foto Produk",
-    blurb: "Pemotretan dan editing foto produk untuk katalog dan marketplace.",
-    category: "design",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 15e4,
-    min_price: 15e4,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 3,
-    sort: 15,
-    active: true,
-    price_note: "Harga paket foto produk. Produk dikirim ke studio sebelum sesi.",
-    option_groups: [
-      {
-        code: "paket",
-        label: "Jumlah foto",
-        select_type: "single",
-        required: true,
-        options: [
-          { code: "3foto", label: "3 foto", price_delta: 0, delta_basis: "order", is_default: true },
-          { code: "5foto", label: "5 foto", price_delta: 8e4, delta_basis: "order" },
-          { code: "10foto", label: "10 foto", price_delta: 18e4, delta_basis: "order" }
-        ]
-      },
-      {
-        code: "tambahan",
-        label: "Tambahan",
-        select_type: "multi",
-        required: false,
-        options: [
-          { code: "model", label: "Model / props", price_delta: 15e4, delta_basis: "order" },
-          { code: "styling", label: "Art direction & styling", price_delta: 1e5, delta_basis: "order" },
-          { code: "rush", label: "Selesai 2 hari", price_delta: 5e4, delta_basis: "order" }
-        ]
-      }
-    ]
-  },
-  {
-    id: "lain",
-    name: "Belum tahu butuh apa",
-    blurb: "Ceritakan kebutuhanmu secara singkat, kami bantu susun spesifikasinya.",
-    category: "other",
-    pricing_model: "flat",
-    unit_label: "",
-    price_from: 0,
-    min_price: 0,
-    min_qty: 1,
-    max_qty: 1e4,
-    round_to: 0,
-    min_area_m2: 1,
-    requires_file: false,
-    days: 3,
-    sort: 18,
-    active: true,
-    price_note: "Kebutuhan khusus. Admin akan mengonfirmasi harga dan jadwal setelah brief masuk.",
-    option_groups: []
-  }
+	{
+		id: "logo",
+		name: "Logo dan identitas",
+		blurb: "Logo, palet warna, dan panduan pemakaian dasar.",
+		category: "design",
+		pricing_model: "flat",
+		unit_label: "",
+		price_from: 25e4,
+		min_price: 25e4,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: false,
+		days: 5,
+		sort: 1,
+		active: true,
+		price_note: "Harga paket desain. Revisi sesuai paket yang dipilih.",
+		option_groups: [{
+			code: "paket",
+			label: "Paket desain",
+			help: "Pilih kedalaman proses dan jumlah revisi.",
+			select_type: "single",
+			required: true,
+			options: [
+				{
+					code: "basic",
+					label: "Basic — 1 konsep, 2× revisi",
+					price_delta: 0,
+					delta_basis: "order",
+					is_default: true
+				},
+				{
+					code: "standard",
+					label: "Standard — 3 konsep, 4× revisi",
+					price_delta: 2e5,
+					delta_basis: "order"
+				},
+				{
+					code: "premium",
+					label: "Premium — 5 konsep, 6× revisi + file master",
+					price_delta: 55e4,
+					delta_basis: "order"
+				}
+			]
+		}, {
+			code: "tambahan",
+			label: "Tambahan",
+			help: "Opsional, boleh pilih lebih dari satu.",
+			select_type: "multi",
+			required: false,
+			options: [
+				{
+					code: "rush",
+					label: "Pengerjaan cepat 2 hari",
+					price_delta: 1e5,
+					delta_basis: "order"
+				},
+				{
+					code: "brandguide",
+					label: "Panduan warna & tipografi",
+					price_delta: 15e4,
+					delta_basis: "order"
+				},
+				{
+					code: "sosmed",
+					label: "Paket feed IG 3 post",
+					price_delta: 15e4,
+					delta_basis: "order"
+				}
+			]
+		}]
+	},
+	{
+		id: "poster",
+		name: "Poster dan banner",
+		blurb: "Poster acara, spanduk, atau materi promosi cetak.",
+		category: "design",
+		pricing_model: "flat",
+		unit_label: "",
+		price_from: 1e5,
+		min_price: 1e5,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: false,
+		days: 2,
+		sort: 2,
+		active: true,
+		price_note: "Harga desain. Cetak bisa ditambahkan terpisah.",
+		option_groups: [{
+			code: "paket",
+			label: "Paket desain",
+			select_type: "single",
+			required: true,
+			options: [
+				{
+					code: "basic",
+					label: "Basic — 1 poster, 2× revisi",
+					price_delta: 0,
+					delta_basis: "order",
+					is_default: true
+				},
+				{
+					code: "standard",
+					label: "Standard — 3 ukuran poster",
+					price_delta: 18e4,
+					delta_basis: "order"
+				},
+				{
+					code: "premium",
+					label: "Premium — 5 materi + mockup",
+					price_delta: 3e5,
+					delta_basis: "order"
+				}
+			]
+		}, {
+			code: "tambahan",
+			label: "Tambahan",
+			select_type: "multi",
+			required: false,
+			options: [{
+				code: "rush",
+				label: "Pengerjaan cepat 1 hari",
+				price_delta: 5e4,
+				delta_basis: "order"
+			}, {
+				code: "printready",
+				label: "File siap cetak (PDF CMYK)",
+				price_delta: 25e3,
+				delta_basis: "order"
+			}]
+		}]
+	},
+	{
+		id: "feed",
+		name: "Feed Instagram",
+		blurb: "Satu set postingan dengan gaya visual seragam.",
+		category: "design",
+		pricing_model: "flat",
+		unit_label: "",
+		price_from: 15e4,
+		min_price: 15e4,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: false,
+		days: 3,
+		sort: 3,
+		active: true,
+		price_note: "Harga per paket jumlah postingan, bukan per post.",
+		option_groups: [{
+			code: "paket",
+			label: "Jumlah postingan",
+			select_type: "single",
+			required: true,
+			options: [
+				{
+					code: "3post",
+					label: "3 postingan",
+					price_delta: 0,
+					delta_basis: "order",
+					is_default: true
+				},
+				{
+					code: "6post",
+					label: "6 postingan",
+					price_delta: 15e4,
+					delta_basis: "order"
+				},
+				{
+					code: "9post",
+					label: "9 postingan",
+					price_delta: 3e5,
+					delta_basis: "order"
+				}
+			]
+		}, {
+			code: "tambahan",
+			label: "Tambahan",
+			select_type: "multi",
+			required: false,
+			options: [
+				{
+					code: "caption",
+					label: "Caption + hashtag",
+					price_delta: 5e4,
+					delta_basis: "order"
+				},
+				{
+					code: "story",
+					label: "Set story (3 slide)",
+					price_delta: 75e3,
+					delta_basis: "order"
+				},
+				{
+					code: "rush",
+					label: "Pengerjaan cepat 1 hari",
+					price_delta: 75e3,
+					delta_basis: "order"
+				}
+			]
+		}]
+	},
+	{
+		id: "kemasan",
+		name: "Kemasan dan label",
+		blurb: "Label produk, stiker, dan struktur desain kemasan.",
+		category: "design",
+		pricing_model: "flat",
+		unit_label: "",
+		price_from: 3e5,
+		min_price: 3e5,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: false,
+		days: 4,
+		sort: 4,
+		active: true,
+		price_note: "Harga desain kemasan. Cetak menyesuaikan bahan dan jumlah.",
+		option_groups: [{
+			code: "paket",
+			label: "Jumlah varian",
+			select_type: "single",
+			required: true,
+			options: [
+				{
+					code: "1varian",
+					label: "1 varian",
+					price_delta: 0,
+					delta_basis: "order",
+					is_default: true
+				},
+				{
+					code: "3varian",
+					label: "3 varian",
+					price_delta: 25e4,
+					delta_basis: "order"
+				},
+				{
+					code: "5varian",
+					label: "5 varian",
+					price_delta: 45e4,
+					delta_basis: "order"
+				}
+			]
+		}, {
+			code: "tambahan",
+			label: "Tambahan",
+			select_type: "multi",
+			required: false,
+			options: [
+				{
+					code: "mockup",
+					label: "Mockup 3D",
+					price_delta: 1e5,
+					delta_basis: "order"
+				},
+				{
+					code: "dieline",
+					label: "Dieline siap cetak",
+					price_delta: 75e3,
+					delta_basis: "order"
+				},
+				{
+					code: "rush",
+					label: "Pengerjaan cepat 2 hari",
+					price_delta: 1e5,
+					delta_basis: "order"
+				}
+			]
+		}]
+	},
+	{
+		id: "thumbnail",
+		name: "Thumbnail dan cover",
+		blurb: "Thumbnail video, cover podcast, atau sampul publikasi.",
+		category: "design",
+		pricing_model: "flat",
+		unit_label: "",
+		price_from: 6e4,
+		min_price: 6e4,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: false,
+		days: 1,
+		sort: 5,
+		active: true,
+		price_note: "Harga desain thumbnail. File jadi dikirim lewat Drive / WhatsApp.",
+		option_groups: [{
+			code: "paket",
+			label: "Jumlah thumbnail",
+			select_type: "single",
+			required: true,
+			options: [
+				{
+					code: "1buah",
+					label: "1 thumbnail",
+					price_delta: 0,
+					delta_basis: "order",
+					is_default: true
+				},
+				{
+					code: "3buah",
+					label: "3 thumbnail",
+					price_delta: 1e5,
+					delta_basis: "order"
+				},
+				{
+					code: "5buah",
+					label: "5 thumbnail",
+					price_delta: 18e4,
+					delta_basis: "order"
+				}
+			]
+		}, {
+			code: "tambahan",
+			label: "Tambahan",
+			select_type: "multi",
+			required: false,
+			options: [{
+				code: "psd",
+				label: "File master PSD",
+				price_delta: 25e3,
+				delta_basis: "order"
+			}, {
+				code: "rush",
+				label: "Pengerjaan cepat 1 hari",
+				price_delta: 3e4,
+				delta_basis: "order"
+			}]
+		}]
+	},
+	{
+		id: "spanduk-flexi",
+		name: "Spanduk Flexi",
+		blurb: "Cetak banner outdoor tahan cuaca. Harga per meter persegi.",
+		category: "print",
+		pricing_model: "area",
+		unit_label: "m²",
+		price_from: 25e3,
+		min_price: 3e4,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 1e3,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 2,
+		sort: 6,
+		active: true,
+		price_note: "Harga per m² (lebar × tinggi). Minimal 1 m², dibulatkan ke Rp1.000.",
+		option_groups: [
+			{
+				code: "bahan",
+				label: "Bahan",
+				help: "Bahan menentukan ketahanan di luar ruangan.",
+				select_type: "single",
+				required: true,
+				options: [{
+					code: "china280",
+					label: "Flexi China 280gr — standar",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				}, {
+					code: "korea440",
+					label: "Flexi Korea 440gr — lebih tebal",
+					price_delta: 7e3,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "finishing",
+				label: "Finishing",
+				help: "Opsional. Dihitung per m².",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "selongsong",
+					label: "Selongsong atas–bawah",
+					price_delta: 3e3,
+					delta_basis: "unit"
+				}, {
+					code: "talang",
+					label: "Talang keliling",
+					price_delta: 2500,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "mata-ayam",
+				label: "Mata ayam",
+				help: "4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.",
+				select_type: "count",
+				required: false,
+				options: [{
+					code: "pcs",
+					label: "Mata ayam",
+					price_delta: 2e3,
+					delta_basis: "unit",
+					free_qty: 4
+				}]
+			}
+		]
+	},
+	{
+		id: "poster-a3",
+		name: "Cetak Poster A3+",
+		blurb: "Cetak poster A3+ full color, art paper 150gr. Harga per lembar.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "lembar",
+		price_from: 5e3,
+		min_price: 5e3,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 1,
+		sort: 7,
+		active: true,
+		price_note: "Harga per lembar A3+, cetak full color satu sisi.",
+		option_groups: [{
+			code: "kertas",
+			label: "Kertas",
+			select_type: "single",
+			required: true,
+			options: [
+				{
+					code: "artpaper150",
+					label: "Art Paper 150gr",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				},
+				{
+					code: "glossy",
+					label: "Glossy 200gr",
+					price_delta: 2e3,
+					delta_basis: "unit"
+				},
+				{
+					code: "artcarton260",
+					label: "Art Carton 260gr",
+					price_delta: 3e3,
+					delta_basis: "unit"
+				}
+			]
+		}, {
+			code: "finishing",
+			label: "Finishing",
+			select_type: "multi",
+			required: false,
+			options: [
+				{
+					code: "laminasi-doff",
+					label: "Laminasi doff",
+					price_delta: 3e3,
+					delta_basis: "unit"
+				},
+				{
+					code: "laminasi-glossy",
+					label: "Laminasi glossy",
+					price_delta: 3e3,
+					delta_basis: "unit"
+				},
+				{
+					code: "potong",
+					label: "Potong rapi",
+					price_delta: 1e3,
+					delta_basis: "unit"
+				}
+			]
+		}]
+	},
+	{
+		id: "kartu-nama",
+		name: "Cetak Kartu Nama",
+		blurb: "Kartu nama art carton, 1 box isi 100 lembar. Harga per box.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "box",
+		price_from: 3e4,
+		min_price: 3e4,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 2,
+		sort: 8,
+		active: true,
+		price_note: "Harga per box (100 lembar), sudah termasuk box kartu nama.",
+		option_groups: [
+			{
+				code: "sisi",
+				label: "Cetak sisi",
+				select_type: "single",
+				required: true,
+				options: [{
+					code: "1sisi",
+					label: "1 sisi",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				}, {
+					code: "2sisi",
+					label: "2 sisi",
+					price_delta: 1e4,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "bahan",
+				label: "Bahan",
+				select_type: "single",
+				required: true,
+				options: [{
+					code: "ac260",
+					label: "Art Carton 260gr",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				}, {
+					code: "ac310",
+					label: "Art Carton 310gr — lebih tebal",
+					price_delta: 1e4,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "finishing",
+				label: "Finishing",
+				select_type: "multi",
+				required: false,
+				options: [
+					{
+						code: "laminasi-doff",
+						label: "Laminasi doff",
+						price_delta: 15e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "laminasi-glossy",
+						label: "Laminasi glossy",
+						price_delta: 15e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "spot-uv",
+						label: "Spot UV",
+						price_delta: 3e4,
+						delta_basis: "unit"
+					}
+				]
+			}
+		]
+	},
+	{
+		id: "stiker-vinyl",
+		name: "Cetak Stiker Vinyl A3+",
+		blurb: "Stiker vinyl tahan air, ukuran A3+. Harga per lembar.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "lembar",
+		price_from: 1e4,
+		min_price: 1e4,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 2,
+		sort: 9,
+		active: true,
+		price_note: "Harga per lembar A3+, pilihan potong kiss cut atau die cut tersedia.",
+		option_groups: [
+			{
+				code: "bahan",
+				label: "Bahan",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "vinyl",
+						label: "Vinyl — tahan air",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "transparan",
+						label: "Vinyl transparan",
+						price_delta: 3e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "chrome",
+						label: "Vinyl chrome",
+						price_delta: 8e3,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "cutting",
+				label: "Potong",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "tanpa",
+						label: "Tanpa potong",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "kiss",
+						label: "Kiss cut",
+						price_delta: 5e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "die",
+						label: "Die cut sesuai bentuk",
+						price_delta: 1e4,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "finishing",
+				label: "Finishing",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "laminasi",
+					label: "Laminasi doff/glossy",
+					price_delta: 3e3,
+					delta_basis: "unit"
+				}]
+			}
+		]
+	},
+	{
+		id: "kaos-dtf",
+		name: "Kaos Sablon DTF",
+		blurb: "Kaos cotton combed 30s, sablon DTF full color. Minimum 1 pcs.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "pcs",
+		price_from: 65e3,
+		min_price: 65e3,
+		min_qty: 1,
+		max_qty: 500,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 3,
+		sort: 10,
+		active: true,
+		price_note: "Harga per pcs sudah termasuk kaos cotton combed + sablon DTF 1 titik.",
+		option_groups: [
+			{
+				code: "jenis",
+				label: "Jenis kaos",
+				help: "Reguler: potongan standar. Oversized: lebih longgar dan lebih lebar.",
+				select_type: "single",
+				required: true,
+				options: [{
+					code: "reguler",
+					label: "Reguler",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				}, {
+					code: "oversized",
+					label: "Oversized",
+					price_delta: 1e4,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "warna",
+				label: "Warna kaos",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "putih",
+						label: "Putih",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "hitam",
+						label: "Hitam",
+						price_delta: 0,
+						delta_basis: "unit"
+					},
+					{
+						code: "navy",
+						label: "Navy",
+						price_delta: 0,
+						delta_basis: "unit"
+					},
+					{
+						code: "abu",
+						label: "Abu-abu",
+						price_delta: 0,
+						delta_basis: "unit"
+					},
+					{
+						code: "maroon",
+						label: "Maroon",
+						price_delta: 0,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "rincian",
+				label: "Rincian ukuran",
+				help: "Isi jumlah pcs per ukuran. Total harus sama dengan jumlah pesanan.",
+				select_type: "breakdown",
+				required: true,
+				options: [
+					{
+						code: "s",
+						label: "S",
+						price_delta: 0,
+						delta_basis: "unit"
+					},
+					{
+						code: "m",
+						label: "M",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "l",
+						label: "L",
+						price_delta: 0,
+						delta_basis: "unit"
+					},
+					{
+						code: "xl",
+						label: "XL",
+						price_delta: 0,
+						delta_basis: "unit"
+					},
+					{
+						code: "xxl",
+						label: "XXL",
+						price_delta: 5e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "xxxl",
+						label: "XXXL",
+						price_delta: 1e4,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "titik",
+				label: "Jumlah titik sablon",
+				help: "Titik tambahan dihitung per pcs.",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "1",
+						label: "1 titik (depan)",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "2",
+						label: "2 titik (depan + belakang)",
+						price_delta: 1e4,
+						delta_basis: "unit"
+					},
+					{
+						code: "3",
+						label: "3 titik (depan, belakang, lengan)",
+						price_delta: 2e4,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "bahan",
+				label: "Bahan kaos",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "combed30",
+						label: "Cotton Combed 30s",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "combed24",
+						label: "Cotton Combed 24s (lebih tebal)",
+						price_delta: 5e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "combed40",
+						label: "Cotton Combed 40s (premium)",
+						price_delta: 15e3,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "tambahan",
+				label: "Tambahan",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "lengan-panjang",
+					label: "Lengan panjang",
+					price_delta: 2e4,
+					delta_basis: "unit"
+				}, {
+					code: "rush",
+					label: "Pengerjaan cepat 1 hari",
+					price_delta: 15e3,
+					delta_basis: "unit"
+				}]
+			}
+		]
+	},
+	{
+		id: "id-card",
+		name: "ID Card PVC",
+		blurb: "Kartu identitas CR80 sudut membulat, cetak UV dua sisi, plus slot tali.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "pcs",
+		price_from: 12e3,
+		min_price: 12e3,
+		min_qty: 1,
+		max_qty: 1e3,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 2,
+		sort: 8.5,
+		active: true,
+		price_note: "Harga per pcs. Ukuran CR80 8,6 × 5,4 cm, bahan PVC/PET 0,76 mm, sudut membulat. Sudah termasuk finishing standar.",
+		option_groups: [
+			{
+				code: "orientasi",
+				label: "Orientasi kartu",
+				help: "Potret menukar sisi CR80 menjadi 5,4 × 8,6 cm.",
+				select_type: "single",
+				required: true,
+				options: [{
+					code: "lanskap",
+					label: "Lanskap (8,6 × 5,4 cm)",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				}, {
+					code: "potret",
+					label: "Potret (5,4 × 8,6 cm)",
+					price_delta: 0,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "sisi",
+				label: "Cetak sisi",
+				help: "Pilih dua sisi untuk data atau desain di bagian belakang kartu.",
+				select_type: "single",
+				required: true,
+				options: [{
+					code: "1sisi",
+					label: "1 sisi",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				}, {
+					code: "2sisi",
+					label: "2 sisi — bolak-balik",
+					price_delta: 5e3,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "bahan",
+				label: "Bahan kartu",
+				select_type: "single",
+				required: true,
+				options: [{
+					code: "pvc",
+					label: "PVC 0,76 mm — standar",
+					price_delta: 0,
+					delta_basis: "unit",
+					is_default: true
+				}, {
+					code: "pet",
+					label: "PET 0,76 mm — lebih ramah lingkungan",
+					price_delta: 3e3,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "finishing",
+				label: "Finishing",
+				select_type: "multi",
+				required: false,
+				options: [
+					{
+						code: "laminasi-doff",
+						label: "Laminasi doff",
+						price_delta: 2e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "laminasi-glossy",
+						label: "Laminasi glossy",
+						price_delta: 2e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "spot-uv",
+						label: "Spot UV",
+						price_delta: 5e3,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "tambahan",
+				label: "Tambahan",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "slot",
+					label: "Slot tali + lubang",
+					price_delta: 1500,
+					delta_basis: "unit"
+				}, {
+					code: "lanyard",
+					label: "Lanyard polos",
+					price_delta: 3500,
+					delta_basis: "unit"
+				}]
+			}
+		]
+	},
+	{
+		id: "x-banner",
+		name: "X-Banner",
+		blurb: "Banner portable dengan rangka X, ideal untuk pameran dan promo.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "unit",
+		price_from: 85e3,
+		min_price: 85e3,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 2,
+		sort: 11,
+		active: true,
+		price_note: "Harga per unit X-Banner lengkap dengan rangka.",
+		option_groups: [
+			{
+				code: "ukuran",
+				label: "Ukuran",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "kecil",
+						label: "60 × 160 cm",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "sedang",
+						label: "80 × 180 cm",
+						price_delta: 25e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "besar",
+						label: "90 × 200 cm",
+						price_delta: 4e4,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "finishing",
+				label: "Finishing",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "laminasi",
+					label: "Laminasi anti air",
+					price_delta: 15e3,
+					delta_basis: "unit"
+				}, {
+					code: "talang",
+					label: "Talang bawah",
+					price_delta: 1e4,
+					delta_basis: "unit"
+				}]
+			},
+			{
+				code: "tambahan",
+				label: "Tambahan",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "2sisi",
+					label: "Cetak dua sisi",
+					price_delta: 3e4,
+					delta_basis: "unit"
+				}]
+			}
+		]
+	},
+	{
+		id: "poster-a2",
+		name: "Cetak Poster A2",
+		blurb: "Poster A2 full color untuk display toko dan acara.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "lembar",
+		price_from: 15e3,
+		min_price: 15e3,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 1,
+		sort: 12,
+		active: true,
+		price_note: "Harga per lembar A2, cetak full color satu sisi.",
+		option_groups: [{
+			code: "kertas",
+			label: "Kertas",
+			select_type: "single",
+			required: true,
+			options: [{
+				code: "artpaper150",
+				label: "Art Paper 150gr",
+				price_delta: 0,
+				delta_basis: "unit",
+				is_default: true
+			}, {
+				code: "glossy",
+				label: "Glossy 200gr",
+				price_delta: 2e3,
+				delta_basis: "unit"
+			}]
+		}, {
+			code: "finishing",
+			label: "Finishing",
+			select_type: "multi",
+			required: false,
+			options: [{
+				code: "laminasi",
+				label: "Laminasi doff/glossy",
+				price_delta: 4e3,
+				delta_basis: "unit"
+			}, {
+				code: "potong",
+				label: "Potong rapi",
+				price_delta: 1e3,
+				delta_basis: "unit"
+			}]
+		}]
+	},
+	{
+		id: "kartu-pos",
+		name: "Kartu Pos",
+		blurb: "Kartu pos cetak full color untuk undangan dan merchandising.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "lembar",
+		price_from: 3500,
+		min_price: 3500,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 2,
+		sort: 13,
+		active: true,
+		price_note: "Harga per lembar kartu pos, sudah termasuk cetak full color.",
+		option_groups: [{
+			code: "bahan",
+			label: "Bahan",
+			select_type: "single",
+			required: true,
+			options: [{
+				code: "ac260",
+				label: "Art Carton 260gr",
+				price_delta: 0,
+				delta_basis: "unit",
+				is_default: true
+			}, {
+				code: "ac310",
+				label: "Art Carton 310gr",
+				price_delta: 800,
+				delta_basis: "unit"
+			}]
+		}, {
+			code: "finishing",
+			label: "Finishing",
+			select_type: "multi",
+			required: false,
+			options: [{
+				code: "laminasi",
+				label: "Laminasi doff",
+				price_delta: 700,
+				delta_basis: "unit"
+			}, {
+				code: "spot-uv",
+				label: "Spot UV",
+				price_delta: 1200,
+				delta_basis: "unit"
+			}]
+		}]
+	},
+	{
+		id: "stiker-label",
+		name: "Stiker Label Produk",
+		blurb: "Stiker label kemasan dalam berbagai ukuran, siap tempel.",
+		category: "print",
+		pricing_model: "per_unit",
+		unit_label: "lembar",
+		price_from: 500,
+		min_price: 5e4,
+		min_qty: 100,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: true,
+		days: 2,
+		sort: 14,
+		active: true,
+		price_note: "Harga per lembar label. Minimum cetak 100 lembar per desain.",
+		option_groups: [
+			{
+				code: "bahan",
+				label: "Bahan",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "vinyl",
+						label: "Vinyl tahan air",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "kertas",
+						label: "Kertas stiker",
+						price_delta: 0,
+						delta_basis: "unit"
+					},
+					{
+						code: "transparan",
+						label: "Transparan",
+						price_delta: 200,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "bentuk",
+				label: "Bentuk potong",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "kotak",
+						label: "Kotak / persegi",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "bundar",
+						label: "Bundar",
+						price_delta: 100,
+						delta_basis: "unit"
+					},
+					{
+						code: "custom",
+						label: "Die cut sesuai bentuk",
+						price_delta: 250,
+						delta_basis: "unit"
+					}
+				]
+			},
+			{
+				code: "finishing",
+				label: "Finishing",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "laminasi",
+					label: "Laminasi",
+					price_delta: 150,
+					delta_basis: "unit"
+				}]
+			}
+		]
+	},
+	{
+		id: "foto-produk",
+		name: "Foto Produk",
+		blurb: "Pemotretan dan editing foto produk untuk katalog dan marketplace.",
+		category: "design",
+		pricing_model: "flat",
+		unit_label: "",
+		price_from: 15e4,
+		min_price: 15e4,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: false,
+		days: 3,
+		sort: 15,
+		active: true,
+		price_note: "Harga paket foto produk. Produk dikirim ke studio sebelum sesi.",
+		option_groups: [{
+			code: "paket",
+			label: "Jumlah foto",
+			select_type: "single",
+			required: true,
+			options: [
+				{
+					code: "3foto",
+					label: "3 foto",
+					price_delta: 0,
+					delta_basis: "order",
+					is_default: true
+				},
+				{
+					code: "5foto",
+					label: "5 foto",
+					price_delta: 8e4,
+					delta_basis: "order"
+				},
+				{
+					code: "10foto",
+					label: "10 foto",
+					price_delta: 18e4,
+					delta_basis: "order"
+				}
+			]
+		}, {
+			code: "tambahan",
+			label: "Tambahan",
+			select_type: "multi",
+			required: false,
+			options: [
+				{
+					code: "model",
+					label: "Model / props",
+					price_delta: 15e4,
+					delta_basis: "order"
+				},
+				{
+					code: "styling",
+					label: "Art direction & styling",
+					price_delta: 1e5,
+					delta_basis: "order"
+				},
+				{
+					code: "rush",
+					label: "Selesai 2 hari",
+					price_delta: 5e4,
+					delta_basis: "order"
+				}
+			]
+		}]
+	},
+	{
+		id: "lain",
+		name: "Belum tahu butuh apa",
+		blurb: "Ceritakan kebutuhanmu secara singkat, kami bantu susun spesifikasinya.",
+		category: "other",
+		pricing_model: "flat",
+		unit_label: "",
+		price_from: 0,
+		min_price: 0,
+		min_qty: 1,
+		max_qty: 1e4,
+		round_to: 0,
+		min_area_m2: 1,
+		requires_file: false,
+		days: 3,
+		sort: 18,
+		active: true,
+		price_note: "Kebutuhan khusus. Admin akan mengonfirmasi harga dan jadwal setelah brief masuk.",
+		option_groups: []
+	}
 ];
-var INITIAL_PROMOS = [
-  {
-    id: "promo-1",
-    code: "HEMAT10",
-    description: "Diskon 10% untuk semua layanan desain dan cetak (maks. Rp75.000)",
-    type: "percent",
-    value: 10,
-    min_order: 1e5,
-    max_discount: 75e3,
-    active: true,
-    used_count: 14
-  },
-  {
-    id: "promo-2",
-    code: "DESAIN50",
-    description: "Potongan langsung Rp50.000 untuk transaksi minimal Rp250.000",
-    type: "fixed",
-    value: 5e4,
-    min_order: 25e4,
-    max_discount: null,
-    active: true,
-    used_count: 6
-  }
-];
+var INITIAL_PROMOS = [{
+	id: "promo-1",
+	code: "HEMAT10",
+	description: "Diskon 10% untuk semua layanan desain dan cetak (maks. Rp75.000)",
+	type: "percent",
+	value: 10,
+	min_order: 1e5,
+	max_discount: 75e3,
+	active: true,
+	used_count: 14
+}, {
+	id: "promo-2",
+	code: "DESAIN50",
+	description: "Potongan langsung Rp50.000 untuk transaksi minimal Rp250.000",
+	type: "fixed",
+	value: 5e4,
+	min_order: 25e4,
+	max_discount: null,
+	active: true,
+	used_count: 6
+}];
 var INITIAL_REVIEWS = [
-  {
-    id: "rev-1",
-    order_code: "INT-281126001",
-    name: "Yogi D.",
-    role: "Pemilik Usaha Kuliner",
-    rating: 5,
-    comment: "Hasil rapi dan cepat, komunikasi enak dan spesifikasi cetak sesuai dengan hitungan di awal.",
-    approved: true,
-    created_at: "2026-11-28T10:15:00.000Z"
-  },
-  {
-    id: "rev-2",
-    order_code: "INT-291126002",
-    name: "Raka Pratama",
-    role: "Koordinator Event Kampus",
-    rating: 5,
-    comment: "Spanduk flexi dan X-Banner tepat waktu sebelum hari H. Warna hasil cetak akurat.",
-    approved: true,
-    created_at: "2026-11-29T14:20:00.000Z"
-  },
-  {
-    id: "rev-3",
-    order_code: "INT-301126001",
-    name: "Nadia Kusuma",
-    role: "Founder Brand Skincare Lokal",
-    rating: 5,
-    comment: "Desain kemasan dan stiker vinyl sangat presisi. Link pelacakan memudahkan tim memantau progres.",
-    approved: true,
-    created_at: "2026-11-30T09:40:00.000Z"
-  }
+	{
+		id: "rev-1",
+		order_code: "INT-281126001",
+		name: "Yogi D.",
+		role: "Pemilik Usaha Kuliner",
+		rating: 5,
+		comment: "Hasil rapi dan cepat, komunikasi enak dan spesifikasi cetak sesuai dengan hitungan di awal.",
+		approved: true,
+		created_at: "2026-11-28T10:15:00.000Z"
+	},
+	{
+		id: "rev-2",
+		order_code: "INT-291126002",
+		name: "Raka Pratama",
+		role: "Koordinator Event Kampus",
+		rating: 5,
+		comment: "Spanduk flexi dan X-Banner tepat waktu sebelum hari H. Warna hasil cetak akurat.",
+		approved: true,
+		created_at: "2026-11-29T14:20:00.000Z"
+	},
+	{
+		id: "rev-3",
+		order_code: "INT-301126001",
+		name: "Nadia Kusuma",
+		role: "Founder Brand Skincare Lokal",
+		rating: 5,
+		comment: "Desain kemasan dan stiker vinyl sangat presisi. Link pelacakan memudahkan tim memantau progres.",
+		approved: true,
+		created_at: "2026-11-30T09:40:00.000Z"
+	}
 ];
 var INITIAL_ORDERS = [
-  {
-    id: 1,
-    code: "INT-011226001",
-    service_id: "logo",
-    service_label: "Logo dan identitas",
-    category: "design",
-    name: "Raka Pratama",
-    wa: "6281234567890",
-    brief: "Rebranding kedai kopi artisan bernama Kopi Sumbu. Nuansa monokrom bersih dengan aksen tembaga.",
-    file_link: "https://drive.google.com/drive/folders/kopi-sumbu-brief",
-    qty: 1,
-    width_cm: null,
-    height_cm: null,
-    unit_label: "paket",
-    unit_rate: 25e4,
-    subtotal: 6e5,
-    discount_amount: 6e4,
-    promo_code: "HEMAT10",
-    price: 54e4,
-    paid: true,
-    payment_status: "approved",
-    payment_proof_note: "BCA ref #88412 a.n. Raka Pratama",
-    status: "dikerjakan",
-    deadline_at: new Date(Date.now() + 2 * 864e5).toISOString(),
-    production_tasks: seedProductionTasks("logo", "design", 2),
-    admin_note: "Konsep 1 dan 2 sudah masuk tahap vektorisasi.",
-    snapshot: {
-      version: 1,
-      mode: "flat",
-      summary: "Paket desain: Standard \u2014 3 konsep, 4\xD7 revisi\nTambahan: Panduan warna & tipografi",
-      qty: null,
-      unit: "unit",
-      width_cm: null,
-      height_cm: null,
-      area_m2: null,
-      rate: 25e4,
-      base_amount: 25e4,
-      lines: [
-        { label: "Logo dan identitas", detail: "Harga paket dasar", amount: 25e4 },
-        { label: "Paket desain: Standard \u2014 3 konsep, 4\xD7 revisi", detail: "+Rp200.000 sekali", amount: 2e5 },
-        { label: "Tambahan: Panduan warna & tipografi", detail: "+Rp150.000 sekali", amount: 15e4 }
-      ],
-      options: [
-        { group: "paket", group_label: "Paket desain", code: "standard", label: "Standard \u2014 3 konsep, 4\xD7 revisi", amount: 2e5 },
-        { group: "tambahan", group_label: "Tambahan", code: "brandguide", label: "Panduan warna & tipografi", amount: 15e4 }
-      ],
-      subtotal: 6e5,
-      min_adjustment: 0,
-      rounding_adjustment: 0,
-      total: 6e5
-    },
-    created_at: new Date(Date.now() - 3 * 864e5).toISOString(),
-    updated_at: new Date(Date.now() - 1 * 864e5).toISOString()
-  },
-  {
-    id: 2,
-    code: "INT-011226002",
-    service_id: "spanduk-flexi",
-    service_label: "Spanduk Flexi",
-    category: "print",
-    name: "Nadia Kusuma",
-    wa: "6281398765432",
-    brief: "Spanduk grand opening booth pameran. Mata ayam tiap 50 cm keliling.",
-    file_link: "https://drive.google.com/file/d/booth-banner-cmyk",
-    qty: 6,
-    width_cm: 300,
-    height_cm: 200,
-    unit_label: "m\xB2",
-    unit_rate: 25e3,
-    subtotal: 204e3,
-    discount_amount: 0,
-    promo_code: "",
-    price: 204e3,
-    paid: false,
-    payment_status: "pending_review",
-    payment_proof_note: "Sudah transfer BCA Rp204.000 atas nama Nadia K.",
-    payment_proof_at: new Date(Date.now() - 3 * 36e5).toISOString(),
-    status: "menunggu",
-    deadline_at: new Date(Date.now() + 5 * 36e5).toISOString(),
-    production_tasks: seedProductionTasks("spanduk-flexi", "print", 0),
-    admin_note: "Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.",
-    snapshot: {
-      version: 1,
-      mode: "area",
-      summary: "Ukuran: 300 \xD7 200 cm (6 m\xB2, tagih 6 m\xB2)\nBahan: Flexi Korea 440gr \u2014 lebih tebal\nFinishing: Mata ayam",
-      qty: 6,
-      unit: "m\xB2",
-      width_cm: 300,
-      height_cm: 200,
-      area_m2: 6,
-      rate: 25e3,
-      base_amount: 15e4,
-      lines: [
-        { label: "Spanduk Flexi", detail: "6 m\xB2 \xD7 Rp25.000", amount: 15e4 },
-        { label: "Bahan: Flexi Korea 440gr \u2014 lebih tebal", detail: "+Rp7.000/m\xB2", amount: 42e3 },
-        { label: "Finishing: Mata ayam", detail: "+Rp2.000/m\xB2", amount: 12e3 }
-      ],
-      options: [
-        { group: "bahan", group_label: "Bahan", code: "korea440", label: "Flexi Korea 440gr \u2014 lebih tebal", amount: 42e3 },
-        { group: "finishing", group_label: "Finishing", code: "mata-ayam", label: "Mata ayam", amount: 12e3 }
-      ],
-      subtotal: 204e3,
-      min_adjustment: 0,
-      rounding_adjustment: 0,
-      total: 204e3
-    },
-    created_at: new Date(Date.now() - 1 * 864e5).toISOString(),
-    updated_at: new Date(Date.now() - 3 * 36e5).toISOString()
-  },
-  {
-    id: 3,
-    code: "INT-301126001",
-    service_id: "kaos-dtf",
-    service_label: "Kaos Sablon DTF",
-    category: "print",
-    name: "Dimas Wijaya",
-    wa: "6285711223344",
-    brief: "Kaos panitia seminar teknologi warna hitam pekat, logo depan kiri dan tipografi besar di punggung.",
-    file_link: "https://drive.google.com/drive/folders/kaos-panitia",
-    qty: 12,
-    width_cm: null,
-    height_cm: null,
-    unit_label: "pcs",
-    unit_rate: 65e3,
-    subtotal: 96e4,
-    discount_amount: 5e4,
-    promo_code: "DESAIN50",
-    price: 91e4,
-    paid: true,
-    payment_status: "approved",
-    status: "selesai",
-    deadline_at: new Date(Date.now() - 1 * 864e5).toISOString(),
-    production_tasks: seedProductionTasks("kaos-dtf", "print", 7),
-    admin_note: "Sudah dipacking dan diambil kurir.",
-    snapshot: {
-      version: 1,
-      mode: "per_unit",
-      summary: "Jumlah: 12 pcs\nUkuran kaos: L\nPosisi sablon: Depan + belakang\nBahan kaos: Cotton Combed 24s (lebih tebal)",
-      qty: 12,
-      unit: "pcs",
-      width_cm: null,
-      height_cm: null,
-      area_m2: null,
-      rate: 65e3,
-      base_amount: 78e4,
-      lines: [
-        { label: "Kaos Sablon DTF", detail: "12 pcs \xD7 Rp65.000", amount: 78e4 },
-        { label: "Posisi sablon: Depan + belakang", detail: "+Rp10.000/pcs", amount: 12e4 },
-        { label: "Bahan kaos: Cotton Combed 24s (lebih tebal)", detail: "+Rp5.000/pcs", amount: 6e4 }
-      ],
-      options: [],
-      subtotal: 96e4,
-      min_adjustment: 0,
-      rounding_adjustment: 0,
-      total: 96e4
-    },
-    created_at: new Date(Date.now() - 5 * 864e5).toISOString(),
-    updated_at: new Date(Date.now() - 1 * 864e5).toISOString()
-  },
-  {
-    id: 4,
-    code: "INT-291126003",
-    service_id: "kartu-nama",
-    service_label: "Cetak Kartu Nama",
-    category: "print",
-    name: "Raka Pratama",
-    wa: "6281234567890",
-    brief: "Kartu nama tim sales dengan laminasi doff dan cetak bolak-balik.",
-    file_link: "https://drive.google.com/file/d/kartu-nama-raka",
-    qty: 4,
-    width_cm: null,
-    height_cm: null,
-    unit_label: "box",
-    unit_rate: 3e4,
-    subtotal: 22e4,
-    discount_amount: 0,
-    promo_code: "",
-    price: 22e4,
-    paid: true,
-    payment_status: "approved",
-    status: "revisi",
-    deadline_at: new Date(Date.now() + 1 * 864e5).toISOString(),
-    production_tasks: seedProductionTasks("kartu-nama", "print", 3),
-    admin_note: "Klien minta penyesuaian margin QR pada sisi belakang.",
-    snapshot: {
-      version: 1,
-      mode: "per_unit",
-      summary: "Jumlah: 4 box\nCetak sisi: 2 sisi\nBahan: Art Carton 260gr\nFinishing: Laminasi doff",
-      qty: 4,
-      unit: "box",
-      width_cm: null,
-      height_cm: null,
-      area_m2: null,
-      rate: 3e4,
-      base_amount: 12e4,
-      lines: [
-        { label: "Cetak Kartu Nama", detail: "4 box \xD7 Rp30.000", amount: 12e4 },
-        { label: "Cetak sisi: 2 sisi", detail: "+Rp10.000/box", amount: 4e4 },
-        { label: "Finishing: Laminasi doff", detail: "+Rp15.000/box", amount: 6e4 }
-      ],
-      options: [],
-      subtotal: 22e4,
-      min_adjustment: 0,
-      rounding_adjustment: 0,
-      total: 22e4
-    },
-    created_at: new Date(Date.now() - 4 * 864e5).toISOString(),
-    updated_at: new Date(Date.now() - 6 * 36e5).toISOString()
-  },
-  {
-    id: 5,
-    code: "INT-281126002",
-    service_id: "kemasan",
-    service_label: "Kemasan dan label",
-    category: "design",
-    name: "Sinta Maharani",
-    wa: "6287899001122",
-    brief: "Desain pouch kopi 250gr 3 varian rasa (Gayo, Toraja, Kintamani) dengan dieline cetak.",
-    file_link: "",
-    qty: 1,
-    width_cm: null,
-    height_cm: null,
-    unit_label: "paket",
-    unit_rate: 3e5,
-    subtotal: 625e3,
-    discount_amount: 0,
-    promo_code: "",
-    price: 625e3,
-    paid: true,
-    payment_status: "approved",
-    status: "selesai",
-    deadline_at: new Date(Date.now() - 2 * 864e5).toISOString(),
-    production_tasks: seedProductionTasks("kemasan", "print", 7),
-    admin_note: "Master PDF & AI dikirim via Drive.",
-    snapshot: null,
-    created_at: new Date(Date.now() - 6 * 864e5).toISOString(),
-    updated_at: new Date(Date.now() - 2 * 864e5).toISOString()
-  }
+	{
+		id: 1,
+		code: "INT-011226001",
+		service_id: "logo",
+		service_label: "Logo dan identitas",
+		category: "design",
+		name: "Raka Pratama",
+		wa: "6281234567890",
+		brief: "Rebranding kedai kopi artisan bernama Kopi Sumbu. Nuansa monokrom bersih dengan aksen tembaga.",
+		file_link: "https://drive.google.com/drive/folders/kopi-sumbu-brief",
+		qty: 1,
+		width_cm: null,
+		height_cm: null,
+		unit_label: "paket",
+		unit_rate: 25e4,
+		subtotal: 6e5,
+		discount_amount: 6e4,
+		promo_code: "HEMAT10",
+		price: 54e4,
+		paid: true,
+		payment_status: "approved",
+		payment_proof_note: "BCA ref #88412 a.n. Raka Pratama",
+		status: "dikerjakan",
+		deadline_at: new Date(Date.now() + 1728e5).toISOString(),
+		production_tasks: seedProductionTasks("logo", "design", 2),
+		admin_note: "Konsep 1 dan 2 sudah masuk tahap vektorisasi.",
+		snapshot: {
+			version: 1,
+			mode: "flat",
+			summary: "Paket desain: Standard — 3 konsep, 4× revisi\nTambahan: Panduan warna & tipografi",
+			qty: null,
+			unit: "unit",
+			width_cm: null,
+			height_cm: null,
+			area_m2: null,
+			rate: 25e4,
+			base_amount: 25e4,
+			lines: [
+				{
+					label: "Logo dan identitas",
+					detail: "Harga paket dasar",
+					amount: 25e4
+				},
+				{
+					label: "Paket desain: Standard — 3 konsep, 4× revisi",
+					detail: "+Rp200.000 sekali",
+					amount: 2e5
+				},
+				{
+					label: "Tambahan: Panduan warna & tipografi",
+					detail: "+Rp150.000 sekali",
+					amount: 15e4
+				}
+			],
+			options: [{
+				group: "paket",
+				group_label: "Paket desain",
+				code: "standard",
+				label: "Standard — 3 konsep, 4× revisi",
+				amount: 2e5
+			}, {
+				group: "tambahan",
+				group_label: "Tambahan",
+				code: "brandguide",
+				label: "Panduan warna & tipografi",
+				amount: 15e4
+			}],
+			subtotal: 6e5,
+			min_adjustment: 0,
+			rounding_adjustment: 0,
+			total: 6e5
+		},
+		created_at: (/* @__PURE__ */ new Date(Date.now() - 2592e5)).toISOString(),
+		updated_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString()
+	},
+	{
+		id: 2,
+		code: "INT-011226002",
+		service_id: "spanduk-flexi",
+		service_label: "Spanduk Flexi",
+		category: "print",
+		name: "Nadia Kusuma",
+		wa: "6281398765432",
+		brief: "Spanduk grand opening booth pameran. Mata ayam tiap 50 cm keliling.",
+		file_link: "https://drive.google.com/file/d/booth-banner-cmyk",
+		qty: 6,
+		width_cm: 300,
+		height_cm: 200,
+		unit_label: "m²",
+		unit_rate: 25e3,
+		subtotal: 204e3,
+		discount_amount: 0,
+		promo_code: "",
+		price: 204e3,
+		paid: false,
+		payment_status: "pending_review",
+		payment_proof_note: "Sudah transfer BCA Rp204.000 atas nama Nadia K.",
+		payment_proof_at: (/* @__PURE__ */ new Date(Date.now() - 108e5)).toISOString(),
+		status: "menunggu",
+		deadline_at: new Date(Date.now() + 18e6).toISOString(),
+		production_tasks: seedProductionTasks("spanduk-flexi", "print", 0),
+		admin_note: "Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.",
+		snapshot: {
+			version: 1,
+			mode: "area",
+			summary: "Ukuran: 300 × 200 cm (6 m², tagih 6 m²)\nBahan: Flexi Korea 440gr — lebih tebal\nFinishing: Mata ayam",
+			qty: 6,
+			unit: "m²",
+			width_cm: 300,
+			height_cm: 200,
+			area_m2: 6,
+			rate: 25e3,
+			base_amount: 15e4,
+			lines: [
+				{
+					label: "Spanduk Flexi",
+					detail: "6 m² × Rp25.000",
+					amount: 15e4
+				},
+				{
+					label: "Bahan: Flexi Korea 440gr — lebih tebal",
+					detail: "+Rp7.000/m²",
+					amount: 42e3
+				},
+				{
+					label: "Finishing: Mata ayam",
+					detail: "+Rp2.000/m²",
+					amount: 12e3
+				}
+			],
+			options: [{
+				group: "bahan",
+				group_label: "Bahan",
+				code: "korea440",
+				label: "Flexi Korea 440gr — lebih tebal",
+				amount: 42e3
+			}, {
+				group: "finishing",
+				group_label: "Finishing",
+				code: "mata-ayam",
+				label: "Mata ayam",
+				amount: 12e3
+			}],
+			subtotal: 204e3,
+			min_adjustment: 0,
+			rounding_adjustment: 0,
+			total: 204e3
+		},
+		created_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString(),
+		updated_at: (/* @__PURE__ */ new Date(Date.now() - 108e5)).toISOString()
+	},
+	{
+		id: 3,
+		code: "INT-301126001",
+		service_id: "kaos-dtf",
+		service_label: "Kaos Sablon DTF",
+		category: "print",
+		name: "Dimas Wijaya",
+		wa: "6285711223344",
+		brief: "Kaos panitia seminar teknologi warna hitam pekat, logo depan kiri dan tipografi besar di punggung.",
+		file_link: "https://drive.google.com/drive/folders/kaos-panitia",
+		qty: 12,
+		width_cm: null,
+		height_cm: null,
+		unit_label: "pcs",
+		unit_rate: 65e3,
+		subtotal: 96e4,
+		discount_amount: 5e4,
+		promo_code: "DESAIN50",
+		price: 91e4,
+		paid: true,
+		payment_status: "approved",
+		status: "selesai",
+		deadline_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString(),
+		production_tasks: seedProductionTasks("kaos-dtf", "print", 7),
+		admin_note: "Sudah dipacking dan diambil kurir.",
+		snapshot: {
+			version: 1,
+			mode: "per_unit",
+			summary: "Jumlah: 12 pcs\nUkuran kaos: L\nPosisi sablon: Depan + belakang\nBahan kaos: Cotton Combed 24s (lebih tebal)",
+			qty: 12,
+			unit: "pcs",
+			width_cm: null,
+			height_cm: null,
+			area_m2: null,
+			rate: 65e3,
+			base_amount: 78e4,
+			lines: [
+				{
+					label: "Kaos Sablon DTF",
+					detail: "12 pcs × Rp65.000",
+					amount: 78e4
+				},
+				{
+					label: "Posisi sablon: Depan + belakang",
+					detail: "+Rp10.000/pcs",
+					amount: 12e4
+				},
+				{
+					label: "Bahan kaos: Cotton Combed 24s (lebih tebal)",
+					detail: "+Rp5.000/pcs",
+					amount: 6e4
+				}
+			],
+			options: [],
+			subtotal: 96e4,
+			min_adjustment: 0,
+			rounding_adjustment: 0,
+			total: 96e4
+		},
+		created_at: (/* @__PURE__ */ new Date(Date.now() - 432e6)).toISOString(),
+		updated_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString()
+	},
+	{
+		id: 4,
+		code: "INT-291126003",
+		service_id: "kartu-nama",
+		service_label: "Cetak Kartu Nama",
+		category: "print",
+		name: "Raka Pratama",
+		wa: "6281234567890",
+		brief: "Kartu nama tim sales dengan laminasi doff dan cetak bolak-balik.",
+		file_link: "https://drive.google.com/file/d/kartu-nama-raka",
+		qty: 4,
+		width_cm: null,
+		height_cm: null,
+		unit_label: "box",
+		unit_rate: 3e4,
+		subtotal: 22e4,
+		discount_amount: 0,
+		promo_code: "",
+		price: 22e4,
+		paid: true,
+		payment_status: "approved",
+		status: "revisi",
+		deadline_at: new Date(Date.now() + 864e5).toISOString(),
+		production_tasks: seedProductionTasks("kartu-nama", "print", 3),
+		admin_note: "Klien minta penyesuaian margin QR pada sisi belakang.",
+		snapshot: {
+			version: 1,
+			mode: "per_unit",
+			summary: "Jumlah: 4 box\nCetak sisi: 2 sisi\nBahan: Art Carton 260gr\nFinishing: Laminasi doff",
+			qty: 4,
+			unit: "box",
+			width_cm: null,
+			height_cm: null,
+			area_m2: null,
+			rate: 3e4,
+			base_amount: 12e4,
+			lines: [
+				{
+					label: "Cetak Kartu Nama",
+					detail: "4 box × Rp30.000",
+					amount: 12e4
+				},
+				{
+					label: "Cetak sisi: 2 sisi",
+					detail: "+Rp10.000/box",
+					amount: 4e4
+				},
+				{
+					label: "Finishing: Laminasi doff",
+					detail: "+Rp15.000/box",
+					amount: 6e4
+				}
+			],
+			options: [],
+			subtotal: 22e4,
+			min_adjustment: 0,
+			rounding_adjustment: 0,
+			total: 22e4
+		},
+		created_at: (/* @__PURE__ */ new Date(Date.now() - 3456e5)).toISOString(),
+		updated_at: (/* @__PURE__ */ new Date(Date.now() - 216e5)).toISOString()
+	},
+	{
+		id: 5,
+		code: "INT-281126002",
+		service_id: "kemasan",
+		service_label: "Kemasan dan label",
+		category: "design",
+		name: "Sinta Maharani",
+		wa: "6287899001122",
+		brief: "Desain pouch kopi 250gr 3 varian rasa (Gayo, Toraja, Kintamani) dengan dieline cetak.",
+		file_link: "",
+		qty: 1,
+		width_cm: null,
+		height_cm: null,
+		unit_label: "paket",
+		unit_rate: 3e5,
+		subtotal: 625e3,
+		discount_amount: 0,
+		promo_code: "",
+		price: 625e3,
+		paid: true,
+		payment_status: "approved",
+		status: "selesai",
+		deadline_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString(),
+		production_tasks: seedProductionTasks("kemasan", "print", 7),
+		admin_note: "Master PDF & AI dikirim via Drive.",
+		snapshot: null,
+		created_at: (/* @__PURE__ */ new Date(Date.now() - 5184e5)).toISOString(),
+		updated_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString()
+	}
 ];
-
-// src/lib/messages.ts
-var MESSAGE_BODY_MIN = 2;
 var MESSAGE_BODY_MAX = 2e3;
+/** Bersihkan input: normalisasi baris baru, buang karakter kontrol, rapikan spasi berlebih. */
 function normalizeMessageBody(value) {
-  return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+	return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 function messageBodyError(value) {
-  const body = normalizeMessageBody(value);
-  if (body.length < MESSAGE_BODY_MIN) return "Tulis pesan minimal 2 karakter.";
-  if (body.length > MESSAGE_BODY_MAX) return `Pesan maksimal ${MESSAGE_BODY_MAX.toLocaleString("id-ID")} karakter.`;
-  return null;
+	const body = normalizeMessageBody(value);
+	if (body.length < 2) return "Tulis pesan minimal 2 karakter.";
+	if (body.length > 2e3) return `Pesan maksimal ${MESSAGE_BODY_MAX.toLocaleString("id-ID")} karakter.`;
+	return null;
 }
+/** Potongan pesan satu baris untuk notifikasi WhatsApp dan ringkasan. */
 function messageSnippet(value, maxLength = 90) {
-  const flat = String(value ?? "").replace(/\s+/g, " ").trim();
-  if (!flat) return "";
-  return flat.length > maxLength ? `${flat.slice(0, Math.max(0, maxLength - 1)).trimEnd()}\u2026` : flat;
+	const flat = String(value ?? "").replace(/\s+/g, " ").trim();
+	if (!flat) return "";
+	return flat.length > maxLength ? `${flat.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…` : flat;
 }
-
 // src/lib/proofs.ts
 var PROOF_LINK_MAX = 2048;
 var PROOF_NOTE_MAX = 1200;
-var PROOF_FEEDBACK_MIN = 3;
 var PROOF_FEEDBACK_MAX = 1e3;
+/** Rapikan URL proof: buang spasi/karakter kontrol dan tanda kurung pembungkus. */
 function normalizeProofLink(value) {
-  return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().replace(/^<|>$/g, "").trim();
+	return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().replace(/^<|>$/g, "").trim();
 }
 function proofLinkError(value) {
-  const link = normalizeProofLink(value);
-  if (!link) return "Tempel link file proof desain (Google Drive atau URL file lainnya).";
-  if (link.length > PROOF_LINK_MAX) return `Link proof maksimal ${PROOF_LINK_MAX.toLocaleString("id-ID")} karakter.`;
-  let url;
-  try {
-    url = new URL(link);
-  } catch {
-    return "Link proof tidak valid. Sertakan alamat lengkap, misalnya https://drive.google.com/\u2026";
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    return "Link proof harus diawali http:// atau https://.";
-  }
-  if (!url.hostname.includes(".")) return "Alamat link proof tidak valid.";
-  return null;
+	const link = normalizeProofLink(value);
+	if (!link) return "Tempel link file proof desain (Google Drive atau URL file lainnya).";
+	if (link.length > 2048) return `Link proof maksimal ${PROOF_LINK_MAX.toLocaleString("id-ID")} karakter.`;
+	let url;
+	try {
+		url = new URL(link);
+	} catch {
+		return "Link proof tidak valid. Sertakan alamat lengkap, misalnya https://drive.google.com/…";
+	}
+	if (url.protocol !== "https:" && url.protocol !== "http:") return "Link proof harus diawali http:// atau https://.";
+	if (!url.hostname.includes(".")) return "Alamat link proof tidak valid.";
+	return null;
 }
 function normalizeProofNote(value) {
-  return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+	return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 function proofNoteError(value) {
-  const note = normalizeProofNote(value);
-  if (note.length > PROOF_NOTE_MAX) return `Catatan proof maksimal ${PROOF_NOTE_MAX.toLocaleString("id-ID")} karakter.`;
-  return null;
+	if (normalizeProofNote(value).length > 1200) return `Catatan proof maksimal ${PROOF_NOTE_MAX.toLocaleString("id-ID")} karakter.`;
+	return null;
 }
 function normalizeProofFeedback(value) {
-  return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+	return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
 }
 function proofFeedbackError(value) {
-  const feedback = normalizeProofFeedback(value);
-  if (feedback.length < PROOF_FEEDBACK_MIN) return "Tulis alasan revisi minimal 3 karakter agar studio paham.";
-  if (feedback.length > PROOF_FEEDBACK_MAX) return `Catatan revisi maksimal ${PROOF_FEEDBACK_MAX.toLocaleString("id-ID")} karakter.`;
-  return null;
+	const feedback = normalizeProofFeedback(value);
+	if (feedback.length < 3) return "Tulis alasan revisi minimal 3 karakter agar studio paham.";
+	if (feedback.length > 1e3) return `Catatan revisi maksimal ${PROOF_FEEDBACK_MAX.toLocaleString("id-ID")} karakter.`;
+	return null;
 }
 function nextProofVersion(proofs) {
-  return proofs.reduce((max, proof) => Math.max(max, Number(proof.version) || 0), 0) + 1;
+	return proofs.reduce((max, proof) => Math.max(max, Number(proof.version) || 0), 0) + 1;
 }
 function latestProof(proofs) {
-  return proofs.reduce((latest, proof) => {
-    if (!latest) return proof;
-    return Number(proof.version) > Number(latest.version) ? proof : latest;
-  }, null);
+	return proofs.reduce((latest, proof) => {
+		if (!latest) return proof;
+		return Number(proof.version) > Number(latest.version) ? proof : latest;
+	}, null);
 }
 function formatProofPublishedWhatsApp(input) {
-  const note = String(input.note ?? "").replace(/\s+/g, " ").trim();
-  return [
-    `Halo ${input.name}, proof desain v${input.version} untuk pesanan ${input.code} sudah siap ditinjau.`,
-    note ? `Catatan studio: ${note.slice(0, 240)}` : "",
-    `File proof: ${input.link}`,
-    `Setujui atau minta revisi di ${input.siteUrl}/lacak/${input.code}`
-  ].filter(Boolean).join("\n");
+	const note = String(input.note ?? "").replace(/\s+/g, " ").trim();
+	return [
+		`Halo ${input.name}, proof desain v${input.version} untuk pesanan ${input.code} sudah siap ditinjau.`,
+		note ? `Catatan studio: ${note.slice(0, 240)}` : "",
+		`File proof: ${input.link}`,
+		`Setujui atau minta revisi di ${input.siteUrl}/lacak/${input.code}`
+	].filter(Boolean).join("\n");
 }
 function formatProofDecisionWhatsApp(input) {
-  const feedback = String(input.feedback ?? "").replace(/\s+/g, " ").trim();
-  const headline = input.decision === "approve" ? `Proof v${input.version} pesanan ${input.code} DISETUJUI ${input.name}.` : `Pelanggan ${input.name} meminta revisi proof v${input.version} pesanan ${input.code}.`;
-  return [headline, feedback ? `Catatan pelanggan: ${feedback.slice(0, 400)}` : "", `Buka panel admin: ${input.siteUrl}/admin`].filter(Boolean).join("\n");
+	const feedback = String(input.feedback ?? "").replace(/\s+/g, " ").trim();
+	return [
+		input.decision === "approve" ? `Proof v${input.version} pesanan ${input.code} DISETUJUI ${input.name}.` : `Pelanggan ${input.name} meminta revisi proof v${input.version} pesanan ${input.code}.`,
+		feedback ? `Catatan pelanggan: ${feedback.slice(0, 400)}` : "",
+		`Buka panel admin: ${input.siteUrl}/admin`
+	].filter(Boolean).join("\n");
 }
-
 // src/lib/inventory.ts
 var INVENTORY_CATEGORIES = [
-  { value: "media", label: "Media & bahan cetak" },
-  { value: "ink", label: "Tinta" },
-  { value: "paper", label: "Kertas" },
-  { value: "finishing", label: "Finishing" },
-  { value: "other", label: "Lainnya" }
+	{
+		value: "media",
+		label: "Media & bahan cetak"
+	},
+	{
+		value: "ink",
+		label: "Tinta"
+	},
+	{
+		value: "paper",
+		label: "Kertas"
+	},
+	{
+		value: "finishing",
+		label: "Finishing"
+	},
+	{
+		value: "other",
+		label: "Lainnya"
+	}
 ];
 function calculateInventoryBalance(current, type, quantity) {
-  if (!Number.isFinite(current) || current < 0 || !Number.isFinite(quantity) || quantity <= 0) {
-    return null;
-  }
-  const next = current + (type === "in" ? quantity : -quantity);
-  if (next < 0 || !Number.isFinite(next)) return null;
-  return { previous: current, next };
+	if (!Number.isFinite(current) || current < 0 || !Number.isFinite(quantity) || quantity <= 0) return null;
+	const next = current + (type === "in" ? quantity : -quantity);
+	if (next < 0 || !Number.isFinite(next)) return null;
+	return {
+		previous: current,
+		next
+	};
 }
 function validateInventoryOrderReference(type, value) {
-  if (value === void 0 || value === null || value === "") {
-    return { orderCode: null, error: null };
-  }
-  if (type !== "out") {
-    return { orderCode: null, error: "Pesanan hanya dapat ditautkan ke transaksi stok keluar." };
-  }
-  if (typeof value !== "string" || !isValidCode(value)) {
-    return { orderCode: null, error: "Kode pesanan terkait tidak valid." };
-  }
-  return { orderCode: normalizeCode(value), error: null };
+	if (value === void 0 || value === null || value === "") return {
+		orderCode: null,
+		error: null
+	};
+	if (type !== "out") return {
+		orderCode: null,
+		error: "Pesanan hanya dapat ditautkan ke transaksi stok keluar."
+	};
+	if (typeof value !== "string" || !isValidCode(value)) return {
+		orderCode: null,
+		error: "Kode pesanan terkait tidak valid."
+	};
+	return {
+		orderCode: normalizeCode(value),
+		error: null
+	};
 }
 function validateInventoryItemInput(input) {
-  if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 100) {
-    return "Nama bahan wajib diisi (maksimal 100 karakter).";
-  }
-  if (!INVENTORY_CATEGORIES.some((category) => category.value === input.category)) {
-    return "Kategori bahan tidak valid.";
-  }
-  if (typeof input.unit !== "string" || !input.unit.trim() || input.unit.trim().length > 20) {
-    return "Satuan wajib diisi (maksimal 20 karakter).";
-  }
-  const minimum = Number(input.minimum_quantity);
-  if (!Number.isFinite(minimum) || minimum < 0 || minimum > 1e9) {
-    return "Batas stok minimum harus berupa angka nol atau lebih.";
-  }
-  return null;
+	if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 100) return "Nama bahan wajib diisi (maksimal 100 karakter).";
+	if (!INVENTORY_CATEGORIES.some((category) => category.value === input.category)) return "Kategori bahan tidak valid.";
+	if (typeof input.unit !== "string" || !input.unit.trim() || input.unit.trim().length > 20) return "Satuan wajib diisi (maksimal 20 karakter).";
+	const minimum = Number(input.minimum_quantity);
+	if (!Number.isFinite(minimum) || minimum < 0 || minimum > 1e9) return "Batas stok minimum harus berupa angka nol atau lebih.";
+	return null;
 }
-
 // src/lib/procurement.ts
 function normalizeSupplierInput(input) {
-  const rawWa = String(input.wa ?? "").trim();
-  const lead = Number(input.lead_days ?? 0);
-  return {
-    name: String(input.name ?? "").trim(),
-    contact_name: String(input.contact_name ?? "").trim(),
-    wa: rawWa ? normalizeWA(rawWa) || rawWa.replace(/\D/g, "") : "",
-    email: String(input.email ?? "").trim().toLowerCase(),
-    address: String(input.address ?? "").trim(),
-    lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
-    notes: String(input.notes ?? "").trim()
-  };
+	const rawWa = String(input.wa ?? "").trim();
+	const lead = Number(input.lead_days ?? 0);
+	return {
+		name: String(input.name ?? "").trim(),
+		contact_name: String(input.contact_name ?? "").trim(),
+		wa: rawWa ? normalizeWA(rawWa) || rawWa.replace(/\D/g, "") : "",
+		email: String(input.email ?? "").trim().toLowerCase(),
+		address: String(input.address ?? "").trim(),
+		lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
+		notes: String(input.notes ?? "").trim()
+	};
 }
 function validateSupplierInput(input) {
-  const values = normalizeSupplierInput(input);
-  if (!values.name) return "Nama pemasok wajib diisi.";
-  if (values.name.length > 100) return "Nama pemasok maksimal 100 karakter.";
-  if (values.contact_name.length > 100) return "Nama kontak maksimal 100 karakter.";
-  if (values.wa && !normalizeWA(values.wa)) return "Nomor WhatsApp pemasok tidak valid.";
-  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-    return "Alamat email pemasok tidak valid.";
-  }
-  if (values.email.length > 160) return "Email pemasok maksimal 160 karakter.";
-  if (values.address.length > 240) return "Alamat pemasok maksimal 240 karakter.";
-  if (values.notes.length > 300) return "Catatan pemasok maksimal 300 karakter.";
-  if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) {
-    return "Estimasi hari kirim harus 0 sampai 90 hari.";
-  }
-  return null;
+	const values = normalizeSupplierInput(input);
+	if (!values.name) return "Nama pemasok wajib diisi.";
+	if (values.name.length > 100) return "Nama pemasok maksimal 100 karakter.";
+	if (values.contact_name.length > 100) return "Nama kontak maksimal 100 karakter.";
+	if (values.wa && !normalizeWA(values.wa)) return "Nomor WhatsApp pemasok tidak valid.";
+	if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return "Alamat email pemasok tidak valid.";
+	if (values.email.length > 160) return "Email pemasok maksimal 160 karakter.";
+	if (values.address.length > 240) return "Alamat pemasok maksimal 240 karakter.";
+	if (values.notes.length > 300) return "Catatan pemasok maksimal 300 karakter.";
+	if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) return "Estimasi hari kirim harus 0 sampai 90 hari.";
+	return null;
 }
+/** Sisa barang yang belum diterima pada satu baris PO. */
 function remainingPurchaseOrderQuantity(line) {
-  return roundQuantity(Math.max(line.quantity - (Number(line.received_quantity) || 0), 0));
+	return roundQuantity(Math.max(line.quantity - (Number(line.received_quantity) || 0), 0));
 }
+/** Validasi form penerimaan. Tanpa input, seluruh sisa PO diterima sekaligus. */
 function normalizePurchaseOrderReceipts(order, raw) {
-  const remaining = new Map(order.lines.map((line) => [line.item_id, {
-    name: line.item_name,
-    quantity: remainingPurchaseOrderQuantity(line)
-  }]));
-  if (raw === void 0 || raw === null) {
-    const receipts2 = [...remaining.entries()].filter(([, info]) => info.quantity > 0).map(([itemId, info]) => ({ item_id: itemId, quantity: info.quantity }));
-    return receipts2.length > 0 ? { receipts: receipts2, error: null } : { receipts: [], error: "Semua barang pada PO ini sudah diterima." };
-  }
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return { receipts: [], error: "Isi minimal satu jumlah penerimaan barang." };
-  }
-  const seen = /* @__PURE__ */ new Set();
-  const receipts = [];
-  for (const value of raw) {
-    if (!value || typeof value !== "object") return { receipts: [], error: "Baris penerimaan tidak valid." };
-    const row = value;
-    const itemId = String(row.item_id ?? "").trim();
-    const line = remaining.get(itemId);
-    if (!line) return { receipts: [], error: "Ada bahan yang tidak termasuk dalam PO ini." };
-    if (seen.has(itemId)) return { receipts: [], error: `Bahan ${line.name} muncul lebih dari sekali.` };
-    seen.add(itemId);
-    const quantity = roundQuantity(Number(row.quantity));
-    if (!Number.isFinite(quantity) || quantity <= 0) {
-      return { receipts: [], error: `Jumlah diterima ${line.name} harus lebih dari nol.` };
-    }
-    if (quantity > line.quantity) {
-      return { receipts: [], error: `Jumlah diterima ${line.name} melebihi sisa PO (${line.quantity}).` };
-    }
-    receipts.push({ item_id: itemId, quantity });
-  }
-  return receipts.length > 0 ? { receipts, error: null } : { receipts: [], error: "Isi minimal satu jumlah penerimaan barang." };
+	const remaining = new Map(order.lines.map((line) => [line.item_id, {
+		name: line.item_name,
+		quantity: remainingPurchaseOrderQuantity(line)
+	}]));
+	if (raw === void 0 || raw === null) {
+		const receipts = [...remaining.entries()].filter(([, info]) => info.quantity > 0).map(([itemId, info]) => ({
+			item_id: itemId,
+			quantity: info.quantity
+		}));
+		return receipts.length > 0 ? {
+			receipts,
+			error: null
+		} : {
+			receipts: [],
+			error: "Semua barang pada PO ini sudah diterima."
+		};
+	}
+	if (!Array.isArray(raw) || raw.length === 0) return {
+		receipts: [],
+		error: "Isi minimal satu jumlah penerimaan barang."
+	};
+	const seen = /* @__PURE__ */ new Set();
+	const receipts = [];
+	for (const value of raw) {
+		if (!value || typeof value !== "object") return {
+			receipts: [],
+			error: "Baris penerimaan tidak valid."
+		};
+		const row = value;
+		const itemId = String(row.item_id ?? "").trim();
+		const line = remaining.get(itemId);
+		if (!line) return {
+			receipts: [],
+			error: "Ada bahan yang tidak termasuk dalam PO ini."
+		};
+		if (seen.has(itemId)) return {
+			receipts: [],
+			error: `Bahan ${line.name} muncul lebih dari sekali.`
+		};
+		seen.add(itemId);
+		const quantity = roundQuantity(Number(row.quantity));
+		if (!Number.isFinite(quantity) || quantity <= 0) return {
+			receipts: [],
+			error: `Jumlah diterima ${line.name} harus lebih dari nol.`
+		};
+		if (quantity > line.quantity) return {
+			receipts: [],
+			error: `Jumlah diterima ${line.name} melebihi sisa PO (${line.quantity}).`
+		};
+		receipts.push({
+			item_id: itemId,
+			quantity
+		});
+	}
+	return receipts.length > 0 ? {
+		receipts,
+		error: null
+	} : {
+		receipts: [],
+		error: "Isi minimal satu jumlah penerimaan barang."
+	};
 }
 function calculatePurchaseOrderTotal(lines) {
-  return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unit_cost), 0);
+	return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unit_cost), 0);
 }
 function roundQuantity(value) {
-  if (!Number.isFinite(value)) return 0;
-  return Math.round(value * 1e3) / 1e3;
+	if (!Number.isFinite(value)) return 0;
+	return Math.round(value * 1e3) / 1e3;
 }
 function normalizePurchaseOrderLines(raw, items) {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return { lines: [], error: "Tambahkan minimal satu bahan untuk dipesan." };
-  }
-  if (raw.length > 30) return { lines: [], error: "Satu PO maksimal berisi 30 baris bahan." };
-  const byId = new Map(items.filter((item) => item.active).map((item) => [item.id, item]));
-  const seen = /* @__PURE__ */ new Set();
-  const lines = [];
-  for (const value of raw) {
-    if (!value || typeof value !== "object") return { lines: [], error: "Baris bahan tidak valid." };
-    const row = value;
-    const itemId = String(row.item_id ?? "").trim();
-    const item = byId.get(itemId);
-    if (!item) return { lines: [], error: "Ada bahan yang tidak aktif atau tidak ditemukan." };
-    if (seen.has(itemId)) return { lines: [], error: `Bahan ${item.name} muncul lebih dari sekali.` };
-    seen.add(itemId);
-    const quantity = roundQuantity(Number(row.quantity));
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e6) {
-      return { lines: [], error: `Jumlah ${item.name} harus lebih dari nol.` };
-    }
-    const unitCost = Number(row.unit_cost ?? 0);
-    if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1e12) {
-      return { lines: [], error: `Harga satuan ${item.name} tidak valid.` };
-    }
-    lines.push({
-      item_id: item.id,
-      item_name: item.name,
-      unit: item.unit,
-      quantity,
-      received_quantity: 0,
-      unit_cost: Math.round(unitCost)
-    });
-  }
-  return { lines, error: null };
+	if (!Array.isArray(raw) || raw.length === 0) return {
+		lines: [],
+		error: "Tambahkan minimal satu bahan untuk dipesan."
+	};
+	if (raw.length > 30) return {
+		lines: [],
+		error: "Satu PO maksimal berisi 30 baris bahan."
+	};
+	const byId = new Map(items.filter((item) => item.active).map((item) => [item.id, item]));
+	const seen = /* @__PURE__ */ new Set();
+	const lines = [];
+	for (const value of raw) {
+		if (!value || typeof value !== "object") return {
+			lines: [],
+			error: "Baris bahan tidak valid."
+		};
+		const row = value;
+		const itemId = String(row.item_id ?? "").trim();
+		const item = byId.get(itemId);
+		if (!item) return {
+			lines: [],
+			error: "Ada bahan yang tidak aktif atau tidak ditemukan."
+		};
+		if (seen.has(itemId)) return {
+			lines: [],
+			error: `Bahan ${item.name} muncul lebih dari sekali.`
+		};
+		seen.add(itemId);
+		const quantity = roundQuantity(Number(row.quantity));
+		if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e6) return {
+			lines: [],
+			error: `Jumlah ${item.name} harus lebih dari nol.`
+		};
+		const unitCost = Number(row.unit_cost ?? 0);
+		if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1e12) return {
+			lines: [],
+			error: `Harga satuan ${item.name} tidak valid.`
+		};
+		lines.push({
+			item_id: item.id,
+			item_name: item.name,
+			unit: item.unit,
+			quantity,
+			received_quantity: 0,
+			unit_cost: Math.round(unitCost)
+		});
+	}
+	return {
+		lines,
+		error: null
+	};
 }
 function validatePurchaseOrderInput(input) {
-  const supplierId = String(input.supplier_id ?? "").trim();
-  if (!supplierId) return "Pilih pemasok untuk pesanan pembelian ini.";
-  const note = String(input.note ?? "").trim();
-  if (note.length > 300) return "Catatan PO maksimal 300 karakter.";
-  const expected = String(input.expected_at ?? "").trim();
-  if (expected) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expected)) return "Tanggal perkiraan tiba tidak valid.";
-    const parsed = /* @__PURE__ */ new Date(`${expected}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expected) {
-      return "Tanggal perkiraan tiba tidak valid.";
-    }
-  }
-  return null;
+	if (!String(input.supplier_id ?? "").trim()) return "Pilih pemasok untuk pesanan pembelian ini.";
+	if (String(input.note ?? "").trim().length > 300) return "Catatan PO maksimal 300 karakter.";
+	const expected = String(input.expected_at ?? "").trim();
+	if (expected) {
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(expected)) return "Tanggal perkiraan tiba tidak valid.";
+		const parsed = /* @__PURE__ */ new Date(`${expected}T00:00:00Z`);
+		if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expected) return "Tanggal perkiraan tiba tidak valid.";
+	}
+	return null;
 }
-
 // server/store.ts
-var scryptAsync = promisify(crypto2.scrypt);
+var scryptAsync = promisify(crypto.scrypt);
 var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 var schemaReadyForUrl = null;
 var schemaInitPromise = null;
 function createPgSql(databaseUrl) {
-  const pool = new Pool({ connectionString: databaseUrl, max: 5 });
-  return {
-    query: (text, params = []) => pool.query(text, params).then((result) => result.rows),
-    transaction: async (work) => {
-      const client = await pool.connect();
-      try {
-        await client.query("begin");
-        const result = await work({
-          query: (text, params = []) => client.query(text, params).then((response) => response.rows)
-        });
-        await client.query("commit");
-        return result;
-      } catch (error) {
-        await client.query("rollback").catch(() => void 0);
-        throw error;
-      } finally {
-        client.release();
-      }
-    }
-  };
+	const pool = new Pool({
+		connectionString: databaseUrl,
+		max: 5
+	});
+	return {
+		query: (text, params = []) => pool.query(text, params).then((result) => result.rows),
+		transaction: async (work) => {
+			const client = await pool.connect();
+			try {
+				await client.query("begin");
+				const result = await work({ query: (text, params = []) => client.query(text, params).then((response) => response.rows) });
+				await client.query("commit");
+				return result;
+			} catch (error) {
+				await client.query("rollback").catch(() => void 0);
+				throw error;
+			} finally {
+				client.release();
+			}
+		}
+	};
 }
+/** Menyimpan grup dan opsi layanan dari katalog (idempotent, mengikuti urutan katalog). */
 async function seedOptionGroups(sql, serviceId, groups) {
-  for (let gIdx = 0; gIdx < groups.length; gIdx++) {
-    const grp = groups[gIdx];
-    const gRows = await sql.query(
-      `insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+	for (let gIdx = 0; gIdx < groups.length; gIdx++) {
+		const grp = groups[gIdx];
+		const gRows = await sql.query(`insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
        values ($1,$2,$3,$4,$5,$6,$7,true)
        on conflict (service_id, code) do update set label = excluded.label, help = excluded.help,
          select_type = excluded.select_type, required = excluded.required, sort = excluded.sort, active = true
-       returning id`,
-      [serviceId, grp.code, grp.label, grp.help ?? null, grp.select_type, grp.required, gIdx + 1]
-    );
-    const groupId = Number(gRows[0]?.id);
-    if (!groupId) continue;
-    for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
-      const opt = grp.options[oIdx];
-      await sql.query(
-        `insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
+       returning id`, [
+			serviceId,
+			grp.code,
+			grp.label,
+			grp.help ?? null,
+			grp.select_type,
+			grp.required,
+			gIdx + 1
+		]);
+		const groupId = Number(gRows[0]?.id);
+		if (!groupId) continue;
+		for (let oIdx = 0; oIdx < grp.options.length; oIdx++) {
+			const opt = grp.options[oIdx];
+			await sql.query(`insert into service_options (group_id, code, label, description, price_delta, delta_basis, is_default, sort, active, free_qty)
          values ($1,$2,$3,$4,$5,$6,$7,$8,true,$9)
-         on conflict (group_id, code) do nothing`,
-        [
-          groupId,
-          opt.code,
-          opt.label,
-          opt.description ?? null,
-          opt.price_delta,
-          opt.delta_basis,
-          Boolean(opt.is_default),
-          oIdx + 1,
-          Math.max(0, Math.floor(opt.free_qty ?? 0))
-        ]
-      );
-    }
-  }
+         on conflict (group_id, code) do nothing`, [
+				groupId,
+				opt.code,
+				opt.label,
+				opt.description ?? null,
+				opt.price_delta,
+				opt.delta_basis,
+				Boolean(opt.is_default),
+				oIdx + 1,
+				Math.max(0, Math.floor(opt.free_qty ?? 0))
+			]);
+		}
+	}
 }
 async function ensureNeonSchema(sql, databaseUrl) {
-  if (schemaReadyForUrl === databaseUrl) return;
-  if (schemaInitPromise) return schemaInitPromise;
-  schemaInitPromise = (async () => {
-    try {
-      const check = await sql.query(
-        `select to_regclass('public.orders')::text as orders_tbl,
-                to_regclass('public.admin_accounts')::text as admin_tbl`
-      );
-      const hasOrders = Boolean(check[0]?.orders_tbl);
-      const hasAdmin = Boolean(check[0]?.admin_tbl);
-      if (!hasOrders) {
-        await sql.query(`create table if not exists services (
+	if (schemaReadyForUrl === databaseUrl) return;
+	if (schemaInitPromise) return schemaInitPromise;
+	schemaInitPromise = (async () => {
+		try {
+			const check = await sql.query(`select to_regclass('public.orders')::text as orders_tbl,
+                to_regclass('public.admin_accounts')::text as admin_tbl`);
+			const hasOrders = Boolean(check[0]?.orders_tbl);
+			const hasAdmin = Boolean(check[0]?.admin_tbl);
+			if (!hasOrders) {
+				await sql.query(`create table if not exists services (
           id text primary key,
           name text not null,
           blurb text not null default '',
@@ -2067,7 +2719,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           requires_file boolean not null default false,
           price_note text not null default ''
         )`);
-        await sql.query(`create table if not exists service_option_groups (
+				await sql.query(`create table if not exists service_option_groups (
           id serial primary key,
           service_id text not null references services(id) on delete cascade,
           code text not null,
@@ -2079,7 +2731,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           active boolean not null default true,
           unique (service_id, code)
         )`);
-        await sql.query(`create table if not exists service_options (
+				await sql.query(`create table if not exists service_options (
           id serial primary key,
           group_id int not null references service_option_groups(id) on delete cascade,
           code text not null,
@@ -2092,7 +2744,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           active boolean not null default true,
           unique (group_id, code)
         )`);
-        await sql.query(`create table if not exists orders (
+				await sql.query(`create table if not exists orders (
           id serial primary key,
           code text unique not null,
           name text not null,
@@ -2127,7 +2779,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           created_at timestamptz not null default now(),
           updated_at timestamptz not null default now()
         )`);
-        await sql.query(`create table if not exists payments (
+				await sql.query(`create table if not exists payments (
           id serial primary key,
           order_id int not null references orders(id) on delete cascade,
           provider text not null default 'manual',
@@ -2140,12 +2792,12 @@ async function ensureNeonSchema(sql, databaseUrl) {
           created_at timestamptz not null default now(),
           paid_at timestamptz
         )`);
-        await sql.query(`create table if not exists app_settings (
+				await sql.query(`create table if not exists app_settings (
           key text primary key,
           value text not null default '',
           updated_at timestamptz not null default now()
         )`);
-        await sql.query(`create table if not exists promo_codes (
+				await sql.query(`create table if not exists promo_codes (
           id serial primary key,
           code text unique not null,
           type text not null check (type in ('percent', 'fixed')),
@@ -2158,7 +2810,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           expires_at timestamptz,
           created_at timestamptz not null default now()
         )`);
-        await sql.query(`create table if not exists reviews (
+				await sql.query(`create table if not exists reviews (
           id serial primary key,
           order_id int references orders(id) on delete set null,
           name text not null,
@@ -2169,9 +2821,9 @@ async function ensureNeonSchema(sql, databaseUrl) {
           replied_at timestamptz,
           created_at timestamptz not null default now()
         )`);
-        await sql.query(`alter table reviews add column if not exists reply text not null default ''`);
-        await sql.query(`alter table reviews add column if not exists replied_at timestamptz`);
-        await sql.query(`create table if not exists uploads (
+				await sql.query(`alter table reviews add column if not exists reply text not null default ''`);
+				await sql.query(`alter table reviews add column if not exists replied_at timestamptz`);
+				await sql.query(`create table if not exists uploads (
           id serial primary key,
           code text not null unique,
           file_name text not null,
@@ -2182,7 +2834,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           drive_web_link text,
           created_at timestamptz not null default now()
         )`);
-        await sql.query(`create table if not exists audit_log (
+				await sql.query(`create table if not exists audit_log (
           id bigserial primary key,
           actor text not null default 'admin',
           action text not null,
@@ -2191,11 +2843,11 @@ async function ensureNeonSchema(sql, databaseUrl) {
           meta jsonb,
           created_at timestamptz not null default now()
         )`);
-        await sql.query(`create table if not exists order_code_counters (
+				await sql.query(`create table if not exists order_code_counters (
           day char(6) primary key,
           last_seq int not null default 0
         )`);
-        await sql.query(`create table if not exists wa_outbox (
+				await sql.query(`create table if not exists wa_outbox (
           id bigserial primary key,
           to_number text not null,
           content text not null,
@@ -2207,9 +2859,9 @@ async function ensureNeonSchema(sql, databaseUrl) {
           created_at timestamptz not null default now(),
           sent_at timestamptz
         )`);
-        await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
-      }
-      await sql.query(`create table if not exists inventory_items (
+				await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
+			}
+			await sql.query(`create table if not exists inventory_items (
         id text primary key,
         name text not null,
         category text not null check (category in ('media', 'ink', 'paper', 'finishing', 'other')),
@@ -2219,7 +2871,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
         active boolean not null default true,
         updated_at timestamptz not null default now()
       )`);
-      await sql.query(`create table if not exists inventory_movements (
+			await sql.query(`create table if not exists inventory_movements (
         id text primary key,
         item_id text not null references inventory_items(id),
         item_name text not null,
@@ -2232,11 +2884,11 @@ async function ensureNeonSchema(sql, databaseUrl) {
         order_code text,
         created_at timestamptz not null default now()
       )`);
-      await sql.query(`alter table inventory_movements add column if not exists order_code text`);
-      await sql.query(`create unique index if not exists inventory_items_name_ci_idx on inventory_items (lower(name))`);
-      await sql.query(`create index if not exists inventory_movements_created_idx on inventory_movements (created_at desc)`);
-      await sql.query(`create index if not exists inventory_movements_item_idx on inventory_movements (item_id, created_at desc)`);
-      await sql.query(`create table if not exists suppliers (
+			await sql.query(`alter table inventory_movements add column if not exists order_code text`);
+			await sql.query(`create unique index if not exists inventory_items_name_ci_idx on inventory_items (lower(name))`);
+			await sql.query(`create index if not exists inventory_movements_created_idx on inventory_movements (created_at desc)`);
+			await sql.query(`create index if not exists inventory_movements_item_idx on inventory_movements (item_id, created_at desc)`);
+			await sql.query(`create table if not exists suppliers (
         id text primary key,
         name text not null,
         contact_name text not null default '',
@@ -2249,8 +2901,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
         created_at timestamptz not null default now(),
         updated_at timestamptz not null default now()
       )`);
-      await sql.query(`create unique index if not exists suppliers_name_ci_idx on suppliers (lower(name))`);
-      await sql.query(`create table if not exists purchase_orders (
+			await sql.query(`create unique index if not exists suppliers_name_ci_idx on suppliers (lower(name))`);
+			await sql.query(`create table if not exists purchase_orders (
         id text primary key,
         code text unique not null,
         supplier_id text not null references suppliers(id),
@@ -2266,13 +2918,13 @@ async function ensureNeonSchema(sql, databaseUrl) {
         created_at timestamptz not null default now(),
         updated_at timestamptz not null default now()
       )`);
-      await sql.query(`create index if not exists purchase_orders_status_created_idx on purchase_orders (status, created_at desc)`);
-      await sql.query(`create index if not exists purchase_orders_supplier_idx on purchase_orders (supplier_id, created_at desc)`);
-      await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
-      await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
-      await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
-      await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
-      await sql.query(`create table if not exists push_subscriptions (
+			await sql.query(`create index if not exists purchase_orders_status_created_idx on purchase_orders (status, created_at desc)`);
+			await sql.query(`create index if not exists purchase_orders_supplier_idx on purchase_orders (supplier_id, created_at desc)`);
+			await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
+			await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
+			await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
+			await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
+			await sql.query(`create table if not exists push_subscriptions (
         endpoint text primary key,
         p256dh text not null,
         auth text not null,
@@ -2282,70 +2934,56 @@ async function ensureNeonSchema(sql, databaseUrl) {
         created_at timestamptz not null default now(),
         updated_at timestamptz not null default now()
       )`);
-      await sql.query(`create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa)`);
-      const svcCountRows = await sql.query(
-        "select count(*)::int as total from services"
-      );
-      const hasServices = Number(svcCountRows[0]?.total ?? 0) > 0;
-      if (!hasServices) {
-        const { waNumber } = getEnv();
-        const defaultSettings = [
-          ["payment_enabled", INITIAL_PAYMENT_SETTINGS.enabled ? "1" : "0"],
-          ["bank_name", INITIAL_PAYMENT_SETTINGS.bankName],
-          ["bank_account", INITIAL_PAYMENT_SETTINGS.bankAccount],
-          ["bank_holder", INITIAL_PAYMENT_SETTINGS.bankHolder],
-          ["payment_note", INITIAL_PAYMENT_SETTINGS.note],
-          ["wa_number", waNumber || INITIAL_PAYMENT_SETTINGS.waNumber],
-          ["wa_display", INITIAL_PAYMENT_SETTINGS.waDisplay],
-          ["reminders_enabled", INITIAL_PAYMENT_SETTINGS.reminderEnabled ? "1" : "0"],
-          ["admin_digest_enabled", INITIAL_PAYMENT_SETTINGS.digestEnabled ? "1" : "0"],
-          ["reorder_enabled", INITIAL_PAYMENT_SETTINGS.reorderEnabled ? "1" : "0"]
-        ];
-        for (const [k, v] of defaultSettings) {
-          await sql.query(
-            `insert into app_settings (key, value) values ($1, $2) on conflict (key) do nothing`,
-            [k, v]
-          );
-        }
-        await sql.query(
-          `insert into promo_codes (code, type, value, min_order, max_discount, usage_limit, active)
+			await sql.query(`create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa)`);
+			const svcCountRows = await sql.query("select count(*)::int as total from services");
+			if (!(Number(svcCountRows[0]?.total ?? 0) > 0)) {
+				const { waNumber } = getEnv();
+				const defaultSettings = [
+					["payment_enabled", INITIAL_PAYMENT_SETTINGS.enabled ? "1" : "0"],
+					["bank_name", INITIAL_PAYMENT_SETTINGS.bankName],
+					["bank_account", INITIAL_PAYMENT_SETTINGS.bankAccount],
+					["bank_holder", INITIAL_PAYMENT_SETTINGS.bankHolder],
+					["payment_note", INITIAL_PAYMENT_SETTINGS.note],
+					["wa_number", waNumber || INITIAL_PAYMENT_SETTINGS.waNumber],
+					["wa_display", INITIAL_PAYMENT_SETTINGS.waDisplay],
+					["reminders_enabled", INITIAL_PAYMENT_SETTINGS.reminderEnabled ? "1" : "0"],
+					["admin_digest_enabled", INITIAL_PAYMENT_SETTINGS.digestEnabled ? "1" : "0"],
+					["reorder_enabled", INITIAL_PAYMENT_SETTINGS.reorderEnabled ? "1" : "0"]
+				];
+				for (const [k, v] of defaultSettings) await sql.query(`insert into app_settings (key, value) values ($1, $2) on conflict (key) do nothing`, [k, v]);
+				await sql.query(`insert into promo_codes (code, type, value, min_order, max_discount, usage_limit, active)
            values ('REORDER10', 'percent', 10, 100000, 100000, 500, true)
-           on conflict (code) do nothing`
-        );
-        for (const svc of INITIAL_SERVICES) {
-          await sql.query(
-            `insert into services (
+           on conflict (code) do nothing`);
+				for (const svc of INITIAL_SERVICES) {
+					await sql.query(`insert into services (
                id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
                min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
                requires_file, price_note
              ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-             on conflict (id) do nothing`,
-            [
-              svc.id,
-              svc.name,
-              svc.blurb,
-              svc.price_from,
-              svc.days,
-              svc.sort,
-              svc.active,
-              svc.pricing_model === "area" ? "per_unit" : svc.pricing_model,
-              svc.unit_label,
-              svc.min_qty,
-              svc.max_qty,
-              svc.category,
-              svc.pricing_model,
-              svc.min_price,
-              svc.round_to,
-              svc.min_area_m2,
-              svc.requires_file,
-              svc.price_note
-            ]
-          );
-          await seedOptionGroups(sql, svc.id, svc.option_groups);
-        }
-      }
-      if (!hasAdmin) {
-        await sql.query(`create table if not exists admin_accounts (
+             on conflict (id) do nothing`, [
+						svc.id,
+						svc.name,
+						svc.blurb,
+						svc.price_from,
+						svc.days,
+						svc.sort,
+						svc.active,
+						svc.pricing_model === "area" ? "per_unit" : svc.pricing_model,
+						svc.unit_label,
+						svc.min_qty,
+						svc.max_qty,
+						svc.category,
+						svc.pricing_model,
+						svc.min_price,
+						svc.round_to,
+						svc.min_area_m2,
+						svc.requires_file,
+						svc.price_note
+					]);
+					await seedOptionGroups(sql, svc.id, svc.option_groups);
+				}
+			}
+			if (!hasAdmin) await sql.query(`create table if not exists admin_accounts (
           id serial primary key,
           username text unique not null,
           label text not null default '',
@@ -2357,15 +2995,14 @@ async function ensureNeonSchema(sql, databaseUrl) {
           updated_at timestamptz not null default now(),
           last_login_at timestamptz
         )`);
-      }
-      await sql.query(`create table if not exists customers (
+			await sql.query(`create table if not exists customers (
  wa text primary key,
  name text not null default '',
  first_seen_at timestamptz not null default now(),
  last_seen_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
  )`);
-      await sql.query(`create table if not exists order_messages (
+			await sql.query(`create table if not exists order_messages (
    id bigserial primary key,
    order_code text not null references orders(code) on delete cascade,
    sender text not null check (sender in ('customer', 'studio')),
@@ -2374,13 +3011,13 @@ async function ensureNeonSchema(sql, databaseUrl) {
    read_by_studio_at timestamptz,
    created_at timestamptz not null default now()
  )`);
-      await sql.query(`create index if not exists order_messages_order_created_idx
+			await sql.query(`create index if not exists order_messages_order_created_idx
    on order_messages (order_code, created_at)`);
-      await sql.query(`create index if not exists order_messages_studio_unread_idx
+			await sql.query(`create index if not exists order_messages_studio_unread_idx
    on order_messages (order_code) where sender = 'customer' and read_by_studio_at is null`);
-      await sql.query(`create index if not exists order_messages_customer_unread_idx
+			await sql.query(`create index if not exists order_messages_customer_unread_idx
    on order_messages (order_code) where sender = 'studio' and read_by_customer_at is null`);
-      await sql.query(`create table if not exists order_proofs (
+			await sql.query(`create table if not exists order_proofs (
     id text primary key,
     order_code text not null references orders(code) on delete cascade,
     version int not null,
@@ -2392,421 +3029,413 @@ async function ensureNeonSchema(sql, databaseUrl) {
     created_at timestamptz not null default now(),
     unique (order_code, version)
   )`);
-      await sql.query(`create index if not exists order_proofs_order_version_idx
+			await sql.query(`create index if not exists order_proofs_order_version_idx
     on order_proofs (order_code, version)`);
-      await sql.query(`create index if not exists order_proofs_status_idx
+			await sql.query(`create index if not exists order_proofs_status_idx
     on order_proofs (status, created_at)`);
-      const catalogMigration = await sql.query(
-        `insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
-    on conflict (key) do nothing returning key`
-      );
-      if (catalogMigration.length > 0) {
-        await sql.query(`update services set active = false where id in ('desain-web', 'copywriting')`);
-        await sql.query(`update service_options set active = false
+			if ((await sql.query(`insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
+    on conflict (key) do nothing returning key`)).length > 0) {
+				await sql.query(`update services set active = false where id in ('desain-web', 'copywriting')`);
+				await sql.query(`update service_options set active = false
      where code = 'mata-ayam' and group_id in (
        select id from service_option_groups where service_id = 'spanduk-flexi' and code = 'finishing')`);
-        await sql.query(`insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
+				await sql.query(`insert into service_option_groups (service_id, code, label, help, select_type, required, sort, active)
      values ('spanduk-flexi', 'mata-ayam', 'Mata ayam', '4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.', 'count', false, 3, true)
      on conflict (service_id, code) do update set label = excluded.label, help = excluded.help,
        select_type = excluded.select_type, required = excluded.required, active = true`);
-        await sql.query(`insert into service_options (group_id, code, label, price_delta, delta_basis, is_default, free_qty, sort, active)
+				await sql.query(`insert into service_options (group_id, code, label, price_delta, delta_basis, is_default, free_qty, sort, active)
      select id, 'pcs', 'Mata ayam', 2000, 'unit', false, 4, 1, true
      from service_option_groups where service_id = 'spanduk-flexi' and code = 'mata-ayam'
      on conflict (group_id, code) do update set price_delta = excluded.price_delta,
        free_qty = excluded.free_qty, delta_basis = excluded.delta_basis, active = true`);
-      }
-      const kaosMigration = await sql.query(
-        `insert into app_settings (key, value) values ('catalog_migration_kaos', 'jenis_warna_rincian_titik')
-    on conflict (key) do nothing returning key`
-      );
-      if (kaosMigration.length > 0) {
-        await sql.query(`update service_option_groups set active = false
+			}
+			if ((await sql.query(`insert into app_settings (key, value) values ('catalog_migration_kaos', 'jenis_warna_rincian_titik')
+    on conflict (key) do nothing returning key`)).length > 0) {
+				await sql.query(`update service_option_groups set active = false
      where service_id = 'kaos-dtf' and code in ('ukuran', 'posisi')`);
-        const kaos = INITIAL_SERVICES.find((s) => s.id === "kaos-dtf");
-        if (kaos) await seedOptionGroups(sql, kaos.id, kaos.option_groups);
-      }
-      const idCardMigration = await sql.query(
-        "insert into app_settings (key, value) values ('catalog_migration_id_card', 'cr80_dua_sisi') on conflict (key) do nothing returning key"
-      );
-      if (idCardMigration.length > 0) {
-        const idCard = INITIAL_SERVICES.find((s) => s.id === "id-card");
-        if (idCard) {
-          await sql.query(
-            "insert into services (id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label, min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2, requires_file, price_note) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) on conflict (id) do nothing",
-            [
-              idCard.id,
-              idCard.name,
-              idCard.blurb,
-              idCard.price_from,
-              idCard.days,
-              idCard.sort,
-              idCard.active,
-              idCard.pricing_model === "area" ? "per_unit" : idCard.pricing_model,
-              idCard.unit_label,
-              idCard.min_qty,
-              idCard.max_qty,
-              idCard.category,
-              idCard.pricing_model,
-              idCard.min_price,
-              idCard.round_to,
-              idCard.min_area_m2,
-              idCard.requires_file,
-              idCard.price_note
-            ]
-          );
-          await seedOptionGroups(sql, idCard.id, idCard.option_groups);
-        }
-      }
-      schemaReadyForUrl = databaseUrl;
-    } finally {
-      schemaInitPromise = null;
-    }
-  })();
-  return schemaInitPromise;
+				const kaos = INITIAL_SERVICES.find((s) => s.id === "kaos-dtf");
+				if (kaos) await seedOptionGroups(sql, kaos.id, kaos.option_groups);
+			}
+			if ((await sql.query("insert into app_settings (key, value) values ('catalog_migration_id_card', 'cr80_dua_sisi') on conflict (key) do nothing returning key")).length > 0) {
+				const idCard = INITIAL_SERVICES.find((s) => s.id === "id-card");
+				if (idCard) {
+					await sql.query("insert into services (id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label, min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2, requires_file, price_note) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) on conflict (id) do nothing", [
+						idCard.id,
+						idCard.name,
+						idCard.blurb,
+						idCard.price_from,
+						idCard.days,
+						idCard.sort,
+						idCard.active,
+						idCard.pricing_model === "area" ? "per_unit" : idCard.pricing_model,
+						idCard.unit_label,
+						idCard.min_qty,
+						idCard.max_qty,
+						idCard.category,
+						idCard.pricing_model,
+						idCard.min_price,
+						idCard.round_to,
+						idCard.min_area_m2,
+						idCard.requires_file,
+						idCard.price_note
+					]);
+					await seedOptionGroups(sql, idCard.id, idCard.option_groups);
+				}
+			}
+			schemaReadyForUrl = databaseUrl;
+		} finally {
+			schemaInitPromise = null;
+		}
+	})();
+	return schemaInitPromise;
 }
 async function getReadySql() {
-  const { databaseUrl } = getEnv();
-  if (!databaseUrl) return null;
-  const sql = createPgSql(databaseUrl);
-  await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
-  return sql;
+	const { databaseUrl } = getEnv();
+	if (!databaseUrl) return null;
+	const sql = createPgSql(databaseUrl);
+	await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
+	return sql;
 }
 function resolveStorePath() {
-  const overrideDir = (process.env.INTORMA_DATA_DIR || "").trim();
-  const preferredDir = overrideDir ? path2.resolve(overrideDir) : path2.resolve(process.cwd(), ".data");
-  try {
-    if (!fs2.existsSync(preferredDir)) fs2.mkdirSync(preferredDir, { recursive: true });
-    return path2.join(preferredDir, "intorma-store.json");
-  } catch {
-    return "/tmp/intorma-store.json";
-  }
+	const overrideDir = (process.env.INTORMA_DATA_DIR || "").trim();
+	const preferredDir = overrideDir ? path.resolve(overrideDir) : path.resolve(process.cwd(), ".data");
+	try {
+		if (!fs.existsSync(preferredDir)) fs.mkdirSync(preferredDir, { recursive: true });
+		return path.join(preferredDir, "intorma-store.json");
+	} catch {
+		return "/tmp/intorma-store.json";
+	}
 }
 function createInitialLocalState() {
-  const env = getEnv();
-  return {
-    services: structuredClone(INITIAL_SERVICES),
-    orders: structuredClone(INITIAL_ORDERS),
-    orderMessages: [],
-    orderProofs: [],
-    promos: structuredClone(INITIAL_PROMOS),
-    reviews: structuredClone(INITIAL_REVIEWS),
-    settings: {
-      ...structuredClone(INITIAL_PAYMENT_SETTINGS),
-      waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
-    },
-    audits: [
-      {
-        id: "aud-1",
-        actor: "admin",
-        action: "SYSTEM_INIT",
-        target: "katalog",
-        detail: `${INITIAL_SERVICES.length} layanan aktif dan konfigurasi pembayaran dimuat.`,
-        created_at: (/* @__PURE__ */ new Date()).toISOString()
-      }
-    ],
-    nextOrderId: INITIAL_ORDERS.length + 1,
-    dailyCounters: {},
-    uploads: [],
-    payments: [],
-    customers: [],
-    inventoryItems: [],
-    inventoryMovements: [],
-    suppliers: [],
-    purchaseOrders: [],
-    pushSubscriptions: []
-  };
+	const env = getEnv();
+	return {
+		services: structuredClone(INITIAL_SERVICES),
+		orders: structuredClone(INITIAL_ORDERS),
+		orderMessages: [],
+		orderProofs: [],
+		promos: structuredClone(INITIAL_PROMOS),
+		reviews: structuredClone(INITIAL_REVIEWS),
+		settings: {
+			...structuredClone(INITIAL_PAYMENT_SETTINGS),
+			waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
+		},
+		audits: [{
+			id: "aud-1",
+			actor: "admin",
+			action: "SYSTEM_INIT",
+			target: "katalog",
+			detail: `${INITIAL_SERVICES.length} layanan aktif dan konfigurasi pembayaran dimuat.`,
+			created_at: (/* @__PURE__ */ new Date()).toISOString()
+		}],
+		nextOrderId: INITIAL_ORDERS.length + 1,
+		dailyCounters: {},
+		uploads: [],
+		payments: [],
+		customers: [],
+		inventoryItems: [],
+		inventoryMovements: [],
+		suppliers: [],
+		purchaseOrders: [],
+		pushSubscriptions: []
+	};
 }
 function readLocalStore() {
-  const storePath = resolveStorePath();
-  try {
-    if (!fs2.existsSync(storePath)) {
-      const initial = createInitialLocalState();
-      fs2.writeFileSync(storePath, JSON.stringify(initial, null, 2));
-      return initial;
-    }
-    const parsed = JSON.parse(fs2.readFileSync(storePath, "utf-8"));
-    const base = createInitialLocalState();
-    const services = (parsed.services ?? base.services).map(
-      (s) => s.id === "kaos-dtf" && !s.option_groups.some((g) => g.select_type === "breakdown") ? { ...s, option_groups: base.services.find((b) => b.id === "kaos-dtf")?.option_groups ?? s.option_groups } : s
-    );
-    for (const svc of base.services) {
-      if (!services.some((s) => s.id === svc.id)) services.push(structuredClone(svc));
-    }
-    const orders = (parsed.orders ?? base.orders).map((order) => ({
-      ...order,
-      production_tasks: sanitizeProductionTasks(order.production_tasks ?? [], [], Date.now()) ?? []
-    }));
-    return {
-      ...base,
-      ...parsed,
-      services,
-      orders,
-      uploads: parsed.uploads ?? [],
-      payments: parsed.payments ?? [],
-      orderMessages: parsed.orderMessages ?? [],
-      orderProofs: parsed.orderProofs ?? [],
-      customers: parsed.customers ?? [],
-      inventoryItems: parsed.inventoryItems ?? [],
-      inventoryMovements: parsed.inventoryMovements ?? [],
-      suppliers: parsed.suppliers ?? [],
-      purchaseOrders: (parsed.purchaseOrders ?? []).map((order) => ({
-        ...order,
-        lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status))
-      })),
-      pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : []
-    };
-  } catch {
-    return createInitialLocalState();
-  }
+	const storePath = resolveStorePath();
+	try {
+		if (!fs.existsSync(storePath)) {
+			const initial = createInitialLocalState();
+			fs.writeFileSync(storePath, JSON.stringify(initial, null, 2));
+			return initial;
+		}
+		const parsed = JSON.parse(fs.readFileSync(storePath, "utf-8"));
+		const base = createInitialLocalState();
+		const services = (parsed.services ?? base.services).map((s) => s.id === "kaos-dtf" && !s.option_groups.some((g) => g.select_type === "breakdown") ? {
+			...s,
+			option_groups: base.services.find((b) => b.id === "kaos-dtf")?.option_groups ?? s.option_groups
+		} : s);
+		for (const svc of base.services) if (!services.some((s) => s.id === svc.id)) services.push(structuredClone(svc));
+		const orders = (parsed.orders ?? base.orders).map((order) => ({
+			...order,
+			production_tasks: sanitizeProductionTasks(order.production_tasks ?? [], [], Date.now()) ?? []
+		}));
+		return {
+			...base,
+			...parsed,
+			services,
+			orders,
+			uploads: parsed.uploads ?? [],
+			payments: parsed.payments ?? [],
+			orderMessages: parsed.orderMessages ?? [],
+			orderProofs: parsed.orderProofs ?? [],
+			customers: parsed.customers ?? [],
+			inventoryItems: parsed.inventoryItems ?? [],
+			inventoryMovements: parsed.inventoryMovements ?? [],
+			suppliers: parsed.suppliers ?? [],
+			purchaseOrders: (parsed.purchaseOrders ?? []).map((order) => ({
+				...order,
+				lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status))
+			})),
+			pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : []
+		};
+	} catch {
+		return createInitialLocalState();
+	}
 }
 function writeLocalStore(state) {
-  const storePath = resolveStorePath();
-  const dir = path2.dirname(storePath);
-  if (!fs2.existsSync(dir)) fs2.mkdirSync(dir, { recursive: true });
-  const tmp = `${storePath}.tmp`;
-  fs2.writeFileSync(tmp, JSON.stringify(state, null, 2));
-  fs2.renameSync(tmp, storePath);
+	const storePath = resolveStorePath();
+	const dir = path.dirname(storePath);
+	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+	const tmp = `${storePath}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+	fs.renameSync(tmp, storePath);
 }
 function normalizePaymentReviewStatus(raw, paid) {
-  if (paid) return "approved";
-  const s = String(raw || "").toLowerCase();
-  if (s === "pending_review") return "pending_review";
-  if (s === "approved" || s === "paid") return "approved";
-  if (s === "rejected") return "rejected";
-  return "none";
+	if (paid) return "approved";
+	const s = String(raw || "").toLowerCase();
+	if (s === "pending_review") return "pending_review";
+	if (s === "approved" || s === "paid") return "approved";
+	if (s === "rejected") return "rejected";
+	return "none";
 }
 function mapPgOrder(row, unitLabel = "paket") {
-  const paid = Boolean(row.paid);
-  return {
-    id: Number(row.id),
-    code: String(row.code),
-    service_id: String(row.service_id ?? "lain"),
-    service_label: String(row.service_label ?? row.service_name ?? "Layanan Studio"),
-    category: row.category === "print" || row.category === "other" ? row.category : "design",
-    name: String(row.name ?? ""),
-    wa: String(row.wa ?? ""),
-    brief: String(row.brief ?? ""),
-    file_link: String(row.file_url ?? row.ref_link ?? ""),
-    file_name: row.file_name ? String(row.file_name) : void 0,
-    qty: row.qty != null ? Number(row.qty) : null,
-    width_cm: row.width_cm != null ? Number(row.width_cm) : null,
-    height_cm: row.height_cm != null ? Number(row.height_cm) : null,
-    unit_label: String(row.unit_label ?? unitLabel ?? "paket"),
-    unit_rate: row.unit_rate != null ? Number(row.unit_rate) : null,
-    subtotal: row.subtotal != null ? Number(row.subtotal) : row.price != null ? Number(row.price) : null,
-    discount_amount: Number(row.discount_amount ?? 0),
-    promo_code: String(row.promo_code ?? ""),
-    price: row.price != null ? Number(row.price) : null,
-    paid,
-    payment_status: normalizePaymentReviewStatus(row.payment_status, paid),
-    payment_proof_note: row.payment_proof_note ? String(row.payment_proof_note) : void 0,
-    payment_proof_at: row.payment_proof_at ? String(row.payment_proof_at) : void 0,
-    status: asStatus(String(row.status ?? "menunggu")),
-    cancel_requested_at: row.cancel_requested_at ? new Date(String(row.cancel_requested_at)).toISOString() : null,
-    cancel_reason: String(row.cancel_reason ?? ""),
-    deadline_at: row.deadline_at ? new Date(String(row.deadline_at)).toISOString() : row.deadline ? new Date(String(row.deadline)).toISOString() : null,
-    production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
-    admin_note: String(row.note ?? ""),
-    snapshot: row.options ?? null,
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
-  };
+	const paid = Boolean(row.paid);
+	return {
+		id: Number(row.id),
+		code: String(row.code),
+		service_id: String(row.service_id ?? "lain"),
+		service_label: String(row.service_label ?? row.service_name ?? "Layanan Studio"),
+		category: row.category === "print" || row.category === "other" ? row.category : "design",
+		name: String(row.name ?? ""),
+		wa: String(row.wa ?? ""),
+		brief: String(row.brief ?? ""),
+		file_link: String(row.file_url ?? row.ref_link ?? ""),
+		file_name: row.file_name ? String(row.file_name) : void 0,
+		qty: row.qty != null ? Number(row.qty) : null,
+		width_cm: row.width_cm != null ? Number(row.width_cm) : null,
+		height_cm: row.height_cm != null ? Number(row.height_cm) : null,
+		unit_label: String(row.unit_label ?? unitLabel ?? "paket"),
+		unit_rate: row.unit_rate != null ? Number(row.unit_rate) : null,
+		subtotal: row.subtotal != null ? Number(row.subtotal) : row.price != null ? Number(row.price) : null,
+		discount_amount: Number(row.discount_amount ?? 0),
+		promo_code: String(row.promo_code ?? ""),
+		price: row.price != null ? Number(row.price) : null,
+		paid,
+		payment_status: normalizePaymentReviewStatus(row.payment_status, paid),
+		payment_proof_note: row.payment_proof_note ? String(row.payment_proof_note) : void 0,
+		payment_proof_at: row.payment_proof_at ? String(row.payment_proof_at) : void 0,
+		status: asStatus(String(row.status ?? "menunggu")),
+		cancel_requested_at: row.cancel_requested_at ? new Date(String(row.cancel_requested_at)).toISOString() : null,
+		cancel_reason: String(row.cancel_reason ?? ""),
+		deadline_at: row.deadline_at ? new Date(String(row.deadline_at)).toISOString() : row.deadline ? new Date(String(row.deadline)).toISOString() : null,
+		production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
+		admin_note: String(row.note ?? ""),
+		snapshot: row.options ?? null,
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+		updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+	};
 }
 function mapPgOrderMessage(row) {
-  return {
-    id: String(row.id),
-    order_code: String(row.order_code),
-    sender: row.sender === "studio" ? "studio" : "customer",
-    body: String(row.body ?? ""),
-    read_by_customer_at: isoOrNull(row.read_by_customer_at),
-    read_by_studio_at: isoOrNull(row.read_by_studio_at),
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
-  };
+	return {
+		id: String(row.id),
+		order_code: String(row.order_code),
+		sender: row.sender === "studio" ? "studio" : "customer",
+		body: String(row.body ?? ""),
+		read_by_customer_at: isoOrNull(row.read_by_customer_at),
+		read_by_studio_at: isoOrNull(row.read_by_studio_at),
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
+	};
 }
 function mapPgOrderProof(row) {
-  const status = String(row.status ?? "");
-  return {
-    id: String(row.id),
-    order_code: String(row.order_code),
-    version: Number(row.version ?? 1),
-    file_link: String(row.file_link ?? ""),
-    note: String(row.note ?? ""),
-    status: status === "disetujui" || status === "revisi" ? status : "menunggu",
-    feedback: String(row.feedback ?? ""),
-    decided_at: isoOrNull(row.decided_at),
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
-  };
+	const status = String(row.status ?? "");
+	return {
+		id: String(row.id),
+		order_code: String(row.order_code),
+		version: Number(row.version ?? 1),
+		file_link: String(row.file_link ?? ""),
+		note: String(row.note ?? ""),
+		status: status === "disetujui" || status === "revisi" ? status : "menunggu",
+		feedback: String(row.feedback ?? ""),
+		decided_at: isoOrNull(row.decided_at),
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
+	};
 }
 function mapPgSupplier(row) {
-  return {
-    id: String(row.id),
-    name: String(row.name),
-    contact_name: String(row.contact_name ?? ""),
-    wa: String(row.wa ?? ""),
-    email: String(row.email ?? ""),
-    address: String(row.address ?? ""),
-    lead_days: Number(row.lead_days ?? 0),
-    notes: String(row.notes ?? ""),
-    active: Boolean(row.active),
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
-  };
+	return {
+		id: String(row.id),
+		name: String(row.name),
+		contact_name: String(row.contact_name ?? ""),
+		wa: String(row.wa ?? ""),
+		email: String(row.email ?? ""),
+		address: String(row.address ?? ""),
+		lead_days: Number(row.lead_days ?? 0),
+		notes: String(row.notes ?? ""),
+		active: Boolean(row.active),
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+		updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+	};
 }
 function asPurchaseOrderStatus(value) {
-  return value === "dipesan" || value === "diterima" || value === "dibatalkan" ? value : "draft";
+	return value === "dipesan" || value === "diterima" || value === "dibatalkan" ? value : "draft";
 }
 function parsePurchaseOrderLines(value, status) {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const line = entry;
-    const itemId = String(line.item_id ?? "").trim();
-    if (!itemId) return [];
-    const quantity = Number(line.quantity);
-    const unitCost = Number(line.unit_cost);
-    const ordered = Number.isFinite(quantity) ? quantity : 0;
-    const storedReceived = Number(line.received_quantity);
-    const received = line.received_quantity === void 0 ? status === "diterima" ? ordered : 0 : Number.isFinite(storedReceived) ? storedReceived : 0;
-    return [{
-      item_id: itemId,
-      item_name: String(line.item_name ?? itemId),
-      unit: String(line.unit ?? "pcs"),
-      quantity: ordered,
-      received_quantity: Math.max(0, Math.min(ordered, Math.round(received * 1e3) / 1e3)),
-      unit_cost: Number.isFinite(unitCost) ? unitCost : 0
-    }];
-  });
+	if (!Array.isArray(value)) return [];
+	return value.flatMap((entry) => {
+		if (!entry || typeof entry !== "object") return [];
+		const line = entry;
+		const itemId = String(line.item_id ?? "").trim();
+		if (!itemId) return [];
+		const quantity = Number(line.quantity);
+		const unitCost = Number(line.unit_cost);
+		const ordered = Number.isFinite(quantity) ? quantity : 0;
+		const storedReceived = Number(line.received_quantity);
+		const received = line.received_quantity === void 0 ? status === "diterima" ? ordered : 0 : Number.isFinite(storedReceived) ? storedReceived : 0;
+		return [{
+			item_id: itemId,
+			item_name: String(line.item_name ?? itemId),
+			unit: String(line.unit ?? "pcs"),
+			quantity: ordered,
+			received_quantity: Math.max(0, Math.min(ordered, Math.round(received * 1e3) / 1e3)),
+			unit_cost: Number.isFinite(unitCost) ? unitCost : 0
+		}];
+	});
 }
 function mapPgPurchaseOrder(row) {
-  return {
-    id: String(row.id),
-    code: String(row.code),
-    supplier_id: String(row.supplier_id),
-    supplier_name: String(row.supplier_name ?? ""),
-    status: asPurchaseOrderStatus(row.status),
-    expected_at: row.expected_at ? new Date(String(row.expected_at)).toISOString().slice(0, 10) : null,
-    note: String(row.note ?? ""),
-    lines: parsePurchaseOrderLines(row.lines, asPurchaseOrderStatus(row.status)),
-    total: Number(row.total ?? 0),
-    created_by: String(row.created_by ?? "admin"),
-    received_at: isoOrNull(row.received_at),
-    received_by: row.received_by ? String(row.received_by) : null,
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
-  };
+	return {
+		id: String(row.id),
+		code: String(row.code),
+		supplier_id: String(row.supplier_id),
+		supplier_name: String(row.supplier_name ?? ""),
+		status: asPurchaseOrderStatus(row.status),
+		expected_at: row.expected_at ? new Date(String(row.expected_at)).toISOString().slice(0, 10) : null,
+		note: String(row.note ?? ""),
+		lines: parsePurchaseOrderLines(row.lines, asPurchaseOrderStatus(row.status)),
+		total: Number(row.total ?? 0),
+		created_by: String(row.created_by ?? "admin"),
+		received_at: isoOrNull(row.received_at),
+		received_by: row.received_by ? String(row.received_by) : null,
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+		updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+	};
 }
 function makePurchaseOrderCode() {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta",
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit"
-  }).formatToParts(/* @__PURE__ */ new Date());
-  const part = (type) => parts.find((p) => p.type === type)?.value ?? "00";
-  const dayKey = `${part("year")}${part("month")}${part("day")}`;
-  const suffix = crypto2.randomBytes(3).toString("hex").toUpperCase();
-  return `PO-${dayKey}-${suffix}`;
+	const parts = new Intl.DateTimeFormat("en-GB", {
+		timeZone: "Asia/Jakarta",
+		day: "2-digit",
+		month: "2-digit",
+		year: "2-digit"
+	}).formatToParts(/* @__PURE__ */ new Date());
+	const part = (type) => parts.find((p) => p.type === type)?.value ?? "00";
+	return `PO-${`${part("year")}${part("month")}${part("day")}`}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 function makeLocalOrderCode(store) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta",
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit"
-  }).formatToParts(/* @__PURE__ */ new Date());
-  const part = (type) => parts.find((p) => p.type === type)?.value ?? "00";
-  const dayKey = `${part("day")}${part("month")}${part("year")}`;
-  const current = store.dailyCounters[dayKey] ?? 0;
-  const nextSeq = current + 1;
-  store.dailyCounters[dayKey] = nextSeq;
-  return `INT-${dayKey}${String(nextSeq).padStart(3, "0")}`;
+	const parts = new Intl.DateTimeFormat("en-GB", {
+		timeZone: "Asia/Jakarta",
+		day: "2-digit",
+		month: "2-digit",
+		year: "2-digit"
+	}).formatToParts(/* @__PURE__ */ new Date());
+	const part = (type) => parts.find((p) => p.type === type)?.value ?? "00";
+	const dayKey = `${part("day")}${part("month")}${part("year")}`;
+	const nextSeq = (store.dailyCounters[dayKey] ?? 0) + 1;
+	store.dailyCounters[dayKey] = nextSeq;
+	return `INT-${dayKey}${String(nextSeq).padStart(3, "0")}`;
 }
 function isoOrNull(value) {
-  if (!value) return null;
-  const date = new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+	if (!value) return null;
+	const date = new Date(String(value));
+	return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 function summarizeCustomerProfile(wa, registeredName, orders, firstSeenAt) {
-  const sorted = [...orders].sort(
-    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-  );
-  const firstOrder = sorted[0];
-  const lastOrder = sorted[sorted.length - 1];
-  const orderName = lastOrder?.name?.trim();
-  const name = (registeredName ?? "").trim() || orderName || "Pelanggan in.torma";
-  return {
-    wa,
-    name,
-    orders: sorted.length,
-    first_at: firstOrder?.created_at ?? isoOrNull(firstSeenAt),
-    last_at: lastOrder?.created_at ?? null
-  };
+	const sorted = [...orders].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+	const firstOrder = sorted[0];
+	const lastOrder = sorted[sorted.length - 1];
+	const orderName = lastOrder?.name?.trim();
+	return {
+		wa,
+		name: (registeredName ?? "").trim() || orderName || "Pelanggan in.torma",
+		orders: sorted.length,
+		first_at: firstOrder?.created_at ?? isoOrNull(firstSeenAt),
+		last_at: lastOrder?.created_at ?? null
+	};
 }
 async function hashScryptPassword(password) {
-  const salt = crypto2.randomBytes(16).toString("hex");
-  const derived = await scryptAsync(password, salt, 64);
-  return `${salt}:${derived.toString("hex")}`;
+	const salt = crypto.randomBytes(16).toString("hex");
+	return `${salt}:${(await scryptAsync(password, salt, 64)).toString("hex")}`;
 }
 async function verifyScryptHash(password, stored) {
-  if (!SCRYPT_HASH_RE.test(stored)) return false;
-  const [salt, hex] = stored.split(":");
-  const expected = Buffer.from(hex, "hex");
-  if (expected.length !== 64) return false;
-  const derived = await scryptAsync(password, salt, 64);
-  return crypto2.timingSafeEqual(expected, derived);
+	if (!SCRYPT_HASH_RE.test(stored)) return false;
+	const [salt, hex] = stored.split(":");
+	const expected = Buffer.from(hex, "hex");
+	if (expected.length !== 64) return false;
+	const derived = await scryptAsync(password, salt, 64);
+	return crypto.timingSafeEqual(expected, derived);
 }
 var storeRepo = {
-  async checkHealth() {
-    const started = Date.now();
-    const sql = await getReadySql();
-    if (!sql) {
-      readLocalStore();
-      return { ok: true, driver: "local-json", latencyMs: Date.now() - started };
-    }
-    try {
-      await sql.query("select 1");
-      return { ok: true, driver: "postgres", latencyMs: Date.now() - started };
-    } catch {
-      return { ok: false, driver: "postgres", latencyMs: Date.now() - started };
-    }
-  },
-  async needsAdminSetup() {
-    const env = getEnv();
-    if (env.adminPasswordEnabled && env.adminPassword) {
-      return { needsSetup: false, envPasswordConfigured: true };
-    }
-    const sql = await getReadySql();
-    if (sql) {
-      try {
-        const rows = await sql.query(
-          "select count(*)::int as total from admin_accounts where active = true"
-        );
-        return {
-          needsSetup: Number(rows[0]?.total ?? 0) === 0,
-          envPasswordConfigured: false
-        };
-      } catch {
-        return { needsSetup: true, envPasswordConfigured: false };
-      }
-    }
-    const local = readLocalStore();
-    return {
-      needsSetup: !local.adminPasswordHash,
-      envPasswordConfigured: false
-    };
-  },
-  async claimInitialAdmin(password) {
-    const status = await this.needsAdminSetup();
-    if (!status.needsSetup) {
-      return { ok: false, actor: "admin", error: "Akses admin sudah dikonfigurasi." };
-    }
-    if (password.length < 8) {
-      return { ok: false, actor: "admin", error: "Password minimal 8 karakter." };
-    }
-    const passwordHash = await hashScryptPassword(password);
-    const sql = await getReadySql();
-    if (sql) {
-      await sql.query(`
+	async checkHealth() {
+		const started = Date.now();
+		const sql = await getReadySql();
+		if (!sql) {
+			readLocalStore();
+			return {
+				ok: true,
+				driver: "local-json",
+				latencyMs: Date.now() - started
+			};
+		}
+		try {
+			await sql.query("select 1");
+			return {
+				ok: true,
+				driver: "postgres",
+				latencyMs: Date.now() - started
+			};
+		} catch {
+			return {
+				ok: false,
+				driver: "postgres",
+				latencyMs: Date.now() - started
+			};
+		}
+	},
+	async needsAdminSetup() {
+		const env = getEnv();
+		if (env.adminPasswordEnabled && env.adminPassword) return {
+			needsSetup: false,
+			envPasswordConfigured: true
+		};
+		const sql = await getReadySql();
+		if (sql) try {
+			const rows = await sql.query("select count(*)::int as total from admin_accounts where active = true");
+			return {
+				needsSetup: Number(rows[0]?.total ?? 0) === 0,
+				envPasswordConfigured: false
+			};
+		} catch {
+			return {
+				needsSetup: true,
+				envPasswordConfigured: false
+			};
+		}
+		return {
+			needsSetup: !readLocalStore().adminPasswordHash,
+			envPasswordConfigured: false
+		};
+	},
+	async claimInitialAdmin(password) {
+		if (!(await this.needsAdminSetup()).needsSetup) return {
+			ok: false,
+			actor: "admin",
+			error: "Akses admin sudah dikonfigurasi."
+		};
+		if (password.length < 8) return {
+			ok: false,
+			actor: "admin",
+			error: "Password minimal 8 karakter."
+		};
+		const passwordHash = await hashScryptPassword(password);
+		const sql = await getReadySql();
+		if (sql) {
+			await sql.query(`
         create table if not exists admin_accounts (
           id serial primary key,
           username text unique not null,
@@ -2816,429 +3445,431 @@ var storeRepo = {
           created_at timestamptz not null default now()
         )
       `);
-      const existing = await sql.query(
-        "select count(*)::int as total from admin_accounts where active = true"
-      );
-      if (Number(existing[0]?.total ?? 0) > 0) {
-        return { ok: false, actor: "admin", error: "Akun admin sudah terdaftar." };
-      }
-      await sql.query(
-        `insert into admin_accounts (username, password_hash, active, last_login_at)
-         values ($1, $2, true, now())`,
-        ["admin", passwordHash]
-      );
-      return { ok: true, actor: "admin" };
-    }
-    const store = readLocalStore();
-    if (store.adminPasswordHash) {
-      return { ok: false, actor: "admin", error: "Akun admin sudah terdaftar." };
-    }
-    store.adminPasswordHash = passwordHash;
-    writeLocalStore(store);
-    return { ok: true, actor: "admin" };
-  },
-  async verifyAdminPassword(password) {
-    const env = getEnv();
-    if (!password) return { ok: false, actor: "admin" };
-    if (env.adminPasswordEnabled && env.adminPassword) {
-      const a = crypto2.createHash("sha256").update(password).digest();
-      const b = crypto2.createHash("sha256").update(env.adminPassword).digest();
-      if (crypto2.timingSafeEqual(a, b)) {
-        return { ok: true, actor: "admin (env)" };
-      }
-    }
-    const sql = await getReadySql();
-    if (sql) {
-      try {
-        const rows = await sql.query(
-          "select id, username, password_hash from admin_accounts where active = true"
-        );
-        for (const row of rows) {
-          if (await verifyScryptHash(password, String(row.password_hash))) {
-            await sql.query("update admin_accounts set last_login_at = now() where id = $1", [row.id]).catch(() => void 0);
-            return { ok: true, actor: row.username };
-          }
-        }
-      } catch {
-      }
-    } else {
-      const local = readLocalStore();
-      if (local.adminPasswordHash && await verifyScryptHash(password, local.adminPasswordHash)) {
-        return { ok: true, actor: "admin" };
-      }
-    }
-    return { ok: false, actor: "admin" };
-  },
-  /**
-   * Ubah kata sandi admin dari dalam aplikasi. Kata sandi yang berasal dari
-   * variabel ADMIN_PASSWORD tidak bisa diubah di sini karena nilainya di hosting.
-   */
-  async changeAdminPassword(currentPassword, nextPassword) {
-    const current = String(currentPassword ?? "");
-    const next = String(nextPassword ?? "");
-    if (!current) return { ok: false, status: 400, error: "Password saat ini wajib diisi." };
-    if (next.length < 8) {
-      return { ok: false, status: 400, error: "Password baru minimal 8 karakter." };
-    }
-    if (next.length > 200) {
-      return { ok: false, status: 400, error: "Password baru maksimal 200 karakter." };
-    }
-    if (next === current) {
-      return { ok: false, status: 400, error: "Password baru harus berbeda dari password saat ini." };
-    }
-    const verified = await this.verifyAdminPassword(current);
-    if (!verified.ok) {
-      return { ok: false, status: 401, error: "Password saat ini tidak sesuai." };
-    }
-    if (verified.actor.endsWith("(env)")) {
-      return {
-        ok: false,
-        status: 409,
-        error: "Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi."
-      };
-    }
-    const passwordHash = await hashScryptPassword(next);
-    const sql = await getReadySql();
-    if (sql) {
-      const updated = await sql.query(
-        "update admin_accounts set password_hash = $1 where username = $2 and active = true returning id",
-        [passwordHash, verified.actor]
-      );
-      if (updated.length === 0) {
-        return { ok: false, status: 404, error: "Akun admin tidak ditemukan." };
-      }
-      return { ok: true };
-    }
-    const store = readLocalStore();
-    if (!store.adminPasswordHash) {
-      return { ok: false, status: 404, error: "Akun admin belum dibuat." };
-    }
-    store.adminPasswordHash = passwordHash;
-    writeLocalStore(store);
-    return { ok: true };
-  },
-  async getSettings() {
-    const env = getEnv();
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().settings;
-    }
-    try {
-      const rows = await sql.query("select key, value from app_settings");
-      const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-      return {
-        enabled: map.payment_enabled !== "0",
-        bankName: map.bank_name ?? INITIAL_PAYMENT_SETTINGS.bankName,
-        bankAccount: map.bank_account ?? INITIAL_PAYMENT_SETTINGS.bankAccount,
-        bankHolder: map.bank_holder ?? INITIAL_PAYMENT_SETTINGS.bankHolder,
-        note: map.payment_note ?? INITIAL_PAYMENT_SETTINGS.note,
-        waNumber: map.wa_number || env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
-        waDisplay: map.wa_display || INITIAL_PAYMENT_SETTINGS.waDisplay,
-        reminderEnabled: map.reminders_enabled === "1",
-        digestEnabled: map.admin_digest_enabled !== "0",
-        reorderEnabled: map.reorder_enabled !== "0"
-      };
-    } catch {
-      return {
-        ...INITIAL_PAYMENT_SETTINGS,
-        waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
-      };
-    }
-  },
-  async updateSettings(patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      store.settings = { ...store.settings, ...patch };
-      writeLocalStore(store);
-      return store.settings;
-    }
-    const current = await this.getSettings();
-    const next = { ...current, ...patch };
-    const entries = [
-      ["payment_enabled", next.enabled ? "1" : "0"],
-      ["bank_name", next.bankName],
-      ["bank_account", next.bankAccount],
-      ["bank_holder", next.bankHolder],
-      ["payment_note", next.note],
-      ["wa_number", next.waNumber],
-      ["wa_display", next.waDisplay],
-      ["reminders_enabled", next.reminderEnabled ? "1" : "0"],
-      ["admin_digest_enabled", next.digestEnabled ? "1" : "0"],
-      ["reorder_enabled", next.reorderEnabled ? "1" : "0"]
-    ];
-    for (const [key, value] of entries) {
-      await sql.query(
-        `insert into app_settings (key, value, updated_at)
+			const existing = await sql.query("select count(*)::int as total from admin_accounts where active = true");
+			if (Number(existing[0]?.total ?? 0) > 0) return {
+				ok: false,
+				actor: "admin",
+				error: "Akun admin sudah terdaftar."
+			};
+			await sql.query(`insert into admin_accounts (username, password_hash, active, last_login_at)
+         values ($1, $2, true, now())`, ["admin", passwordHash]);
+			return {
+				ok: true,
+				actor: "admin"
+			};
+		}
+		const store = readLocalStore();
+		if (store.adminPasswordHash) return {
+			ok: false,
+			actor: "admin",
+			error: "Akun admin sudah terdaftar."
+		};
+		store.adminPasswordHash = passwordHash;
+		writeLocalStore(store);
+		return {
+			ok: true,
+			actor: "admin"
+		};
+	},
+	async verifyAdminPassword(password) {
+		const env = getEnv();
+		if (!password) return {
+			ok: false,
+			actor: "admin"
+		};
+		if (env.adminPasswordEnabled && env.adminPassword) {
+			const a = crypto.createHash("sha256").update(password).digest();
+			const b = crypto.createHash("sha256").update(env.adminPassword).digest();
+			if (crypto.timingSafeEqual(a, b)) return {
+				ok: true,
+				actor: "admin (env)"
+			};
+		}
+		const sql = await getReadySql();
+		if (sql) try {
+			const rows = await sql.query("select id, username, password_hash from admin_accounts where active = true");
+			for (const row of rows) if (await verifyScryptHash(password, String(row.password_hash))) {
+				await sql.query("update admin_accounts set last_login_at = now() where id = $1", [row.id]).catch(() => void 0);
+				return {
+					ok: true,
+					actor: row.username
+				};
+			}
+		} catch {}
+		else {
+			const local = readLocalStore();
+			if (local.adminPasswordHash && await verifyScryptHash(password, local.adminPasswordHash)) return {
+				ok: true,
+				actor: "admin"
+			};
+		}
+		return {
+			ok: false,
+			actor: "admin"
+		};
+	},
+	/**
+	* Ubah kata sandi admin dari dalam aplikasi. Kata sandi yang berasal dari
+	* variabel ADMIN_PASSWORD tidak bisa diubah di sini karena nilainya di hosting.
+	*/
+	async changeAdminPassword(currentPassword, nextPassword) {
+		const current = String(currentPassword ?? "");
+		const next = String(nextPassword ?? "");
+		if (!current) return {
+			ok: false,
+			status: 400,
+			error: "Password saat ini wajib diisi."
+		};
+		if (next.length < 8) return {
+			ok: false,
+			status: 400,
+			error: "Password baru minimal 8 karakter."
+		};
+		if (next.length > 200) return {
+			ok: false,
+			status: 400,
+			error: "Password baru maksimal 200 karakter."
+		};
+		if (next === current) return {
+			ok: false,
+			status: 400,
+			error: "Password baru harus berbeda dari password saat ini."
+		};
+		const verified = await this.verifyAdminPassword(current);
+		if (!verified.ok) return {
+			ok: false,
+			status: 401,
+			error: "Password saat ini tidak sesuai."
+		};
+		if (verified.actor.endsWith("(env)")) return {
+			ok: false,
+			status: 409,
+			error: "Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi."
+		};
+		const passwordHash = await hashScryptPassword(next);
+		const sql = await getReadySql();
+		if (sql) {
+			if ((await sql.query("update admin_accounts set password_hash = $1 where username = $2 and active = true returning id", [passwordHash, verified.actor])).length === 0) return {
+				ok: false,
+				status: 404,
+				error: "Akun admin tidak ditemukan."
+			};
+			return { ok: true };
+		}
+		const store = readLocalStore();
+		if (!store.adminPasswordHash) return {
+			ok: false,
+			status: 404,
+			error: "Akun admin belum dibuat."
+		};
+		store.adminPasswordHash = passwordHash;
+		writeLocalStore(store);
+		return { ok: true };
+	},
+	async getSettings() {
+		const env = getEnv();
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().settings;
+		try {
+			const rows = await sql.query("select key, value from app_settings");
+			const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+			return {
+				enabled: map.payment_enabled !== "0",
+				bankName: map.bank_name ?? INITIAL_PAYMENT_SETTINGS.bankName,
+				bankAccount: map.bank_account ?? INITIAL_PAYMENT_SETTINGS.bankAccount,
+				bankHolder: map.bank_holder ?? INITIAL_PAYMENT_SETTINGS.bankHolder,
+				note: map.payment_note ?? INITIAL_PAYMENT_SETTINGS.note,
+				waNumber: map.wa_number || env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
+				waDisplay: map.wa_display || INITIAL_PAYMENT_SETTINGS.waDisplay,
+				reminderEnabled: map.reminders_enabled === "1",
+				digestEnabled: map.admin_digest_enabled !== "0",
+				reorderEnabled: map.reorder_enabled !== "0"
+			};
+		} catch {
+			return {
+				...INITIAL_PAYMENT_SETTINGS,
+				waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
+			};
+		}
+	},
+	async updateSettings(patch) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			store.settings = {
+				...store.settings,
+				...patch
+			};
+			writeLocalStore(store);
+			return store.settings;
+		}
+		const next = {
+			...await this.getSettings(),
+			...patch
+		};
+		const entries = [
+			["payment_enabled", next.enabled ? "1" : "0"],
+			["bank_name", next.bankName],
+			["bank_account", next.bankAccount],
+			["bank_holder", next.bankHolder],
+			["payment_note", next.note],
+			["wa_number", next.waNumber],
+			["wa_display", next.waDisplay],
+			["reminders_enabled", next.reminderEnabled ? "1" : "0"],
+			["admin_digest_enabled", next.digestEnabled ? "1" : "0"],
+			["reorder_enabled", next.reorderEnabled ? "1" : "0"]
+		];
+		for (const [key, value] of entries) await sql.query(`insert into app_settings (key, value, updated_at)
          values ($1, $2, now())
-         on conflict (key) do update set value = excluded.value, updated_at = now()`,
-        [key, value]
-      );
-    }
-    return next;
-  },
-  async getServices(includeInactive = false) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const list = readLocalStore().services;
-      return (includeInactive ? list : list.filter((s) => s.active)).sort(
-        (a, b) => a.sort - b.sort || a.name.localeCompare(b.name)
-      );
-    }
-    try {
-      const rows = await sql.query(
-        `select id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+         on conflict (key) do update set value = excluded.value, updated_at = now()`, [key, value]);
+		return next;
+	},
+	async getServices(includeInactive = false) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const list = readLocalStore().services;
+			return (includeInactive ? list : list.filter((s) => s.active)).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+		}
+		try {
+			const rows = await sql.query(`select id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
                 min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
                 requires_file, price_note
          from services
          ${includeInactive ? "" : "where active = true"}
-         order by sort asc, name asc`
-      );
-      if (!rows.length) {
-        return includeInactive ? INITIAL_SERVICES : INITIAL_SERVICES.filter((s) => s.active);
-      }
-      const ids = rows.map((r) => String(r.id));
-      const groups = await sql.query(
-        `select id, service_id, code, label, help, select_type, required, sort, active
+         order by sort asc, name asc`);
+			if (!rows.length) return includeInactive ? INITIAL_SERVICES : INITIAL_SERVICES.filter((s) => s.active);
+			const ids = rows.map((r) => String(r.id));
+			const groups = await sql.query(`select id, service_id, code, label, help, select_type, required, sort, active
          from service_option_groups
          where ${includeInactive ? "true" : "active = true"} and service_id = any($1::text[])
-         order by sort asc, id asc`,
-        [ids]
-      );
-      const groupIds = groups.map((g) => Number(g.id));
-      const options = groupIds.length ? await sql.query(
-        `select id, group_id, code, label, description, price_delta, delta_basis, is_default, free_qty, sort, active
+         order by sort asc, id asc`, [ids]);
+			const groupIds = groups.map((g) => Number(g.id));
+			const options = groupIds.length ? await sql.query(`select id, group_id, code, label, description, price_delta, delta_basis, is_default, free_qty, sort, active
              from service_options
              where ${includeInactive ? "true" : "active = true"} and group_id = any($1::int[])
-             order by sort asc, id asc`,
-        [groupIds]
-      ) : [];
-      const optByGroup = /* @__PURE__ */ new Map();
-      for (const o of options) {
-        const gid = Number(o.group_id);
-        const list = optByGroup.get(gid) ?? [];
-        list.push({
-          code: String(o.code),
-          label: String(o.label),
-          description: o.description ? String(o.description) : void 0,
-          price_delta: Number(o.price_delta ?? 0),
-          delta_basis: o.delta_basis === "order" ? "order" : "unit",
-          is_default: Boolean(o.is_default),
-          free_qty: Number(o.free_qty ?? 0),
-          active: o.active !== false
-        });
-        optByGroup.set(gid, list);
-      }
-      const grpByService = /* @__PURE__ */ new Map();
-      for (const g of groups) {
-        const sid = String(g.service_id);
-        const list = grpByService.get(sid) ?? [];
-        list.push({
-          code: String(g.code),
-          label: String(g.label),
-          help: g.help ? String(g.help) : void 0,
-          select_type: g.select_type === "multi" || g.select_type === "count" ? g.select_type : "single",
-          required: Boolean(g.required),
-          options: optByGroup.get(Number(g.id)) ?? []
-        });
-        grpByService.set(sid, list);
-      }
-      return rows.map((r) => {
-        const id = String(r.id);
-        const modelRaw = String(r.pricing_model || r.pricing_mode || "flat");
-        const pricingModel = modelRaw === "area" || modelRaw === "per_unit" ? modelRaw : "flat";
-        return {
-          id,
-          name: String(r.name),
-          blurb: String(r.blurb ?? ""),
-          category: r.category === "print" || r.category === "other" ? r.category : "design",
-          pricing_model: pricingModel,
-          unit_label: String(r.unit_label ?? ""),
-          price_from: Number(r.price_from ?? 0),
-          min_price: Number(r.min_price ?? 0),
-          min_qty: Number(r.min_qty ?? 1),
-          max_qty: Number(r.max_qty ?? 1e4),
-          round_to: Number(r.round_to ?? 0),
-          min_area_m2: Number(r.min_area_m2 ?? 1),
-          requires_file: Boolean(r.requires_file),
-          days: Number(r.days ?? 3),
-          sort: Number(r.sort ?? 0),
-          active: Boolean(r.active),
-          price_note: String(r.price_note ?? ""),
-          option_groups: grpByService.get(id) ?? []
-        };
-      });
-    } catch {
-      return INITIAL_SERVICES.filter((s) => includeInactive || s.active);
-    }
-  },
-  async createService(service) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      if (store.services.some((s) => s.id === service.id)) {
-        throw new Error("Slug ID layanan sudah digunakan.");
-      }
-      store.services.push(service);
-      writeLocalStore(store);
-      return service;
-    }
-    await sql.query(
-      `insert into services (
+             order by sort asc, id asc`, [groupIds]) : [];
+			const optByGroup = /* @__PURE__ */ new Map();
+			for (const o of options) {
+				const gid = Number(o.group_id);
+				const list = optByGroup.get(gid) ?? [];
+				list.push({
+					code: String(o.code),
+					label: String(o.label),
+					description: o.description ? String(o.description) : void 0,
+					price_delta: Number(o.price_delta ?? 0),
+					delta_basis: o.delta_basis === "order" ? "order" : "unit",
+					is_default: Boolean(o.is_default),
+					free_qty: Number(o.free_qty ?? 0),
+					active: o.active !== false
+				});
+				optByGroup.set(gid, list);
+			}
+			const grpByService = /* @__PURE__ */ new Map();
+			for (const g of groups) {
+				const sid = String(g.service_id);
+				const list = grpByService.get(sid) ?? [];
+				list.push({
+					code: String(g.code),
+					label: String(g.label),
+					help: g.help ? String(g.help) : void 0,
+					select_type: g.select_type === "multi" || g.select_type === "count" ? g.select_type : "single",
+					required: Boolean(g.required),
+					options: optByGroup.get(Number(g.id)) ?? []
+				});
+				grpByService.set(sid, list);
+			}
+			return rows.map((r) => {
+				const id = String(r.id);
+				const modelRaw = String(r.pricing_model || r.pricing_mode || "flat");
+				const pricingModel = modelRaw === "area" || modelRaw === "per_unit" ? modelRaw : "flat";
+				return {
+					id,
+					name: String(r.name),
+					blurb: String(r.blurb ?? ""),
+					category: r.category === "print" || r.category === "other" ? r.category : "design",
+					pricing_model: pricingModel,
+					unit_label: String(r.unit_label ?? ""),
+					price_from: Number(r.price_from ?? 0),
+					min_price: Number(r.min_price ?? 0),
+					min_qty: Number(r.min_qty ?? 1),
+					max_qty: Number(r.max_qty ?? 1e4),
+					round_to: Number(r.round_to ?? 0),
+					min_area_m2: Number(r.min_area_m2 ?? 1),
+					requires_file: Boolean(r.requires_file),
+					days: Number(r.days ?? 3),
+					sort: Number(r.sort ?? 0),
+					active: Boolean(r.active),
+					price_note: String(r.price_note ?? ""),
+					option_groups: grpByService.get(id) ?? []
+				};
+			});
+		} catch {
+			return INITIAL_SERVICES.filter((s) => includeInactive || s.active);
+		}
+	},
+	async createService(service) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			if (store.services.some((s) => s.id === service.id)) throw new Error("Slug ID layanan sudah digunakan.");
+			store.services.push(service);
+			writeLocalStore(store);
+			return service;
+		}
+		await sql.query(`insert into services (
          id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
          min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
          requires_file, price_note
-       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
-      [
-        service.id,
-        service.name,
-        service.blurb,
-        service.price_from,
-        service.days,
-        service.sort,
-        service.active,
-        service.pricing_model === "area" ? "per_unit" : service.pricing_model,
-        service.unit_label,
-        service.min_qty,
-        service.max_qty,
-        service.category,
-        service.pricing_model,
-        service.min_price,
-        service.round_to,
-        service.min_area_m2,
-        service.requires_file,
-        service.price_note
-      ]
-    );
-    return service;
-  },
-  async updateService(id, patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const svc = store.services.find((s) => s.id === id);
-      if (!svc) return null;
-      Object.assign(svc, patch);
-      writeLocalStore(store);
-      return svc;
-    }
-    const existing = (await this.getServices(true)).find((s) => s.id === id);
-    if (!existing) return null;
-    const next = { ...existing, ...patch };
-    await sql.query(
-      `update services set
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, [
+			service.id,
+			service.name,
+			service.blurb,
+			service.price_from,
+			service.days,
+			service.sort,
+			service.active,
+			service.pricing_model === "area" ? "per_unit" : service.pricing_model,
+			service.unit_label,
+			service.min_qty,
+			service.max_qty,
+			service.category,
+			service.pricing_model,
+			service.min_price,
+			service.round_to,
+			service.min_area_m2,
+			service.requires_file,
+			service.price_note
+		]);
+		return service;
+	},
+	async updateService(id, patch) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const svc = store.services.find((s) => s.id === id);
+			if (!svc) return null;
+			Object.assign(svc, patch);
+			writeLocalStore(store);
+			return svc;
+		}
+		const existing = (await this.getServices(true)).find((s) => s.id === id);
+		if (!existing) return null;
+		const next = {
+			...existing,
+			...patch
+		};
+		await sql.query(`update services set
          name = $2, blurb = $3, price_from = $4, min_price = $5, days = $6,
          active = $7, price_note = $8, category = $9, pricing_model = $10, unit_label = $11
-       where id = $1`,
-      [
-        id,
-        next.name,
-        next.blurb,
-        next.price_from,
-        next.min_price,
-        next.days,
-        next.active,
-        next.price_note,
-        next.category,
-        next.pricing_model,
-        next.unit_label
-      ]
-    );
-    return next;
-  },
-  async deleteService(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      store.services = store.services.filter((s) => s.id !== id);
-      writeLocalStore(store);
-      return;
-    }
-    await sql.query("update services set active = false where id = $1", [id]);
-  },
-  async getPromos(onlyActive = false) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const promos = readLocalStore().promos;
-      return onlyActive ? promos.filter((p) => p.active) : promos;
-    }
-    try {
-      const rows = await sql.query(
-        `select id, code, type, value, min_order, max_discount, active, used_count
+       where id = $1`, [
+			id,
+			next.name,
+			next.blurb,
+			next.price_from,
+			next.min_price,
+			next.days,
+			next.active,
+			next.price_note,
+			next.category,
+			next.pricing_model,
+			next.unit_label
+		]);
+		return next;
+	},
+	async deleteService(id) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			store.services = store.services.filter((s) => s.id !== id);
+			writeLocalStore(store);
+			return;
+		}
+		await sql.query("update services set active = false where id = $1", [id]);
+	},
+	async getPromos(onlyActive = false) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const promos = readLocalStore().promos;
+			return onlyActive ? promos.filter((p) => p.active) : promos;
+		}
+		try {
+			return (await sql.query(`select id, code, type, value, min_order, max_discount, active, used_count
          from promo_codes
          ${onlyActive ? "where active = true" : ""}
-         order by id desc`
-      );
-      return rows.map((r) => ({
-        id: String(r.id),
-        code: String(r.code),
-        description: `Diskon kode ${String(r.code)}`,
-        type: r.type === "fixed" ? "fixed" : "percent",
-        value: Number(r.value ?? 0),
-        min_order: Number(r.min_order ?? 0),
-        max_discount: r.max_discount != null ? Number(r.max_discount) : null,
-        active: Boolean(r.active),
-        used_count: Number(r.used_count ?? 0)
-      }));
-    } catch {
-      return INITIAL_PROMOS;
-    }
-  },
-  async findPromoByCode(code) {
-    const clean = code.trim().toUpperCase();
-    const list = await this.getPromos(false);
-    return list.find((p) => p.code.toUpperCase() === clean);
-  },
-  async createPromo(promo) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      if (store.promos.some((p) => p.code === promo.code)) {
-        throw new Error("Kode promo sudah ada.");
-      }
-      const created = { ...promo, id: `promo-${Date.now()}` };
-      store.promos.unshift(created);
-      writeLocalStore(store);
-      return created;
-    }
-    const rows = await sql.query(
-      `insert into promo_codes (code, type, value, min_order, max_discount, active, used_count)
-       values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-      [promo.code, promo.type, promo.value, promo.min_order, promo.max_discount, promo.active, 0]
-    );
-    return { ...promo, id: String(rows[0]?.id ?? Date.now()) };
-  },
-  async updatePromoActive(id, active) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const found = store.promos.find((p) => p.id === id);
-      if (!found) return null;
-      found.active = active;
-      writeLocalStore(store);
-      return found;
-    }
-    await sql.query("update promo_codes set active = $2 where id = $1", [Number(id), active]);
-    const list = await this.getPromos(false);
-    return list.find((p) => p.id === id) ?? null;
-  },
-  async deletePromo(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      store.promos = store.promos.filter((p) => p.id !== id);
-      writeLocalStore(store);
-      return;
-    }
-    await sql.query("delete from promo_codes where id = $1", [Number(id)]);
-  },
-  async getOrders(limit = 250) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().orders;
-    }
-    const rows = await sql.query(
-      `select o.*, s.category, s.unit_label,
+         order by id desc`)).map((r) => ({
+				id: String(r.id),
+				code: String(r.code),
+				description: `Diskon kode ${String(r.code)}`,
+				type: r.type === "fixed" ? "fixed" : "percent",
+				value: Number(r.value ?? 0),
+				min_order: Number(r.min_order ?? 0),
+				max_discount: r.max_discount != null ? Number(r.max_discount) : null,
+				active: Boolean(r.active),
+				used_count: Number(r.used_count ?? 0)
+			}));
+		} catch {
+			return INITIAL_PROMOS;
+		}
+	},
+	async findPromoByCode(code) {
+		const clean = code.trim().toUpperCase();
+		return (await this.getPromos(false)).find((p) => p.code.toUpperCase() === clean);
+	},
+	async createPromo(promo) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			if (store.promos.some((p) => p.code === promo.code)) throw new Error("Kode promo sudah ada.");
+			const created = {
+				...promo,
+				id: `promo-${Date.now()}`
+			};
+			store.promos.unshift(created);
+			writeLocalStore(store);
+			return created;
+		}
+		const rows = await sql.query(`insert into promo_codes (code, type, value, min_order, max_discount, active, used_count)
+       values ($1,$2,$3,$4,$5,$6,$7) returning id`, [
+			promo.code,
+			promo.type,
+			promo.value,
+			promo.min_order,
+			promo.max_discount,
+			promo.active,
+			0
+		]);
+		return {
+			...promo,
+			id: String(rows[0]?.id ?? Date.now())
+		};
+	},
+	async updatePromoActive(id, active) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const found = store.promos.find((p) => p.id === id);
+			if (!found) return null;
+			found.active = active;
+			writeLocalStore(store);
+			return found;
+		}
+		await sql.query("update promo_codes set active = $2 where id = $1", [Number(id), active]);
+		return (await this.getPromos(false)).find((p) => p.id === id) ?? null;
+	},
+	async deletePromo(id) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			store.promos = store.promos.filter((p) => p.id !== id);
+			writeLocalStore(store);
+			return;
+		}
+		await sql.query("delete from promo_codes where id = $1", [Number(id)]);
+	},
+	async getOrders(limit = 250) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().orders;
+		return (await sql.query(`select o.*, s.category, s.unit_label,
               p.reference as payment_proof_note, p.created_at as payment_proof_at
        from orders o
        left join services s on s.id = o.service_id
@@ -3248,19 +3879,13 @@ var storeRepo = {
          order by created_at desc limit 1
        ) p on true
        order by o.created_at desc
-       limit $1`,
-      [Math.max(1, Math.min(2e3, Math.floor(limit)))]
-    );
-    return rows.map((r) => mapPgOrder(r));
-  },
-  async getOrderByCode(rawCode) {
-    const code = normalizeCode(rawCode);
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().orders.find((o) => o.code === code) ?? null;
-    }
-    const rows = await sql.query(
-      `select o.*, s.category, s.unit_label,
+       limit $1`, [Math.max(1, Math.min(2e3, Math.floor(limit)))])).map((r) => mapPgOrder(r));
+	},
+	async getOrderByCode(rawCode) {
+		const code = normalizeCode(rawCode);
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().orders.find((o) => o.code === code) ?? null;
+		const rows = await sql.query(`select o.*, s.category, s.unit_label,
               p.reference as payment_proof_note, p.created_at as payment_proof_at
        from orders o
        left join services s on s.id = o.service_id
@@ -3270,160 +3895,134 @@ var storeRepo = {
          order by created_at desc limit 1
        ) p on true
        where o.code = $1
-       limit 1`,
-      [code]
-    );
-    return rows[0] ? mapPgOrder(rows[0]) : null;
-  },
-  async getOrdersByWa(wa) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().orders.filter((o) => o.wa === wa);
-    }
-    const legacy = wa.startsWith("62") ? `0${wa.slice(2)}` : wa;
-    const rows = await sql.query(
-      `select o.*, s.category, s.unit_label
+       limit 1`, [code]);
+		return rows[0] ? mapPgOrder(rows[0]) : null;
+	},
+	async getOrdersByWa(wa) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().orders.filter((o) => o.wa === wa);
+		const legacy = wa.startsWith("62") ? `0${wa.slice(2)}` : wa;
+		return (await sql.query(`select o.*, s.category, s.unit_label
        from orders o
        left join services s on s.id = o.service_id
        where o.wa = $1 or o.wa = $2
        order by o.created_at desc
-       limit 100`,
-      [wa, legacy]
-    );
-    return rows.map((r) => mapPgOrder(r));
-  },
-  async getCustomerProfile(rawWa) {
-    const wa = normalizeWA(rawWa) || String(rawWa ?? "").trim();
-    if (!wa) return null;
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const registered = store.customers.find((c) => c.wa === wa);
-      const orders = store.orders.filter((o) => o.wa === wa || normalizeWA(o.wa) === wa);
-      if (!registered && !orders.length) return null;
-      return summarizeCustomerProfile(wa, registered?.name, orders, registered?.first_at);
-    }
-    try {
-      const rows = await sql.query(
-        "select wa, name, first_seen_at from customers where wa = $1 limit 1",
-        [wa]
-      );
-      const orders = await this.getOrdersByWa(wa);
-      if (!rows[0] && !orders.length) return null;
-      return summarizeCustomerProfile(wa, rows[0]?.name, orders, rows[0]?.first_seen_at);
-    } catch {
-      return null;
-    }
-  },
-  async upsertCustomer(input) {
-    const wa = normalizeWA(String(input?.wa ?? ""));
-    if (!wa) return null;
-    const name = String(input?.name ?? "").trim().slice(0, 80);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      if (!Array.isArray(store.customers)) store.customers = [];
-      const existing = store.customers.find((c) => c.wa === wa);
-      if (!existing) {
-        store.customers.push({
-          wa,
-          name: name || "Pelanggan in.torma",
-          orders: 0,
-          first_at: (/* @__PURE__ */ new Date()).toISOString(),
-          last_at: (/* @__PURE__ */ new Date()).toISOString()
-        });
-      } else if (name) {
-        existing.name = name;
-      }
-      writeLocalStore(store);
-      return this.getCustomerProfile(wa);
-    }
-    try {
-      await sql.query(
-        `insert into customers (wa, name, first_seen_at, last_seen_at)
+       limit 100`, [wa, legacy])).map((r) => mapPgOrder(r));
+	},
+	async getCustomerProfile(rawWa) {
+		const wa = normalizeWA(rawWa) || String(rawWa ?? "").trim();
+		if (!wa) return null;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const registered = store.customers.find((c) => c.wa === wa);
+			const orders = store.orders.filter((o) => o.wa === wa || normalizeWA(o.wa) === wa);
+			if (!registered && !orders.length) return null;
+			return summarizeCustomerProfile(wa, registered?.name, orders, registered?.first_at);
+		}
+		try {
+			const rows = await sql.query("select wa, name, first_seen_at from customers where wa = $1 limit 1", [wa]);
+			const orders = await this.getOrdersByWa(wa);
+			if (!rows[0] && !orders.length) return null;
+			return summarizeCustomerProfile(wa, rows[0]?.name, orders, rows[0]?.first_seen_at);
+		} catch {
+			return null;
+		}
+	},
+	async upsertCustomer(input) {
+		const wa = normalizeWA(String(input?.wa ?? ""));
+		if (!wa) return null;
+		const name = String(input?.name ?? "").trim().slice(0, 80);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			if (!Array.isArray(store.customers)) store.customers = [];
+			const existing = store.customers.find((c) => c.wa === wa);
+			if (!existing) store.customers.push({
+				wa,
+				name: name || "Pelanggan in.torma",
+				orders: 0,
+				first_at: (/* @__PURE__ */ new Date()).toISOString(),
+				last_at: (/* @__PURE__ */ new Date()).toISOString()
+			});
+			else if (name) existing.name = name;
+			writeLocalStore(store);
+			return this.getCustomerProfile(wa);
+		}
+		try {
+			await sql.query(`insert into customers (wa, name, first_seen_at, last_seen_at)
  values ($1, $2, now(), now())
  on conflict (wa) do update set
  name = case when excluded.name <> '' then excluded.name else customers.name end,
  last_seen_at = now(),
- updated_at = now()`,
-        [wa, name]
-      );
-    } catch {
-      return null;
-    }
-    return this.getCustomerProfile(wa);
-  },
-  async createOrder(input) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const now = (/* @__PURE__ */ new Date()).toISOString();
-      const code2 = makeLocalOrderCode(store);
-      if (input.promoCode) {
-        const promo = store.promos.find((p2) => p2.code === input.promoCode);
-        if (promo) promo.used_count += 1;
-      }
-      const order = {
-        id: store.nextOrderId++,
-        code: code2,
-        service_id: input.service.id,
-        service_label: input.service.name,
-        category: input.service.category,
-        name: input.name,
-        wa: input.wa,
-        brief: input.brief,
-        file_link: input.fileLink,
-        file_name: input.fileName || void 0,
-        qty: input.qty,
-        width_cm: input.widthCm,
-        height_cm: input.heightCm,
-        unit_label: input.service.unit_label || (input.service.pricing_model === "area" ? "m\xB2" : "paket"),
-        unit_rate: input.unitRate,
-        subtotal: input.subtotal,
-        discount_amount: input.discountAmount,
-        promo_code: input.promoCode,
-        price: input.total,
-        paid: false,
-        payment_status: "none",
-        status: "menunggu",
-        deadline_at: input.deadlineAt,
-        production_tasks: defaultProductionTasks(input.service.id, input.service.category),
-        admin_note: "",
-        cancel_requested_at: null,
-        cancel_reason: "",
-        snapshot: input.snapshot,
-        created_at: now,
-        updated_at: now
-      };
-      store.orders.unshift(order);
-      writeLocalStore(store);
-      return order;
-    }
-    const parts = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Jakarta",
-      day: "2-digit",
-      month: "2-digit",
-      year: "2-digit"
-    }).formatToParts(/* @__PURE__ */ new Date());
-    const p = (t) => parts.find((x) => x.type === t)?.value ?? "00";
-    const dayKey = `${p("day")}${p("month")}${p("year")}`;
-    const counterRows = await sql.query(
-      `insert into order_code_counters (day, last_seq) values ($1, 1)
+ updated_at = now()`, [wa, name]);
+		} catch {
+			return null;
+		}
+		return this.getCustomerProfile(wa);
+	},
+	async createOrder(input) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const code = makeLocalOrderCode(store);
+			if (input.promoCode) {
+				const promo = store.promos.find((p) => p.code === input.promoCode);
+				if (promo) promo.used_count += 1;
+			}
+			const order = {
+				id: store.nextOrderId++,
+				code,
+				service_id: input.service.id,
+				service_label: input.service.name,
+				category: input.service.category,
+				name: input.name,
+				wa: input.wa,
+				brief: input.brief,
+				file_link: input.fileLink,
+				file_name: input.fileName || void 0,
+				qty: input.qty,
+				width_cm: input.widthCm,
+				height_cm: input.heightCm,
+				unit_label: input.service.unit_label || (input.service.pricing_model === "area" ? "m²" : "paket"),
+				unit_rate: input.unitRate,
+				subtotal: input.subtotal,
+				discount_amount: input.discountAmount,
+				promo_code: input.promoCode,
+				price: input.total,
+				paid: false,
+				payment_status: "none",
+				status: "menunggu",
+				deadline_at: input.deadlineAt,
+				production_tasks: defaultProductionTasks(input.service.id, input.service.category),
+				admin_note: "",
+				cancel_requested_at: null,
+				cancel_reason: "",
+				snapshot: input.snapshot,
+				created_at: now,
+				updated_at: now
+			};
+			store.orders.unshift(order);
+			writeLocalStore(store);
+			return order;
+		}
+		const parts = new Intl.DateTimeFormat("en-GB", {
+			timeZone: "Asia/Jakarta",
+			day: "2-digit",
+			month: "2-digit",
+			year: "2-digit"
+		}).formatToParts(/* @__PURE__ */ new Date());
+		const p = (t) => parts.find((x) => x.type === t)?.value ?? "00";
+		const dayKey = `${p("day")}${p("month")}${p("year")}`;
+		const counterRows = await sql.query(`insert into order_code_counters (day, last_seq) values ($1, 1)
        on conflict (day) do update set last_seq = order_code_counters.last_seq + 1
-       returning last_seq`,
-      [dayKey]
-    );
-    const seq = Number(counterRows[0]?.last_seq ?? 1);
-    const code = `INT-${dayKey}${String(seq).padStart(3, "0")}`;
-    const accessToken = crypto2.randomBytes(16).toString("hex");
-    if (input.promoCode) {
-      await sql.query(
-        "update promo_codes set used_count = used_count + 1 where upper(code) = $1",
-        [input.promoCode.toUpperCase()]
-      );
-    }
-    const rows = await sql.query(
-      `insert into orders (
+       returning last_seq`, [dayKey]);
+		const seq = Number(counterRows[0]?.last_seq ?? 1);
+		const code = `INT-${dayKey}${String(seq).padStart(3, "0")}`;
+		const accessToken = crypto.randomBytes(16).toString("hex");
+		if (input.promoCode) await sql.query("update promo_codes set used_count = used_count + 1 where upper(code) = $1", [input.promoCode.toUpperCase()]);
+		return mapPgOrder((await sql.query(`insert into orders (
          code, name, wa, service_id, service_label, brief, ref_link, file_url,
          deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
          qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
@@ -3432,143 +4031,131 @@ var storeRepo = {
          $1,$2,$3,$4,$5,$6,$7,$7,
          $8,$9,'menunggu',$10,$11,$12,$13,
          $14,$15,$16,$17,$18,false,'unpaid',$19,$20
-       ) returning *`,
-      [
-        code,
-        input.name,
-        input.wa,
-        input.service.id,
-        input.service.name,
-        input.brief,
-        input.fileLink || null,
-        input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
-        input.deadlineAt,
-        input.total,
-        input.subtotal,
-        input.discountAmount,
-        input.promoCode || null,
-        input.qty,
-        input.widthCm,
-        input.heightCm,
-        input.unitRate,
-        input.snapshot ? JSON.stringify(input.snapshot) : null,
-        accessToken,
-        JSON.stringify(defaultProductionTasks(input.service.id, input.service.category))
-      ]
-    );
-    return mapPgOrder(rows[0], input.service.unit_label);
-  },
-  async saveManualPaymentProof(code, note) {
-    const clean = normalizeCode(code);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.orders.find((o) => o.code === clean);
-      if (!order) return null;
-      order.payment_status = "pending_review";
-      order.payment_proof_note = note;
-      order.payment_proof_at = (/* @__PURE__ */ new Date()).toISOString();
-      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return order;
-    }
-    const existing = await this.getOrderByCode(clean);
-    if (!existing) return null;
-    await sql.query(
-      `insert into payments (order_id, provider, method, amount, status, reference)
-       values ($1, 'manual', 'transfer', $2, 'pending', $3)`,
-      [existing.id, existing.price ?? 0, note]
-    );
-    await sql.query(
-      `update orders set payment_status = 'pending_review', updated_at = now() where id = $1`,
-      [existing.id]
-    );
-    return this.getOrderByCode(clean);
-  },
-  async saveCancelRequest(code, reason) {
-    const clean = normalizeCode(code);
-    const cleanReason = reason.trim().slice(0, 500);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.orders.find((o) => o.code === clean);
-      if (!order) return null;
-      order.cancel_requested_at = (/* @__PURE__ */ new Date()).toISOString();
-      order.cancel_reason = cleanReason;
-      order.updated_at = order.cancel_requested_at;
-      writeLocalStore(store);
-      return order;
-    }
-    await sql.query(
-      `update orders set cancel_requested_at = now(), cancel_reason = $2, updated_at = now()
-       where code = $1`,
-      [clean, cleanReason]
-    );
-    return this.getOrderByCode(clean);
-  },
-  async resolveCancelRequest(code, action) {
-    const clean = normalizeCode(code);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.orders.find((o) => o.code === clean);
-      if (!order) return null;
-      if (action === "approve") order.status = "batal";
-      order.cancel_requested_at = null;
-      order.cancel_reason = "";
-      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return order;
-    }
-    await sql.query(
-      `update orders set
+       ) returning *`, [
+			code,
+			input.name,
+			input.wa,
+			input.service.id,
+			input.service.name,
+			input.brief,
+			input.fileLink || null,
+			input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
+			input.deadlineAt,
+			input.total,
+			input.subtotal,
+			input.discountAmount,
+			input.promoCode || null,
+			input.qty,
+			input.widthCm,
+			input.heightCm,
+			input.unitRate,
+			input.snapshot ? JSON.stringify(input.snapshot) : null,
+			accessToken,
+			JSON.stringify(defaultProductionTasks(input.service.id, input.service.category))
+		]))[0], input.service.unit_label);
+	},
+	async saveManualPaymentProof(code, note) {
+		const clean = normalizeCode(code);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.orders.find((o) => o.code === clean);
+			if (!order) return null;
+			order.payment_status = "pending_review";
+			order.payment_proof_note = note;
+			order.payment_proof_at = (/* @__PURE__ */ new Date()).toISOString();
+			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			writeLocalStore(store);
+			return order;
+		}
+		const existing = await this.getOrderByCode(clean);
+		if (!existing) return null;
+		await sql.query(`insert into payments (order_id, provider, method, amount, status, reference)
+       values ($1, 'manual', 'transfer', $2, 'pending', $3)`, [
+			existing.id,
+			existing.price ?? 0,
+			note
+		]);
+		await sql.query(`update orders set payment_status = 'pending_review', updated_at = now() where id = $1`, [existing.id]);
+		return this.getOrderByCode(clean);
+	},
+	async saveCancelRequest(code, reason) {
+		const clean = normalizeCode(code);
+		const cleanReason = reason.trim().slice(0, 500);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.orders.find((o) => o.code === clean);
+			if (!order) return null;
+			order.cancel_requested_at = (/* @__PURE__ */ new Date()).toISOString();
+			order.cancel_reason = cleanReason;
+			order.updated_at = order.cancel_requested_at;
+			writeLocalStore(store);
+			return order;
+		}
+		await sql.query(`update orders set cancel_requested_at = now(), cancel_reason = $2, updated_at = now()
+       where code = $1`, [clean, cleanReason]);
+		return this.getOrderByCode(clean);
+	},
+	async resolveCancelRequest(code, action) {
+		const clean = normalizeCode(code);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.orders.find((o) => o.code === clean);
+			if (!order) return null;
+			if (action === "approve") order.status = "batal";
+			order.cancel_requested_at = null;
+			order.cancel_reason = "";
+			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			writeLocalStore(store);
+			return order;
+		}
+		await sql.query(`update orders set
          status = case when $2 = 'approve' then 'batal' else status end,
          cancel_requested_at = null,
          cancel_reason = '',
          updated_at = now()
-       where code = $1`,
-      [clean, action]
-    );
-    return this.getOrderByCode(clean);
-  },
-  async updateOrder(code, patch) {
-    const clean = normalizeCode(code);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order2 = store.orders.find((o) => o.code === clean);
-      if (!order2) return null;
-      if (patch.status !== void 0) order2.status = patch.status;
-      if (typeof patch.paid === "boolean") {
-        order2.paid = patch.paid;
-        order2.payment_status = patch.paid ? "approved" : order2.payment_status === "approved" ? "none" : order2.payment_status;
-      }
-      if (patch.payment_status !== void 0) {
-        order2.payment_status = patch.payment_status;
-        if (patch.payment_status === "approved") order2.paid = true;
-        if (patch.payment_status === "rejected") order2.paid = false;
-      }
-      if (patch.price !== void 0) order2.price = patch.price;
-      if (patch.admin_note !== void 0) order2.admin_note = patch.admin_note;
-      if (patch.deadline_at !== void 0) order2.deadline_at = patch.deadline_at;
-      if (patch.production_tasks !== void 0) order2.production_tasks = patch.production_tasks;
-      order2.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return order2;
-    }
-    const order = await this.getOrderByCode(clean);
-    if (!order) return null;
-    const nextStatus = patch.status ?? order.status;
-    let nextPaid = typeof patch.paid === "boolean" ? patch.paid : order.paid;
-    let nextPayStatus = patch.payment_status ?? order.payment_status;
-    if (nextPayStatus === "approved") nextPaid = true;
-    if (nextPayStatus === "rejected") nextPaid = false;
-    const nextPrice = patch.price !== void 0 ? patch.price : order.price;
-    const nextNote = patch.admin_note !== void 0 ? patch.admin_note : order.admin_note;
-    const nextDeadline = patch.deadline_at !== void 0 ? patch.deadline_at : order.deadline_at;
-    const nextTasks = patch.production_tasks !== void 0 ? patch.production_tasks : order.production_tasks ?? [];
-    await sql.query(
-      `update orders set
+       where code = $1`, [clean, action]);
+		return this.getOrderByCode(clean);
+	},
+	async updateOrder(code, patch) {
+		const clean = normalizeCode(code);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.orders.find((o) => o.code === clean);
+			if (!order) return null;
+			if (patch.status !== void 0) order.status = patch.status;
+			if (typeof patch.paid === "boolean") {
+				order.paid = patch.paid;
+				order.payment_status = patch.paid ? "approved" : order.payment_status === "approved" ? "none" : order.payment_status;
+			}
+			if (patch.payment_status !== void 0) {
+				order.payment_status = patch.payment_status;
+				if (patch.payment_status === "approved") order.paid = true;
+				if (patch.payment_status === "rejected") order.paid = false;
+			}
+			if (patch.price !== void 0) order.price = patch.price;
+			if (patch.admin_note !== void 0) order.admin_note = patch.admin_note;
+			if (patch.deadline_at !== void 0) order.deadline_at = patch.deadline_at;
+			if (patch.production_tasks !== void 0) order.production_tasks = patch.production_tasks;
+			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			writeLocalStore(store);
+			return order;
+		}
+		const order = await this.getOrderByCode(clean);
+		if (!order) return null;
+		const nextStatus = patch.status ?? order.status;
+		let nextPaid = typeof patch.paid === "boolean" ? patch.paid : order.paid;
+		let nextPayStatus = patch.payment_status ?? order.payment_status;
+		if (nextPayStatus === "approved") nextPaid = true;
+		if (nextPayStatus === "rejected") nextPaid = false;
+		const nextPrice = patch.price !== void 0 ? patch.price : order.price;
+		const nextNote = patch.admin_note !== void 0 ? patch.admin_note : order.admin_note;
+		const nextDeadline = patch.deadline_at !== void 0 ? patch.deadline_at : order.deadline_at;
+		const nextTasks = patch.production_tasks !== void 0 ? patch.production_tasks : order.production_tasks ?? [];
+		await sql.query(`update orders set
          status = $2,
          paid = $3,
          paid_at = case when $3 and paid_at is null then now() else paid_at end,
@@ -3579,529 +4166,493 @@ var storeRepo = {
          deadline = $8,
          production_tasks = $9,
          updated_at = now()
-       where id = $1`,
-      [
-        order.id,
-        nextStatus,
-        nextPaid,
-        nextPaid ? "paid" : nextPayStatus,
-        nextPrice,
-        nextNote,
-        nextDeadline,
-        nextDeadline ? nextDeadline.slice(0, 10) : null,
-        JSON.stringify(nextTasks)
-      ]
-    );
-    return this.getOrderByCode(clean);
-  },
-  async bulkUpdateOrders(codes, payload) {
-    let count = 0;
-    for (const raw of codes) {
-      const updated = await this.updateOrder(raw, {
-        status: payload.status,
-        paid: payload.paid,
-        payment_status: payload.paid ? "approved" : void 0
-      });
-      if (updated) count += 1;
-    }
-    return count;
-  },
-  async deleteOrder(code) {
-    const clean = normalizeCode(code);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const before = store.orders.length;
-      store.orders = store.orders.filter((o) => o.code !== clean);
-      writeLocalStore(store);
-      return store.orders.length < before;
-    }
-    const rows = await sql.query("delete from orders where code = $1 returning id", [clean]);
-    return rows.length > 0;
-  },
-  async getReviews(onlyApproved = false) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const reviews = readLocalStore().reviews.map((review) => ({
-        ...review,
-        reply: review.reply ?? "",
-        replied_at: review.replied_at ?? null
-      }));
-      return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
-    }
-    try {
-      const rows = await sql.query(
-        `select r.*, o.code as order_code
+       where id = $1`, [
+			order.id,
+			nextStatus,
+			nextPaid,
+			nextPaid ? "paid" : nextPayStatus,
+			nextPrice,
+			nextNote,
+			nextDeadline,
+			nextDeadline ? nextDeadline.slice(0, 10) : null,
+			JSON.stringify(nextTasks)
+		]);
+		return this.getOrderByCode(clean);
+	},
+	async bulkUpdateOrders(codes, payload) {
+		let count = 0;
+		for (const raw of codes) if (await this.updateOrder(raw, {
+			status: payload.status,
+			paid: payload.paid,
+			payment_status: payload.paid ? "approved" : void 0
+		})) count += 1;
+		return count;
+	},
+	async deleteOrder(code) {
+		const clean = normalizeCode(code);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const before = store.orders.length;
+			store.orders = store.orders.filter((o) => o.code !== clean);
+			writeLocalStore(store);
+			return store.orders.length < before;
+		}
+		return (await sql.query("delete from orders where code = $1 returning id", [clean])).length > 0;
+	},
+	async getReviews(onlyApproved = false) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const reviews = readLocalStore().reviews.map((review) => ({
+				...review,
+				reply: review.reply ?? "",
+				replied_at: review.replied_at ?? null
+			}));
+			return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
+		}
+		try {
+			return (await sql.query(`select r.*, o.code as order_code
          from reviews r
          left join orders o on o.id = r.order_id
          ${onlyApproved ? "where r.approved = true" : ""}
          order by r.created_at desc
-         limit 100`
-      );
-      return rows.map((r) => ({
-        id: String(r.id),
-        order_code: r.order_code ? String(r.order_code) : void 0,
-        name: String(r.name),
-        role: "Pelanggan in.torma",
-        rating: Number(r.rating ?? 5),
-        comment: String(r.comment ?? ""),
-        approved: Boolean(r.approved),
-        reply: String(r.reply ?? ""),
-        replied_at: r.replied_at ? new Date(String(r.replied_at)).toISOString() : null,
-        created_at: new Date(String(r.created_at ?? Date.now())).toISOString()
-      }));
-    } catch {
-      return INITIAL_REVIEWS;
-    }
-  },
-  async createReview(input) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const review = {
-        id: `rev-${Date.now()}`,
-        order_code: input.orderCode,
-        name: input.name,
-        role: input.role,
-        rating: input.rating,
-        comment: input.comment,
-        approved: input.orderCode ? false : true,
-        reply: "",
-        replied_at: null,
-        created_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      store.reviews.unshift(review);
-      writeLocalStore(store);
-      return review;
-    }
-    let orderId = null;
-    if (input.orderCode) {
-      const order = await this.getOrderByCode(input.orderCode);
-      orderId = order?.id ?? null;
-    }
-    const rows = await sql.query(
-      `insert into reviews (order_id, name, rating, comment, approved)
-       values ($1, $2, $3, $4, $5) returning id, created_at`,
-      [orderId, input.name, input.rating, input.comment, !input.orderCode]
-    );
-    return {
-      id: String(rows[0]?.id ?? Date.now()),
-      order_code: input.orderCode,
-      name: input.name,
-      role: input.role,
-      rating: input.rating,
-      comment: input.comment,
-      approved: !input.orderCode,
-      reply: "",
-      replied_at: null,
-      created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString()
-    };
-  },
-  async moderateReview(id, approved) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const found = store.reviews.find((r) => r.id === id);
-      if (!found) return null;
-      found.approved = approved;
-      writeLocalStore(store);
-      return found;
-    }
-    await sql.query("update reviews set approved = $2 where id = $1", [Number(id), approved]);
-    const list = await this.getReviews(false);
-    return list.find((r) => r.id === id) ?? null;
-  },
-  async replyToReview(id, reply) {
-    const clean = reply.trim().slice(0, 1e3);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const found = store.reviews.find((review) => review.id === id);
-      if (!found) return null;
-      found.reply = clean;
-      found.replied_at = clean ? (/* @__PURE__ */ new Date()).toISOString() : null;
-      writeLocalStore(store);
-      return { ...found, reply: clean, replied_at: found.replied_at };
-    }
-    const numericId = Number(id);
-    if (!Number.isInteger(numericId)) return null;
-    const rows = await sql.query(
-      `update reviews set reply = $2,
+         limit 100`)).map((r) => ({
+				id: String(r.id),
+				order_code: r.order_code ? String(r.order_code) : void 0,
+				name: String(r.name),
+				role: "Pelanggan in.torma",
+				rating: Number(r.rating ?? 5),
+				comment: String(r.comment ?? ""),
+				approved: Boolean(r.approved),
+				reply: String(r.reply ?? ""),
+				replied_at: r.replied_at ? new Date(String(r.replied_at)).toISOString() : null,
+				created_at: new Date(String(r.created_at ?? Date.now())).toISOString()
+			}));
+		} catch {
+			return INITIAL_REVIEWS;
+		}
+	},
+	async createReview(input) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const review = {
+				id: `rev-${Date.now()}`,
+				order_code: input.orderCode,
+				name: input.name,
+				role: input.role,
+				rating: input.rating,
+				comment: input.comment,
+				approved: input.orderCode ? false : true,
+				reply: "",
+				replied_at: null,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			store.reviews.unshift(review);
+			writeLocalStore(store);
+			return review;
+		}
+		let orderId = null;
+		if (input.orderCode) orderId = (await this.getOrderByCode(input.orderCode))?.id ?? null;
+		const rows = await sql.query(`insert into reviews (order_id, name, rating, comment, approved)
+       values ($1, $2, $3, $4, $5) returning id, created_at`, [
+			orderId,
+			input.name,
+			input.rating,
+			input.comment,
+			!input.orderCode
+		]);
+		return {
+			id: String(rows[0]?.id ?? Date.now()),
+			order_code: input.orderCode,
+			name: input.name,
+			role: input.role,
+			rating: input.rating,
+			comment: input.comment,
+			approved: !input.orderCode,
+			reply: "",
+			replied_at: null,
+			created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString()
+		};
+	},
+	async moderateReview(id, approved) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const found = store.reviews.find((r) => r.id === id);
+			if (!found) return null;
+			found.approved = approved;
+			writeLocalStore(store);
+			return found;
+		}
+		await sql.query("update reviews set approved = $2 where id = $1", [Number(id), approved]);
+		return (await this.getReviews(false)).find((r) => r.id === id) ?? null;
+	},
+	async replyToReview(id, reply) {
+		const clean = reply.trim().slice(0, 1e3);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const found = store.reviews.find((review) => review.id === id);
+			if (!found) return null;
+			found.reply = clean;
+			found.replied_at = clean ? (/* @__PURE__ */ new Date()).toISOString() : null;
+			writeLocalStore(store);
+			return {
+				...found,
+				reply: clean,
+				replied_at: found.replied_at
+			};
+		}
+		const numericId = Number(id);
+		if (!Number.isInteger(numericId)) return null;
+		if ((await sql.query(`update reviews set reply = $2,
          replied_at = case when $2 = '' then null else now() end
-       where id = $1 returning id`,
-      [numericId, clean]
-    );
-    if (rows.length === 0) return null;
-    const list = await this.getReviews(false);
-    return list.find((review) => review.id === id) ?? null;
-  },
-  async getOrderMessages(rawCode, limit = 200) {
-    const code = normalizeCode(rawCode);
-    const max = Math.max(1, Math.min(500, Math.floor(limit)));
-    const sql = await getReadySql();
-    if (!sql) {
-      const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
-      messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-      return messages.slice(-max);
-    }
-    const rows = await sql.query(
-      `select * from (
+       where id = $1 returning id`, [numericId, clean])).length === 0) return null;
+		return (await this.getReviews(false)).find((review) => review.id === id) ?? null;
+	},
+	async getOrderMessages(rawCode, limit = 200) {
+		const code = normalizeCode(rawCode);
+		const max = Math.max(1, Math.min(500, Math.floor(limit)));
+		const sql = await getReadySql();
+		if (!sql) {
+			const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+			messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+			return messages.slice(-max);
+		}
+		return (await sql.query(`select * from (
          select * from order_messages
          where order_code = $1
          order by created_at desc
          limit $2
-       ) recent order by created_at asc`,
-      [code, max]
-    );
-    return rows.map((row) => mapPgOrderMessage(row));
-  },
-  async getOrderMessageUnread(rawCode) {
-    const code = normalizeCode(rawCode);
-    const sql = await getReadySql();
-    if (!sql) {
-      const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
-      return {
-        customer: messages.filter((m) => m.sender === "studio" && !m.read_by_customer_at).length,
-        studio: messages.filter((m) => m.sender === "customer" && !m.read_by_studio_at).length
-      };
-    }
-    const rows = await sql.query(
-      `select
+       ) recent order by created_at asc`, [code, max])).map((row) => mapPgOrderMessage(row));
+	},
+	async getOrderMessageUnread(rawCode) {
+		const code = normalizeCode(rawCode);
+		const sql = await getReadySql();
+		if (!sql) {
+			const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+			return {
+				customer: messages.filter((m) => m.sender === "studio" && !m.read_by_customer_at).length,
+				studio: messages.filter((m) => m.sender === "customer" && !m.read_by_studio_at).length
+			};
+		}
+		const rows = await sql.query(`select
          count(*) filter (where sender = 'studio' and read_by_customer_at is null)::int as customer_unread,
          count(*) filter (where sender = 'customer' and read_by_studio_at is null)::int as studio_unread
-       from order_messages where order_code = $1`,
-      [code]
-    );
-    return {
-      customer: Number(rows[0]?.customer_unread ?? 0),
-      studio: Number(rows[0]?.studio_unread ?? 0)
-    };
-  },
-  async getStudioUnreadMessageCounts() {
-    const sql = await getReadySql();
-    if (!sql) {
-      const counts = {};
-      for (const message of readLocalStore().orderMessages ?? []) {
-        if (message.sender === "customer" && !message.read_by_studio_at) {
-          counts[message.order_code] = (counts[message.order_code] ?? 0) + 1;
-        }
-      }
-      return counts;
-    }
-    try {
-      const rows = await sql.query(
-        `select order_code, count(*)::int as total from order_messages
+       from order_messages where order_code = $1`, [code]);
+		return {
+			customer: Number(rows[0]?.customer_unread ?? 0),
+			studio: Number(rows[0]?.studio_unread ?? 0)
+		};
+	},
+	async getStudioUnreadMessageCounts() {
+		const sql = await getReadySql();
+		if (!sql) {
+			const counts = {};
+			for (const message of readLocalStore().orderMessages ?? []) if (message.sender === "customer" && !message.read_by_studio_at) counts[message.order_code] = (counts[message.order_code] ?? 0) + 1;
+			return counts;
+		}
+		try {
+			const rows = await sql.query(`select order_code, count(*)::int as total from order_messages
          where sender = 'customer' and read_by_studio_at is null
-         group by order_code`
-      );
-      const counts = {};
-      for (const row of rows) counts[String(row.order_code)] = Number(row.total ?? 0);
-      return counts;
-    } catch {
-      return {};
-    }
-  },
-  async createOrderMessage(input) {
-    const code = normalizeCode(input.orderCode);
-    const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const now = (/* @__PURE__ */ new Date()).toISOString();
-      const message = {
-        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        order_code: code,
-        sender: input.sender,
-        body,
-        read_by_customer_at: input.sender === "customer" ? now : null,
-        read_by_studio_at: input.sender === "studio" ? now : null,
-        created_at: now
-      };
-      store.orderMessages = [...store.orderMessages ?? [], message].slice(-5e3);
-      writeLocalStore(store);
-      return message;
-    }
-    const rows = await sql.query(
-      `insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
+         group by order_code`);
+			const counts = {};
+			for (const row of rows) counts[String(row.order_code)] = Number(row.total ?? 0);
+			return counts;
+		} catch {
+			return {};
+		}
+	},
+	async createOrderMessage(input) {
+		const code = normalizeCode(input.orderCode);
+		const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const message = {
+				id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+				order_code: code,
+				sender: input.sender,
+				body,
+				read_by_customer_at: input.sender === "customer" ? now : null,
+				read_by_studio_at: input.sender === "studio" ? now : null,
+				created_at: now
+			};
+			store.orderMessages = [...store.orderMessages ?? [], message].slice(-5e3);
+			writeLocalStore(store);
+			return message;
+		}
+		return mapPgOrderMessage((await sql.query(`insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
        values ($1, $2, $3,
          case when $2 = 'customer' then now() else null end,
          case when $2 = 'studio' then now() else null end)
-       returning *`,
-      [code, input.sender, body]
-    );
-    return mapPgOrderMessage(rows[0] ?? {});
-  },
-  async markOrderMessagesRead(rawCode, reader) {
-    const code = normalizeCode(rawCode);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const now = (/* @__PURE__ */ new Date()).toISOString();
-      let updated = 0;
-      for (const message of store.orderMessages ?? []) {
-        if (message.order_code !== code) continue;
-        if (reader === "customer" && message.sender === "studio" && !message.read_by_customer_at) {
-          message.read_by_customer_at = now;
-          updated += 1;
-        }
-        if (reader === "studio" && message.sender === "customer" && !message.read_by_studio_at) {
-          message.read_by_studio_at = now;
-          updated += 1;
-        }
-      }
-      if (updated > 0) writeLocalStore(store);
-      return updated;
-    }
-    const rows = await sql.query(
-      reader === "customer" ? `update order_messages set read_by_customer_at = now()
+       returning *`, [
+			code,
+			input.sender,
+			body
+		]))[0] ?? {});
+	},
+	async markOrderMessagesRead(rawCode, reader) {
+		const code = normalizeCode(rawCode);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			let updated = 0;
+			for (const message of store.orderMessages ?? []) {
+				if (message.order_code !== code) continue;
+				if (reader === "customer" && message.sender === "studio" && !message.read_by_customer_at) {
+					message.read_by_customer_at = now;
+					updated += 1;
+				}
+				if (reader === "studio" && message.sender === "customer" && !message.read_by_studio_at) {
+					message.read_by_studio_at = now;
+					updated += 1;
+				}
+			}
+			if (updated > 0) writeLocalStore(store);
+			return updated;
+		}
+		return (await sql.query(reader === "customer" ? `update order_messages set read_by_customer_at = now()
            where order_code = $1 and sender = 'studio' and read_by_customer_at is null
            returning id` : `update order_messages set read_by_studio_at = now()
            where order_code = $1 and sender = 'customer' and read_by_studio_at is null
-           returning id`,
-      [code]
-    );
-    return rows.length;
-  },
-  async getOrderProofs(rawCode, limit = 50) {
-    const code = normalizeCode(rawCode);
-    const max = Math.max(1, Math.min(100, Math.floor(limit)));
-    const sql = await getReadySql();
-    if (!sql) {
-      const proofs = (readLocalStore().orderProofs ?? []).filter((proof) => proof.order_code === code).sort((a, b) => Number(a.version) - Number(b.version));
-      return proofs.slice(-max);
-    }
-    const rows = await sql.query(
-      `select * from (
+           returning id`, [code])).length;
+	},
+	async getOrderProofs(rawCode, limit = 50) {
+		const code = normalizeCode(rawCode);
+		const max = Math.max(1, Math.min(100, Math.floor(limit)));
+		const sql = await getReadySql();
+		if (!sql) return (readLocalStore().orderProofs ?? []).filter((proof) => proof.order_code === code).sort((a, b) => Number(a.version) - Number(b.version)).slice(-max);
+		return (await sql.query(`select * from (
          select * from order_proofs
          where order_code = $1
          order by version desc
          limit $2
-       ) recent order by version asc`,
-      [code, max]
-    );
-    return rows.map((row) => mapPgOrderProof(row));
-  },
-  async createOrderProof(input) {
-    const code = normalizeCode(input.orderCode);
-    const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
-    const note = normalizeProofNote(input.note ?? "").slice(0, 1200);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const version = nextProofVersion(
-        (store.orderProofs ?? []).filter((proof2) => proof2.order_code === code)
-      );
-      const proof = {
-        id: `proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        order_code: code,
-        version,
-        file_link: fileLink,
-        note,
-        status: "menunggu",
-        feedback: "",
-        decided_at: null,
-        created_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      store.orderProofs = [...store.orderProofs ?? [], proof].slice(-5e3);
-      writeLocalStore(store);
-      return proof;
-    }
-    const rows = await sql.query(
-      `insert into order_proofs (id, order_code, version, file_link, note)
+       ) recent order by version asc`, [code, max])).map((row) => mapPgOrderProof(row));
+	},
+	async createOrderProof(input) {
+		const code = normalizeCode(input.orderCode);
+		const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
+		const note = normalizeProofNote(input.note ?? "").slice(0, 1200);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const version = nextProofVersion((store.orderProofs ?? []).filter((proof) => proof.order_code === code));
+			const proof = {
+				id: `proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+				order_code: code,
+				version,
+				file_link: fileLink,
+				note,
+				status: "menunggu",
+				feedback: "",
+				decided_at: null,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			store.orderProofs = [...store.orderProofs ?? [], proof].slice(-5e3);
+			writeLocalStore(store);
+			return proof;
+		}
+		return mapPgOrderProof((await sql.query(`insert into order_proofs (id, order_code, version, file_link, note)
        select $1, $2, coalesce(max(version), 0) + 1, $3, $4
        from order_proofs where order_code = $2
-       returning *`,
-      [`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, code, fileLink, note]
-    );
-    return mapPgOrderProof(rows[0] ?? {});
-  },
-  async decideOrderProof(input) {
-    const code = normalizeCode(input.orderCode);
-    const proofId = String(input.proofId ?? "").trim();
-    if (!proofId) return null;
-    const feedback = input.decision === "revisi" ? normalizeProofFeedback(input.feedback ?? "").slice(0, 1e3) : "";
-    const status = input.decision === "approve" ? "disetujui" : "revisi";
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const found = (store.orderProofs ?? []).find(
-        (proof) => proof.order_code === code && proof.id === proofId && proof.status === "menunggu"
-      );
-      if (!found) return null;
-      found.status = status;
-      found.feedback = feedback;
-      found.decided_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return found;
-    }
-    const rows = await sql.query(
-      `update order_proofs set status = $3, feedback = $4, decided_at = now()
+       returning *`, [
+			`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+			code,
+			fileLink,
+			note
+		]))[0] ?? {});
+	},
+	async decideOrderProof(input) {
+		const code = normalizeCode(input.orderCode);
+		const proofId = String(input.proofId ?? "").trim();
+		if (!proofId) return null;
+		const feedback = input.decision === "revisi" ? normalizeProofFeedback(input.feedback ?? "").slice(0, 1e3) : "";
+		const status = input.decision === "approve" ? "disetujui" : "revisi";
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const found = (store.orderProofs ?? []).find((proof) => proof.order_code === code && proof.id === proofId && proof.status === "menunggu");
+			if (!found) return null;
+			found.status = status;
+			found.feedback = feedback;
+			found.decided_at = (/* @__PURE__ */ new Date()).toISOString();
+			writeLocalStore(store);
+			return found;
+		}
+		const rows = await sql.query(`update order_proofs set status = $3, feedback = $4, decided_at = now()
        where order_code = $1 and id = $2 and status = 'menunggu'
-       returning *`,
-      [code, proofId, status, feedback]
-    );
-    return rows[0] ? mapPgOrderProof(rows[0]) : null;
-  },
-  async getLatestProofStatusByOrder() {
-    const sql = await getReadySql();
-    if (!sql) {
-      const latest = /* @__PURE__ */ new Map();
-      for (const proof of readLocalStore().orderProofs ?? []) {
-        const current = latest.get(proof.order_code);
-        if (!current || Number(proof.version) > Number(current.version)) {
-          latest.set(proof.order_code, proof);
-        }
-      }
-      return Object.fromEntries(Array.from(latest, ([code, proof]) => [code, proof.status]));
-    }
-    try {
-      const rows = await sql.query(
-        `select distinct on (order_code) order_code, status
+       returning *`, [
+			code,
+			proofId,
+			status,
+			feedback
+		]);
+		return rows[0] ? mapPgOrderProof(rows[0]) : null;
+	},
+	async getLatestProofStatusByOrder() {
+		const sql = await getReadySql();
+		if (!sql) {
+			const latest = /* @__PURE__ */ new Map();
+			for (const proof of readLocalStore().orderProofs ?? []) {
+				const current = latest.get(proof.order_code);
+				if (!current || Number(proof.version) > Number(current.version)) latest.set(proof.order_code, proof);
+			}
+			return Object.fromEntries(Array.from(latest, ([code, proof]) => [code, proof.status]));
+		}
+		try {
+			const rows = await sql.query(`select distinct on (order_code) order_code, status
          from order_proofs
-         order by order_code, version desc`
-      );
-      const statuses = {};
-      for (const row of rows) {
-        if (row.status === "disetujui" || row.status === "revisi" || row.status === "menunggu") {
-          statuses[String(row.order_code)] = row.status;
-        }
-      }
-      return statuses;
-    } catch {
-      return {};
-    }
-  },
-  async getInventoryItems() {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().inventoryItems.sort((a, b) => a.name.localeCompare(b.name, "id"));
-    }
-    const rows = await sql.query(
-      `select id, name, category, unit, quantity, minimum_quantity, active, updated_at
-       from inventory_items order by active desc, lower(name) asc`
-    );
-    return rows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    }));
-  },
-  async getInventoryMovements(limit = 100) {
-    const sql = await getReadySql();
-    if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
-    const rows = await sql.query(
-      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at
-       from inventory_movements order by created_at desc limit $1`,
-      [limit]
-    );
-    return rows.map((row) => ({
-      id: String(row.id),
-      item_id: String(row.item_id),
-      item_name: String(row.item_name),
-      type: row.type,
-      quantity: Number(row.quantity),
-      previous_quantity: Number(row.previous_quantity),
-      new_quantity: Number(row.new_quantity),
-      note: String(row.note ?? ""),
-      actor: String(row.actor ?? "admin"),
-      order_code: row.order_code ? String(row.order_code) : null,
-      created_at: new Date(String(row.created_at)).toISOString()
-    }));
-  },
-  async createInventoryItem(input) {
-    const sql = await getReadySql();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const id = crypto2.randomUUID();
-    if (!sql) {
-      const store = readLocalStore();
-      const item = { ...input, id, quantity: 0, active: true, updated_at: now };
-      store.inventoryItems.push(item);
-      writeLocalStore(store);
-      return item;
-    }
-    const rows = await sql.query(
-      `insert into inventory_items (id, name, category, unit, minimum_quantity)
+         order by order_code, version desc`);
+			const statuses = {};
+			for (const row of rows) if (row.status === "disetujui" || row.status === "revisi" || row.status === "menunggu") statuses[String(row.order_code)] = row.status;
+			return statuses;
+		} catch {
+			return {};
+		}
+	},
+	async getInventoryItems() {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().inventoryItems.sort((a, b) => a.name.localeCompare(b.name, "id"));
+		return (await sql.query(`select id, name, category, unit, quantity, minimum_quantity, active, updated_at
+       from inventory_items order by active desc, lower(name) asc`)).map((row) => ({
+			id: String(row.id),
+			name: String(row.name),
+			category: row.category,
+			unit: String(row.unit),
+			quantity: Number(row.quantity),
+			minimum_quantity: Number(row.minimum_quantity),
+			active: Boolean(row.active),
+			updated_at: new Date(String(row.updated_at)).toISOString()
+		}));
+	},
+	async getInventoryMovements(limit = 100) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
+		return (await sql.query(`select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at
+       from inventory_movements order by created_at desc limit $1`, [limit])).map((row) => ({
+			id: String(row.id),
+			item_id: String(row.item_id),
+			item_name: String(row.item_name),
+			type: row.type,
+			quantity: Number(row.quantity),
+			previous_quantity: Number(row.previous_quantity),
+			new_quantity: Number(row.new_quantity),
+			note: String(row.note ?? ""),
+			actor: String(row.actor ?? "admin"),
+			order_code: row.order_code ? String(row.order_code) : null,
+			created_at: new Date(String(row.created_at)).toISOString()
+		}));
+	},
+	async createInventoryItem(input) {
+		const sql = await getReadySql();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const id = crypto.randomUUID();
+		if (!sql) {
+			const store = readLocalStore();
+			const item = {
+				...input,
+				id,
+				quantity: 0,
+				active: true,
+				updated_at: now
+			};
+			store.inventoryItems.push(item);
+			writeLocalStore(store);
+			return item;
+		}
+		const row = (await sql.query(`insert into inventory_items (id, name, category, unit, minimum_quantity)
        values ($1,$2,$3,$4,$5)
-       returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
-      [id, input.name, input.category, input.unit, input.minimum_quantity]
-    );
-    const row = rows[0];
-    return {
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    };
-  },
-  async updateInventoryItem(id, patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const index = store.inventoryItems.findIndex((item) => item.id === id);
-      if (index < 0) return null;
-      store.inventoryItems[index] = { ...store.inventoryItems[index], ...patch, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
-      writeLocalStore(store);
-      return store.inventoryItems[index];
-    }
-    const rows = await sql.query(
-      `update inventory_items set name=$2, category=$3, unit=$4, minimum_quantity=$5, active=$6, updated_at=now()
-       where id=$1 returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
-      [id, patch.name, patch.category, patch.unit, patch.minimum_quantity, patch.active]
-    );
-    const row = rows[0];
-    if (!row) return null;
-    return {
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    };
-  },
-  async adjustInventoryToCount(itemId, actualQuantity, note, actor) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    if (!sql) {
-      const store = readLocalStore();
-      const item2 = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
-      if (!item2) return null;
-      const previous = item2.quantity;
-      const now = (/* @__PURE__ */ new Date()).toISOString();
-      item2.quantity = actualQuantity;
-      item2.updated_at = now;
-      let movement2 = null;
-      if (actualQuantity !== previous) {
-        movement2 = {
-          id,
-          item_id: item2.id,
-          item_name: item2.name,
-          type: actualQuantity > previous ? "in" : "out",
-          quantity: Math.abs(actualQuantity - previous),
-          previous_quantity: previous,
-          new_quantity: actualQuantity,
-          note: `Stock opname: ${note}`,
-          actor,
-          created_at: now
-        };
-        store.inventoryMovements.unshift(movement2);
-      }
-      writeLocalStore(store);
-      return { item: item2, movement: movement2 };
-    }
-    const rows = await sql.query(
-      `with target as (
+       returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`, [
+			id,
+			input.name,
+			input.category,
+			input.unit,
+			input.minimum_quantity
+		]))[0];
+		return {
+			id: String(row.id),
+			name: String(row.name),
+			category: row.category,
+			unit: String(row.unit),
+			quantity: Number(row.quantity),
+			minimum_quantity: Number(row.minimum_quantity),
+			active: Boolean(row.active),
+			updated_at: new Date(String(row.updated_at)).toISOString()
+		};
+	},
+	async updateInventoryItem(id, patch) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const index = store.inventoryItems.findIndex((item) => item.id === id);
+			if (index < 0) return null;
+			store.inventoryItems[index] = {
+				...store.inventoryItems[index],
+				...patch,
+				updated_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			writeLocalStore(store);
+			return store.inventoryItems[index];
+		}
+		const row = (await sql.query(`update inventory_items set name=$2, category=$3, unit=$4, minimum_quantity=$5, active=$6, updated_at=now()
+       where id=$1 returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`, [
+			id,
+			patch.name,
+			patch.category,
+			patch.unit,
+			patch.minimum_quantity,
+			patch.active
+		]))[0];
+		if (!row) return null;
+		return {
+			id: String(row.id),
+			name: String(row.name),
+			category: row.category,
+			unit: String(row.unit),
+			quantity: Number(row.quantity),
+			minimum_quantity: Number(row.minimum_quantity),
+			active: Boolean(row.active),
+			updated_at: new Date(String(row.updated_at)).toISOString()
+		};
+	},
+	async adjustInventoryToCount(itemId, actualQuantity, note, actor) {
+		const sql = await getReadySql();
+		const id = crypto.randomUUID();
+		if (!sql) {
+			const store = readLocalStore();
+			const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+			if (!item) return null;
+			const previous = item.quantity;
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			item.quantity = actualQuantity;
+			item.updated_at = now;
+			let movement = null;
+			if (actualQuantity !== previous) {
+				movement = {
+					id,
+					item_id: item.id,
+					item_name: item.name,
+					type: actualQuantity > previous ? "in" : "out",
+					quantity: Math.abs(actualQuantity - previous),
+					previous_quantity: previous,
+					new_quantity: actualQuantity,
+					note: `Stock opname: ${note}`,
+					actor,
+					created_at: now
+				};
+				store.inventoryMovements.unshift(movement);
+			}
+			writeLocalStore(store);
+			return {
+				item,
+				movement
+			};
+		}
+		const row = (await sql.query(`with target as (
          select id, quantity as previous_quantity
          from inventory_items where id = $2 and active = true for update
        ), updated as (
@@ -4127,66 +4678,69 @@ var storeRepo = {
               inserted.quantity as movement_quantity, inserted.previous_quantity as movement_previous_quantity,
               inserted.new_quantity as movement_new_quantity, inserted.note as movement_note,
               inserted.actor as movement_actor, inserted.created_at as movement_created_at
-       from updated left join inserted on inserted.item_id = updated.id`,
-      [actualQuantity, itemId, id, `Stock opname: ${note}`, actor]
-    );
-    const row = rows[0];
-    if (!row) return null;
-    const item = {
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    };
-    const movement = row.movement_id ? {
-      id: String(row.movement_id),
-      item_id: String(row.movement_item_id),
-      item_name: String(row.movement_item_name),
-      type: row.movement_type,
-      quantity: Number(row.movement_quantity),
-      previous_quantity: Number(row.movement_previous_quantity),
-      new_quantity: Number(row.movement_new_quantity),
-      note: String(row.movement_note),
-      actor: String(row.movement_actor),
-      created_at: new Date(String(row.movement_created_at)).toISOString()
-    } : null;
-    return { item, movement };
-  },
-  async recordInventoryMovement(itemId, type, quantity, note, actor, orderCode = null) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    if (!sql) {
-      const store = readLocalStore();
-      const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
-      if (!item) return null;
-      const balance = calculateInventoryBalance(item.quantity, type, quantity);
-      if (!balance) return null;
-      const movement = {
-        id,
-        item_id: item.id,
-        item_name: item.name,
-        type,
-        quantity,
-        previous_quantity: balance.previous,
-        new_quantity: balance.next,
-        note,
-        actor,
-        order_code: orderCode,
-        created_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      item.quantity = balance.next;
-      item.updated_at = movement.created_at;
-      store.inventoryMovements.unshift(movement);
-      writeLocalStore(store);
-      return movement;
-    }
-    const delta = type === "in" ? quantity : -quantity;
-    const rows = await sql.query(
-      `with updated as (
+       from updated left join inserted on inserted.item_id = updated.id`, [
+			actualQuantity,
+			itemId,
+			id,
+			`Stock opname: ${note}`,
+			actor
+		]))[0];
+		if (!row) return null;
+		return {
+			item: {
+				id: String(row.id),
+				name: String(row.name),
+				category: row.category,
+				unit: String(row.unit),
+				quantity: Number(row.quantity),
+				minimum_quantity: Number(row.minimum_quantity),
+				active: Boolean(row.active),
+				updated_at: new Date(String(row.updated_at)).toISOString()
+			},
+			movement: row.movement_id ? {
+				id: String(row.movement_id),
+				item_id: String(row.movement_item_id),
+				item_name: String(row.movement_item_name),
+				type: row.movement_type,
+				quantity: Number(row.movement_quantity),
+				previous_quantity: Number(row.movement_previous_quantity),
+				new_quantity: Number(row.movement_new_quantity),
+				note: String(row.movement_note),
+				actor: String(row.movement_actor),
+				created_at: new Date(String(row.movement_created_at)).toISOString()
+			} : null
+		};
+	},
+	async recordInventoryMovement(itemId, type, quantity, note, actor, orderCode = null) {
+		const sql = await getReadySql();
+		const id = crypto.randomUUID();
+		if (!sql) {
+			const store = readLocalStore();
+			const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+			if (!item) return null;
+			const balance = calculateInventoryBalance(item.quantity, type, quantity);
+			if (!balance) return null;
+			const movement = {
+				id,
+				item_id: item.id,
+				item_name: item.name,
+				type,
+				quantity,
+				previous_quantity: balance.previous,
+				new_quantity: balance.next,
+				note,
+				actor,
+				order_code: orderCode,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			item.quantity = balance.next;
+			item.updated_at = movement.created_at;
+			store.inventoryMovements.unshift(movement);
+			writeLocalStore(store);
+			return movement;
+		}
+		const delta = type === "in" ? quantity : -quantity;
+		const row = (await sql.query(`with updated as (
          update inventory_items
          set quantity = quantity + $1, updated_at = now()
          where id = $2 and active = true and quantity + $1 >= 0
@@ -4194,476 +4748,441 @@ var storeRepo = {
        )
        insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code)
        select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7, $8 from updated
-       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at`,
-      [delta, itemId, id, type, quantity, note, actor, orderCode]
-    );
-    const row = rows[0];
-    if (!row) return null;
-    return {
-      id: String(row.id),
-      item_id: String(row.item_id),
-      item_name: String(row.item_name),
-      type: row.type,
-      quantity: Number(row.quantity),
-      previous_quantity: Number(row.previous_quantity),
-      new_quantity: Number(row.new_quantity),
-      note: String(row.note),
-      actor: String(row.actor),
-      order_code: row.order_code ? String(row.order_code) : null,
-      created_at: new Date(String(row.created_at)).toISOString()
-    };
-  },
-  async getSuppliers(includeInactive = false) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().suppliers.filter((supplier) => includeInactive || supplier.active).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "id"));
-    }
-    const rows = await sql.query(
-      `select id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at
+       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at`, [
+			delta,
+			itemId,
+			id,
+			type,
+			quantity,
+			note,
+			actor,
+			orderCode
+		]))[0];
+		if (!row) return null;
+		return {
+			id: String(row.id),
+			item_id: String(row.item_id),
+			item_name: String(row.item_name),
+			type: row.type,
+			quantity: Number(row.quantity),
+			previous_quantity: Number(row.previous_quantity),
+			new_quantity: Number(row.new_quantity),
+			note: String(row.note),
+			actor: String(row.actor),
+			order_code: row.order_code ? String(row.order_code) : null,
+			created_at: new Date(String(row.created_at)).toISOString()
+		};
+	},
+	async getSuppliers(includeInactive = false) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().suppliers.filter((supplier) => includeInactive || supplier.active).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "id"));
+		return (await sql.query(`select id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at
        from suppliers ${includeInactive ? "" : "where active = true"}
-       order by active desc, lower(name) asc`
-    );
-    return rows.map(mapPgSupplier);
-  },
-  async createSupplier(input) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (!sql) {
-      const store = readLocalStore();
-      const supplier = { ...input, id, active: true, created_at: now, updated_at: now };
-      store.suppliers.push(supplier);
-      writeLocalStore(store);
-      return supplier;
-    }
-    const rows = await sql.query(
-      `insert into suppliers (id, name, contact_name, wa, email, address, lead_days, notes)
+       order by active desc, lower(name) asc`)).map(mapPgSupplier);
+	},
+	async createSupplier(input) {
+		const sql = await getReadySql();
+		const id = crypto.randomUUID();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		if (!sql) {
+			const store = readLocalStore();
+			const supplier = {
+				...input,
+				id,
+				active: true,
+				created_at: now,
+				updated_at: now
+			};
+			store.suppliers.push(supplier);
+			writeLocalStore(store);
+			return supplier;
+		}
+		return mapPgSupplier((await sql.query(`insert into suppliers (id, name, contact_name, wa, email, address, lead_days, notes)
        values ($1,$2,$3,$4,$5,$6,$7,$8)
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
-      [id, input.name, input.contact_name, input.wa, input.email, input.address, input.lead_days, input.notes]
-    );
-    return mapPgSupplier(rows[0]);
-  },
-  async updateSupplier(id, patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const index = store.suppliers.findIndex((supplier) => supplier.id === id);
-      if (index < 0) return null;
-      store.suppliers[index] = {
-        ...store.suppliers[index],
-        ...patch,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      writeLocalStore(store);
-      return store.suppliers[index];
-    }
-    const rows = await sql.query(
-      `update suppliers
+       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`, [
+			id,
+			input.name,
+			input.contact_name,
+			input.wa,
+			input.email,
+			input.address,
+			input.lead_days,
+			input.notes
+		]))[0]);
+	},
+	async updateSupplier(id, patch) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const index = store.suppliers.findIndex((supplier) => supplier.id === id);
+			if (index < 0) return null;
+			store.suppliers[index] = {
+				...store.suppliers[index],
+				...patch,
+				updated_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			writeLocalStore(store);
+			return store.suppliers[index];
+		}
+		const rows = await sql.query(`update suppliers
        set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, notes=$8, active=$9, updated_at=now()
        where id=$1
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
-      [id, patch.name, patch.contact_name, patch.wa, patch.email, patch.address, patch.lead_days, patch.notes, patch.active]
-    );
-    return rows[0] ? mapPgSupplier(rows[0]) : null;
-  },
-  async getPurchaseOrders(limit = 100) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return [...readLocalStore().purchaseOrders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, limit);
-    }
-    const rows = await sql.query(
-      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`, [
+			id,
+			patch.name,
+			patch.contact_name,
+			patch.wa,
+			patch.email,
+			patch.address,
+			patch.lead_days,
+			patch.notes,
+			patch.active
+		]);
+		return rows[0] ? mapPgSupplier(rows[0]) : null;
+	},
+	async getPurchaseOrders(limit = 100) {
+		const sql = await getReadySql();
+		if (!sql) return [...readLocalStore().purchaseOrders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, limit);
+		return (await sql.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
               created_by, received_at, received_by, created_at, updated_at
-       from purchase_orders order by created_at desc limit $1`,
-      [limit]
-    );
-    return rows.map(mapPgPurchaseOrder);
-  },
-  async getPurchaseOrder(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().purchaseOrders.find((order) => order.id === id) ?? null;
-    }
-    const rows = await sql.query(
-      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+       from purchase_orders order by created_at desc limit $1`, [limit])).map(mapPgPurchaseOrder);
+	},
+	async getPurchaseOrder(id) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().purchaseOrders.find((order) => order.id === id) ?? null;
+		const rows = await sql.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
               created_by, received_at, received_by, created_at, updated_at
-       from purchase_orders where id=$1`,
-      [id]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async createPurchaseOrder(input) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    const code = makePurchaseOrderCode();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = {
-        id,
-        code,
-        supplier_id: input.supplier_id,
-        supplier_name: input.supplier_name,
-        status: "draft",
-        expected_at: input.expected_at,
-        note: input.note,
-        lines: input.lines,
-        total: input.total,
-        created_by: input.actor,
-        received_at: null,
-        received_by: null,
-        created_at: now,
-        updated_at: now
-      };
-      store.purchaseOrders.unshift(order);
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `insert into purchase_orders
+       from purchase_orders where id=$1`, [id]);
+		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+	},
+	async createPurchaseOrder(input) {
+		const sql = await getReadySql();
+		const id = crypto.randomUUID();
+		const code = makePurchaseOrderCode();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = {
+				id,
+				code,
+				supplier_id: input.supplier_id,
+				supplier_name: input.supplier_name,
+				status: "draft",
+				expected_at: input.expected_at,
+				note: input.note,
+				lines: input.lines,
+				total: input.total,
+				created_by: input.actor,
+				received_at: null,
+				received_by: null,
+				created_at: now,
+				updated_at: now
+			};
+			store.purchaseOrders.unshift(order);
+			writeLocalStore(store);
+			return order;
+		}
+		return mapPgPurchaseOrder((await sql.query(`insert into purchase_orders
          (id, code, supplier_id, supplier_name, expected_at, note, lines, total, created_by)
        values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [
-        id,
-        code,
-        input.supplier_id,
-        input.supplier_name,
-        input.expected_at,
-        input.note,
-        JSON.stringify(input.lines),
-        input.total,
-        input.actor
-      ]
-    );
-    return mapPgPurchaseOrder(rows[0]);
-  },
-  async updatePurchaseOrder(id, patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
-      if (!order) return null;
-      Object.assign(order, {
-        supplier_id: patch.supplier_id,
-        supplier_name: patch.supplier_name,
-        expected_at: patch.expected_at,
-        note: patch.note,
-        lines: patch.lines,
-        total: patch.total,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      });
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `update purchase_orders
+                 created_by, received_at, received_by, created_at, updated_at`, [
+			id,
+			code,
+			input.supplier_id,
+			input.supplier_name,
+			input.expected_at,
+			input.note,
+			JSON.stringify(input.lines),
+			input.total,
+			input.actor
+		]))[0]);
+	},
+	async updatePurchaseOrder(id, patch) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
+			if (!order) return null;
+			Object.assign(order, {
+				supplier_id: patch.supplier_id,
+				supplier_name: patch.supplier_name,
+				expected_at: patch.expected_at,
+				note: patch.note,
+				lines: patch.lines,
+				total: patch.total,
+				updated_at: (/* @__PURE__ */ new Date()).toISOString()
+			});
+			writeLocalStore(store);
+			return order;
+		}
+		const rows = await sql.query(`update purchase_orders
        set supplier_id=$2, supplier_name=$3, expected_at=$4, note=$5, lines=$6::jsonb, total=$7, updated_at=now()
        where id=$1 and status='draft'
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [
-        id,
-        patch.supplier_id,
-        patch.supplier_name,
-        patch.expected_at,
-        patch.note,
-        JSON.stringify(patch.lines),
-        patch.total
-      ]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async markPurchaseOrderOrdered(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
-      if (!order) return null;
-      order.status = "dipesan";
-      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `update purchase_orders set status='dipesan', updated_at=now()
+                 created_by, received_at, received_by, created_at, updated_at`, [
+			id,
+			patch.supplier_id,
+			patch.supplier_name,
+			patch.expected_at,
+			patch.note,
+			JSON.stringify(patch.lines),
+			patch.total
+		]);
+		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+	},
+	async markPurchaseOrderOrdered(id) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
+			if (!order) return null;
+			order.status = "dipesan";
+			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			writeLocalStore(store);
+			return order;
+		}
+		const rows = await sql.query(`update purchase_orders set status='dipesan', updated_at=now()
        where id=$1 and status='draft'
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [id]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async cancelPurchaseOrder(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find(
-        (entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan")
-      );
-      if (!order) return null;
-      order.status = "dibatalkan";
-      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `update purchase_orders set status='dibatalkan', updated_at=now()
+                 created_by, received_at, received_by, created_at, updated_at`, [id]);
+		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+	},
+	async cancelPurchaseOrder(id) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.purchaseOrders.find((entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan"));
+			if (!order) return null;
+			order.status = "dibatalkan";
+			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			writeLocalStore(store);
+			return order;
+		}
+		const rows = await sql.query(`update purchase_orders set status='dibatalkan', updated_at=now()
        where id=$1 and status in ('draft', 'dipesan')
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [id]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async receivePurchaseOrder(id, actor, rawReceipts) {
-    const sql = await getReadySql();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find(
-        (entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan")
-      );
-      if (!order) return null;
-      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
-      if (parsed.error) return null;
-      const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
-      if (parsed.receipts.some((receipt) => !items.has(receipt.item_id))) return null;
-      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
-      const complete = order.lines.every(
-        (line) => roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)) >= line.quantity
-      );
-      const lineByItem = new Map(order.lines.map((line) => [line.item_id, line]));
-      if (parsed.receipts.some((receipt) => !lineByItem.has(receipt.item_id))) return null;
-      const movements = [];
-      for (const receipt of parsed.receipts) {
-        const item = items.get(receipt.item_id);
-        const line = lineByItem.get(receipt.item_id);
-        if (!item || !line) throw new Error("Bahan penerimaan PO tidak konsisten.");
-        const movement = {
-          id: crypto2.randomUUID(),
-          item_id: item.id,
-          item_name: item.name,
-          type: "in",
-          quantity: receipt.quantity,
-          previous_quantity: item.quantity,
-          new_quantity: roundQuantity(item.quantity + receipt.quantity),
-          note: complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
-          actor,
-          order_code: null,
-          created_at: now
-        };
-        item.quantity = movement.new_quantity;
-        item.updated_at = now;
-        line.received_quantity = roundQuantity((line.received_quantity ?? 0) + receipt.quantity);
-        movements.push(movement);
-      }
-      order.status = complete ? "diterima" : "dipesan";
-      order.received_at = complete ? now : null;
-      order.received_by = complete ? actor : null;
-      order.updated_at = now;
-      store.inventoryMovements.unshift(...movements);
-      writeLocalStore(store);
-      return order;
-    }
-    return sql.transaction(async (tx) => {
-      const orderRows = await tx.query(
-        `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+                 created_by, received_at, received_by, created_at, updated_at`, [id]);
+		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+	},
+	async receivePurchaseOrder(id, actor, rawReceipts) {
+		const sql = await getReadySql();
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.purchaseOrders.find((entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan"));
+			if (!order) return null;
+			const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+			if (parsed.error) return null;
+			const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
+			if (parsed.receipts.some((receipt) => !items.has(receipt.item_id))) return null;
+			const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+			const complete = order.lines.every((line) => roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)) >= line.quantity);
+			const lineByItem = new Map(order.lines.map((line) => [line.item_id, line]));
+			if (parsed.receipts.some((receipt) => !lineByItem.has(receipt.item_id))) return null;
+			const movements = [];
+			for (const receipt of parsed.receipts) {
+				const item = items.get(receipt.item_id);
+				const line = lineByItem.get(receipt.item_id);
+				if (!item || !line) throw new Error("Bahan penerimaan PO tidak konsisten.");
+				const movement = {
+					id: crypto.randomUUID(),
+					item_id: item.id,
+					item_name: item.name,
+					type: "in",
+					quantity: receipt.quantity,
+					previous_quantity: item.quantity,
+					new_quantity: roundQuantity(item.quantity + receipt.quantity),
+					note: complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
+					actor,
+					order_code: null,
+					created_at: now
+				};
+				item.quantity = movement.new_quantity;
+				item.updated_at = now;
+				line.received_quantity = roundQuantity((line.received_quantity ?? 0) + receipt.quantity);
+				movements.push(movement);
+			}
+			order.status = complete ? "diterima" : "dipesan";
+			order.received_at = complete ? now : null;
+			order.received_by = complete ? actor : null;
+			order.updated_at = now;
+			store.inventoryMovements.unshift(...movements);
+			writeLocalStore(store);
+			return order;
+		}
+		return sql.transaction(async (tx) => {
+			const orderRows = await tx.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
                 created_by, received_at, received_by, created_at, updated_at
-         from purchase_orders where id=$1 and status in ('draft', 'dipesan') for update`,
-        [id]
-      );
-      if (!orderRows[0]) return null;
-      const order = mapPgPurchaseOrder(orderRows[0]);
-      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
-      if (parsed.error) return null;
-      const itemIds = [...new Set(parsed.receipts.map((receipt) => receipt.item_id))];
-      const itemRows = await tx.query(
-        `select id, name, quantity from inventory_items
-         where id = any($1::text[]) and active = true for update`,
-        [itemIds]
-      );
-      if (itemRows.length !== itemIds.length) return null;
-      const items = new Map(itemRows.map((row) => [String(row.id), {
-        id: String(row.id),
-        name: String(row.name),
-        quantity: Number(row.quantity)
-      }]));
-      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
-      const nextLines = order.lines.map((line) => ({
-        ...line,
-        received_quantity: roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0))
-      }));
-      const complete = nextLines.every((line) => remainingPurchaseOrderQuantity(line) <= 0);
-      for (const receipt of parsed.receipts) {
-        const item = items.get(receipt.item_id);
-        if (!item) throw new Error("Bahan penerimaan PO tidak konsisten.");
-        const previousQuantity = item.quantity;
-        const newQuantity = roundQuantity(previousQuantity + receipt.quantity);
-        await tx.query(
-          `update inventory_items set quantity=$2, updated_at=now() where id=$1`,
-          [item.id, newQuantity]
-        );
-        await tx.query(
-          `insert into inventory_movements
+         from purchase_orders where id=$1 and status in ('draft', 'dipesan') for update`, [id]);
+			if (!orderRows[0]) return null;
+			const order = mapPgPurchaseOrder(orderRows[0]);
+			const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+			if (parsed.error) return null;
+			const itemIds = [...new Set(parsed.receipts.map((receipt) => receipt.item_id))];
+			const itemRows = await tx.query(`select id, name, quantity from inventory_items
+         where id = any($1::text[]) and active = true for update`, [itemIds]);
+			if (itemRows.length !== itemIds.length) return null;
+			const items = new Map(itemRows.map((row) => [String(row.id), {
+				id: String(row.id),
+				name: String(row.name),
+				quantity: Number(row.quantity)
+			}]));
+			const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+			const nextLines = order.lines.map((line) => ({
+				...line,
+				received_quantity: roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0))
+			}));
+			const complete = nextLines.every((line) => remainingPurchaseOrderQuantity(line) <= 0);
+			for (const receipt of parsed.receipts) {
+				const item = items.get(receipt.item_id);
+				if (!item) throw new Error("Bahan penerimaan PO tidak konsisten.");
+				const previousQuantity = item.quantity;
+				const newQuantity = roundQuantity(previousQuantity + receipt.quantity);
+				await tx.query(`update inventory_items set quantity=$2, updated_at=now() where id=$1`, [item.id, newQuantity]);
+				await tx.query(`insert into inventory_movements
              (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
-           values ($1,$2,$3,'in',$4,$5,$6,$7,$8)`,
-          [
-            crypto2.randomUUID(),
-            item.id,
-            item.name,
-            receipt.quantity,
-            previousQuantity,
-            newQuantity,
-            complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
-            actor
-          ]
-        );
-        item.quantity = newQuantity;
-      }
-      const rows = await tx.query(
-        `update purchase_orders
+           values ($1,$2,$3,'in',$4,$5,$6,$7,$8)`, [
+					crypto.randomUUID(),
+					item.id,
+					item.name,
+					receipt.quantity,
+					previousQuantity,
+					newQuantity,
+					complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
+					actor
+				]);
+				item.quantity = newQuantity;
+			}
+			const rows = await tx.query(`update purchase_orders
          set status=$2, lines=$3::jsonb, received_at=$4, received_by=$5, updated_at=now()
          where id=$1
          returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                   created_by, received_at, received_by, created_at, updated_at`,
-        [id, complete ? "diterima" : "dipesan", JSON.stringify(nextLines), complete ? now : null, complete ? actor : null]
-      );
-      return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-    });
-  },
-  async addAudit(actor, action, target, detail) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      store.audits.unshift({
-        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        actor,
-        action,
-        target,
-        detail,
-        created_at: (/* @__PURE__ */ new Date()).toISOString()
-      });
-      if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
-      writeLocalStore(store);
-      return;
-    }
-    await sql.query(
-      `insert into audit_log (actor, action, entity, entity_id, meta)
-         values ($1, $2, $3, $4, $5::jsonb)`,
-      [actor, action, target, target, JSON.stringify({ detail })]
-    ).catch(() => void 0);
-  },
-  async getAudits(limit = 60) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().audits.slice(0, limit);
-    }
-    try {
-      const rows = await sql.query(
-        `select id, actor, action, entity, entity_id, meta, created_at
-         from audit_log order by created_at desc limit $1`,
-        [limit]
-      );
-      return rows.map((r) => {
-        const meta = r.meta;
-        return {
-          id: String(r.id),
-          actor: String(r.actor ?? "admin"),
-          action: String(r.action),
-          target: String(r.entity_id ?? r.entity ?? ""),
-          detail: meta?.detail || JSON.stringify(r.meta ?? ""),
-          created_at: new Date(String(r.created_at)).toISOString()
-        };
-      });
-    } catch {
-      return [];
-    }
-  },
-  async recordUpload(rec) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const created = { ...rec, id: store.uploads.length + 1 };
-      store.uploads.unshift(created);
-      writeLocalStore(store);
-      return created;
-    }
-    const rows = await sql.query(
-      `insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link)
-       values ($1,$2,$3,$4,'drive',$5,$6) returning id`,
-      [rec.code, rec.file_name, rec.mime, rec.size, rec.drive_file_id, rec.drive_web_link]
-    );
-    return { ...rec, id: Number(rows[0]?.id ?? 0) };
-  },
-  async getUploadByCode(code) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().uploads.find((u) => u.code === code) ?? null;
-    }
-    const rows = await sql.query(
-      "select id, code, file_name, mime, size, drive_file_id, drive_web_link from uploads where code = $1 limit 1",
-      [code]
-    );
-    const r = rows[0];
-    if (!r) return null;
-    return {
-      id: Number(r.id),
-      code: String(r.code),
-      file_name: String(r.file_name),
-      mime: String(r.mime),
-      size: Number(r.size),
-      drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
-      drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null
-    };
-  },
-  async saveMidtransCharge(orderId, charge) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      store.payments = [
-        charge,
-        ...store.payments.filter(
-          (p) => !(p.order_code === charge.order_code && p.provider === "midtrans" && p.status === "pending")
-        )
-      ];
-      writeLocalStore(store);
-      return;
-    }
-    await sql.query(
-      `update payments set status = 'failed'
-       where order_id = $1 and provider = 'midtrans' and status = 'pending'`,
-      [orderId]
-    );
-    await sql.query(
-      `insert into payments (order_id, provider, method, amount, status, reference, raw)
-       values ($1, 'midtrans', $2, $3, 'pending', $4, $5::jsonb)`,
-      [
-        orderId,
-        charge.method,
-        charge.amount,
-        charge.order_id_used,
-        JSON.stringify({
-          order_id_used: charge.order_id_used,
-          expires_at: charge.expires_at,
-          qr_string: charge.qr_string,
-          va_number: charge.va_number,
-          bank: charge.bank
-        })
-      ]
-    );
-  },
-  async getPendingMidtransCharge(order) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().payments.find(
-        (p) => p.order_code === order.code && p.provider === "midtrans" && p.status === "pending"
-      ) ?? null;
-    }
-    const rows = await sql.query(
-      `select method, amount, status,
+                   created_by, received_at, received_by, created_at, updated_at`, [
+				id,
+				complete ? "diterima" : "dipesan",
+				JSON.stringify(nextLines),
+				complete ? now : null,
+				complete ? actor : null
+			]);
+			return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+		});
+	},
+	async addAudit(actor, action, target, detail) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			store.audits.unshift({
+				id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+				actor,
+				action,
+				target,
+				detail,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			});
+			if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
+			writeLocalStore(store);
+			return;
+		}
+		await sql.query(`insert into audit_log (actor, action, entity, entity_id, meta)
+         values ($1, $2, $3, $4, $5::jsonb)`, [
+			actor,
+			action,
+			target,
+			target,
+			JSON.stringify({ detail })
+		]).catch(() => void 0);
+	},
+	async getAudits(limit = 60) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().audits.slice(0, limit);
+		try {
+			return (await sql.query(`select id, actor, action, entity, entity_id, meta, created_at
+         from audit_log order by created_at desc limit $1`, [limit])).map((r) => {
+				const meta = r.meta;
+				return {
+					id: String(r.id),
+					actor: String(r.actor ?? "admin"),
+					action: String(r.action),
+					target: String(r.entity_id ?? r.entity ?? ""),
+					detail: meta?.detail || JSON.stringify(r.meta ?? ""),
+					created_at: new Date(String(r.created_at)).toISOString()
+				};
+			});
+		} catch {
+			return [];
+		}
+	},
+	async recordUpload(rec) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const created = {
+				...rec,
+				id: store.uploads.length + 1
+			};
+			store.uploads.unshift(created);
+			writeLocalStore(store);
+			return created;
+		}
+		const rows = await sql.query(`insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link)
+       values ($1,$2,$3,$4,'drive',$5,$6) returning id`, [
+			rec.code,
+			rec.file_name,
+			rec.mime,
+			rec.size,
+			rec.drive_file_id,
+			rec.drive_web_link
+		]);
+		return {
+			...rec,
+			id: Number(rows[0]?.id ?? 0)
+		};
+	},
+	async getUploadByCode(code) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().uploads.find((u) => u.code === code) ?? null;
+		const r = (await sql.query("select id, code, file_name, mime, size, drive_file_id, drive_web_link from uploads where code = $1 limit 1", [code]))[0];
+		if (!r) return null;
+		return {
+			id: Number(r.id),
+			code: String(r.code),
+			file_name: String(r.file_name),
+			mime: String(r.mime),
+			size: Number(r.size),
+			drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
+			drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null
+		};
+	},
+	async saveMidtransCharge(orderId, charge) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			store.payments = [charge, ...store.payments.filter((p) => !(p.order_code === charge.order_code && p.provider === "midtrans" && p.status === "pending"))];
+			writeLocalStore(store);
+			return;
+		}
+		await sql.query(`update payments set status = 'failed'
+       where order_id = $1 and provider = 'midtrans' and status = 'pending'`, [orderId]);
+		await sql.query(`insert into payments (order_id, provider, method, amount, status, reference, raw)
+       values ($1, 'midtrans', $2, $3, 'pending', $4, $5::jsonb)`, [
+			orderId,
+			charge.method,
+			charge.amount,
+			charge.order_id_used,
+			JSON.stringify({
+				order_id_used: charge.order_id_used,
+				expires_at: charge.expires_at,
+				qr_string: charge.qr_string,
+				va_number: charge.va_number,
+				bank: charge.bank
+			})
+		]);
+	},
+	async getPendingMidtransCharge(order) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().payments.find((p) => p.order_code === order.code && p.provider === "midtrans" && p.status === "pending") ?? null;
+		const r = (await sql.query(`select method, amount, status,
               coalesce(raw->>'order_id_used', reference) as order_id_used,
               raw->>'expires_at' as expires_at,
               raw->>'qr_string' as qr_string,
@@ -4671,80 +5190,67 @@ var storeRepo = {
               raw->>'bank' as bank
        from payments
        where order_id = $1 and provider = 'midtrans' and status = 'pending'
-       order by created_at desc limit 1`,
-      [order.id]
-    );
-    const r = rows[0];
-    if (!r) return null;
-    return {
-      order_code: order.code,
-      provider: "midtrans",
-      method: String(r.method),
-      amount: Number(r.amount),
-      status: String(r.status),
-      order_id_used: String(r.order_id_used ?? ""),
-      expires_at: r.expires_at ? String(r.expires_at) : null,
-      qr_string: r.qr_string ? String(r.qr_string) : void 0,
-      va_number: r.va_number ? String(r.va_number) : void 0,
-      bank: r.bank ? String(r.bank) : void 0
-    };
-  },
-  async settleMidtransOrder(orderCode, orderIdUsed) {
-    const clean = normalizeCode(orderCode);
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order2 = store.orders.find((o) => o.code === clean);
-      if (!order2) return null;
-      order2.paid = true;
-      order2.payment_status = "approved";
-      order2.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      const p = store.payments.find((x) => x.order_id_used === orderIdUsed);
-      if (p) p.status = "paid";
-      writeLocalStore(store);
-      return order2;
-    }
-    const order = await this.getOrderByCode(clean);
-    if (!order) return null;
-    await sql.query(
-      `update orders set paid = true, paid_at = coalesce(paid_at, now()),
+       order by created_at desc limit 1`, [order.id]))[0];
+		if (!r) return null;
+		return {
+			order_code: order.code,
+			provider: "midtrans",
+			method: String(r.method),
+			amount: Number(r.amount),
+			status: String(r.status),
+			order_id_used: String(r.order_id_used ?? ""),
+			expires_at: r.expires_at ? String(r.expires_at) : null,
+			qr_string: r.qr_string ? String(r.qr_string) : void 0,
+			va_number: r.va_number ? String(r.va_number) : void 0,
+			bank: r.bank ? String(r.bank) : void 0
+		};
+	},
+	async settleMidtransOrder(orderCode, orderIdUsed) {
+		const clean = normalizeCode(orderCode);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const order = store.orders.find((o) => o.code === clean);
+			if (!order) return null;
+			order.paid = true;
+			order.payment_status = "approved";
+			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			const p = store.payments.find((x) => x.order_id_used === orderIdUsed);
+			if (p) p.status = "paid";
+			writeLocalStore(store);
+			return order;
+		}
+		const order = await this.getOrderByCode(clean);
+		if (!order) return null;
+		await sql.query(`update orders set paid = true, paid_at = coalesce(paid_at, now()),
               payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
-       where id = $1`,
-      [order.id]
-    );
-    await sql.query(
-      `update payments set status = 'paid', paid_at = now()
-       where order_id = $1 and provider = 'midtrans' and (reference = $2 or raw->>'order_id_used' = $2)`,
-      [order.id, orderIdUsed]
-    );
-    return this.getOrderByCode(clean);
-  },
-  async savePushSubscription(input) {
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const customerWa = input.role === "customer" ? normalizeWA(input.customerWa ?? "") || null : null;
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const existing = store.pushSubscriptions.find((s) => s.endpoint === input.endpoint);
-      const record = {
-        endpoint: input.endpoint,
-        p256dh: input.p256dh,
-        auth: input.auth,
-        role: input.role,
-        customer_wa: customerWa,
-        user_agent: String(input.userAgent ?? "").slice(0, 300),
-        created_at: existing?.created_at ?? now,
-        updated_at: now
-      };
-      store.pushSubscriptions = [
-        record,
-        ...store.pushSubscriptions.filter((s) => s.endpoint !== input.endpoint)
-      ].slice(0, 2e3);
-      writeLocalStore(store);
-      return record;
-    }
-    await sql.query(
-      `insert into push_subscriptions (endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at)
+       where id = $1`, [order.id]);
+		await sql.query(`update payments set status = 'paid', paid_at = now()
+       where order_id = $1 and provider = 'midtrans' and (reference = $2 or raw->>'order_id_used' = $2)`, [order.id, orderIdUsed]);
+		return this.getOrderByCode(clean);
+	},
+	async savePushSubscription(input) {
+		const now = (/* @__PURE__ */ new Date()).toISOString();
+		const customerWa = input.role === "customer" ? normalizeWA(input.customerWa ?? "") || null : null;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const existing = store.pushSubscriptions.find((s) => s.endpoint === input.endpoint);
+			const record = {
+				endpoint: input.endpoint,
+				p256dh: input.p256dh,
+				auth: input.auth,
+				role: input.role,
+				customer_wa: customerWa,
+				user_agent: String(input.userAgent ?? "").slice(0, 300),
+				created_at: existing?.created_at ?? now,
+				updated_at: now
+			};
+			store.pushSubscriptions = [record, ...store.pushSubscriptions.filter((s) => s.endpoint !== input.endpoint)].slice(0, 2e3);
+			writeLocalStore(store);
+			return record;
+		}
+		await sql.query(`insert into push_subscriptions (endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at)
        values ($1, $2, $3, $4, $5, $6, now(), now())
        on conflict (endpoint) do update set
          p256dh = excluded.p256dh,
@@ -4752,3827 +5258,3605 @@ var storeRepo = {
          role = excluded.role,
          customer_wa = excluded.customer_wa,
          user_agent = excluded.user_agent,
-         updated_at = now()`,
-      [
-        input.endpoint,
-        input.p256dh,
-        input.auth,
-        input.role,
-        customerWa,
-        String(input.userAgent ?? "").slice(0, 300)
-      ]
-    );
-    return {
-      endpoint: input.endpoint,
-      p256dh: input.p256dh,
-      auth: input.auth,
-      role: input.role,
-      customer_wa: customerWa,
-      user_agent: String(input.userAgent ?? "").slice(0, 300),
-      created_at: now,
-      updated_at: now
-    };
-  },
-  async getPushSubscriptions(role, customerWa) {
-    const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
-    if (role === "customer" && !cleanWa) return [];
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().pushSubscriptions.filter(
-        (s) => s.role === role && (role === "admin" || s.customer_wa === cleanWa)
-      );
-    }
-    const rows = await sql.query(
-      role === "customer" ? `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
+         updated_at = now()`, [
+			input.endpoint,
+			input.p256dh,
+			input.auth,
+			input.role,
+			customerWa,
+			String(input.userAgent ?? "").slice(0, 300)
+		]);
+		return {
+			endpoint: input.endpoint,
+			p256dh: input.p256dh,
+			auth: input.auth,
+			role: input.role,
+			customer_wa: customerWa,
+			user_agent: String(input.userAgent ?? "").slice(0, 300),
+			created_at: now,
+			updated_at: now
+		};
+	},
+	async getPushSubscriptions(role, customerWa) {
+		const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
+		if (role === "customer" && !cleanWa) return [];
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role && (role === "admin" || s.customer_wa === cleanWa));
+		return (await sql.query(role === "customer" ? `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
            from push_subscriptions where role = $1 and customer_wa = $2
            order by updated_at desc limit 2000` : `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
-           from push_subscriptions where role = $1 order by updated_at desc limit 2000`,
-      role === "customer" ? [role, cleanWa] : [role]
-    );
-    return rows.map((row) => ({
-      endpoint: String(row.endpoint),
-      p256dh: String(row.p256dh),
-      auth: String(row.auth),
-      role: row.role === "admin" ? "admin" : "customer",
-      customer_wa: row.customer_wa ? String(row.customer_wa) : null,
-      user_agent: String(row.user_agent ?? ""),
-      created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-      updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
-    }));
-  },
-  async deletePushSubscription(endpoint, role, customerWa) {
-    const cleanEndpoint = String(endpoint ?? "").trim();
-    if (!cleanEndpoint) return 0;
-    const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
-    if (role === "customer" && !cleanWa) return 0;
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const before = store.pushSubscriptions.length;
-      store.pushSubscriptions = store.pushSubscriptions.filter((s) => {
-        if (s.endpoint !== cleanEndpoint) return true;
-        if (role && s.role !== role) return true;
-        if (role === "customer" && s.customer_wa !== cleanWa) return true;
-        return false;
-      });
-      const removed = before - store.pushSubscriptions.length;
-      if (removed > 0) writeLocalStore(store);
-      return removed;
-    }
-    const clauses = ["endpoint = $1"];
-    const params = [cleanEndpoint];
-    if (role) {
-      params.push(role);
-      clauses.push(`role = $${params.length}`);
-    }
-    if (role === "customer") {
-      params.push(cleanWa);
-      clauses.push(`customer_wa = $${params.length}`);
-    }
-    const rows = await sql.query(
-      `delete from push_subscriptions where ${clauses.join(" and ")} returning endpoint`,
-      params
-    );
-    return rows.length;
-  },
-  async countPushSubscriptions(role) {
-    const sql = await getReadySql();
-    if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role).length;
-    const rows = await sql.query(
-      `select count(*)::int as total from push_subscriptions where role = $1`,
-      [role]
-    );
-    return Number(rows[0]?.total ?? 0);
-  },
-  async enqueueWaOutbox(to, content, idempotencyKey, ok, err) {
-    const sql = await getReadySql();
-    if (!sql) return;
-    await sql.query(
-      `insert into wa_outbox (to_number, content, status, attempts, last_error, idempotency_key, sent_at)
+           from push_subscriptions where role = $1 order by updated_at desc limit 2000`, role === "customer" ? [role, cleanWa] : [role])).map((row) => ({
+			endpoint: String(row.endpoint),
+			p256dh: String(row.p256dh),
+			auth: String(row.auth),
+			role: row.role === "admin" ? "admin" : "customer",
+			customer_wa: row.customer_wa ? String(row.customer_wa) : null,
+			user_agent: String(row.user_agent ?? ""),
+			created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+			updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+		}));
+	},
+	async deletePushSubscription(endpoint, role, customerWa) {
+		const cleanEndpoint = String(endpoint ?? "").trim();
+		if (!cleanEndpoint) return 0;
+		const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
+		if (role === "customer" && !cleanWa) return 0;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const before = store.pushSubscriptions.length;
+			store.pushSubscriptions = store.pushSubscriptions.filter((s) => {
+				if (s.endpoint !== cleanEndpoint) return true;
+				if (role && s.role !== role) return true;
+				if (role === "customer" && s.customer_wa !== cleanWa) return true;
+				return false;
+			});
+			const removed = before - store.pushSubscriptions.length;
+			if (removed > 0) writeLocalStore(store);
+			return removed;
+		}
+		const clauses = ["endpoint = $1"];
+		const params = [cleanEndpoint];
+		if (role) {
+			params.push(role);
+			clauses.push(`role = $${params.length}`);
+		}
+		if (role === "customer") {
+			params.push(cleanWa);
+			clauses.push(`customer_wa = $${params.length}`);
+		}
+		return (await sql.query(`delete from push_subscriptions where ${clauses.join(" and ")} returning endpoint`, params)).length;
+	},
+	async countPushSubscriptions(role) {
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role).length;
+		const rows = await sql.query(`select count(*)::int as total from push_subscriptions where role = $1`, [role]);
+		return Number(rows[0]?.total ?? 0);
+	},
+	async enqueueWaOutbox(to, content, idempotencyKey, ok, err) {
+		const sql = await getReadySql();
+		if (!sql) return;
+		await sql.query(`insert into wa_outbox (to_number, content, status, attempts, last_error, idempotency_key, sent_at)
          values ($1, $2, $3, 1, $4, $5, $6)
-         on conflict (idempotency_key) where idempotency_key is not null do nothing`,
-      [
-        to,
-        content.slice(0, 4e3),
-        ok ? "sent" : "pending",
-        err ? err.slice(0, 500) : null,
-        idempotencyKey,
-        ok ? (/* @__PURE__ */ new Date()).toISOString() : null
-      ]
-    ).catch(() => void 0);
-  }
+         on conflict (idempotency_key) where idempotency_key is not null do nothing`, [
+			to,
+			content.slice(0, 4e3),
+			ok ? "sent" : "pending",
+			err ? err.slice(0, 500) : null,
+			idempotencyKey,
+			ok ? (/* @__PURE__ */ new Date()).toISOString() : null
+		]).catch(() => void 0);
+	}
 };
-
+// src/lib/capacity.ts
+/** Status yang masih memakan kapasitas produksi. */
+var ACTIVE_STATUSES = [
+	"menunggu",
+	"dikerjakan",
+	"revisi"
+];
+var DAY_MS = 864e5;
+function startOfDay(date) {
+	return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+function parseDate(value) {
+	if (!value) return null;
+	const date = new Date(value);
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+function round(value, digits = 2) {
+	const factor = 10 ** digits;
+	return Math.round(value * factor) / factor;
+}
+/**
+* Ringkas beban studio dari daftar pesanan.
+*
+* Definisi metrik dibuat saling lepas:
+* - overdue  : tenggat sudah lewat
+* - dueToday : tenggat hari ini tetapi belum lewat
+* - dueSoon  : tenggat besok sampai 3 hari ke depan
+* Backlog memakai kapasitas harian yang direncanakan; laju penyelesaian
+* nyata ditampilkan terpisah agar selisih rencana vs realisasi terlihat.
+*/
+function studioCapacity(orders, options = {}) {
+	const now = options.now ?? /* @__PURE__ */ new Date();
+	const dailyCapacity = Math.max(1, options.dailyCapacity ?? 6);
+	const lookbackDays = Math.max(1, options.lookbackDays ?? 14);
+	const tomorrowStart = startOfDay(now).getTime() + DAY_MS;
+	const soonEnd = tomorrowStart + 3 * DAY_MS;
+	const historyStart = now.getTime() - lookbackDays * DAY_MS;
+	let active = 0;
+	let overdue = 0;
+	let dueToday = 0;
+	let dueSoon = 0;
+	let completedRecent = 0;
+	for (const order of orders) if (ACTIVE_STATUSES.includes(order.status)) {
+		active += 1;
+		const deadline = parseDate(order.deadline_at);
+		if (deadline) {
+			const time = deadline.getTime();
+			if (time < now.getTime()) overdue += 1;
+			else if (time < tomorrowStart) dueToday += 1;
+			else if (time < soonEnd) dueSoon += 1;
+		}
+	} else if (order.status === "selesai") {
+		const finished = parseDate(order.updated_at ?? order.created_at);
+		if (finished && finished.getTime() >= historyStart) completedRecent += 1;
+	}
+	const throughputPerDay = round(completedRecent / lookbackDays, 2);
+	const loadPercent = Math.min(999, Math.round(active / dailyCapacity * 100));
+	const tone = loadPercent < 60 ? "tenang" : loadPercent <= 100 ? "seimbang" : "padat";
+	const belowPlan = completedRecent > 0 && throughputPerDay < dailyCapacity * .6;
+	return {
+		active,
+		overdue,
+		dueToday,
+		dueSoon,
+		completedRecent,
+		throughputPerDay,
+		backlogDays: round(active / dailyCapacity, 1),
+		loadPercent,
+		tone,
+		belowPlan,
+		updatedAt: now.toISOString()
+	};
+}
 // src/lib/pricing.ts
 var MAX_COUNT_PIECES = 1e4;
+/** Opsi tarif untuk grup select_type 'count' (opsi aktif pertama). */
 function countGroupOption(group) {
-  return group.options.find((o) => o.active !== false);
+	return group.options.find((o) => o.active !== false);
 }
+/** Jumlah pcs gratis per pesanan untuk grup 'count'. */
 function countGroupFree(option) {
-  return Math.max(0, Math.floor(Number(option?.free_qty ?? 0)));
+	return Math.max(0, Math.floor(Number(option?.free_qty ?? 0)));
 }
+/**
+* Membaca rincian grup 'breakdown' (mis. jumlah pcs per ukuran). Nilai tersimpan sebagai
+* "kode:jumlah" (mis. "m:3"). Jika belum pernah diisi (undefined), dipakai opsi default dengan 1 pcs.
+* Daftar kosong berarti semua jumlah 0 dan dikembalikan sebagai peta kosong.
+* Mengembalikan peta kode → jumlah, atau pesan error.
+*/
 function parseBreakdown(group, values) {
-  const active = group.options.filter((o) => o.active !== false);
-  if (values === void 0) {
-    const def = active.find((o) => o.is_default) ?? active[0];
-    return def ? { [def.code]: 1 } : `Isi ${group.label.toLowerCase()} terlebih dahulu.`;
-  }
-  const counts = {};
-  for (const entry of values) {
-    const [code, raw] = entry.split(":");
-    if (!active.some((o) => o.code === code) || code in counts) {
-      return `Pilihan ${group.label.toLowerCase()} tidak valid.`;
-    }
-    if (!/^\d+$/.test(raw ?? "") || Number(raw) > MAX_COUNT_PIECES) {
-      return `Jumlah per pilihan ${group.label.toLowerCase()} harus bilangan bulat 0\u2013${MAX_COUNT_PIECES}.`;
-    }
-    counts[code] = Number(raw);
-  }
-  return counts;
+	const active = group.options.filter((o) => o.active !== false);
+	if (values === void 0) {
+		const def = active.find((o) => o.is_default) ?? active[0];
+		return def ? { [def.code]: 1 } : `Isi ${group.label.toLowerCase()} terlebih dahulu.`;
+	}
+	const counts = {};
+	for (const entry of values) {
+		const [code, raw] = entry.split(":");
+		if (!active.some((o) => o.code === code) || code in counts) return `Pilihan ${group.label.toLowerCase()} tidak valid.`;
+		if (!/^\d+$/.test(raw ?? "") || Number(raw) > 1e4) return `Jumlah per pilihan ${group.label.toLowerCase()} harus bilangan bulat 0–${MAX_COUNT_PIECES}.`;
+		counts[code] = Number(raw);
+	}
+	return counts;
 }
 function countDetail(free, count, chargeable, price) {
-  if (chargeable === 0) return `Gratis, ${free} pcs pertama`;
-  if (free === 0) return `${count} pcs \xD7 ${rupiah(price)}`;
-  return `${free} pcs pertama gratis \xB7 ${chargeable} pcs \xD7 ${rupiah(price)}`;
+	if (chargeable === 0) return `Gratis, ${free} pcs pertama`;
+	if (free === 0) return `${count} pcs × ${rupiah(price)}`;
+	return `${free} pcs pertama gratis · ${chargeable} pcs × ${rupiah(price)}`;
 }
 function toNumber(value) {
-  if (value === null || value === void 0 || value === "") return NaN;
-  return Number(String(value).replace(/[^\d.,]/g, "").replace(",", "."));
+	if (value === null || value === void 0 || value === "") return NaN;
+	return Number(String(value).replace(/[^\d.,]/g, "").replace(",", "."));
 }
 function round2(value) {
-  return Math.round(value * 100) / 100;
+	return Math.round(value * 100) / 100;
 }
 function normalizeSelection(selected) {
-  const out = {};
-  if (!selected) return out;
-  for (const [key, value] of Object.entries(selected)) {
-    const list = Array.isArray(value) ? value : value ? [value] : [];
-    const clean = Array.from(
-      new Set(list.filter((v) => typeof v === "string" && v.length > 0))
-    );
-    out[key] = clean;
-  }
-  return out;
+	const out = {};
+	if (!selected) return out;
+	for (const [key, value] of Object.entries(selected)) {
+		const list = Array.isArray(value) ? value : value ? [value] : [];
+		out[key] = Array.from(new Set(list.filter((v) => typeof v === "string" && v.length > 0)));
+	}
+	return out;
 }
 function emptyQuote(unit, error) {
-  return {
-    price: null,
-    subtotal: null,
-    qty: null,
-    unitRate: null,
-    area: null,
-    unit,
-    lines: [],
-    options: [],
-    snapshot: null,
-    error
-  };
+	return {
+		price: null,
+		subtotal: null,
+		qty: null,
+		unitRate: null,
+		area: null,
+		unit,
+		lines: [],
+		options: [],
+		snapshot: null,
+		error
+	};
 }
 function optionDeltaDetail(option, mode, unit) {
-  if (option.delta_basis === "order" || mode === "flat") {
-    return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)} sekali`;
-  }
-  const suffix = mode === "area" ? "/m\xB2" : `/${unit}`;
-  return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)}${suffix}`;
+	if (option.delta_basis === "order" || mode === "flat") return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)} sekali`;
+	const suffix = mode === "area" ? "/m²" : `/${unit}`;
+	return option.price_delta === 0 ? "Termasuk" : `+${rupiah(option.price_delta)}${suffix}`;
 }
 function calculateQuote(service, input = {}) {
-  const mode = service.pricing_model ?? "flat";
-  const unit = service.unit_label || (mode === "area" ? "m\xB2" : "unit");
-  const rate = Number(service.price_from ?? 0);
-  const groups = service.option_groups ?? [];
-  const selected = normalizeSelection(input.selected);
-  let multiplier = 1;
-  let qty = null;
-  let area = null;
-  let width = null;
-  let height = null;
-  const breakdownGroup = groups.find((g) => g.select_type === "breakdown");
-  let breakdownCounts = null;
-  if (breakdownGroup) {
-    const parsed = parseBreakdown(breakdownGroup, selected[breakdownGroup.code]);
-    if (typeof parsed === "string") return emptyQuote(unit, parsed);
-    breakdownCounts = parsed;
-  }
-  if (mode === "area") {
-    width = toNumber(input.widthCm);
-    height = toNumber(input.heightCm);
-    if (!Number.isFinite(width) || width <= 0) {
-      return emptyQuote(unit, "Isi lebar dalam cm (contoh: 300).");
-    }
-    if (!Number.isFinite(height) || height <= 0) {
-      return emptyQuote(unit, "Isi tinggi dalam cm (contoh: 100).");
-    }
-    if (width > 2e3 || height > 2e3) {
-      return emptyQuote(unit, "Ukuran maksimal 2000 cm (20 meter) per sisi.");
-    }
-    const minArea = Math.max(0.01, Number(service.min_area_m2 ?? 1));
-    area = round2(width * height / 1e4);
-    multiplier = Math.max(minArea, area);
-    qty = round2(multiplier);
-  } else if (mode === "per_unit") {
-    qty = breakdownCounts ? Object.values(breakdownCounts).reduce((sum, n) => sum + n, 0) : toNumber(input.qty);
-    const minQty = Number(service.min_qty ?? 1);
-    const maxQty = Number(service.max_qty ?? 1e4);
-    if (!Number.isFinite(qty) || qty <= 0) {
-      return emptyQuote(unit, breakdownCounts ? "Isi rincian minimal 1 pcs." : `Isi jumlah dalam ${unit}.`);
-    }
-    if (qty < minQty) return emptyQuote(unit, `Minimal ${formatQty(minQty)} ${unit}.`);
-    if (qty > maxQty) return emptyQuote(unit, `Maksimal ${formatQty(maxQty)} ${unit}.`);
-    multiplier = qty;
-  }
-  if (rate <= 0) {
-    return emptyQuote(
-      unit,
-      "Harga layanan menyesuaikan brief. Kirim detail kebutuhan agar admin mengonfirmasi harga."
-    );
-  }
-  const baseAmount = Math.round(rate * multiplier);
-  const lines = [];
-  const options = [];
-  if (mode === "area") {
-    lines.push({
-      label: service.name,
-      detail: `${formatQty(multiplier)} m\xB2 \xD7 ${rupiah(rate)}`,
-      amount: baseAmount
-    });
-  } else if (mode === "per_unit") {
-    lines.push({
-      label: service.name,
-      detail: `${formatQty(multiplier)} ${unit} \xD7 ${rupiah(rate)}`,
-      amount: baseAmount
-    });
-  } else {
-    lines.push({
-      label: service.name,
-      detail: "Harga paket dasar",
-      amount: baseAmount
-    });
-  }
-  let optionsSum = 0;
-  for (const group of groups) {
-    if (group.select_type === "breakdown") {
-      const counts = breakdownCounts ?? {};
-      for (const opt of group.options) {
-        const count = opt.active === false ? 0 : counts[opt.code] ?? 0;
-        if (count <= 0) continue;
-        const amount = Math.round(count * opt.price_delta);
-        optionsSum += amount;
-        options.push({
-          group: group.code,
-          group_label: group.label,
-          code: opt.code,
-          label: `${opt.label} (${count} pcs)`,
-          amount
-        });
-        if (amount > 0) {
-          lines.push({
-            label: `${group.label}: ${opt.label}`,
-            detail: `${count} pcs \xD7 +${rupiah(opt.price_delta)}/pcs`,
-            amount
-          });
-        }
-      }
-      continue;
-    }
-    if (group.select_type === "count") {
-      const opt = countGroupOption(group);
-      if (!opt) continue;
-      const free = countGroupFree(opt);
-      const raw = selected[group.code]?.[0] ?? String(free);
-      const count = Number(raw);
-      if (!/^\d+$/.test(raw) || count > MAX_COUNT_PIECES) {
-        return emptyQuote(unit, `Jumlah ${group.label.toLowerCase()} harus bilangan bulat 0\u2013${MAX_COUNT_PIECES}.`);
-      }
-      const chargeable = Math.max(0, count - free);
-      const amount = Math.round(chargeable * opt.price_delta);
-      optionsSum += amount;
-      if (count > 0) {
-        options.push({
-          group: group.code,
-          group_label: group.label,
-          code: opt.code,
-          label: `${count} pcs`,
-          amount
-        });
-        lines.push({
-          label: `${group.label}: ${count} pcs`,
-          detail: countDetail(free, count, chargeable, opt.price_delta),
-          amount
-        });
-      }
-      continue;
-    }
-    const chosen = selected[group.code]?.length ? selected[group.code] : group.options.filter((o) => o.is_default).map((o) => o.code);
-    if (group.select_type === "single" && chosen.length > 1) {
-      return emptyQuote(unit, `Pilih satu opsi untuk ${group.label}.`);
-    }
-    if (group.required && chosen.length === 0) {
-      return emptyQuote(unit, `Pilih ${group.label.toLowerCase()} terlebih dahulu.`);
-    }
-    for (const code of chosen) {
-      const opt = group.options.find((o) => o.code === code && o.active !== false);
-      if (!opt) continue;
-      const amount = opt.delta_basis === "order" || mode === "flat" ? Math.round(opt.price_delta) : Math.round(opt.price_delta * multiplier);
-      optionsSum += amount;
-      options.push({
-        group: group.code,
-        group_label: group.label,
-        code: opt.code,
-        label: opt.label,
-        amount
-      });
-      if (amount > 0) {
-        lines.push({
-          label: `${group.label}: ${opt.label}`,
-          detail: optionDeltaDetail(opt, mode, unit),
-          amount
-        });
-      }
-    }
-  }
-  const rawSubtotal = baseAmount + optionsSum;
-  let total = rawSubtotal;
-  let minAdjustment = 0;
-  const minPrice = Number(service.min_price ?? 0);
-  if (minPrice > 0 && total < minPrice) {
-    minAdjustment = minPrice - total;
-    total = minPrice;
-    lines.push({
-      label: "Penyesuaian minimum order",
-      detail: `Minimum ${rupiah(minPrice)}`,
-      amount: minAdjustment
-    });
-  }
-  let roundingAdjustment = 0;
-  const roundTo = Number(service.round_to ?? 0);
-  if (roundTo > 0) {
-    const rounded = Math.ceil((total - 1e-6) / roundTo) * roundTo;
-    roundingAdjustment = rounded - total;
-    if (roundingAdjustment > 0) {
-      lines.push({
-        label: `Pembulatan ke ${rupiah(roundTo)}`,
-        amount: roundingAdjustment
-      });
-      total = rounded;
-    }
-  }
-  const measure = [];
-  if (mode === "area" && width != null && height != null) {
-    measure.push(
-      `Ukuran: ${formatQty(width)} \xD7 ${formatQty(height)} cm (${formatQty(area ?? 0)} m\xB2, tagih ${formatQty(multiplier)} m\xB2)`
-    );
-  } else if (mode === "per_unit" && qty != null) {
-    measure.push(`Jumlah: ${formatQty(qty)} ${unit}`);
-  }
-  for (const group of groups) {
-    const chosen = options.filter((o) => o.group === group.code);
-    if (chosen.length) {
-      measure.push(`${group.label}: ${chosen.map((o) => o.label).join(", ")}`);
-    }
-  }
-  const snapshot = {
-    version: 1,
-    mode,
-    summary: measure.join("\n"),
-    qty,
-    unit,
-    width_cm: width,
-    height_cm: height,
-    area_m2: area,
-    rate,
-    base_amount: baseAmount,
-    lines,
-    options,
-    subtotal: rawSubtotal,
-    min_adjustment: minAdjustment,
-    rounding_adjustment: roundingAdjustment,
-    total
-  };
-  return {
-    price: total,
-    subtotal: rawSubtotal,
-    qty,
-    unitRate: rate,
-    area,
-    unit,
-    lines,
-    options,
-    snapshot
-  };
+	const mode = service.pricing_model ?? "flat";
+	const unit = service.unit_label || (mode === "area" ? "m²" : "unit");
+	const rate = Number(service.price_from ?? 0);
+	const groups = service.option_groups ?? [];
+	const selected = normalizeSelection(input.selected);
+	let multiplier = 1;
+	let qty = null;
+	let area = null;
+	let width = null;
+	let height = null;
+	const breakdownGroup = groups.find((g) => g.select_type === "breakdown");
+	let breakdownCounts = null;
+	if (breakdownGroup) {
+		const parsed = parseBreakdown(breakdownGroup, selected[breakdownGroup.code]);
+		if (typeof parsed === "string") return emptyQuote(unit, parsed);
+		breakdownCounts = parsed;
+	}
+	if (mode === "area") {
+		width = toNumber(input.widthCm);
+		height = toNumber(input.heightCm);
+		if (!Number.isFinite(width) || width <= 0) return emptyQuote(unit, "Isi lebar dalam cm (contoh: 300).");
+		if (!Number.isFinite(height) || height <= 0) return emptyQuote(unit, "Isi tinggi dalam cm (contoh: 100).");
+		if (width > 2e3 || height > 2e3) return emptyQuote(unit, "Ukuran maksimal 2000 cm (20 meter) per sisi.");
+		const minArea = Math.max(.01, Number(service.min_area_m2 ?? 1));
+		area = round2(width * height / 1e4);
+		multiplier = Math.max(minArea, area);
+		qty = round2(multiplier);
+	} else if (mode === "per_unit") {
+		qty = breakdownCounts ? Object.values(breakdownCounts).reduce((sum, n) => sum + n, 0) : toNumber(input.qty);
+		const minQty = Number(service.min_qty ?? 1);
+		const maxQty = Number(service.max_qty ?? 1e4);
+		if (!Number.isFinite(qty) || qty <= 0) return emptyQuote(unit, breakdownCounts ? "Isi rincian minimal 1 pcs." : `Isi jumlah dalam ${unit}.`);
+		if (qty < minQty) return emptyQuote(unit, `Minimal ${formatQty(minQty)} ${unit}.`);
+		if (qty > maxQty) return emptyQuote(unit, `Maksimal ${formatQty(maxQty)} ${unit}.`);
+		multiplier = qty;
+	}
+	if (rate <= 0) return emptyQuote(unit, "Harga layanan menyesuaikan brief. Kirim detail kebutuhan agar admin mengonfirmasi harga.");
+	const baseAmount = Math.round(rate * multiplier);
+	const lines = [];
+	const options = [];
+	if (mode === "area") lines.push({
+		label: service.name,
+		detail: `${formatQty(multiplier)} m² × ${rupiah(rate)}`,
+		amount: baseAmount
+	});
+	else if (mode === "per_unit") lines.push({
+		label: service.name,
+		detail: `${formatQty(multiplier)} ${unit} × ${rupiah(rate)}`,
+		amount: baseAmount
+	});
+	else lines.push({
+		label: service.name,
+		detail: "Harga paket dasar",
+		amount: baseAmount
+	});
+	let optionsSum = 0;
+	for (const group of groups) {
+		if (group.select_type === "breakdown") {
+			const counts = breakdownCounts ?? {};
+			for (const opt of group.options) {
+				const count = opt.active === false ? 0 : counts[opt.code] ?? 0;
+				if (count <= 0) continue;
+				const amount = Math.round(count * opt.price_delta);
+				optionsSum += amount;
+				options.push({
+					group: group.code,
+					group_label: group.label,
+					code: opt.code,
+					label: `${opt.label} (${count} pcs)`,
+					amount
+				});
+				if (amount > 0) lines.push({
+					label: `${group.label}: ${opt.label}`,
+					detail: `${count} pcs × +${rupiah(opt.price_delta)}/pcs`,
+					amount
+				});
+			}
+			continue;
+		}
+		if (group.select_type === "count") {
+			const opt = countGroupOption(group);
+			if (!opt) continue;
+			const free = countGroupFree(opt);
+			const raw = selected[group.code]?.[0] ?? String(free);
+			const count = Number(raw);
+			if (!/^\d+$/.test(raw) || count > 1e4) return emptyQuote(unit, `Jumlah ${group.label.toLowerCase()} harus bilangan bulat 0–${MAX_COUNT_PIECES}.`);
+			const chargeable = Math.max(0, count - free);
+			const amount = Math.round(chargeable * opt.price_delta);
+			optionsSum += amount;
+			if (count > 0) {
+				options.push({
+					group: group.code,
+					group_label: group.label,
+					code: opt.code,
+					label: `${count} pcs`,
+					amount
+				});
+				lines.push({
+					label: `${group.label}: ${count} pcs`,
+					detail: countDetail(free, count, chargeable, opt.price_delta),
+					amount
+				});
+			}
+			continue;
+		}
+		const chosen = selected[group.code]?.length ? selected[group.code] : group.options.filter((o) => o.is_default).map((o) => o.code);
+		if (group.select_type === "single" && chosen.length > 1) return emptyQuote(unit, `Pilih satu opsi untuk ${group.label}.`);
+		if (group.required && chosen.length === 0) return emptyQuote(unit, `Pilih ${group.label.toLowerCase()} terlebih dahulu.`);
+		for (const code of chosen) {
+			const opt = group.options.find((o) => o.code === code && o.active !== false);
+			if (!opt) continue;
+			const amount = opt.delta_basis === "order" || mode === "flat" ? Math.round(opt.price_delta) : Math.round(opt.price_delta * multiplier);
+			optionsSum += amount;
+			options.push({
+				group: group.code,
+				group_label: group.label,
+				code: opt.code,
+				label: opt.label,
+				amount
+			});
+			if (amount > 0) lines.push({
+				label: `${group.label}: ${opt.label}`,
+				detail: optionDeltaDetail(opt, mode, unit),
+				amount
+			});
+		}
+	}
+	const rawSubtotal = baseAmount + optionsSum;
+	let total = rawSubtotal;
+	let minAdjustment = 0;
+	const minPrice = Number(service.min_price ?? 0);
+	if (minPrice > 0 && total < minPrice) {
+		minAdjustment = minPrice - total;
+		total = minPrice;
+		lines.push({
+			label: "Penyesuaian minimum order",
+			detail: `Minimum ${rupiah(minPrice)}`,
+			amount: minAdjustment
+		});
+	}
+	let roundingAdjustment = 0;
+	const roundTo = Number(service.round_to ?? 0);
+	if (roundTo > 0) {
+		const rounded = Math.ceil((total - 1e-6) / roundTo) * roundTo;
+		roundingAdjustment = rounded - total;
+		if (roundingAdjustment > 0) {
+			lines.push({
+				label: `Pembulatan ke ${rupiah(roundTo)}`,
+				amount: roundingAdjustment
+			});
+			total = rounded;
+		}
+	}
+	const measure = [];
+	if (mode === "area" && width != null && height != null) measure.push(`Ukuran: ${formatQty(width)} × ${formatQty(height)} cm (${formatQty(area ?? 0)} m², tagih ${formatQty(multiplier)} m²)`);
+	else if (mode === "per_unit" && qty != null) measure.push(`Jumlah: ${formatQty(qty)} ${unit}`);
+	for (const group of groups) {
+		const chosen = options.filter((o) => o.group === group.code);
+		if (chosen.length) measure.push(`${group.label}: ${chosen.map((o) => o.label).join(", ")}`);
+	}
+	const snapshot = {
+		version: 1,
+		mode,
+		summary: measure.join("\n"),
+		qty,
+		unit,
+		width_cm: width,
+		height_cm: height,
+		area_m2: area,
+		rate,
+		base_amount: baseAmount,
+		lines,
+		options,
+		subtotal: rawSubtotal,
+		min_adjustment: minAdjustment,
+		rounding_adjustment: roundingAdjustment,
+		total
+	};
+	return {
+		price: total,
+		subtotal: rawSubtotal,
+		qty,
+		unitRate: rate,
+		area,
+		unit,
+		lines,
+		options,
+		snapshot
+	};
 }
+/** Membaca angka minimum yang disebut di catatan harga, mis. "Minimum cetak 100 lembar". */
 function parsePriceNoteMinimum(note) {
-  const text = String(note ?? "");
-  const match = /minim(?:al|um)\s*(?:cetak\s*)?(\d[\d.,]*)\s*(lembar|pcs|buah|unit|eksemplar|m²|meter)/i.exec(text);
-  if (!match) return null;
-  const qty = Number(match[1].replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
-  if (!Number.isFinite(qty) || qty <= 0) return null;
-  return { qty, unit: match[2].toLowerCase() };
+	const text = String(note ?? "");
+	const match = /minim(?:al|um)\s*(?:cetak\s*)?(\d[\d.,]*)\s*(lembar|pcs|buah|unit|eksemplar|m²|meter)/i.exec(text);
+	if (!match) return null;
+	const qty = Number(match[1].replace(/[.,](?=\d{3}\b)/g, "").replace(",", "."));
+	if (!Number.isFinite(qty) || qty <= 0) return null;
+	return {
+		qty,
+		unit: match[2].toLowerCase()
+	};
 }
+/**
+* Audit konfigurasi harga per layanan. Dipakai admin sebelum mengubah katalog:
+* menangkap aturan minimum yang tidak ditegakkan mesin harga, opsi kosong, dan
+* angka yang saling bertentangan. Tidak mengubah data apa pun.
+*/
 function auditServicePricing(services) {
-  const warnings = [];
-  for (const service of services) {
-    const mode = service.pricing_model ?? "flat";
-    const unit = service.unit_label || (mode === "area" ? "m\xB2" : "unit");
-    const rate = Number(service.price_from ?? 0);
-    const minQty = Number(service.min_qty ?? 1);
-    const maxQty = Number(service.max_qty ?? 1e4);
-    const minPrice = Number(service.min_price ?? 0);
-    const roundTo = Number(service.round_to ?? 0);
-    const minArea = Number(service.min_area_m2 ?? 1);
-    const add = (level, code, message) => {
-      warnings.push({
-        service_id: service.id,
-        service_name: service.name,
-        level,
-        code,
-        message
-      });
-    };
-    if (mode === "per_unit") {
-      if (!Number.isFinite(minQty) || minQty < 1) {
-        add("error", "min_qty_invalid", `Minimum jumlah harus minimal 1 ${unit} (sekarang ${minQty}).`);
-      }
-      if (!Number.isFinite(maxQty) || maxQty < 1 || maxQty < minQty) {
-        add("error", "max_qty_invalid", `Maksimum jumlah (${maxQty}) lebih kecil dari minimum (${minQty}).`);
-      }
-    }
-    if (mode === "area") {
-      if (!Number.isFinite(minArea) || minArea < 0.01) {
-        add("error", "min_area_invalid", "Luas minimum harus lebih besar dari 0 m\xB2.");
-      }
-      if (rate <= 0) {
-        add("error", "rate_missing", "Model harga area tanpa tarif per m\xB2 akan selalu ditolak kalkulator.");
-      }
-    }
-    if (minPrice > 0 && rate > 0) {
-      const lowestBillable = mode === "area" ? rate * Math.max(minArea, 0.01) : rate;
-      if (minPrice < lowestBillable) {
-        add(
-          "warn",
-          "min_price_below_rate",
-          `Harga minimum ${rupiah(minPrice)} lebih kecil dari tagihan terendah ${rupiah(lowestBillable)}, jadi minimum order tidak pernah berlaku.`
-        );
-      }
-    }
-    if (roundTo > 0 && roundTo % 100 !== 0) {
-      add("warn", "round_to_odd", `Pembulatan ${rupiah(roundTo)} bukan kelipatan Rp100.`);
-    }
-    const seenCodes = /* @__PURE__ */ new Set();
-    for (const group of service.option_groups ?? []) {
-      const active = group.options.filter((option) => option.active !== false);
-      if (active.length === 0) {
-        add("error", "group_empty", `Grup opsi "${group.label}" tidak punya opsi aktif.`);
-      }
-      for (const option of group.options) {
-        if (seenCodes.has(`${group.code}:${option.code}`)) {
-          add("error", "option_duplicate", `Kode opsi "${option.code}" dipakai lebih dari sekali di grup "${group.label}".`);
-        }
-        seenCodes.add(`${group.code}:${option.code}`);
-      }
-      if (group.select_type === "count") {
-        const pricingOption = countGroupOption(group);
-        if (pricingOption && pricingOption.price_delta <= 0 && countGroupFree(pricingOption) === 0) {
-          add("warn", "count_rate_zero", `Grup jumlah "${group.label}" tidak menambah biaya apa pun.`);
-        }
-      }
-    }
-    const note = parsePriceNoteMinimum(service.price_note);
-    if (note && mode === "per_unit" && note.qty !== minQty) {
-      add(
-        "warn",
-        "min_qty_note_mismatch",
-        `Catatan harga menyebut minimum ${formatQty(note.qty)} ${note.unit}, tetapi minimum order di mesin harga ${formatQty(minQty)} ${unit}.`
-      );
-    }
-  }
-  return warnings;
+	const warnings = [];
+	for (const service of services) {
+		const mode = service.pricing_model ?? "flat";
+		const unit = service.unit_label || (mode === "area" ? "m²" : "unit");
+		const rate = Number(service.price_from ?? 0);
+		const minQty = Number(service.min_qty ?? 1);
+		const maxQty = Number(service.max_qty ?? 1e4);
+		const minPrice = Number(service.min_price ?? 0);
+		const roundTo = Number(service.round_to ?? 0);
+		const minArea = Number(service.min_area_m2 ?? 1);
+		const add = (level, code, message) => {
+			warnings.push({
+				service_id: service.id,
+				service_name: service.name,
+				level,
+				code,
+				message
+			});
+		};
+		if (mode === "per_unit") {
+			if (!Number.isFinite(minQty) || minQty < 1) add("error", "min_qty_invalid", `Minimum jumlah harus minimal 1 ${unit} (sekarang ${minQty}).`);
+			if (!Number.isFinite(maxQty) || maxQty < 1 || maxQty < minQty) add("error", "max_qty_invalid", `Maksimum jumlah (${maxQty}) lebih kecil dari minimum (${minQty}).`);
+		}
+		if (mode === "area") {
+			if (!Number.isFinite(minArea) || minArea < .01) add("error", "min_area_invalid", "Luas minimum harus lebih besar dari 0 m².");
+			if (rate <= 0) add("error", "rate_missing", "Model harga area tanpa tarif per m² akan selalu ditolak kalkulator.");
+		}
+		if (minPrice > 0 && rate > 0) {
+			const lowestBillable = mode === "area" ? rate * Math.max(minArea, .01) : rate;
+			if (minPrice < lowestBillable) add("warn", "min_price_below_rate", `Harga minimum ${rupiah(minPrice)} lebih kecil dari tagihan terendah ${rupiah(lowestBillable)}, jadi minimum order tidak pernah berlaku.`);
+		}
+		if (roundTo > 0 && roundTo % 100 !== 0) add("warn", "round_to_odd", `Pembulatan ${rupiah(roundTo)} bukan kelipatan Rp100.`);
+		const seenCodes = /* @__PURE__ */ new Set();
+		for (const group of service.option_groups ?? []) {
+			if (group.options.filter((option) => option.active !== false).length === 0) add("error", "group_empty", `Grup opsi "${group.label}" tidak punya opsi aktif.`);
+			for (const option of group.options) {
+				if (seenCodes.has(`${group.code}:${option.code}`)) add("error", "option_duplicate", `Kode opsi "${option.code}" dipakai lebih dari sekali di grup "${group.label}".`);
+				seenCodes.add(`${group.code}:${option.code}`);
+			}
+			if (group.select_type === "count") {
+				const pricingOption = countGroupOption(group);
+				if (pricingOption && pricingOption.price_delta <= 0 && countGroupFree(pricingOption) === 0) add("warn", "count_rate_zero", `Grup jumlah "${group.label}" tidak menambah biaya apa pun.`);
+			}
+		}
+		const note = parsePriceNoteMinimum(service.price_note);
+		if (note && mode === "per_unit" && note.qty !== minQty) add("warn", "min_qty_note_mismatch", `Catatan harga menyebut minimum ${formatQty(note.qty)} ${note.unit}, tetapi minimum order di mesin harga ${formatQty(minQty)} ${unit}.`);
+	}
+	return warnings;
 }
 function summarizePricingAudit(warnings, checked) {
-  return {
-    warnings: [...warnings],
-    checked,
-    errors: warnings.filter((warning) => warning.level === "error").length
-  };
+	return {
+		warnings: [...warnings],
+		checked,
+		errors: warnings.filter((warning) => warning.level === "error").length
+	};
 }
 function calculatePromoDiscount(promo, subtotal) {
-  if (!promo) return { discount: 0, error: "Kode promo tidak ditemukan." };
-  if (!promo.active) return { discount: 0, error: "Kode promo sudah tidak aktif." };
-  const base = Number(subtotal ?? 0);
-  if (base <= 0) return { discount: 0, error: "Isi spesifikasi pesanan terlebih dahulu." };
-  if (promo.min_order > 0 && base < promo.min_order) {
-    return {
-      discount: 0,
-      error: `Minimum order untuk kode ini ${rupiah(promo.min_order)}.`
-    };
-  }
-  let discount = 0;
-  if (promo.type === "percent") {
-    discount = Math.round(base * Math.max(0, promo.value) / 100);
-    if (promo.max_discount != null && promo.max_discount > 0) {
-      discount = Math.min(discount, Math.round(promo.max_discount));
-    }
-  } else {
-    discount = Math.round(Math.max(0, promo.value));
-  }
-  return { discount: Math.max(0, Math.min(discount, base)) };
+	if (!promo) return {
+		discount: 0,
+		error: "Kode promo tidak ditemukan."
+	};
+	if (!promo.active) return {
+		discount: 0,
+		error: "Kode promo sudah tidak aktif."
+	};
+	const base = Number(subtotal ?? 0);
+	if (base <= 0) return {
+		discount: 0,
+		error: "Isi spesifikasi pesanan terlebih dahulu."
+	};
+	if (promo.min_order > 0 && base < promo.min_order) return {
+		discount: 0,
+		error: `Minimum order untuk kode ini ${rupiah(promo.min_order)}.`
+	};
+	let discount = 0;
+	if (promo.type === "percent") {
+		discount = Math.round(base * Math.max(0, promo.value) / 100);
+		if (promo.max_discount != null && promo.max_discount > 0) discount = Math.min(discount, Math.round(promo.max_discount));
+	} else discount = Math.round(Math.max(0, promo.value));
+	return { discount: Math.max(0, Math.min(discount, base)) };
 }
-
 // server/lib/rate-limit.ts
-import rateLimit from "express-rate-limit";
+/**
+* Rate limiter presets — digunakan di route handler untuk mitigasi
+* brute-force, spam, dan abuse. Dipakai dari beberapa file routes/*.
+*
+* - `authLimiter`     — untuk login/admin setup/customer auth: ketat.
+* - `writeLimiter`    — untuk endpoint customer yang menulis record: sedang.
+* - `webhookLimiter`  — untuk webhook Midtrans/WA: longgar agar tidak drop event.
+* - `orderLookupLimiter` — untuk pembacaan pesanan berbasis kode: hanya
+*   kegagalan (401/404) yang dihitung supaya percobaan menebak kode berurutan
+*   berhenti, sementara pelanggan sah yang polling tidak ikut terblokir.
+* - `customerLookupLimiter` — untuk pencarian pesanan dari nomor WA: ketat
+*   agar nomor pelanggan tidak dapat dienumerasi.
+*/
 function authLimiter() {
-  return rateLimit({
-    windowMs: 15 * 60 * 1e3,
-    limit: 20,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { ok: false, error: "Terlalu banyak percobaan. Coba lagi beberapa menit." }
-  });
+	return rateLimit({
+		windowMs: 9e5,
+		limit: 20,
+		standardHeaders: "draft-7",
+		legacyHeaders: false,
+		message: {
+			ok: false,
+			error: "Terlalu banyak percobaan. Coba lagi beberapa menit."
+		}
+	});
 }
 function writeLimiter() {
-  return rateLimit({
-    windowMs: 10 * 60 * 1e3,
-    limit: 60,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { ok: false, error: "Permohonan terlalu sering. Harap tunggu sebentar." }
-  });
+	return rateLimit({
+		windowMs: 6e5,
+		limit: 60,
+		standardHeaders: "draft-7",
+		legacyHeaders: false,
+		message: {
+			ok: false,
+			error: "Permohonan terlalu sering. Harap tunggu sebentar."
+		}
+	});
 }
+/**
+* Pembacaan pesanan berdasarkan kode. Kode pesanan berurutan (INT-DDMMYY001)
+* mudah ditebak, jadi hanya request yang gagal (kode salah/kode tanpa bukti
+* kepemilikan) yang dihitung. Setelah 20 kegagalan per 10 menit, IP diblokir
+* sementara — cukup untuk memutus enumerasi tanpa mengganggu pelanggan sah
+* yang memuat ulang pesanannya sendiri.
+*/
 function orderLookupLimiter() {
-  return rateLimit({
-    windowMs: 10 * 60 * 1e3,
-    limit: 20,
-    skipSuccessfulRequests: true,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: {
-      ok: false,
-      error: "Terlalu banyak percobaan membuka pesanan. Tunggu beberapa menit lalu coba lagi."
-    }
-  });
+	return rateLimit({
+		windowMs: 6e5,
+		limit: 20,
+		skipSuccessfulRequests: true,
+		standardHeaders: "draft-7",
+		legacyHeaders: false,
+		message: {
+			ok: false,
+			error: "Terlalu banyak percobaan membuka pesanan. Tunggu beberapa menit lalu coba lagi."
+		}
+	});
 }
+/** Pencarian pesanan dari nomor WA — batasi agar nomor pelanggan tidak bisa dienumerasi. */
 function customerLookupLimiter() {
-  return rateLimit({
-    windowMs: 10 * 60 * 1e3,
-    limit: 12,
-    skipSuccessfulRequests: true,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: {
-      ok: false,
-      error: "Terlalu banyak pencarian. Coba lagi beberapa menit lagi."
-    }
-  });
+	return rateLimit({
+		windowMs: 6e5,
+		limit: 12,
+		skipSuccessfulRequests: true,
+		standardHeaders: "draft-7",
+		legacyHeaders: false,
+		message: {
+			ok: false,
+			error: "Terlalu banyak pencarian. Coba lagi beberapa menit lagi."
+		}
+	});
 }
 function webhookLimiter() {
-  return rateLimit({
-    windowMs: 60 * 1e3,
-    limit: 240,
-    standardHeaders: "draft-7",
-    legacyHeaders: false,
-    message: { ok: false, error: "Rate limit exceeded" }
-  });
+	return rateLimit({
+		windowMs: 6e4,
+		limit: 240,
+		standardHeaders: "draft-7",
+		legacyHeaders: false,
+		message: {
+			ok: false,
+			error: "Rate limit exceeded"
+		}
+	});
 }
-
 // server/routes/public.ts
-function mountPublicRoutes(app2) {
-  app2.get("/api", (_req, res) => {
-    res.json({ ok: true, name: "in.torma api", status: "ready" });
-  });
-  app2.get("/api/health", async (_req, res) => {
-    const env = getEnv();
-    const db = await storeRepo.checkHealth();
-    res.status(db.ok ? 200 : 503).json({
-      ok: db.ok,
-      db: db.driver,
-      latencyMs: db.latencyMs,
-      gateways: {
-        midtrans: env.midtrans.enabled,
-        midtransEnv: env.midtrans.environment,
-        wa: env.waConfigured,
-        waProvider: env.waProvider,
-        drive: env.driveEnabled
-      },
-      time: (/* @__PURE__ */ new Date()).toISOString()
-    });
-  });
-  app2.get("/api/bootstrap", async (_req, res) => {
-    const env = getEnv();
-    const [activeServices, settings, approvedReviews, orders] = await Promise.all([
-      storeRepo.getServices(false),
-      storeRepo.getSettings(),
-      storeRepo.getReviews(true),
-      storeRepo.getOrders()
-    ]);
-    const publicActivity = orders.filter((o) => o.status !== "batal").slice(0, 6).map((o) => ({
-      id: o.id,
-      service: o.service_label,
-      status: o.status,
-      created_at: o.created_at
-    }));
-    res.json({
-      services: activeServices,
-      settings,
-      reviews: approvedReviews,
-      activity: publicActivity,
-      gateways: {
-        midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
-        midtransEnvironment: env.midtrans.environment,
-        driveEnabled: env.driveEnabled,
-        waProvider: env.waProvider,
-        waConfigured: env.waConfigured,
-        siteUrl: env.siteUrl,
-        vapidPublicKey: env.vapidPublicKey
-      }
-    });
-  });
-  app2.post("/api/promo/validate", writeLimiter(), async (req, res) => {
-    const { code, subtotal } = req.body ?? {};
-    const normalized = String(code ?? "").trim().toUpperCase();
-    if (!normalized) {
-      return res.status(400).json({ valid: false, error: "Masukkan kode promo." });
-    }
-    const promo = await storeRepo.findPromoByCode(normalized);
-    const result = calculatePromoDiscount(promo, Number(subtotal ?? 0));
-    if (result.error) {
-      return res.status(400).json({ valid: false, error: result.error });
-    }
-    res.json({
-      valid: true,
-      promo: {
-        code: promo.code,
-        description: promo.description,
-        type: promo.type,
-        value: promo.value
-      },
-      discount: result.discount
-    });
-  });
+/** Metadata artefak yang sedang berjalan; konstanta diisi plugin Vite. */
+function buildMeta() {
+	return {
+		bundler: "vite",
+		version: "1.0.0",
+		commit: "216b03d2",
+		builtAt: "2026-12-05T12:08:43.995Z",
+		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
+		node: process.version,
+		uptimeSec: Math.round(process.uptime())
+	};
 }
-
+function mountPublicRoutes(app) {
+	app.get("/api", (_req, res) => {
+		res.json({
+			ok: true,
+			name: "in.torma api",
+			status: "ready"
+		});
+	});
+	app.get("/api/health", async (_req, res) => {
+		const env = getEnv();
+		const db = await storeRepo.checkHealth();
+		res.status(db.ok ? 200 : 503).json({
+			ok: db.ok,
+			db: db.driver,
+			latencyMs: db.latencyMs,
+			gateways: {
+				midtrans: env.midtrans.enabled,
+				midtransEnv: env.midtrans.environment,
+				wa: env.waConfigured,
+				waProvider: env.waProvider,
+				drive: env.driveEnabled
+			},
+			build: buildMeta(),
+			time: (/* @__PURE__ */ new Date()).toISOString()
+		});
+	});
+	app.get("/api/bootstrap", async (_req, res) => {
+		const env = getEnv();
+		const [activeServices, settings, approvedReviews, orders] = await Promise.all([
+			storeRepo.getServices(false),
+			storeRepo.getSettings(),
+			storeRepo.getReviews(true),
+			storeRepo.getOrders()
+		]);
+		const publicActivity = orders.filter((o) => o.status !== "batal").slice(0, 6).map((o) => ({
+			id: o.id,
+			service: o.service_label,
+			status: o.status,
+			created_at: o.created_at
+		}));
+		res.json({
+			services: activeServices,
+			settings,
+			reviews: approvedReviews,
+			activity: publicActivity,
+			gateways: {
+				midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
+				midtransEnvironment: env.midtrans.environment,
+				driveEnabled: env.driveEnabled,
+				waProvider: env.waProvider,
+				waConfigured: env.waConfigured,
+				siteUrl: env.siteUrl,
+				vapidPublicKey: env.vapidPublicKey
+			}
+		});
+	});
+	app.get("/api/studio/capacity", async (_req, res) => {
+		try {
+			const env = getEnv();
+			const capacity = studioCapacity(await storeRepo.getOrders(), {
+				now: /* @__PURE__ */ new Date(),
+				dailyCapacity: env.studioDailyCapacity
+			});
+			res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=240");
+			res.json({ capacity });
+		} catch (error) {
+			logger.warn("studio-capacity", {
+				msg: "gagal menghitung kapasitas",
+				fields: { error: error instanceof Error ? error.message.slice(0, 160) : "unknown" }
+			});
+			res.status(500).json({ error: "Kapasitas studio belum bisa dihitung." });
+		}
+	});
+	app.post("/api/promo/validate", writeLimiter(), async (req, res) => {
+		const { code, subtotal } = req.body ?? {};
+		const normalized = String(code ?? "").trim().toUpperCase();
+		if (!normalized) return res.status(400).json({
+			valid: false,
+			error: "Masukkan kode promo."
+		});
+		const promo = await storeRepo.findPromoByCode(normalized);
+		const result = calculatePromoDiscount(promo, Number(subtotal ?? 0));
+		if (result.error) return res.status(400).json({
+			valid: false,
+			error: result.error
+		});
+		res.json({
+			valid: true,
+			promo: {
+				code: promo.code,
+				description: promo.description,
+				type: promo.type,
+				value: promo.value
+			},
+			discount: result.discount
+		});
+	});
+}
 // server/gateways/whatsapp.ts
-import crypto3 from "node:crypto";
 var FONNTE_BASE = "https://api.fonnte.com";
 var META_GRAPH_BASE = "https://graph.facebook.com";
 var MAX_LENGTH = 4e3;
 async function sendWhatsAppMessage(to, message) {
-  const env = getEnv();
-  const recipient = normalizeWA(to);
-  if (!recipient || !message.trim()) {
-    return {
-      ok: false,
-      provider: env.waProvider,
-      configured: env.waConfigured,
-      status: 0,
-      error: "Nomor tujuan atau pesan kosong."
-    };
-  }
-  if (!env.waConfigured) {
-    return {
-      ok: false,
-      provider: env.waProvider,
-      configured: false,
-      status: 0,
-      error: "Gateway WhatsApp belum dikonfigurasi."
-    };
-  }
-  if (env.waProvider === "fonnte") {
-    try {
-      const response = await fetch(`${FONNTE_BASE}/send`, {
-        method: "POST",
-        headers: {
-          Authorization: env.fonnteToken,
-          "content-type": "application/x-www-form-urlencoded"
-        },
-        body: new URLSearchParams({
-          target: recipient,
-          message: message.slice(0, MAX_LENGTH),
-          countryCode: "0",
-          connectOnly: "false"
-        }),
-        signal: AbortSignal.timeout(15e3)
-      });
-      const data = await response.json().catch(() => null);
-      const ok = response.ok && data?.status === true;
-      return {
-        ok,
-        provider: "fonnte",
-        configured: true,
-        status: response.status,
-        error: ok ? void 0 : data?.reason || data?.detail || `HTTP ${response.status}`
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        provider: "fonnte",
-        configured: true,
-        status: 0,
-        error: err instanceof Error ? err.message : "Gagal menghubungi Fonnte."
-      };
-    }
-  }
-  if (env.waProvider === "cloud") {
-    try {
-      const response = await fetch(
-        `${META_GRAPH_BASE}/${env.metaWaVersion}/${env.metaWaPhoneId}/messages`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${env.metaWaToken}`,
-            "content-type": "application/json"
-          },
-          body: JSON.stringify({
-            messaging_product: "whatsapp",
-            to: recipient,
-            type: "text",
-            text: { body: message.slice(0, MAX_LENGTH), preview_url: false }
-          }),
-          signal: AbortSignal.timeout(15e3)
-        }
-      );
-      const data = await response.json().catch(() => null);
-      return {
-        ok: response.ok,
-        provider: "cloud",
-        configured: true,
-        status: response.status,
-        error: response.ok ? void 0 : data?.error?.message || `HTTP ${response.status}`
-      };
-    } catch (err) {
-      return {
-        ok: false,
-        provider: "cloud",
-        configured: true,
-        status: 0,
-        error: err instanceof Error ? err.message : "Gagal menghubungi Meta Cloud API."
-      };
-    }
-  }
-  try {
-    const response = await fetch(
-      `${env.openwaBaseUrl}/api/sessions/${encodeURIComponent(env.openwaSession)}/messages/send-text`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": env.openwaApiKey
-        },
-        body: JSON.stringify({
-          chatId: `${recipient}@c.us`,
-          text: message.slice(0, MAX_LENGTH)
-        }),
-        signal: AbortSignal.timeout(12e3)
-      }
-    );
-    return {
-      ok: response.ok,
-      provider: "openwa",
-      configured: true,
-      status: response.status,
-      error: response.ok ? void 0 : `OpenWA HTTP ${response.status}`
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      provider: "openwa",
-      configured: true,
-      status: 0,
-      error: err instanceof Error ? err.message : "OpenWA tidak terjangkau."
-    };
-  }
+	const env = getEnv();
+	const recipient = normalizeWA(to);
+	if (!recipient || !message.trim()) return {
+		ok: false,
+		provider: env.waProvider,
+		configured: env.waConfigured,
+		status: 0,
+		error: "Nomor tujuan atau pesan kosong."
+	};
+	if (!env.waConfigured) return {
+		ok: false,
+		provider: env.waProvider,
+		configured: false,
+		status: 0,
+		error: "Gateway WhatsApp belum dikonfigurasi."
+	};
+	if (env.waProvider === "fonnte") try {
+		const response = await fetch(`${FONNTE_BASE}/send`, {
+			method: "POST",
+			headers: {
+				Authorization: env.fonnteToken,
+				"content-type": "application/x-www-form-urlencoded"
+			},
+			body: new URLSearchParams({
+				target: recipient,
+				message: message.slice(0, MAX_LENGTH),
+				countryCode: "0",
+				connectOnly: "false"
+			}),
+			signal: AbortSignal.timeout(15e3)
+		});
+		const data = await response.json().catch(() => null);
+		const ok = response.ok && data?.status === true;
+		return {
+			ok,
+			provider: "fonnte",
+			configured: true,
+			status: response.status,
+			error: ok ? void 0 : data?.reason || data?.detail || `HTTP ${response.status}`
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			provider: "fonnte",
+			configured: true,
+			status: 0,
+			error: err instanceof Error ? err.message : "Gagal menghubungi Fonnte."
+		};
+	}
+	if (env.waProvider === "cloud") try {
+		const response = await fetch(`${META_GRAPH_BASE}/${env.metaWaVersion}/${env.metaWaPhoneId}/messages`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${env.metaWaToken}`,
+				"content-type": "application/json"
+			},
+			body: JSON.stringify({
+				messaging_product: "whatsapp",
+				to: recipient,
+				type: "text",
+				text: {
+					body: message.slice(0, MAX_LENGTH),
+					preview_url: false
+				}
+			}),
+			signal: AbortSignal.timeout(15e3)
+		});
+		const data = await response.json().catch(() => null);
+		return {
+			ok: response.ok,
+			provider: "cloud",
+			configured: true,
+			status: response.status,
+			error: response.ok ? void 0 : data?.error?.message || `HTTP ${response.status}`
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			provider: "cloud",
+			configured: true,
+			status: 0,
+			error: err instanceof Error ? err.message : "Gagal menghubungi Meta Cloud API."
+		};
+	}
+	try {
+		const response = await fetch(`${env.openwaBaseUrl}/api/sessions/${encodeURIComponent(env.openwaSession)}/messages/send-text`, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"x-api-key": env.openwaApiKey
+			},
+			body: JSON.stringify({
+				chatId: `${recipient}@c.us`,
+				text: message.slice(0, MAX_LENGTH)
+			}),
+			signal: AbortSignal.timeout(12e3)
+		});
+		return {
+			ok: response.ok,
+			provider: "openwa",
+			configured: true,
+			status: response.status,
+			error: response.ok ? void 0 : `OpenWA HTTP ${response.status}`
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			provider: "openwa",
+			configured: true,
+			status: 0,
+			error: err instanceof Error ? err.message : "OpenWA tidak terjangkau."
+		};
+	}
 }
 async function lookupWhatsAppStatus() {
-  const env = getEnv();
-  const startedAt = Date.now();
-  if (!env.waConfigured) {
-    return {
-      configured: false,
-      provider: env.waProvider,
-      reachable: false,
-      sessionStatus: null,
-      device: null,
-      latencyMs: 0,
-      error: env.waProvider === "fonnte" ? "FONNTE_TOKEN belum diisi." : env.waProvider === "cloud" ? "META_WA_TOKEN atau META_WA_PHONE_ID belum diisi." : "OPENWA_BASE_URL atau OPENWA_API_KEY belum diisi."
-    };
-  }
-  if (env.waProvider === "fonnte") {
-    try {
-      const response = await fetch(`${FONNTE_BASE}/device`, {
-        method: "POST",
-        headers: { Authorization: env.fonnteToken },
-        signal: AbortSignal.timeout(5e3)
-      });
-      const device = await response.json().catch(() => null);
-      const connected = device?.device_status === "connect";
-      return {
-        configured: true,
-        provider: "fonnte",
-        reachable: response.ok,
-        sessionStatus: connected ? "ready" : device?.device_status ?? null,
-        device: device?.device ?? "fonnte",
-        quota: device?.quota,
-        latencyMs: Date.now() - startedAt,
-        error: response.ok && device?.status ? void 0 : device?.reason || void 0
-      };
-    } catch (err) {
-      return {
-        configured: true,
-        provider: "fonnte",
-        reachable: false,
-        sessionStatus: null,
-        device: "fonnte",
-        latencyMs: Date.now() - startedAt,
-        error: err instanceof Error ? err.message : "Fonnte tidak terjangkau."
-      };
-    }
-  }
-  if (env.waProvider === "cloud") {
-    try {
-      const response = await fetch(
-        `${META_GRAPH_BASE}/${env.metaWaVersion}/${env.metaWaPhoneId}?fields=verified_name`,
-        {
-          headers: { Authorization: `Bearer ${env.metaWaToken}` },
-          signal: AbortSignal.timeout(5e3)
-        }
-      );
-      const data = await response.json().catch(() => null);
-      return {
-        configured: true,
-        provider: "cloud",
-        reachable: response.ok,
-        sessionStatus: response.ok ? "ready" : null,
-        device: data?.verified_name ?? env.metaWaPhoneId,
-        latencyMs: Date.now() - startedAt,
-        error: response.ok ? void 0 : data?.error?.message || `HTTP ${response.status}`
-      };
-    } catch (err) {
-      return {
-        configured: true,
-        provider: "cloud",
-        reachable: false,
-        sessionStatus: null,
-        device: env.metaWaPhoneId,
-        latencyMs: Date.now() - startedAt,
-        error: err instanceof Error ? err.message : "Meta Cloud tidak terjangkau."
-      };
-    }
-  }
-  try {
-    const response = await fetch(
-      `${env.openwaBaseUrl}/api/sessions?name=${encodeURIComponent(env.openwaSession)}`,
-      {
-        headers: { "x-api-key": env.openwaApiKey },
-        signal: AbortSignal.timeout(5e3)
-      }
-    );
-    const list = await response.json().catch(() => []);
-    const match = Array.isArray(list) ? list.find((row) => row.name === env.openwaSession || row.id === env.openwaSession) : void 0;
-    return {
-      configured: true,
-      provider: "openwa",
-      reachable: response.ok,
-      sessionStatus: match?.status ?? null,
-      device: env.openwaSession,
-      latencyMs: Date.now() - startedAt,
-      error: response.ok ? void 0 : `OpenWA HTTP ${response.status}`
-    };
-  } catch (err) {
-    return {
-      configured: true,
-      provider: "openwa",
-      reachable: false,
-      sessionStatus: null,
-      device: env.openwaSession,
-      latencyMs: Date.now() - startedAt,
-      error: err instanceof Error ? err.message : "OpenWA tidak terjangkau."
-    };
-  }
+	const env = getEnv();
+	const startedAt = Date.now();
+	if (!env.waConfigured) return {
+		configured: false,
+		provider: env.waProvider,
+		reachable: false,
+		sessionStatus: null,
+		device: null,
+		latencyMs: 0,
+		error: env.waProvider === "fonnte" ? "FONNTE_TOKEN belum diisi." : env.waProvider === "cloud" ? "META_WA_TOKEN atau META_WA_PHONE_ID belum diisi." : "OPENWA_BASE_URL atau OPENWA_API_KEY belum diisi."
+	};
+	if (env.waProvider === "fonnte") try {
+		const response = await fetch(`${FONNTE_BASE}/device`, {
+			method: "POST",
+			headers: { Authorization: env.fonnteToken },
+			signal: AbortSignal.timeout(5e3)
+		});
+		const device = await response.json().catch(() => null);
+		const connected = device?.device_status === "connect";
+		return {
+			configured: true,
+			provider: "fonnte",
+			reachable: response.ok,
+			sessionStatus: connected ? "ready" : device?.device_status ?? null,
+			device: device?.device ?? "fonnte",
+			quota: device?.quota,
+			latencyMs: Date.now() - startedAt,
+			error: response.ok && device?.status ? void 0 : device?.reason || void 0
+		};
+	} catch (err) {
+		return {
+			configured: true,
+			provider: "fonnte",
+			reachable: false,
+			sessionStatus: null,
+			device: "fonnte",
+			latencyMs: Date.now() - startedAt,
+			error: err instanceof Error ? err.message : "Fonnte tidak terjangkau."
+		};
+	}
+	if (env.waProvider === "cloud") try {
+		const response = await fetch(`${META_GRAPH_BASE}/${env.metaWaVersion}/${env.metaWaPhoneId}?fields=verified_name`, {
+			headers: { Authorization: `Bearer ${env.metaWaToken}` },
+			signal: AbortSignal.timeout(5e3)
+		});
+		const data = await response.json().catch(() => null);
+		return {
+			configured: true,
+			provider: "cloud",
+			reachable: response.ok,
+			sessionStatus: response.ok ? "ready" : null,
+			device: data?.verified_name ?? env.metaWaPhoneId,
+			latencyMs: Date.now() - startedAt,
+			error: response.ok ? void 0 : data?.error?.message || `HTTP ${response.status}`
+		};
+	} catch (err) {
+		return {
+			configured: true,
+			provider: "cloud",
+			reachable: false,
+			sessionStatus: null,
+			device: env.metaWaPhoneId,
+			latencyMs: Date.now() - startedAt,
+			error: err instanceof Error ? err.message : "Meta Cloud tidak terjangkau."
+		};
+	}
+	try {
+		const response = await fetch(`${env.openwaBaseUrl}/api/sessions?name=${encodeURIComponent(env.openwaSession)}`, {
+			headers: { "x-api-key": env.openwaApiKey },
+			signal: AbortSignal.timeout(5e3)
+		});
+		const list = await response.json().catch(() => []);
+		const match = Array.isArray(list) ? list.find((row) => row.name === env.openwaSession || row.id === env.openwaSession) : void 0;
+		return {
+			configured: true,
+			provider: "openwa",
+			reachable: response.ok,
+			sessionStatus: match?.status ?? null,
+			device: env.openwaSession,
+			latencyMs: Date.now() - startedAt,
+			error: response.ok ? void 0 : `OpenWA HTTP ${response.status}`
+		};
+	} catch (err) {
+		return {
+			configured: true,
+			provider: "openwa",
+			reachable: false,
+			sessionStatus: null,
+			device: env.openwaSession,
+			latencyMs: Date.now() - startedAt,
+			error: err instanceof Error ? err.message : "OpenWA tidak terjangkau."
+		};
+	}
 }
 function verifyWebhookSecret(given, expected) {
-  if (!given || !expected) return false;
-  const a = crypto3.createHash("sha256").update(given).digest();
-  const b = crypto3.createHash("sha256").update(expected).digest();
-  return a.length === b.length && crypto3.timingSafeEqual(a, b);
+	if (!given || !expected) return false;
+	const a = crypto.createHash("sha256").update(given).digest();
+	const b = crypto.createHash("sha256").update(expected).digest();
+	return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 function verifyMetaSignature(rawBody, signatureHeader) {
-  const env = getEnv();
-  if (!env.metaWaAppSecret || !signatureHeader) return false;
-  const expected = `sha256=${crypto3.createHmac("sha256", env.metaWaAppSecret).update(rawBody).digest("hex")}`;
-  const a = Buffer.from(signatureHeader);
-  const b = Buffer.from(expected);
-  return a.length === b.length && crypto3.timingSafeEqual(a, b);
+	const env = getEnv();
+	if (!env.metaWaAppSecret || !signatureHeader) return false;
+	const expected = `sha256=${crypto.createHmac("sha256", env.metaWaAppSecret).update(rawBody).digest("hex")}`;
+	const a = Buffer.from(signatureHeader);
+	const b = Buffer.from(expected);
+	return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
-
 // server/gateways/push.ts
-import * as webpush from "web-push";
+/**
+* Web Push (VAPID) — notifikasi yang tetap masuk saat tab/aplikasi ditutup.
+* Kunci privat hanya hidup di server; browser hanya menerima kunci publik.
+*/
 var configuration = null;
 function ensureConfiguration() {
-  if (configuration) return configuration;
-  const env = getEnv();
-  if (!env.vapidConfigured) {
-    configuration = { ok: false, error: "Kunci VAPID belum diatur di server." };
-    return configuration;
-  }
-  try {
-    webpush.setVapidDetails(env.vapidSubject, env.vapidPublicKey, env.vapidPrivateKey);
-    configuration = { ok: true };
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Konfigurasi VAPID tidak valid.";
-    logger.warn("push", { msg: "vapid configuration failed", fields: { error: message.slice(0, 200) } });
-    configuration = { ok: false, error: message };
-  }
-  return configuration;
+	if (configuration) return configuration;
+	const env = getEnv();
+	if (!env.vapidConfigured) {
+		configuration = {
+			ok: false,
+			error: "Kunci VAPID belum diatur di server."
+		};
+		return configuration;
+	}
+	try {
+		webpush.setVapidDetails(env.vapidSubject, env.vapidPublicKey, env.vapidPrivateKey);
+		configuration = { ok: true };
+	} catch (err) {
+		const message = err instanceof Error ? err.message : "Konfigurasi VAPID tidak valid.";
+		logger.warn("push", {
+			msg: "vapid configuration failed",
+			fields: { error: message.slice(0, 200) }
+		});
+		configuration = {
+			ok: false,
+			error: message
+		};
+	}
+	return configuration;
 }
 function isPushConfigured() {
-  return ensureConfiguration().ok;
+	return ensureConfiguration().ok;
 }
 function pushConfigurationError() {
-  return ensureConfiguration().error ?? "";
+	return ensureConfiguration().error ?? "";
 }
 function getPushPublicKey() {
-  return ensureConfiguration().ok ? getEnv().vapidPublicKey : "";
+	return ensureConfiguration().ok ? getEnv().vapidPublicKey : "";
 }
 function subscriptionFor(record) {
-  return {
-    endpoint: record.endpoint,
-    keys: { p256dh: record.p256dh, auth: record.auth }
-  };
+	return {
+		endpoint: record.endpoint,
+		keys: {
+			p256dh: record.p256dh,
+			auth: record.auth
+		}
+	};
 }
 function payloadFor(payload) {
-  const url = payload.url?.startsWith("/") ? payload.url : "/";
-  return JSON.stringify({
-    title: payload.title.slice(0, 120),
-    body: payload.body.slice(0, 500),
-    url,
-    tag: payload.tag?.slice(0, 80) || "in-torma",
-    icon: payload.icon || "/pwa-192x192.png",
-    badge: payload.badge || "/pwa-192x192.png",
-    requireInteraction: Boolean(payload.requireInteraction),
-    timestamp: Date.now(),
-    data: { ...payload.data, url }
-  });
+	const url = payload.url?.startsWith("/") ? payload.url : "/";
+	return JSON.stringify({
+		title: payload.title.slice(0, 120),
+		body: payload.body.slice(0, 500),
+		url,
+		tag: payload.tag?.slice(0, 80) || "in-torma",
+		icon: payload.icon || "/pwa-192x192.png",
+		badge: payload.badge || "/pwa-192x192.png",
+		requireInteraction: Boolean(payload.requireInteraction),
+		timestamp: Date.now(),
+		data: {
+			...payload.data,
+			url
+		}
+	});
 }
+/** Kirim ke banyak langganan; endpoint yang mati (404/410) otomatis dibuang oleh pemanggil. */
 async function deliverPush(records, payload) {
-  const config = ensureConfiguration();
-  if (!config.ok) {
-    return { configured: false, sent: 0, removed: 0, failed: 0, error: config.error };
-  }
-  if (records.length === 0) return { configured: true, sent: 0, removed: 0, failed: 0 };
-  const body = payloadFor(payload);
-  const dead = [];
-  let sent = 0;
-  let failed = 0;
-  let lastError = "";
-  await Promise.all(
-    records.map(async (record) => {
-      try {
-        await webpush.sendNotification(subscriptionFor(record), body, {
-          TTL: 60 * 60 * 12,
-          urgency: "high"
-        });
-        sent += 1;
-      } catch (err) {
-        const statusCode = Number(err.statusCode ?? 0);
-        if (statusCode === 404 || statusCode === 410) {
-          dead.push(record.endpoint);
-          return;
-        }
-        failed += 1;
-        lastError = err instanceof Error ? err.message : "Gagal mengirim notifikasi.";
-        logger.warn("push", {
-          msg: "push delivery failed",
-          fields: { statusCode, error: lastError.slice(0, 200) }
-        });
-      }
-    })
-  );
-  return {
-    configured: true,
-    sent,
-    removed: dead.length,
-    failed,
-    deadEndpoints: dead,
-    error: failed > 0 ? lastError.slice(0, 300) : void 0
-  };
+	const config = ensureConfiguration();
+	if (!config.ok) return {
+		configured: false,
+		sent: 0,
+		removed: 0,
+		failed: 0,
+		error: config.error
+	};
+	if (records.length === 0) return {
+		configured: true,
+		sent: 0,
+		removed: 0,
+		failed: 0
+	};
+	const body = payloadFor(payload);
+	const dead = [];
+	let sent = 0;
+	let failed = 0;
+	let lastError = "";
+	await Promise.all(records.map(async (record) => {
+		try {
+			await webpush.sendNotification(subscriptionFor(record), body, {
+				TTL: 43200,
+				urgency: "high"
+			});
+			sent += 1;
+		} catch (err) {
+			const statusCode = Number(err.statusCode ?? 0);
+			if (statusCode === 404 || statusCode === 410) {
+				dead.push(record.endpoint);
+				return;
+			}
+			failed += 1;
+			lastError = err instanceof Error ? err.message : "Gagal mengirim notifikasi.";
+			logger.warn("push", {
+				msg: "push delivery failed",
+				fields: {
+					statusCode,
+					error: lastError.slice(0, 200)
+				}
+			});
+		}
+	}));
+	return {
+		configured: true,
+		sent,
+		removed: dead.length,
+		failed,
+		deadEndpoints: dead,
+		error: failed > 0 ? lastError.slice(0, 300) : void 0
+	};
 }
-
 // server/gateways/notifications.ts
-var EMPTY = { configured: false, sent: 0, failed: 0 };
+/**
+* Jembatan event pesanan -> Web Push. Semua kegagalan notifikasi ditelan
+* agar alur utama pesanan/pembayaran tidak pernah ikut gagal.
+*/
+var EMPTY = {
+	configured: false,
+	sent: 0,
+	failed: 0
+};
 async function sendTo(records, payload) {
-  try {
-    const result = await deliverPush(records, payload);
-    if (result.deadEndpoints?.length) {
-      await Promise.all(
-        result.deadEndpoints.map(
-          (endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)
-        )
-      );
-    }
-    return { configured: result.configured, sent: result.sent, failed: result.failed };
-  } catch (err) {
-    logger.warn("push", {
-      msg: "notification send failed",
-      fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
-    });
-    return { ...EMPTY, configured: isPushConfigured() };
-  }
+	try {
+		const result = await deliverPush(records, payload);
+		if (result.deadEndpoints?.length) await Promise.all(result.deadEndpoints.map((endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)));
+		return {
+			configured: result.configured,
+			sent: result.sent,
+			failed: result.failed
+		};
+	} catch (err) {
+		logger.warn("push", {
+			msg: "notification send failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+		return {
+			...EMPTY,
+			configured: isPushConfigured()
+		};
+	}
 }
+/** Kabari seluruh perangkat studio (admin) yang sudah mengaktifkan notifikasi. */
 async function notifyAdmins(payload) {
-  if (!isPushConfigured()) return EMPTY;
-  try {
-    const records = await storeRepo.getPushSubscriptions("admin");
-    if (records.length === 0) return { configured: true, sent: 0, failed: 0 };
-    return await sendTo(records, payload);
-  } catch (err) {
-    logger.warn("push", {
-      msg: "load admin subscriptions failed",
-      fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
-    });
-    return EMPTY;
-  }
+	if (!isPushConfigured()) return EMPTY;
+	try {
+		const records = await storeRepo.getPushSubscriptions("admin");
+		if (records.length === 0) return {
+			configured: true,
+			sent: 0,
+			failed: 0
+		};
+		return await sendTo(records, payload);
+	} catch (err) {
+		logger.warn("push", {
+			msg: "load admin subscriptions failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+		return EMPTY;
+	}
 }
+/** Kabari pelanggan tertentu, hanya ke perangkat yang terhubung dengan nomor WA-nya. */
 async function notifyCustomer(wa, payload) {
-  if (!isPushConfigured()) return EMPTY;
-  try {
-    const records = await storeRepo.getPushSubscriptions("customer", wa);
-    if (records.length === 0) return { configured: true, sent: 0, failed: 0 };
-    return await sendTo(records, payload);
-  } catch (err) {
-    logger.warn("push", {
-      msg: "load customer subscriptions failed",
-      fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
-    });
-    return EMPTY;
-  }
+	if (!isPushConfigured()) return EMPTY;
+	try {
+		const records = await storeRepo.getPushSubscriptions("customer", wa);
+		if (records.length === 0) return {
+			configured: true,
+			sent: 0,
+			failed: 0
+		};
+		return await sendTo(records, payload);
+	} catch (err) {
+		logger.warn("push", {
+			msg: "load customer subscriptions failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+		return EMPTY;
+	}
 }
-
-// src/lib/cancellation.ts
-var CANCEL_REASON_MIN = 8;
-var CANCEL_REASON_MAX = 500;
 function normalizeCancelReason(value) {
-  return String(value ?? "").trim().slice(0, CANCEL_REASON_MAX);
+	return String(value ?? "").trim().slice(0, 500);
 }
+/** Alasan harus cukup jelas agar admin bisa menindaklanjuti tanpa bolak-balik chat. */
 function cancelReasonError(reason) {
-  if (reason.length < CANCEL_REASON_MIN) {
-    return `Ceritakan alasan pembatalan minimal ${CANCEL_REASON_MIN} karakter.`;
-  }
-  return null;
+	if (reason.length < 8) return `Ceritakan alasan pembatalan minimal 8 karakter.`;
+	return null;
 }
+/** Null berarti permintaan boleh diajukan; string berisi alasan penolakan. */
 function cancelRequestBlocker(order) {
-  if (order.status === "selesai") return "Pesanan yang sudah selesai tidak dapat dibatalkan.";
-  if (order.status === "batal") return "Pesanan ini sudah dibatalkan.";
-  if (order.cancel_requested_at) {
-    return "Permintaan pembatalan sedang menunggu tinjauan admin.";
-  }
-  return null;
+	if (order.status === "selesai") return "Pesanan yang sudah selesai tidak dapat dibatalkan.";
+	if (order.status === "batal") return "Pesanan ini sudah dibatalkan.";
+	if (order.cancel_requested_at) return "Permintaan pembatalan sedang menunggu tinjauan admin.";
+	return null;
 }
-
 // src/lib/customer.ts
 var WA_SHAPE_RE = /^\+?[\d\s().-]{6,}$/;
+/**
+* Membaca input bebas dari pelanggan: kode pesanan, nomor WA, atau nama.
+* Dipakai klien maupun server supaya pelacakan konsisten.
+*/
 function parseCustomerQuery(raw) {
-  const text = String(raw ?? "").trim();
-  const code = normalizeCode(text);
-  const wa = normalizeWA(text);
-  let kind = "none";
-  if (text) {
-    if (/^INT-?/.test(code)) kind = "code";
-    else if (WA_SHAPE_RE.test(text) && wa) kind = "wa";
-    else if (isValidCode(code)) kind = "code";
-    else kind = "nama";
-  }
-  return { kind, code, wa, text };
+	const text = String(raw ?? "").trim();
+	const code = normalizeCode(text);
+	const wa = normalizeWA(text);
+	let kind = "none";
+	if (text) {
+		if (/^INT-?/.test(code)) kind = "code";
+		else if (WA_SHAPE_RE.test(text) && wa) kind = "wa";
+		else if (isValidCode(code)) kind = "code";
+		else kind = "nama";
+	}
+	return {
+		kind,
+		code,
+		wa,
+		text
+	};
 }
 function digitsOf(value) {
-  return String(value ?? "").replace(/\D/g, "");
+	return String(value ?? "").replace(/\D/g, "");
 }
+/** Nomor pembanding (ternormalisasi 62xxxx) untuk mencocokkan pemilik pesanan. */
 function phoneOf(value) {
-  return normalizeWA(value) || digitsOf(value);
+	return normalizeWA(value) || digitsOf(value);
 }
+/**
+* Bukti kepemilikan pesanan: nomor WA yang diberikan harus sama persis
+* dengan nomor pemesan. Nama atau potongan nomor tidak pernah cukup.
+*/
 function isOrderOwnedBy(order, wa) {
-  const claimed = phoneOf(wa);
-  return claimed.length >= 8 && phoneOf(order.wa) === claimed;
+	const claimed = phoneOf(wa);
+	return claimed.length >= 8 && phoneOf(order.wa) === claimed;
 }
 function orderTime(order) {
-  const time = new Date(order.created_at).getTime();
-  return Number.isFinite(time) ? time : 0;
+	const time = new Date(order.created_at).getTime();
+	return Number.isFinite(time) ? time : 0;
 }
+/** Identitas pelanggan ringkas dari daftar pesanan + nama yang sudah tersimpan. */
 function buildCustomerProfile(orders, overrides) {
-  const sorted = [...orders].sort((a, b) => orderTime(a) - orderTime(b));
-  const first = sorted[0] ?? null;
-  const last = sorted[sorted.length - 1] ?? null;
-  const wa = phoneOf(overrides?.wa ?? "") || (last ? phoneOf(last.wa) : "");
-  const name = (overrides?.name ?? "").trim() || (last?.name ?? "").trim() || "Pelanggan in.torma";
-  if (!wa && !orders.length) return null;
-  return {
-    wa,
-    name,
-    orders: orders.length,
-    first_at: first?.created_at ?? null,
-    last_at: last?.created_at ?? null
-  };
+	const sorted = [...orders].sort((a, b) => orderTime(a) - orderTime(b));
+	const first = sorted[0] ?? null;
+	const last = sorted[sorted.length - 1] ?? null;
+	const wa = phoneOf(overrides?.wa ?? "") || (last ? phoneOf(last.wa) : "");
+	const name = (overrides?.name ?? "").trim() || (last?.name ?? "").trim() || "Pelanggan in.torma";
+	if (!wa && !orders.length) return null;
+	return {
+		wa,
+		name,
+		orders: orders.length,
+		first_at: first?.created_at ?? null,
+		last_at: last?.created_at ?? null
+	};
 }
 function toCustomerOrderMatch(order) {
-  return {
-    code: order.code,
-    service_label: order.service_label,
-    status: order.status,
-    customer_name: order.name,
-    price: order.price,
-    paid: order.paid,
-    created_at: order.created_at
-  };
+	return {
+		code: order.code,
+		service_label: order.service_label,
+		status: order.status,
+		customer_name: order.name,
+		price: order.price,
+		paid: order.paid,
+		created_at: order.created_at
+	};
 }
-
-// server/lib/middleware.ts
-import crypto4 from "node:crypto";
-
 // server/lib/responses.ts
 function badRequest(res, error, extra) {
-  return res.status(400).json({ error, ...extra });
+	return res.status(400).json({
+		error,
+		...extra
+	});
 }
 function unauthorized(res, error = "Tidak terautentikasi.") {
-  return res.status(401).json({ ok: false, error });
+	return res.status(401).json({
+		ok: false,
+		error
+	});
 }
 function notFound(res, error = "Sumber tidak ditemukan.") {
-  return res.status(404).json({ ok: false, error });
+	return res.status(404).json({
+		ok: false,
+		error
+	});
 }
-
 // server/lib/middleware.ts
+/**
+* Express middleware bersama: admin auth check, customer ownership check,
+* request body shape validation.
+*/
 function timingSafeEqualStr(a, b) {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  if (ab.length !== bb.length) return false;
-  return crypto4.timingSafeEqual(ab, bb);
+	const ab = Buffer.from(a);
+	const bb = Buffer.from(b);
+	if (ab.length !== bb.length) return false;
+	return crypto.timingSafeEqual(ab, bb);
 }
 function signAdminToken(actor) {
-  const env = getEnv();
-  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1e3;
-  const nonce = crypto4.randomBytes(8).toString("hex");
-  const actorB64 = Buffer.from(actor).toString("base64url");
-  const payload = `${actorB64}.${expiresAt}.${nonce}`;
-  const sig = crypto4.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
-  return `${payload}.${sig}`;
+	const env = getEnv();
+	const expiresAt = Date.now() + 6048e5;
+	const nonce = crypto.randomBytes(8).toString("hex");
+	const payload = `${Buffer.from(actor).toString("base64url")}.${expiresAt}.${nonce}`;
+	return `${payload}.${crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex")}`;
 }
 function verifyAdminHeader(req) {
-  const auth = req.headers.authorization;
-  if (!auth?.startsWith("Bearer ")) return { ok: false, actor: "admin" };
-  const token = auth.slice(7).trim();
-  const parts = token.split(".");
-  if (parts.length !== 4) return { ok: false, actor: "admin" };
-  const [actorB64, expStr, nonce, sig] = parts;
-  const expiresAt = Number(expStr);
-  if (!actorB64 || !Number.isFinite(expiresAt) || expiresAt < Date.now()) {
-    return { ok: false, actor: "admin" };
-  }
-  const env = getEnv();
-  const payload = `${actorB64}.${expStr}.${nonce}`;
-  const expected = crypto4.createHmac("sha256", env.adminSecret).update(payload).digest("hex");
-  if (!timingSafeEqualStr(sig, expected)) return { ok: false, actor: "admin" };
-  try {
-    return { ok: true, actor: Buffer.from(actorB64, "base64url").toString("utf8") || "admin" };
-  } catch {
-    return { ok: true, actor: "admin" };
-  }
+	const auth = req.headers.authorization;
+	if (!auth?.startsWith("Bearer ")) return {
+		ok: false,
+		actor: "admin"
+	};
+	const parts = auth.slice(7).trim().split(".");
+	if (parts.length !== 4) return {
+		ok: false,
+		actor: "admin"
+	};
+	const [actorB64, expStr, nonce, sig] = parts;
+	const expiresAt = Number(expStr);
+	if (!actorB64 || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return {
+		ok: false,
+		actor: "admin"
+	};
+	const env = getEnv();
+	const payload = `${actorB64}.${expStr}.${nonce}`;
+	if (!timingSafeEqualStr(sig, crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex"))) return {
+		ok: false,
+		actor: "admin"
+	};
+	try {
+		return {
+			ok: true,
+			actor: Buffer.from(actorB64, "base64url").toString("utf8") || "admin"
+		};
+	} catch {
+		return {
+			ok: true,
+			actor: "admin"
+		};
+	}
 }
-
 // server/routes/orders.ts
-function mountOrderRoutes(app2) {
-  app2.post("/api/orders", writeLimiter(), async (req, res) => {
-    const body = req.body ?? {};
-    const services = await storeRepo.getServices(false);
-    const service = services.find((s) => s.id === body.serviceId && s.active);
-    if (!service) {
-      return res.status(400).json({ error: "Layanan tidak ditemukan atau sedang nonaktif." });
-    }
-    const name = String(body.name ?? "").trim();
-    const wa = normalizeWA(String(body.wa ?? ""));
-    const brief = String(body.brief ?? "").trim();
-    const fileLink = String(body.fileLink ?? "").trim();
-    const fileName = String(body.fileName ?? "").trim();
-    const promoInput = String(body.promoCode ?? "").trim().toUpperCase();
-    const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
-    if (name.length < 2) {
-      return res.status(400).json({ error: "Nama lengkap minimal 2 karakter." });
-    }
-    if (!wa) {
-      return res.status(400).json({ error: "Nomor WhatsApp tidak valid (contoh: 081234567890)." });
-    }
-    if (service.category === "design" && !body.designAck) {
-      return res.status(400).json({ error: "Centang persetujuan spesifikasi paket desain sebelum mengirim." });
-    }
-    if (service.requires_file && !fileLink && !fileName && brief.length < 10) {
-      return res.status(400).json({
-        error: "Layanan cetak memerlukan link file siap cetak atau catatan spesifikasi di brief."
-      });
-    }
-    let subtotal = null;
-    let total = null;
-    let discountAmount = 0;
-    let appliedPromo = "";
-    let snapshot = null;
-    let qty = null;
-    let widthCm = null;
-    let heightCm = null;
-    let unitRate = null;
-    if (service.price_from > 0) {
-      const quote = calculateQuote(service, {
-        qty: body.qty,
-        widthCm: body.widthCm,
-        heightCm: body.heightCm,
-        selected: body.selected
-      });
-      if (quote.error || quote.price == null) {
-        return res.status(400).json({ error: quote.error || "Spesifikasi belum lengkap." });
-      }
-      subtotal = quote.price;
-      total = quote.price;
-      snapshot = quote.snapshot;
-      qty = quote.qty;
-      widthCm = quote.snapshot?.width_cm ?? null;
-      heightCm = quote.snapshot?.height_cm ?? null;
-      unitRate = quote.unitRate;
-      if (promoInput) {
-        const promo = await storeRepo.findPromoByCode(promoInput);
-        const promoRes = calculatePromoDiscount(promo, subtotal);
-        if (!promoRes.error && promo) {
-          discountAmount = promoRes.discount;
-          total = Math.max(0, subtotal - discountAmount);
-          appliedPromo = promo.code;
-        }
-      }
-    }
-    const newOrder = await storeRepo.createOrder({
-      service,
-      name,
-      wa,
-      brief,
-      fileLink,
-      fileName: fileName || void 0,
-      qty,
-      widthCm,
-      heightCm,
-      unitRate,
-      subtotal,
-      discountAmount,
-      promoCode: appliedPromo,
-      total,
-      deadlineAt,
-      snapshot
-    });
-    await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(
-      logger.swallow(null, { msg: "upsert customer failed (create order)", fields: { orderCode: newOrder.code } })
-    );
-    await storeRepo.addAudit("pelanggan", "ORDER_CREATED", newOrder.code, `${name} memesan ${service.name}`);
-    const env = getEnv();
-    if (env.waConfigured) {
-      const trackUrl = `${env.siteUrl}/lacak/${newOrder.code}`;
-      const customerMsg = formatStudioWhatsAppOrderCreated({
-        code: newOrder.code,
-        name: newOrder.name,
-        service: newOrder.service_label,
-        total: newOrder.price,
-        deadlineAt: newOrder.deadline_at,
-        trackUrl
-      });
-      const waCust = await sendWhatsAppMessage(newOrder.wa, customerMsg);
-      await storeRepo.enqueueWaOutbox(newOrder.wa, customerMsg, `order-${newOrder.code}`, waCust.ok, waCust.error);
-      if (env.adminWaNumber && env.adminWaNumber !== newOrder.wa) {
-        const adminMsg = `Pesanan baru ${newOrder.code}
-${newOrder.name} (${newOrder.wa})
-${newOrder.service_label}`;
-        const waAdm = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
-        await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `admin-${newOrder.code}`, waAdm.ok, waAdm.error);
-      }
-    }
-    await notifyAdmins({
-      title: `Pesanan baru ${newOrder.code}`,
-      body: `${newOrder.name} \u2022 ${newOrder.service_label} \u2022 ${rupiah(newOrder.price)}`,
-      url: "/admin/pesanan",
-      tag: `order-${newOrder.code}`,
-      data: { kind: "order-created", orderCode: newOrder.code }
-    });
-    res.status(201).json({ order: newOrder });
-  });
-  app2.get("/api/orders/:code", orderLookupLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) {
-      return res.status(400).json({ error: "Format kode pesanan tidak valid (contoh: INT-011226001)." });
-    }
-    const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get("x-customer-wa") ?? "");
-    if (!isAdmin && !normalizeWA(claimedWa)) {
-      return res.status(401).json({
-        error: "Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.",
-        needsWa: true
-      });
-    }
-    const order = await storeRepo.getOrderByCode(code);
-    if (!order || !isAdmin && !isOrderOwnedBy(order, claimedWa)) {
-      return res.status(404).json({
-        error: "Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai."
-      });
-    }
-    const [related, settings] = await Promise.all([
-      storeRepo.getOrdersByWa(order.wa),
-      storeRepo.getSettings()
-    ]);
-    const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
-    const customer = await storeRepo.upsertCustomer({ wa: order.wa, name: order.name }).catch(logger.swallow(null, { msg: "get customer profile failed", fields: { orderCode: order.code } })) ?? buildCustomerProfile(history, { wa: order.wa, name: order.name });
-    const env = getEnv();
-    res.set("Cache-Control", "no-store");
-    res.json({
-      order,
-      settings,
-      customer,
-      midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch
-    });
-  });
-  app2.get("/api/orders/:code/messages", orderLookupLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get("x-customer-wa") ?? "");
-    if (!isAdmin && !normalizeWA(claimedWa)) {
-      return res.status(401).json({ error: "Masukkan nomor WhatsApp pemesan untuk membuka percakapan.", needsWa: true });
-    }
-    const existing = await storeRepo.getOrderByCode(code);
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
-    if (!existing || !isAdmin && !isOwner) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    const [messages, unread] = await Promise.all([
-      storeRepo.getOrderMessages(code),
-      storeRepo.getOrderMessageUnread(code)
-    ]);
-    res.set("Cache-Control", "no-store");
-    res.json({ messages, unread });
-  });
-  app2.post("/api/orders/:code/messages", writeLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get("x-customer-wa") ?? "");
-    const existing = await storeRepo.getOrderByCode(code);
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
-    if (!existing || !isAdmin && !isOwner) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    const body = normalizeMessageBody(req.body?.body);
-    const bodyError = messageBodyError(body);
-    if (bodyError) return res.status(400).json({ error: bodyError });
-    const sender = isAdmin ? "studio" : "customer";
-    const message = await storeRepo.createOrderMessage({ orderCode: code, sender, body });
-    if (!message.body) {
-      return res.status(400).json({ error: "Pesan tidak boleh kosong." });
-    }
-    await storeRepo.addAudit(
-      isAdmin ? "admin" : "pelanggan",
-      isAdmin ? "MESSAGE_STUDIO" : "MESSAGE_CUSTOMER",
-      code,
-      messageSnippet(body, 140)
-    );
-    const env = getEnv();
-    if (env.waConfigured) {
-      const snippet = messageSnippet(body, 260);
-      if (sender === "customer" && env.adminWaNumber && env.adminWaNumber !== existing.wa) {
-        const adminMsg = `Pesan baru untuk ${code}
-${existing.name} (+${existing.wa})
-"${snippet}"
-
-Balas di panel admin: ${env.siteUrl}/admin/pesanan`;
-        const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
-        await storeRepo.enqueueWaOutbox(
-          env.adminWaNumber,
-          adminMsg,
-          `msg-admin-${code}-${message.id}`,
-          wa.ok,
-          wa.error
-        );
-      }
-      if (sender === "studio") {
-        const customerMsg = `Halo ${existing.name}, ada pesan baru dari studio untuk pesanan ${code}:
-
-"${snippet}"
-
-Lihat & balas: ${env.siteUrl}/lacak/${code}`;
-        const wa = await sendWhatsAppMessage(existing.wa, customerMsg);
-        await storeRepo.enqueueWaOutbox(
-          existing.wa,
-          customerMsg,
-          `msg-customer-${code}-${message.id}`,
-          wa.ok,
-          wa.error
-        );
-      }
-    }
-    if (sender === "customer") {
-      await notifyAdmins({
-        title: `Pesan baru dari ${existing.name}`,
-        body: `${code} \u2022 "${messageSnippet(body, 140)}"`,
-        url: "/admin/pesanan",
-        tag: `chat-${code}`,
-        data: { kind: "customer-message", orderCode: code }
-      });
-    } else {
-      await notifyCustomer(existing.wa, {
-        title: `Studio membalas pesanan ${code}`,
-        body: messageSnippet(body, 160),
-        url: `/lacak/${code}`,
-        tag: `chat-${code}`,
-        data: { kind: "studio-message", orderCode: code }
-      });
-    }
-    res.status(201).json({ message });
-  });
-  app2.patch("/api/orders/:code/messages/read", writeLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get("x-customer-wa") ?? "");
-    const existing = await storeRepo.getOrderByCode(code);
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
-    if (!existing || !isAdmin && !isOwner) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    const updated = await storeRepo.markOrderMessagesRead(code, isAdmin ? "studio" : "customer");
-    res.json({ ok: true, updated });
-  });
-  app2.get("/api/orders/:code/proofs", orderLookupLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get("x-customer-wa") ?? "");
-    if (!isAdmin && !normalizeWA(claimedWa)) {
-      return res.status(401).json({ error: "Masukkan nomor WhatsApp pemesan untuk membuka proof desain.", needsWa: true });
-    }
-    const existing = await storeRepo.getOrderByCode(code);
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
-    if (!existing || !isAdmin && !isOwner) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    const proofs = await storeRepo.getOrderProofs(code);
-    res.set("Cache-Control", "no-store");
-    res.json({ proofs, latest: latestProof(proofs) });
-  });
-  app2.post("/api/orders/:code/proofs", writeLimiter(), async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Hanya studio yang dapat mengirim proof desain." });
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const fileLink = normalizeProofLink(req.body?.fileLink);
-    const linkError = proofLinkError(fileLink);
-    if (linkError) return res.status(400).json({ error: linkError });
-    const note = normalizeProofNote(req.body?.note);
-    const noteError = proofNoteError(note);
-    if (noteError) return res.status(400).json({ error: noteError });
-    const existing = await storeRepo.getOrderByCode(code);
-    if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    if (existing.status === "selesai" || existing.status === "batal") {
-      return res.status(409).json({ error: "Pesanan sudah selesai atau dibatalkan, proof baru tidak diperlukan." });
-    }
-    const proofs = await storeRepo.getOrderProofs(code);
-    if (latestProof(proofs)?.status === "menunggu") {
-      return res.status(409).json({ error: "Versi proof terakhir masih menunggu keputusan pelanggan." });
-    }
-    const proof = await storeRepo.createOrderProof({ orderCode: code, fileLink, note });
-    await storeRepo.addAudit(
-      auth.actor,
-      "PROOF_PUBLISHED",
-      code,
-      `Proof v${proof.version} dikirim: ${fileLink}`
-    );
-    const env = getEnv();
-    if (env.waConfigured) {
-      const waMsg = formatProofPublishedWhatsApp({
-        code,
-        name: existing.name,
-        version: proof.version,
-        link: proof.file_link,
-        note: proof.note,
-        siteUrl: env.siteUrl
-      });
-      const wa = await sendWhatsAppMessage(existing.wa, waMsg);
-      await storeRepo.enqueueWaOutbox(
-        existing.wa,
-        waMsg,
-        `proof-published-${code}-${proof.version}`,
-        wa.ok,
-        wa.error
-      );
-    }
-    await notifyCustomer(existing.wa, {
-      title: `Proof desain v${proof.version} siap`,
-      body: `Pesanan ${code}: tinjau dan setujui desain sebelum produksi.`,
-      url: `/lacak/${code}`,
-      tag: `proof-${code}`,
-      data: { kind: "proof-published", orderCode: code, proofId: proof.id }
-    });
-    res.status(201).json({ proof, proofs: [...proofs, proof] });
-  });
-  app2.post("/api/orders/:code/proofs/:proofId/decision", writeLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    if (verifyAdminHeader(req).ok) {
-      return res.status(403).json({ error: "Keputusan proof hanya dapat dilakukan oleh pelanggan pemesan." });
-    }
-    const claimedWa = String(req.get("x-customer-wa") ?? "");
-    const existing = await storeRepo.getOrderByCode(code);
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
-    if (!existing || !isOwner) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    if (existing.status === "batal") {
-      return res.status(409).json({ error: "Pesanan ini sudah dibatalkan." });
-    }
-    const decision = String(req.body?.decision ?? "");
-    if (decision !== "approve" && decision !== "revisi") {
-      return res.status(400).json({ error: "Pilih setujui atau minta revisi." });
-    }
-    const feedback = normalizeProofFeedback(req.body?.feedback);
-    if (decision === "revisi") {
-      const feedbackError = proofFeedbackError(feedback);
-      if (feedbackError) return res.status(400).json({ error: feedbackError });
-    }
-    const proofs = await storeRepo.getOrderProofs(code);
-    const target = proofs.find((proof2) => proof2.id === String(req.params.proofId ?? ""));
-    if (!target) return res.status(404).json({ error: "Proof desain tidak ditemukan." });
-    if (target.status !== "menunggu") {
-      return res.status(409).json({ error: "Proof ini sudah diputuskan. Tunggu versi proof berikutnya dari studio." });
-    }
-    const proof = await storeRepo.decideOrderProof({
-      orderCode: code,
-      proofId: target.id,
-      decision,
-      feedback: decision === "revisi" ? feedback : ""
-    });
-    if (!proof) {
-      return res.status(409).json({ error: "Proof sudah diputuskan. Muat ulang halaman untuk melihat status terbaru." });
-    }
-    await storeRepo.addAudit(
-      "pelanggan",
-      decision === "approve" ? "PROOF_APPROVED" : "PROOF_REVISION",
-      code,
-      decision === "approve" ? `Proof v${proof.version} disetujui` : `Proof v${proof.version}: ${feedback.slice(0, 300)}`
-    );
-    const env = getEnv();
-    if (env.waConfigured && env.adminWaNumber) {
-      const waMsg = formatProofDecisionWhatsApp({
-        code,
-        name: existing.name,
-        version: proof.version,
-        decision,
-        feedback,
-        siteUrl: env.siteUrl
-      });
-      const wa = await sendWhatsAppMessage(env.adminWaNumber, waMsg);
-      await storeRepo.enqueueWaOutbox(
-        env.adminWaNumber,
-        waMsg,
-        `proof-decision-${code}-${proof.version}-${decision}`,
-        wa.ok,
-        wa.error
-      );
-    }
-    await notifyAdmins({
-      title: decision === "approve" ? `Proof v${proof.version} disetujui` : `Revisi diminta untuk ${code}`,
-      body: decision === "approve" ? `${existing.name} menyetujui proof. Pesanan siap lanjut produksi.` : `${existing.name}: "${feedback.slice(0, 140)}"`,
-      url: "/admin/pesanan",
-      tag: `proof-decision-${code}`,
-      data: { kind: "proof-decision", orderCode: code, decision }
-    });
-    res.json({ proof, latest: proof });
-  });
-  app2.post("/api/orders/:code/payment-proof", writeLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const note = String(req.body?.note ?? "").trim().slice(0, 500);
-    if (note.length < 4) {
-      return res.status(400).json({ error: "Tulis nama pengirim atau nomor referensi transfer." });
-    }
-    const existing = await storeRepo.getOrderByCode(code);
-    const isAdmin = verifyAdminHeader(req).ok;
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
-    if (!existing || !isAdmin && !isOwner) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    if (existing.paid) return res.status(409).json({ error: "Pesanan ini sudah lunas." });
-    if (existing.payment_status === "pending_review") {
-      return res.status(409).json({ error: "Bukti pembayaran pesanan ini sedang menunggu pemeriksaan admin." });
-    }
-    const order = await storeRepo.saveManualPaymentProof(code, note);
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", "PAYMENT_PROOF_SUBMITTED", code, note);
-    if (!isAdmin) {
-      await notifyAdmins({
-        title: `Bukti bayar masuk ${code}`,
-        body: `${order.name} mengirim bukti transfer. Cek dan verifikasi pembayaran.`,
-        url: "/admin/pembayaran",
-        tag: `payment-${code}`,
-        data: { kind: "payment-proof", orderCode: code }
-      });
-    }
-    res.json({ order });
-  });
-  app2.post("/api/orders/:code/cancel-request", writeLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.params.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const reason = normalizeCancelReason(req.body?.reason);
-    const reasonError = cancelReasonError(reason);
-    if (reasonError) return res.status(400).json({ error: reasonError });
-    const existing = await storeRepo.getOrderByCode(code);
-    const isAdmin = verifyAdminHeader(req).ok;
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
-    if (!existing || !isAdmin && !isOwner) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    const blocker = cancelRequestBlocker(existing);
-    if (blocker) return res.status(409).json({ error: blocker });
-    const order = await storeRepo.saveCancelRequest(code, reason);
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    await storeRepo.addAudit(
-      isAdmin ? "admin" : "pelanggan",
-      "CANCEL_REQUESTED",
-      code,
-      reason
-    );
-    if (!isAdmin) {
-      await notifyAdmins({
-        title: `Permintaan batal ${code}`,
-        body: `${order.name}: "${reason.slice(0, 140)}"`,
-        url: "/admin/pesanan",
-        tag: `cancel-${code}`,
-        data: { kind: "cancel-request", orderCode: code }
-      });
-    }
-    const env = getEnv();
-    if (env.waConfigured && env.adminWaNumber) {
-      const adminMsg = `Permintaan pembatalan ${code}
-${order.name} (+${order.wa})
-${order.service_label}
-Alasan: ${reason}
-
-Tinjau di panel admin: ${env.siteUrl}/admin/pesanan`;
-      const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
-      await storeRepo.enqueueWaOutbox(
-        env.adminWaNumber,
-        adminMsg,
-        `cancel-${code}-${Date.now()}`,
-        wa.ok,
-        wa.error
-      );
-    }
-    res.json({ order });
-  });
+function mountOrderRoutes(app) {
+	app.post("/api/orders", writeLimiter(), async (req, res) => {
+		const body = req.body ?? {};
+		const service = (await storeRepo.getServices(false)).find((s) => s.id === body.serviceId && s.active);
+		if (!service) return res.status(400).json({ error: "Layanan tidak ditemukan atau sedang nonaktif." });
+		const name = String(body.name ?? "").trim();
+		const wa = normalizeWA(String(body.wa ?? ""));
+		const brief = String(body.brief ?? "").trim();
+		const fileLink = String(body.fileLink ?? "").trim();
+		const fileName = String(body.fileName ?? "").trim();
+		const promoInput = String(body.promoCode ?? "").trim().toUpperCase();
+		const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
+		if (name.length < 2) return res.status(400).json({ error: "Nama lengkap minimal 2 karakter." });
+		if (!wa) return res.status(400).json({ error: "Nomor WhatsApp tidak valid (contoh: 081234567890)." });
+		if (service.category === "design" && !body.designAck) return res.status(400).json({ error: "Centang persetujuan spesifikasi paket desain sebelum mengirim." });
+		if (service.requires_file && !fileLink && !fileName && brief.length < 10) return res.status(400).json({ error: "Layanan cetak memerlukan link file siap cetak atau catatan spesifikasi di brief." });
+		let subtotal = null;
+		let total = null;
+		let discountAmount = 0;
+		let appliedPromo = "";
+		let snapshot = null;
+		let qty = null;
+		let widthCm = null;
+		let heightCm = null;
+		let unitRate = null;
+		if (service.price_from > 0) {
+			const quote = calculateQuote(service, {
+				qty: body.qty,
+				widthCm: body.widthCm,
+				heightCm: body.heightCm,
+				selected: body.selected
+			});
+			if (quote.error || quote.price == null) return res.status(400).json({ error: quote.error || "Spesifikasi belum lengkap." });
+			subtotal = quote.price;
+			total = quote.price;
+			snapshot = quote.snapshot;
+			qty = quote.qty;
+			widthCm = quote.snapshot?.width_cm ?? null;
+			heightCm = quote.snapshot?.height_cm ?? null;
+			unitRate = quote.unitRate;
+			if (promoInput) {
+				const promo = await storeRepo.findPromoByCode(promoInput);
+				const promoRes = calculatePromoDiscount(promo, subtotal);
+				if (!promoRes.error && promo) {
+					discountAmount = promoRes.discount;
+					total = Math.max(0, subtotal - discountAmount);
+					appliedPromo = promo.code;
+				}
+			}
+		}
+		const newOrder = await storeRepo.createOrder({
+			service,
+			name,
+			wa,
+			brief,
+			fileLink,
+			fileName: fileName || void 0,
+			qty,
+			widthCm,
+			heightCm,
+			unitRate,
+			subtotal,
+			discountAmount,
+			promoCode: appliedPromo,
+			total,
+			deadlineAt,
+			snapshot
+		});
+		await storeRepo.upsertCustomer({
+			wa: newOrder.wa,
+			name: newOrder.name
+		}).catch(logger.swallow(null, {
+			msg: "upsert customer failed (create order)",
+			fields: { orderCode: newOrder.code }
+		}));
+		await storeRepo.addAudit("pelanggan", "ORDER_CREATED", newOrder.code, `${name} memesan ${service.name}`);
+		const env = getEnv();
+		if (env.waConfigured) {
+			const trackUrl = `${env.siteUrl}/lacak/${newOrder.code}`;
+			const customerMsg = formatStudioWhatsAppOrderCreated({
+				code: newOrder.code,
+				name: newOrder.name,
+				service: newOrder.service_label,
+				total: newOrder.price,
+				deadlineAt: newOrder.deadline_at,
+				trackUrl
+			});
+			const waCust = await sendWhatsAppMessage(newOrder.wa, customerMsg);
+			await storeRepo.enqueueWaOutbox(newOrder.wa, customerMsg, `order-${newOrder.code}`, waCust.ok, waCust.error);
+			if (env.adminWaNumber && env.adminWaNumber !== newOrder.wa) {
+				const adminMsg = `Pesanan baru ${newOrder.code}\n${newOrder.name} (${newOrder.wa})\n${newOrder.service_label}`;
+				const waAdm = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+				await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `admin-${newOrder.code}`, waAdm.ok, waAdm.error);
+			}
+		}
+		await notifyAdmins({
+			title: `Pesanan baru ${newOrder.code}`,
+			body: `${newOrder.name} • ${newOrder.service_label} • ${rupiah(newOrder.price)}`,
+			url: "/admin/pesanan",
+			tag: `order-${newOrder.code}`,
+			data: {
+				kind: "order-created",
+				orderCode: newOrder.code
+			}
+		});
+		res.status(201).json({ order: newOrder });
+	});
+	app.get("/api/orders/:code", orderLookupLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Format kode pesanan tidak valid (contoh: INT-011226001)." });
+		const isAdmin = verifyAdminHeader(req).ok;
+		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		if (!isAdmin && !normalizeWA(claimedWa)) return res.status(401).json({
+			error: "Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.",
+			needsWa: true
+		});
+		const order = await storeRepo.getOrderByCode(code);
+		if (!order || !isAdmin && !isOrderOwnedBy(order, claimedWa)) return res.status(404).json({ error: "Pesanan tidak ditemukan. Pastikan kode dan nomor WhatsApp sesuai." });
+		const [related, settings] = await Promise.all([storeRepo.getOrdersByWa(order.wa), storeRepo.getSettings()]);
+		const history = related.some((o) => o.code === order.code) ? related : [order, ...related];
+		const customer = await storeRepo.upsertCustomer({
+			wa: order.wa,
+			name: order.name
+		}).catch(logger.swallow(null, {
+			msg: "get customer profile failed",
+			fields: { orderCode: order.code }
+		})) ?? buildCustomerProfile(history, {
+			wa: order.wa,
+			name: order.name
+		});
+		const env = getEnv();
+		res.set("Cache-Control", "no-store");
+		res.json({
+			order,
+			settings,
+			customer,
+			midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch
+		});
+	});
+	app.get("/api/orders/:code/messages", orderLookupLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const isAdmin = verifyAdminHeader(req).ok;
+		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		if (!isAdmin && !normalizeWA(claimedWa)) return res.status(401).json({
+			error: "Masukkan nomor WhatsApp pemesan untuk membuka percakapan.",
+			needsWa: true
+		});
+		const existing = await storeRepo.getOrderByCode(code);
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		const [messages, unread] = await Promise.all([storeRepo.getOrderMessages(code), storeRepo.getOrderMessageUnread(code)]);
+		res.set("Cache-Control", "no-store");
+		res.json({
+			messages,
+			unread
+		});
+	});
+	app.post("/api/orders/:code/messages", writeLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const isAdmin = verifyAdminHeader(req).ok;
+		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const existing = await storeRepo.getOrderByCode(code);
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		const body = normalizeMessageBody(req.body?.body);
+		const bodyError = messageBodyError(body);
+		if (bodyError) return res.status(400).json({ error: bodyError });
+		const sender = isAdmin ? "studio" : "customer";
+		const message = await storeRepo.createOrderMessage({
+			orderCode: code,
+			sender,
+			body
+		});
+		if (!message.body) return res.status(400).json({ error: "Pesan tidak boleh kosong." });
+		await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", isAdmin ? "MESSAGE_STUDIO" : "MESSAGE_CUSTOMER", code, messageSnippet(body, 140));
+		const env = getEnv();
+		if (env.waConfigured) {
+			const snippet = messageSnippet(body, 260);
+			if (sender === "customer" && env.adminWaNumber && env.adminWaNumber !== existing.wa) {
+				const adminMsg = `Pesan baru untuk ${code}\n${existing.name} (+${existing.wa})\n"${snippet}"\n\nBalas di panel admin: ${env.siteUrl}/admin/pesanan`;
+				const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+				await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `msg-admin-${code}-${message.id}`, wa.ok, wa.error);
+			}
+			if (sender === "studio") {
+				const customerMsg = `Halo ${existing.name}, ada pesan baru dari studio untuk pesanan ${code}:\n\n"${snippet}"\n\nLihat & balas: ${env.siteUrl}/lacak/${code}`;
+				const wa = await sendWhatsAppMessage(existing.wa, customerMsg);
+				await storeRepo.enqueueWaOutbox(existing.wa, customerMsg, `msg-customer-${code}-${message.id}`, wa.ok, wa.error);
+			}
+		}
+		if (sender === "customer") await notifyAdmins({
+			title: `Pesan baru dari ${existing.name}`,
+			body: `${code} • "${messageSnippet(body, 140)}"`,
+			url: "/admin/pesanan",
+			tag: `chat-${code}`,
+			data: {
+				kind: "customer-message",
+				orderCode: code
+			}
+		});
+		else await notifyCustomer(existing.wa, {
+			title: `Studio membalas pesanan ${code}`,
+			body: messageSnippet(body, 160),
+			url: `/lacak/${code}`,
+			tag: `chat-${code}`,
+			data: {
+				kind: "studio-message",
+				orderCode: code
+			}
+		});
+		res.status(201).json({ message });
+	});
+	app.patch("/api/orders/:code/messages/read", writeLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const isAdmin = verifyAdminHeader(req).ok;
+		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const existing = await storeRepo.getOrderByCode(code);
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		const updated = await storeRepo.markOrderMessagesRead(code, isAdmin ? "studio" : "customer");
+		res.json({
+			ok: true,
+			updated
+		});
+	});
+	app.get("/api/orders/:code/proofs", orderLookupLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const isAdmin = verifyAdminHeader(req).ok;
+		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		if (!isAdmin && !normalizeWA(claimedWa)) return res.status(401).json({
+			error: "Masukkan nomor WhatsApp pemesan untuk membuka proof desain.",
+			needsWa: true
+		});
+		const existing = await storeRepo.getOrderByCode(code);
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		const proofs = await storeRepo.getOrderProofs(code);
+		res.set("Cache-Control", "no-store");
+		res.json({
+			proofs,
+			latest: latestProof(proofs)
+		});
+	});
+	app.post("/api/orders/:code/proofs", writeLimiter(), async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Hanya studio yang dapat mengirim proof desain." });
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const fileLink = normalizeProofLink(req.body?.fileLink);
+		const linkError = proofLinkError(fileLink);
+		if (linkError) return res.status(400).json({ error: linkError });
+		const note = normalizeProofNote(req.body?.note);
+		const noteError = proofNoteError(note);
+		if (noteError) return res.status(400).json({ error: noteError });
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		if (existing.status === "selesai" || existing.status === "batal") return res.status(409).json({ error: "Pesanan sudah selesai atau dibatalkan, proof baru tidak diperlukan." });
+		const proofs = await storeRepo.getOrderProofs(code);
+		if (latestProof(proofs)?.status === "menunggu") return res.status(409).json({ error: "Versi proof terakhir masih menunggu keputusan pelanggan." });
+		const proof = await storeRepo.createOrderProof({
+			orderCode: code,
+			fileLink,
+			note
+		});
+		await storeRepo.addAudit(auth.actor, "PROOF_PUBLISHED", code, `Proof v${proof.version} dikirim: ${fileLink}`);
+		const env = getEnv();
+		if (env.waConfigured) {
+			const waMsg = formatProofPublishedWhatsApp({
+				code,
+				name: existing.name,
+				version: proof.version,
+				link: proof.file_link,
+				note: proof.note,
+				siteUrl: env.siteUrl
+			});
+			const wa = await sendWhatsAppMessage(existing.wa, waMsg);
+			await storeRepo.enqueueWaOutbox(existing.wa, waMsg, `proof-published-${code}-${proof.version}`, wa.ok, wa.error);
+		}
+		await notifyCustomer(existing.wa, {
+			title: `Proof desain v${proof.version} siap`,
+			body: `Pesanan ${code}: tinjau dan setujui desain sebelum produksi.`,
+			url: `/lacak/${code}`,
+			tag: `proof-${code}`,
+			data: {
+				kind: "proof-published",
+				orderCode: code,
+				proofId: proof.id
+			}
+		});
+		res.status(201).json({
+			proof,
+			proofs: [...proofs, proof]
+		});
+	});
+	app.post("/api/orders/:code/proofs/:proofId/decision", writeLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		if (verifyAdminHeader(req).ok) return res.status(403).json({ error: "Keputusan proof hanya dapat dilakukan oleh pelanggan pemesan." });
+		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const existing = await storeRepo.getOrderByCode(code);
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
+		if (!existing || !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		if (existing.status === "batal") return res.status(409).json({ error: "Pesanan ini sudah dibatalkan." });
+		const decision = String(req.body?.decision ?? "");
+		if (decision !== "approve" && decision !== "revisi") return res.status(400).json({ error: "Pilih setujui atau minta revisi." });
+		const feedback = normalizeProofFeedback(req.body?.feedback);
+		if (decision === "revisi") {
+			const feedbackError = proofFeedbackError(feedback);
+			if (feedbackError) return res.status(400).json({ error: feedbackError });
+		}
+		const target = (await storeRepo.getOrderProofs(code)).find((proof) => proof.id === String(req.params.proofId ?? ""));
+		if (!target) return res.status(404).json({ error: "Proof desain tidak ditemukan." });
+		if (target.status !== "menunggu") return res.status(409).json({ error: "Proof ini sudah diputuskan. Tunggu versi proof berikutnya dari studio." });
+		const proof = await storeRepo.decideOrderProof({
+			orderCode: code,
+			proofId: target.id,
+			decision,
+			feedback: decision === "revisi" ? feedback : ""
+		});
+		if (!proof) return res.status(409).json({ error: "Proof sudah diputuskan. Muat ulang halaman untuk melihat status terbaru." });
+		await storeRepo.addAudit("pelanggan", decision === "approve" ? "PROOF_APPROVED" : "PROOF_REVISION", code, decision === "approve" ? `Proof v${proof.version} disetujui` : `Proof v${proof.version}: ${feedback.slice(0, 300)}`);
+		const env = getEnv();
+		if (env.waConfigured && env.adminWaNumber) {
+			const waMsg = formatProofDecisionWhatsApp({
+				code,
+				name: existing.name,
+				version: proof.version,
+				decision,
+				feedback,
+				siteUrl: env.siteUrl
+			});
+			const wa = await sendWhatsAppMessage(env.adminWaNumber, waMsg);
+			await storeRepo.enqueueWaOutbox(env.adminWaNumber, waMsg, `proof-decision-${code}-${proof.version}-${decision}`, wa.ok, wa.error);
+		}
+		await notifyAdmins({
+			title: decision === "approve" ? `Proof v${proof.version} disetujui` : `Revisi diminta untuk ${code}`,
+			body: decision === "approve" ? `${existing.name} menyetujui proof. Pesanan siap lanjut produksi.` : `${existing.name}: "${feedback.slice(0, 140)}"`,
+			url: "/admin/pesanan",
+			tag: `proof-decision-${code}`,
+			data: {
+				kind: "proof-decision",
+				orderCode: code,
+				decision
+			}
+		});
+		res.json({
+			proof,
+			latest: proof
+		});
+	});
+	app.post("/api/orders/:code/payment-proof", writeLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const note = String(req.body?.note ?? "").trim().slice(0, 500);
+		if (note.length < 4) return res.status(400).json({ error: "Tulis nama pengirim atau nomor referensi transfer." });
+		const existing = await storeRepo.getOrderByCode(code);
+		const isAdmin = verifyAdminHeader(req).ok;
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
+		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		if (existing.paid) return res.status(409).json({ error: "Pesanan ini sudah lunas." });
+		if (existing.payment_status === "pending_review") return res.status(409).json({ error: "Bukti pembayaran pesanan ini sedang menunggu pemeriksaan admin." });
+		const order = await storeRepo.saveManualPaymentProof(code, note);
+		if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", "PAYMENT_PROOF_SUBMITTED", code, note);
+		if (!isAdmin) await notifyAdmins({
+			title: `Bukti bayar masuk ${code}`,
+			body: `${order.name} mengirim bukti transfer. Cek dan verifikasi pembayaran.`,
+			url: "/admin/pembayaran",
+			tag: `payment-${code}`,
+			data: {
+				kind: "payment-proof",
+				orderCode: code
+			}
+		});
+		res.json({ order });
+	});
+	app.post("/api/orders/:code/cancel-request", writeLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.params.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const reason = normalizeCancelReason(req.body?.reason);
+		const reasonError = cancelReasonError(reason);
+		if (reasonError) return res.status(400).json({ error: reasonError });
+		const existing = await storeRepo.getOrderByCode(code);
+		const isAdmin = verifyAdminHeader(req).ok;
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
+		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		const blocker = cancelRequestBlocker(existing);
+		if (blocker) return res.status(409).json({ error: blocker });
+		const order = await storeRepo.saveCancelRequest(code, reason);
+		if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", "CANCEL_REQUESTED", code, reason);
+		if (!isAdmin) await notifyAdmins({
+			title: `Permintaan batal ${code}`,
+			body: `${order.name}: "${reason.slice(0, 140)}"`,
+			url: "/admin/pesanan",
+			tag: `cancel-${code}`,
+			data: {
+				kind: "cancel-request",
+				orderCode: code
+			}
+		});
+		const env = getEnv();
+		if (env.waConfigured && env.adminWaNumber) {
+			const adminMsg = `Permintaan pembatalan ${code}\n${order.name} (+${order.wa})\n${order.service_label}\nAlasan: ${reason}\n\nTinjau di panel admin: ${env.siteUrl}/admin/pesanan`;
+			const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
+			await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `cancel-${code}-${Date.now()}`, wa.ok, wa.error);
+		}
+		res.json({ order });
+	});
 }
-
 // server/gateways/midtrans.ts
-import crypto5 from "node:crypto";
-import QRCode from "qrcode";
 var EXPIRY_MINUTES = 60;
 function midtransBaseUrl() {
-  const env = getEnv();
-  return env.midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
+	return getEnv().midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
 }
 function midtransAuthHeader() {
-  const env = getEnv();
-  return `Basic ${Buffer.from(`${env.midtransServerKey}:`).toString("base64")}`;
+	const env = getEnv();
+	return `Basic ${Buffer.from(`${env.midtransServerKey}:`).toString("base64")}`;
 }
 function makeUniqueMidtransOrderId(code, method, price, attempt = 1) {
-  const digest = crypto5.createHash("sha256").update(`${code}|${method}|${Math.round(price)}|${attempt}`).digest("hex").slice(0, 8).toUpperCase();
-  return `${code}-P${digest}`;
+	return `${code}-P${crypto.createHash("sha256").update(`${code}|${method}|${Math.round(price)}|${attempt}`).digest("hex").slice(0, 8).toUpperCase()}`;
 }
 async function qrDataUrlFromString(qrString) {
-  return QRCode.toDataURL(qrString, {
-    margin: 1,
-    width: 512,
-    errorCorrectionLevel: "M",
-    color: { dark: "#09090b", light: "#ffffff" }
-  });
+	return QRCode.toDataURL(qrString, {
+		margin: 1,
+		width: 512,
+		errorCorrectionLevel: "M",
+		color: {
+			dark: "#09090b",
+			light: "#ffffff"
+		}
+	});
 }
 async function createMidtransCharge(order, method, attempt = 1) {
-  const env = getEnv();
-  if (!env.midtrans.enabled) {
-    throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
-  }
-  if (env.midtrans.mismatch) {
-    throw new Error(
-      `Konfigurasi Midtrans tidak cocok (${env.midtrans.keyEnvironment} vs ${env.midtrans.environment}).`
-    );
-  }
-  const meta = GATEWAY_PAYMENT_METHODS.find((m) => m.id === method);
-  if (!meta) {
-    throw new Error("Metode pembayaran gateway tidak dikenal.");
-  }
-  const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
-  const body = {
-    payment_type: meta.kind === "qris" ? "qris" : "bank_transfer",
-    transaction_details: {
-      order_id: orderIdUsed,
-      gross_amount: Math.round(order.price)
-    },
-    customer_details: {
-      first_name: order.name,
-      phone: order.wa
-    },
-    custom_expiry: {
-      expiry_duration: EXPIRY_MINUTES,
-      unit: "minute"
-    }
-  };
-  if (meta.kind === "qris") {
-    body.qris = { acquirer: "gopay" };
-  } else {
-    body.bank_transfer = { bank: method.replace("_va", "") };
-  }
-  const response = await fetch(`${midtransBaseUrl()}/v2/charge`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json",
-      authorization: midtransAuthHeader(),
-      "Idempotency-Key": orderIdUsed
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(2e4)
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok || !data?.transaction_id || !data.transaction_status) {
-    throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
-  }
-  const qrString = data.qr_string;
-  let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
-  if (!qrDataUrl && method === "qris") {
-    const action = data.actions?.find((item) => item.name === "generate-qr-code-v2") ?? data.actions?.find((item) => item.name === "generate-qr-code");
-    if (action?.url) {
-      const qrRes = await fetch(action.url, {
-        headers: { authorization: midtransAuthHeader() },
-        signal: AbortSignal.timeout(12e3)
-      }).catch(() => null);
-      if (qrRes?.ok) {
-        const buf = Buffer.from(await qrRes.arrayBuffer());
-        const contentType = qrRes.headers.get("content-type") ?? "image/png";
-        qrDataUrl = `data:${contentType};base64,${buf.toString("base64")}`;
-      }
-    }
-  }
-  const va = data.va_numbers?.[0];
-  const expiresAt = data.expiry_time ? (/* @__PURE__ */ new Date(data.expiry_time.replace(" ", "T") + "+07:00")).toISOString() : new Date(Date.now() + EXPIRY_MINUTES * 6e4).toISOString();
-  return {
-    method,
-    transactionId: data.transaction_id,
-    orderIdUsed: data.order_id ?? orderIdUsed,
-    status: data.transaction_status,
-    expiresAt,
-    qrString,
-    qrDataUrl,
-    vaNumber: va?.va_number ?? data.permata_va_number,
-    bank: meta.bank ?? va?.bank?.toUpperCase()
-  };
+	const env = getEnv();
+	if (!env.midtrans.enabled) throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
+	if (env.midtrans.mismatch) throw new Error(`Konfigurasi Midtrans tidak cocok (${env.midtrans.keyEnvironment} vs ${env.midtrans.environment}).`);
+	const meta = GATEWAY_PAYMENT_METHODS.find((m) => m.id === method);
+	if (!meta) throw new Error("Metode pembayaran gateway tidak dikenal.");
+	const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
+	const body = {
+		payment_type: meta.kind === "qris" ? "qris" : "bank_transfer",
+		transaction_details: {
+			order_id: orderIdUsed,
+			gross_amount: Math.round(order.price)
+		},
+		customer_details: {
+			first_name: order.name,
+			phone: order.wa
+		},
+		custom_expiry: {
+			expiry_duration: EXPIRY_MINUTES,
+			unit: "minute"
+		}
+	};
+	if (meta.kind === "qris") body.qris = { acquirer: "gopay" };
+	else body.bank_transfer = { bank: method.replace("_va", "") };
+	const response = await fetch(`${midtransBaseUrl()}/v2/charge`, {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			accept: "application/json",
+			authorization: midtransAuthHeader(),
+			"Idempotency-Key": orderIdUsed
+		},
+		body: JSON.stringify(body),
+		signal: AbortSignal.timeout(2e4)
+	});
+	const data = await response.json().catch(() => null);
+	if (!response.ok || !data?.transaction_id || !data.transaction_status) throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
+	const qrString = data.qr_string;
+	let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
+	if (!qrDataUrl && method === "qris") {
+		const action = data.actions?.find((item) => item.name === "generate-qr-code-v2") ?? data.actions?.find((item) => item.name === "generate-qr-code");
+		if (action?.url) {
+			const qrRes = await fetch(action.url, {
+				headers: { authorization: midtransAuthHeader() },
+				signal: AbortSignal.timeout(12e3)
+			}).catch(() => null);
+			if (qrRes?.ok) {
+				const buf = Buffer.from(await qrRes.arrayBuffer());
+				qrDataUrl = `data:${qrRes.headers.get("content-type") ?? "image/png"};base64,${buf.toString("base64")}`;
+			}
+		}
+	}
+	const va = data.va_numbers?.[0];
+	const expiresAt = data.expiry_time ? (/* @__PURE__ */ new Date(data.expiry_time.replace(" ", "T") + "+07:00")).toISOString() : new Date(Date.now() + EXPIRY_MINUTES * 6e4).toISOString();
+	return {
+		method,
+		transactionId: data.transaction_id,
+		orderIdUsed: data.order_id ?? orderIdUsed,
+		status: data.transaction_status,
+		expiresAt,
+		qrString,
+		qrDataUrl,
+		vaNumber: va?.va_number ?? data.permata_va_number,
+		bank: meta.bank ?? va?.bank?.toUpperCase()
+	};
 }
 async function getMidtransStatus(orderIdUsed) {
-  const env = getEnv();
-  if (!env.midtrans.enabled) return null;
-  const response = await fetch(
-    `${midtransBaseUrl()}/v2/${encodeURIComponent(orderIdUsed)}/status`,
-    {
-      method: "GET",
-      headers: {
-        accept: "application/json",
-        authorization: midtransAuthHeader()
-      },
-      signal: AbortSignal.timeout(15e3)
-    }
-  );
-  if (!response.ok) return null;
-  const data = await response.json().catch(() => null);
-  if (!data?.transaction_status || !data.gross_amount) return null;
-  return {
-    transactionStatus: data.transaction_status,
-    fraudStatus: data.fraud_status,
-    grossAmount: data.gross_amount,
-    transactionId: data.transaction_id,
-    paymentType: data.payment_type
-  };
+	if (!getEnv().midtrans.enabled) return null;
+	const response = await fetch(`${midtransBaseUrl()}/v2/${encodeURIComponent(orderIdUsed)}/status`, {
+		method: "GET",
+		headers: {
+			accept: "application/json",
+			authorization: midtransAuthHeader()
+		},
+		signal: AbortSignal.timeout(15e3)
+	});
+	if (!response.ok) return null;
+	const data = await response.json().catch(() => null);
+	if (!data?.transaction_status || !data.gross_amount) return null;
+	return {
+		transactionStatus: data.transaction_status,
+		fraudStatus: data.fraud_status,
+		grossAmount: data.gross_amount,
+		transactionId: data.transaction_id,
+		paymentType: data.payment_type
+	};
 }
 function verifyMidtransSignature(orderId, statusCode, grossAmount, given) {
-  if (!/^[0-9a-f]{128}$/i.test(given)) return false;
-  const env = getEnv();
-  const actual = Buffer.from(given, "hex");
-  const keys = [env.midtransSignatureKey, env.midtransServerKey].filter(Boolean);
-  return keys.some((key) => {
-    const expectedHex = crypto5.createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${key}`).digest("hex");
-    const expected = Buffer.from(expectedHex, "hex");
-    return expected.length === actual.length && crypto5.timingSafeEqual(expected, actual);
-  });
+	if (!/^[0-9a-f]{128}$/i.test(given)) return false;
+	const env = getEnv();
+	const actual = Buffer.from(given, "hex");
+	return [env.midtransSignatureKey, env.midtransServerKey].filter(Boolean).some((key) => {
+		const expectedHex = crypto.createHash("sha512").update(`${orderId}${statusCode}${grossAmount}${key}`).digest("hex");
+		const expected = Buffer.from(expectedHex, "hex");
+		return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+	});
 }
 function isMidtransSettled(status) {
-  return status === "settlement" || status === "capture";
+	return status === "settlement" || status === "capture";
 }
-
 // server/routes/payment.ts
-function mountPaymentRoutes(app2) {
-  app2.post("/api/payment/charge", writeLimiter(), async (req, res) => {
-    const env = getEnv();
-    if (!env.midtrans.enabled) {
-      return res.status(503).json({ error: "Payment gateway Midtrans belum diaktifkan." });
-    }
-    const code = normalizeCode(String(req.body?.code ?? ""));
-    if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-    const method = String(req.body?.method ?? "qris");
-    const order = await storeRepo.getOrderByCode(code);
-    const isAdmin = verifyAdminHeader(req).ok;
-    if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) {
-      return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    if (order.paid) return res.status(400).json({ error: "Pesanan ini sudah lunas." });
-    if (!order.price || order.price < 1e3) {
-      return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
-    }
-    try {
-      const pending = await storeRepo.getPendingMidtransCharge(order);
-      const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (method === "qris" ? pending.qr_string : pending.va_number);
-      if (pending && reusable) {
-        return res.json({
-          method,
-          transactionId: pending.order_id_used,
-          orderIdUsed: pending.order_id_used,
-          status: "pending",
-          expiresAt: pending.expires_at,
-          qrString: pending.qr_string,
-          qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
-          vaNumber: pending.va_number,
-          bank: pending.bank
-        });
-      }
-      const charge = await createMidtransCharge(
-        { code: order.code, price: order.price, name: order.name, wa: order.wa },
-        method,
-        Date.now()
-      );
-      await storeRepo.saveMidtransCharge(order.id, {
-        order_code: order.code,
-        provider: "midtrans",
-        method: charge.method,
-        amount: order.price,
-        status: "pending",
-        order_id_used: charge.orderIdUsed,
-        expires_at: charge.expiresAt,
-        qr_string: charge.qrString,
-        va_number: charge.vaNumber,
-        bank: charge.bank
-      });
-      await storeRepo.addAudit("pelanggan", "MIDTRANS_CHARGE_CREATED", order.code, `${charge.method} \xB7 ${charge.orderIdUsed}`);
-      res.json(charge);
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : "Gagal membuat tagihan Midtrans."
-      });
-    }
-  });
-  app2.get("/api/payment/status", orderLookupLimiter(), async (req, res) => {
-    const code = normalizeCode(String(req.query.code ?? ""));
-    if (!isValidCode(code)) {
-      return res.status(400).json({ ok: false, error: "Kode pesanan tidak valid." });
-    }
-    const order = await storeRepo.getOrderByCode(code);
-    const isAdmin = verifyAdminHeader(req).ok;
-    if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) {
-      return res.status(404).json({ ok: false, error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-    }
-    res.set("Cache-Control", "no-store");
-    if (order.paid) return res.json({ ok: true, paid: true, status: order.status });
-    const pending = await storeRepo.getPendingMidtransCharge(order);
-    if (!pending?.order_id_used) {
-      return res.json({ ok: true, paid: false, pending: false, status: order.status });
-    }
-    const status = await getMidtransStatus(pending.order_id_used).catch(
-      logger.swallow(null, { msg: "midtrans status check failed (reusable charge)", fields: { txId: pending.order_id_used } })
-    );
-    const amountMatches = Boolean(status && matchesMidtransInvoice({
-      receivedOrderId: pending.order_id_used,
-      expectedOrderId: pending.order_id_used,
-      notificationAmount: pending.amount,
-      transactionAmount: status.grossAmount,
-      invoiceAmount: pending.amount,
-      orderAmount: order.price
-    }));
-    if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
-      const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
-      if (!updated) return res.status(409).json({ ok: false, error: "Invoice tidak lagi cocok dengan pesanan." });
-      await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
-      await notifyCustomer(order.wa, {
-        title: `Pembayaran ${order.code} lunas`,
-        body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
-        url: `/lacak/${order.code}`,
-        tag: `paid-${order.code}`,
-        data: { kind: "payment-settled", orderCode: order.code }
-      });
-      return res.json({ ok: true, paid: true, status: updated.status });
-    }
-    res.json({
-      ok: true,
-      paid: false,
-      pending: true,
-      method: pending.method,
-      expiresAt: pending.expires_at,
-      transactionStatus: status?.transactionStatus ?? "pending"
-    });
-  });
-  app2.post("/api/payment/webhook", webhookLimiter(), async (req, res) => {
-    const env = getEnv();
-    if (!env.midtrans.enabled) return res.status(503).json({ ok: false });
-    const body = req.body ?? {};
-    const orderId = String(body.order_id ?? "");
-    const statusCode = String(body.status_code ?? "");
-    const grossAmount = String(body.gross_amount ?? "");
-    const signature = String(body.signature_key ?? "");
-    if (!orderId || !statusCode || !grossAmount || !signature) {
-      return res.status(400).json({ ok: false, error: "Payload tidak lengkap." });
-    }
-    if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) {
-      return res.status(403).json({ ok: false, error: "Signature tidak cocok." });
-    }
-    if (!/^INT-\d{9,12}(?:-P[A-Z0-9-]+)?$/i.test(orderId)) {
-      return res.status(400).json({ ok: false, error: "ID transaksi tidak valid." });
-    }
-    const fresh = await getMidtransStatus(orderId).catch(
-      logger.swallow(null, { msg: "midtrans status check failed (webhook)", fields: { txId: orderId } })
-    );
-    if (!fresh) return res.status(503).json({ ok: false, error: "Status transaksi belum dapat diverifikasi." });
-    const txStatus = fresh.transactionStatus;
-    const orderCode = orderCodeFromMidtransId(orderId);
-    if (!isValidCode(orderCode)) return res.status(400).json({ ok: false, error: "Referensi transaksi tidak valid." });
-    const order = await storeRepo.getOrderByCode(orderCode);
-    const pending = order ? await storeRepo.getPendingMidtransCharge(order) : null;
-    const expectedAmount = Number(grossAmount);
-    const freshAmount = Number(fresh.grossAmount);
-    const invoiceMatches = Boolean(order && pending && matchesMidtransInvoice({
-      receivedOrderId: orderId,
-      expectedOrderId: pending.order_id_used,
-      notificationAmount: expectedAmount,
-      transactionAmount: freshAmount,
-      invoiceAmount: pending.amount,
-      orderAmount: order.price
-    }));
-    if (isMidtransSettled(txStatus) && invoiceMatches) {
-      const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
-      if (updated) {
-        await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
-        await notifyCustomer(updated.wa, {
-          title: `Pembayaran ${orderCode} lunas`,
-          body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
-          url: `/lacak/${orderCode}`,
-          tag: `paid-${orderCode}`,
-          data: { kind: "payment-settled", orderCode }
-        });
-      }
-    }
-    res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
-  });
+function mountPaymentRoutes(app) {
+	app.post("/api/payment/charge", writeLimiter(), async (req, res) => {
+		if (!getEnv().midtrans.enabled) return res.status(503).json({ error: "Payment gateway Midtrans belum diaktifkan." });
+		const code = normalizeCode(String(req.body?.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+		const method = String(req.body?.method ?? "qris");
+		const order = await storeRepo.getOrderByCode(code);
+		const isAdmin = verifyAdminHeader(req).ok;
+		if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		if (order.paid) return res.status(400).json({ error: "Pesanan ini sudah lunas." });
+		if (!order.price || order.price < 1e3) return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
+		try {
+			const pending = await storeRepo.getPendingMidtransCharge(order);
+			const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (method === "qris" ? pending.qr_string : pending.va_number);
+			if (pending && reusable) return res.json({
+				method,
+				transactionId: pending.order_id_used,
+				orderIdUsed: pending.order_id_used,
+				status: "pending",
+				expiresAt: pending.expires_at,
+				qrString: pending.qr_string,
+				qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
+				vaNumber: pending.va_number,
+				bank: pending.bank
+			});
+			const charge = await createMidtransCharge({
+				code: order.code,
+				price: order.price,
+				name: order.name,
+				wa: order.wa
+			}, method, Date.now());
+			await storeRepo.saveMidtransCharge(order.id, {
+				order_code: order.code,
+				provider: "midtrans",
+				method: charge.method,
+				amount: order.price,
+				status: "pending",
+				order_id_used: charge.orderIdUsed,
+				expires_at: charge.expiresAt,
+				qr_string: charge.qrString,
+				va_number: charge.vaNumber,
+				bank: charge.bank
+			});
+			await storeRepo.addAudit("pelanggan", "MIDTRANS_CHARGE_CREATED", order.code, `${charge.method} · ${charge.orderIdUsed}`);
+			res.json(charge);
+		} catch (err) {
+			res.status(502).json({ error: err instanceof Error ? err.message : "Gagal membuat tagihan Midtrans." });
+		}
+	});
+	app.get("/api/payment/status", orderLookupLimiter(), async (req, res) => {
+		const code = normalizeCode(String(req.query.code ?? ""));
+		if (!isValidCode(code)) return res.status(400).json({
+			ok: false,
+			error: "Kode pesanan tidak valid."
+		});
+		const order = await storeRepo.getOrderByCode(code);
+		const isAdmin = verifyAdminHeader(req).ok;
+		if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) return res.status(404).json({
+			ok: false,
+			error: "Pesanan tidak ditemukan atau akses tidak sesuai."
+		});
+		res.set("Cache-Control", "no-store");
+		if (order.paid) return res.json({
+			ok: true,
+			paid: true,
+			status: order.status
+		});
+		const pending = await storeRepo.getPendingMidtransCharge(order);
+		if (!pending?.order_id_used) return res.json({
+			ok: true,
+			paid: false,
+			pending: false,
+			status: order.status
+		});
+		const status = await getMidtransStatus(pending.order_id_used).catch(logger.swallow(null, {
+			msg: "midtrans status check failed (reusable charge)",
+			fields: { txId: pending.order_id_used }
+		}));
+		const amountMatches = Boolean(status && matchesMidtransInvoice({
+			receivedOrderId: pending.order_id_used,
+			expectedOrderId: pending.order_id_used,
+			notificationAmount: pending.amount,
+			transactionAmount: status.grossAmount,
+			invoiceAmount: pending.amount,
+			orderAmount: order.price
+		}));
+		if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
+			const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
+			if (!updated) return res.status(409).json({
+				ok: false,
+				error: "Invoice tidak lagi cocok dengan pesanan."
+			});
+			await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
+			await notifyCustomer(order.wa, {
+				title: `Pembayaran ${order.code} lunas`,
+				body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
+				url: `/lacak/${order.code}`,
+				tag: `paid-${order.code}`,
+				data: {
+					kind: "payment-settled",
+					orderCode: order.code
+				}
+			});
+			return res.json({
+				ok: true,
+				paid: true,
+				status: updated.status
+			});
+		}
+		res.json({
+			ok: true,
+			paid: false,
+			pending: true,
+			method: pending.method,
+			expiresAt: pending.expires_at,
+			transactionStatus: status?.transactionStatus ?? "pending"
+		});
+	});
+	app.post("/api/payment/webhook", webhookLimiter(), async (req, res) => {
+		if (!getEnv().midtrans.enabled) return res.status(503).json({ ok: false });
+		const body = req.body ?? {};
+		const orderId = String(body.order_id ?? "");
+		const statusCode = String(body.status_code ?? "");
+		const grossAmount = String(body.gross_amount ?? "");
+		const signature = String(body.signature_key ?? "");
+		if (!orderId || !statusCode || !grossAmount || !signature) return res.status(400).json({
+			ok: false,
+			error: "Payload tidak lengkap."
+		});
+		if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) return res.status(403).json({
+			ok: false,
+			error: "Signature tidak cocok."
+		});
+		if (!/^INT-\d{9,12}(?:-P[A-Z0-9-]+)?$/i.test(orderId)) return res.status(400).json({
+			ok: false,
+			error: "ID transaksi tidak valid."
+		});
+		const fresh = await getMidtransStatus(orderId).catch(logger.swallow(null, {
+			msg: "midtrans status check failed (webhook)",
+			fields: { txId: orderId }
+		}));
+		if (!fresh) return res.status(503).json({
+			ok: false,
+			error: "Status transaksi belum dapat diverifikasi."
+		});
+		const txStatus = fresh.transactionStatus;
+		const orderCode = orderCodeFromMidtransId(orderId);
+		if (!isValidCode(orderCode)) return res.status(400).json({
+			ok: false,
+			error: "Referensi transaksi tidak valid."
+		});
+		const order = await storeRepo.getOrderByCode(orderCode);
+		const pending = order ? await storeRepo.getPendingMidtransCharge(order) : null;
+		const expectedAmount = Number(grossAmount);
+		const freshAmount = Number(fresh.grossAmount);
+		const invoiceMatches = Boolean(order && pending && matchesMidtransInvoice({
+			receivedOrderId: orderId,
+			expectedOrderId: pending.order_id_used,
+			notificationAmount: expectedAmount,
+			transactionAmount: freshAmount,
+			invoiceAmount: pending.amount,
+			orderAmount: order.price
+		}));
+		if (isMidtransSettled(txStatus) && invoiceMatches) {
+			const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
+			if (updated) {
+				await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
+				await notifyCustomer(updated.wa, {
+					title: `Pembayaran ${orderCode} lunas`,
+					body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
+					url: `/lacak/${orderCode}`,
+					tag: `paid-${orderCode}`,
+					data: {
+						kind: "payment-settled",
+						orderCode
+					}
+				});
+			}
+		}
+		res.json({
+			ok: true,
+			code: orderCode,
+			transactionStatus: txStatus
+		});
+	});
 }
-
 // server/lib/validate.ts
+/**
+* Validasi input terpusat untuk endpoint API.
+* Tujuan: mengurangi repetisi `String(x ?? '').trim()` dan panjang minimum
+* yang tersebar di banyak route handler.
+*/
 function str(value, fallback = "") {
-  return typeof value === "string" ? value : fallback;
+	return typeof value === "string" ? value : fallback;
 }
 function trim(value, fallback = "") {
-  return str(value, fallback).trim();
+	return str(value, fallback).trim();
 }
 function trimUpper(value) {
-  return trim(value).toUpperCase();
+	return trim(value).toUpperCase();
 }
+/** Pastikan body minimal sebuah object (bukan null/array/string). */
 function isPlainObject(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-
 // server/routes/quote.ts
+/** Terima hanya skalar dari body; object/array diabaikan alih-alih dikonversi diam-diam. */
 function scalarInput(value) {
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string") return value;
-  return null;
+	if (typeof value === "number" && Number.isFinite(value)) return value;
+	if (typeof value === "string") return value;
+	return null;
 }
-function mountQuoteRoutes(app2) {
-  app2.post("/api/quote", writeLimiter(), async (req, res) => {
-    const body = isPlainObject(req.body) ? req.body : {};
-    const serviceId = trim(body.serviceId);
-    if (!serviceId) return badRequest(res, "serviceId wajib diisi.");
-    const includeInactive = verifyAdminHeader(req).ok && body.includeInactive === true;
-    const services = await storeRepo.getServices(includeInactive);
-    const service = services.find((candidate) => candidate.id === serviceId);
-    if (!service) return notFound(res, "Layanan tidak ditemukan atau sedang nonaktif.");
-    if (!(Number(service.price_from) > 0)) {
-      return res.status(422).json({
-        error: "Harga layanan ini ditetapkan setelah brief masuk. Hubungi studio untuk penawaran.",
-        priceOnRequest: true
-      });
-    }
-    const quote = calculateQuote(service, {
-      qty: scalarInput(body.qty),
-      widthCm: scalarInput(body.widthCm),
-      heightCm: scalarInput(body.heightCm),
-      selected: isPlainObject(body.selected) ? body.selected : null
-    });
-    if (quote.error || quote.price == null || !quote.snapshot) {
-      return badRequest(res, quote.error || "Spesifikasi belum lengkap.");
-    }
-    let discount = 0;
-    let promoCode = null;
-    let promoError = null;
-    const promoInput = trimUpper(body.promoCode);
-    if (promoInput) {
-      const promo = await storeRepo.findPromoByCode(promoInput);
-      const result = calculatePromoDiscount(promo, quote.price);
-      if (result.error || !promo) {
-        promoError = result.error || "Kode promo tidak ditemukan.";
-      } else {
-        discount = result.discount;
-        promoCode = promo.code;
-      }
-    }
-    const payload = {
-      serviceId: service.id,
-      serviceName: service.name,
-      price: quote.price,
-      subtotal: quote.price,
-      discount,
-      total: Math.max(0, quote.price - discount),
-      promoCode,
-      promoError,
-      qty: quote.qty,
-      area: quote.area,
-      unit: quote.unit,
-      unitRate: quote.unitRate,
-      lines: quote.lines,
-      options: quote.options,
-      snapshot: quote.snapshot
-    };
-    res.set("Cache-Control", "no-store");
-    res.json({ quote: payload });
-  });
+function mountQuoteRoutes(app) {
+	app.post("/api/quote", writeLimiter(), async (req, res) => {
+		const body = isPlainObject(req.body) ? req.body : {};
+		const serviceId = trim(body.serviceId);
+		if (!serviceId) return badRequest(res, "serviceId wajib diisi.");
+		const includeInactive = verifyAdminHeader(req).ok && body.includeInactive === true;
+		const service = (await storeRepo.getServices(includeInactive)).find((candidate) => candidate.id === serviceId);
+		if (!service) return notFound(res, "Layanan tidak ditemukan atau sedang nonaktif.");
+		if (!(Number(service.price_from) > 0)) return res.status(422).json({
+			error: "Harga layanan ini ditetapkan setelah brief masuk. Hubungi studio untuk penawaran.",
+			priceOnRequest: true
+		});
+		const quote = calculateQuote(service, {
+			qty: scalarInput(body.qty),
+			widthCm: scalarInput(body.widthCm),
+			heightCm: scalarInput(body.heightCm),
+			selected: isPlainObject(body.selected) ? body.selected : null
+		});
+		if (quote.error || quote.price == null || !quote.snapshot) return badRequest(res, quote.error || "Spesifikasi belum lengkap.");
+		let discount = 0;
+		let promoCode = null;
+		let promoError = null;
+		const promoInput = trimUpper(body.promoCode);
+		if (promoInput) {
+			const promo = await storeRepo.findPromoByCode(promoInput);
+			const result = calculatePromoDiscount(promo, quote.price);
+			if (result.error || !promo) promoError = result.error || "Kode promo tidak ditemukan.";
+			else {
+				discount = result.discount;
+				promoCode = promo.code;
+			}
+		}
+		const payload = {
+			serviceId: service.id,
+			serviceName: service.name,
+			price: quote.price,
+			subtotal: quote.price,
+			discount,
+			total: Math.max(0, quote.price - discount),
+			promoCode,
+			promoError,
+			qty: quote.qty,
+			area: quote.area,
+			unit: quote.unit,
+			unitRate: quote.unitRate,
+			lines: quote.lines,
+			options: quote.options,
+			snapshot: quote.snapshot
+		};
+		res.set("Cache-Control", "no-store");
+		res.json({ quote: payload });
+	});
 }
-
-// server/routes/drive.ts
-import crypto7 from "node:crypto";
-
 // server/gateways/drive.ts
-import crypto6 from "node:crypto";
 var cachedToken = null;
 function createUploadToken(sessionId) {
-  const env = getEnv();
-  const expiresAt = Date.now() + 2 * 60 * 60 * 1e3;
-  const nonce = crypto6.randomBytes(8).toString("hex");
-  const payload = `${sessionId}.${expiresAt}.${nonce}`;
-  const sig = crypto6.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
-  return `${payload}.${sig}`;
+	const env = getEnv();
+	const payload = `${sessionId}.${Date.now() + 72e5}.${crypto.randomBytes(8).toString("hex")}`;
+	return `${payload}.${crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex")}`;
 }
 function verifyUploadToken(token) {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 4) return null;
-  const [sessionId, expStr, nonce, sig] = parts;
-  const expiresAt = Number(expStr);
-  if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
-  const env = getEnv();
-  const payload = `${sessionId}.${expStr}.${nonce}`;
-  const expected = crypto6.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto6.timingSafeEqual(a, b)) return null;
-  return { sessionId };
+	if (!token) return null;
+	const parts = token.split(".");
+	if (parts.length !== 4) return null;
+	const [sessionId, expStr, nonce, sig] = parts;
+	const expiresAt = Number(expStr);
+	if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
+	const env = getEnv();
+	const payload = `${sessionId}.${expStr}.${nonce}`;
+	const expected = crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
+	const a = Buffer.from(sig);
+	const b = Buffer.from(expected);
+	if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+	return { sessionId };
 }
 function parseServiceAccountCredentials(raw) {
-  const trimmed = raw.trim();
-  const jsonText = trimmed.startsWith("{") ? trimmed : Buffer.from(trimmed, "base64").toString("utf8");
-  const parsed = JSON.parse(jsonText);
-  if (!parsed.client_email || !parsed.private_key) {
-    throw new Error("Format JSON service account Google Drive tidak lengkap.");
-  }
-  return {
-    client_email: parsed.client_email,
-    private_key: parsed.private_key.replace(/\\n/g, "\n")
-  };
+	const trimmed = raw.trim();
+	const jsonText = trimmed.startsWith("{") ? trimmed : Buffer.from(trimmed, "base64").toString("utf8");
+	const parsed = JSON.parse(jsonText);
+	if (!parsed.client_email || !parsed.private_key) throw new Error("Format JSON service account Google Drive tidak lengkap.");
+	return {
+		client_email: parsed.client_email,
+		private_key: parsed.private_key.replace(/\\n/g, "\n")
+	};
 }
 async function getDriveAccessToken() {
-  if (cachedToken && Date.now() < cachedToken.expiresAt - 6e4) {
-    return cachedToken.value;
-  }
-  const env = getEnv();
-  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
-  const saRaw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || process.env.GDRIVE_SERVICE_ACCOUNT || "").trim();
-  if (env.driveAuthMode === "oauth" && clientId && clientSecret && refreshToken) {
-    const response2 = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        refresh_token: refreshToken,
-        grant_type: "refresh_token"
-      }),
-      signal: AbortSignal.timeout(15e3)
-    });
-    if (!response2.ok) {
-      throw new Error(`Gagal refresh token Google OAuth (HTTP ${response2.status})`);
-    }
-    const data2 = await response2.json();
-    cachedToken = {
-      value: data2.access_token,
-      expiresAt: Date.now() + (data2.expires_in || 3600) * 1e3
-    };
-    return data2.access_token;
-  }
-  if (!saRaw) {
-    throw new Error("Kredensial Google Drive belum dikonfigurasi.");
-  }
-  const creds = parseServiceAccountCredentials(saRaw);
-  const now = Math.floor(Date.now() / 1e3);
-  const encode = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
-  const unsigned = `${encode({ alg: "RS256", typ: "JWT" })}.${encode({
-    iss: creds.client_email,
-    scope: "https://www.googleapis.com/auth/drive.file",
-    aud: "https://oauth2.googleapis.com/token",
-    exp: now + 3600,
-    iat: now
-  })}`;
-  const sig = crypto6.sign("RSA-SHA256", Buffer.from(unsigned), crypto6.createPrivateKey(creds.private_key)).toString("base64url");
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: `${unsigned}.${sig}`
-    }),
-    signal: AbortSignal.timeout(15e3)
-  });
-  if (!response.ok) {
-    throw new Error(`Gagal autentikasi service account Google (HTTP ${response.status})`);
-  }
-  const data = await response.json();
-  cachedToken = {
-    value: data.access_token,
-    expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
-  };
-  return data.access_token;
+	if (cachedToken && Date.now() < cachedToken.expiresAt - 6e4) return cachedToken.value;
+	const env = getEnv();
+	const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+	const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+	const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
+	const saRaw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || process.env.GDRIVE_SERVICE_ACCOUNT || "").trim();
+	if (env.driveAuthMode === "oauth" && clientId && clientSecret && refreshToken) {
+		const response = await fetch("https://oauth2.googleapis.com/token", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({
+				client_id: clientId,
+				client_secret: clientSecret,
+				refresh_token: refreshToken,
+				grant_type: "refresh_token"
+			}),
+			signal: AbortSignal.timeout(15e3)
+		});
+		if (!response.ok) throw new Error(`Gagal refresh token Google OAuth (HTTP ${response.status})`);
+		const data = await response.json();
+		cachedToken = {
+			value: data.access_token,
+			expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
+		};
+		return data.access_token;
+	}
+	if (!saRaw) throw new Error("Kredensial Google Drive belum dikonfigurasi.");
+	const creds = parseServiceAccountCredentials(saRaw);
+	const now = Math.floor(Date.now() / 1e3);
+	const encode = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+	const unsigned = `${encode({
+		alg: "RS256",
+		typ: "JWT"
+	})}.${encode({
+		iss: creds.client_email,
+		scope: "https://www.googleapis.com/auth/drive.file",
+		aud: "https://oauth2.googleapis.com/token",
+		exp: now + 3600,
+		iat: now
+	})}`;
+	const sig = crypto.sign("RSA-SHA256", Buffer.from(unsigned), crypto.createPrivateKey(creds.private_key)).toString("base64url");
+	const response = await fetch("https://oauth2.googleapis.com/token", {
+		method: "POST",
+		headers: { "content-type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({
+			grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+			assertion: `${unsigned}.${sig}`
+		}),
+		signal: AbortSignal.timeout(15e3)
+	});
+	if (!response.ok) throw new Error(`Gagal autentikasi service account Google (HTTP ${response.status})`);
+	const data = await response.json();
+	cachedToken = {
+		value: data.access_token,
+		expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
+	};
+	return data.access_token;
 }
 async function initDriveResumableUpload(input) {
-  const env = getEnv();
-  if (!env.driveEnabled || !env.driveFolderId) {
-    throw new Error("Google Drive belum dikonfigurasi.");
-  }
-  const token = await getDriveAccessToken();
-  const mime = input.mime || "application/octet-stream";
-  const headers = {
-    authorization: `Bearer ${token}`,
-    "content-type": "application/json; charset=UTF-8",
-    "x-upload-content-type": mime,
-    "x-upload-content-length": String(input.size)
-  };
-  if (input.origin) headers.origin = input.origin;
-  const response = await fetch(
-    "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true",
-    {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        name: input.name,
-        mimeType: mime,
-        parents: [env.driveFolderId]
-      }),
-      signal: AbortSignal.timeout(2e4)
-    }
-  );
-  if (!response.ok) {
-    throw new Error(`Google Drive menolak sesi upload (HTTP ${response.status})`);
-  }
-  const uploadUrl = response.headers.get("location");
-  if (!uploadUrl) {
-    throw new Error("Google Drive tidak mengembalikan URL sesi upload.");
-  }
-  return { uploadUrl, name: input.name };
+	const env = getEnv();
+	if (!env.driveEnabled || !env.driveFolderId) throw new Error("Google Drive belum dikonfigurasi.");
+	const token = await getDriveAccessToken();
+	const mime = input.mime || "application/octet-stream";
+	const headers = {
+		authorization: `Bearer ${token}`,
+		"content-type": "application/json; charset=UTF-8",
+		"x-upload-content-type": mime,
+		"x-upload-content-length": String(input.size)
+	};
+	if (input.origin) headers.origin = input.origin;
+	const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true", {
+		method: "POST",
+		headers,
+		body: JSON.stringify({
+			name: input.name,
+			mimeType: mime,
+			parents: [env.driveFolderId]
+		}),
+		signal: AbortSignal.timeout(2e4)
+	});
+	if (!response.ok) throw new Error(`Google Drive menolak sesi upload (HTTP ${response.status})`);
+	const uploadUrl = response.headers.get("location");
+	if (!uploadUrl) throw new Error("Google Drive tidak mengembalikan URL sesi upload.");
+	return {
+		uploadUrl,
+		name: input.name
+	};
 }
 async function getDriveFileMeta(fileId) {
-  const token = await getDriveAccessToken();
-  const fields = [
-    "id",
-    "name",
-    "mimeType",
-    "size",
-    "webViewLink",
-    "parents",
-    "createdTime",
-    "modifiedTime",
-    "owners",
-    "md5Checksum",
-    "version"
-  ].join(",");
-  const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=true`,
-    {
-      headers: { authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(2e4)
-    }
-  );
-  if (!response.ok) {
-    throw new Error(`Gagal membaca metadata Drive (HTTP ${response.status})`);
-  }
-  const data = await response.json();
-  if (!data.id) throw new Error("ID file Google Drive tidak ditemukan.");
-  return {
-    id: data.id,
-    name: data.name ?? data.id,
-    mimeType: data.mimeType ?? "application/octet-stream",
-    size: Number(data.size ?? 0),
-    webViewLink: data.webViewLink ?? null,
-    parents: data.parents,
-    createdTime: data.createdTime,
-    modifiedTime: data.modifiedTime,
-    owners: data.owners,
-    md5Checksum: data.md5Checksum,
-    version: data.version
-  };
+	const token = await getDriveAccessToken();
+	const fields = [
+		"id",
+		"name",
+		"mimeType",
+		"size",
+		"webViewLink",
+		"parents",
+		"createdTime",
+		"modifiedTime",
+		"owners",
+		"md5Checksum",
+		"version"
+	].join(",");
+	const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=true`, {
+		headers: { authorization: `Bearer ${token}` },
+		signal: AbortSignal.timeout(2e4)
+	});
+	if (!response.ok) throw new Error(`Gagal membaca metadata Drive (HTTP ${response.status})`);
+	const data = await response.json();
+	if (!data.id) throw new Error("ID file Google Drive tidak ditemukan.");
+	return {
+		id: data.id,
+		name: data.name ?? data.id,
+		mimeType: data.mimeType ?? "application/octet-stream",
+		size: Number(data.size ?? 0),
+		webViewLink: data.webViewLink ?? null,
+		parents: data.parents,
+		createdTime: data.createdTime,
+		modifiedTime: data.modifiedTime,
+		owners: data.owners,
+		md5Checksum: data.md5Checksum,
+		version: data.version
+	};
 }
+/**
+* Extract a Google Drive file ID from various URL forms:
+*  - https://drive.google.com/file/d/<ID>/view?usp=sharing
+*  - https://drive.google.com/open?id=<ID>
+*  - https://drive.google.com/uc?id=<ID>&export=download
+*  - https://drive.google.com/uc?export=download&id=<ID>
+*  - https://drive.google.com/drive/folders/<FOLDER_ID>  -> folder, not file
+*  - direct ID (<ID>)
+* Returns null when no ID could be identified.
+*/
 function extractDriveFileId(input) {
-  const trimmed = (input || "").trim();
-  if (!trimmed) return null;
-  if (/^[A-Za-z0-9_-]{10,200}$/.test(trimmed)) {
-    return trimmed;
-  }
-  let url = null;
-  try {
-    url = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  const host = url.hostname.toLowerCase();
-  if (host !== "drive.google.com" && host !== "docs.google.com" && host !== "www.drive.google.com" && host !== "www.docs.google.com") {
-    return null;
-  }
-  const pathMatch = url.pathname.match(/\/(?:file|document|presentation|spreadsheets|forms)\/d\/([A-Za-z0-9_-]{10,200})/);
-  if (pathMatch) return pathMatch[1];
-  const queryId = url.searchParams.get("id");
-  if (queryId && /^[A-Za-z0-9_-]{10,200}$/.test(queryId)) return queryId;
-  const ucMatch = url.pathname.match(/^\/uc$/);
-  if (ucMatch && queryId) return queryId;
-  return null;
+	const trimmed = (input || "").trim();
+	if (!trimmed) return null;
+	if (/^[A-Za-z0-9_-]{10,200}$/.test(trimmed)) return trimmed;
+	let url = null;
+	try {
+		url = new URL(trimmed);
+	} catch {
+		return null;
+	}
+	const host = url.hostname.toLowerCase();
+	if (host !== "drive.google.com" && host !== "docs.google.com" && host !== "www.drive.google.com" && host !== "www.docs.google.com") return null;
+	const pathMatch = url.pathname.match(/\/(?:file|document|presentation|spreadsheets|forms)\/d\/([A-Za-z0-9_-]{10,200})/);
+	if (pathMatch) return pathMatch[1];
+	const queryId = url.searchParams.get("id");
+	if (queryId && /^[A-Za-z0-9_-]{10,200}$/.test(queryId)) return queryId;
+	if (url.pathname.match(/^\/uc$/) && queryId) return queryId;
+	return null;
 }
 async function streamDriveFile(fileId, range) {
-  const token = await getDriveAccessToken();
-  const headers = { authorization: `Bearer ${token}` };
-  if (range) headers.range = range;
-  const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
-    {
-      headers,
-      signal: AbortSignal.timeout(12e4)
-    }
-  );
-  if (!response.ok && response.status !== 206) {
-    throw new Error(`Gagal mengambil file dari Google Drive (HTTP ${response.status})`);
-  }
-  return response;
+	const headers = { authorization: `Bearer ${await getDriveAccessToken()}` };
+	if (range) headers.range = range;
+	const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
+		headers,
+		signal: AbortSignal.timeout(12e4)
+	});
+	if (!response.ok && response.status !== 206) throw new Error(`Gagal mengambil file dari Google Drive (HTTP ${response.status})`);
+	return response;
 }
-
 // server/routes/drive.ts
-function mountDriveRoutes(app2) {
-  app2.get("/api/upload/session", (_req, res) => {
-    const env = getEnv();
-    if (!env.driveEnabled) {
-      return res.status(503).json({ error: "Google Drive belum aktif di server.", drive: false });
-    }
-    const sessionId = crypto7.randomBytes(8).toString("hex");
-    const token = createUploadToken(sessionId);
-    res.setHeader("Cache-Control", "private, no-store");
-    res.json({ token, drive: true });
-  });
-  app2.post("/api/drive/init-upload", async (req, res) => {
-    const env = getEnv();
-    if (!env.driveEnabled) {
-      return res.status(503).json({ error: "Google Drive belum dikonfigurasi.", drive: false });
-    }
-    const tokenData = verifyUploadToken(req.headers["x-upload-token"]);
-    if (!tokenData) {
-      return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
-    }
-    const fileName = String(req.body?.fileName ?? "").trim().slice(0, 200);
-    const mimeType = String(req.body?.mimeType ?? "application/octet-stream").trim();
-    const fileSize = Number(req.body?.fileSize ?? 0);
-    if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 200 * 1024 * 1024) {
-      return res.status(400).json({ error: "Nama atau ukuran file tidak valid (maks 200 MB)." });
-    }
-    try {
-      const origin = trustedUploadOrigin(req.headers.origin, env.siteUrl, env.isProduction);
-      const session = await initDriveResumableUpload({
-        name: fileName,
-        mime: mimeType,
-        size: Math.floor(fileSize),
-        origin
-      });
-      res.json({ uploadUrl: session.uploadUrl, formattedFileName: session.name });
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : "Gagal menyiapkan sesi Google Drive."
-      });
-    }
-  });
-  app2.post("/api/drive/finalize-upload", async (req, res) => {
-    const env = getEnv();
-    if (!env.driveEnabled) {
-      return res.status(503).json({ error: "Google Drive belum dikonfigurasi." });
-    }
-    const tokenData = verifyUploadToken(req.headers["x-upload-token"]);
-    if (!tokenData) {
-      return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
-    }
-    const driveFileId = String(req.body?.driveFileId ?? "").trim();
-    if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) {
-      return res.status(400).json({ error: "ID file Google Drive tidak valid." });
-    }
-    try {
-      const meta = await getDriveFileMeta(driveFileId);
-      const code = `u${tokenData.sessionId.slice(0, 6)}${Date.now().toString(36)}`;
-      const saved = await storeRepo.recordUpload({
-        code,
-        file_name: meta.name,
-        mime: meta.mimeType,
-        size: meta.size,
-        drive_file_id: meta.id,
-        drive_web_link: meta.webViewLink
-      });
-      res.json({
-        id: saved.id,
-        code: saved.code,
-        url: meta.webViewLink || `/api/upload/${saved.code}`,
-        proxyUrl: `/api/upload/${saved.code}`,
-        name: saved.file_name,
-        size: saved.size,
-        mime: saved.mime,
-        storage: "drive"
-      });
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : "Gagal memverifikasi file di Google Drive."
-      });
-    }
-  });
-  app2.get("/api/upload/:code", async (req, res) => {
-    const upload = await storeRepo.getUploadByCode(req.params.code);
-    if (!upload || !upload.drive_file_id) {
-      return res.status(404).send("File tidak ditemukan.");
-    }
-    try {
-      const upstream = await streamDriveFile(upload.drive_file_id, req.headers.range);
-      res.status(upstream.status === 206 ? 206 : 200);
-      res.setHeader("Content-Type", upstream.headers.get("content-type") || upload.mime);
-      res.setHeader(
-        "Content-Disposition",
-        `inline; filename="${upload.file_name.replace(/["\\]/g, "_")}"`
-      );
-      const buf = Buffer.from(await upstream.arrayBuffer());
-      res.send(buf);
-    } catch {
-      res.status(502).send("Gagal mengambil file dari Google Drive.");
-    }
-  });
+/**
+* Google Drive direct upload route handlers:
+* - GET  /api/upload/session — buat token sesi upload (HMAC)
+* - POST /api/drive/init-upload — inisiasi upload resumable di Drive
+* - POST /api/drive/finalize-upload — verifikasi & simpan metadata file
+* - GET  /api/upload/:code — proxy stream file dari Drive (preview/unduh)
+*/
+function mountDriveRoutes(app) {
+	app.get("/api/upload/session", (_req, res) => {
+		if (!getEnv().driveEnabled) return res.status(503).json({
+			error: "Google Drive belum aktif di server.",
+			drive: false
+		});
+		const token = createUploadToken(crypto.randomBytes(8).toString("hex"));
+		res.setHeader("Cache-Control", "private, no-store");
+		res.json({
+			token,
+			drive: true
+		});
+	});
+	app.post("/api/drive/init-upload", async (req, res) => {
+		const env = getEnv();
+		if (!env.driveEnabled) return res.status(503).json({
+			error: "Google Drive belum dikonfigurasi.",
+			drive: false
+		});
+		if (!verifyUploadToken(req.headers["x-upload-token"])) return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
+		const fileName = String(req.body?.fileName ?? "").trim().slice(0, 200);
+		const mimeType = String(req.body?.mimeType ?? "application/octet-stream").trim();
+		const fileSize = Number(req.body?.fileSize ?? 0);
+		if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 0xc800000) return res.status(400).json({ error: "Nama atau ukuran file tidak valid (maks 200 MB)." });
+		try {
+			const origin = trustedUploadOrigin(req.headers.origin, env.siteUrl, env.isProduction);
+			const session = await initDriveResumableUpload({
+				name: fileName,
+				mime: mimeType,
+				size: Math.floor(fileSize),
+				origin
+			});
+			res.json({
+				uploadUrl: session.uploadUrl,
+				formattedFileName: session.name
+			});
+		} catch (err) {
+			res.status(502).json({ error: err instanceof Error ? err.message : "Gagal menyiapkan sesi Google Drive." });
+		}
+	});
+	app.post("/api/drive/finalize-upload", async (req, res) => {
+		if (!getEnv().driveEnabled) return res.status(503).json({ error: "Google Drive belum dikonfigurasi." });
+		const tokenData = verifyUploadToken(req.headers["x-upload-token"]);
+		if (!tokenData) return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
+		const driveFileId = String(req.body?.driveFileId ?? "").trim();
+		if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) return res.status(400).json({ error: "ID file Google Drive tidak valid." });
+		try {
+			const meta = await getDriveFileMeta(driveFileId);
+			const code = `u${tokenData.sessionId.slice(0, 6)}${Date.now().toString(36)}`;
+			const saved = await storeRepo.recordUpload({
+				code,
+				file_name: meta.name,
+				mime: meta.mimeType,
+				size: meta.size,
+				drive_file_id: meta.id,
+				drive_web_link: meta.webViewLink
+			});
+			res.json({
+				id: saved.id,
+				code: saved.code,
+				url: meta.webViewLink || `/api/upload/${saved.code}`,
+				proxyUrl: `/api/upload/${saved.code}`,
+				name: saved.file_name,
+				size: saved.size,
+				mime: saved.mime,
+				storage: "drive"
+			});
+		} catch (err) {
+			res.status(502).json({ error: err instanceof Error ? err.message : "Gagal memverifikasi file di Google Drive." });
+		}
+	});
+	app.get("/api/upload/:code", async (req, res) => {
+		const upload = await storeRepo.getUploadByCode(req.params.code);
+		if (!upload || !upload.drive_file_id) return res.status(404).send("File tidak ditemukan.");
+		try {
+			const upstream = await streamDriveFile(upload.drive_file_id, req.headers.range);
+			res.status(upstream.status === 206 ? 206 : 200);
+			res.setHeader("Content-Type", upstream.headers.get("content-type") || upload.mime);
+			res.setHeader("Content-Disposition", `inline; filename="${upload.file_name.replace(/["\\]/g, "_")}"`);
+			const buf = Buffer.from(await upstream.arrayBuffer());
+			res.send(buf);
+		} catch {
+			res.status(502).send("Gagal mengambil file dari Google Drive.");
+		}
+	});
 }
-
 // server/routes/wa.ts
-function mountWaRoutes(app2) {
-  const handleWaWebhookGet = (req, res) => {
-    const env = getEnv();
-    const mode = String(req.query["hub.mode"] ?? "");
-    const token = String(req.query["hub.verify_token"] ?? "");
-    const challenge = String(req.query["hub.challenge"] ?? "");
-    if (mode === "subscribe" && env.metaWaVerifyToken && token === env.metaWaVerifyToken) {
-      return res.status(200).send(challenge);
-    }
-    res.status(403).json({ ok: false });
-  };
-  const handleWaWebhookPost = async (req, res) => {
-    const env = getEnv();
-    const body = req.body ?? {};
-    const rawBody = req.rawBody ?? JSON.stringify(body);
-    const isCloud = Boolean(body && body.object === "whatsapp_business_account");
-    if (isCloud) {
-      const sig = String(req.headers["x-hub-signature-256"] ?? "");
-      if (!verifyMetaSignature(rawBody, sig)) {
-        return res.status(401).json({ ok: false });
-      }
-    } else {
-      const pathSecret = String(req.params.secret ?? "");
-      const headerSecret = String(req.headers["x-webhook-secret"] ?? "");
-      if (!verifyWebhookSecret(pathSecret, env.waWebhookSecret) && !verifyWebhookSecret(headerSecret, env.waWebhookSecret)) {
-        return res.status(401).json({ ok: false });
-      }
-    }
-    const sender = String(
-      body.sender ?? body?.data?.from ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from ?? ""
-    );
-    const text = String(
-      body.message ?? body?.data?.body ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body ?? ""
-    ).trim();
-    const codeMatch = /\b(INT-\d{9,12})\b/i.exec(text);
-    if (sender && codeMatch) {
-      const order = await storeRepo.getOrderByCode(codeMatch[1]);
-      if (order) {
-        const reply = formatStudioWhatsAppStatusUpdate({
-          code: order.code,
-          name: order.name,
-          status: order.status,
-          price: order.price,
-          paid: order.paid,
-          note: order.admin_note,
-          trackUrl: `${env.siteUrl}/lacak/${order.code}`
-        });
-        await sendWhatsAppMessage(sender, reply);
-      }
-    }
-    res.json({ ok: true });
-  };
-  app2.get("/api/wa/webhook", handleWaWebhookGet);
-  app2.get("/api/wa/webhook/:secret", handleWaWebhookGet);
-  app2.post("/api/wa/webhook", webhookLimiter(), handleWaWebhookPost);
-  app2.post("/api/wa/webhook/:secret", webhookLimiter(), handleWaWebhookPost);
-  const handleCronReminders = async (req, res) => {
-    const env = getEnv();
-    const auth = String(req.headers.authorization ?? "");
-    const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    const isLocal = req.hostname === "localhost" || req.hostname === "127.0.0.1";
-    if (!(env.allowLocalCron && isLocal)) {
-      if (!env.cronSecret || !verifyWebhookSecret(token, env.cronSecret)) {
-        return res.status(401).json({ ok: false, error: "Unauthorized cron trigger." });
-      }
-    }
-    const settings = await storeRepo.getSettings();
-    const orders = await storeRepo.getOrders();
-    let reminded = 0;
-    if (settings.reminderEnabled && env.waConfigured) {
-      const soonCutoff = Date.now() + 48 * 60 * 60 * 1e3;
-      const candidates = orders.filter(
-        (o) => o.status !== "selesai" && o.status !== "batal" && (o.deadline_at && new Date(o.deadline_at).getTime() <= soonCutoff || o.price != null && !o.paid)
-      ).slice(0, 20);
-      for (const order of candidates) {
-        const msg = formatStudioWhatsAppStatusUpdate({
-          code: order.code,
-          name: order.name,
-          status: order.status,
-          price: order.price,
-          paid: order.paid,
-          trackUrl: `${env.siteUrl}/lacak/${order.code}`
-        });
-        const r = await sendWhatsAppMessage(order.wa, msg);
-        await storeRepo.enqueueWaOutbox(
-          order.wa,
-          msg,
-          `cron-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}-${order.code}`,
-          r.ok,
-          r.error
-        );
-        if (r.ok) reminded += 1;
-      }
-    }
-    await storeRepo.addAudit("cron", "CRON_REMINDERS", "scheduler", `Diproses ${reminded} pengingat WA.`);
-    res.json({ ok: true, reminded, waConfigured: env.waConfigured });
-  };
-  app2.get("/api/cron/reminders", handleCronReminders);
-  app2.post("/api/cron/reminders", handleCronReminders);
+function mountWaRoutes(app) {
+	const handleWaWebhookGet = (req, res) => {
+		const env = getEnv();
+		const mode = String(req.query["hub.mode"] ?? "");
+		const token = String(req.query["hub.verify_token"] ?? "");
+		const challenge = String(req.query["hub.challenge"] ?? "");
+		if (mode === "subscribe" && env.metaWaVerifyToken && token === env.metaWaVerifyToken) return res.status(200).send(challenge);
+		res.status(403).json({ ok: false });
+	};
+	const handleWaWebhookPost = async (req, res) => {
+		const env = getEnv();
+		const body = req.body ?? {};
+		const rawBody = req.rawBody ?? JSON.stringify(body);
+		if (Boolean(body && body.object === "whatsapp_business_account")) {
+			if (!verifyMetaSignature(rawBody, String(req.headers["x-hub-signature-256"] ?? ""))) return res.status(401).json({ ok: false });
+		} else {
+			const pathSecret = String(req.params.secret ?? "");
+			const headerSecret = String(req.headers["x-webhook-secret"] ?? "");
+			if (!verifyWebhookSecret(pathSecret, env.waWebhookSecret) && !verifyWebhookSecret(headerSecret, env.waWebhookSecret)) return res.status(401).json({ ok: false });
+		}
+		const sender = String(body.sender ?? body?.data?.from ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.from ?? "");
+		const text = String(body.message ?? body?.data?.body ?? body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0]?.text?.body ?? "").trim();
+		const codeMatch = /\b(INT-\d{9,12})\b/i.exec(text);
+		if (sender && codeMatch) {
+			const order = await storeRepo.getOrderByCode(codeMatch[1]);
+			if (order) await sendWhatsAppMessage(sender, formatStudioWhatsAppStatusUpdate({
+				code: order.code,
+				name: order.name,
+				status: order.status,
+				price: order.price,
+				paid: order.paid,
+				note: order.admin_note,
+				trackUrl: `${env.siteUrl}/lacak/${order.code}`
+			}));
+		}
+		res.json({ ok: true });
+	};
+	app.get("/api/wa/webhook", handleWaWebhookGet);
+	app.get("/api/wa/webhook/:secret", handleWaWebhookGet);
+	app.post("/api/wa/webhook", webhookLimiter(), handleWaWebhookPost);
+	app.post("/api/wa/webhook/:secret", webhookLimiter(), handleWaWebhookPost);
+	const handleCronReminders = async (req, res) => {
+		const env = getEnv();
+		const auth = String(req.headers.authorization ?? "");
+		const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+		const isLocal = req.hostname === "localhost" || req.hostname === "127.0.0.1";
+		if (!(env.allowLocalCron && isLocal)) {
+			if (!env.cronSecret || !verifyWebhookSecret(token, env.cronSecret)) return res.status(401).json({
+				ok: false,
+				error: "Unauthorized cron trigger."
+			});
+		}
+		const settings = await storeRepo.getSettings();
+		const orders = await storeRepo.getOrders();
+		let reminded = 0;
+		if (settings.reminderEnabled && env.waConfigured) {
+			const soonCutoff = Date.now() + 1728e5;
+			const candidates = orders.filter((o) => o.status !== "selesai" && o.status !== "batal" && (o.deadline_at && new Date(o.deadline_at).getTime() <= soonCutoff || o.price != null && !o.paid)).slice(0, 20);
+			for (const order of candidates) {
+				const msg = formatStudioWhatsAppStatusUpdate({
+					code: order.code,
+					name: order.name,
+					status: order.status,
+					price: order.price,
+					paid: order.paid,
+					trackUrl: `${env.siteUrl}/lacak/${order.code}`
+				});
+				const r = await sendWhatsAppMessage(order.wa, msg);
+				await storeRepo.enqueueWaOutbox(order.wa, msg, `cron-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}-${order.code}`, r.ok, r.error);
+				if (r.ok) reminded += 1;
+			}
+		}
+		await storeRepo.addAudit("cron", "CRON_REMINDERS", "scheduler", `Diproses ${reminded} pengingat WA.`);
+		res.json({
+			ok: true,
+			reminded,
+			waConfigured: env.waConfigured
+		});
+	};
+	app.get("/api/cron/reminders", handleCronReminders);
+	app.post("/api/cron/reminders", handleCronReminders);
 }
-
 // server/routes/customers.ts
-function mountCustomerRoutes(app2) {
-  app2.post("/api/customers/lookup", customerLookupLimiter(), async (req, res) => {
-    const raw = String(req.body?.query ?? "").trim();
-    if (raw.length < 2) {
-      return res.status(400).json({ error: "Masukkan kode pesanan atau nomor WhatsApp." });
-    }
-    const parsed = parseCustomerQuery(raw);
-    if (parsed.kind !== "wa") {
-      return res.json({
-        kind: parsed.kind === "code" ? "code" : "none",
-        query: raw,
-        customer: null,
-        matches: [],
-        notice: parsed.kind === "code" ? "Masukkan kode pesanan lengkap (INT-DDMMYY001) untuk membuka pesanan." : "Untuk melihat pesanan, masukkan nomor WhatsApp yang dipakai saat memesan."
-      });
-    }
-    const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(
-      logger.swallow([], { msg: "getOrdersByWa failed", fields: { wa: parsed.wa } })
-    )).filter(
-      (o) => isOrderOwnedBy(o, parsed.wa)
-    );
-    const customer = orders.length ? await storeRepo.upsertCustomer({ wa: parsed.wa, name: orders[0].name }).catch(
-      logger.swallow(null, { msg: "upsert customer failed (customers lookup)", fields: { wa: parsed.wa } })
-    ) : null;
-    res.json({
-      kind: orders.length ? "wa" : "none",
-      query: raw,
-      customer,
-      matches: orders.slice(0, 12).map(toCustomerOrderMatch),
-      notice: orders.length ? void 0 : "Belum ada pesanan dengan nomor WhatsApp ini."
-    });
-  });
-  app2.post("/api/customer/auth", authLimiter(), async (req, res) => {
-    const wa = normalizeWA(String(req.body?.wa ?? ""));
-    const name = String(req.body?.name ?? "").trim();
-    if (!wa) {
-      return res.status(400).json({ error: "Masukkan nomor WhatsApp yang dipakai saat memesan." });
-    }
-    const orders = await storeRepo.getOrdersByWa(wa);
-    const registered = await storeRepo.getCustomerProfile(wa).catch(
-      logger.swallow(null, { msg: "getCustomerProfile failed", fields: { wa } })
-    );
-    const resolvedName = registered?.name || orders[0]?.name || name || "Pelanggan in.torma";
-    if (orders.length) {
-      await storeRepo.upsertCustomer({ wa, name: resolvedName }).catch(
-        logger.swallow(null, { msg: "upsert customer failed (customer auth)", fields: { wa } })
-      );
-    }
-    res.json({
-      customer: { name: resolvedName, wa },
-      orders,
-      notice: orders.length ? void 0 : "Belum ada pesanan tercatat untuk nomor ini."
-    });
-  });
+function mountCustomerRoutes(app) {
+	app.post("/api/customers/lookup", customerLookupLimiter(), async (req, res) => {
+		const raw = String(req.body?.query ?? "").trim();
+		if (raw.length < 2) return res.status(400).json({ error: "Masukkan kode pesanan atau nomor WhatsApp." });
+		const parsed = parseCustomerQuery(raw);
+		if (parsed.kind !== "wa") return res.json({
+			kind: parsed.kind === "code" ? "code" : "none",
+			query: raw,
+			customer: null,
+			matches: [],
+			notice: parsed.kind === "code" ? "Masukkan kode pesanan lengkap (INT-DDMMYY001) untuk membuka pesanan." : "Untuk melihat pesanan, masukkan nomor WhatsApp yang dipakai saat memesan."
+		});
+		const orders = (await storeRepo.getOrdersByWa(parsed.wa).catch(logger.swallow([], {
+			msg: "getOrdersByWa failed",
+			fields: { wa: parsed.wa }
+		}))).filter((o) => isOrderOwnedBy(o, parsed.wa));
+		const customer = orders.length ? await storeRepo.upsertCustomer({
+			wa: parsed.wa,
+			name: orders[0].name
+		}).catch(logger.swallow(null, {
+			msg: "upsert customer failed (customers lookup)",
+			fields: { wa: parsed.wa }
+		})) : null;
+		res.json({
+			kind: orders.length ? "wa" : "none",
+			query: raw,
+			customer,
+			matches: orders.slice(0, 12).map(toCustomerOrderMatch),
+			notice: orders.length ? void 0 : "Belum ada pesanan dengan nomor WhatsApp ini."
+		});
+	});
+	app.post("/api/customer/auth", authLimiter(), async (req, res) => {
+		const wa = normalizeWA(String(req.body?.wa ?? ""));
+		const name = String(req.body?.name ?? "").trim();
+		if (!wa) return res.status(400).json({ error: "Masukkan nomor WhatsApp yang dipakai saat memesan." });
+		const orders = await storeRepo.getOrdersByWa(wa);
+		const resolvedName = (await storeRepo.getCustomerProfile(wa).catch(logger.swallow(null, {
+			msg: "getCustomerProfile failed",
+			fields: { wa }
+		})))?.name || orders[0]?.name || name || "Pelanggan in.torma";
+		if (orders.length) await storeRepo.upsertCustomer({
+			wa,
+			name: resolvedName
+		}).catch(logger.swallow(null, {
+			msg: "upsert customer failed (customer auth)",
+			fields: { wa }
+		}));
+		res.json({
+			customer: {
+				name: resolvedName,
+				wa
+			},
+			orders,
+			notice: orders.length ? void 0 : "Belum ada pesanan tercatat untuk nomor ini."
+		});
+	});
 }
-
 // server/routes/reviews.ts
-function mountReviewRoutes(app2) {
-  app2.post("/api/reviews", writeLimiter(), async (req, res) => {
-    const { orderCode, name, role, rating, comment } = req.body ?? {};
-    const cleanComment = String(comment ?? "").trim();
-    const cleanName = String(name ?? "").trim();
-    const cleanRole = String(role ?? "Pelanggan in.torma").trim() || "Pelanggan in.torma";
-    const score = Number(rating ?? 5);
-    if (cleanName.length < 2 || cleanName.length > 80 || cleanComment.length < 8 || cleanComment.length > 1e3) {
-      return res.status(400).json({ error: "Nama harus 2\u201380 karakter dan ulasan 8\u20131000 karakter." });
-    }
-    if (!Number.isInteger(score) || score < 1 || score > 5) {
-      return res.status(400).json({ error: "Nilai ulasan harus bilangan bulat 1\u20135." });
-    }
-    if (orderCode) {
-      const code = normalizeCode(String(orderCode));
-      if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-      const order = await storeRepo.getOrderByCode(code);
-      const isAdmin = verifyAdminHeader(req).ok;
-      if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) {
-        return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
-      }
-      if (order.status !== "selesai") {
-        return res.status(409).json({ error: "Ulasan hanya dapat dikirim setelah pesanan selesai." });
-      }
-    }
-    const review = await storeRepo.createReview({
-      orderCode: orderCode ? normalizeCode(String(orderCode)) : void 0,
-      name: cleanName,
-      role: cleanRole.slice(0, 80),
-      rating: score,
-      comment: cleanComment
-    });
-    await storeRepo.addAudit("pelanggan", "REVIEW_SUBMITTED", review.order_code || review.name, cleanComment);
-    res.status(201).json({ review });
-  });
+function mountReviewRoutes(app) {
+	app.post("/api/reviews", writeLimiter(), async (req, res) => {
+		const { orderCode, name, role, rating, comment } = req.body ?? {};
+		const cleanComment = String(comment ?? "").trim();
+		const cleanName = String(name ?? "").trim();
+		const cleanRole = String(role ?? "Pelanggan in.torma").trim() || "Pelanggan in.torma";
+		const score = Number(rating ?? 5);
+		if (cleanName.length < 2 || cleanName.length > 80 || cleanComment.length < 8 || cleanComment.length > 1e3) return res.status(400).json({ error: "Nama harus 2–80 karakter dan ulasan 8–1000 karakter." });
+		if (!Number.isInteger(score) || score < 1 || score > 5) return res.status(400).json({ error: "Nilai ulasan harus bilangan bulat 1–5." });
+		if (orderCode) {
+			const code = normalizeCode(String(orderCode));
+			if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
+			const order = await storeRepo.getOrderByCode(code);
+			const isAdmin = verifyAdminHeader(req).ok;
+			if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+			if (order.status !== "selesai") return res.status(409).json({ error: "Ulasan hanya dapat dikirim setelah pesanan selesai." });
+		}
+		const review = await storeRepo.createReview({
+			orderCode: orderCode ? normalizeCode(String(orderCode)) : void 0,
+			name: cleanName,
+			role: cleanRole.slice(0, 80),
+			rating: score,
+			comment: cleanComment
+		});
+		await storeRepo.addAudit("pelanggan", "REVIEW_SUBMITTED", review.order_code || review.name, cleanComment);
+		res.status(201).json({ review });
+	});
 }
-
 // src/lib/analytics.ts
 function buildCustomerSummaries(orders) {
-  const byWa = /* @__PURE__ */ new Map();
-  const sorted = [...orders].sort(
-    (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
-  for (const order of sorted) {
-    const key = order.wa || `anon-${order.name}`;
-    const existing = byWa.get(key);
-    const price = Number(order.price ?? 0);
-    if (!existing) {
-      byWa.set(key, {
-        wa: order.wa,
-        name: order.name,
-        orders: 1,
-        paid_orders: order.paid ? 1 : 0,
-        spent: order.paid ? price : 0,
-        due: !order.paid && order.status !== "batal" ? price : 0,
-        last_at: order.created_at,
-        first_at: order.created_at,
-        history: [order]
-      });
-    } else {
-      existing.orders += 1;
-      if (order.paid) {
-        existing.paid_orders += 1;
-        existing.spent += price;
-      } else if (order.status !== "batal") {
-        existing.due += price;
-      }
-      if (new Date(order.created_at).getTime() < new Date(existing.first_at).getTime()) {
-        existing.first_at = order.created_at;
-      }
-      existing.history.push(order);
-    }
-  }
-  return Array.from(byWa.values()).sort(
-    (a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()
-  );
+	const byWa = /* @__PURE__ */ new Map();
+	const sorted = [...orders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+	for (const order of sorted) {
+		const key = order.wa || `anon-${order.name}`;
+		const existing = byWa.get(key);
+		const price = Number(order.price ?? 0);
+		if (!existing) byWa.set(key, {
+			wa: order.wa,
+			name: order.name,
+			orders: 1,
+			paid_orders: order.paid ? 1 : 0,
+			spent: order.paid ? price : 0,
+			due: !order.paid && order.status !== "batal" ? price : 0,
+			last_at: order.created_at,
+			first_at: order.created_at,
+			history: [order]
+		});
+		else {
+			existing.orders += 1;
+			if (order.paid) {
+				existing.paid_orders += 1;
+				existing.spent += price;
+			} else if (order.status !== "batal") existing.due += price;
+			if (new Date(order.created_at).getTime() < new Date(existing.first_at).getTime()) existing.first_at = order.created_at;
+			existing.history.push(order);
+		}
+	}
+	return Array.from(byWa.values()).sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime());
 }
-
 // src/lib/payment-reminder.ts
 function isPaymentReminderEligible(order) {
-  return Boolean(
-    !order.paid && order.status !== "selesai" && order.status !== "batal" && order.payment_status !== "pending_review" && typeof order.price === "number" && Number.isFinite(order.price) && order.price > 0
-  );
+	return Boolean(!order.paid && order.status !== "selesai" && order.status !== "batal" && order.payment_status !== "pending_review" && typeof order.price === "number" && Number.isFinite(order.price) && order.price > 0);
 }
 function buildPaymentReminderMessage(input) {
-  const lines = [
-    `Halo ${input.name}, kami mengingatkan pembayaran untuk pesanan ${input.code} (${input.serviceLabel}).`,
-    `Total tagihan: ${rupiah(input.amount)}.`
-  ];
-  const account = input.settings.bankAccount.trim();
-  if (input.settings.enabled && account) {
-    const bank = input.settings.bankName.trim() || "rekening studio";
-    const holder = input.settings.bankHolder.trim();
-    lines.push(`Transfer ke ${bank}: ${account}${holder ? ` a.n. ${holder}` : ""}.`);
-  } else {
-    lines.push("Detail metode pembayaran tersedia di halaman lacak pesanan.");
-  }
-  const note = input.settings.note.trim();
-  if (note) lines.push(note);
-  lines.push(`Lihat detail dan konfirmasi pembayaran: ${input.trackUrl}`);
-  return lines.join("\n");
+	const lines = [`Halo ${input.name}, kami mengingatkan pembayaran untuk pesanan ${input.code} (${input.serviceLabel}).`, `Total tagihan: ${rupiah(input.amount)}.`];
+	const account = input.settings.bankAccount.trim();
+	if (input.settings.enabled && account) {
+		const bank = input.settings.bankName.trim() || "rekening studio";
+		const holder = input.settings.bankHolder.trim();
+		lines.push(`Transfer ke ${bank}: ${account}${holder ? ` a.n. ${holder}` : ""}.`);
+	} else lines.push("Detail metode pembayaran tersedia di halaman lacak pesanan.");
+	const note = input.settings.note.trim();
+	if (note) lines.push(note);
+	lines.push(`Lihat detail dan konfirmasi pembayaran: ${input.trackUrl}`);
+	return lines.join("\n");
 }
-
 // server/routes/admin.ts
-function mountAdminRoutes(app2) {
-  app2.get("/api/admin/auth-status", async (_req, res) => {
-    const status = await storeRepo.needsAdminSetup();
-    const env = getEnv();
-    res.json({
-      ...status,
-      secretConfigured: !env.adminSecretEphemeral,
-      secretRequired: env.isProduction && env.adminSecretEphemeral
-    });
-  });
-  const adminSecretMissing = () => {
-    const env = getEnv();
-    return env.isProduction && env.adminSecretEphemeral;
-  };
-  const adminSecretMissingError = "Konsol admin belum siap: ADMIN_SECRET belum diset di server. Hubungi pemilik deployment.";
-  app2.post("/api/admin/bootstrap", authLimiter(), async (req, res) => {
-    if (adminSecretMissing()) {
-      return res.status(503).json({ error: adminSecretMissingError, secretMissing: true });
-    }
-    const password = String(req.body?.password ?? "");
-    const claimed = await storeRepo.claimInitialAdmin(password);
-    if (!claimed.ok) {
-      return res.status(409).json({ error: claimed.error || "Setup awal admin sudah dikunci." });
-    }
-    const token = signAdminToken(claimed.actor);
-    await storeRepo.addAudit(claimed.actor, "ADMIN_BOOTSTRAP", "auth", "Setup password admin awal");
-    res.status(201).json({ token, actor: claimed.actor });
-  });
-  app2.post("/api/admin/login", authLimiter(), async (req, res) => {
-    if (adminSecretMissing()) {
-      logger.error("admin login ditolak: ADMIN_SECRET belum diset", { msg: "admin secret missing" });
-      return res.status(503).json({ error: adminSecretMissingError, secretMissing: true });
-    }
-    const password = String(req.body?.password ?? "");
-    const verified = await storeRepo.verifyAdminPassword(password);
-    if (!verified.ok) {
-      await storeRepo.addAudit("unknown", "ADMIN_LOGIN_FAILED", "auth", "Percobaan masuk admin gagal").catch(() => void 0);
-      return res.status(401).json({ error: "Password admin tidak sesuai." });
-    }
-    const token = signAdminToken(verified.actor);
-    await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin");
-    res.json({ token, actor: verified.actor });
-  });
-  app2.post("/api/admin/password", authLimiter(), async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) {
-      return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
-    }
-    const result = await storeRepo.changeAdminPassword(
-      String(req.body?.current ?? ""),
-      String(req.body?.next ?? "")
-    );
-    if (!result.ok) {
-      return res.status(result.status ?? 400).json({ error: result.error });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      "ADMIN_PASSWORD_CHANGED",
-      "auth",
-      "Kata sandi admin diubah dari aplikasi"
-    );
-    res.json({ ok: true });
-  });
-  app2.post("/api/admin/logout", (_req, res) => {
-    res.json({ ok: true });
-  });
-  app2.get("/api/admin/integrations", async (req, res) => {
-    if (!verifyAdminHeader(req).ok) {
-      return res.status(401).json({ error: "Unauthorized" });
-    }
-    const env = getEnv();
-    const [dbHealth, waStatus, pushSubscriptions] = await Promise.all([
-      storeRepo.checkHealth(),
-      lookupWhatsAppStatus(),
-      storeRepo.countPushSubscriptions("admin").catch(
-        logger.swallow(0, { msg: "countPushSubscriptions failed (integrations)" })
-      )
-    ]);
-    res.json({
-      siteUrl: env.siteUrl,
-      database: dbHealth,
-      whatsapp: waStatus,
-      midtrans: {
-        enabled: env.midtrans.enabled,
-        environment: env.midtrans.environment,
-        keyEnvironment: env.midtrans.keyEnvironment,
-        mismatch: env.midtrans.mismatch,
-        clientKeyConfigured: env.midtransClientKeyConfigured
-      },
-      drive: {
-        enabled: env.driveEnabled,
-        authMode: env.driveAuthMode,
-        folderConfigured: Boolean(env.driveFolderId)
-      },
-      security: {
-        adminSecretConfigured: !env.adminSecretEphemeral,
-        cronConfigured: Boolean(env.cronSecret),
-        vapidConfigured: env.vapidConfigured,
-        pushSubscriptions,
-        adminPasswordEnabled: env.adminPasswordEnabled,
-        waWebhookSecretConfigured: Boolean(env.waWebhookSecret)
-      }
-    });
-  });
-  app2.get("/api/admin/dashboard", async (req, res) => {
-    if (!verifyAdminHeader(req).ok) {
-      return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
-    }
-    const [orders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
-      storeRepo.getOrders(),
-      storeRepo.getServices(true),
-      storeRepo.getPromos(false),
-      storeRepo.getReviews(false),
-      storeRepo.getSettings(),
-      storeRepo.getAudits(60),
-      storeRepo.getStudioUnreadMessageCounts(),
-      storeRepo.getLatestProofStatusByOrder()
-    ]);
-    const customers = buildCustomerSummaries(orders);
-    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
-  });
-  app2.post("/api/admin/orders/:code/payment-reminder", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const code = normalizeCode(String(req.params.code ?? ""));
-    const order = await storeRepo.getOrderByCode(code);
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    if (!isPaymentReminderEligible(order)) {
-      return res.status(409).json({ error: "Pesanan ini tidak memenuhi syarat untuk pengingat pembayaran." });
-    }
-    const env = getEnv();
-    if (!env.waConfigured) {
-      return res.status(503).json({ error: "Gateway WhatsApp belum dikonfigurasi." });
-    }
-    const settings = await storeRepo.getSettings();
-    const message = buildPaymentReminderMessage({
-      code: order.code,
-      name: order.name,
-      serviceLabel: order.service_label,
-      amount: order.price ?? 0,
-      settings,
-      trackUrl: `${env.siteUrl}/lacak/${order.code}`
-    });
-    const result = await sendWhatsAppMessage(order.wa, message);
-    await storeRepo.enqueueWaOutbox(
-      order.wa,
-      message,
-      `admin-payment-reminder-${order.code}-${Date.now()}`,
-      result.ok,
-      result.error
-    );
-    await storeRepo.addAudit(
-      auth.actor,
-      result.ok ? "PAYMENT_REMINDER_SENT" : "PAYMENT_REMINDER_FAILED",
-      order.code,
-      result.ok ? `Pengingat pembayaran dikirim melalui ${result.provider}.` : `Pengiriman gagal melalui ${result.provider}.`
-    );
-    if (!result.ok) {
-      return res.status(result.configured ? 502 : 503).json({
-        error: result.error || "Pengingat pembayaran gagal dikirim."
-      });
-    }
-    res.json({ ok: true });
-  });
-  app2.get("/api/admin/inventory", async (req, res) => {
-    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
-    const [items, movements] = await Promise.all([
-      storeRepo.getInventoryItems(),
-      storeRepo.getInventoryMovements(100)
-    ]);
-    res.json({ items, movements });
-  });
-  app2.post("/api/admin/inventory/items", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const input = {
-      name: req.body?.name,
-      category: req.body?.category,
-      unit: req.body?.unit,
-      minimum_quantity: req.body?.minimum_quantity
-    };
-    const validationError = validateInventoryItemInput(input);
-    if (validationError) return res.status(400).json({ error: validationError });
-    const name = String(input.name).trim();
-    const duplicate = (await storeRepo.getInventoryItems()).some(
-      (item2) => item2.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
-    const item = await storeRepo.createInventoryItem({
-      name,
-      category: input.category,
-      unit: String(input.unit).trim(),
-      minimum_quantity: Number(input.minimum_quantity)
-    });
-    await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_CREATED", item.id, `Bahan baru: ${item.name}.`);
-    res.status(201).json({ item });
-  });
-  app2.patch("/api/admin/inventory/items/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const current = (await storeRepo.getInventoryItems()).find((item2) => item2.id === id);
-    if (!current) return res.status(404).json({ error: "Bahan tidak ditemukan." });
-    const input = {
-      name: req.body?.name,
-      category: req.body?.category,
-      unit: req.body?.unit,
-      minimum_quantity: req.body?.minimum_quantity
-    };
-    const validationError = validateInventoryItemInput(input);
-    if (validationError) return res.status(400).json({ error: validationError });
-    if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") {
-      return res.status(400).json({ error: "Status aktif bahan tidak valid." });
-    }
-    const name = String(input.name).trim();
-    const duplicate = (await storeRepo.getInventoryItems()).some(
-      (item2) => item2.id !== id && item2.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
-    const item = await storeRepo.updateInventoryItem(id, {
-      name,
-      category: input.category,
-      unit: String(input.unit).trim(),
-      minimum_quantity: Number(input.minimum_quantity),
-      active: req.body?.active ?? current.active
-    });
-    if (!item) return res.status(404).json({ error: "Bahan tidak ditemukan." });
-    await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_UPDATED", item.id, `${item.name} diperbarui${item.active ? "." : " dan diarsipkan."}`);
-    res.json({ item });
-  });
-  app2.post("/api/admin/inventory/items/:id/stocktake", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const rawQuantity = req.body?.quantity;
-    const quantity = Number(rawQuantity);
-    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
-    if (rawQuantity === void 0 || rawQuantity === null || String(rawQuantity).trim() === "" || !Number.isFinite(quantity) || quantity < 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) {
-      return res.status(400).json({ error: "Jumlah fisik harus nol atau lebih (maksimal 3 angka desimal)." });
-    }
-    if (!note || note.length > 200) {
-      return res.status(400).json({ error: "Catatan stock opname wajib diisi (maksimal 200 karakter)." });
-    }
-    const result = await storeRepo.adjustInventoryToCount(
-      String(req.params.id ?? ""),
-      quantity,
-      note,
-      auth.actor
-    );
-    if (!result) return res.status(404).json({ error: "Bahan tidak ditemukan atau sudah diarsipkan." });
-    if (!result.movement) {
-      await storeRepo.addAudit(
-        auth.actor,
-        "INVENTORY_STOCKTAKE_UNCHANGED",
-        result.item.id,
-        `Stock opname ${result.item.name}: jumlah fisik ${quantity} ${result.item.unit}; saldo sudah sesuai. ${note}`
-      );
-      return res.json({ item: result.item, movement: null, unchanged: true });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      "INVENTORY_STOCKTAKE_ADJUSTED",
-      result.item.id,
-      `Stock opname ${result.item.name}: ${result.movement.previous_quantity} \u2192 ${result.movement.new_quantity} ${result.item.unit}. ${note}`
-    );
-    res.status(201).json({ item: result.item, movement: result.movement, unchanged: false });
-  });
-  app2.post("/api/admin/inventory/items/:id/movements", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const type = req.body?.type;
-    const quantity = Number(req.body?.quantity);
-    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
-    if (type !== "in" && type !== "out") {
-      return res.status(400).json({ error: "Jenis transaksi stok tidak valid." });
-    }
-    const orderReference = validateInventoryOrderReference(type, req.body?.order_code);
-    if (orderReference.error) return res.status(400).json({ error: orderReference.error });
-    if (orderReference.orderCode && !await storeRepo.getOrderByCode(orderReference.orderCode)) {
-      return res.status(404).json({ error: "Pesanan terkait tidak ditemukan." });
-    }
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) {
-      return res.status(400).json({ error: "Jumlah harus lebih dari nol (maksimal 3 angka desimal)." });
-    }
-    if (!note || note.length > 200) {
-      return res.status(400).json({ error: "Catatan transaksi wajib diisi (maksimal 200 karakter)." });
-    }
-    const movement = await storeRepo.recordInventoryMovement(
-      String(req.params.id ?? ""),
-      type,
-      quantity,
-      note,
-      auth.actor,
-      orderReference.orderCode
-    );
-    if (!movement) {
-      const item = (await storeRepo.getInventoryItems()).find((candidate) => candidate.id === req.params.id);
-      return res.status(item?.active ? 409 : 404).json({
-        error: item?.active ? "Stok tidak mencukupi untuk transaksi keluar." : "Bahan tidak ditemukan atau sudah diarsipkan."
-      });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      type === "in" ? "INVENTORY_STOCK_IN" : "INVENTORY_STOCK_OUT",
-      movement.item_id,
-      `${type === "in" ? "Stok masuk" : "Stok keluar"} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} \u2192 ${movement.new_quantity}.${movement.order_code ? ` Pesanan ${movement.order_code}.` : ""} ${movement.note}`
-    );
-    res.status(201).json({ movement });
-  });
-  app2.get("/api/admin/procurement", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const [suppliers, purchaseOrders] = await Promise.all([
-      storeRepo.getSuppliers(true),
-      storeRepo.getPurchaseOrders(200)
-    ]);
-    res.json({ suppliers, purchaseOrders });
-  });
-  app2.post("/api/admin/suppliers", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const raw = {
-      name: req.body?.name,
-      contact_name: req.body?.contact_name,
-      wa: req.body?.wa,
-      email: req.body?.email,
-      address: req.body?.address,
-      lead_days: req.body?.lead_days,
-      notes: req.body?.notes
-    };
-    const validationError = validateSupplierInput(raw);
-    if (validationError) return res.status(400).json({ error: validationError });
-    const values = normalizeSupplierInput(raw);
-    const duplicate = (await storeRepo.getSuppliers(true)).find(
-      (supplier2) => supplier2.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
-    const supplier = await storeRepo.createSupplier(values);
-    await storeRepo.addAudit(
-      auth.actor,
-      "SUPPLIER_CREATED",
-      supplier.id,
-      `Pemasok baru: ${supplier.name}${supplier.wa ? ` (${supplier.wa})` : ""}.`
-    );
-    res.status(201).json({ supplier });
-  });
-  app2.patch("/api/admin/suppliers/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const current = (await storeRepo.getSuppliers(true)).find((supplier2) => supplier2.id === id);
-    if (!current) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") {
-      return res.status(400).json({ error: "Status aktif pemasok tidak valid." });
-    }
-    const raw = {
-      name: req.body?.name ?? current.name,
-      contact_name: req.body?.contact_name ?? current.contact_name,
-      wa: req.body?.wa ?? current.wa,
-      email: req.body?.email ?? current.email,
-      address: req.body?.address ?? current.address,
-      lead_days: req.body?.lead_days ?? current.lead_days,
-      notes: req.body?.notes ?? current.notes
-    };
-    const validationError = validateSupplierInput(raw);
-    if (validationError) return res.status(400).json({ error: validationError });
-    const values = normalizeSupplierInput(raw);
-    const duplicate = (await storeRepo.getSuppliers(true)).find(
-      (supplier2) => supplier2.id !== id && supplier2.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
-    const nextActive = req.body?.active ?? current.active;
-    if (current.active && !nextActive) {
-      const openOrder = (await storeRepo.getPurchaseOrders(1e3)).find(
-        (order) => order.supplier_id === id && (order.status === "draft" || order.status === "dipesan")
-      );
-      if (openOrder) {
-        return res.status(409).json({
-          error: `Pemasok masih memiliki PO berjalan ${openOrder.code}. Terima atau batalkan PO tersebut terlebih dahulu.`
-        });
-      }
-    }
-    const supplier = await storeRepo.updateSupplier(id, { ...values, active: nextActive });
-    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    await storeRepo.addAudit(
-      auth.actor,
-      "SUPPLIER_UPDATED",
-      supplier.id,
-      `${supplier.name} diperbarui${supplier.active ? "." : " dan diarsipkan."}`
-    );
-    res.json({ supplier });
-  });
-  app2.post("/api/admin/purchase-orders", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const header = {
-      supplier_id: req.body?.supplier_id,
-      expected_at: req.body?.expected_at ?? "",
-      note: req.body?.note ?? ""
-    };
-    const headerError = validatePurchaseOrderInput(header);
-    if (headerError) return res.status(400).json({ error: headerError });
-    const supplierId = String(header.supplier_id).trim();
-    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
-    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
-    const items = await storeRepo.getInventoryItems();
-    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
-    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
-    const total = calculatePurchaseOrderTotal(parsedLines.lines);
-    const purchaseOrder = await storeRepo.createPurchaseOrder({
-      supplier_id: supplier.id,
-      supplier_name: supplier.name,
-      expected_at: header.expected_at ? String(header.expected_at) : null,
-      note: String(header.note).trim(),
-      lines: parsedLines.lines,
-      total,
-      actor: auth.actor
-    });
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_CREATED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} untuk ${supplier.name}: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`
-    );
-    res.status(201).json({ purchaseOrder });
-  });
-  app2.patch("/api/admin/purchase-orders/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const current = await storeRepo.getPurchaseOrder(id);
-    if (!current) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
-    if (current.status !== "draft") {
-      return res.status(409).json({ error: "Hanya PO berstatus draft yang dapat diubah." });
-    }
-    const header = {
-      supplier_id: req.body?.supplier_id,
-      expected_at: req.body?.expected_at ?? "",
-      note: req.body?.note ?? ""
-    };
-    const headerError = validatePurchaseOrderInput(header);
-    if (headerError) return res.status(400).json({ error: headerError });
-    const supplierId = String(header.supplier_id).trim();
-    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
-    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
-    const items = await storeRepo.getInventoryItems();
-    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
-    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
-    const total = calculatePurchaseOrderTotal(parsedLines.lines);
-    const purchaseOrder = await storeRepo.updatePurchaseOrder(id, {
-      supplier_id: supplier.id,
-      supplier_name: supplier.name,
-      expected_at: header.expected_at ? String(header.expected_at) : null,
-      note: String(header.note).trim(),
-      lines: parsedLines.lines,
-      total
-    });
-    if (!purchaseOrder) return res.status(409).json({ error: "PO sudah berubah; muat ulang data." });
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_UPDATED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} diperbarui: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`
-    );
-    res.json({ purchaseOrder });
-  });
-  app2.post("/api/admin/purchase-orders/:id/order", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const purchaseOrder = await storeRepo.markPurchaseOrderOrdered(String(req.params.id ?? ""));
-    if (!purchaseOrder) {
-      return res.status(409).json({ error: "Hanya PO draft yang dapat ditandai dipesan." });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_ORDERED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} ditandai dipesan ke ${purchaseOrder.supplier_name}.`
-    );
-    res.json({ purchaseOrder });
-  });
-  app2.post("/api/admin/purchase-orders/:id/receive", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const existing = await storeRepo.getPurchaseOrder(id);
-    if (!existing) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
-    if (existing.status !== "draft" && existing.status !== "dipesan") {
-      return res.status(409).json({ error: "PO ini sudah selesai dan tidak dapat diterima lagi." });
-    }
-    const parsed = normalizePurchaseOrderReceipts(existing, req.body?.lines);
-    if (parsed.error) return res.status(400).json({ error: parsed.error });
-    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor, parsed.receipts);
-    if (!purchaseOrder) {
-      return res.status(409).json({
-        error: "PO berubah saat diproses. Muat ulang data lalu coba lagi."
-      });
-    }
-    const done = purchaseOrder.status === "diterima";
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_RECEIVED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} ${done ? "diterima lengkap" : "diterima sebagian"} dari ${purchaseOrder.supplier_name}; ${parsed.receipts.length} bahan ditambahkan ke stok.${done ? "" : " Sisa PO masih berjalan."}`
-    );
-    res.json({ purchaseOrder });
-  });
-  app2.post("/api/admin/purchase-orders/:id/cancel", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const purchaseOrder = await storeRepo.cancelPurchaseOrder(String(req.params.id ?? ""));
-    if (!purchaseOrder) {
-      return res.status(409).json({ error: "PO ini tidak dapat dibatalkan lagi." });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_CANCELLED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} dibatalkan.`
-    );
-    res.json({ purchaseOrder });
-  });
-  app2.patch("/api/admin/orders/:code", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const code = normalizeCode(req.params.code);
-    const existing = await storeRepo.getOrderByCode(code);
-    if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    const body = req.body ?? {};
-    let nextProductionTasks;
-    if (body.production_tasks !== void 0) {
-      const sanitized = sanitizeProductionTasks(
-        body.production_tasks,
-        existing.production_tasks ?? []
-      );
-      if (!sanitized) {
-        return res.status(400).json({ error: "Checklist produksi tidak valid." });
-      }
-      nextProductionTasks = sanitized;
-    }
-    if (body.status && body.status !== existing.status) {
-      const nextStatus = asStatus(String(body.status));
-      if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
-        return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
-      }
-      if (nextStatus === "selesai") {
-        const [latestProof2] = await storeRepo.getOrderProofs(code, 1);
-        if (latestProof2 && latestProof2.status !== "disetujui") {
-          return res.status(409).json({
-            error: latestProof2.status === "menunggu" ? "Proof desain terbaru masih menunggu persetujuan pelanggan." : "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan."
-          });
-        }
-      }
-    }
-    const updated = await storeRepo.updateOrder(code, {
-      status: body.status ? asStatus(String(body.status)) : void 0,
-      paid: typeof body.paid === "boolean" ? body.paid : void 0,
-      payment_status: body.payment_status,
-      price: body.price !== void 0 ? body.price === null || body.price === "" ? null : Math.max(0, Number(body.price)) : void 0,
-      admin_note: body.admin_note !== void 0 ? String(body.admin_note) : void 0,
-      deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0,
-      production_tasks: nextProductionTasks
-    });
-    if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    await storeRepo.addAudit(
-      auth.actor,
-      "ORDER_UPDATED",
-      code,
-      `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}`
-    );
-    const env = getEnv();
-    if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
-      const msg = formatStudioWhatsAppStatusUpdate({
-        code: updated.code,
-        name: updated.name,
-        status: updated.status,
-        price: updated.price,
-        paid: updated.paid,
-        note: updated.admin_note,
-        trackUrl: `${env.siteUrl}/lacak/${updated.code}`
-      });
-      const r = await sendWhatsAppMessage(updated.wa, msg);
-      await storeRepo.enqueueWaOutbox(updated.wa, msg, `upd-${updated.code}-${Date.now()}`, r.ok, r.error);
-    }
-    if (updated.status !== existing.status || updated.paid !== existing.paid) {
-      const meta = STATUS_META[updated.status];
-      const note = updated.admin_note?.trim();
-      const body2 = updated.status !== existing.status ? `Status sekarang: ${meta.label}.${note ? ` Catatan studio: ${note.slice(0, 140)}` : ""}` : `Pembayaran pesanan ${updated.code} sudah terverifikasi.`;
-      await notifyCustomer(updated.wa, {
-        title: `Pesanan ${updated.code}`,
-        body: body2,
-        url: `/lacak/${updated.code}`,
-        tag: `status-${updated.code}`,
-        data: { kind: "order-status", orderCode: updated.code, status: updated.status }
-      });
-    }
-    res.json({ order: updated });
-  });
-  app2.patch("/api/admin/orders/:code/cancel-request", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const code = normalizeCode(String(req.params.code ?? ""));
-    const action = String(req.body?.action ?? "");
-    if (action !== "approve" && action !== "reject") {
-      return res.status(400).json({ error: "Aksi pembatalan tidak valid." });
-    }
-    const existing = await storeRepo.getOrderByCode(code);
-    if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    if (!existing.cancel_requested_at) {
-      return res.status(409).json({ error: "Pesanan ini tidak memiliki permintaan pembatalan aktif." });
-    }
-    const order = await storeRepo.resolveCancelRequest(code, action);
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    await storeRepo.addAudit(
-      auth.actor,
-      action === "approve" ? "CANCEL_APPROVED" : "CANCEL_REJECTED",
-      code,
-      action === "approve" ? "Pembatalan disetujui" : "Permintaan pembatalan ditolak"
-    );
-    const env = getEnv();
-    if (env.waConfigured) {
-      const msg = action === "approve" ? `Halo ${order.name}, pesanan ${order.code} (${order.service_label}) telah dibatalkan. Jika ada pembayaran yang masuk, admin studio akan menghubungi Anda untuk pengembalian dana.` : `Halo ${order.name}, permintaan pembatalan pesanan ${order.code} belum dapat disetujui. Pesanan tetap diproses. Hubungi admin studio bila perlu penyesuaian.`;
-      const wa = await sendWhatsAppMessage(order.wa, msg);
-      await storeRepo.enqueueWaOutbox(order.wa, msg, `cancel-${action}-${order.code}-${Date.now()}`, wa.ok, wa.error);
-    }
-    await notifyCustomer(order.wa, {
-      title: action === "approve" ? `Pesanan ${order.code} dibatalkan` : `Pembatalan ${order.code} ditolak`,
-      body: action === "approve" ? "Pesanan telah dibatalkan. Studio akan menghubungi Anda bila ada dana yang perlu dikembalikan." : "Permintaan pembatalan belum disetujui dan pesanan tetap diproses.",
-      url: `/lacak/${order.code}`,
-      tag: `cancel-${order.code}`,
-      data: { kind: "cancel-decision", orderCode: order.code, action }
-    });
-    res.json({ order });
-  });
-  app2.post("/api/admin/orders/bulk", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const { codes, status, paid } = req.body ?? {};
-    if (!Array.isArray(codes) || codes.length === 0) {
-      return res.status(400).json({ error: "Pilih minimal satu pesanan." });
-    }
-    const updated = await storeRepo.bulkUpdateOrders(codes.map(String), {
-      status: status ? asStatus(String(status)) : void 0,
-      paid: typeof paid === "boolean" ? paid : void 0
-    });
-    await storeRepo.addAudit(auth.actor, "ORDER_BULK_UPDATE", `${updated} pesanan`, `status=${status || "-"}, paid=${String(paid)}`);
-    res.json({ updated });
-  });
-  app2.delete("/api/admin/orders/:code", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const code = normalizeCode(req.params.code);
-    const ok = await storeRepo.deleteOrder(code);
-    if (!ok) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    await storeRepo.addAudit(auth.actor, "ORDER_DELETED", code, "Pesanan dihapus");
-    res.json({ ok: true });
-  });
-  app2.get("/api/admin/pricing-audit", async (req, res) => {
-    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
-    const services = await storeRepo.getServices(true);
-    const warnings = auditServicePricing(services);
-    res.json(summarizePricingAudit(warnings, services.length));
-  });
-  app2.post("/api/admin/services", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const body = req.body ?? {};
-    const name = String(body.name ?? "").trim();
-    if (name.length < 2) return res.status(400).json({ error: "Nama layanan wajib diisi." });
-    const id = String(body.id ?? "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") || `svc-${Date.now()}`;
-    const existing = await storeRepo.getServices(true);
-    const service = {
-      id,
-      name,
-      blurb: String(body.blurb ?? "").trim() || "Layanan desain & cetak in.torma.",
-      category: body.category === "print" || body.category === "other" ? body.category : "design",
-      pricing_model: body.pricing_model === "area" || body.pricing_model === "per_unit" ? body.pricing_model : "flat",
-      unit_label: String(body.unit_label ?? "").trim(),
-      price_from: Math.max(0, Number(body.price_from ?? 0)),
-      min_price: Math.max(0, Number(body.min_price ?? body.price_from ?? 0)),
-      min_qty: Math.max(1, Number(body.min_qty ?? 1)),
-      max_qty: Math.max(1, Number(body.max_qty ?? 1e4)),
-      round_to: Math.max(0, Number(body.round_to ?? 0)),
-      min_area_m2: Math.max(0.1, Number(body.min_area_m2 ?? 1)),
-      requires_file: Boolean(body.requires_file),
-      days: Math.max(1, Number(body.days ?? 2)),
-      sort: existing.length + 1,
-      active: true,
-      price_note: String(body.price_note ?? "").trim(),
-      option_groups: Array.isArray(body.option_groups) ? body.option_groups : []
-    };
-    try {
-      const created = await storeRepo.createService(service);
-      await storeRepo.addAudit(auth.actor, "SERVICE_CREATED", id, name);
-      res.status(201).json({ service: created });
-    } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : "Gagal membuat layanan." });
-    }
-  });
-  app2.patch("/api/admin/services/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const body = req.body ?? {};
-    const updated = await storeRepo.updateService(req.params.id, {
-      ...body.name !== void 0 ? { name: String(body.name).trim() } : {},
-      ...body.blurb !== void 0 ? { blurb: String(body.blurb).trim() } : {},
-      ...body.price_from !== void 0 ? { price_from: Math.max(0, Number(body.price_from)) } : {},
-      ...body.min_price !== void 0 ? { min_price: Math.max(0, Number(body.min_price)) } : {},
-      ...body.days !== void 0 ? { days: Math.max(1, Number(body.days)) } : {},
-      ...body.active !== void 0 ? { active: Boolean(body.active) } : {},
-      ...body.price_note !== void 0 ? { price_note: String(body.price_note).trim() } : {},
-      ...body.category !== void 0 ? { category: body.category } : {},
-      ...body.pricing_model !== void 0 ? { pricing_model: body.pricing_model } : {},
-      ...body.unit_label !== void 0 ? { unit_label: String(body.unit_label).trim() } : {}
-    });
-    if (!updated) return res.status(404).json({ error: "Layanan tidak ditemukan." });
-    await storeRepo.addAudit(auth.actor, "SERVICE_UPDATED", updated.id, `${updated.name} \xB7 aktif=${String(updated.active)}`);
-    res.json({ service: updated });
-  });
-  app2.delete("/api/admin/services/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    await storeRepo.deleteService(req.params.id);
-    await storeRepo.addAudit(auth.actor, "SERVICE_DELETED", req.params.id, "Layanan dinonaktifkan/dihapus");
-    res.json({ ok: true });
-  });
-  app2.post("/api/admin/promos", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const body = req.body ?? {};
-    const code = String(body.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-    if (code.length < 3) return res.status(400).json({ error: "Kode promo minimal 3 karakter." });
-    try {
-      const promo = await storeRepo.createPromo({
-        code,
-        description: String(body.description ?? "").trim() || `Potongan kode ${code}`,
-        type: body.type === "fixed" ? "fixed" : "percent",
-        value: Math.max(1, Number(body.value ?? 10)),
-        min_order: Math.max(0, Number(body.min_order ?? 0)),
-        max_discount: body.max_discount ? Math.max(0, Number(body.max_discount)) : null,
-        active: true,
-        used_count: 0
-      });
-      await storeRepo.addAudit(auth.actor, "PROMO_CREATED", code, promo.description);
-      res.status(201).json({ promo });
-    } catch (err) {
-      res.status(400).json({ error: err instanceof Error ? err.message : "Gagal membuat promo." });
-    }
-  });
-  app2.patch("/api/admin/promos/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const promo = await storeRepo.updatePromoActive(req.params.id, Boolean(req.body?.active));
-    if (!promo) return res.status(404).json({ error: "Promo tidak ditemukan." });
-    await storeRepo.addAudit(auth.actor, "PROMO_UPDATED", promo.code, `aktif=${String(promo.active)}`);
-    res.json({ promo });
-  });
-  app2.delete("/api/admin/promos/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    await storeRepo.deletePromo(req.params.id);
-    await storeRepo.addAudit(auth.actor, "PROMO_DELETED", req.params.id, "Promo dihapus");
-    res.json({ ok: true });
-  });
-  app2.patch("/api/admin/reviews/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const review = await storeRepo.moderateReview(req.params.id, Boolean(req.body?.approved));
-    if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
-    await storeRepo.addAudit(auth.actor, "REVIEW_MODERATED", review.name, `tampil=${String(review.approved)}`);
-    res.json({ review });
-  });
-  app2.patch("/api/admin/reviews/:id/reply", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const reply = String(req.body?.reply ?? "").trim();
-    if (reply.length > 1e3) {
-      return res.status(400).json({ error: "Balasan maksimal 1000 karakter." });
-    }
-    const review = await storeRepo.replyToReview(String(req.params.id ?? ""), reply);
-    if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
-    await storeRepo.addAudit(
-      auth.actor,
-      reply ? "REVIEW_REPLIED" : "REVIEW_REPLY_REMOVED",
-      review.name,
-      reply ? reply.slice(0, 140) : "Balasan studio dihapus"
-    );
-    res.json({ review });
-  });
-  app2.put("/api/admin/settings", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const body = req.body ?? {};
-    const updated = await storeRepo.updateSettings({
-      ...body.enabled !== void 0 ? { enabled: Boolean(body.enabled) } : {},
-      ...body.bankName !== void 0 ? { bankName: String(body.bankName).trim() } : {},
-      ...body.bankAccount !== void 0 ? { bankAccount: String(body.bankAccount).trim() } : {},
-      ...body.bankHolder !== void 0 ? { bankHolder: String(body.bankHolder).trim() } : {},
-      ...body.note !== void 0 ? { note: String(body.note).trim() } : {},
-      ...body.waNumber !== void 0 ? { waNumber: normalizeWA(String(body.waNumber)) || void 0 } : {},
-      ...body.waDisplay !== void 0 ? { waDisplay: String(body.waDisplay).trim() } : {},
-      ...body.reminderEnabled !== void 0 ? { reminderEnabled: Boolean(body.reminderEnabled) } : {},
-      ...body.digestEnabled !== void 0 ? { digestEnabled: Boolean(body.digestEnabled) } : {},
-      ...body.reorderEnabled !== void 0 ? { reorderEnabled: Boolean(body.reorderEnabled) } : {}
-    });
-    await storeRepo.addAudit(auth.actor, "SETTINGS_UPDATED", "pembayaran & wa", `${updated.bankName} ${updated.bankAccount}`);
-    res.json({ settings: updated });
-  });
-  app2.post("/api/admin/drive/verify", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const env = getEnv();
-    if (!env.driveEnabled) {
-      return res.status(503).json({
-        error: "Google Drive belum diaktifkan. Atur kredensial & folder Drive terlebih dahulu."
-      });
-    }
-    const body = req.body ?? {};
-    const url = String(body.url ?? "").trim();
-    const rawFileId = String(body.fileId ?? "").trim();
-    const orderCodeRaw = String(body.orderCode ?? "").trim();
-    let fileId = rawFileId;
-    if (!fileId && url) {
-      fileId = extractDriveFileId(url) || "";
-    }
-    if (!fileId) {
-      return res.status(400).json({
-        error: "Tautan atau ID Google Drive tidak valid. Gunakan URL drive.google.com atau ID file langsung."
-      });
-    }
-    let orderCode = "";
-    let expectedName = "";
-    let expectedSummary = "";
-    if (orderCodeRaw) {
-      const normalized = normalizeCode(orderCodeRaw);
-      const order = normalized ? await storeRepo.getOrderByCode(normalized) : null;
-      if (!order) {
-        return res.status(404).json({ error: `Pesanan ${normalized || orderCodeRaw} tidak ditemukan.` });
-      }
-      orderCode = order.code;
-      expectedName = (order.file_name || "").trim();
-      expectedSummary = (order.snapshot?.summary || "").toLowerCase();
-    }
-    try {
-      const meta = await getDriveFileMeta(fileId);
-      const checks = [];
-      const inStudioFolder = Boolean(env.driveFolderId) && Array.isArray(meta.parents) && meta.parents.includes(env.driveFolderId);
-      if (env.driveFolderId) {
-        checks.push({
-          key: "folder",
-          tone: inStudioFolder ? "ok" : "warn",
-          message: inStudioFolder ? "Berada di folder studio yang dikonfigurasi." : "File berada di luar folder studio \u2014 periksa apakah ini benar file pelanggan."
-        });
-      }
-      if (expectedName) {
-        const expected = expectedName.toLowerCase();
-        const actual = meta.name.toLowerCase();
-        const matches = actual === expected;
-        const fuzzier = !matches && (actual.includes(expected.split(".")[0]) || expected.includes(actual.split(".")[0]));
-        if (matches) {
-          checks.push({
-            key: "name",
-            tone: "ok",
-            message: `Nama file cocok dengan catatan pesanan (${meta.name}).`
-          });
-        } else if (fuzzier) {
-          checks.push({
-            key: "name",
-            tone: "warn",
-            message: `Nama file mirip tetapi tidak identik: catatan "${expectedName}" vs Drive "${meta.name}".`
-          });
-        } else {
-          checks.push({
-            key: "name",
-            tone: "bad",
-            message: `Nama file tidak cocok: catatan "${expectedName}" vs Drive "${meta.name}".`
-          });
-        }
-      }
-      const mime = (meta.mimeType || "").toLowerCase();
-      const suspiciousMime = !mime || mime.includes("application/x-msdownload") || mime.includes("application/x-msdos-program") || mime.includes("application/x-sh") || mime.includes("application/x-exe");
-      checks.push({
-        key: "mime",
-        tone: suspiciousMime ? "bad" : "ok",
-        message: suspiciousMime ? `Tipe MIME mencurigakan: ${meta.mimeType}. Tolak & minta pelanggan mengirim ulang.` : `Tipe file: ${meta.mimeType || "tidak diketahui"}.`
-      });
-      if (meta.size <= 0) {
-        checks.push({
-          key: "size",
-          tone: "warn",
-          message: "Ukuran file tercatat 0 byte \u2014 kemungkinan file kosong atau folder Drive."
-        });
-      } else if (meta.size > 200 * 1024 * 1024) {
-        checks.push({
-          key: "size",
-          tone: "warn",
-          message: `Ukuran file ${formatBytes(meta.size)} melebihi batas unggah studio (200 MB).`
-        });
-      } else if (expectedSummary.includes("pdf") && mime !== "application/pdf") {
-        checks.push({
-          key: "format",
-          tone: "warn",
-          message: `Pesanan tampak meminta PDF, tetapi file Drive bertipe ${meta.mimeType}.`
-        });
-      }
-      let tamperedHint = "";
-      if (meta.createdTime && meta.modifiedTime) {
-        const c = new Date(meta.createdTime).getTime();
-        const m = new Date(meta.modifiedTime).getTime();
-        if (Number.isFinite(c) && Number.isFinite(m) && m - c > 5 * 6e4) {
-          tamperedHint = `File dimodifikasi ${formatTimeAgo(m)} setelah dibuat \u2014 pastikan ini revisi yang dikehendaki.`;
-        }
-      }
-      if (tamperedHint) {
-        checks.push({ key: "recency", tone: "warn", message: tamperedHint });
-      }
-      const allOk = checks.every((c) => c.tone === "ok");
-      const anyBad = checks.some((c) => c.tone === "bad");
-      const summary = anyBad ? "Ditemukan catatan penting \u2014 tinjau dulu sebelum menerima pesanan." : allOk ? "Semua pemeriksaan lulus. File aman untuk dilanjutkan ke produksi." : "File dapat diterima dengan beberapa catatan minor.";
-      await storeRepo.addAudit(
-        auth.actor,
-        "DRIVE_FILE_VERIFIED",
-        orderCode || fileId,
-        `${meta.name} \xB7 ${meta.mimeType} \xB7 ${formatBytes(meta.size)} \xB7 folder=${inStudioFolder ? "ok" : "luar"}`
-      );
-      res.json({
-        ok: true,
-        summary,
-        orderCode: orderCode || null,
-        fileId: meta.id,
-        file: {
-          id: meta.id,
-          name: meta.name,
-          mimeType: meta.mimeType,
-          size: meta.size,
-          sizeLabel: formatBytes(meta.size),
-          webViewLink: meta.webViewLink,
-          createdTime: meta.createdTime ?? null,
-          modifiedTime: meta.modifiedTime ?? null,
-          md5Checksum: meta.md5Checksum ?? null,
-          version: meta.version ?? null,
-          owners: meta.owners ?? [],
-          parents: meta.parents ?? [],
-          inStudioFolder
-        },
-        checks,
-        checkedAt: (/* @__PURE__ */ new Date()).toISOString()
-      });
-    } catch (err) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : "Gagal memverifikasi file di Google Drive."
-      });
-    }
-  });
+function mountAdminRoutes(app) {
+	app.get("/api/admin/auth-status", async (_req, res) => {
+		const status = await storeRepo.needsAdminSetup();
+		const env = getEnv();
+		res.json({
+			...status,
+			secretConfigured: !env.adminSecretEphemeral,
+			secretRequired: env.isProduction && env.adminSecretEphemeral
+		});
+	});
+	const adminSecretMissing = () => {
+		const env = getEnv();
+		return env.isProduction && env.adminSecretEphemeral;
+	};
+	const adminSecretMissingError = "Konsol admin belum siap: ADMIN_SECRET belum diset di server. Hubungi pemilik deployment.";
+	app.post("/api/admin/bootstrap", authLimiter(), async (req, res) => {
+		if (adminSecretMissing()) return res.status(503).json({
+			error: adminSecretMissingError,
+			secretMissing: true
+		});
+		const password = String(req.body?.password ?? "");
+		const claimed = await storeRepo.claimInitialAdmin(password);
+		if (!claimed.ok) return res.status(409).json({ error: claimed.error || "Setup awal admin sudah dikunci." });
+		const token = signAdminToken(claimed.actor);
+		await storeRepo.addAudit(claimed.actor, "ADMIN_BOOTSTRAP", "auth", "Setup password admin awal");
+		res.status(201).json({
+			token,
+			actor: claimed.actor
+		});
+	});
+	app.post("/api/admin/login", authLimiter(), async (req, res) => {
+		if (adminSecretMissing()) {
+			logger.error("admin login ditolak: ADMIN_SECRET belum diset", { msg: "admin secret missing" });
+			return res.status(503).json({
+				error: adminSecretMissingError,
+				secretMissing: true
+			});
+		}
+		const password = String(req.body?.password ?? "");
+		const verified = await storeRepo.verifyAdminPassword(password);
+		if (!verified.ok) {
+			await storeRepo.addAudit("unknown", "ADMIN_LOGIN_FAILED", "auth", "Percobaan masuk admin gagal").catch(() => void 0);
+			return res.status(401).json({ error: "Password admin tidak sesuai." });
+		}
+		const token = signAdminToken(verified.actor);
+		await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin");
+		res.json({
+			token,
+			actor: verified.actor
+		});
+	});
+	app.post("/api/admin/password", authLimiter(), async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
+		const result = await storeRepo.changeAdminPassword(String(req.body?.current ?? ""), String(req.body?.next ?? ""));
+		if (!result.ok) return res.status(result.status ?? 400).json({ error: result.error });
+		await storeRepo.addAudit(auth.actor, "ADMIN_PASSWORD_CHANGED", "auth", "Kata sandi admin diubah dari aplikasi");
+		res.json({ ok: true });
+	});
+	app.post("/api/admin/logout", (_req, res) => {
+		res.json({ ok: true });
+	});
+	app.get("/api/admin/integrations", async (req, res) => {
+		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		const env = getEnv();
+		const [dbHealth, waStatus, pushSubscriptions] = await Promise.all([
+			storeRepo.checkHealth(),
+			lookupWhatsAppStatus(),
+			storeRepo.countPushSubscriptions("admin").catch(logger.swallow(0, { msg: "countPushSubscriptions failed (integrations)" }))
+		]);
+		res.json({
+			siteUrl: env.siteUrl,
+			database: dbHealth,
+			whatsapp: waStatus,
+			midtrans: {
+				enabled: env.midtrans.enabled,
+				environment: env.midtrans.environment,
+				keyEnvironment: env.midtrans.keyEnvironment,
+				mismatch: env.midtrans.mismatch,
+				clientKeyConfigured: env.midtransClientKeyConfigured
+			},
+			drive: {
+				enabled: env.driveEnabled,
+				authMode: env.driveAuthMode,
+				folderConfigured: Boolean(env.driveFolderId)
+			},
+			security: {
+				adminSecretConfigured: !env.adminSecretEphemeral,
+				cronConfigured: Boolean(env.cronSecret),
+				vapidConfigured: env.vapidConfigured,
+				pushSubscriptions,
+				adminPasswordEnabled: env.adminPasswordEnabled,
+				waWebhookSecretConfigured: Boolean(env.waWebhookSecret)
+			}
+		});
+	});
+	app.get("/api/admin/dashboard", async (req, res) => {
+		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
+		const [orders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
+			storeRepo.getOrders(),
+			storeRepo.getServices(true),
+			storeRepo.getPromos(false),
+			storeRepo.getReviews(false),
+			storeRepo.getSettings(),
+			storeRepo.getAudits(60),
+			storeRepo.getStudioUnreadMessageCounts(),
+			storeRepo.getLatestProofStatusByOrder()
+		]);
+		const customers = buildCustomerSummaries(orders);
+		res.json({
+			orders,
+			services,
+			promos,
+			reviews,
+			customers,
+			settings,
+			audits,
+			messageUnread,
+			proofStatus
+		});
+	});
+	app.post("/api/admin/orders/:code/payment-reminder", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const code = normalizeCode(String(req.params.code ?? ""));
+		const order = await storeRepo.getOrderByCode(code);
+		if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		if (!isPaymentReminderEligible(order)) return res.status(409).json({ error: "Pesanan ini tidak memenuhi syarat untuk pengingat pembayaran." });
+		const env = getEnv();
+		if (!env.waConfigured) return res.status(503).json({ error: "Gateway WhatsApp belum dikonfigurasi." });
+		const settings = await storeRepo.getSettings();
+		const message = buildPaymentReminderMessage({
+			code: order.code,
+			name: order.name,
+			serviceLabel: order.service_label,
+			amount: order.price ?? 0,
+			settings,
+			trackUrl: `${env.siteUrl}/lacak/${order.code}`
+		});
+		const result = await sendWhatsAppMessage(order.wa, message);
+		await storeRepo.enqueueWaOutbox(order.wa, message, `admin-payment-reminder-${order.code}-${Date.now()}`, result.ok, result.error);
+		await storeRepo.addAudit(auth.actor, result.ok ? "PAYMENT_REMINDER_SENT" : "PAYMENT_REMINDER_FAILED", order.code, result.ok ? `Pengingat pembayaran dikirim melalui ${result.provider}.` : `Pengiriman gagal melalui ${result.provider}.`);
+		if (!result.ok) return res.status(result.configured ? 502 : 503).json({ error: result.error || "Pengingat pembayaran gagal dikirim." });
+		res.json({ ok: true });
+	});
+	app.get("/api/admin/inventory", async (req, res) => {
+		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		const [items, movements] = await Promise.all([storeRepo.getInventoryItems(), storeRepo.getInventoryMovements(100)]);
+		res.json({
+			items,
+			movements
+		});
+	});
+	app.post("/api/admin/inventory/items", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const input = {
+			name: req.body?.name,
+			category: req.body?.category,
+			unit: req.body?.unit,
+			minimum_quantity: req.body?.minimum_quantity
+		};
+		const validationError = validateInventoryItemInput(input);
+		if (validationError) return res.status(400).json({ error: validationError });
+		const name = String(input.name).trim();
+		if ((await storeRepo.getInventoryItems()).some((item) => item.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id"))) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
+		const item = await storeRepo.createInventoryItem({
+			name,
+			category: input.category,
+			unit: String(input.unit).trim(),
+			minimum_quantity: Number(input.minimum_quantity)
+		});
+		await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_CREATED", item.id, `Bahan baru: ${item.name}.`);
+		res.status(201).json({ item });
+	});
+	app.patch("/api/admin/inventory/items/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const id = String(req.params.id ?? "");
+		const current = (await storeRepo.getInventoryItems()).find((item) => item.id === id);
+		if (!current) return res.status(404).json({ error: "Bahan tidak ditemukan." });
+		const input = {
+			name: req.body?.name,
+			category: req.body?.category,
+			unit: req.body?.unit,
+			minimum_quantity: req.body?.minimum_quantity
+		};
+		const validationError = validateInventoryItemInput(input);
+		if (validationError) return res.status(400).json({ error: validationError });
+		if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") return res.status(400).json({ error: "Status aktif bahan tidak valid." });
+		const name = String(input.name).trim();
+		if ((await storeRepo.getInventoryItems()).some((item) => item.id !== id && item.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id"))) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
+		const item = await storeRepo.updateInventoryItem(id, {
+			name,
+			category: input.category,
+			unit: String(input.unit).trim(),
+			minimum_quantity: Number(input.minimum_quantity),
+			active: req.body?.active ?? current.active
+		});
+		if (!item) return res.status(404).json({ error: "Bahan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_UPDATED", item.id, `${item.name} diperbarui${item.active ? "." : " dan diarsipkan."}`);
+		res.json({ item });
+	});
+	app.post("/api/admin/inventory/items/:id/stocktake", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const rawQuantity = req.body?.quantity;
+		const quantity = Number(rawQuantity);
+		const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+		if (rawQuantity === void 0 || rawQuantity === null || String(rawQuantity).trim() === "" || !Number.isFinite(quantity) || quantity < 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) return res.status(400).json({ error: "Jumlah fisik harus nol atau lebih (maksimal 3 angka desimal)." });
+		if (!note || note.length > 200) return res.status(400).json({ error: "Catatan stock opname wajib diisi (maksimal 200 karakter)." });
+		const result = await storeRepo.adjustInventoryToCount(String(req.params.id ?? ""), quantity, note, auth.actor);
+		if (!result) return res.status(404).json({ error: "Bahan tidak ditemukan atau sudah diarsipkan." });
+		if (!result.movement) {
+			await storeRepo.addAudit(auth.actor, "INVENTORY_STOCKTAKE_UNCHANGED", result.item.id, `Stock opname ${result.item.name}: jumlah fisik ${quantity} ${result.item.unit}; saldo sudah sesuai. ${note}`);
+			return res.json({
+				item: result.item,
+				movement: null,
+				unchanged: true
+			});
+		}
+		await storeRepo.addAudit(auth.actor, "INVENTORY_STOCKTAKE_ADJUSTED", result.item.id, `Stock opname ${result.item.name}: ${result.movement.previous_quantity} → ${result.movement.new_quantity} ${result.item.unit}. ${note}`);
+		res.status(201).json({
+			item: result.item,
+			movement: result.movement,
+			unchanged: false
+		});
+	});
+	app.post("/api/admin/inventory/items/:id/movements", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const type = req.body?.type;
+		const quantity = Number(req.body?.quantity);
+		const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+		if (type !== "in" && type !== "out") return res.status(400).json({ error: "Jenis transaksi stok tidak valid." });
+		const orderReference = validateInventoryOrderReference(type, req.body?.order_code);
+		if (orderReference.error) return res.status(400).json({ error: orderReference.error });
+		if (orderReference.orderCode && !await storeRepo.getOrderByCode(orderReference.orderCode)) return res.status(404).json({ error: "Pesanan terkait tidak ditemukan." });
+		if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) return res.status(400).json({ error: "Jumlah harus lebih dari nol (maksimal 3 angka desimal)." });
+		if (!note || note.length > 200) return res.status(400).json({ error: "Catatan transaksi wajib diisi (maksimal 200 karakter)." });
+		const movement = await storeRepo.recordInventoryMovement(String(req.params.id ?? ""), type, quantity, note, auth.actor, orderReference.orderCode);
+		if (!movement) {
+			const item = (await storeRepo.getInventoryItems()).find((candidate) => candidate.id === req.params.id);
+			return res.status(item?.active ? 409 : 404).json({ error: item?.active ? "Stok tidak mencukupi untuk transaksi keluar." : "Bahan tidak ditemukan atau sudah diarsipkan." });
+		}
+		await storeRepo.addAudit(auth.actor, type === "in" ? "INVENTORY_STOCK_IN" : "INVENTORY_STOCK_OUT", movement.item_id, `${type === "in" ? "Stok masuk" : "Stok keluar"} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} → ${movement.new_quantity}.${movement.order_code ? ` Pesanan ${movement.order_code}.` : ""} ${movement.note}`);
+		res.status(201).json({ movement });
+	});
+	app.get("/api/admin/procurement", async (req, res) => {
+		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		const [suppliers, purchaseOrders] = await Promise.all([storeRepo.getSuppliers(true), storeRepo.getPurchaseOrders(200)]);
+		res.json({
+			suppliers,
+			purchaseOrders
+		});
+	});
+	app.post("/api/admin/suppliers", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const raw = {
+			name: req.body?.name,
+			contact_name: req.body?.contact_name,
+			wa: req.body?.wa,
+			email: req.body?.email,
+			address: req.body?.address,
+			lead_days: req.body?.lead_days,
+			notes: req.body?.notes
+		};
+		const validationError = validateSupplierInput(raw);
+		if (validationError) return res.status(400).json({ error: validationError });
+		const values = normalizeSupplierInput(raw);
+		if ((await storeRepo.getSuppliers(true)).find((supplier) => supplier.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id"))) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
+		const supplier = await storeRepo.createSupplier(values);
+		await storeRepo.addAudit(auth.actor, "SUPPLIER_CREATED", supplier.id, `Pemasok baru: ${supplier.name}${supplier.wa ? ` (${supplier.wa})` : ""}.`);
+		res.status(201).json({ supplier });
+	});
+	app.patch("/api/admin/suppliers/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const id = String(req.params.id ?? "");
+		const current = (await storeRepo.getSuppliers(true)).find((supplier) => supplier.id === id);
+		if (!current) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+		if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") return res.status(400).json({ error: "Status aktif pemasok tidak valid." });
+		const raw = {
+			name: req.body?.name ?? current.name,
+			contact_name: req.body?.contact_name ?? current.contact_name,
+			wa: req.body?.wa ?? current.wa,
+			email: req.body?.email ?? current.email,
+			address: req.body?.address ?? current.address,
+			lead_days: req.body?.lead_days ?? current.lead_days,
+			notes: req.body?.notes ?? current.notes
+		};
+		const validationError = validateSupplierInput(raw);
+		if (validationError) return res.status(400).json({ error: validationError });
+		const values = normalizeSupplierInput(raw);
+		if ((await storeRepo.getSuppliers(true)).find((supplier) => supplier.id !== id && supplier.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id"))) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
+		const nextActive = req.body?.active ?? current.active;
+		if (current.active && !nextActive) {
+			const openOrder = (await storeRepo.getPurchaseOrders(1e3)).find((order) => order.supplier_id === id && (order.status === "draft" || order.status === "dipesan"));
+			if (openOrder) return res.status(409).json({ error: `Pemasok masih memiliki PO berjalan ${openOrder.code}. Terima atau batalkan PO tersebut terlebih dahulu.` });
+		}
+		const supplier = await storeRepo.updateSupplier(id, {
+			...values,
+			active: nextActive
+		});
+		if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "SUPPLIER_UPDATED", supplier.id, `${supplier.name} diperbarui${supplier.active ? "." : " dan diarsipkan."}`);
+		res.json({ supplier });
+	});
+	app.post("/api/admin/purchase-orders", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const header = {
+			supplier_id: req.body?.supplier_id,
+			expected_at: req.body?.expected_at ?? "",
+			note: req.body?.note ?? ""
+		};
+		const headerError = validatePurchaseOrderInput(header);
+		if (headerError) return res.status(400).json({ error: headerError });
+		const supplierId = String(header.supplier_id).trim();
+		const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
+		if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+		if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
+		const items = await storeRepo.getInventoryItems();
+		const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
+		if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
+		const total = calculatePurchaseOrderTotal(parsedLines.lines);
+		const purchaseOrder = await storeRepo.createPurchaseOrder({
+			supplier_id: supplier.id,
+			supplier_name: supplier.name,
+			expected_at: header.expected_at ? String(header.expected_at) : null,
+			note: String(header.note).trim(),
+			lines: parsedLines.lines,
+			total,
+			actor: auth.actor
+		});
+		await storeRepo.addAudit(auth.actor, "PURCHASE_ORDER_CREATED", purchaseOrder.id, `${purchaseOrder.code} untuk ${supplier.name}: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`);
+		res.status(201).json({ purchaseOrder });
+	});
+	app.patch("/api/admin/purchase-orders/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const id = String(req.params.id ?? "");
+		const current = await storeRepo.getPurchaseOrder(id);
+		if (!current) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
+		if (current.status !== "draft") return res.status(409).json({ error: "Hanya PO berstatus draft yang dapat diubah." });
+		const header = {
+			supplier_id: req.body?.supplier_id,
+			expected_at: req.body?.expected_at ?? "",
+			note: req.body?.note ?? ""
+		};
+		const headerError = validatePurchaseOrderInput(header);
+		if (headerError) return res.status(400).json({ error: headerError });
+		const supplierId = String(header.supplier_id).trim();
+		const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
+		if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
+		if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
+		const items = await storeRepo.getInventoryItems();
+		const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
+		if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
+		const total = calculatePurchaseOrderTotal(parsedLines.lines);
+		const purchaseOrder = await storeRepo.updatePurchaseOrder(id, {
+			supplier_id: supplier.id,
+			supplier_name: supplier.name,
+			expected_at: header.expected_at ? String(header.expected_at) : null,
+			note: String(header.note).trim(),
+			lines: parsedLines.lines,
+			total
+		});
+		if (!purchaseOrder) return res.status(409).json({ error: "PO sudah berubah; muat ulang data." });
+		await storeRepo.addAudit(auth.actor, "PURCHASE_ORDER_UPDATED", purchaseOrder.id, `${purchaseOrder.code} diperbarui: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`);
+		res.json({ purchaseOrder });
+	});
+	app.post("/api/admin/purchase-orders/:id/order", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const purchaseOrder = await storeRepo.markPurchaseOrderOrdered(String(req.params.id ?? ""));
+		if (!purchaseOrder) return res.status(409).json({ error: "Hanya PO draft yang dapat ditandai dipesan." });
+		await storeRepo.addAudit(auth.actor, "PURCHASE_ORDER_ORDERED", purchaseOrder.id, `${purchaseOrder.code} ditandai dipesan ke ${purchaseOrder.supplier_name}.`);
+		res.json({ purchaseOrder });
+	});
+	app.post("/api/admin/purchase-orders/:id/receive", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const id = String(req.params.id ?? "");
+		const existing = await storeRepo.getPurchaseOrder(id);
+		if (!existing) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
+		if (existing.status !== "draft" && existing.status !== "dipesan") return res.status(409).json({ error: "PO ini sudah selesai dan tidak dapat diterima lagi." });
+		const parsed = normalizePurchaseOrderReceipts(existing, req.body?.lines);
+		if (parsed.error) return res.status(400).json({ error: parsed.error });
+		const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor, parsed.receipts);
+		if (!purchaseOrder) return res.status(409).json({ error: "PO berubah saat diproses. Muat ulang data lalu coba lagi." });
+		const done = purchaseOrder.status === "diterima";
+		await storeRepo.addAudit(auth.actor, "PURCHASE_ORDER_RECEIVED", purchaseOrder.id, `${purchaseOrder.code} ${done ? "diterima lengkap" : "diterima sebagian"} dari ${purchaseOrder.supplier_name}; ${parsed.receipts.length} bahan ditambahkan ke stok.${done ? "" : " Sisa PO masih berjalan."}`);
+		res.json({ purchaseOrder });
+	});
+	app.post("/api/admin/purchase-orders/:id/cancel", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const purchaseOrder = await storeRepo.cancelPurchaseOrder(String(req.params.id ?? ""));
+		if (!purchaseOrder) return res.status(409).json({ error: "PO ini tidak dapat dibatalkan lagi." });
+		await storeRepo.addAudit(auth.actor, "PURCHASE_ORDER_CANCELLED", purchaseOrder.id, `${purchaseOrder.code} dibatalkan.`);
+		res.json({ purchaseOrder });
+	});
+	app.patch("/api/admin/orders/:code", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const code = normalizeCode(req.params.code);
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		const body = req.body ?? {};
+		let nextProductionTasks;
+		if (body.production_tasks !== void 0) {
+			const sanitized = sanitizeProductionTasks(body.production_tasks, existing.production_tasks ?? []);
+			if (!sanitized) return res.status(400).json({ error: "Checklist produksi tidak valid." });
+			nextProductionTasks = sanitized;
+		}
+		if (body.status && body.status !== existing.status) {
+			const nextStatus = asStatus(String(body.status));
+			if (!canTransition(existing.status, nextStatus) && !body.forceStatus) return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
+			if (nextStatus === "selesai") {
+				const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+				if (latestProof && latestProof.status !== "disetujui") return res.status(409).json({ error: latestProof.status === "menunggu" ? "Proof desain terbaru masih menunggu persetujuan pelanggan." : "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan." });
+			}
+		}
+		const updated = await storeRepo.updateOrder(code, {
+			status: body.status ? asStatus(String(body.status)) : void 0,
+			paid: typeof body.paid === "boolean" ? body.paid : void 0,
+			payment_status: body.payment_status,
+			price: body.price !== void 0 ? body.price === null || body.price === "" ? null : Math.max(0, Number(body.price)) : void 0,
+			admin_note: body.admin_note !== void 0 ? String(body.admin_note) : void 0,
+			deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0,
+			production_tasks: nextProductionTasks
+		});
+		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}`);
+		const env = getEnv();
+		if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
+			const msg = formatStudioWhatsAppStatusUpdate({
+				code: updated.code,
+				name: updated.name,
+				status: updated.status,
+				price: updated.price,
+				paid: updated.paid,
+				note: updated.admin_note,
+				trackUrl: `${env.siteUrl}/lacak/${updated.code}`
+			});
+			const r = await sendWhatsAppMessage(updated.wa, msg);
+			await storeRepo.enqueueWaOutbox(updated.wa, msg, `upd-${updated.code}-${Date.now()}`, r.ok, r.error);
+		}
+		if (updated.status !== existing.status || updated.paid !== existing.paid) {
+			const meta = STATUS_META[updated.status];
+			const note = updated.admin_note?.trim();
+			const body = updated.status !== existing.status ? `Status sekarang: ${meta.label}.${note ? ` Catatan studio: ${note.slice(0, 140)}` : ""}` : `Pembayaran pesanan ${updated.code} sudah terverifikasi.`;
+			await notifyCustomer(updated.wa, {
+				title: `Pesanan ${updated.code}`,
+				body,
+				url: `/lacak/${updated.code}`,
+				tag: `status-${updated.code}`,
+				data: {
+					kind: "order-status",
+					orderCode: updated.code,
+					status: updated.status
+				}
+			});
+		}
+		res.json({ order: updated });
+	});
+	app.patch("/api/admin/orders/:code/cancel-request", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const code = normalizeCode(String(req.params.code ?? ""));
+		const action = String(req.body?.action ?? "");
+		if (action !== "approve" && action !== "reject") return res.status(400).json({ error: "Aksi pembatalan tidak valid." });
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		if (!existing.cancel_requested_at) return res.status(409).json({ error: "Pesanan ini tidak memiliki permintaan pembatalan aktif." });
+		const order = await storeRepo.resolveCancelRequest(code, action);
+		if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, action === "approve" ? "CANCEL_APPROVED" : "CANCEL_REJECTED", code, action === "approve" ? "Pembatalan disetujui" : "Permintaan pembatalan ditolak");
+		if (getEnv().waConfigured) {
+			const msg = action === "approve" ? `Halo ${order.name}, pesanan ${order.code} (${order.service_label}) telah dibatalkan. Jika ada pembayaran yang masuk, admin studio akan menghubungi Anda untuk pengembalian dana.` : `Halo ${order.name}, permintaan pembatalan pesanan ${order.code} belum dapat disetujui. Pesanan tetap diproses. Hubungi admin studio bila perlu penyesuaian.`;
+			const wa = await sendWhatsAppMessage(order.wa, msg);
+			await storeRepo.enqueueWaOutbox(order.wa, msg, `cancel-${action}-${order.code}-${Date.now()}`, wa.ok, wa.error);
+		}
+		await notifyCustomer(order.wa, {
+			title: action === "approve" ? `Pesanan ${order.code} dibatalkan` : `Pembatalan ${order.code} ditolak`,
+			body: action === "approve" ? "Pesanan telah dibatalkan. Studio akan menghubungi Anda bila ada dana yang perlu dikembalikan." : "Permintaan pembatalan belum disetujui dan pesanan tetap diproses.",
+			url: `/lacak/${order.code}`,
+			tag: `cancel-${order.code}`,
+			data: {
+				kind: "cancel-decision",
+				orderCode: order.code,
+				action
+			}
+		});
+		res.json({ order });
+	});
+	app.post("/api/admin/orders/bulk", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const { codes, status, paid } = req.body ?? {};
+		if (!Array.isArray(codes) || codes.length === 0) return res.status(400).json({ error: "Pilih minimal satu pesanan." });
+		const updated = await storeRepo.bulkUpdateOrders(codes.map(String), {
+			status: status ? asStatus(String(status)) : void 0,
+			paid: typeof paid === "boolean" ? paid : void 0
+		});
+		await storeRepo.addAudit(auth.actor, "ORDER_BULK_UPDATE", `${updated} pesanan`, `status=${status || "-"}, paid=${String(paid)}`);
+		res.json({ updated });
+	});
+	app.delete("/api/admin/orders/:code", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const code = normalizeCode(req.params.code);
+		if (!await storeRepo.deleteOrder(code)) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "ORDER_DELETED", code, "Pesanan dihapus");
+		res.json({ ok: true });
+	});
+	app.get("/api/admin/pricing-audit", async (req, res) => {
+		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		const services = await storeRepo.getServices(true);
+		const warnings = auditServicePricing(services);
+		res.json(summarizePricingAudit(warnings, services.length));
+	});
+	app.post("/api/admin/services", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const body = req.body ?? {};
+		const name = String(body.name ?? "").trim();
+		if (name.length < 2) return res.status(400).json({ error: "Nama layanan wajib diisi." });
+		const id = String(body.id ?? "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-") || `svc-${Date.now()}`;
+		const existing = await storeRepo.getServices(true);
+		const service = {
+			id,
+			name,
+			blurb: String(body.blurb ?? "").trim() || "Layanan desain & cetak in.torma.",
+			category: body.category === "print" || body.category === "other" ? body.category : "design",
+			pricing_model: body.pricing_model === "area" || body.pricing_model === "per_unit" ? body.pricing_model : "flat",
+			unit_label: String(body.unit_label ?? "").trim(),
+			price_from: Math.max(0, Number(body.price_from ?? 0)),
+			min_price: Math.max(0, Number(body.min_price ?? body.price_from ?? 0)),
+			min_qty: Math.max(1, Number(body.min_qty ?? 1)),
+			max_qty: Math.max(1, Number(body.max_qty ?? 1e4)),
+			round_to: Math.max(0, Number(body.round_to ?? 0)),
+			min_area_m2: Math.max(.1, Number(body.min_area_m2 ?? 1)),
+			requires_file: Boolean(body.requires_file),
+			days: Math.max(1, Number(body.days ?? 2)),
+			sort: existing.length + 1,
+			active: true,
+			price_note: String(body.price_note ?? "").trim(),
+			option_groups: Array.isArray(body.option_groups) ? body.option_groups : []
+		};
+		try {
+			const created = await storeRepo.createService(service);
+			await storeRepo.addAudit(auth.actor, "SERVICE_CREATED", id, name);
+			res.status(201).json({ service: created });
+		} catch (err) {
+			res.status(400).json({ error: err instanceof Error ? err.message : "Gagal membuat layanan." });
+		}
+	});
+	app.patch("/api/admin/services/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const body = req.body ?? {};
+		const updated = await storeRepo.updateService(req.params.id, {
+			...body.name !== void 0 ? { name: String(body.name).trim() } : {},
+			...body.blurb !== void 0 ? { blurb: String(body.blurb).trim() } : {},
+			...body.price_from !== void 0 ? { price_from: Math.max(0, Number(body.price_from)) } : {},
+			...body.min_price !== void 0 ? { min_price: Math.max(0, Number(body.min_price)) } : {},
+			...body.days !== void 0 ? { days: Math.max(1, Number(body.days)) } : {},
+			...body.active !== void 0 ? { active: Boolean(body.active) } : {},
+			...body.price_note !== void 0 ? { price_note: String(body.price_note).trim() } : {},
+			...body.category !== void 0 ? { category: body.category } : {},
+			...body.pricing_model !== void 0 ? { pricing_model: body.pricing_model } : {},
+			...body.unit_label !== void 0 ? { unit_label: String(body.unit_label).trim() } : {}
+		});
+		if (!updated) return res.status(404).json({ error: "Layanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "SERVICE_UPDATED", updated.id, `${updated.name} · aktif=${String(updated.active)}`);
+		res.json({ service: updated });
+	});
+	app.delete("/api/admin/services/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		await storeRepo.deleteService(req.params.id);
+		await storeRepo.addAudit(auth.actor, "SERVICE_DELETED", req.params.id, "Layanan dinonaktifkan/dihapus");
+		res.json({ ok: true });
+	});
+	app.post("/api/admin/promos", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const body = req.body ?? {};
+		const code = String(body.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+		if (code.length < 3) return res.status(400).json({ error: "Kode promo minimal 3 karakter." });
+		try {
+			const promo = await storeRepo.createPromo({
+				code,
+				description: String(body.description ?? "").trim() || `Potongan kode ${code}`,
+				type: body.type === "fixed" ? "fixed" : "percent",
+				value: Math.max(1, Number(body.value ?? 10)),
+				min_order: Math.max(0, Number(body.min_order ?? 0)),
+				max_discount: body.max_discount ? Math.max(0, Number(body.max_discount)) : null,
+				active: true,
+				used_count: 0
+			});
+			await storeRepo.addAudit(auth.actor, "PROMO_CREATED", code, promo.description);
+			res.status(201).json({ promo });
+		} catch (err) {
+			res.status(400).json({ error: err instanceof Error ? err.message : "Gagal membuat promo." });
+		}
+	});
+	app.patch("/api/admin/promos/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const promo = await storeRepo.updatePromoActive(req.params.id, Boolean(req.body?.active));
+		if (!promo) return res.status(404).json({ error: "Promo tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "PROMO_UPDATED", promo.code, `aktif=${String(promo.active)}`);
+		res.json({ promo });
+	});
+	app.delete("/api/admin/promos/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		await storeRepo.deletePromo(req.params.id);
+		await storeRepo.addAudit(auth.actor, "PROMO_DELETED", req.params.id, "Promo dihapus");
+		res.json({ ok: true });
+	});
+	app.patch("/api/admin/reviews/:id", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const review = await storeRepo.moderateReview(req.params.id, Boolean(req.body?.approved));
+		if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "REVIEW_MODERATED", review.name, `tampil=${String(review.approved)}`);
+		res.json({ review });
+	});
+	app.patch("/api/admin/reviews/:id/reply", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const reply = String(req.body?.reply ?? "").trim();
+		if (reply.length > 1e3) return res.status(400).json({ error: "Balasan maksimal 1000 karakter." });
+		const review = await storeRepo.replyToReview(String(req.params.id ?? ""), reply);
+		if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, reply ? "REVIEW_REPLIED" : "REVIEW_REPLY_REMOVED", review.name, reply ? reply.slice(0, 140) : "Balasan studio dihapus");
+		res.json({ review });
+	});
+	app.put("/api/admin/settings", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const body = req.body ?? {};
+		const updated = await storeRepo.updateSettings({
+			...body.enabled !== void 0 ? { enabled: Boolean(body.enabled) } : {},
+			...body.bankName !== void 0 ? { bankName: String(body.bankName).trim() } : {},
+			...body.bankAccount !== void 0 ? { bankAccount: String(body.bankAccount).trim() } : {},
+			...body.bankHolder !== void 0 ? { bankHolder: String(body.bankHolder).trim() } : {},
+			...body.note !== void 0 ? { note: String(body.note).trim() } : {},
+			...body.waNumber !== void 0 ? { waNumber: normalizeWA(String(body.waNumber)) || void 0 } : {},
+			...body.waDisplay !== void 0 ? { waDisplay: String(body.waDisplay).trim() } : {},
+			...body.reminderEnabled !== void 0 ? { reminderEnabled: Boolean(body.reminderEnabled) } : {},
+			...body.digestEnabled !== void 0 ? { digestEnabled: Boolean(body.digestEnabled) } : {},
+			...body.reorderEnabled !== void 0 ? { reorderEnabled: Boolean(body.reorderEnabled) } : {}
+		});
+		await storeRepo.addAudit(auth.actor, "SETTINGS_UPDATED", "pembayaran & wa", `${updated.bankName} ${updated.bankAccount}`);
+		res.json({ settings: updated });
+	});
+	app.post("/api/admin/drive/verify", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const env = getEnv();
+		if (!env.driveEnabled) return res.status(503).json({ error: "Google Drive belum diaktifkan. Atur kredensial & folder Drive terlebih dahulu." });
+		const body = req.body ?? {};
+		const url = String(body.url ?? "").trim();
+		const rawFileId = String(body.fileId ?? "").trim();
+		const orderCodeRaw = String(body.orderCode ?? "").trim();
+		let fileId = rawFileId;
+		if (!fileId && url) fileId = extractDriveFileId(url) || "";
+		if (!fileId) return res.status(400).json({ error: "Tautan atau ID Google Drive tidak valid. Gunakan URL drive.google.com atau ID file langsung." });
+		let orderCode = "";
+		let expectedName = "";
+		let expectedSummary = "";
+		if (orderCodeRaw) {
+			const normalized = normalizeCode(orderCodeRaw);
+			const order = normalized ? await storeRepo.getOrderByCode(normalized) : null;
+			if (!order) return res.status(404).json({ error: `Pesanan ${normalized || orderCodeRaw} tidak ditemukan.` });
+			orderCode = order.code;
+			expectedName = (order.file_name || "").trim();
+			expectedSummary = (order.snapshot?.summary || "").toLowerCase();
+		}
+		try {
+			const meta = await getDriveFileMeta(fileId);
+			const checks = [];
+			const inStudioFolder = Boolean(env.driveFolderId) && Array.isArray(meta.parents) && meta.parents.includes(env.driveFolderId);
+			if (env.driveFolderId) checks.push({
+				key: "folder",
+				tone: inStudioFolder ? "ok" : "warn",
+				message: inStudioFolder ? "Berada di folder studio yang dikonfigurasi." : "File berada di luar folder studio — periksa apakah ini benar file pelanggan."
+			});
+			if (expectedName) {
+				const expected = expectedName.toLowerCase();
+				const actual = meta.name.toLowerCase();
+				const matches = actual === expected;
+				const fuzzier = !matches && (actual.includes(expected.split(".")[0]) || expected.includes(actual.split(".")[0]));
+				if (matches) checks.push({
+					key: "name",
+					tone: "ok",
+					message: `Nama file cocok dengan catatan pesanan (${meta.name}).`
+				});
+				else if (fuzzier) checks.push({
+					key: "name",
+					tone: "warn",
+					message: `Nama file mirip tetapi tidak identik: catatan "${expectedName}" vs Drive "${meta.name}".`
+				});
+				else checks.push({
+					key: "name",
+					tone: "bad",
+					message: `Nama file tidak cocok: catatan "${expectedName}" vs Drive "${meta.name}".`
+				});
+			}
+			const mime = (meta.mimeType || "").toLowerCase();
+			const suspiciousMime = !mime || mime.includes("application/x-msdownload") || mime.includes("application/x-msdos-program") || mime.includes("application/x-sh") || mime.includes("application/x-exe");
+			checks.push({
+				key: "mime",
+				tone: suspiciousMime ? "bad" : "ok",
+				message: suspiciousMime ? `Tipe MIME mencurigakan: ${meta.mimeType}. Tolak & minta pelanggan mengirim ulang.` : `Tipe file: ${meta.mimeType || "tidak diketahui"}.`
+			});
+			if (meta.size <= 0) checks.push({
+				key: "size",
+				tone: "warn",
+				message: "Ukuran file tercatat 0 byte — kemungkinan file kosong atau folder Drive."
+			});
+			else if (meta.size > 0xc800000) checks.push({
+				key: "size",
+				tone: "warn",
+				message: `Ukuran file ${formatBytes(meta.size)} melebihi batas unggah studio (200 MB).`
+			});
+			else if (expectedSummary.includes("pdf") && mime !== "application/pdf") checks.push({
+				key: "format",
+				tone: "warn",
+				message: `Pesanan tampak meminta PDF, tetapi file Drive bertipe ${meta.mimeType}.`
+			});
+			let tamperedHint = "";
+			if (meta.createdTime && meta.modifiedTime) {
+				const c = new Date(meta.createdTime).getTime();
+				const m = new Date(meta.modifiedTime).getTime();
+				if (Number.isFinite(c) && Number.isFinite(m) && m - c > 3e5) tamperedHint = `File dimodifikasi ${formatTimeAgo(m)} setelah dibuat — pastikan ini revisi yang dikehendaki.`;
+			}
+			if (tamperedHint) checks.push({
+				key: "recency",
+				tone: "warn",
+				message: tamperedHint
+			});
+			const allOk = checks.every((c) => c.tone === "ok");
+			const summary = checks.some((c) => c.tone === "bad") ? "Ditemukan catatan penting — tinjau dulu sebelum menerima pesanan." : allOk ? "Semua pemeriksaan lulus. File aman untuk dilanjutkan ke produksi." : "File dapat diterima dengan beberapa catatan minor.";
+			await storeRepo.addAudit(auth.actor, "DRIVE_FILE_VERIFIED", orderCode || fileId, `${meta.name} · ${meta.mimeType} · ${formatBytes(meta.size)} · folder=${inStudioFolder ? "ok" : "luar"}`);
+			res.json({
+				ok: true,
+				summary,
+				orderCode: orderCode || null,
+				fileId: meta.id,
+				file: {
+					id: meta.id,
+					name: meta.name,
+					mimeType: meta.mimeType,
+					size: meta.size,
+					sizeLabel: formatBytes(meta.size),
+					webViewLink: meta.webViewLink,
+					createdTime: meta.createdTime ?? null,
+					modifiedTime: meta.modifiedTime ?? null,
+					md5Checksum: meta.md5Checksum ?? null,
+					version: meta.version ?? null,
+					owners: meta.owners ?? [],
+					parents: meta.parents ?? [],
+					inStudioFolder
+				},
+				checks,
+				checkedAt: (/* @__PURE__ */ new Date()).toISOString()
+			});
+		} catch (err) {
+			res.status(502).json({ error: err instanceof Error ? err.message : "Gagal memverifikasi file di Google Drive." });
+		}
+	});
 }
 function formatBytes(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  const fixed = value >= 10 || unitIndex === 0 ? Math.round(value) : value.toFixed(1);
-  return `${fixed} ${units[unitIndex]}`;
+	if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+	const units = [
+		"B",
+		"KB",
+		"MB",
+		"GB",
+		"TB"
+	];
+	let value = bytes;
+	let unitIndex = 0;
+	while (value >= 1024 && unitIndex < units.length - 1) {
+		value /= 1024;
+		unitIndex += 1;
+	}
+	return `${value >= 10 || unitIndex === 0 ? Math.round(value) : value.toFixed(1)} ${units[unitIndex]}`;
 }
 function formatTimeAgo(ms) {
-  const diff = Date.now() - ms;
-  if (!Number.isFinite(diff) || diff <= 0) return "baru saja";
-  const minutes = Math.floor(diff / 6e4);
-  if (minutes < 1) return "baru saja";
-  if (minutes < 60) return `${minutes} menit`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} jam`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} hari`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months} bulan`;
-  return `${Math.floor(months / 12)} tahun`;
+	const diff = Date.now() - ms;
+	if (!Number.isFinite(diff) || diff <= 0) return "baru saja";
+	const minutes = Math.floor(diff / 6e4);
+	if (minutes < 1) return "baru saja";
+	if (minutes < 60) return `${minutes} menit`;
+	const hours = Math.floor(minutes / 60);
+	if (hours < 24) return `${hours} jam`;
+	const days = Math.floor(hours / 24);
+	if (days < 30) return `${days} hari`;
+	const months = Math.floor(days / 30);
+	if (months < 12) return `${months} bulan`;
+	return `${Math.floor(months / 12)} tahun`;
 }
-
 // server/routes/push.ts
 function asRecord(raw) {
-  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
+	return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
 }
 function parseSubscription(raw) {
-  const body = asRecord(raw);
-  const keys = asRecord(body?.keys);
-  const endpoint = String(body?.endpoint ?? "").trim();
-  const p256dh = String(keys?.p256dh ?? "").trim();
-  const auth = String(keys?.auth ?? "").trim();
-  if (!endpoint.startsWith("https://") || endpoint.length > 2048) return null;
-  if (!/^[A-Za-z0-9_-]{20,512}$/.test(p256dh)) return null;
-  if (!/^[A-Za-z0-9_-]{8,256}$/.test(auth)) return null;
-  return { endpoint, p256dh, auth };
+	const body = asRecord(raw);
+	const keys = asRecord(body?.keys);
+	const endpoint = String(body?.endpoint ?? "").trim();
+	const p256dh = String(keys?.p256dh ?? "").trim();
+	const auth = String(keys?.auth ?? "").trim();
+	if (!endpoint.startsWith("https://") || endpoint.length > 2048) return null;
+	if (!/^[A-Za-z0-9_-]{20,512}$/.test(p256dh)) return null;
+	if (!/^[A-Za-z0-9_-]{8,256}$/.test(auth)) return null;
+	return {
+		endpoint,
+		p256dh,
+		auth
+	};
 }
+/** Admin lewat bearer token; pelanggan lewat header x-customer-wa tervalidasi. */
 function resolveCaller(req) {
-  const isAdmin = verifyAdminHeader(req).ok;
-  const wa = normalizeWA(String(req.get("x-customer-wa") ?? ""));
-  if (isAdmin) return { role: "admin", wa: "", isAdmin: true };
-  if (wa) return { role: "customer", wa, isAdmin: false };
-  return { role: null, wa: "", isAdmin: false };
+	const isAdmin = verifyAdminHeader(req).ok;
+	const wa = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+	if (isAdmin) return {
+		role: "admin",
+		wa: "",
+		isAdmin: true
+	};
+	if (wa) return {
+		role: "customer",
+		wa,
+		isAdmin: false
+	};
+	return {
+		role: null,
+		wa: "",
+		isAdmin: false
+	};
 }
 async function customerHasOrder(wa) {
-  if (!wa) return false;
-  const orders = await storeRepo.getOrdersByWa(wa).catch(
-    logger.swallow([], { msg: "getOrdersByWa failed (push)", fields: { wa } })
-  );
-  return orders.length > 0;
+	if (!wa) return false;
+	return (await storeRepo.getOrdersByWa(wa).catch(logger.swallow([], {
+		msg: "getOrdersByWa failed (push)",
+		fields: { wa }
+	}))).length > 0;
 }
 function deviceLabel(req) {
-  return String(req.get("user-agent") ?? "").slice(0, 300);
+	return String(req.get("user-agent") ?? "").slice(0, 300);
 }
 function testPayload(title, body, url) {
-  return {
-    title,
-    body,
-    url,
-    tag: "intorma-test",
-    requireInteraction: false,
-    data: { kind: "test", url }
-  };
+	return {
+		title,
+		body,
+		url,
+		tag: "intorma-test",
+		requireInteraction: false,
+		data: {
+			kind: "test",
+			url
+		}
+	};
 }
-function pushRoutes(app2) {
-  app2.get("/api/push/config", (req, res) => {
-    const env = getEnv();
-    const configured = isPushConfigured();
-    res.set("cache-control", "no-store");
-    res.json({
-      configured,
-      publicKey: configured ? getPushPublicKey() : "",
-      subjectHost: (() => {
-        try {
-          return new URL(env.siteUrl).hostname;
-        } catch {
-          return "";
-        }
-      })(),
-      error: configured ? void 0 : pushConfigurationError()
-    });
-  });
-  app2.post("/api/push/subscribe", writeLimiter(), async (req, res) => {
-    const caller = resolveCaller(req);
-    if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
-    if (!isPushConfigured()) {
-      return res.status(503).json({ error: "Notifikasi tembus belum dikonfigurasi di server." });
-    }
-    const parsed = parseSubscription(req.body);
-    if (!parsed) return badRequest(res, "Data langganan notifikasi tidak valid.");
-    if (caller.role === "customer") {
-      const owned = await customerHasOrder(caller.wa);
-      if (!owned) return unauthorized(res, "Nomor WhatsApp ini belum memiliki pesanan.");
-    }
-    const input = {
-      ...parsed,
-      role: caller.role,
-      customerWa: caller.role === "customer" ? caller.wa : null,
-      userAgent: deviceLabel(req)
-    };
-    const saved = await storeRepo.savePushSubscription(input);
-    const total = await storeRepo.countPushSubscriptions(caller.role).catch(
-      logger.swallow(0, { msg: "countPushSubscriptions failed" })
-    );
-    res.json({
-      ok: true,
-      role: saved.role,
-      customerWa: saved.customer_wa,
-      configured: true,
-      total
-    });
-  });
-  app2.delete("/api/push/subscribe", writeLimiter(), async (req, res) => {
-    const caller = resolveCaller(req);
-    if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
-    const parsed = parseSubscription(req.body);
-    if (!parsed) return badRequest(res, "Data langganan notifikasi tidak valid.");
-    const removed = await storeRepo.deletePushSubscription(
-      parsed.endpoint,
-      caller.role,
-      caller.role === "customer" ? caller.wa : null
-    );
-    res.json({ ok: true, removed });
-  });
-  app2.post("/api/push/test", writeLimiter(), async (req, res) => {
-    const caller = resolveCaller(req);
-    if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
-    if (!isPushConfigured()) {
-      return res.status(503).json({ error: "Notifikasi tembus belum dikonfigurasi di server." });
-    }
-    const records = await storeRepo.getPushSubscriptions(caller.role, caller.role === "customer" ? caller.wa : null).catch(logger.swallow([], { msg: "getPushSubscriptions failed (test)" }));
-    if (records.length === 0) {
-      return res.status(409).json({ error: "Belum ada perangkat yang berlangganan. Aktifkan dulu notifikasi ini." });
-    }
-    const orderCode = caller.role === "customer" ? (await storeRepo.getOrdersByWa(caller.wa).catch(logger.swallow([], { msg: "getOrdersByWa failed (push test)" })))[0]?.code : "";
-    const url = caller.role === "admin" ? "/admin/pesanan" : orderCode && isValidCode(orderCode) ? `/lacak/${orderCode}` : "/portal";
-    const result = await deliverPush(
-      records,
-      testPayload(
-        "Notifikasi tembus aktif",
-        caller.role === "admin" ? "Pesanan baru akan muncul di layar perangkat ini meski aplikasi sedang ditutup." : "Kabar pesanan akan sampai ke perangkat ini meski aplikasi sedang ditutup.",
-        url
-      )
-    );
-    if (result.deadEndpoints?.length) {
-      await Promise.all(
-        result.deadEndpoints.map(
-          (endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)
-        )
-      );
-    }
-    if (result.sent === 0) {
-      return res.status(502).json({
-        error: result.error || "Layanan push menolak pengiriman. Coba aktifkan ulang notifikasi."
-      });
-    }
-    res.json({ ok: true, sent: result.sent, failed: result.failed });
-  });
+function pushRoutes(app) {
+	app.get("/api/push/config", (req, res) => {
+		const env = getEnv();
+		const configured = isPushConfigured();
+		res.set("cache-control", "no-store");
+		res.json({
+			configured,
+			publicKey: configured ? getPushPublicKey() : "",
+			subjectHost: (() => {
+				try {
+					return new URL(env.siteUrl).hostname;
+				} catch {
+					return "";
+				}
+			})(),
+			error: configured ? void 0 : pushConfigurationError()
+		});
+	});
+	app.post("/api/push/subscribe", writeLimiter(), async (req, res) => {
+		const caller = resolveCaller(req);
+		if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		if (!isPushConfigured()) return res.status(503).json({ error: "Notifikasi tembus belum dikonfigurasi di server." });
+		const parsed = parseSubscription(req.body);
+		if (!parsed) return badRequest(res, "Data langganan notifikasi tidak valid.");
+		if (caller.role === "customer") {
+			if (!await customerHasOrder(caller.wa)) return unauthorized(res, "Nomor WhatsApp ini belum memiliki pesanan.");
+		}
+		const input = {
+			...parsed,
+			role: caller.role,
+			customerWa: caller.role === "customer" ? caller.wa : null,
+			userAgent: deviceLabel(req)
+		};
+		const saved = await storeRepo.savePushSubscription(input);
+		const total = await storeRepo.countPushSubscriptions(caller.role).catch(logger.swallow(0, { msg: "countPushSubscriptions failed" }));
+		res.json({
+			ok: true,
+			role: saved.role,
+			customerWa: saved.customer_wa,
+			configured: true,
+			total
+		});
+	});
+	app.delete("/api/push/subscribe", writeLimiter(), async (req, res) => {
+		const caller = resolveCaller(req);
+		if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const parsed = parseSubscription(req.body);
+		if (!parsed) return badRequest(res, "Data langganan notifikasi tidak valid.");
+		const removed = await storeRepo.deletePushSubscription(parsed.endpoint, caller.role, caller.role === "customer" ? caller.wa : null);
+		res.json({
+			ok: true,
+			removed
+		});
+	});
+	app.post("/api/push/test", writeLimiter(), async (req, res) => {
+		const caller = resolveCaller(req);
+		if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		if (!isPushConfigured()) return res.status(503).json({ error: "Notifikasi tembus belum dikonfigurasi di server." });
+		const records = await storeRepo.getPushSubscriptions(caller.role, caller.role === "customer" ? caller.wa : null).catch(logger.swallow([], { msg: "getPushSubscriptions failed (test)" }));
+		if (records.length === 0) return res.status(409).json({ error: "Belum ada perangkat yang berlangganan. Aktifkan dulu notifikasi ini." });
+		const orderCode = caller.role === "customer" ? (await storeRepo.getOrdersByWa(caller.wa).catch(logger.swallow([], { msg: "getOrdersByWa failed (push test)" })))[0]?.code : "";
+		const url = caller.role === "admin" ? "/admin/pesanan" : orderCode && isValidCode(orderCode) ? `/lacak/${orderCode}` : "/portal";
+		const result = await deliverPush(records, testPayload("Notifikasi tembus aktif", caller.role === "admin" ? "Pesanan baru akan muncul di layar perangkat ini meski aplikasi sedang ditutup." : "Kabar pesanan akan sampai ke perangkat ini meski aplikasi sedang ditutup.", url));
+		if (result.deadEndpoints?.length) await Promise.all(result.deadEndpoints.map((endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)));
+		if (result.sent === 0) return res.status(502).json({ error: result.error || "Layanan push menolak pengiriman. Coba aktifkan ulang notifikasi." });
+		res.json({
+			ok: true,
+			sent: result.sent,
+			failed: result.failed
+		});
+	});
 }
-
 // server/app.ts
+/**
+* Orkestrator aplikasi Express.
+*
+* Titik masuk tipis: keamanan dasar + parser body + request logging, lalu
+* mount semua router per-resource dari ./routes/*. Logika handler ada di
+* masing-masing modul agar file ini mudah dibaca dan diuji.
+*/
 function createApiApp() {
-  const app2 = express();
-  app2.disable("x-powered-by");
-  app2.set("trust proxy", 1);
-  app2.use(
-    helmet({
-      contentSecurityPolicy: false,
-      // SPA di-serve statis; CSP diurus oleh Vercel/Netlify headers
-      crossOriginResourcePolicy: { policy: "same-site" }
-    })
-  );
-  app2.use(
-    express.json({
-      limit: "5mb",
-      verify: (req, _res, buf) => {
-        req.rawBody = buf.toString("utf8");
-      }
-    })
-  );
-  app2.use((req, res, next) => {
-    const id = newRequestId();
-    req.id = id;
-    res.setHeader("x-request-id", id);
-    const started = Date.now();
-    res.on("finish", () => {
-      logger.info("http", {
-        reqId: id,
-        method: req.method,
-        path: req.originalUrl,
-        status: res.statusCode,
-        ms: Date.now() - started
-      });
-    });
-    next();
-  });
-  mountPublicRoutes(app2);
-  mountQuoteRoutes(app2);
-  mountOrderRoutes(app2);
-  mountPaymentRoutes(app2);
-  mountDriveRoutes(app2);
-  mountWaRoutes(app2);
-  mountCustomerRoutes(app2);
-  mountReviewRoutes(app2);
-  mountAdminRoutes(app2);
-  pushRoutes(app2);
-  return app2;
+	const app = express();
+	app.disable("x-powered-by");
+	app.set("trust proxy", 1);
+	app.use(helmet({
+		contentSecurityPolicy: false,
+		crossOriginResourcePolicy: { policy: "same-site" }
+	}));
+	app.use(express.json({
+		limit: "5mb",
+		verify: (req, _res, buf) => {
+			req.rawBody = buf.toString("utf8");
+		}
+	}));
+	app.use((req, res, next) => {
+		const id = newRequestId();
+		req.id = id;
+		res.setHeader("x-request-id", id);
+		const started = Date.now();
+		res.on("finish", () => {
+			logger.info("http", {
+				reqId: id,
+				method: req.method,
+				path: req.originalUrl,
+				status: res.statusCode,
+				ms: Date.now() - started
+			});
+		});
+		next();
+	});
+	mountPublicRoutes(app);
+	mountQuoteRoutes(app);
+	mountOrderRoutes(app);
+	mountPaymentRoutes(app);
+	mountDriveRoutes(app);
+	mountWaRoutes(app);
+	mountCustomerRoutes(app);
+	mountReviewRoutes(app);
+	mountAdminRoutes(app);
+	pushRoutes(app);
+	return app;
 }
-
 // server/api-entry.ts
 var app = createApiApp();
-var api_entry_default = app;
-export {
-  api_entry_default as default
-};
+export { app as default };

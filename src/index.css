@@ -324,3 +324,34 @@ select:focus-visible,
     print-color-adjust: exact;
   }
 }
+/* Command palette (native @starting-style, tanpa library animasi) */
+.cmdk-panel {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity 140ms var(--motion-ease), transform 140ms var(--motion-ease);
+}
+
+@starting-style {
+  .cmdk-panel {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+/* Transisi antar halaman memakai View Transitions API bila tersedia */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: vt-fade-out 120ms ease both;
+  }
+  ::view-transition-new(root) {
+    animation: vt-fade-in 160ms ease both;
+  }
+}
+
+@keyframes vt-fade-out {
+  to { opacity: 0; }
+}
+
+@keyframes vt-fade-in {
+  from { opacity: 0; }
+}
