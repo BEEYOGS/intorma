@@ -15,6 +15,7 @@ import {
   Tag,
   UsersRound,
   Wallet,
+  Wrench,
   X,
 } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
@@ -22,6 +23,7 @@ import { api, setAdminToken } from '../../lib/api';
 import { BrandLogo } from '../ui/BrandLogo';
 
 export type AdminNavKey =
+  | 'tools'
   | 'orders'
   | 'analytics'
   | 'services'
@@ -40,6 +42,7 @@ const ADMIN_NAV: Array<{
   group: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { key: 'tools', href: '/admin/tools', label: 'Studio Desain', group: 'Produksi', icon: Wrench },
   { key: 'orders', href: '/admin', label: 'Pesanan', group: 'Operasional', icon: ClipboardList },
   { key: 'payments', href: '/admin/pembayaran', label: 'Pembayaran', group: 'Operasional', icon: Wallet },
   { key: 'inventory', href: '/admin/inventaris', label: 'Inventaris', group: 'Operasional', icon: Boxes },
@@ -74,7 +77,7 @@ export function AdminShell({
     navigate('/admin/login');
   };
 
-  const groups = ['Operasional', 'Pertumbuhan', 'Pengelolaan'];
+  const groups = ['Produksi', 'Operasional', 'Pertumbuhan', 'Pengelolaan'];
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">

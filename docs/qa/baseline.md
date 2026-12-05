@@ -18,7 +18,7 @@
 | Perintah | Hasil | Waktu |
 | --- | --- | --- |
 | `npm run lint` (`tsc --noEmit`) | **0 error** | ~40 dtk |
-| `npm test` | **126 test lulus, 0 gagal** | ~1,2 dtk |
+| `npm test` | **139 test lulus, 0 gagal** | ~1,2 dtk |
 | `npm run build` | **sukses**; `dist/` + `api/index.js` (esbuild) dihasilkan | ~1 mnt |
 
 ## 3. Peta Pengujian
@@ -42,6 +42,7 @@
 | Reorder & kutipan | `reorder.test.ts`, `quote-share.test.ts` | Pemulihan snapshot, teks kutipan |
 | Format & tenggat | `format.test.ts`, `deadline-input.test.ts`, `calendar.test.ts` | Normalisasi WA/kode, input tenggat |
 | Analitik & ekspor | `analytics` (tak langsung), `export-csv.test.ts` | Metrik & CSV |
+| Alat cetak | `print-tools.test.ts` | Konversi satuan, mata ayam, imposition, jarak baca/DPI |
 | SEO & rute | `route-meta.test.ts` | Metadata, `noindex` konsol admin |
 | PWA & gateway | `pwa.test.ts`, `gateway-config.test.ts`, `mockup.test.ts` | Panduan instalasi, konfigurasi gateway |
 | Push | `push` (dipakai UI) | Daftar/berhenti langganan |
