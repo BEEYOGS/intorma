@@ -122,8 +122,10 @@ export function resolveWaProvider(env: {
   if (configured === 'cloud' || configured === 'fonnte' || configured === 'openwa') {
     return configured;
   }
-  if (env.fonnteToken?.trim()) return 'fonnte';
+  // Gateway mandiri diprioritaskan agar OpenWA yang sudah siap tidak kalah
+  // oleh token Fonnte lama. Pakai WA_PROVIDER=fonnte bila memang ingin Fonnte.
   if (env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim()) return 'openwa';
+  if (env.fonnteToken?.trim()) return 'fonnte';
   if (env.metaToken?.trim() && env.metaPhoneId?.trim()) return 'cloud';
   return 'fonnte';
 }

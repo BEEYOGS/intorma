@@ -51,6 +51,16 @@ npm start
 
 Aplikasi berjalan di port `PORT` (default 3100 saat dev; sesuaikan env produksi). Gunakan process manager seperti systemd, pm2, atau Docker agar otomatis restart.
 
+### Jika Postgres berjalan di Docker
+
+Kalau aplikasi jalan di host tetapi `DATABASE_URL` memakai nama service Compose (misalnya `stack-postgres-1`), Node di host tidak bisa me-resolve nama itu. Gejalanya `getaddrinfo ENOTFOUND stack-postgres-1` dan `/api/health` membalas 503. Pakai port yang dipublikasikan ke host:
+
+```env
+DATABASE_URL="postgres://intorma:password@127.0.0.1:5432/intorma?sslmode=disable"
+```
+
+Kalau aplikasi ikut berjalan di dalam jaringan Docker yang sama, nama service tetap boleh dipakai. Setelah build, pastikan tunnel/nginx mengarah ke port aplikasi yang baru (misalnya `3002`), bukan container lama di `8090`; cek `curl http://127.0.0.1:3002/api/health` dari server sebelum mengubah routing publik.
+
 ## 2. WhatsApp tanpa Fonnte
 
 Ada dua jalur yang sudah didukung kode:

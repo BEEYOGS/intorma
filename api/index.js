@@ -284,8 +284,8 @@ function trustedUploadOrigin(originHeader, siteUrl, isProduction) {
 function resolveWaProvider(env) {
 	const configured = (env.waProvider || "").trim().toLowerCase();
 	if (configured === "cloud" || configured === "fonnte" || configured === "openwa") return configured;
-	if (env.fonnteToken?.trim()) return "fonnte";
 	if (env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim()) return "openwa";
+	if (env.fonnteToken?.trim()) return "fonnte";
 	if (env.metaToken?.trim() && env.metaPhoneId?.trim()) return "cloud";
 	return "fonnte";
 }
@@ -6340,8 +6340,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "db127a8c",
-		builtAt: "2026-12-05T13:21:44.731Z",
+		commit: "3ec16b17",
+		builtAt: "2026-12-05T13:46:42.427Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

@@ -52,6 +52,11 @@ test('resolveWaProvider and isWaConfigured resolve Fonnte, Cloud API, and OpenWA
   assert.equal(resolveWaProvider({ metaToken: 't', metaPhoneId: '123' }), 'cloud');
   assert.equal(resolveWaProvider({ openwaBaseUrl: 'https://wa.local', openwaApiKey: 'k' }), 'openwa');
   assert.equal(resolveWaProvider({ waProvider: 'openwa', fonnteToken: 'abc' }), 'openwa');
+  assert.equal(
+    resolveWaProvider({ openwaBaseUrl: 'https://wa.local', openwaApiKey: 'k', fonnteToken: 'abc' }),
+    'openwa',
+  );
+  assert.equal(resolveWaProvider({ waProvider: 'fonnte', openwaBaseUrl: 'https://wa.local', openwaApiKey: 'k' }), 'fonnte');
 
   assert.equal(isWaConfigured({}), false);
   assert.equal(isWaConfigured({ fonnteToken: 'tok' }), true);
