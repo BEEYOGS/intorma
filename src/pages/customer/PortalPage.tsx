@@ -13,6 +13,7 @@ import { FormField, Input, Select } from '../../components/ui/Input';
 import { EmptyState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { GeistGrid, GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
+import { PushNotifications } from '../../components/ui/PushNotifications';
 import { buildReorderHref } from '../../lib/reorder';
 import { productionProgress } from '../../lib/production';
 import type { Order } from '../../lib/types';
@@ -201,6 +202,8 @@ export function PortalPage() {
                     </Button>
                   </div>
                 </div>
+
+                <PushNotifications context="customer" customerWa={customer.wa} compact />
 
                 {/* KPI Grid */}
                 <GeistGrid colsClass="grid-cols-2 sm:grid-cols-4" className="rounded-lg overflow-hidden">

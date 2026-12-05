@@ -74,6 +74,28 @@ export interface PaymentRecord {
   bank?: string;
 }
 
+export type PushRole = 'admin' | 'customer';
+
+export interface PushSubscriptionRecord {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  role: PushRole;
+  customer_wa: string | null;
+  user_agent: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  role: PushRole;
+  customerWa?: string | null;
+  userAgent?: string;
+}
+
 interface LocalStoreState {
   services: Service[];
   orders: Order[];
@@ -92,6 +114,7 @@ interface LocalStoreState {
   inventoryMovements: InventoryMovement[];
   suppliers: Supplier[];
   purchaseOrders: PurchaseOrder[];
+  pushSubscriptions: PushSubscriptionRecord[];
   adminPasswordHash?: string;
 }
 
@@ -427,6 +450,18 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
       await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
 
+      await sql.query(`create table if not exists push_subscriptions (
+        endpoint text primary key,
+        p256dh text not null,
+        auth text not null,
+        role text not null default 'customer',
+        customer_wa text,
+        user_agent text not null default '',
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa)`);
+
       const svcCountRows = (await sql.query(
         'select count(*)::int as total from services',
       )) as Array<{ total: number }>;
@@ -587,6 +622,46 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
    if (kaos) await seedOptionGroups(sql, kaos.id, kaos.option_groups);
  }
 
+ // Migrasi katalog ID card CR80 (sekali jalan): layanan baru tanpa mengganggu layanan lama.
+ const idCardMigration = (await sql.query(
+   "insert into app_settings (key, value) values ('catalog_migration_id_card', 'cr80_dua_sisi') " +
+     'on conflict (key) do nothing returning key',
+ )) as Array<{ key: string }>;
+ if (idCardMigration.length > 0) {
+   const idCard = INITIAL_SERVICES.find((s) => s.id === 'id-card');
+   if (idCard) {
+     await sql.query(
+       'insert into services (' +
+         'id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label, ' +
+         'min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2, ' +
+         'requires_file, price_note' +
+         ') values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ' +
+         'on conflict (id) do nothing',
+       [
+         idCard.id,
+         idCard.name,
+         idCard.blurb,
+         idCard.price_from,
+         idCard.days,
+         idCard.sort,
+         idCard.active,
+         idCard.pricing_model === 'area' ? 'per_unit' : idCard.pricing_model,
+         idCard.unit_label,
+         idCard.min_qty,
+         idCard.max_qty,
+         idCard.category,
+         idCard.pricing_model,
+         idCard.min_price,
+         idCard.round_to,
+         idCard.min_area_m2,
+         idCard.requires_file,
+         idCard.price_note,
+       ],
+     );
+     await seedOptionGroups(sql, idCard.id, idCard.option_groups);
+   }
+ }
+
  schemaReadyForUrl = databaseUrl;
     } finally {
       schemaInitPromise = null;
@@ -633,7 +708,7 @@ function createInitialLocalState(): LocalStoreState {
         actor: 'admin',
         action: 'SYSTEM_INIT',
         target: 'katalog',
-        detail: '18 layanan aktif dan konfigurasi pembayaran dimuat.',
+        detail: `${INITIAL_SERVICES.length} layanan aktif dan konfigurasi pembayaran dimuat.`,
         created_at: new Date().toISOString(),
       },
     ],
@@ -646,6 +721,7 @@ function createInitialLocalState(): LocalStoreState {
     inventoryMovements: [],
     suppliers: [],
     purchaseOrders: [],
+    pushSubscriptions: [],
   };
 }
 
@@ -665,6 +741,10 @@ function readLocalStore(): LocalStoreState {
         ? { ...s, option_groups: base.services.find((b) => b.id === 'kaos-dtf')?.option_groups ?? s.option_groups }
         : s,
     );
+    // Katalog baru tetap muncul pada store lokal lama tanpa menghapus data pesanan.
+    for (const svc of base.services) {
+      if (!services.some((s) => s.id === svc.id)) services.push(structuredClone(svc));
+    }
     const orders = (parsed.orders ?? base.orders).map((order) => ({
       ...order,
       production_tasks:
@@ -679,7 +759,7 @@ function readLocalStore(): LocalStoreState {
       payments: parsed.payments ?? [],
       orderMessages: parsed.orderMessages ?? [],
       orderProofs: parsed.orderProofs ?? [],
- customers: parsed.customers ?? [],
+      customers: parsed.customers ?? [],
       inventoryItems: parsed.inventoryItems ?? [],
       inventoryMovements: parsed.inventoryMovements ?? [],
       suppliers: parsed.suppliers ?? [],
@@ -687,6 +767,7 @@ function readLocalStore(): LocalStoreState {
         ...order,
         lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status)),
       })),
+      pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [],
     };
   } catch {
     return createInitialLocalState();
@@ -3042,6 +3123,148 @@ export const storeRepo = {
       [order.id, orderIdUsed],
     );
     return this.getOrderByCode(clean);
+  },
+
+  async savePushSubscription(input: PushSubscriptionInput): Promise<PushSubscriptionRecord> {
+    const now = new Date().toISOString();
+    const customerWa =
+      input.role === 'customer' ? normalizeWA(input.customerWa ?? '') || null : null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const existing = store.pushSubscriptions.find((s) => s.endpoint === input.endpoint);
+      const record: PushSubscriptionRecord = {
+        endpoint: input.endpoint,
+        p256dh: input.p256dh,
+        auth: input.auth,
+        role: input.role,
+        customer_wa: customerWa,
+        user_agent: String(input.userAgent ?? '').slice(0, 300),
+        created_at: existing?.created_at ?? now,
+        updated_at: now,
+      };
+      store.pushSubscriptions = [
+        record,
+        ...store.pushSubscriptions.filter((s) => s.endpoint !== input.endpoint),
+      ].slice(0, 2000);
+      writeLocalStore(store);
+      return record;
+    }
+
+    await sql.query(
+      `insert into push_subscriptions (endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at)
+       values ($1, $2, $3, $4, $5, $6, now(), now())
+       on conflict (endpoint) do update set
+         p256dh = excluded.p256dh,
+         auth = excluded.auth,
+         role = excluded.role,
+         customer_wa = excluded.customer_wa,
+         user_agent = excluded.user_agent,
+         updated_at = now()`,
+      [
+        input.endpoint,
+        input.p256dh,
+        input.auth,
+        input.role,
+        customerWa,
+        String(input.userAgent ?? '').slice(0, 300),
+      ],
+    );
+    return {
+      endpoint: input.endpoint,
+      p256dh: input.p256dh,
+      auth: input.auth,
+      role: input.role,
+      customer_wa: customerWa,
+      user_agent: String(input.userAgent ?? '').slice(0, 300),
+      created_at: now,
+      updated_at: now,
+    };
+  },
+
+  async getPushSubscriptions(
+    role: PushRole,
+    customerWa?: string | null,
+  ): Promise<PushSubscriptionRecord[]> {
+    const cleanWa = role === 'customer' ? normalizeWA(customerWa ?? '') : '';
+    if (role === 'customer' && !cleanWa) return [];
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().pushSubscriptions.filter(
+        (s) => s.role === role && (role === 'admin' || s.customer_wa === cleanWa),
+      );
+    }
+
+    const rows = (await sql.query(
+      role === 'customer'
+        ? `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
+           from push_subscriptions where role = $1 and customer_wa = $2
+           order by updated_at desc limit 2000`
+        : `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
+           from push_subscriptions where role = $1 order by updated_at desc limit 2000`,
+      role === 'customer' ? [role, cleanWa] : [role],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      endpoint: String(row.endpoint),
+      p256dh: String(row.p256dh),
+      auth: String(row.auth),
+      role: row.role === 'admin' ? 'admin' : 'customer',
+      customer_wa: row.customer_wa ? String(row.customer_wa) : null,
+      user_agent: String(row.user_agent ?? ''),
+      created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+      updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString(),
+    }));
+  },
+
+  async deletePushSubscription(
+    endpoint: string,
+    role?: PushRole,
+    customerWa?: string | null,
+  ): Promise<number> {
+    const cleanEndpoint = String(endpoint ?? '').trim();
+    if (!cleanEndpoint) return 0;
+    const cleanWa = role === 'customer' ? normalizeWA(customerWa ?? '') : '';
+    if (role === 'customer' && !cleanWa) return 0;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = store.pushSubscriptions.length;
+      store.pushSubscriptions = store.pushSubscriptions.filter((s) => {
+        if (s.endpoint !== cleanEndpoint) return true;
+        if (role && s.role !== role) return true;
+        if (role === 'customer' && s.customer_wa !== cleanWa) return true;
+        return false;
+      });
+      const removed = before - store.pushSubscriptions.length;
+      if (removed > 0) writeLocalStore(store);
+      return removed;
+    }
+
+    const clauses = ['endpoint = $1'];
+    const params: unknown[] = [cleanEndpoint];
+    if (role) {
+      params.push(role);
+      clauses.push(`role = $${params.length}`);
+    }
+    if (role === 'customer') {
+      params.push(cleanWa);
+      clauses.push(`customer_wa = $${params.length}`);
+    }
+    const rows = (await sql.query(
+      `delete from push_subscriptions where ${clauses.join(' and ')} returning endpoint`,
+      params,
+    )) as Array<{ endpoint: string }>;
+    return rows.length;
+  },
+
+  async countPushSubscriptions(role: PushRole): Promise<number> {
+    const sql = await getReadySql();
+    if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role).length;
+    const rows = (await sql.query(
+      `select count(*)::int as total from push_subscriptions where role = $1`,
+      [role],
+    )) as Array<{ total: number }>;
+    return Number(rows[0]?.total ?? 0);
   },
 
   async enqueueWaOutbox(to: string, content: string, idempotencyKey: string, ok: boolean, err?: string) {

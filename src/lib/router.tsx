@@ -137,6 +137,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Klik notifikasi tembus: fokuskan tab dan buka halaman pesanan terkait.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: unknown; url?: unknown } | null;
+      if (!data || data.type !== 'intorma:push-open' || typeof data.url !== 'string') return;
+      try {
+        const url = new URL(data.url, window.location.origin);
+        if (url.origin !== window.location.origin) return;
+        navigate(url.pathname + url.search + url.hash);
+      } catch {}
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';

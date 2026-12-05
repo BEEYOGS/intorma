@@ -10,13 +10,15 @@ import { storeRepo } from '../store';
 import { logger } from '../logger';
 import { formatStudioWhatsAppOrderCreated } from '../../src/lib/gateway-config';
 import { sendWhatsAppMessage } from '../gateways/whatsapp';
+import { notifyAdmins, notifyCustomer } from '../gateways/notifications';
 import { calculatePromoDiscount, calculateQuote } from '../../src/lib/pricing';
 import {
   cancelReasonError,
   cancelRequestBlocker,
   normalizeCancelReason,
 } from '../../src/lib/cancellation';
-import { isValidCode, normalizeCode, normalizeWA } from '../../src/lib/format';
+import { isValidCode, normalizeCode, normalizeWA, rupiah } from '../../src/lib/format';
+import { STATUS_META } from '../../src/lib/status';
 import {
   formatProofDecisionWhatsApp,
   formatProofPublishedWhatsApp,
@@ -149,6 +151,14 @@ export function mountOrderRoutes(app: express.Express): void {
       }
     }
 
+    await notifyAdmins({
+      title: `Pesanan baru ${newOrder.code}`,
+      body: `${newOrder.name} • ${newOrder.service_label} • ${rupiah(newOrder.price)}`,
+      url: '/admin/pesanan',
+      tag: `order-${newOrder.code}`,
+      data: { kind: 'order-created', orderCode: newOrder.code },
+    });
+
     res.status(201).json({ order: newOrder });
   });
 
@@ -270,6 +280,24 @@ export function mountOrderRoutes(app: express.Express): void {
       }
     }
 
+    if (sender === 'customer') {
+      await notifyAdmins({
+        title: `Pesan baru dari ${existing.name}`,
+        body: `${code} • "${messageSnippet(body, 140)}"`,
+        url: '/admin/pesanan',
+        tag: `chat-${code}`,
+        data: { kind: 'customer-message', orderCode: code },
+      });
+    } else {
+      await notifyCustomer(existing.wa, {
+        title: `Studio membalas pesanan ${code}`,
+        body: messageSnippet(body, 160),
+        url: `/lacak/${code}`,
+        tag: `chat-${code}`,
+        data: { kind: 'studio-message', orderCode: code },
+      });
+    }
+
     res.status(201).json({ message });
   });
 
@@ -359,6 +387,14 @@ export function mountOrderRoutes(app: express.Express): void {
       );
     }
 
+    await notifyCustomer(existing.wa, {
+      title: `Proof desain v${proof.version} siap`,
+      body: `Pesanan ${code}: tinjau dan setujui desain sebelum produksi.`,
+      url: `/lacak/${code}`,
+      tag: `proof-${code}`,
+      data: { kind: 'proof-published', orderCode: code, proofId: proof.id },
+    });
+
     res.status(201).json({ proof, proofs: [...proofs, proof] });
   });
 
@@ -435,6 +471,20 @@ export function mountOrderRoutes(app: express.Express): void {
       );
     }
 
+    await notifyAdmins({
+      title:
+        decision === 'approve'
+          ? `Proof v${proof.version} disetujui`
+          : `Revisi diminta untuk ${code}`,
+      body:
+        decision === 'approve'
+          ? `${existing.name} menyetujui proof. Pesanan siap lanjut produksi.`
+          : `${existing.name}: "${feedback.slice(0, 140)}"`,
+      url: '/admin/pesanan',
+      tag: `proof-decision-${code}`,
+      data: { kind: 'proof-decision', orderCode: code, decision },
+    });
+
     res.json({ proof, latest: proof });
   });
 
@@ -459,6 +509,15 @@ export function mountOrderRoutes(app: express.Express): void {
     const order = await storeRepo.saveManualPaymentProof(code, note);
     if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
     await storeRepo.addAudit(isAdmin ? 'admin' : 'pelanggan', 'PAYMENT_PROOF_SUBMITTED', code, note);
+    if (!isAdmin) {
+      await notifyAdmins({
+        title: `Bukti bayar masuk ${code}`,
+        body: `${order.name} mengirim bukti transfer. Cek dan verifikasi pembayaran.`,
+        url: '/admin/pembayaran',
+        tag: `payment-${code}`,
+        data: { kind: 'payment-proof', orderCode: code },
+      });
+    }
     res.json({ order });
   });
 
@@ -487,6 +546,16 @@ export function mountOrderRoutes(app: express.Express): void {
       code,
       reason,
     );
+
+    if (!isAdmin) {
+      await notifyAdmins({
+        title: `Permintaan batal ${code}`,
+        body: `${order.name}: "${reason.slice(0, 140)}"`,
+        url: '/admin/pesanan',
+        tag: `cancel-${code}`,
+        data: { kind: 'cancel-request', orderCode: code },
+      });
+    }
 
     const env = getEnv();
     if (env.waConfigured && env.adminWaNumber) {

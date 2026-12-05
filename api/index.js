@@ -59,6 +59,8 @@ function newRequestId() {
 
 // server/env.ts
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import "dotenv/config";
 
 // src/lib/format.ts
@@ -316,6 +318,34 @@ function formatStudioWhatsAppStatusUpdate(input) {
 
 // server/env.ts
 var EPHEMERAL_ADMIN_SECRET = crypto.randomBytes(32).toString("hex");
+var cachedDevVapid;
+function resolveDevVapidKeys() {
+  if (cachedDevVapid !== void 0) return cachedDevVapid;
+  cachedDevVapid = null;
+  if (process.env.NODE_ENV === "production") return null;
+  const file = path.join(process.cwd(), ".data", "vapid-keys.json");
+  try {
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, "utf-8"));
+      if (typeof parsed.publicKey === "string" && typeof parsed.privateKey === "string" && parsed.publicKey && parsed.privateKey) {
+        cachedDevVapid = { publicKey: parsed.publicKey, privateKey: parsed.privateKey };
+        return cachedDevVapid;
+      }
+    }
+    const ecdh = crypto.createECDH("prime256v1");
+    ecdh.generateKeys();
+    const keys = {
+      publicKey: ecdh.getPublicKey("base64url"),
+      privateKey: ecdh.getPrivateKey("base64url")
+    };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(keys, null, 2), { mode: 384 });
+    cachedDevVapid = keys;
+    return cachedDevVapid;
+  } catch {
+    return null;
+  }
+}
 function getEnv() {
   const siteUrl = resolveSiteUrl({
     nextPublicSiteUrl: process.env.NEXT_PUBLIC_SITE_URL,
@@ -375,14 +405,19 @@ function getEnv() {
   const adminWaNumber = resolveStudioWaNumber(
     process.env.ADMIN_WHATSAPP_NUMBER || process.env.ADMIN_WA || waNumber
   );
-  const vapidPublicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY || "").trim();
-  const vapidConfigured = Boolean(vapidPublicKey && process.env.VAPID_PRIVATE_KEY?.trim());
+  const configuredVapidPublicKey = (process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VITE_VAPID_PUBLIC_KEY || "").trim();
+  const configuredVapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || "").trim();
+  const devVapid = !configuredVapidPublicKey || !configuredVapidPrivateKey ? resolveDevVapidKeys() : null;
+  const vapidPublicKey = configuredVapidPublicKey || devVapid?.publicKey || "";
+  const vapidPrivateKey = configuredVapidPrivateKey || devVapid?.privateKey || "";
+  const vapidSubject = (process.env.VAPID_SUBJECT || "").trim() || `mailto:admin@${new URL(siteUrl).hostname}`;
+  const vapidConfigured = Boolean(vapidPublicKey && vapidPrivateKey);
   return {
     siteUrl,
     isVercel,
     isProduction,
     databaseUrl,
-    databaseDriver: databaseUrl ? "postgres" : "local-json",
+    databaseDriver: databaseUrl ? "neon" : "local-json",
     adminSecret,
     adminPassword,
     adminPasswordEnabled,
@@ -412,16 +447,18 @@ function getEnv() {
     driveAuthMode,
     driveFolderId,
     vapidPublicKey,
+    vapidPrivateKey,
+    vapidSubject,
     vapidConfigured
   };
 }
 
 // server/store.ts
-import fs from "node:fs";
-import path from "node:path";
+import fs2 from "node:fs";
+import path2 from "node:path";
 import crypto2 from "node:crypto";
 import { promisify } from "node:util";
-import { Pool } from "pg";
+import { neon } from "@neondatabase/serverless";
 
 // src/lib/production.ts
 var PRODUCTION_TASK_MAX = 40;
@@ -1691,203 +1728,11 @@ function formatProofDecisionWhatsApp(input) {
   return [headline, feedback ? `Catatan pelanggan: ${feedback.slice(0, 400)}` : "", `Buka panel admin: ${input.siteUrl}/admin`].filter(Boolean).join("\n");
 }
 
-// src/lib/inventory.ts
-var INVENTORY_CATEGORIES = [
-  { value: "media", label: "Media & bahan cetak" },
-  { value: "ink", label: "Tinta" },
-  { value: "paper", label: "Kertas" },
-  { value: "finishing", label: "Finishing" },
-  { value: "other", label: "Lainnya" }
-];
-function calculateInventoryBalance(current, type, quantity) {
-  if (!Number.isFinite(current) || current < 0 || !Number.isFinite(quantity) || quantity <= 0) {
-    return null;
-  }
-  const next = current + (type === "in" ? quantity : -quantity);
-  if (next < 0 || !Number.isFinite(next)) return null;
-  return { previous: current, next };
-}
-function validateInventoryOrderReference(type, value) {
-  if (value === void 0 || value === null || value === "") {
-    return { orderCode: null, error: null };
-  }
-  if (type !== "out") {
-    return { orderCode: null, error: "Pesanan hanya dapat ditautkan ke transaksi stok keluar." };
-  }
-  if (typeof value !== "string" || !isValidCode(value)) {
-    return { orderCode: null, error: "Kode pesanan terkait tidak valid." };
-  }
-  return { orderCode: normalizeCode(value), error: null };
-}
-function validateInventoryItemInput(input) {
-  if (typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 100) {
-    return "Nama bahan wajib diisi (maksimal 100 karakter).";
-  }
-  if (!INVENTORY_CATEGORIES.some((category) => category.value === input.category)) {
-    return "Kategori bahan tidak valid.";
-  }
-  if (typeof input.unit !== "string" || !input.unit.trim() || input.unit.trim().length > 20) {
-    return "Satuan wajib diisi (maksimal 20 karakter).";
-  }
-  const minimum = Number(input.minimum_quantity);
-  if (!Number.isFinite(minimum) || minimum < 0 || minimum > 1e9) {
-    return "Batas stok minimum harus berupa angka nol atau lebih.";
-  }
-  return null;
-}
-
-// src/lib/procurement.ts
-function normalizeSupplierInput(input) {
-  const rawWa = String(input.wa ?? "").trim();
-  const lead = Number(input.lead_days ?? 0);
-  return {
-    name: String(input.name ?? "").trim(),
-    contact_name: String(input.contact_name ?? "").trim(),
-    wa: rawWa ? normalizeWA(rawWa) || rawWa.replace(/\D/g, "") : "",
-    email: String(input.email ?? "").trim().toLowerCase(),
-    address: String(input.address ?? "").trim(),
-    lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
-    notes: String(input.notes ?? "").trim()
-  };
-}
-function validateSupplierInput(input) {
-  const values = normalizeSupplierInput(input);
-  if (!values.name) return "Nama pemasok wajib diisi.";
-  if (values.name.length > 100) return "Nama pemasok maksimal 100 karakter.";
-  if (values.contact_name.length > 100) return "Nama kontak maksimal 100 karakter.";
-  if (values.wa && !normalizeWA(values.wa)) return "Nomor WhatsApp pemasok tidak valid.";
-  if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-    return "Alamat email pemasok tidak valid.";
-  }
-  if (values.email.length > 160) return "Email pemasok maksimal 160 karakter.";
-  if (values.address.length > 240) return "Alamat pemasok maksimal 240 karakter.";
-  if (values.notes.length > 300) return "Catatan pemasok maksimal 300 karakter.";
-  if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) {
-    return "Estimasi hari kirim harus 0 sampai 90 hari.";
-  }
-  return null;
-}
-function remainingPurchaseOrderQuantity(line) {
-  return roundQuantity(Math.max(line.quantity - (Number(line.received_quantity) || 0), 0));
-}
-function normalizePurchaseOrderReceipts(order, raw) {
-  const remaining = new Map(order.lines.map((line) => [line.item_id, {
-    name: line.item_name,
-    quantity: remainingPurchaseOrderQuantity(line)
-  }]));
-  if (raw === void 0 || raw === null) {
-    const receipts2 = [...remaining.entries()].filter(([, info]) => info.quantity > 0).map(([itemId, info]) => ({ item_id: itemId, quantity: info.quantity }));
-    return receipts2.length > 0 ? { receipts: receipts2, error: null } : { receipts: [], error: "Semua barang pada PO ini sudah diterima." };
-  }
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return { receipts: [], error: "Isi minimal satu jumlah penerimaan barang." };
-  }
-  const seen = /* @__PURE__ */ new Set();
-  const receipts = [];
-  for (const value of raw) {
-    if (!value || typeof value !== "object") return { receipts: [], error: "Baris penerimaan tidak valid." };
-    const row = value;
-    const itemId = String(row.item_id ?? "").trim();
-    const line = remaining.get(itemId);
-    if (!line) return { receipts: [], error: "Ada bahan yang tidak termasuk dalam PO ini." };
-    if (seen.has(itemId)) return { receipts: [], error: `Bahan ${line.name} muncul lebih dari sekali.` };
-    seen.add(itemId);
-    const quantity = roundQuantity(Number(row.quantity));
-    if (!Number.isFinite(quantity) || quantity <= 0) {
-      return { receipts: [], error: `Jumlah diterima ${line.name} harus lebih dari nol.` };
-    }
-    if (quantity > line.quantity) {
-      return { receipts: [], error: `Jumlah diterima ${line.name} melebihi sisa PO (${line.quantity}).` };
-    }
-    receipts.push({ item_id: itemId, quantity });
-  }
-  return receipts.length > 0 ? { receipts, error: null } : { receipts: [], error: "Isi minimal satu jumlah penerimaan barang." };
-}
-function calculatePurchaseOrderTotal(lines) {
-  return lines.reduce((sum, line) => sum + Math.round(line.quantity * line.unit_cost), 0);
-}
-function roundQuantity(value) {
-  if (!Number.isFinite(value)) return 0;
-  return Math.round(value * 1e3) / 1e3;
-}
-function normalizePurchaseOrderLines(raw, items) {
-  if (!Array.isArray(raw) || raw.length === 0) {
-    return { lines: [], error: "Tambahkan minimal satu bahan untuk dipesan." };
-  }
-  if (raw.length > 30) return { lines: [], error: "Satu PO maksimal berisi 30 baris bahan." };
-  const byId = new Map(items.filter((item) => item.active).map((item) => [item.id, item]));
-  const seen = /* @__PURE__ */ new Set();
-  const lines = [];
-  for (const value of raw) {
-    if (!value || typeof value !== "object") return { lines: [], error: "Baris bahan tidak valid." };
-    const row = value;
-    const itemId = String(row.item_id ?? "").trim();
-    const item = byId.get(itemId);
-    if (!item) return { lines: [], error: "Ada bahan yang tidak aktif atau tidak ditemukan." };
-    if (seen.has(itemId)) return { lines: [], error: `Bahan ${item.name} muncul lebih dari sekali.` };
-    seen.add(itemId);
-    const quantity = roundQuantity(Number(row.quantity));
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e6) {
-      return { lines: [], error: `Jumlah ${item.name} harus lebih dari nol.` };
-    }
-    const unitCost = Number(row.unit_cost ?? 0);
-    if (!Number.isFinite(unitCost) || unitCost < 0 || unitCost > 1e12) {
-      return { lines: [], error: `Harga satuan ${item.name} tidak valid.` };
-    }
-    lines.push({
-      item_id: item.id,
-      item_name: item.name,
-      unit: item.unit,
-      quantity,
-      received_quantity: 0,
-      unit_cost: Math.round(unitCost)
-    });
-  }
-  return { lines, error: null };
-}
-function validatePurchaseOrderInput(input) {
-  const supplierId = String(input.supplier_id ?? "").trim();
-  if (!supplierId) return "Pilih pemasok untuk pesanan pembelian ini.";
-  const note = String(input.note ?? "").trim();
-  if (note.length > 300) return "Catatan PO maksimal 300 karakter.";
-  const expected = String(input.expected_at ?? "").trim();
-  if (expected) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expected)) return "Tanggal perkiraan tiba tidak valid.";
-    const parsed = /* @__PURE__ */ new Date(`${expected}T00:00:00Z`);
-    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== expected) {
-      return "Tanggal perkiraan tiba tidak valid.";
-    }
-  }
-  return null;
-}
-
 // server/store.ts
 var scryptAsync = promisify(crypto2.scrypt);
 var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 var schemaReadyForUrl = null;
 var schemaInitPromise = null;
-function createPgSql(databaseUrl) {
-  const pool = new Pool({ connectionString: databaseUrl, max: 5 });
-  return {
-    query: (text, params = []) => pool.query(text, params).then((result) => result.rows),
-    transaction: async (work) => {
-      const client = await pool.connect();
-      try {
-        await client.query("begin");
-        const result = await work({
-          query: (text, params = []) => client.query(text, params).then((response) => response.rows)
-        });
-        await client.query("commit");
-        return result;
-      } catch (error) {
-        await client.query("rollback").catch(() => void 0);
-        throw error;
-      } finally {
-        client.release();
-      }
-    }
-  };
-}
 async function seedOptionGroups(sql, serviceId, groups) {
   for (let gIdx = 0; gIdx < groups.length; gIdx++) {
     const grp = groups[gIdx];
@@ -2096,69 +1941,21 @@ async function ensureNeonSchema(sql, databaseUrl) {
         )`);
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
       }
-      await sql.query(`create table if not exists inventory_items (
-        id text primary key,
-        name text not null,
-        category text not null check (category in ('media', 'ink', 'paper', 'finishing', 'other')),
-        unit text not null,
-        quantity numeric(14,3) not null default 0 check (quantity >= 0),
-        minimum_quantity numeric(14,3) not null default 0 check (minimum_quantity >= 0),
-        active boolean not null default true,
-        updated_at timestamptz not null default now()
-      )`);
-      await sql.query(`create table if not exists inventory_movements (
-        id text primary key,
-        item_id text not null references inventory_items(id),
-        item_name text not null,
-        type text not null check (type in ('in', 'out')),
-        quantity numeric(14,3) not null check (quantity > 0),
-        previous_quantity numeric(14,3) not null,
-        new_quantity numeric(14,3) not null check (new_quantity >= 0),
-        note text not null,
-        actor text not null default 'admin',
-        order_code text,
-        created_at timestamptz not null default now()
-      )`);
-      await sql.query(`alter table inventory_movements add column if not exists order_code text`);
-      await sql.query(`create unique index if not exists inventory_items_name_ci_idx on inventory_items (lower(name))`);
-      await sql.query(`create index if not exists inventory_movements_created_idx on inventory_movements (created_at desc)`);
-      await sql.query(`create index if not exists inventory_movements_item_idx on inventory_movements (item_id, created_at desc)`);
-      await sql.query(`create table if not exists suppliers (
-        id text primary key,
-        name text not null,
-        contact_name text not null default '',
-        wa text not null default '',
-        email text not null default '',
-        address text not null default '',
-        lead_days int not null default 0 check (lead_days >= 0),
-        notes text not null default '',
-        active boolean not null default true,
-        created_at timestamptz not null default now(),
-        updated_at timestamptz not null default now()
-      )`);
-      await sql.query(`create unique index if not exists suppliers_name_ci_idx on suppliers (lower(name))`);
-      await sql.query(`create table if not exists purchase_orders (
-        id text primary key,
-        code text unique not null,
-        supplier_id text not null references suppliers(id),
-        supplier_name text not null,
-        status text not null default 'draft' check (status in ('draft', 'dipesan', 'diterima', 'dibatalkan')),
-        expected_at date,
-        note text not null default '',
-        lines jsonb not null default '[]'::jsonb,
-        total numeric(16,2) not null default 0,
-        created_by text not null default 'admin',
-        received_at timestamptz,
-        received_by text,
-        created_at timestamptz not null default now(),
-        updated_at timestamptz not null default now()
-      )`);
-      await sql.query(`create index if not exists purchase_orders_status_created_idx on purchase_orders (status, created_at desc)`);
-      await sql.query(`create index if not exists purchase_orders_supplier_idx on purchase_orders (supplier_id, created_at desc)`);
       await sql.query(`alter table service_options add column if not exists free_qty int not null default 0`);
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
       await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
+      await sql.query(`create table if not exists push_subscriptions (
+        endpoint text primary key,
+        p256dh text not null,
+        auth text not null,
+        role text not null default 'customer',
+        customer_wa text,
+        user_agent text not null default '',
+        created_at timestamptz not null default now(),
+        updated_at timestamptz not null default now()
+      )`);
+      await sql.query(`create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa)`);
       const svcCountRows = await sql.query(
         "select count(*)::int as total from services"
       );
@@ -2311,15 +2108,15 @@ async function ensureNeonSchema(sql, databaseUrl) {
 async function getReadySql() {
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
-  const sql = createPgSql(databaseUrl);
+  const sql = neon(databaseUrl);
   await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
   return sql;
 }
 function resolveStorePath() {
-  const preferredDir = path.resolve(process.cwd(), ".data");
+  const preferredDir = path2.resolve(process.cwd(), ".data");
   try {
-    if (!fs.existsSync(preferredDir)) fs.mkdirSync(preferredDir, { recursive: true });
-    return path.join(preferredDir, "intorma-store.json");
+    if (!fs2.existsSync(preferredDir)) fs2.mkdirSync(preferredDir, { recursive: true });
+    return path2.join(preferredDir, "intorma-store.json");
   } catch {
     return "/tmp/intorma-store.json";
   }
@@ -2352,21 +2149,18 @@ function createInitialLocalState() {
     uploads: [],
     payments: [],
     customers: [],
-    inventoryItems: [],
-    inventoryMovements: [],
-    suppliers: [],
-    purchaseOrders: []
+    pushSubscriptions: []
   };
 }
 function readLocalStore() {
   const storePath = resolveStorePath();
   try {
-    if (!fs.existsSync(storePath)) {
+    if (!fs2.existsSync(storePath)) {
       const initial = createInitialLocalState();
-      fs.writeFileSync(storePath, JSON.stringify(initial, null, 2));
+      fs2.writeFileSync(storePath, JSON.stringify(initial, null, 2));
       return initial;
     }
-    const parsed = JSON.parse(fs.readFileSync(storePath, "utf-8"));
+    const parsed = JSON.parse(fs2.readFileSync(storePath, "utf-8"));
     const base = createInitialLocalState();
     const services = (parsed.services ?? base.services).map(
       (s) => s.id === "kaos-dtf" && !s.option_groups.some((g) => g.select_type === "breakdown") ? { ...s, option_groups: base.services.find((b) => b.id === "kaos-dtf")?.option_groups ?? s.option_groups } : s
@@ -2385,13 +2179,7 @@ function readLocalStore() {
       orderMessages: parsed.orderMessages ?? [],
       orderProofs: parsed.orderProofs ?? [],
       customers: parsed.customers ?? [],
-      inventoryItems: parsed.inventoryItems ?? [],
-      inventoryMovements: parsed.inventoryMovements ?? [],
-      suppliers: parsed.suppliers ?? [],
-      purchaseOrders: (parsed.purchaseOrders ?? []).map((order) => ({
-        ...order,
-        lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status))
-      }))
+      pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : []
     };
   } catch {
     return createInitialLocalState();
@@ -2399,11 +2187,11 @@ function readLocalStore() {
 }
 function writeLocalStore(state) {
   const storePath = resolveStorePath();
-  const dir = path.dirname(storePath);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const dir = path2.dirname(storePath);
+  if (!fs2.existsSync(dir)) fs2.mkdirSync(dir, { recursive: true });
   const tmp = `${storePath}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
-  fs.renameSync(tmp, storePath);
+  fs2.writeFileSync(tmp, JSON.stringify(state, null, 2));
+  fs2.renameSync(tmp, storePath);
 }
 function normalizePaymentReviewStatus(raw, paid) {
   if (paid) return "approved";
@@ -2475,76 +2263,6 @@ function mapPgOrderProof(row) {
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
   };
 }
-function mapPgSupplier(row) {
-  return {
-    id: String(row.id),
-    name: String(row.name),
-    contact_name: String(row.contact_name ?? ""),
-    wa: String(row.wa ?? ""),
-    email: String(row.email ?? ""),
-    address: String(row.address ?? ""),
-    lead_days: Number(row.lead_days ?? 0),
-    notes: String(row.notes ?? ""),
-    active: Boolean(row.active),
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
-  };
-}
-function asPurchaseOrderStatus(value) {
-  return value === "dipesan" || value === "diterima" || value === "dibatalkan" ? value : "draft";
-}
-function parsePurchaseOrderLines(value, status) {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const line = entry;
-    const itemId = String(line.item_id ?? "").trim();
-    if (!itemId) return [];
-    const quantity = Number(line.quantity);
-    const unitCost = Number(line.unit_cost);
-    const ordered = Number.isFinite(quantity) ? quantity : 0;
-    const storedReceived = Number(line.received_quantity);
-    const received = line.received_quantity === void 0 ? status === "diterima" ? ordered : 0 : Number.isFinite(storedReceived) ? storedReceived : 0;
-    return [{
-      item_id: itemId,
-      item_name: String(line.item_name ?? itemId),
-      unit: String(line.unit ?? "pcs"),
-      quantity: ordered,
-      received_quantity: Math.max(0, Math.min(ordered, Math.round(received * 1e3) / 1e3)),
-      unit_cost: Number.isFinite(unitCost) ? unitCost : 0
-    }];
-  });
-}
-function mapPgPurchaseOrder(row) {
-  return {
-    id: String(row.id),
-    code: String(row.code),
-    supplier_id: String(row.supplier_id),
-    supplier_name: String(row.supplier_name ?? ""),
-    status: asPurchaseOrderStatus(row.status),
-    expected_at: row.expected_at ? new Date(String(row.expected_at)).toISOString().slice(0, 10) : null,
-    note: String(row.note ?? ""),
-    lines: parsePurchaseOrderLines(row.lines, asPurchaseOrderStatus(row.status)),
-    total: Number(row.total ?? 0),
-    created_by: String(row.created_by ?? "admin"),
-    received_at: isoOrNull(row.received_at),
-    received_by: row.received_by ? String(row.received_by) : null,
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-    updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
-  };
-}
-function makePurchaseOrderCode() {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Jakarta",
-    day: "2-digit",
-    month: "2-digit",
-    year: "2-digit"
-  }).formatToParts(/* @__PURE__ */ new Date());
-  const part = (type) => parts.find((p) => p.type === type)?.value ?? "00";
-  const dayKey = `${part("year")}${part("month")}${part("day")}`;
-  const suffix = crypto2.randomBytes(3).toString("hex").toUpperCase();
-  return `PO-${dayKey}-${suffix}`;
-}
 function makeLocalOrderCode(store) {
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Asia/Jakarta",
@@ -2603,9 +2321,9 @@ var storeRepo = {
     }
     try {
       await sql.query("select 1");
-      return { ok: true, driver: "postgres", latencyMs: Date.now() - started };
+      return { ok: true, driver: "neon", latencyMs: Date.now() - started };
     } catch {
-      return { ok: false, driver: "postgres", latencyMs: Date.now() - started };
+      return { ok: false, driver: "neon", latencyMs: Date.now() - started };
     }
   },
   async needsAdminSetup() {
@@ -3761,569 +3479,6 @@ var storeRepo = {
       return {};
     }
   },
-  async getInventoryItems() {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().inventoryItems.sort((a, b) => a.name.localeCompare(b.name, "id"));
-    }
-    const rows = await sql.query(
-      `select id, name, category, unit, quantity, minimum_quantity, active, updated_at
-       from inventory_items order by active desc, lower(name) asc`
-    );
-    return rows.map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    }));
-  },
-  async getInventoryMovements(limit = 100) {
-    const sql = await getReadySql();
-    if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
-    const rows = await sql.query(
-      `select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at
-       from inventory_movements order by created_at desc limit $1`,
-      [limit]
-    );
-    return rows.map((row) => ({
-      id: String(row.id),
-      item_id: String(row.item_id),
-      item_name: String(row.item_name),
-      type: row.type,
-      quantity: Number(row.quantity),
-      previous_quantity: Number(row.previous_quantity),
-      new_quantity: Number(row.new_quantity),
-      note: String(row.note ?? ""),
-      actor: String(row.actor ?? "admin"),
-      order_code: row.order_code ? String(row.order_code) : null,
-      created_at: new Date(String(row.created_at)).toISOString()
-    }));
-  },
-  async createInventoryItem(input) {
-    const sql = await getReadySql();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    const id = crypto2.randomUUID();
-    if (!sql) {
-      const store = readLocalStore();
-      const item = { ...input, id, quantity: 0, active: true, updated_at: now };
-      store.inventoryItems.push(item);
-      writeLocalStore(store);
-      return item;
-    }
-    const rows = await sql.query(
-      `insert into inventory_items (id, name, category, unit, minimum_quantity)
-       values ($1,$2,$3,$4,$5)
-       returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
-      [id, input.name, input.category, input.unit, input.minimum_quantity]
-    );
-    const row = rows[0];
-    return {
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    };
-  },
-  async updateInventoryItem(id, patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const index = store.inventoryItems.findIndex((item) => item.id === id);
-      if (index < 0) return null;
-      store.inventoryItems[index] = { ...store.inventoryItems[index], ...patch, updated_at: (/* @__PURE__ */ new Date()).toISOString() };
-      writeLocalStore(store);
-      return store.inventoryItems[index];
-    }
-    const rows = await sql.query(
-      `update inventory_items set name=$2, category=$3, unit=$4, minimum_quantity=$5, active=$6, updated_at=now()
-       where id=$1 returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`,
-      [id, patch.name, patch.category, patch.unit, patch.minimum_quantity, patch.active]
-    );
-    const row = rows[0];
-    if (!row) return null;
-    return {
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    };
-  },
-  async adjustInventoryToCount(itemId, actualQuantity, note, actor) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    if (!sql) {
-      const store = readLocalStore();
-      const item2 = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
-      if (!item2) return null;
-      const previous = item2.quantity;
-      const now = (/* @__PURE__ */ new Date()).toISOString();
-      item2.quantity = actualQuantity;
-      item2.updated_at = now;
-      let movement2 = null;
-      if (actualQuantity !== previous) {
-        movement2 = {
-          id,
-          item_id: item2.id,
-          item_name: item2.name,
-          type: actualQuantity > previous ? "in" : "out",
-          quantity: Math.abs(actualQuantity - previous),
-          previous_quantity: previous,
-          new_quantity: actualQuantity,
-          note: `Stock opname: ${note}`,
-          actor,
-          created_at: now
-        };
-        store.inventoryMovements.unshift(movement2);
-      }
-      writeLocalStore(store);
-      return { item: item2, movement: movement2 };
-    }
-    const rows = await sql.query(
-      `with target as (
-         select id, quantity as previous_quantity
-         from inventory_items where id = $2 and active = true for update
-       ), updated as (
-         update inventory_items as item
-         set quantity = $1, updated_at = now()
-         from target
-         where item.id = target.id
-         returning item.id, item.name, item.category, item.unit, item.quantity,
-                   item.minimum_quantity, item.active, item.updated_at, target.previous_quantity
-       ), inserted as (
-         insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
-         select $3, updated.id, updated.name,
-                case when updated.quantity > updated.previous_quantity then 'in' else 'out' end,
-                abs(updated.quantity - updated.previous_quantity), updated.previous_quantity,
-                updated.quantity, $4, $5
-         from updated where updated.quantity <> updated.previous_quantity
-         returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, created_at
-       )
-       select updated.id, updated.name, updated.category, updated.unit, updated.quantity,
-              updated.minimum_quantity, updated.active, updated.updated_at,
-              inserted.id as movement_id, inserted.item_id as movement_item_id,
-              inserted.item_name as movement_item_name, inserted.type as movement_type,
-              inserted.quantity as movement_quantity, inserted.previous_quantity as movement_previous_quantity,
-              inserted.new_quantity as movement_new_quantity, inserted.note as movement_note,
-              inserted.actor as movement_actor, inserted.created_at as movement_created_at
-       from updated left join inserted on inserted.item_id = updated.id`,
-      [actualQuantity, itemId, id, `Stock opname: ${note}`, actor]
-    );
-    const row = rows[0];
-    if (!row) return null;
-    const item = {
-      id: String(row.id),
-      name: String(row.name),
-      category: row.category,
-      unit: String(row.unit),
-      quantity: Number(row.quantity),
-      minimum_quantity: Number(row.minimum_quantity),
-      active: Boolean(row.active),
-      updated_at: new Date(String(row.updated_at)).toISOString()
-    };
-    const movement = row.movement_id ? {
-      id: String(row.movement_id),
-      item_id: String(row.movement_item_id),
-      item_name: String(row.movement_item_name),
-      type: row.movement_type,
-      quantity: Number(row.movement_quantity),
-      previous_quantity: Number(row.movement_previous_quantity),
-      new_quantity: Number(row.movement_new_quantity),
-      note: String(row.movement_note),
-      actor: String(row.movement_actor),
-      created_at: new Date(String(row.movement_created_at)).toISOString()
-    } : null;
-    return { item, movement };
-  },
-  async recordInventoryMovement(itemId, type, quantity, note, actor, orderCode = null) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    if (!sql) {
-      const store = readLocalStore();
-      const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
-      if (!item) return null;
-      const balance = calculateInventoryBalance(item.quantity, type, quantity);
-      if (!balance) return null;
-      const movement = {
-        id,
-        item_id: item.id,
-        item_name: item.name,
-        type,
-        quantity,
-        previous_quantity: balance.previous,
-        new_quantity: balance.next,
-        note,
-        actor,
-        order_code: orderCode,
-        created_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      item.quantity = balance.next;
-      item.updated_at = movement.created_at;
-      store.inventoryMovements.unshift(movement);
-      writeLocalStore(store);
-      return movement;
-    }
-    const delta = type === "in" ? quantity : -quantity;
-    const rows = await sql.query(
-      `with updated as (
-         update inventory_items
-         set quantity = quantity + $1, updated_at = now()
-         where id = $2 and active = true and quantity + $1 >= 0
-         returning id, name, quantity - $1 as previous_quantity, quantity as new_quantity
-       )
-       insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code)
-       select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7, $8 from updated
-       returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at`,
-      [delta, itemId, id, type, quantity, note, actor, orderCode]
-    );
-    const row = rows[0];
-    if (!row) return null;
-    return {
-      id: String(row.id),
-      item_id: String(row.item_id),
-      item_name: String(row.item_name),
-      type: row.type,
-      quantity: Number(row.quantity),
-      previous_quantity: Number(row.previous_quantity),
-      new_quantity: Number(row.new_quantity),
-      note: String(row.note),
-      actor: String(row.actor),
-      order_code: row.order_code ? String(row.order_code) : null,
-      created_at: new Date(String(row.created_at)).toISOString()
-    };
-  },
-  async getSuppliers(includeInactive = false) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().suppliers.filter((supplier) => includeInactive || supplier.active).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "id"));
-    }
-    const rows = await sql.query(
-      `select id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at
-       from suppliers ${includeInactive ? "" : "where active = true"}
-       order by active desc, lower(name) asc`
-    );
-    return rows.map(mapPgSupplier);
-  },
-  async createSupplier(input) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (!sql) {
-      const store = readLocalStore();
-      const supplier = { ...input, id, active: true, created_at: now, updated_at: now };
-      store.suppliers.push(supplier);
-      writeLocalStore(store);
-      return supplier;
-    }
-    const rows = await sql.query(
-      `insert into suppliers (id, name, contact_name, wa, email, address, lead_days, notes)
-       values ($1,$2,$3,$4,$5,$6,$7,$8)
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
-      [id, input.name, input.contact_name, input.wa, input.email, input.address, input.lead_days, input.notes]
-    );
-    return mapPgSupplier(rows[0]);
-  },
-  async updateSupplier(id, patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const index = store.suppliers.findIndex((supplier) => supplier.id === id);
-      if (index < 0) return null;
-      store.suppliers[index] = {
-        ...store.suppliers[index],
-        ...patch,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      };
-      writeLocalStore(store);
-      return store.suppliers[index];
-    }
-    const rows = await sql.query(
-      `update suppliers
-       set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, notes=$8, active=$9, updated_at=now()
-       where id=$1
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
-      [id, patch.name, patch.contact_name, patch.wa, patch.email, patch.address, patch.lead_days, patch.notes, patch.active]
-    );
-    return rows[0] ? mapPgSupplier(rows[0]) : null;
-  },
-  async getPurchaseOrders(limit = 100) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return [...readLocalStore().purchaseOrders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, limit);
-    }
-    const rows = await sql.query(
-      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-              created_by, received_at, received_by, created_at, updated_at
-       from purchase_orders order by created_at desc limit $1`,
-      [limit]
-    );
-    return rows.map(mapPgPurchaseOrder);
-  },
-  async getPurchaseOrder(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      return readLocalStore().purchaseOrders.find((order) => order.id === id) ?? null;
-    }
-    const rows = await sql.query(
-      `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-              created_by, received_at, received_by, created_at, updated_at
-       from purchase_orders where id=$1`,
-      [id]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async createPurchaseOrder(input) {
-    const sql = await getReadySql();
-    const id = crypto2.randomUUID();
-    const code = makePurchaseOrderCode();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = {
-        id,
-        code,
-        supplier_id: input.supplier_id,
-        supplier_name: input.supplier_name,
-        status: "draft",
-        expected_at: input.expected_at,
-        note: input.note,
-        lines: input.lines,
-        total: input.total,
-        created_by: input.actor,
-        received_at: null,
-        received_by: null,
-        created_at: now,
-        updated_at: now
-      };
-      store.purchaseOrders.unshift(order);
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `insert into purchase_orders
-         (id, code, supplier_id, supplier_name, expected_at, note, lines, total, created_by)
-       values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
-       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [
-        id,
-        code,
-        input.supplier_id,
-        input.supplier_name,
-        input.expected_at,
-        input.note,
-        JSON.stringify(input.lines),
-        input.total,
-        input.actor
-      ]
-    );
-    return mapPgPurchaseOrder(rows[0]);
-  },
-  async updatePurchaseOrder(id, patch) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
-      if (!order) return null;
-      Object.assign(order, {
-        supplier_id: patch.supplier_id,
-        supplier_name: patch.supplier_name,
-        expected_at: patch.expected_at,
-        note: patch.note,
-        lines: patch.lines,
-        total: patch.total,
-        updated_at: (/* @__PURE__ */ new Date()).toISOString()
-      });
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `update purchase_orders
-       set supplier_id=$2, supplier_name=$3, expected_at=$4, note=$5, lines=$6::jsonb, total=$7, updated_at=now()
-       where id=$1 and status='draft'
-       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [
-        id,
-        patch.supplier_id,
-        patch.supplier_name,
-        patch.expected_at,
-        patch.note,
-        JSON.stringify(patch.lines),
-        patch.total
-      ]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async markPurchaseOrderOrdered(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
-      if (!order) return null;
-      order.status = "dipesan";
-      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `update purchase_orders set status='dipesan', updated_at=now()
-       where id=$1 and status='draft'
-       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [id]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async cancelPurchaseOrder(id) {
-    const sql = await getReadySql();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find(
-        (entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan")
-      );
-      if (!order) return null;
-      order.status = "dibatalkan";
-      order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-      writeLocalStore(store);
-      return order;
-    }
-    const rows = await sql.query(
-      `update purchase_orders set status='dibatalkan', updated_at=now()
-       where id=$1 and status in ('draft', 'dipesan')
-       returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                 created_by, received_at, received_by, created_at, updated_at`,
-      [id]
-    );
-    return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-  },
-  async receivePurchaseOrder(id, actor, rawReceipts) {
-    const sql = await getReadySql();
-    const now = (/* @__PURE__ */ new Date()).toISOString();
-    if (!sql) {
-      const store = readLocalStore();
-      const order = store.purchaseOrders.find(
-        (entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan")
-      );
-      if (!order) return null;
-      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
-      if (parsed.error) return null;
-      const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
-      if (parsed.receipts.some((receipt) => !items.has(receipt.item_id))) return null;
-      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
-      const complete = order.lines.every(
-        (line) => roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)) >= line.quantity
-      );
-      const lineByItem = new Map(order.lines.map((line) => [line.item_id, line]));
-      if (parsed.receipts.some((receipt) => !lineByItem.has(receipt.item_id))) return null;
-      const movements = [];
-      for (const receipt of parsed.receipts) {
-        const item = items.get(receipt.item_id);
-        const line = lineByItem.get(receipt.item_id);
-        if (!item || !line) throw new Error("Bahan penerimaan PO tidak konsisten.");
-        const movement = {
-          id: crypto2.randomUUID(),
-          item_id: item.id,
-          item_name: item.name,
-          type: "in",
-          quantity: receipt.quantity,
-          previous_quantity: item.quantity,
-          new_quantity: roundQuantity(item.quantity + receipt.quantity),
-          note: complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
-          actor,
-          order_code: null,
-          created_at: now
-        };
-        item.quantity = movement.new_quantity;
-        item.updated_at = now;
-        line.received_quantity = roundQuantity((line.received_quantity ?? 0) + receipt.quantity);
-        movements.push(movement);
-      }
-      order.status = complete ? "diterima" : "dipesan";
-      order.received_at = complete ? now : null;
-      order.received_by = complete ? actor : null;
-      order.updated_at = now;
-      store.inventoryMovements.unshift(...movements);
-      writeLocalStore(store);
-      return order;
-    }
-    return sql.transaction(async (tx) => {
-      const orderRows = await tx.query(
-        `select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                created_by, received_at, received_by, created_at, updated_at
-         from purchase_orders where id=$1 and status in ('draft', 'dipesan') for update`,
-        [id]
-      );
-      if (!orderRows[0]) return null;
-      const order = mapPgPurchaseOrder(orderRows[0]);
-      const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
-      if (parsed.error) return null;
-      const itemIds = [...new Set(parsed.receipts.map((receipt) => receipt.item_id))];
-      const itemRows = await tx.query(
-        `select id, name, quantity from inventory_items
-         where id = any($1::text[]) and active = true for update`,
-        [itemIds]
-      );
-      if (itemRows.length !== itemIds.length) return null;
-      const items = new Map(itemRows.map((row) => [String(row.id), {
-        id: String(row.id),
-        name: String(row.name),
-        quantity: Number(row.quantity)
-      }]));
-      const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
-      const nextLines = order.lines.map((line) => ({
-        ...line,
-        received_quantity: roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0))
-      }));
-      const complete = nextLines.every((line) => remainingPurchaseOrderQuantity(line) <= 0);
-      for (const receipt of parsed.receipts) {
-        const item = items.get(receipt.item_id);
-        if (!item) throw new Error("Bahan penerimaan PO tidak konsisten.");
-        const previousQuantity = item.quantity;
-        const newQuantity = roundQuantity(previousQuantity + receipt.quantity);
-        await tx.query(
-          `update inventory_items set quantity=$2, updated_at=now() where id=$1`,
-          [item.id, newQuantity]
-        );
-        await tx.query(
-          `insert into inventory_movements
-             (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
-           values ($1,$2,$3,'in',$4,$5,$6,$7,$8)`,
-          [
-            crypto2.randomUUID(),
-            item.id,
-            item.name,
-            receipt.quantity,
-            previousQuantity,
-            newQuantity,
-            complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
-            actor
-          ]
-        );
-        item.quantity = newQuantity;
-      }
-      const rows = await tx.query(
-        `update purchase_orders
-         set status=$2, lines=$3::jsonb, received_at=$4, received_by=$5, updated_at=now()
-         where id=$1
-         returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
-                   created_by, received_at, received_by, created_at, updated_at`,
-        [id, complete ? "diterima" : "dipesan", JSON.stringify(nextLines), complete ? now : null, complete ? actor : null]
-      );
-      return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-    });
-  },
   async addAudit(actor, action, target, detail) {
     const sql = await getReadySql();
     if (!sql) {
@@ -4508,6 +3663,131 @@ var storeRepo = {
       [order.id, orderIdUsed]
     );
     return this.getOrderByCode(clean);
+  },
+  async savePushSubscription(input) {
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    const customerWa = input.role === "customer" ? normalizeWA(input.customerWa ?? "") || null : null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const existing = store.pushSubscriptions.find((s) => s.endpoint === input.endpoint);
+      const record = {
+        endpoint: input.endpoint,
+        p256dh: input.p256dh,
+        auth: input.auth,
+        role: input.role,
+        customer_wa: customerWa,
+        user_agent: String(input.userAgent ?? "").slice(0, 300),
+        created_at: existing?.created_at ?? now,
+        updated_at: now
+      };
+      store.pushSubscriptions = [
+        record,
+        ...store.pushSubscriptions.filter((s) => s.endpoint !== input.endpoint)
+      ].slice(0, 2e3);
+      writeLocalStore(store);
+      return record;
+    }
+    await sql.query(
+      `insert into push_subscriptions (endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at)
+       values ($1, $2, $3, $4, $5, $6, now(), now())
+       on conflict (endpoint) do update set
+         p256dh = excluded.p256dh,
+         auth = excluded.auth,
+         role = excluded.role,
+         customer_wa = excluded.customer_wa,
+         user_agent = excluded.user_agent,
+         updated_at = now()`,
+      [
+        input.endpoint,
+        input.p256dh,
+        input.auth,
+        input.role,
+        customerWa,
+        String(input.userAgent ?? "").slice(0, 300)
+      ]
+    );
+    return {
+      endpoint: input.endpoint,
+      p256dh: input.p256dh,
+      auth: input.auth,
+      role: input.role,
+      customer_wa: customerWa,
+      user_agent: String(input.userAgent ?? "").slice(0, 300),
+      created_at: now,
+      updated_at: now
+    };
+  },
+  async getPushSubscriptions(role, customerWa) {
+    const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
+    if (role === "customer" && !cleanWa) return [];
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().pushSubscriptions.filter(
+        (s) => s.role === role && (role === "admin" || s.customer_wa === cleanWa)
+      );
+    }
+    const rows = await sql.query(
+      role === "customer" ? `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
+           from push_subscriptions where role = $1 and customer_wa = $2
+           order by updated_at desc limit 2000` : `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
+           from push_subscriptions where role = $1 order by updated_at desc limit 2000`,
+      role === "customer" ? [role, cleanWa] : [role]
+    );
+    return rows.map((row) => ({
+      endpoint: String(row.endpoint),
+      p256dh: String(row.p256dh),
+      auth: String(row.auth),
+      role: row.role === "admin" ? "admin" : "customer",
+      customer_wa: row.customer_wa ? String(row.customer_wa) : null,
+      user_agent: String(row.user_agent ?? ""),
+      created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+      updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+    }));
+  },
+  async deletePushSubscription(endpoint, role, customerWa) {
+    const cleanEndpoint = String(endpoint ?? "").trim();
+    if (!cleanEndpoint) return 0;
+    const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
+    if (role === "customer" && !cleanWa) return 0;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = store.pushSubscriptions.length;
+      store.pushSubscriptions = store.pushSubscriptions.filter((s) => {
+        if (s.endpoint !== cleanEndpoint) return true;
+        if (role && s.role !== role) return true;
+        if (role === "customer" && s.customer_wa !== cleanWa) return true;
+        return false;
+      });
+      const removed = before - store.pushSubscriptions.length;
+      if (removed > 0) writeLocalStore(store);
+      return removed;
+    }
+    const clauses = ["endpoint = $1"];
+    const params = [cleanEndpoint];
+    if (role) {
+      params.push(role);
+      clauses.push(`role = $${params.length}`);
+    }
+    if (role === "customer") {
+      params.push(cleanWa);
+      clauses.push(`customer_wa = $${params.length}`);
+    }
+    const rows = await sql.query(
+      `delete from push_subscriptions where ${clauses.join(" and ")} returning endpoint`,
+      params
+    );
+    return rows.length;
+  },
+  async countPushSubscriptions(role) {
+    const sql = await getReadySql();
+    if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role).length;
+    const rows = await sql.query(
+      `select count(*)::int as total from push_subscriptions where role = $1`,
+      [role]
+    );
+    return Number(rows[0]?.total ?? 0);
   },
   async enqueueWaOutbox(to, content, idempotencyKey, ok, err) {
     const sql = await getReadySql();
@@ -5207,6 +4487,149 @@ function verifyMetaSignature(rawBody, signatureHeader) {
   return a.length === b.length && crypto3.timingSafeEqual(a, b);
 }
 
+// server/gateways/push.ts
+import * as webpush from "web-push";
+var configuration = null;
+function ensureConfiguration() {
+  if (configuration) return configuration;
+  const env = getEnv();
+  if (!env.vapidConfigured) {
+    configuration = { ok: false, error: "Kunci VAPID belum diatur di server." };
+    return configuration;
+  }
+  try {
+    webpush.setVapidDetails(env.vapidSubject, env.vapidPublicKey, env.vapidPrivateKey);
+    configuration = { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Konfigurasi VAPID tidak valid.";
+    logger.warn("push", { msg: "vapid configuration failed", fields: { error: message.slice(0, 200) } });
+    configuration = { ok: false, error: message };
+  }
+  return configuration;
+}
+function isPushConfigured() {
+  return ensureConfiguration().ok;
+}
+function pushConfigurationError() {
+  return ensureConfiguration().error ?? "";
+}
+function getPushPublicKey() {
+  return ensureConfiguration().ok ? getEnv().vapidPublicKey : "";
+}
+function subscriptionFor(record) {
+  return {
+    endpoint: record.endpoint,
+    keys: { p256dh: record.p256dh, auth: record.auth }
+  };
+}
+function payloadFor(payload) {
+  const url = payload.url?.startsWith("/") ? payload.url : "/";
+  return JSON.stringify({
+    title: payload.title.slice(0, 120),
+    body: payload.body.slice(0, 500),
+    url,
+    tag: payload.tag?.slice(0, 80) || "in-torma",
+    icon: payload.icon || "/pwa-192x192.png",
+    badge: payload.badge || "/pwa-192x192.png",
+    requireInteraction: Boolean(payload.requireInteraction),
+    timestamp: Date.now(),
+    data: { ...payload.data, url }
+  });
+}
+async function deliverPush(records, payload) {
+  const config = ensureConfiguration();
+  if (!config.ok) {
+    return { configured: false, sent: 0, removed: 0, failed: 0, error: config.error };
+  }
+  if (records.length === 0) return { configured: true, sent: 0, removed: 0, failed: 0 };
+  const body = payloadFor(payload);
+  const dead = [];
+  let sent = 0;
+  let failed = 0;
+  let lastError = "";
+  await Promise.all(
+    records.map(async (record) => {
+      try {
+        await webpush.sendNotification(subscriptionFor(record), body, {
+          TTL: 60 * 60 * 12,
+          urgency: "high"
+        });
+        sent += 1;
+      } catch (err) {
+        const statusCode = Number(err.statusCode ?? 0);
+        if (statusCode === 404 || statusCode === 410) {
+          dead.push(record.endpoint);
+          return;
+        }
+        failed += 1;
+        lastError = err instanceof Error ? err.message : "Gagal mengirim notifikasi.";
+        logger.warn("push", {
+          msg: "push delivery failed",
+          fields: { statusCode, error: lastError.slice(0, 200) }
+        });
+      }
+    })
+  );
+  return {
+    configured: true,
+    sent,
+    removed: dead.length,
+    failed,
+    deadEndpoints: dead,
+    error: failed > 0 ? lastError.slice(0, 300) : void 0
+  };
+}
+
+// server/gateways/notifications.ts
+var EMPTY = { configured: false, sent: 0, failed: 0 };
+async function sendTo(records, payload) {
+  try {
+    const result = await deliverPush(records, payload);
+    if (result.deadEndpoints?.length) {
+      await Promise.all(
+        result.deadEndpoints.map(
+          (endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)
+        )
+      );
+    }
+    return { configured: result.configured, sent: result.sent, failed: result.failed };
+  } catch (err) {
+    logger.warn("push", {
+      msg: "notification send failed",
+      fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+    });
+    return { ...EMPTY, configured: isPushConfigured() };
+  }
+}
+async function notifyAdmins(payload) {
+  if (!isPushConfigured()) return EMPTY;
+  try {
+    const records = await storeRepo.getPushSubscriptions("admin");
+    if (records.length === 0) return { configured: true, sent: 0, failed: 0 };
+    return await sendTo(records, payload);
+  } catch (err) {
+    logger.warn("push", {
+      msg: "load admin subscriptions failed",
+      fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+    });
+    return EMPTY;
+  }
+}
+async function notifyCustomer(wa, payload) {
+  if (!isPushConfigured()) return EMPTY;
+  try {
+    const records = await storeRepo.getPushSubscriptions("customer", wa);
+    if (records.length === 0) return { configured: true, sent: 0, failed: 0 };
+    return await sendTo(records, payload);
+  } catch (err) {
+    logger.warn("push", {
+      msg: "load customer subscriptions failed",
+      fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+    });
+    return EMPTY;
+  }
+}
+
 // src/lib/cancellation.ts
 var CANCEL_REASON_MIN = 8;
 var CANCEL_REASON_MAX = 500;
@@ -5286,6 +4709,16 @@ function toCustomerOrderMatch(order) {
 
 // server/lib/middleware.ts
 import crypto4 from "node:crypto";
+
+// server/lib/responses.ts
+function badRequest(res, error, extra) {
+  return res.status(400).json({ error, ...extra });
+}
+function unauthorized(res, error = "Tidak terautentikasi.") {
+  return res.status(401).json({ ok: false, error });
+}
+
+// server/lib/middleware.ts
 function timingSafeEqualStr(a, b) {
   const ab = Buffer.from(a);
   const bb = Buffer.from(b);
@@ -5432,6 +4865,13 @@ ${newOrder.service_label}`;
         await storeRepo.enqueueWaOutbox(env.adminWaNumber, adminMsg, `admin-${newOrder.code}`, waAdm.ok, waAdm.error);
       }
     }
+    await notifyAdmins({
+      title: `Pesanan baru ${newOrder.code}`,
+      body: `${newOrder.name} \u2022 ${newOrder.service_label} \u2022 ${rupiah(newOrder.price)}`,
+      url: "/admin/pesanan",
+      tag: `order-${newOrder.code}`,
+      data: { kind: "order-created", orderCode: newOrder.code }
+    });
     res.status(201).json({ order: newOrder });
   });
   app2.get("/api/orders/:code", async (req, res) => {
@@ -5545,6 +4985,23 @@ Lihat & balas: ${env.siteUrl}/lacak/${code}`;
         );
       }
     }
+    if (sender === "customer") {
+      await notifyAdmins({
+        title: `Pesan baru dari ${existing.name}`,
+        body: `${code} \u2022 "${messageSnippet(body, 140)}"`,
+        url: "/admin/pesanan",
+        tag: `chat-${code}`,
+        data: { kind: "customer-message", orderCode: code }
+      });
+    } else {
+      await notifyCustomer(existing.wa, {
+        title: `Studio membalas pesanan ${code}`,
+        body: messageSnippet(body, 160),
+        url: `/lacak/${code}`,
+        tag: `chat-${code}`,
+        data: { kind: "studio-message", orderCode: code }
+      });
+    }
     res.status(201).json({ message });
   });
   app2.patch("/api/orders/:code/messages/read", writeLimiter(), async (req, res) => {
@@ -5623,6 +5080,13 @@ Lihat & balas: ${env.siteUrl}/lacak/${code}`;
         wa.error
       );
     }
+    await notifyCustomer(existing.wa, {
+      title: `Proof desain v${proof.version} siap`,
+      body: `Pesanan ${code}: tinjau dan setujui desain sebelum produksi.`,
+      url: `/lacak/${code}`,
+      tag: `proof-${code}`,
+      data: { kind: "proof-published", orderCode: code, proofId: proof.id }
+    });
     res.status(201).json({ proof, proofs: [...proofs, proof] });
   });
   app2.post("/api/orders/:code/proofs/:proofId/decision", writeLimiter(), async (req, res) => {
@@ -5689,6 +5153,13 @@ Lihat & balas: ${env.siteUrl}/lacak/${code}`;
         wa.error
       );
     }
+    await notifyAdmins({
+      title: decision === "approve" ? `Proof v${proof.version} disetujui` : `Revisi diminta untuk ${code}`,
+      body: decision === "approve" ? `${existing.name} menyetujui proof. Pesanan siap lanjut produksi.` : `${existing.name}: "${feedback.slice(0, 140)}"`,
+      url: "/admin/pesanan",
+      tag: `proof-decision-${code}`,
+      data: { kind: "proof-decision", orderCode: code, decision }
+    });
     res.json({ proof, latest: proof });
   });
   app2.post("/api/orders/:code/payment-proof", writeLimiter(), async (req, res) => {
@@ -5711,6 +5182,15 @@ Lihat & balas: ${env.siteUrl}/lacak/${code}`;
     const order = await storeRepo.saveManualPaymentProof(code, note);
     if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
     await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", "PAYMENT_PROOF_SUBMITTED", code, note);
+    if (!isAdmin) {
+      await notifyAdmins({
+        title: `Bukti bayar masuk ${code}`,
+        body: `${order.name} mengirim bukti transfer. Cek dan verifikasi pembayaran.`,
+        url: "/admin/pembayaran",
+        tag: `payment-${code}`,
+        data: { kind: "payment-proof", orderCode: code }
+      });
+    }
     res.json({ order });
   });
   app2.post("/api/orders/:code/cancel-request", writeLimiter(), async (req, res) => {
@@ -5735,6 +5215,15 @@ Lihat & balas: ${env.siteUrl}/lacak/${code}`;
       code,
       reason
     );
+    if (!isAdmin) {
+      await notifyAdmins({
+        title: `Permintaan batal ${code}`,
+        body: `${order.name}: "${reason.slice(0, 140)}"`,
+        url: "/admin/pesanan",
+        tag: `cancel-${code}`,
+        data: { kind: "cancel-request", orderCode: code }
+      });
+    }
     const env = getEnv();
     if (env.waConfigured && env.adminWaNumber) {
       const adminMsg = `Permintaan pembatalan ${code}
@@ -5990,6 +5479,13 @@ function mountPaymentRoutes(app2) {
       const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
       if (!updated) return res.status(409).json({ ok: false, error: "Invoice tidak lagi cocok dengan pesanan." });
       await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
+      await notifyCustomer(order.wa, {
+        title: `Pembayaran ${order.code} lunas`,
+        body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
+        url: `/lacak/${order.code}`,
+        tag: `paid-${order.code}`,
+        data: { kind: "payment-settled", orderCode: order.code }
+      });
       return res.json({ ok: true, paid: true, status: updated.status });
     }
     res.json({
@@ -6039,7 +5535,16 @@ function mountPaymentRoutes(app2) {
     }));
     if (isMidtransSettled(txStatus) && invoiceMatches) {
       const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
-      if (updated) await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
+      if (updated) {
+        await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
+        await notifyCustomer(updated.wa, {
+          title: `Pembayaran ${orderCode} lunas`,
+          body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
+          url: `/lacak/${orderCode}`,
+          tag: `paid-${orderCode}`,
+          data: { kind: "payment-settled", orderCode }
+        });
+      }
     }
     res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
   });
@@ -6609,31 +6114,6 @@ function buildCustomerSummaries(orders) {
   );
 }
 
-// src/lib/payment-reminder.ts
-function isPaymentReminderEligible(order) {
-  return Boolean(
-    !order.paid && order.status !== "selesai" && order.status !== "batal" && order.payment_status !== "pending_review" && typeof order.price === "number" && Number.isFinite(order.price) && order.price > 0
-  );
-}
-function buildPaymentReminderMessage(input) {
-  const lines = [
-    `Halo ${input.name}, kami mengingatkan pembayaran untuk pesanan ${input.code} (${input.serviceLabel}).`,
-    `Total tagihan: ${rupiah(input.amount)}.`
-  ];
-  const account = input.settings.bankAccount.trim();
-  if (input.settings.enabled && account) {
-    const bank = input.settings.bankName.trim() || "rekening studio";
-    const holder = input.settings.bankHolder.trim();
-    lines.push(`Transfer ke ${bank}: ${account}${holder ? ` a.n. ${holder}` : ""}.`);
-  } else {
-    lines.push("Detail metode pembayaran tersedia di halaman lacak pesanan.");
-  }
-  const note = input.settings.note.trim();
-  if (note) lines.push(note);
-  lines.push(`Lihat detail dan konfirmasi pembayaran: ${input.trackUrl}`);
-  return lines.join("\n");
-}
-
 // server/routes/admin.ts
 function mountAdminRoutes(app2) {
   app2.get("/api/admin/auth-status", async (_req, res) => {
@@ -6668,9 +6148,12 @@ function mountAdminRoutes(app2) {
       return res.status(401).json({ error: "Unauthorized" });
     }
     const env = getEnv();
-    const [dbHealth, waStatus] = await Promise.all([
+    const [dbHealth, waStatus, pushSubscriptions] = await Promise.all([
       storeRepo.checkHealth(),
-      lookupWhatsAppStatus()
+      lookupWhatsAppStatus(),
+      storeRepo.countPushSubscriptions("admin").catch(
+        logger.swallow(0, { msg: "countPushSubscriptions failed (integrations)" })
+      )
     ]);
     res.json({
       siteUrl: env.siteUrl,
@@ -6691,6 +6174,7 @@ function mountAdminRoutes(app2) {
       security: {
         cronConfigured: Boolean(env.cronSecret),
         vapidConfigured: env.vapidConfigured,
+        pushSubscriptions,
         adminPasswordEnabled: env.adminPasswordEnabled,
         waWebhookSecretConfigured: Boolean(env.waWebhookSecret)
       }
@@ -6712,408 +6196,6 @@ function mountAdminRoutes(app2) {
     ]);
     const customers = buildCustomerSummaries(orders);
     res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
-  });
-  app2.post("/api/admin/orders/:code/payment-reminder", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const code = normalizeCode(String(req.params.code ?? ""));
-    const order = await storeRepo.getOrderByCode(code);
-    if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-    if (!isPaymentReminderEligible(order)) {
-      return res.status(409).json({ error: "Pesanan ini tidak memenuhi syarat untuk pengingat pembayaran." });
-    }
-    const env = getEnv();
-    if (!env.waConfigured) {
-      return res.status(503).json({ error: "Gateway WhatsApp belum dikonfigurasi." });
-    }
-    const settings = await storeRepo.getSettings();
-    const message = buildPaymentReminderMessage({
-      code: order.code,
-      name: order.name,
-      serviceLabel: order.service_label,
-      amount: order.price ?? 0,
-      settings,
-      trackUrl: `${env.siteUrl}/lacak/${order.code}`
-    });
-    const result = await sendWhatsAppMessage(order.wa, message);
-    await storeRepo.enqueueWaOutbox(
-      order.wa,
-      message,
-      `admin-payment-reminder-${order.code}-${Date.now()}`,
-      result.ok,
-      result.error
-    );
-    await storeRepo.addAudit(
-      auth.actor,
-      result.ok ? "PAYMENT_REMINDER_SENT" : "PAYMENT_REMINDER_FAILED",
-      order.code,
-      result.ok ? `Pengingat pembayaran dikirim melalui ${result.provider}.` : `Pengiriman gagal melalui ${result.provider}.`
-    );
-    if (!result.ok) {
-      return res.status(result.configured ? 502 : 503).json({
-        error: result.error || "Pengingat pembayaran gagal dikirim."
-      });
-    }
-    res.json({ ok: true });
-  });
-  app2.get("/api/admin/inventory", async (req, res) => {
-    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
-    const [items, movements] = await Promise.all([
-      storeRepo.getInventoryItems(),
-      storeRepo.getInventoryMovements(100)
-    ]);
-    res.json({ items, movements });
-  });
-  app2.post("/api/admin/inventory/items", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const input = {
-      name: req.body?.name,
-      category: req.body?.category,
-      unit: req.body?.unit,
-      minimum_quantity: req.body?.minimum_quantity
-    };
-    const validationError = validateInventoryItemInput(input);
-    if (validationError) return res.status(400).json({ error: validationError });
-    const name = String(input.name).trim();
-    const duplicate = (await storeRepo.getInventoryItems()).some(
-      (item2) => item2.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
-    const item = await storeRepo.createInventoryItem({
-      name,
-      category: input.category,
-      unit: String(input.unit).trim(),
-      minimum_quantity: Number(input.minimum_quantity)
-    });
-    await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_CREATED", item.id, `Bahan baru: ${item.name}.`);
-    res.status(201).json({ item });
-  });
-  app2.patch("/api/admin/inventory/items/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const current = (await storeRepo.getInventoryItems()).find((item2) => item2.id === id);
-    if (!current) return res.status(404).json({ error: "Bahan tidak ditemukan." });
-    const input = {
-      name: req.body?.name,
-      category: req.body?.category,
-      unit: req.body?.unit,
-      minimum_quantity: req.body?.minimum_quantity
-    };
-    const validationError = validateInventoryItemInput(input);
-    if (validationError) return res.status(400).json({ error: validationError });
-    if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") {
-      return res.status(400).json({ error: "Status aktif bahan tidak valid." });
-    }
-    const name = String(input.name).trim();
-    const duplicate = (await storeRepo.getInventoryItems()).some(
-      (item2) => item2.id !== id && item2.name.toLocaleLowerCase("id") === name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama bahan tersebut sudah terdaftar." });
-    const item = await storeRepo.updateInventoryItem(id, {
-      name,
-      category: input.category,
-      unit: String(input.unit).trim(),
-      minimum_quantity: Number(input.minimum_quantity),
-      active: req.body?.active ?? current.active
-    });
-    if (!item) return res.status(404).json({ error: "Bahan tidak ditemukan." });
-    await storeRepo.addAudit(auth.actor, "INVENTORY_ITEM_UPDATED", item.id, `${item.name} diperbarui${item.active ? "." : " dan diarsipkan."}`);
-    res.json({ item });
-  });
-  app2.post("/api/admin/inventory/items/:id/stocktake", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const rawQuantity = req.body?.quantity;
-    const quantity = Number(rawQuantity);
-    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
-    if (rawQuantity === void 0 || rawQuantity === null || String(rawQuantity).trim() === "" || !Number.isFinite(quantity) || quantity < 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) {
-      return res.status(400).json({ error: "Jumlah fisik harus nol atau lebih (maksimal 3 angka desimal)." });
-    }
-    if (!note || note.length > 200) {
-      return res.status(400).json({ error: "Catatan stock opname wajib diisi (maksimal 200 karakter)." });
-    }
-    const result = await storeRepo.adjustInventoryToCount(
-      String(req.params.id ?? ""),
-      quantity,
-      note,
-      auth.actor
-    );
-    if (!result) return res.status(404).json({ error: "Bahan tidak ditemukan atau sudah diarsipkan." });
-    if (!result.movement) {
-      await storeRepo.addAudit(
-        auth.actor,
-        "INVENTORY_STOCKTAKE_UNCHANGED",
-        result.item.id,
-        `Stock opname ${result.item.name}: jumlah fisik ${quantity} ${result.item.unit}; saldo sudah sesuai. ${note}`
-      );
-      return res.json({ item: result.item, movement: null, unchanged: true });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      "INVENTORY_STOCKTAKE_ADJUSTED",
-      result.item.id,
-      `Stock opname ${result.item.name}: ${result.movement.previous_quantity} \u2192 ${result.movement.new_quantity} ${result.item.unit}. ${note}`
-    );
-    res.status(201).json({ item: result.item, movement: result.movement, unchanged: false });
-  });
-  app2.post("/api/admin/inventory/items/:id/movements", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const type = req.body?.type;
-    const quantity = Number(req.body?.quantity);
-    const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
-    if (type !== "in" && type !== "out") {
-      return res.status(400).json({ error: "Jenis transaksi stok tidak valid." });
-    }
-    const orderReference = validateInventoryOrderReference(type, req.body?.order_code);
-    if (orderReference.error) return res.status(400).json({ error: orderReference.error });
-    if (orderReference.orderCode && !await storeRepo.getOrderByCode(orderReference.orderCode)) {
-      return res.status(404).json({ error: "Pesanan terkait tidak ditemukan." });
-    }
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e9 || Number(quantity.toFixed(3)) !== quantity) {
-      return res.status(400).json({ error: "Jumlah harus lebih dari nol (maksimal 3 angka desimal)." });
-    }
-    if (!note || note.length > 200) {
-      return res.status(400).json({ error: "Catatan transaksi wajib diisi (maksimal 200 karakter)." });
-    }
-    const movement = await storeRepo.recordInventoryMovement(
-      String(req.params.id ?? ""),
-      type,
-      quantity,
-      note,
-      auth.actor,
-      orderReference.orderCode
-    );
-    if (!movement) {
-      const item = (await storeRepo.getInventoryItems()).find((candidate) => candidate.id === req.params.id);
-      return res.status(item?.active ? 409 : 404).json({
-        error: item?.active ? "Stok tidak mencukupi untuk transaksi keluar." : "Bahan tidak ditemukan atau sudah diarsipkan."
-      });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      type === "in" ? "INVENTORY_STOCK_IN" : "INVENTORY_STOCK_OUT",
-      movement.item_id,
-      `${type === "in" ? "Stok masuk" : "Stok keluar"} ${movement.quantity} ${movement.item_name}; ${movement.previous_quantity} \u2192 ${movement.new_quantity}.${movement.order_code ? ` Pesanan ${movement.order_code}.` : ""} ${movement.note}`
-    );
-    res.status(201).json({ movement });
-  });
-  app2.get("/api/admin/procurement", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const [suppliers, purchaseOrders] = await Promise.all([
-      storeRepo.getSuppliers(true),
-      storeRepo.getPurchaseOrders(200)
-    ]);
-    res.json({ suppliers, purchaseOrders });
-  });
-  app2.post("/api/admin/suppliers", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const raw = {
-      name: req.body?.name,
-      contact_name: req.body?.contact_name,
-      wa: req.body?.wa,
-      email: req.body?.email,
-      address: req.body?.address,
-      lead_days: req.body?.lead_days,
-      notes: req.body?.notes
-    };
-    const validationError = validateSupplierInput(raw);
-    if (validationError) return res.status(400).json({ error: validationError });
-    const values = normalizeSupplierInput(raw);
-    const duplicate = (await storeRepo.getSuppliers(true)).find(
-      (supplier2) => supplier2.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
-    const supplier = await storeRepo.createSupplier(values);
-    await storeRepo.addAudit(
-      auth.actor,
-      "SUPPLIER_CREATED",
-      supplier.id,
-      `Pemasok baru: ${supplier.name}${supplier.wa ? ` (${supplier.wa})` : ""}.`
-    );
-    res.status(201).json({ supplier });
-  });
-  app2.patch("/api/admin/suppliers/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const current = (await storeRepo.getSuppliers(true)).find((supplier2) => supplier2.id === id);
-    if (!current) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    if (req.body?.active !== void 0 && typeof req.body.active !== "boolean") {
-      return res.status(400).json({ error: "Status aktif pemasok tidak valid." });
-    }
-    const raw = {
-      name: req.body?.name ?? current.name,
-      contact_name: req.body?.contact_name ?? current.contact_name,
-      wa: req.body?.wa ?? current.wa,
-      email: req.body?.email ?? current.email,
-      address: req.body?.address ?? current.address,
-      lead_days: req.body?.lead_days ?? current.lead_days,
-      notes: req.body?.notes ?? current.notes
-    };
-    const validationError = validateSupplierInput(raw);
-    if (validationError) return res.status(400).json({ error: validationError });
-    const values = normalizeSupplierInput(raw);
-    const duplicate = (await storeRepo.getSuppliers(true)).find(
-      (supplier2) => supplier2.id !== id && supplier2.name.toLocaleLowerCase("id") === values.name.toLocaleLowerCase("id")
-    );
-    if (duplicate) return res.status(409).json({ error: "Nama pemasok tersebut sudah terdaftar." });
-    const nextActive = req.body?.active ?? current.active;
-    if (current.active && !nextActive) {
-      const openOrder = (await storeRepo.getPurchaseOrders(1e3)).find(
-        (order) => order.supplier_id === id && (order.status === "draft" || order.status === "dipesan")
-      );
-      if (openOrder) {
-        return res.status(409).json({
-          error: `Pemasok masih memiliki PO berjalan ${openOrder.code}. Terima atau batalkan PO tersebut terlebih dahulu.`
-        });
-      }
-    }
-    const supplier = await storeRepo.updateSupplier(id, { ...values, active: nextActive });
-    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    await storeRepo.addAudit(
-      auth.actor,
-      "SUPPLIER_UPDATED",
-      supplier.id,
-      `${supplier.name} diperbarui${supplier.active ? "." : " dan diarsipkan."}`
-    );
-    res.json({ supplier });
-  });
-  app2.post("/api/admin/purchase-orders", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const header = {
-      supplier_id: req.body?.supplier_id,
-      expected_at: req.body?.expected_at ?? "",
-      note: req.body?.note ?? ""
-    };
-    const headerError = validatePurchaseOrderInput(header);
-    if (headerError) return res.status(400).json({ error: headerError });
-    const supplierId = String(header.supplier_id).trim();
-    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
-    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
-    const items = await storeRepo.getInventoryItems();
-    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
-    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
-    const total = calculatePurchaseOrderTotal(parsedLines.lines);
-    const purchaseOrder = await storeRepo.createPurchaseOrder({
-      supplier_id: supplier.id,
-      supplier_name: supplier.name,
-      expected_at: header.expected_at ? String(header.expected_at) : null,
-      note: String(header.note).trim(),
-      lines: parsedLines.lines,
-      total,
-      actor: auth.actor
-    });
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_CREATED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} untuk ${supplier.name}: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`
-    );
-    res.status(201).json({ purchaseOrder });
-  });
-  app2.patch("/api/admin/purchase-orders/:id", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const current = await storeRepo.getPurchaseOrder(id);
-    if (!current) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
-    if (current.status !== "draft") {
-      return res.status(409).json({ error: "Hanya PO berstatus draft yang dapat diubah." });
-    }
-    const header = {
-      supplier_id: req.body?.supplier_id,
-      expected_at: req.body?.expected_at ?? "",
-      note: req.body?.note ?? ""
-    };
-    const headerError = validatePurchaseOrderInput(header);
-    if (headerError) return res.status(400).json({ error: headerError });
-    const supplierId = String(header.supplier_id).trim();
-    const supplier = (await storeRepo.getSuppliers(true)).find((entry) => entry.id === supplierId);
-    if (!supplier) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
-    if (!supplier.active) return res.status(409).json({ error: "Pemasok sudah diarsipkan." });
-    const items = await storeRepo.getInventoryItems();
-    const parsedLines = normalizePurchaseOrderLines(req.body?.lines, items);
-    if (parsedLines.error) return res.status(400).json({ error: parsedLines.error });
-    const total = calculatePurchaseOrderTotal(parsedLines.lines);
-    const purchaseOrder = await storeRepo.updatePurchaseOrder(id, {
-      supplier_id: supplier.id,
-      supplier_name: supplier.name,
-      expected_at: header.expected_at ? String(header.expected_at) : null,
-      note: String(header.note).trim(),
-      lines: parsedLines.lines,
-      total
-    });
-    if (!purchaseOrder) return res.status(409).json({ error: "PO sudah berubah; muat ulang data." });
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_UPDATED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} diperbarui: ${parsedLines.lines.length} bahan, total Rp${total.toLocaleString("id-ID")}.`
-    );
-    res.json({ purchaseOrder });
-  });
-  app2.post("/api/admin/purchase-orders/:id/order", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const purchaseOrder = await storeRepo.markPurchaseOrderOrdered(String(req.params.id ?? ""));
-    if (!purchaseOrder) {
-      return res.status(409).json({ error: "Hanya PO draft yang dapat ditandai dipesan." });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_ORDERED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} ditandai dipesan ke ${purchaseOrder.supplier_name}.`
-    );
-    res.json({ purchaseOrder });
-  });
-  app2.post("/api/admin/purchase-orders/:id/receive", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const id = String(req.params.id ?? "");
-    const existing = await storeRepo.getPurchaseOrder(id);
-    if (!existing) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
-    if (existing.status !== "draft" && existing.status !== "dipesan") {
-      return res.status(409).json({ error: "PO ini sudah selesai dan tidak dapat diterima lagi." });
-    }
-    const parsed = normalizePurchaseOrderReceipts(existing, req.body?.lines);
-    if (parsed.error) return res.status(400).json({ error: parsed.error });
-    const purchaseOrder = await storeRepo.receivePurchaseOrder(id, auth.actor, parsed.receipts);
-    if (!purchaseOrder) {
-      return res.status(409).json({
-        error: "PO berubah saat diproses. Muat ulang data lalu coba lagi."
-      });
-    }
-    const done = purchaseOrder.status === "diterima";
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_RECEIVED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} ${done ? "diterima lengkap" : "diterima sebagian"} dari ${purchaseOrder.supplier_name}; ${parsed.receipts.length} bahan ditambahkan ke stok.${done ? "" : " Sisa PO masih berjalan."}`
-    );
-    res.json({ purchaseOrder });
-  });
-  app2.post("/api/admin/purchase-orders/:id/cancel", async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-    const purchaseOrder = await storeRepo.cancelPurchaseOrder(String(req.params.id ?? ""));
-    if (!purchaseOrder) {
-      return res.status(409).json({ error: "PO ini tidak dapat dibatalkan lagi." });
-    }
-    await storeRepo.addAudit(
-      auth.actor,
-      "PURCHASE_ORDER_CANCELLED",
-      purchaseOrder.id,
-      `${purchaseOrder.code} dibatalkan.`
-    );
-    res.json({ purchaseOrder });
   });
   app2.patch("/api/admin/orders/:code", async (req, res) => {
     const auth = verifyAdminHeader(req);
@@ -7177,6 +6259,18 @@ function mountAdminRoutes(app2) {
       const r = await sendWhatsAppMessage(updated.wa, msg);
       await storeRepo.enqueueWaOutbox(updated.wa, msg, `upd-${updated.code}-${Date.now()}`, r.ok, r.error);
     }
+    if (updated.status !== existing.status || updated.paid !== existing.paid) {
+      const meta = STATUS_META[updated.status];
+      const note = updated.admin_note?.trim();
+      const body2 = updated.status !== existing.status ? `Status sekarang: ${meta.label}.${note ? ` Catatan studio: ${note.slice(0, 140)}` : ""}` : `Pembayaran pesanan ${updated.code} sudah terverifikasi.`;
+      await notifyCustomer(updated.wa, {
+        title: `Pesanan ${updated.code}`,
+        body: body2,
+        url: `/lacak/${updated.code}`,
+        tag: `status-${updated.code}`,
+        data: { kind: "order-status", orderCode: updated.code, status: updated.status }
+      });
+    }
     res.json({ order: updated });
   });
   app2.patch("/api/admin/orders/:code/cancel-request", async (req, res) => {
@@ -7206,6 +6300,13 @@ function mountAdminRoutes(app2) {
       const wa = await sendWhatsAppMessage(order.wa, msg);
       await storeRepo.enqueueWaOutbox(order.wa, msg, `cancel-${action}-${order.code}-${Date.now()}`, wa.ok, wa.error);
     }
+    await notifyCustomer(order.wa, {
+      title: action === "approve" ? `Pesanan ${order.code} dibatalkan` : `Pembatalan ${order.code} ditolak`,
+      body: action === "approve" ? "Pesanan telah dibatalkan. Studio akan menghubungi Anda bila ada dana yang perlu dikembalikan." : "Permintaan pembatalan belum disetujui dan pesanan tetap diproses.",
+      url: `/lacak/${order.code}`,
+      tag: `cancel-${order.code}`,
+      data: { kind: "cancel-decision", orderCode: order.code, action }
+    });
     res.json({ order });
   });
   app2.post("/api/admin/orders/bulk", async (req, res) => {
@@ -7550,6 +6651,144 @@ function formatTimeAgo(ms) {
   return `${Math.floor(months / 12)} tahun`;
 }
 
+// server/routes/push.ts
+function asRecord(raw) {
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
+}
+function parseSubscription(raw) {
+  const body = asRecord(raw);
+  const keys = asRecord(body?.keys);
+  const endpoint = String(body?.endpoint ?? "").trim();
+  const p256dh = String(keys?.p256dh ?? "").trim();
+  const auth = String(keys?.auth ?? "").trim();
+  if (!endpoint.startsWith("https://") || endpoint.length > 2048) return null;
+  if (!/^[A-Za-z0-9_-]{20,512}$/.test(p256dh)) return null;
+  if (!/^[A-Za-z0-9_-]{8,256}$/.test(auth)) return null;
+  return { endpoint, p256dh, auth };
+}
+function resolveCaller(req) {
+  const isAdmin = verifyAdminHeader(req).ok;
+  const wa = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+  if (isAdmin) return { role: "admin", wa: "", isAdmin: true };
+  if (wa) return { role: "customer", wa, isAdmin: false };
+  return { role: null, wa: "", isAdmin: false };
+}
+async function customerHasOrder(wa) {
+  if (!wa) return false;
+  const orders = await storeRepo.getOrdersByWa(wa).catch(
+    logger.swallow([], { msg: "getOrdersByWa failed (push)", fields: { wa } })
+  );
+  return orders.length > 0;
+}
+function deviceLabel(req) {
+  return String(req.get("user-agent") ?? "").slice(0, 300);
+}
+function testPayload(title, body, url) {
+  return {
+    title,
+    body,
+    url,
+    tag: "intorma-test",
+    requireInteraction: false,
+    data: { kind: "test", url }
+  };
+}
+function pushRoutes(app2) {
+  app2.get("/api/push/config", (req, res) => {
+    const env = getEnv();
+    const configured = isPushConfigured();
+    res.set("cache-control", "no-store");
+    res.json({
+      configured,
+      publicKey: configured ? getPushPublicKey() : "",
+      subjectHost: (() => {
+        try {
+          return new URL(env.siteUrl).hostname;
+        } catch {
+          return "";
+        }
+      })(),
+      error: configured ? void 0 : pushConfigurationError()
+    });
+  });
+  app2.post("/api/push/subscribe", writeLimiter(), async (req, res) => {
+    const caller = resolveCaller(req);
+    if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+    if (!isPushConfigured()) {
+      return res.status(503).json({ error: "Notifikasi tembus belum dikonfigurasi di server." });
+    }
+    const parsed = parseSubscription(req.body);
+    if (!parsed) return badRequest(res, "Data langganan notifikasi tidak valid.");
+    if (caller.role === "customer") {
+      const owned = await customerHasOrder(caller.wa);
+      if (!owned) return unauthorized(res, "Nomor WhatsApp ini belum memiliki pesanan.");
+    }
+    const input = {
+      ...parsed,
+      role: caller.role,
+      customerWa: caller.role === "customer" ? caller.wa : null,
+      userAgent: deviceLabel(req)
+    };
+    const saved = await storeRepo.savePushSubscription(input);
+    const total = await storeRepo.countPushSubscriptions(caller.role).catch(
+      logger.swallow(0, { msg: "countPushSubscriptions failed" })
+    );
+    res.json({
+      ok: true,
+      role: saved.role,
+      customerWa: saved.customer_wa,
+      configured: true,
+      total
+    });
+  });
+  app2.delete("/api/push/subscribe", writeLimiter(), async (req, res) => {
+    const caller = resolveCaller(req);
+    if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+    const parsed = parseSubscription(req.body);
+    if (!parsed) return badRequest(res, "Data langganan notifikasi tidak valid.");
+    const removed = await storeRepo.deletePushSubscription(
+      parsed.endpoint,
+      caller.role,
+      caller.role === "customer" ? caller.wa : null
+    );
+    res.json({ ok: true, removed });
+  });
+  app2.post("/api/push/test", writeLimiter(), async (req, res) => {
+    const caller = resolveCaller(req);
+    if (!caller.role) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+    if (!isPushConfigured()) {
+      return res.status(503).json({ error: "Notifikasi tembus belum dikonfigurasi di server." });
+    }
+    const records = await storeRepo.getPushSubscriptions(caller.role, caller.role === "customer" ? caller.wa : null).catch(logger.swallow([], { msg: "getPushSubscriptions failed (test)" }));
+    if (records.length === 0) {
+      return res.status(409).json({ error: "Belum ada perangkat yang berlangganan. Aktifkan dulu notifikasi ini." });
+    }
+    const orderCode = caller.role === "customer" ? (await storeRepo.getOrdersByWa(caller.wa).catch(logger.swallow([], { msg: "getOrdersByWa failed (push test)" })))[0]?.code : "";
+    const url = caller.role === "admin" ? "/admin/pesanan" : orderCode && isValidCode(orderCode) ? `/lacak/${orderCode}` : "/portal";
+    const result = await deliverPush(
+      records,
+      testPayload(
+        "Notifikasi tembus aktif",
+        caller.role === "admin" ? "Pesanan baru akan muncul di layar perangkat ini meski aplikasi sedang ditutup." : "Kabar pesanan akan sampai ke perangkat ini meski aplikasi sedang ditutup.",
+        url
+      )
+    );
+    if (result.deadEndpoints?.length) {
+      await Promise.all(
+        result.deadEndpoints.map(
+          (endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)
+        )
+      );
+    }
+    if (result.sent === 0) {
+      return res.status(502).json({
+        error: result.error || "Layanan push menolak pengiriman. Coba aktifkan ulang notifikasi."
+      });
+    }
+    res.json({ ok: true, sent: result.sent, failed: result.failed });
+  });
+}
+
 // server/app.ts
 function createApiApp() {
   const app2 = express();
@@ -7594,6 +6833,7 @@ function createApiApp() {
   mountCustomerRoutes(app2);
   mountReviewRoutes(app2);
   mountAdminRoutes(app2);
+  pushRoutes(app2);
   return app2;
 }
 

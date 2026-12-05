@@ -440,6 +440,8 @@ export interface AdminIntegrationsStatus {
   security: {
     cronConfigured: boolean;
     vapidConfigured: boolean;
+    /** Jumlah perangkat studio yang aktif menerima notifikasi tembus. */
+    pushSubscriptions?: number;
     adminPasswordEnabled: boolean;
     waWebhookSecretConfigured: boolean;
   };

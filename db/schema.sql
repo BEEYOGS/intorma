@@ -393,3 +393,18 @@ create table if not exists order_files (
 );
 
 create index if not exists order_files_order_idx on order_files(order_id);
+
+-- Web Push: satu baris per perangkat/browser yang berlangganan notifikasi tembus.
+-- Endpoint bersifat unik, role memisahkan perangkat studio dan pelanggan.
+create table if not exists push_subscriptions (
+  endpoint text primary key,
+  p256dh text not null,
+  auth text not null,
+  role text not null default 'customer',
+  customer_wa text,
+  user_agent text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa);

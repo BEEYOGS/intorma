@@ -1,6 +1,6 @@
 /** Logika murni untuk mockup siap cetak: profil produk, tata letak, dan pengecekan file. */
 
-export type MockupKind = 'banner' | 'poster' | 'card' | 'sticker' | 'shirt' | 'xbanner';
+export type MockupKind = 'banner' | 'poster' | 'card' | 'sticker' | 'shirt' | 'xbanner' | 'idcard';
 /** Jenis objek yang digambar dengan kotak (kaos punya geometri sendiri). */
 export type BoxMockupKind = Exclude<MockupKind, 'shirt'>;
 export type MockupAnim = 'jatuh' | 'gulung' | 'zoom' | 'putar' | 'diam';
@@ -42,6 +42,8 @@ export const MOCKUP_PROFILES: Record<string, MockupProfile> = {
   'poster-a2': { kind: 'poster', presets: [[42, 59.4]], ...PRINT_FORMAT },
   'kartu-nama': { kind: 'card', presets: [[9, 5.5]], ...PRINT_FORMAT },
   'kartu-pos': { kind: 'card', presets: [[10, 15]], ...PRINT_FORMAT },
+  // CR80 standar industri: 85,6 × 54 mm, sudut membulat, tebal 0,76 mm.
+  'id-card': { kind: 'idcard', presets: [[8.6, 5.4]], ...PRINT_FORMAT },
   'stiker-vinyl': {
     kind: 'sticker',
     presets: [
@@ -100,6 +102,90 @@ export const MOCKUP_SCENES: ReadonlyArray<{ key: MockupScene; label: string }> =
 ];
 
 export const MOCKUP_SPEEDS = [0.5, 1, 1.5, 2] as const;
+
+/* ---------- Penempatan desain di area cetak ---------- */
+
+export type ArtFit = 'cover' | 'contain';
+
+export interface ArtPlacement {
+  /** Geser horizontal dalam persen lebar area cetak. */
+  xPct: number;
+  /** Geser vertikal dalam persen tinggi area cetak (positif = ke bawah di layar). */
+  yPct: number;
+  /** Perbesaran terhadap area cetak, 1 = pas. */
+  scale: number;
+  /** Rotasi derajat, searah jarum jam. */
+  rotation: number;
+  /** cover = penuhi area (bisa terpotong), contain = seluruh desain terlihat. */
+  fit: ArtFit;
+}
+
+export const ART_PLACEMENT_LIMIT = 90;
+export const ART_SCALE_MIN = 0.3;
+export const ART_SCALE_MAX = 2.5;
+
+export const DEFAULT_ART_PLACEMENT: ArtPlacement = {
+  xPct: 0,
+  yPct: 0,
+  scale: 1,
+  rotation: 0,
+  fit: 'cover',
+};
+
+/** Bersihkan nilai dari slider/drag agar selalu masuk akal, tanpa pernah NaN. */
+export function normalizeArtPlacement(input?: Partial<ArtPlacement> | null): ArtPlacement {
+  const num = (value: unknown, min: number, max: number, fallback: number): number => {
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
+  return {
+    xPct: num(input?.xPct, -ART_PLACEMENT_LIMIT, ART_PLACEMENT_LIMIT, 0),
+    yPct: num(input?.yPct, -ART_PLACEMENT_LIMIT, ART_PLACEMENT_LIMIT, 0),
+    scale: num(input?.scale, ART_SCALE_MIN, ART_SCALE_MAX, 1),
+    rotation: num(input?.rotation, -180, 180, 0),
+    fit: input?.fit === 'contain' ? 'contain' : 'cover',
+  };
+}
+
+/** Geser desain dari posisi sekarang, tetap di dalam batas aman. */
+export function nudgeArtPlacement(
+  current: ArtPlacement,
+  dxPct: number,
+  dyPct: number,
+): ArtPlacement {
+  const base = normalizeArtPlacement(current);
+  return normalizeArtPlacement({ ...base, xPct: base.xPct + dxPct, yPct: base.yPct + dyPct });
+}
+
+/** Transformasi CSS yang sama dengan urutan rotasi di shader 3D. */
+export function artPlacementTransform(placement: ArtPlacement): string {
+  const p = normalizeArtPlacement(placement);
+  return `translate(${p.xPct}%, ${p.yPct}%) rotate(${p.rotation}deg) scale(${p.scale})`;
+}
+
+/* ---------- Finishing permukaan (pratinjau visual) ---------- */
+
+export type MockupFinish = 'matte' | 'satin' | 'glossy';
+
+export const MOCKUP_FINISHES: ReadonlyArray<{
+  key: MockupFinish;
+  label: string;
+  hint: string;
+}> = [
+  { key: 'matte', label: 'Matte', hint: 'Permukaan doff, nyaman untuk teks kecil.' },
+  { key: 'satin', label: 'Satin', hint: 'Sedikit memantul, warna tetap dalam.' },
+  { key: 'glossy', label: 'Glossy', hint: 'Mengkilap, kontras tinggi untuk grafis.' },
+];
+
+export const MOCKUP_FINISH_LOOK: Record<
+  MockupFinish,
+  { roughness: number; metalness: number; envMapIntensity: number; sheen: number }
+> = {
+  matte: { roughness: 0.9, metalness: 0, envMapIntensity: 0.45, sheen: 0.15 },
+  satin: { roughness: 0.55, metalness: 0.03, envMapIntensity: 0.8, sheen: 0.3 },
+  glossy: { roughness: 0.22, metalness: 0.06, envMapIntensity: 1.15, sheen: 0.5 },
+};
 
 /** Ukuran terbesar kotak yang muat di dalam kotak (lebar, tinggi) dengan rasio tetap. */
 export function fitBox(
@@ -170,6 +256,19 @@ export function layoutMockup(
       artY: border,
       artW: art.w,
       artH: art.h,
+    };
+  }
+
+  if (kind === 'idcard') {
+    // CR80: desain full-bleed, sudut kartu membulat seperti blanko PVC/PET.
+    const card = fitBox(stageW * 0.68, stageH * 0.68, ratio);
+    return {
+      outerW: card.w,
+      outerH: card.h,
+      artX: 0,
+      artY: 0,
+      artW: card.w,
+      artH: card.h,
     };
   }
 

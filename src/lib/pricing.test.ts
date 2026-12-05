@@ -111,6 +111,33 @@ test('kaos-dtf rincian ukuran menentukan jumlah pcs dan harga per ukuran', () =>
   assert.deepEqual(getDefaultSelection(kaos).rincian, ['m:1']);
 });
 
+test('ID card CR80 memakai harga per pcs dengan opsi potret dan dua sisi', () => {
+  const idCard = INITIAL_SERVICES.find((s) => s.id === 'id-card');
+  assert.ok(idCard);
+  assert.equal(idCard.pricing_model, 'per_unit');
+  assert.equal(idCard.price_from, 12_000);
+  assert.equal(idCard.price_note?.includes('CR80'), true);
+
+  const defaults = getDefaultSelection(idCard);
+  assert.deepEqual(defaults.orientasi, ['lanskap']);
+  assert.deepEqual(defaults.sisi, ['1sisi']);
+  assert.deepEqual(defaults.bahan, ['pvc']);
+
+  // 12.000 dasar + 5.000 dua sisi + 1.500 slot = 18.500 per kartu.
+  const quote = calculateQuote(idCard, {
+    qty: '1',
+    selected: {
+      orientasi: ['potret'],
+      sisi: ['2sisi'],
+      bahan: ['pvc'],
+      tambahan: ['slot'],
+    },
+  });
+  assert.equal(quote.error, undefined);
+  assert.equal(quote.qty, 1);
+  assert.equal(quote.price, 18_500);
+});
+
 test('flat package pricing for logo calculates package + optional addons', () => {
   const logo = INITIAL_SERVICES.find((s) => s.id === 'logo');
   assert.ok(logo);

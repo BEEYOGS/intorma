@@ -34,6 +34,7 @@ import { OrderStatusTree } from '../../components/ui/OrderStatusTree';
 import { OrderConversation } from '../../components/ui/OrderConversation';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import { ProductionProgressCard } from '../../components/ui/ProductionProgressCard';
+import { PushNotifications } from '../../components/ui/PushNotifications';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { isOrderOwnedBy } from '../../lib/customer';
@@ -747,6 +748,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     </div>
                   )}
                 </div>
+
+                <PushNotifications context="customer" customerWa={order.wa} />
 
                 {/* Detail Grid */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

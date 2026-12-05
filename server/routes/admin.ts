@@ -8,9 +8,10 @@ import { storeRepo } from '../store';
 import { logger } from '../logger';
 import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
 import { lookupWhatsAppStatus, sendWhatsAppMessage } from '../gateways/whatsapp';
+import { notifyCustomer } from '../gateways/notifications';
 import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
-import { asStatus, canTransition } from '../../src/lib/status';
+import { asStatus, canTransition, STATUS_META } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
 import { sanitizeProductionTasks } from '../../src/lib/production';
 import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
@@ -68,9 +69,12 @@ export function mountAdminRoutes(app: express.Express): void {
       return res.status(401).json({ error: 'Unauthorized' });
     }
     const env = getEnv();
-    const [dbHealth, waStatus] = await Promise.all([
+    const [dbHealth, waStatus, pushSubscriptions] = await Promise.all([
       storeRepo.checkHealth(),
       lookupWhatsAppStatus(),
+      storeRepo.countPushSubscriptions('admin').catch(
+        logger.swallow(0, { msg: 'countPushSubscriptions failed (integrations)' }),
+      ),
     ]);
     res.json({
       siteUrl: env.siteUrl,
@@ -91,6 +95,7 @@ export function mountAdminRoutes(app: express.Express): void {
       security: {
         cronConfigured: Boolean(env.cronSecret),
         vapidConfigured: env.vapidConfigured,
+        pushSubscriptions,
         adminPasswordEnabled: env.adminPasswordEnabled,
         waWebhookSecretConfigured: Boolean(env.waWebhookSecret),
       },
@@ -617,6 +622,22 @@ export function mountAdminRoutes(app: express.Express): void {
       await storeRepo.enqueueWaOutbox(updated.wa, msg, `upd-${updated.code}-${Date.now()}`, r.ok, r.error);
     }
 
+    if (updated.status !== existing.status || updated.paid !== existing.paid) {
+      const meta = STATUS_META[updated.status];
+      const note = updated.admin_note?.trim();
+      const body =
+        updated.status !== existing.status
+          ? `Status sekarang: ${meta.label}.${note ? ` Catatan studio: ${note.slice(0, 140)}` : ''}`
+          : `Pembayaran pesanan ${updated.code} sudah terverifikasi.`;
+      await notifyCustomer(updated.wa, {
+        title: `Pesanan ${updated.code}`,
+        body,
+        url: `/lacak/${updated.code}`,
+        tag: `status-${updated.code}`,
+        data: { kind: 'order-status', orderCode: updated.code, status: updated.status },
+      });
+    }
+
     res.json({ order: updated });
   });
 
@@ -653,6 +674,20 @@ export function mountAdminRoutes(app: express.Express): void {
       const wa = await sendWhatsAppMessage(order.wa, msg);
       await storeRepo.enqueueWaOutbox(order.wa, msg, `cancel-${action}-${order.code}-${Date.now()}`, wa.ok, wa.error);
     }
+
+    await notifyCustomer(order.wa, {
+      title:
+        action === 'approve'
+          ? `Pesanan ${order.code} dibatalkan`
+          : `Pembatalan ${order.code} ditolak`,
+      body:
+        action === 'approve'
+          ? 'Pesanan telah dibatalkan. Studio akan menghubungi Anda bila ada dana yang perlu dikembalikan.'
+          : 'Permintaan pembatalan belum disetujui dan pesanan tetap diproses.',
+      url: `/lacak/${order.code}`,
+      tag: `cancel-${order.code}`,
+      data: { kind: 'cancel-decision', orderCode: order.code, action },
+    });
 
     res.json({ order });
   });

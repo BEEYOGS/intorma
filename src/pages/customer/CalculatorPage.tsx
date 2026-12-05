@@ -71,6 +71,16 @@ export function CalculatorPage() {
     return calculateQuote(service, { qty, widthCm, heightCm, selected });
   }, [service, qty, widthCm, heightCm, selected]);
 
+  // Catatan ID card mengikuti orientasi aktif supaya ringkasan tidak menyebut lanskap
+  // ketika pratinjau sudah potret.
+  const summaryPriceNote = useMemo(() => {
+    if (!service) return '';
+    if (service.id !== 'id-card') return service.price_note;
+    const ukuran =
+      selected.orientasi === 'potret' ? 'potret 5,4 × 8,6 cm' : 'lanskap 8,6 × 5,4 cm';
+    return `Harga per pcs. Ukuran ${ukuran} (CR80), bahan PVC/PET 0,76 mm, sudut membulat. Sudah termasuk finishing standar.`;
+  }, [service, selected]);
+
   const qtyPresets = useMemo(() => {
     if (!service || service.pricing_model !== 'per_unit' || breakdownGroup) return [];
     const base = [service.min_qty, 10, 25, 50, 100, 250, 500, 1000];
@@ -406,6 +416,7 @@ export function CalculatorPage() {
                     qty={Number(qty) || 0}
                     selected={selected}
                     size={service.pricing_model === 'area' && widthNum > 0 && heightNum > 0 ? { widthCm: widthNum, heightCm: heightNum } : undefined}
+                    onOptionChange={handleSingleSelect}
                   />
                 )}
               </div>
@@ -459,9 +470,9 @@ export function CalculatorPage() {
                         <AnimatedRupiah value={quote?.price ?? null} />
                       </span>
                     </div>
-                    {service.price_note && (
+                    {summaryPriceNote && (
                       <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
-                        {service.price_note}
+                        {summaryPriceNote}
                       </p>
                     )}
                   </div>

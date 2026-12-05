@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MOCKUP_PROFILES,
+  artPlacementTransform,
   artworkCheck,
   fitBox,
   formatCm,
   layoutMockup,
   mockupProfileFor,
+  normalizeArtPlacement,
+  nudgeArtPlacement,
   shirtLayout,
   shirtPrintAreaCm,
 } from './mockup';
@@ -26,6 +29,39 @@ test('fitBox menjaga rasio dan tidak melebihi kotak', () => {
   assert.deepEqual(fitBox(100, 100, Number.NaN), { w: 0, h: 0 });
 });
 
+test('penempatan desain dibatasi, tahan nilai rusak, dan menghasilkan transform CSS', () => {
+  assert.deepEqual(normalizeArtPlacement(null), {
+    xPct: 0,
+    yPct: 0,
+    scale: 1,
+    rotation: 0,
+    fit: 'cover',
+  });
+  const clean = normalizeArtPlacement({
+    xPct: 999,
+    yPct: Number.NaN,
+    scale: 9,
+    rotation: -400,
+    fit: 'contain',
+  });
+  assert.equal(clean.xPct, 90);
+  assert.equal(clean.yPct, 0);
+  assert.equal(clean.scale, 2.5);
+  assert.equal(clean.rotation, -180);
+  assert.equal(clean.fit, 'contain');
+  assert.match(artPlacementTransform(clean), /translate\(90%, 0%\) rotate\(-180deg\) scale\(2\.5\)/);
+});
+
+test('menggeser desain tetap di dalam area cetak yang aman', () => {
+  const moved = nudgeArtPlacement(
+    { xPct: 80, yPct: 0, scale: 1, rotation: 0, fit: 'cover' },
+    40,
+    -300,
+  );
+  assert.equal(moved.xPct, 90);
+  assert.equal(moved.yPct, -90);
+});
+
 test('setiap layanan siap cetak punya profil dengan ukuran standar', () => {
   for (const [id, profile] of Object.entries(MOCKUP_PROFILES)) {
     assert.ok(profile.presets.length > 0, `${id} tanpa preset`);
@@ -34,13 +70,15 @@ test('setiap layanan siap cetak punya profil dengan ukuran standar', () => {
     }
     assert.ok(profile.dpiMin < profile.dpiIdeal, `${id} dpi tidak urut`);
   }
-  assert.equal(Object.keys(MOCKUP_PROFILES).length, 9);
+  assert.equal(Object.keys(MOCKUP_PROFILES).length, 10);
   assert.equal(mockupProfileFor('spanduk-flexi').kind, 'banner');
   assert.equal(mockupProfileFor('kaos-dtf').kind, 'shirt');
+  assert.equal(mockupProfileFor('id-card').kind, 'idcard');
+  assert.deepEqual(mockupProfileFor('id-card').presets[0], [8.6, 5.4]);
 });
 
 test('layoutMockup tetap di dalam stage untuk setiap jenis', () => {
-  const kinds = ['banner', 'poster', 'card', 'sticker', 'xbanner'] as const;
+  const kinds = ['banner', 'poster', 'card', 'sticker', 'xbanner', 'idcard'] as const;
   for (const kind of kinds) {
     for (const ratio of [0.2, 1, 3]) {
       const l = layoutMockup(kind, 360, 300, ratio);
@@ -53,6 +91,16 @@ test('layoutMockup tetap di dalam stage untuk setiap jenis', () => {
       assert.ok(close(l.artW / l.artH, ratio, 0.02), `${kind} rasio desain berubah`);
     }
   }
+});
+
+test('layout id card CR80 mengikuti rasio kartu dan tidak melebar', () => {
+  const landscape = layoutMockup('idcard', 360, 300, 8.6 / 5.4);
+  const portrait = layoutMockup('idcard', 360, 300, 5.4 / 8.6);
+  assert.equal(landscape.artX, 0);
+  assert.equal(landscape.artY, 0);
+  assert.ok(close(landscape.artW / landscape.artH, 8.6 / 5.4, 0.01));
+  assert.ok(close(portrait.artW / portrait.artH, 5.4 / 8.6, 0.01));
+  assert.ok(portrait.outerH > portrait.outerW);
 });
 
 test('shirtLayout mengikuti ukuran kaos dan tetap di dalam stage', () => {

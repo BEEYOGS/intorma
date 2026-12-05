@@ -8,6 +8,7 @@ import express from 'express';
 import { getEnv } from '../env';
 import { storeRepo } from '../store';
 import { logger } from '../logger';
+import { notifyCustomer } from '../gateways/notifications';
 import {
   createMidtransCharge,
   getMidtransStatus,
@@ -129,6 +130,13 @@ export function mountPaymentRoutes(app: express.Express): void {
       const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
       if (!updated) return res.status(409).json({ ok: false, error: 'Invoice tidak lagi cocok dengan pesanan.' });
       await storeRepo.addAudit('midtrans', 'PAYMENT_SETTLED', order.code, pending.order_id_used);
+      await notifyCustomer(order.wa, {
+        title: `Pembayaran ${order.code} lunas`,
+        body: 'Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.',
+        url: `/lacak/${order.code}`,
+        tag: `paid-${order.code}`,
+        data: { kind: 'payment-settled', orderCode: order.code },
+      });
       return res.json({ ok: true, paid: true, status: updated.status });
     }
 
@@ -183,7 +191,16 @@ export function mountPaymentRoutes(app: express.Express): void {
     }));
     if (isMidtransSettled(txStatus) && invoiceMatches) {
       const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
-      if (updated) await storeRepo.addAudit('midtrans', 'WEBHOOK_SETTLED', orderCode, orderId);
+      if (updated) {
+        await storeRepo.addAudit('midtrans', 'WEBHOOK_SETTLED', orderCode, orderId);
+        await notifyCustomer(updated.wa, {
+          title: `Pembayaran ${orderCode} lunas`,
+          body: 'Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.',
+          url: `/lacak/${orderCode}`,
+          tag: `paid-${orderCode}`,
+          data: { kind: 'payment-settled', orderCode },
+        });
+      }
     }
     res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
   });

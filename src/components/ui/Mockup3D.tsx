@@ -1,9 +1,25 @@
-import { useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { gsap } from 'gsap';
-import { shirtModelCm, type MockupAnim, type MockupKind, type ShirtView } from '../../lib/mockup';
+import {
+  MOCKUP_FINISH_LOOK,
+  normalizeArtPlacement,
+  nudgeArtPlacement,
+  shirtModelCm,
+  type ArtPlacement,
+  type MockupAnim,
+  type MockupFinish,
+  type MockupKind,
+  type ShirtView,
+} from '../../lib/mockup';
+
+/** Kontrol yang dipakai panel pratinjau untuk menyimpan gambar atau mengatur ulang kamera. */
+export interface Mockup3DHandle {
+  capture: () => string | null;
+  resetCamera: () => void;
+}
 
 export interface Mockup3DProps {
   kind: MockupKind;
@@ -24,6 +40,13 @@ export interface Mockup3DProps {
   speed: number;
   playKey: number;
   idle: boolean;
+  /** Geser, skala, rotasi, dan mode muat desain di area cetak. */
+  artPlacement: ArtPlacement;
+  /** Rasio asli file desain (lebar / tinggi); 1 untuk placeholder. */
+  artRatio: number;
+  finish: MockupFinish;
+  showGuides: boolean;
+  onArtPlacementChange?: (next: ArtPlacement) => void;
 }
 
 type ShirtModel = ReturnType<typeof shirtModelCm>;
@@ -48,6 +71,52 @@ interface Rig {
   tl: gsap.core.Timeline | null;
   idle: boolean;
   raf: number;
+  /** Uniform shader cetak; diperbarui tanpa membangun ulang geometri. */
+  artUniforms: PrintUniforms | null;
+  artMaterial: THREE.MeshStandardMaterial | null;
+}
+
+interface PrintUniforms {
+  uPrintOffset: { value: THREE.Vector2 };
+  uPrintScale: { value: number };
+  uPrintRotation: { value: number };
+  uPrintAspect: { value: number };
+  uPrintImageAspect: { value: number };
+  uPrintContain: { value: number };
+  uPrintBg: { value: THREE.Color };
+  uTime: { value: number };
+  uWaveAmp: { value: number };
+}
+
+function printAreaAspect(p: Pick<Mockup3DProps, 'widthCm' | 'heightCm'>): number {
+  return Math.max(0.05, p.widthCm / Math.max(0.05, p.heightCm));
+}
+
+/** Nilai awal uniform shader; perubahan posisi setelah ini tidak membangun ulang scene. */
+function createPrintUniforms(p: Mockup3DProps, time: { value: number }): PrintUniforms {
+  const placement = normalizeArtPlacement(p.artPlacement);
+  const aspect = printAreaAspect(p);
+  const wave =
+    p.kind === 'shirt'
+      ? 0.055
+      : p.kind === 'banner' || p.kind === 'xbanner'
+        ? Math.min(0.45, Math.max(0.16, p.widthCm * 0.004))
+        : 0;
+  return {
+    uPrintOffset: {
+      value: new THREE.Vector2((placement.xPct / 100) * aspect, -placement.yPct / 100),
+    },
+    uPrintScale: { value: placement.scale },
+    uPrintRotation: { value: (placement.rotation * Math.PI) / 180 },
+    uPrintAspect: { value: aspect },
+    uPrintImageAspect: { value: Math.max(0.05, p.artRatio || 1) },
+    uPrintContain: { value: placement.fit === 'contain' ? 1 : 0 },
+    uPrintBg: {
+      value: new THREE.Color(p.kind === 'shirt' ? p.shirtColor : '#f8fafc'),
+    },
+    uTime: time,
+    uWaveAmp: { value: wave },
+  };
 }
 
 /** Kelengkungan penampang tubuh kaos (2 = elips; makin besar makin kotak). */
@@ -71,9 +140,10 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia(REDUCED_QUERY).matches;
 }
 
-/** Kaos menghadap kamera saat depan; saat belakang diputar 180°. */
+/** Semua produk dua sisi menghadap kamera pada sisi aktif; belakang diputar 180°. */
 function spinFor(kind: MockupKind, view: ShirtView): number {
-  return kind === 'shirt' && view === 'belakang' ? Math.PI : 0;
+  if (view !== 'belakang') return 0;
+  return kind === 'shirt' || kind === 'idcard' || kind === 'card' || kind === 'xbanner' || kind === 'sticker' ? Math.PI : 0;
 }
 
 /** Posisi mata ayam (cm) merata dari kiri ke kanan, sama dengan tampilan 2D. */
@@ -127,6 +197,161 @@ function placeholderTexture(): THREE.Texture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/**
+ * Bahan cetak: peta desain diposisikan lewat UV shader, sehingga geser/skala/putar
+ * terasa langsung di permukaan kain tanpa membangun ulang scene.
+ */
+function createArtMaterial(
+  p: Mockup3DProps,
+  tex: THREE.Texture,
+  time: { value: number },
+): { material: THREE.MeshStandardMaterial; uniforms: PrintUniforms } {
+  const look = MOCKUP_FINISH_LOOK[p.finish];
+  const uniforms = createPrintUniforms(p, time);
+  const material = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: look.roughness,
+    metalness: look.metalness,
+    envMapIntensity: look.envMapIntensity,
+    side: THREE.DoubleSide,
+  });
+  material.userData.printUniforms = uniforms;
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uWaveAmp = uniforms.uWaveAmp;
+    shader.uniforms.uPrintOffset = uniforms.uPrintOffset;
+    shader.uniforms.uPrintScale = uniforms.uPrintScale;
+    shader.uniforms.uPrintRotation = uniforms.uPrintRotation;
+    shader.uniforms.uPrintAspect = uniforms.uPrintAspect;
+    shader.uniforms.uPrintImageAspect = uniforms.uPrintImageAspect;
+    shader.uniforms.uPrintContain = uniforms.uPrintContain;
+    shader.uniforms.uPrintBg = uniforms.uPrintBg;
+    shader.uniforms.uFinishSheen = { value: look.sheen };
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uTime;
+uniform float uWaveAmp;
+varying vec3 vFabricLocal;
+`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vFabricLocal = transformed;
+float intormaWaveA = sin(transformed.x * 0.31 + uTime * 1.12);
+float intormaWaveB = cos(transformed.y * 0.23 - uTime * 0.83);
+transformed.z += intormaWaveA * intormaWaveB * uWaveAmp;
+transformed.x += sin(transformed.y * 0.28 + uTime * 0.91) * uWaveAmp * 0.16;
+`,
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform vec2 uPrintOffset;
+uniform float uPrintScale;
+uniform float uPrintRotation;
+uniform float uPrintAspect;
+uniform float uPrintImageAspect;
+uniform float uPrintContain;
+uniform vec3 uPrintBg;
+uniform float uFinishSheen;
+varying vec3 vFabricLocal;
+
+vec2 intormaPrintUv(vec2 uv) {
+  vec2 p = (uv - 0.5) * vec2(uPrintAspect, 1.0);
+  float c = cos(uPrintRotation);
+  float s = sin(uPrintRotation);
+  vec2 q = vec2(c * p.x - s * p.y, s * p.x + c * p.y) - uPrintOffset;
+
+  float imageRel = uPrintImageAspect / uPrintAspect;
+  float fw = 1.0;
+  float fh = 1.0;
+  if (uPrintContain > 0.5) {
+    if (imageRel >= 1.0) {
+      fh = 1.0 / imageRel;
+    } else {
+      fw = imageRel;
+    }
+  } else {
+    if (imageRel >= 1.0) {
+      fw = imageRel;
+    } else {
+      fh = 1.0 / imageRel;
+    }
+  }
+  // Sumbu X memakai satuan lebar area, bukan tinggi area: tanpa faktor aspek
+  // desain "penuhi area" hanya menutup bagian tengah dan menyisakan bidang kosong.
+  vec2 halfSize = 0.5 * vec2(fw * uPrintAspect, fh) * uPrintScale;
+  return q / (2.0 * halfSize) + 0.5;
+}
+`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+vec2 intormaUv = intormaPrintUv(vMapUv);
+float intormaInside =
+  step(0.0, intormaUv.x) * step(intormaUv.x, 1.0) *
+  step(0.0, intormaUv.y) * step(intormaUv.y, 1.0);
+vec4 intormaSample = texture2D(map, clamp(intormaUv, 0.0, 1.0));
+vec3 intormaInk = mix(uPrintBg, intormaSample.rgb, intormaInside);
+float intormaGrain = fract(sin(dot(intormaUv, vec2(12.9898, 78.233))) * 43758.5453);
+intormaInk *= 0.992 + intormaGrain * 0.016;
+diffuseColor.rgb = intormaInk;
+diffuseColor.a = 1.0;
+#endif`,
+      );
+  };
+  material.customProgramCacheKey = () => `intorma-print-${p.kind}-${p.finish}`;
+  return { material, uniforms };
+}
+
+/** Kain dasar ikut bergelombang dengan waktu yang sama agar desain tidak terlepas dari jahitan. */
+function decorateFabric(
+  material: THREE.MeshPhysicalMaterial | THREE.MeshStandardMaterial,
+  p: Mockup3DProps,
+  time: { value: number },
+  amp: number,
+) {
+  const uWaveAmp = { value: amp };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = time;
+    shader.uniforms.uWaveAmp = uWaveAmp;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform float uTime;
+uniform float uWaveAmp;
+varying vec3 vFabricLocal;
+`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vFabricLocal = transformed;
+float intormaWaveA = sin(transformed.x * 0.31 + uTime * 1.12);
+float intormaWaveB = cos(transformed.y * 0.23 - uTime * 0.83);
+transformed.z += intormaWaveA * intormaWaveB * uWaveAmp;
+`,
+      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+float intormaThread = sin(vFabricLocal.x * 38.0) * sin(vFabricLocal.y * 38.0);
+diffuseColor.rgb *= 1.0 + intormaThread * 0.011;
+`,
+    );
+  };
+  material.customProgramCacheKey = () => `intorma-fabric-${p.kind}-${amp}`;
 }
 
 function roundedRect(w: number, h: number, r: number): THREE.Shape {
@@ -212,7 +437,11 @@ function superPoint(hw: number, dp: number, c: number, s: number): [number, numb
  * Kaos 3D: tubuh berpenampang superellipse (depan = +z), bahu menutup ke lubang leher,
  * lengan miring ke bawah, rib kerah dan hem. Ukuran dalam cm dari `shirtModelCm`.
  */
-function buildShirt(p: Mockup3DProps, art: THREE.Material): THREE.Group {
+function buildShirt(
+  p: Mockup3DProps,
+  art: THREE.Material,
+  time: { value: number },
+): THREE.Group {
   const m = shirtModelCm(p.shirtSize, p.view, p.oversized);
   const W = m.lebarDadaCm;
   const L = m.panjangCm;
@@ -238,6 +467,7 @@ function buildShirt(p: Mockup3DProps, art: THREE.Material): THREE.Group {
     sheenColor: bodyColor.clone().lerp(new THREE.Color('#ffffff'), 0.35),
     side: THREE.DoubleSide,
   });
+  decorateFabric(bodyMat, p, time, prefersReducedMotion() ? 0 : 0.055);
   const ribMat = new THREE.MeshStandardMaterial({
     color: bodyColor.clone().multiplyScalar(0.88),
     roughness: 0.92,
@@ -332,31 +562,168 @@ function buildShirt(p: Mockup3DProps, art: THREE.Material): THREE.Group {
     return pt;
   };
   (art as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
-  g.add(new THREE.Mesh(grid(NYA, NX + 1, artPoint, false), art));
+  const artMesh = new THREE.Mesh(grid(NYA, NX + 1, artPoint, false), art);
+  artMesh.userData.artSurface = true;
+  g.add(artMesh);
+
+  if (p.showGuides) {
+    const loopPts: THREE.Vector3[] = [];
+    for (let j = 0; j <= NX; j += 1) loopPts.push(artPoint(0, j));
+    for (let r = 1; r <= NYA; r += 1) loopPts.push(artPoint(r, NX));
+    for (let j = NX - 1; j >= 0; j -= 1) loopPts.push(artPoint(NYA, j));
+    for (let r = NYA - 1; r >= 1; r -= 1) loopPts.push(artPoint(r, 0));
+    loopPts.push(loopPts[0].clone());
+    const guideGeo = new THREE.BufferGeometry().setFromPoints(loopPts);
+    const guideMat = new THREE.LineBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    });
+    const guide = new THREE.Line(guideGeo, guideMat);
+    guide.renderOrder = 3;
+    g.add(guide);
+  }
   return g;
 }
 
-function buildSlab(w: number, h: number, depth: number, art: THREE.Material): THREE.Group {
+/** Garis tepi area cetak untuk produk datar. */
+function perimeterGuide(w: number, h: number, z: number): THREE.LineLoop {
+  const x = w / 2;
+  const y = h / 2;
+  const pts = [
+    new THREE.Vector3(-x, -y, z),
+    new THREE.Vector3(x, -y, z),
+    new THREE.Vector3(x, y, z),
+    new THREE.Vector3(-x, y, z),
+  ];
+  return new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.8,
+      depthWrite: false,
+    }),
+  );
+}
+
+function buildSlab(
+  w: number,
+  h: number,
+  depth: number,
+  art: THREE.Material,
+  showGuides: boolean,
+  view: ShirtView,
+): THREE.Group {
   const white = new THREE.MeshStandardMaterial({ color: '#f5f5f4', roughness: 0.8 });
   // Urutan sisi box: kanan, kiri, atas, bawah, depan, belakang.
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), [white, white, white, white, art, white]);
+  // Sisi belakang memakai tekstur sisi belakang; kamera diputar 180° untuk melihatnya.
+  const front = view === 'depan' ? art : white;
+  const back = view === 'belakang' ? art : white;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), [white, white, white, white, front, back]);
+  mesh.userData.artSurface = true;
   const g = new THREE.Group();
   g.add(mesh);
+  if (showGuides) {
+    const guide = perimeterGuide(w, h, view === 'belakang' ? -depth / 2 - 0.02 : depth / 2 + 0.02);
+    guide.renderOrder = 3;
+    g.add(guide);
+  }
   return g;
 }
 
-function buildSticker(w: number, h: number, art: THREE.Material): THREE.Group {
+function buildSticker(
+  w: number,
+  h: number,
+  art: THREE.Material,
+  showGuides: boolean,
+  view: ShirtView,
+): THREE.Group {
   const shape = roundedRect(w, h, Math.min(w, h) * 0.12);
   const base = new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape, { depth: 0.02, bevelEnabled: false, curveSegments: 12 }),
     new THREE.MeshStandardMaterial({ color: '#f5f5f4', roughness: 0.6 }),
   );
+  const depth = 0.02;
   const faceGeo = new THREE.ShapeGeometry(shape, 12);
   normalizeUv(faceGeo, w, h);
   const face = new THREE.Mesh(faceGeo, art);
-  face.position.z = 0.022;
+  face.position.z = view === 'belakang' ? -0.002 : depth + 0.002;
+  face.rotation.y = view === 'belakang' ? Math.PI : 0;
+  face.userData.artSurface = true;
   const g = new THREE.Group();
   g.add(base, face);
+  if (showGuides) {
+    const guide = perimeterGuide(w * 0.96, h * 0.96, view === 'belakang' ? 0.002 : depth + 0.004);
+    guide.renderOrder = 3;
+    g.add(guide);
+  }
+  return g;
+}
+
+/**
+ * ID card CR80 (85,6 × 54 mm): kartu PVC/PET dengan lidah membulat,
+ * ketebalan 0,76 mm, dan sisi depan/belakang. Desain menutup penuh kartu.
+ */
+function buildIdCard(p: Mockup3DProps, art: THREE.Material, showGuides: boolean): THREE.Group {
+  const { widthCm: w, heightCm: h } = p;
+  const radius = Math.min(w, h) * 0.059; // ±3,18 mm pada sisi pendek 54 mm.
+  const depth = 0.12; // model sedikit dilebihkan agar ketebalan terlihat.
+  const shape = roundedRect(w, h, radius);
+  const baseGeo = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelSize: Math.min(w, h) * 0.006,
+    bevelThickness: 0.012,
+    bevelSegments: 3,
+    curveSegments: 28,
+  });
+  baseGeo.translate(0, 0, -depth / 2);
+  const baseMat = new THREE.MeshPhysicalMaterial({
+    color: '#f4f4f5',
+    roughness: 0.42,
+    metalness: 0.02,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.4,
+  });
+  const base = new THREE.Mesh(baseGeo, baseMat);
+  base.castShadow = true;
+  base.receiveShadow = true;
+
+  const faceGeo = new THREE.ShapeGeometry(shape, 28);
+  normalizeUv(faceGeo, w, h);
+  const face = new THREE.Mesh(faceGeo, art);
+  const back = p.view === 'belakang';
+  const surfaceZ = depth / 2 + 0.018;
+  face.position.z = back ? -surfaceZ : surfaceZ;
+  face.rotation.y = back ? Math.PI : 0;
+  face.userData.artSurface = true;
+  face.receiveShadow = true;
+
+  const g = new THREE.Group();
+  g.add(base, face);
+
+  // Lubang tali (slot) di tepi atas, terlihat pada sisi aktif.
+  const slot = new THREE.Mesh(
+    new THREE.TorusGeometry(Math.min(w, h) * 0.024, Math.min(w, h) * 0.0045, 10, 22),
+    new THREE.MeshStandardMaterial({ color: '#a1a1aa', roughness: 0.45, metalness: 0.55 }),
+  );
+  slot.position.set(0, h * 0.5 - Math.min(w, h) * 0.13, back ? -surfaceZ - 0.01 : surfaceZ + 0.01);
+  slot.scale.y = 1.5;
+  slot.rotation.y = back ? Math.PI : 0;
+  slot.castShadow = true;
+  g.add(slot);
+
+  if (showGuides) {
+    const pts = shape.getPoints(28).map((p) => new THREE.Vector3(p.x, p.y, back ? -surfaceZ - 0.02 : surfaceZ + 0.02));
+    const guide = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints(pts),
+      new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.8, depthWrite: false }),
+    );
+    guide.renderOrder = 3;
+    g.add(guide);
+  }
   return g;
 }
 
@@ -368,9 +735,37 @@ function buildCloth(p: Mockup3DProps, art: THREE.Material, eyelets: number, yOff
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) pos.setZ(i, waveZ(pos.getX(i), pos.getY(i), w, h, amp));
   geo.computeVertexNormals();
+  const sheet = new THREE.Group();
+  if (p.view === 'belakang') sheet.rotation.y = Math.PI;
   const cloth = new THREE.Mesh(geo, art);
   cloth.position.y = yOffset;
-  g.add(cloth);
+  cloth.userData.artSurface = true;
+  sheet.add(cloth);
+  g.add(sheet);
+
+  if (p.showGuides) {
+    const inset = Math.min(1.2, Math.min(w, h) * 0.02);
+    const loopPts: THREE.Vector3[] = [];
+    const N = 28;
+    const at = (x: number, y: number) =>
+      new THREE.Vector3(x, y + yOffset, waveZ(x, y, w, h, amp) + 0.18);
+    for (let i = 0; i <= N; i += 1) loopPts.push(at(-w / 2 + inset + ((w - inset * 2) * i) / N, h / 2 - inset));
+    for (let i = 1; i <= N; i += 1) loopPts.push(at(w / 2 - inset, h / 2 - inset - ((h - inset * 2) * i) / N));
+    for (let i = 1; i <= N; i += 1) loopPts.push(at(w / 2 - inset - ((w - inset * 2) * i) / N, -h / 2 + inset));
+    for (let i = 1; i < N; i += 1) loopPts.push(at(-w / 2 + inset, -h / 2 + inset + ((h - inset * 2) * i) / N));
+    loopPts.push(loopPts[0].clone());
+    const guide = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(loopPts),
+      new THREE.LineBasicMaterial({
+        color: '#38bdf8',
+        transparent: true,
+        opacity: 0.75,
+        depthWrite: false,
+      }),
+    );
+    guide.renderOrder = 3;
+    sheet.add(guide);
+  }
 
   const ringGeo = new THREE.TorusGeometry(0.9, 0.22, 10, 20);
   const ringMat = new THREE.MeshStandardMaterial({ color: '#d4d4d8', metalness: 0.8, roughness: 0.3 });
@@ -417,12 +812,18 @@ function buildXBanner(p: Mockup3DProps, art: THREE.Material): THREE.Group {
   return g;
 }
 
-function buildContent(p: Mockup3DProps, tex: THREE.Texture): THREE.Group {
-  const art = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75 });
+interface BuiltContent {
+  group: THREE.Group;
+  artMaterial: THREE.MeshStandardMaterial;
+  artUniforms: PrintUniforms;
+}
+
+function buildContent(p: Mockup3DProps, tex: THREE.Texture, time: { value: number }): BuiltContent {
+  const { material: art, uniforms } = createArtMaterial(p, tex, time);
   let content: THREE.Group;
   switch (p.kind) {
     case 'shirt':
-      content = buildShirt(p, art);
+      content = buildShirt(p, art, time);
       break;
     case 'banner':
       content = buildCloth(p, art, p.eyelets, 0, Math.min(p.widthCm, p.heightCm) * 0.006);
@@ -431,13 +832,16 @@ function buildContent(p: Mockup3DProps, tex: THREE.Texture): THREE.Group {
       content = buildXBanner(p, art);
       break;
     case 'poster':
-      content = buildSlab(p.widthCm, p.heightCm, 0.05, art);
+      content = buildSlab(p.widthCm, p.heightCm, 0.05, art, p.showGuides, p.view);
       break;
     case 'card':
-      content = buildSlab(p.widthCm, p.heightCm, 0.08, art);
+      content = buildSlab(p.widthCm, p.heightCm, 0.08, art, p.showGuides, p.view);
       break;
     case 'sticker':
-      content = buildSticker(p.widthCm, p.heightCm, art);
+      content = buildSticker(p.widthCm, p.heightCm, art, p.showGuides, p.view);
+      break;
+    case 'idcard':
+      content = buildIdCard(p, art, p.showGuides);
       break;
     default:
       content = new THREE.Group();
@@ -446,7 +850,7 @@ function buildContent(p: Mockup3DProps, tex: THREE.Texture): THREE.Group {
   content.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = p.kind !== 'shirt';
   });
-  return content;
+  return { group: content, artMaterial: art, artUniforms: uniforms };
 }
 
 function disposeTree(obj: THREE.Object3D) {
@@ -485,14 +889,15 @@ function fitCamera(r: Rig) {
 }
 
 /** Pratinjau 3D: benda dengan cahaya, bayangan, dan animasi masuk dari panel. */
-export function Mockup3D(props: Mockup3DProps) {
+export const Mockup3D = forwardRef<Mockup3DHandle, Mockup3DProps>(function Mockup3D(props, ref) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rigRef = useRef<Rig | null>(null);
+  const timeRef = useRef({ value: 0 });
   // Nilai terbaru untuk animasi yang tidak boleh dibangun ulang saat berubah.
   const latest = useRef(props);
   latest.current = props;
 
-  const { kind, widthCm, heightCm, shirtSize, shirtColor, oversized, artOn, view, eyelets, artUrl, anim, gsapEase, speed, playKey, idle } = props;
+  const { kind, widthCm, heightCm, shirtSize, shirtColor, oversized, artOn, view, eyelets, artUrl, anim, gsapEase, speed, playKey, idle, artPlacement, artRatio, finish, showGuides } = props;
 
   // Pengaturan adegan sekali saat mount.
   useEffect(() => {
@@ -500,8 +905,9 @@ export function Mockup3D(props: Mockup3DProps) {
     if (!host) return;
     const reduced = prefersReducedMotion();
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.domElement.style.touchAction = 'none';
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -571,8 +977,72 @@ export function Mockup3D(props: Mockup3DProps) {
       tl: null,
       idle: false,
       raf: 0,
+      artUniforms: null,
+      artMaterial: null,
     };
     rigRef.current = rig;
+
+    // Seret desain langsung di permukaan 3D: raycast hanya ke mesh cetak,
+    // sehingga putaran kamera tetap leluasa saat menyeret bagian kosong.
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    let drag: { id: number; x: number; y: number; base: ArtPlacement } | null = null;
+    const pointerHitsArt = (event: PointerEvent): boolean => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
+      ndc.set(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      );
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster
+        .intersectObjects(scene.children, true)
+        .some((hit) => hit.object.userData.artSurface === true);
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      if (!latest.current.onArtPlacementChange || !pointerHitsArt(event)) return;
+      drag = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        base: normalizeArtPlacement(latest.current.artPlacement),
+      };
+      controls.enabled = false;
+      renderer.domElement.setPointerCapture(event.pointerId);
+      renderer.domElement.style.cursor = 'grabbing';
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!drag || drag.id !== event.pointerId) {
+        if (!drag && latest.current.onArtPlacementChange) {
+          renderer.domElement.style.cursor = pointerHitsArt(event) ? 'grab' : '';
+        }
+        return;
+      }
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const factor = 110;
+      const next = nudgeArtPlacement(
+        drag.base,
+        ((event.clientX - drag.x) / rect.width) * factor,
+        ((event.clientY - drag.y) / rect.height) * factor,
+      );
+      latest.current.onArtPlacementChange?.(next);
+      event.preventDefault();
+    };
+    const endPointerDrag = (event: PointerEvent) => {
+      if (!drag || drag.id !== event.pointerId) return;
+      drag = null;
+      controls.enabled = true;
+      renderer.domElement.style.cursor = pointerHitsArt(event) ? 'grab' : '';
+    };
+    renderer.domElement.addEventListener('pointerdown', onPointerDown, true);
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerup', endPointerDrag);
+    renderer.domElement.addEventListener('pointercancel', endPointerDrag);
+    renderer.domElement.addEventListener('lostpointercapture', endPointerDrag);
 
     const resize = () => {
       const w = host.clientWidth;
@@ -589,8 +1059,11 @@ export function Mockup3D(props: Mockup3DProps) {
 
     const loop = () => {
       rig.raf = requestAnimationFrame(loop);
-      const sway = rig.idle && !reduced ? Math.sin(performance.now() / 1000) * 0.2 : 0;
-      pivot.rotation.y = rig.spin.y + sway;
+      const t = performance.now() / 1000;
+      if (!reduced) timeRef.current.value = t;
+      const drift = rig.idle && !reduced ? Math.sin(t * 0.58) : 0;
+      pivot.rotation.y = rig.spin.y + drift * 0.2;
+      pivot.rotation.x = drift * 0.035;
       controls.update();
       renderer.render(scene, camera);
     };
@@ -599,6 +1072,11 @@ export function Mockup3D(props: Mockup3DProps) {
     return () => {
       cancelAnimationFrame(rig.raf);
       observer.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown, true);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerup', endPointerDrag);
+      renderer.domElement.removeEventListener('pointercancel', endPointerDrag);
+      renderer.domElement.removeEventListener('lostpointercapture', endPointerDrag);
       controls.dispose();
       rig.tl?.kill();
       if (rig.content) disposeTree(rig.content);
@@ -631,9 +1109,13 @@ export function Mockup3D(props: Mockup3DProps) {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = Math.min(8, r.renderer.capabilities.getMaxAnisotropy());
 
-    const content = buildContent(latest.current, tex);
+    const built = buildContent(latest.current, tex, timeRef.current);
+    if (prefersReducedMotion()) built.artUniforms.uWaveAmp.value = 0;
+    const content = built.group;
     r.pivot.add(content);
     r.content = content;
+    r.artMaterial = built.artMaterial;
+    r.artUniforms = built.artUniforms;
     content.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(content);
     const center = box.getCenter(new THREE.Vector3());
@@ -651,8 +1133,35 @@ export function Mockup3D(props: Mockup3DProps) {
       disposeTree(content);
       tex.dispose();
       r.content = null;
+      r.artMaterial = null;
+      r.artUniforms = null;
     };
-  }, [kind, widthCm, heightCm, shirtSize, shirtColor, oversized, artOn, view, eyelets, artUrl]);
+  }, [kind, widthCm, heightCm, shirtSize, shirtColor, oversized, artOn, view, eyelets, artUrl, showGuides]);
+
+  // Penempatan diperbarui langsung di uniform shader, tanpa membangun ulang scene.
+  useEffect(() => {
+    const uniforms = rigRef.current?.artUniforms;
+    if (!uniforms) return;
+    const placement = normalizeArtPlacement(artPlacement);
+    const aspect = Math.max(0.05, widthCm / Math.max(0.05, heightCm));
+    uniforms.uPrintOffset.value.set((placement.xPct / 100) * aspect, -placement.yPct / 100);
+    uniforms.uPrintScale.value = placement.scale;
+    uniforms.uPrintRotation.value = (placement.rotation * Math.PI) / 180;
+    uniforms.uPrintAspect.value = aspect;
+    uniforms.uPrintImageAspect.value = Math.max(0.05, artRatio || 1);
+    uniforms.uPrintContain.value = placement.fit === 'contain' ? 1 : 0;
+  }, [artPlacement, widthCm, heightCm, artRatio]);
+
+  // Finishing mengubah karakter pantulan tanpa memuat ulang tekstur/scene.
+  useEffect(() => {
+    const material = rigRef.current?.artMaterial;
+    if (!material) return;
+    const look = MOCKUP_FINISH_LOOK[finish];
+    material.roughness = look.roughness;
+    material.metalness = look.metalness;
+    material.envMapIntensity = look.envMapIntensity;
+    material.needsUpdate = true;
+  }, [finish]);
 
   // Posisi tampak kaos: diputar halus saat Depan/Belakang dipilih.
   useEffect(() => {
@@ -703,5 +1212,21 @@ export function Mockup3D(props: Mockup3DProps) {
     };
   }, [anim, gsapEase, playKey, kind]);
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      capture: () => {
+        const r = rigRef.current;
+        if (!r) return null;
+        r.renderer.render(r.scene, r.camera);
+        return r.renderer.domElement.toDataURL('image/png');
+      },
+      resetCamera: () => {
+        if (rigRef.current) fitCamera(rigRef.current);
+      },
+    }),
+    [],
+  );
+
   return <div ref={hostRef} className="absolute inset-0" />;
-}
+});

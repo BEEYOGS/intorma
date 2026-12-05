@@ -1,25 +1,34 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { ImageIcon, RotateCcw, Upload, X } from 'lucide-react';
+import { Camera, FlipHorizontal2, ImageIcon, Move, RotateCcw, Upload, X } from 'lucide-react';
 import type { QuoteSelection, Service } from '../../lib/types';
 import { parseBreakdown } from '../../lib/pricing';
 import {
+  DEFAULT_ART_PLACEMENT,
   MOCKUP_ANIMATIONS,
   MOCKUP_EASES,
+  MOCKUP_FINISHES,
   MOCKUP_SCENES,
   MOCKUP_SPEEDS,
+  artPlacementTransform,
   artworkCheck,
   formatCm,
   layoutMockup,
   mockupProfileFor,
+  normalizeArtPlacement,
+  nudgeArtPlacement,
   SHIRT_COLOR_HEX,
   shirtLayout,
   shirtPrintAreaCm,
+  type ArtPlacement,
   type MockupAnim,
   type MockupEase,
+  type MockupFinish,
   type MockupScene,
   type ShirtView,
 } from '../../lib/mockup';
+import type { Mockup3DHandle } from './Mockup3D';
+import { Select } from './Input';
 
 // Pratinjau 3D dimuat saat dibutuhkan agar three.js tidak membebani halaman awal.
 const Mockup3D = lazy(() => import('./Mockup3D').then((m) => ({ default: m.Mockup3D })));
@@ -39,6 +48,8 @@ interface PrintMockupProps {
   selected: QuoteSelection;
   /** Ukuran dari kalkulator (layanan area). Jika tidak ada, panel memakai ukuran sendiri. */
   size?: { widthCm: number; heightCm: number };
+  /** Ubah opsi kalkulator langsung dari panel, mis. orientasi ID card. */
+  onOptionChange?: (groupCode: string, optionCode: string) => void;
 }
 
 interface Artwork {
@@ -136,15 +147,130 @@ function addEntrance(tl: gsap.core.Timeline, anim: MockupAnim, ease: string) {
   }
 }
 
-function ArtFace({ artwork }: { artwork: Artwork | null }) {
+const FINISH_SHEEN: Record<MockupFinish, string> = {
+  matte: 'none',
+  satin:
+    'linear-gradient(115deg, rgba(255,255,255,0) 24%, rgba(255,255,255,0.16) 38%, rgba(255,255,255,0) 52%, rgba(255,255,255,0.08) 68%, rgba(255,255,255,0) 78%)',
+  glossy:
+    'linear-gradient(115deg, rgba(255,255,255,0) 18%, rgba(255,255,255,0.3) 33%, rgba(255,255,255,0) 48%, rgba(255,255,255,0.18) 64%, rgba(255,255,255,0.04) 72%, rgba(255,255,255,0) 84%)',
+};
+
+interface ArtFaceProps {
+  artwork: Artwork | null;
+  placement: ArtPlacement;
+  finish: MockupFinish;
+  guides: boolean;
+  /** Hanya sisi yang punya sablon yang bisa digeser. */
+  interactive: boolean;
+  onPlacementChange?: (next: ArtPlacement) => void;
+}
+
+function ArtFace({
+  artwork,
+  placement,
+  finish,
+  guides,
+  interactive,
+  onPlacementChange,
+}: ArtFaceProps) {
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{
+    id: number;
+    startX: number;
+    startY: number;
+    base: ArtPlacement;
+    w: number;
+    h: number;
+  } | null>(null);
+
+  function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (!artwork || !interactive || !onPlacementChange) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      base: placement,
+      w: rect.width,
+      h: rect.height,
+    };
+    setDragging(true);
+    event.preventDefault();
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId || !onPlacementChange) return;
+    const dx = ((event.clientX - drag.startX) / drag.w) * 100;
+    const dy = ((event.clientY - drag.startY) / drag.h) * 100;
+    onPlacementChange(nudgeArtPlacement(drag.base, dx, dy));
+  }
+
+  function endDrag(event: React.PointerEvent<HTMLDivElement>) {
+    if (dragRef.current?.id !== event.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+  }
+
   if (artwork) {
     return (
-      <img
-        src={artwork.url}
-        alt={`Desain: ${artwork.name}`}
-        draggable={false}
-        className="h-full w-full object-cover"
-      />
+      <div
+        className={`group relative h-full w-full touch-none overflow-hidden select-none ${
+          interactive ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
+        }`}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+      >
+        <img
+          src={artwork.url}
+          alt={`Desain: ${artwork.name}`}
+          draggable={false}
+          className="pointer-events-none h-full w-full select-none will-change-transform"
+          style={{
+            objectFit: placement.fit,
+            objectPosition: 'center',
+            transform: artPlacementTransform(placement),
+          }}
+        />
+        {finish !== 'matte' && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 mix-blend-soft-light"
+            style={{ background: FINISH_SHEEN[finish] }}
+          />
+        )}
+        {guides && (
+          <>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-[5%] rounded-[1px] border border-dashed border-sky-400/80"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-sky-400/25"
+            />
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-sky-400/25"
+            />
+            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-sky-500/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-white">
+              Area aman
+            </span>
+          </>
+        )}
+        {interactive && (
+          <span className="pointer-events-none absolute bottom-1 right-1 inline-flex items-center gap-1 rounded bg-black/45 px-1.5 py-0.5 text-[9px] font-medium text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100">
+            <Move className="size-2.5" aria-hidden />
+            Geser
+          </span>
+        )}
+      </div>
     );
   }
   return (
@@ -189,7 +315,7 @@ function DimensionLines({ widthLabel, heightLabel }: { widthLabel: string; heigh
   );
 }
 
-export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) {
+export function PrintMockup({ service, qty, selected, size, onOptionChange }: PrintMockupProps) {
   const profile = mockupProfileFor(service.id);
   const usesCalcSize = Boolean(size);
 
@@ -199,6 +325,20 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
   const shirtColor = SHIRT_COLOR_HEX[selectedValues(selected, 'warna')[0] ?? 'putih'] ?? SHIRT_COLOR_HEX.putih;
   const oversized = selectedValues(selected, 'jenis')[0] === 'oversized';
   const titik = selectedValues(selected, 'titik')[0] ?? '1';
+  // Orientasi ID card mengikuti pilihan kalkulator; potret menukar sisi CR80.
+  const orientation = selectedValues(selected, 'orientasi')[0] === 'potret' ? 'potret' : 'lanskap';
+  // Sisi belakang mengikuti opsi "2 sisi" pada kalkulator (kaos: jumlah titik sablon).
+  const hasTwoSidedOption = service.option_groups.some((group) =>
+    group.options.some((option) => option.code === '2sisi'),
+  );
+  const supportsBack =
+    profile.kind === 'shirt'
+      ? titik !== '1'
+      : service.option_groups.some(
+          (group) =>
+            selectedValues(selected, group.code).includes('2sisi') &&
+            group.options.some((option) => option.code === '2sisi'),
+        );
   // Tampak bisa dilihat bebas; sablon belakang hanya ada jika titik lebih dari 1.
   const [view, setView] = useState<ShirtView>('depan');
 
@@ -216,14 +356,22 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
     w: String(profile.presets[0][0]),
     h: String(profile.presets[0][1]),
   }));
-  const [artwork, setArtwork] = useState<Artwork | null>(null);
+  // Sistem bolak-balik: karya dan penempatan disimpan terpisah per sisi.
+  const [artworks, setArtworks] = useState<Record<ShirtView, Artwork | null>>({ depan: null, belakang: null });
   const [fileError, setFileError] = useState('');
   const [stage, setStage] = useState({ w: 0, h: 0 });
+  const [placements, setPlacements] = useState<Record<ShirtView, ArtPlacement>>({
+    depan: DEFAULT_ART_PLACEMENT,
+    belakang: DEFAULT_ART_PLACEMENT,
+  });
+  const [finish, setFinish] = useState<MockupFinish>('matte');
+  const [snapNote, setSnapNote] = useState('');
 
   const stageRef = useRef<HTMLDivElement>(null);
   const floatRef = useRef<HTMLDivElement>(null);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const speedRef = useRef(speed);
+  const mockup3dRef = useRef<Mockup3DHandle>(null);
 
   useLayoutEffect(() => {
     const el = stageRef.current;
@@ -240,12 +388,39 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
   const ownW = Number(ownSize.w.replace(',', '.'));
   const ownH = Number(ownSize.h.replace(',', '.'));
   const ownValid = ownW > 0 && ownH > 0;
+  const isIdCard = profile.kind === 'idcard';
+  const cardPreset = orientation === 'potret' ? [5.4, 8.6] : [8.6, 5.4];
   const shirtArea = profile.kind === 'shirt' ? shirtPrintAreaCm(shirtSize, view) : null;
-  const artOn = profile.kind !== 'shirt' || view === 'depan' || titik !== '1';
-  const drawW = shirtArea ? shirtArea.w : usesCalcSize ? size!.widthCm : ownValid ? ownW : profile.presets[0][0];
-  const drawH = shirtArea ? shirtArea.h : usesCalcSize ? size!.heightCm : ownValid ? ownH : profile.presets[0][1];
+  const artOn = view === 'depan' || supportsBack;
+  const drawW = shirtArea
+    ? shirtArea.w
+    : isIdCard
+      ? cardPreset[0]
+      : usesCalcSize
+        ? size!.widthCm
+        : ownValid
+          ? ownW
+          : profile.presets[0][0];
+  const drawH = shirtArea
+    ? shirtArea.h
+    : isIdCard
+      ? cardPreset[1]
+      : usesCalcSize
+        ? size!.heightCm
+        : ownValid
+          ? ownH
+          : profile.presets[0][1];
   const sizeValid = drawW > 0 && drawH > 0;
   const ratio = sizeValid ? drawW / drawH : 1;
+  // Karya dan penempatan aktif mengikuti sisi yang sedang dilihat.
+  const artwork = artworks[view];
+  const placement = placements[view];
+  const setPlacement = (next: ArtPlacement | ((current: ArtPlacement) => ArtPlacement)) => {
+    setPlacements((current) => ({
+      ...current,
+      [view]: typeof next === 'function' ? next(current[view]) : next,
+    }));
+  };
 
   const stageW = stage.w || 320;
   const stageH = stage.h || 300;
@@ -340,13 +515,24 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
     };
   }, [idle, reducedMotion]);
 
-  // Bersihkan URL objek saat desain diganti atau panel ditutup.
+  // Bersihkan URL objek per sisi; mengganti sisi belakang tidak memutus sisi depan.
   useEffect(() => {
-    const url = artwork?.url;
+    const url = artworks.depan?.url;
     return () => {
       if (url) URL.revokeObjectURL(url);
     };
-  }, [artwork]);
+  }, [artworks.depan]);
+  useEffect(() => {
+    const url = artworks.belakang?.url;
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [artworks.belakang]);
+
+  // Sisi belakang tidak tersedia lagi: kembali ke depan agar tidak menampilkan kanvas kosong.
+  useEffect(() => {
+    if (!supportsBack) setView('depan');
+  }, [supportsBack]);
 
   function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -360,13 +546,32 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
     const img = new Image();
     img.onload = () => {
       setFileError('');
-      setArtwork({ url, name: file.name, pxW: img.naturalWidth, pxH: img.naturalHeight });
+      setSnapNote('');
+      setPlacements((current) => ({ ...current, [view]: DEFAULT_ART_PLACEMENT }));
+      setArtworks((current) => ({
+        ...current,
+        [view]: { url, name: file.name, pxW: img.naturalWidth, pxH: img.naturalHeight },
+      }));
+      if (view === 'belakang') setSnapNote('Desain sisi belakang siap. Tekan "Putar ulang" untuk melihat animasi balik.');
     };
     img.onerror = () => {
       URL.revokeObjectURL(url);
       setFileError('Gambar tidak bisa dibaca. Coba simpan ulang sebagai PNG atau JPG.');
     };
     img.src = url;
+  }
+
+  function handleCapture3d() {
+    const data = mockup3dRef.current?.capture();
+    if (!data) {
+      setSnapNote('Pratinjau 3D belum siap. Tunggu sebentar lalu coba lagi.');
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = data;
+    link.download = `intorma-${service.id}-${view}.png`;
+    link.click();
+    setSnapNote('Pratinjau PNG diunduh.');
   }
 
   const art = { left: layout.artX, top: layout.artY, width: layout.artW, height: layout.artH };
@@ -388,7 +593,14 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
           </svg>
           {artOn && (
             <div className="absolute overflow-hidden" style={art}>
-              <ArtFace artwork={artwork} />
+              <ArtFace
+              artwork={artwork}
+              placement={placement}
+              finish={finish}
+              guides={showDims}
+              interactive={artOn}
+              onPlacementChange={setPlacement}
+            />
             </div>
           )}
         </>
@@ -402,9 +614,47 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
           <div className="absolute w-[3px] rounded-full bg-zinc-400" style={{ left: '82%', top: layout.artH, height: pole }} />
           <div className="absolute h-1.5 rounded-full bg-zinc-600" style={{ left: '22%', width: '56%', top: layout.outerH - 6 }} />
           <div className="absolute overflow-hidden shadow-md" style={art}>
-            <ArtFace artwork={artwork} />
+            <ArtFace
+              artwork={artwork}
+              placement={placement}
+              finish={finish}
+              guides={showDims}
+              interactive={artOn}
+              onPlacementChange={setPlacement}
+            />
           </div>
         </>
+      );
+    }
+    if (profile.kind === 'idcard') {
+      return (
+        <div
+          className="absolute inset-0 overflow-hidden rounded-[5.9%] bg-zinc-100 shadow-[0_20px_32px_-16px_rgba(0,0,0,0.6)] ring-1 ring-black/10"
+          data-side={view}
+        >
+          <div className="absolute inset-0">
+            <ArtFace
+              artwork={artwork}
+              placement={placement}
+              finish={finish}
+              guides={showDims}
+              interactive={artOn}
+              onPlacementChange={setPlacement}
+            />
+          </div>
+          {/* Kilap laminasi tipis khas kartu PVC, bukan bagian dari desain. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,rgba(255,255,255,0.3)_0%,rgba(255,255,255,0)_32%,rgba(255,255,255,0.08)_62%,rgba(255,255,255,0.35)_100%)] mix-blend-soft-light"
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-[3.8%] h-[4.5%] w-[9%] -translate-x-1/2 rounded-full border border-zinc-400/70 bg-zinc-300/60 shadow-inner"
+          />
+          <span className="pointer-events-none absolute right-[4%] top-[5%] rounded-sm bg-white/85 px-1.5 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-zinc-600 shadow-sm">
+            {view === 'belakang' ? 'Sisi belakang' : 'Sisi depan'} · CR80
+          </span>
+        </div>
       );
     }
     if (profile.kind === 'poster') {
@@ -412,7 +662,14 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
         <>
           <div className="absolute inset-0 bg-white shadow-[0_14px_24px_-12px_rgba(0,0,0,0.5)]" />
           <div className="absolute overflow-hidden" style={art}>
-            <ArtFace artwork={artwork} />
+            <ArtFace
+              artwork={artwork}
+              placement={placement}
+              finish={finish}
+              guides={showDims}
+              interactive={artOn}
+              onPlacementChange={setPlacement}
+            />
           </div>
         </>
       );
@@ -422,7 +679,14 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
         <>
           <div className="absolute inset-0 rounded-[12%] bg-white shadow-[0_12px_20px_-10px_rgba(0,0,0,0.5)]" />
           <div className="absolute overflow-hidden rounded-[8%]" style={art}>
-            <ArtFace artwork={artwork} />
+            <ArtFace
+              artwork={artwork}
+              placement={placement}
+              finish={finish}
+              guides={showDims}
+              interactive={artOn}
+              onPlacementChange={setPlacement}
+            />
           </div>
         </>
       );
@@ -430,7 +694,14 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
     if (profile.kind === 'card') {
       return (
         <div className="absolute inset-0 overflow-hidden rounded-[4%] shadow-[0_18px_28px_-14px_rgba(0,0,0,0.55)]">
-          <ArtFace artwork={artwork} />
+          <ArtFace
+              artwork={artwork}
+              placement={placement}
+              finish={finish}
+              guides={showDims}
+              interactive={artOn}
+              onPlacementChange={setPlacement}
+            />
         </div>
       );
     }
@@ -440,7 +711,14 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
     return (
       <>
         <div className="absolute overflow-hidden shadow-[0_10px_18px_-10px_rgba(0,0,0,0.45)]" style={art}>
-          <ArtFace artwork={artwork} />
+          <ArtFace
+              artwork={artwork}
+              placement={placement}
+              finish={finish}
+              guides={showDims}
+              interactive={artOn}
+              onPlacementChange={setPlacement}
+            />
           {eyelets > 0 &&
             [
               ...evenPositions(top).map((x) => ({ x, y: 4 })),
@@ -481,9 +759,37 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
         className="relative h-[300px] overflow-hidden rounded-lg border border-[var(--border)] sm:h-[340px]"
         style={{ background: SCENE_STYLE[scene] }}
       >
+        {show3d && sizeValid && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-2">
+            <span className="inline-flex items-center gap-1 rounded-md bg-white/80 px-2 py-1 text-[10px] font-medium text-zinc-700 shadow-sm backdrop-blur-sm dark:bg-zinc-900/75 dark:text-zinc-200">
+              <Move className="size-3" aria-hidden />
+              {artwork && artOn ? 'Seret desain di permukaan' : 'Geser untuk memutar'}
+            </span>
+            <div className="pointer-events-auto flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => mockup3dRef.current?.resetCamera()}
+                aria-label="Atur ulang kamera"
+                className="inline-flex size-8 items-center justify-center rounded-md border border-white/50 bg-white/80 text-zinc-700 shadow-sm backdrop-blur-sm transition-colors hover:bg-white dark:border-zinc-700/70 dark:bg-zinc-900/75 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                <RotateCcw className="size-3.5" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={handleCapture3d}
+                aria-label="Unduh pratinjau PNG"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/50 bg-white/80 px-2.5 text-[11px] font-medium text-zinc-700 shadow-sm backdrop-blur-sm transition-colors hover:bg-white dark:border-zinc-700/70 dark:bg-zinc-900/75 dark:text-zinc-200 dark:hover:bg-zinc-900"
+              >
+                <Camera className="size-3.5" aria-hidden />
+                <span className="hidden sm:inline">PNG</span>
+              </button>
+            </div>
+          </div>
+        )}
         {show3d && sizeValid ? (
           <Suspense fallback={null}>
             <Mockup3D
+              ref={mockup3dRef}
               kind={profile.kind}
               widthCm={drawW}
               heightCm={drawH}
@@ -499,6 +805,11 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
               speed={speed}
               playKey={playKey}
               idle={idle}
+              artPlacement={placement}
+              artRatio={artwork ? artwork.pxW / artwork.pxH : 1}
+              finish={finish}
+              showGuides={showDims}
+              onArtPlacementChange={setPlacement}
             />
           </Suspense>
         ) : (
@@ -538,40 +849,91 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
             </button>
           ))}
         </div>
+        {profile.kind !== 'shirt' && hasTwoSidedOption && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+              <FlipHorizontal2 className="size-3.5" aria-hidden />
+              Bolak-balik
+            </span>
+            <div role="group" aria-label="Sisi desain" className="flex flex-wrap gap-1.5">
+              {(['depan', 'belakang'] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={view === item}
+                  disabled={item === 'belakang' && !supportsBack}
+                  onClick={() => setView(item)}
+                  className={
+                    chipClass(view === item) +
+                    (item === 'belakang' && !supportsBack ? ' disabled:cursor-not-allowed disabled:opacity-40' : '')
+                  }
+                >
+                  {item === 'depan' ? 'Sisi depan' : 'Sisi belakang'}
+                </button>
+              ))}
+            </div>
+            <span
+              className={
+                supportsBack
+                  ? 'rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]'
+              }
+            >
+              {supportsBack ? '2 sisi aktif' : '1 sisi'}
+            </span>
+            {!supportsBack && (
+              <span className="basis-full text-[11px] text-[var(--text-muted)]">
+                Pilih opsi <span className="font-medium text-[var(--text-primary)]">2 sisi</span> di kalkulator
+                untuk membuka desain belakang.
+              </span>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex items-center gap-1.5 text-[var(--text-muted)]">
             Kecepatan
-            <select
+            <Select
               value={speed}
               onChange={(e) => setSpeed(Number(e.target.value))}
               className={selectClass}
+              aria-label="Kecepatan animasi"
             >
               {MOCKUP_SPEEDS.map((s) => (
                 <option key={s} value={s}>
                   {s}×
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="flex items-center gap-1.5 text-[var(--text-muted)]">
             Easing
-            <select value={ease} onChange={(e) => setEase(e.target.value as MockupEase)} className={selectClass}>
+            <Select
+              value={ease}
+              onChange={(e) => setEase(e.target.value as MockupEase)}
+              className={selectClass}
+              aria-label="Easing animasi"
+            >
               {Object.entries(MOCKUP_EASES).map(([key, item]) => (
                 <option key={key} value={key}>
                   {item.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="flex items-center gap-1.5 text-[var(--text-muted)]">
             Latar
-            <select value={scene} onChange={(e) => setScene(e.target.value as MockupScene)} className={selectClass}>
+            <Select
+              value={scene}
+              onChange={(e) => setScene(e.target.value as MockupScene)}
+              className={selectClass}
+              aria-label="Latar pratinjau"
+            >
               {MOCKUP_SCENES.map((item) => (
                 <option key={item.key} value={item.key}>
                   {item.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {canWebgl && (
             <button type="button" aria-pressed={use3d} onClick={() => setUse3d((v) => !v)} className={chipClass(use3d)}>
@@ -586,6 +948,114 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
           <button type="button" aria-pressed={idle} onClick={() => setIdle((v) => !v)} className={chipClass(idle)}>
             Gerak halus
           </button>
+        </div>
+      </div>
+
+      <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold text-[var(--text-primary)]">Penempatan &amp; finishing</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+              {artOn
+                ? 'Seret desain langsung di pratinjau, atau atur presisi lewat penggeser.'
+                : 'Pindah ke sisi depan untuk mengatur posisi sablon.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPlacement(DEFAULT_ART_PLACEMENT)}
+            disabled={!artOn}
+            className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          >
+            <RotateCcw className="size-3" aria-hidden />
+            Reset
+          </button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1.5 text-[11px] text-[var(--text-muted)]">
+            <span className="flex items-center justify-between gap-2">
+              <span>Skala desain</span>
+              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                {Math.round(placement.scale * 100)}%
+              </span>
+            </span>
+            <input
+              type="range"
+              min={30}
+              max={250}
+              step={1}
+              value={Math.round(placement.scale * 100)}
+              disabled={!artOn}
+              onChange={(event) =>
+                setPlacement((current) => ({
+                  ...current,
+                  scale: Number(event.target.value) / 100,
+                }))
+              }
+              className="h-1.5 w-full cursor-pointer accent-[#0070f3] disabled:cursor-not-allowed disabled:opacity-40"
+            />
+          </label>
+          <label className="grid gap-1.5 text-[11px] text-[var(--text-muted)]">
+            <span className="flex items-center justify-between gap-2">
+              <span>Rotasi</span>
+              <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                {Math.round(placement.rotation)}°
+              </span>
+            </span>
+            <input
+              type="range"
+              min={-45}
+              max={45}
+              step={1}
+              value={Math.round(placement.rotation)}
+              disabled={!artOn}
+              onChange={(event) =>
+                setPlacement((current) => ({
+                  ...current,
+                  rotation: Number(event.target.value),
+                }))
+              }
+              className="h-1.5 w-full cursor-pointer accent-[#0070f3] disabled:cursor-not-allowed disabled:opacity-40"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="mr-0.5 text-[11px] text-[var(--text-muted)]">Muat</span>
+          {(['cover', 'contain'] as const).map((fit) => (
+            <button
+              key={fit}
+              type="button"
+              aria-pressed={placement.fit === fit}
+              disabled={!artOn}
+              onClick={() => setPlacement((current) => ({ ...current, fit }))}
+              className={`${chipClass(placement.fit === fit)} disabled:opacity-40`}
+            >
+              {fit === 'cover' ? 'Penuhi area' : 'Utuh'}
+            </button>
+          ))}
+          <span aria-hidden="true" className="mx-1 h-4 w-px bg-[var(--border)]" />
+          <span className="mr-0.5 text-[11px] text-[var(--text-muted)]">Finishing</span>
+          {MOCKUP_FINISHES.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={finish === item.key}
+              title={item.hint}
+              onClick={() => setFinish(item.key)}
+              className={chipClass(finish === item.key)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+          <span>
+            X {Math.round(placement.xPct)}% · Y {Math.round(placement.yPct)}% · {placement.fit === 'cover' ? 'cover' : 'contain'}
+          </span>
+          <span aria-live="polite">{snapNote}</span>
         </div>
       </div>
 
@@ -615,10 +1085,30 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
                 </p>
               )}
             </div>
-          ) : usesCalcSize ? (
-            <p className="text-xs text-[var(--text-muted)]">
-              Ukuran mengikuti kalkulator: {formatCm(drawW)} × {formatCm(drawH)} cm.
-            </p>
+          ) : isIdCard ? (
+            <div className="grid gap-2">
+              <p className="text-xs text-[var(--text-muted)]">
+                Kartu CR80 {orientation === 'potret' ? 'potret' : 'lanskap'} {formatCm(drawW)} × {formatCm(drawH)} cm,
+                sudut membulat, tebal 0,76 mm.
+              </p>
+              <div role="group" aria-label="Orientasi kartu" className="flex flex-wrap gap-1.5">
+                {(['lanskap', 'potret'] as const).map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={orientation === item}
+                    disabled={!onOptionChange}
+                    onClick={() => onOptionChange?.('orientasi', item)}
+                    className={chipClass(orientation === item) + ' disabled:cursor-not-allowed disabled:opacity-40'}
+                  >
+                    {item === 'lanskap' ? 'Lanskap 8,6 × 5,4' : 'Potret 5,4 × 8,6'}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Orientasi juga tersedia sebagai opsi di kalkulator. Kartu selalu tampil bolak-balik saat opsi 2 sisi dipilih.
+              </p>
+            </div>
           ) : (
             <div className="grid gap-2">
               <div className="flex flex-wrap gap-1.5">
@@ -677,16 +1167,20 @@ export function PrintMockup({ service, qty, selected, size }: PrintMockupProps) 
         </div>
 
         <div className="grid content-start gap-2 text-xs">
+          <p className="text-[11px] font-medium text-[var(--text-secondary)]">
+            Desain sisi {view === 'depan' ? 'depan' : 'belakang'}
+            {view === 'belakang' && !artwork ? ' · opsional' : ''}
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-[var(--border)] px-3 py-2 text-[var(--text-primary)] transition-colors hover:border-[#0070f3]">
               <Upload className="size-3.5" aria-hidden />
-              {artwork ? 'Ganti desain' : 'Unggah desain (uji)'}
+              {artwork ? 'Ganti desain' : 'Unggah desain'}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={handleFile} />
             </label>
             {artwork && (
               <button
                 type="button"
-                onClick={() => setArtwork(null)}
+                onClick={() => setArtworks((current) => ({ ...current, [view]: null }))}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 <X className="size-3.5" aria-hidden />

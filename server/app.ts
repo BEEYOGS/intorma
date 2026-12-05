@@ -16,6 +16,7 @@ import { mountWaRoutes } from './routes/wa';
 import { mountCustomerRoutes } from './routes/customers';
 import { mountReviewRoutes } from './routes/reviews';
 import { mountAdminRoutes } from './routes/admin';
+import { pushRoutes } from './routes/push';
 
 export function createApiApp(): express.Express {
   const app = express();
@@ -66,6 +67,7 @@ export function createApiApp(): express.Express {
   mountCustomerRoutes(app);
   mountReviewRoutes(app);
   mountAdminRoutes(app);
+  pushRoutes(app);
 
   return app;
 }

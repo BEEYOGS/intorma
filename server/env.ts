@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import 'dotenv/config';
 import {
   isWaConfigured,
@@ -9,6 +11,47 @@ import {
 } from '../src/lib/gateway-config';
 
 const EPHEMERAL_ADMIN_SECRET = crypto.randomBytes(32).toString('hex');
+
+interface VapidKeyPair {
+  publicKey: string;
+  privateKey: string;
+}
+
+let cachedDevVapid: VapidKeyPair | null | undefined;
+
+/**
+ * Web Push butuh pasangan VAPID yang stabil. Di production wajib lewat env.
+ * Untuk pengembangan lokal, kunci dibuat sekali dan disimpan di .data supaya
+ * langganan browser tetap valid setelah server restart.
+ */
+function resolveDevVapidKeys(): VapidKeyPair | null {
+  if (cachedDevVapid !== undefined) return cachedDevVapid;
+  cachedDevVapid = null;
+  if (process.env.NODE_ENV === 'production') return null;
+
+  const file = path.join(process.cwd(), '.data', 'vapid-keys.json');
+  try {
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<VapidKeyPair>;
+      if (typeof parsed.publicKey === 'string' && typeof parsed.privateKey === 'string' && parsed.publicKey && parsed.privateKey) {
+        cachedDevVapid = { publicKey: parsed.publicKey, privateKey: parsed.privateKey };
+        return cachedDevVapid;
+      }
+    }
+    const ecdh = crypto.createECDH('prime256v1');
+    ecdh.generateKeys();
+    const keys: VapidKeyPair = {
+      publicKey: ecdh.getPublicKey('base64url'),
+      privateKey: ecdh.getPrivateKey('base64url'),
+    };
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(keys, null, 2), { mode: 0o600 });
+    cachedDevVapid = keys;
+    return cachedDevVapid;
+  } catch {
+    return null;
+  }
+}
 
 export function getEnv() {
   const siteUrl = resolveSiteUrl({
@@ -90,12 +133,21 @@ export function getEnv() {
     process.env.ADMIN_WHATSAPP_NUMBER || process.env.ADMIN_WA || waNumber,
   );
 
-  const vapidPublicKey = (
+  const configuredVapidPublicKey = (
+    process.env.VAPID_PUBLIC_KEY ||
     process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
     process.env.VITE_VAPID_PUBLIC_KEY ||
     ''
   ).trim();
-  const vapidConfigured = Boolean(vapidPublicKey && process.env.VAPID_PRIVATE_KEY?.trim());
+  const configuredVapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
+  const devVapid =
+    !configuredVapidPublicKey || !configuredVapidPrivateKey ? resolveDevVapidKeys() : null;
+  const vapidPublicKey = configuredVapidPublicKey || devVapid?.publicKey || '';
+  const vapidPrivateKey = configuredVapidPrivateKey || devVapid?.privateKey || '';
+  const vapidSubject =
+    (process.env.VAPID_SUBJECT || '').trim() ||
+    `mailto:admin@${new URL(siteUrl).hostname}`;
+  const vapidConfigured = Boolean(vapidPublicKey && vapidPrivateKey);
 
   return {
     siteUrl,
@@ -132,6 +184,8 @@ export function getEnv() {
     driveAuthMode,
     driveFolderId,
     vapidPublicKey,
+    vapidPrivateKey,
+    vapidSubject,
     vapidConfigured,
   };
 }

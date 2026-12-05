@@ -13,6 +13,7 @@ const PALETTES: Record<string, ArtPalette> = {
   'spanduk-flexi': { main: '#10b981', accent: '#d4af37' },
   'poster-a3': { main: '#10b981', accent: '#0070f3' },
   'kartu-nama': { main: '#0ea5e9', accent: '#d4af37' },
+  'id-card': { main: '#6366f1', accent: '#d4af37' },
   'stiker-vinyl': { main: '#0070f3', accent: '#10b981' },
   'kaos-dtf': { main: '#38bdf8', accent: '#d4af37' },
   'x-banner': { main: '#10b981', accent: '#0070f3' },
@@ -120,6 +121,21 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
           <rect x={41} y={18} width={40} height={30} rx={2} fill={accentFill} fillOpacity={0.85} />
           <path d="M41 48 L53 36 L62 44 L68 38 L81 48 Z" fill={mainFill} fillOpacity={0.6} />
           <path d="M41 56 H81 M41 63 H74 M41 70 H78" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
+        </>
+      );
+    case 'id-card':
+      return (
+        <>
+          {/* ID card CR80: sudut membulat, slot tali atas, foto dan strip data */}
+          <rect x={30} y={14} width={42} height={60} rx={5} fill={mainFill} fillOpacity={0.3} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={53} y={14} width={42} height={60} rx={5} fill={mainFill} fillOpacity={0.14} stroke="currentColor" strokeOpacity={0.22} />
+          <rect x={59} y={25} width={30} height={34} rx={2.5} fill={accentFill} fillOpacity={0.8} />
+          <circle cx={74} cy={37} r={5} fill="#ffffff" fillOpacity={0.9} />
+          <path d="M65 53 C67 46 81 46 83 53" fill="none" stroke="#ffffff" strokeWidth={2.4} strokeLinecap="round" />
+          <path d="M59 64 H84 M59 69 H76" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.6} />
+          <circle cx={74} cy={19} r={2.6} fill="none" stroke="currentColor" strokeOpacity={0.55} />
+          <path d="M36 28 H50 M36 34 H48 M36 40 H46" stroke="currentColor" strokeOpacity={0.35} strokeWidth={1.4} />
+          <rect x={36} y={52} width={14} height={9} rx={1.5} fill={accentFill} fillOpacity={0.45} />
         </>
       );
     case 'kartu-nama':

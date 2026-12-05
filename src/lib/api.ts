@@ -41,6 +41,19 @@ export interface BootstrapResponse {
   gateways?: GatewayFlags;
 }
 
+export interface SerializedPushSubscription {
+  endpoint: string;
+  expirationTime: number | null;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface PushConfigResponse {
+  configured: boolean;
+  publicKey: string;
+  subjectHost?: string;
+  error?: string;
+}
+
 export interface AdminDashboardResponse {
   orders: Order[];
   services: Service[];
@@ -602,4 +615,33 @@ export const api = {
       `/api/admin/purchase-orders/${encodeURIComponent(id)}/cancel`,
       { method: 'POST', headers: adminHeaders() },
     ),
+
+  /** Kunci publik VAPID + status kesiapan server. Tidak berisi rahasia. */
+  pushConfig: () => requestJson<PushConfigResponse>('/api/push/config'),
+
+  pushSubscribe: (subscription: SerializedPushSubscription, customerWa?: string) =>
+    requestJson<{
+      ok: boolean;
+      role: 'admin' | 'customer';
+      customerWa: string | null;
+      configured: boolean;
+      total: number;
+    }>('/api/push/subscribe', {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      body: JSON.stringify(subscription),
+    }),
+
+  pushUnsubscribe: (subscription: SerializedPushSubscription, customerWa?: string) =>
+    requestJson<{ ok: boolean; removed: number }>('/api/push/subscribe', {
+      method: 'DELETE',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      body: JSON.stringify(subscription),
+    }),
+
+  pushTest: (customerWa?: string) =>
+    requestJson<{ ok: boolean; sent: number; failed: number }>('/api/push/test', {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
 };

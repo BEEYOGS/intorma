@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { FormField, Input, Textarea } from '../../components/ui/Input';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
+import { PushNotifications } from '../../components/ui/PushNotifications';
 import type { AdminIntegrationsStatus, PaymentSettings } from '../../lib/types';
 
 function GatewayStatusRow({
@@ -296,6 +297,22 @@ export function AdminSettingsPage() {
                     ok={integrations.drive.enabled}
                   />
                   <GatewayStatusRow
+                    label="Notifikasi Tembus"
+                    detail={
+                      integrations.security.vapidConfigured
+                        ? `Web Push VAPID aktif · ${integrations.security.pushSubscriptions ?? 0} perangkat studio terhubung`
+                        : 'Atur VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, dan VAPID_SUBJECT di Environment'
+                    }
+                    badge={
+                      integrations.security.vapidConfigured
+                        ? (integrations.security.pushSubscriptions ?? 0) > 0
+                          ? `${integrations.security.pushSubscriptions} PERANGKAT`
+                          : 'SIAP'
+                        : 'OFFLINE'
+                    }
+                    ok={integrations.security.vapidConfigured}
+                  />
+                  <GatewayStatusRow
                     label="Keamanan & Cron"
                     detail={`URL ${integrations.siteUrl} · ${integrations.security.cronConfigured ? 'Cron terjadwal' : 'Cron lokal'} · ${integrations.security.waWebhookSecretConfigured ? 'Webhook bertanda tangan' : 'Webhook standar'}`}
                     badge={integrations.security.cronConfigured ? 'SIAP' : 'DASAR'}
@@ -306,6 +323,8 @@ export function AdminSettingsPage() {
                 <p className="py-4 text-xs text-[var(--text-muted)]">Memeriksa konfigurasi gateway...</p>
               )}
             </section>
+
+            <PushNotifications context="admin" />
 
             {/* Audit Log */}
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
