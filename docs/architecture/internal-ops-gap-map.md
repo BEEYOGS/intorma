@@ -22,6 +22,7 @@ Poin stack di spesifikasi diperlakukan sebagai arah jangka panjang, bukan syarat
 | --- | --- | --- | --- |
 | 1 | Stack Geist (Radix, cmdk, TanStack Table, Bun/Hono) | **Belum** — tetap React+Express | — |
 | 2 | 8 peran RBAC (owner, kasir, desainer, operator, QC, stok, lapangan) | **Belum** — satu peran admin; kolom `admin_accounts.role` ada tapi tidak ditegakkan | `docs/security/current-state.md` A3 |
+| 2 | Ganti kata sandi admin dari aplikasi | **Selesai** — verifikasi password lama, hash scrypt baru, audit `ADMIN_PASSWORD_CHANGED`; password dari env `ADMIN_PASSWORD` sengaja ditolak dengan penjelasan | `POST /api/admin/password`, Pengaturan → Kata Sandi Admin |
 | 3 | Alur desain → verifikasi → produksi → QC → serah terima | **Sebagian** — checklist produksi per pesanan + status pesanan; belum ada gerbang verifikasi/QC terpisah | `src/lib/production.ts` |
 | 4.1 | Nomor SPK per item + Smart Alert pre-flight | **Belum** — identitas kerja masih kode pesanan `INT-*` | — |
 | 4.1 | Pemeriksaan dimensi/DPI/CMYK otomatis | **Belum** | — |

@@ -88,6 +88,28 @@ export function mountAdminRoutes(app: express.Express): void {
     res.json({ token, actor: verified.actor });
   });
 
+  // Ganti kata sandi admin dari dalam aplikasi.
+  app.post('/api/admin/password', authLimiter(), async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) {
+      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
+    }
+    const result = await storeRepo.changeAdminPassword(
+      String(req.body?.current ?? ''),
+      String(req.body?.next ?? ''),
+    );
+    if (!result.ok) {
+      return res.status(result.status ?? 400).json({ error: result.error });
+    }
+    await storeRepo.addAudit(
+      auth.actor,
+      'ADMIN_PASSWORD_CHANGED',
+      'auth',
+      'Kata sandi admin diubah dari aplikasi',
+    );
+    res.json({ ok: true });
+  });
+
   app.post('/api/admin/logout', (_req, res) => {
     res.json({ ok: true });
   });

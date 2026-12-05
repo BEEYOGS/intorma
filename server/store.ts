@@ -1132,6 +1132,62 @@ export const storeRepo = {
     return { ok: false, actor: 'admin' };
   },
 
+  /**
+   * Ubah kata sandi admin dari dalam aplikasi. Kata sandi yang berasal dari
+   * variabel ADMIN_PASSWORD tidak bisa diubah di sini karena nilainya di hosting.
+   */
+  async changeAdminPassword(
+    currentPassword: string,
+    nextPassword: string,
+  ): Promise<{ ok: boolean; error?: string; status?: number }> {
+    const current = String(currentPassword ?? '');
+    const next = String(nextPassword ?? '');
+    if (!current) return { ok: false, status: 400, error: 'Password saat ini wajib diisi.' };
+    if (next.length < 8) {
+      return { ok: false, status: 400, error: 'Password baru minimal 8 karakter.' };
+    }
+    if (next.length > 200) {
+      return { ok: false, status: 400, error: 'Password baru maksimal 200 karakter.' };
+    }
+    if (next === current) {
+      return { ok: false, status: 400, error: 'Password baru harus berbeda dari password saat ini.' };
+    }
+
+    const verified = await this.verifyAdminPassword(current);
+    if (!verified.ok) {
+      return { ok: false, status: 401, error: 'Password saat ini tidak sesuai.' };
+    }
+    if (verified.actor.endsWith('(env)')) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          'Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi.',
+      };
+    }
+
+    const passwordHash = await hashScryptPassword(next);
+    const sql = await getReadySql();
+    if (sql) {
+      const updated = (await sql.query(
+        'update admin_accounts set password_hash = $1 where username = $2 and active = true returning id',
+        [passwordHash, verified.actor],
+      )) as Array<{ id: number }>;
+      if (updated.length === 0) {
+        return { ok: false, status: 404, error: 'Akun admin tidak ditemukan.' };
+      }
+      return { ok: true };
+    }
+
+    const store = readLocalStore();
+    if (!store.adminPasswordHash) {
+      return { ok: false, status: 404, error: 'Akun admin belum dibuat.' };
+    }
+    store.adminPasswordHash = passwordHash;
+    writeLocalStore(store);
+    return { ok: true };
+  },
+
   async getSettings(): Promise<PaymentSettings> {
     const env = getEnv();
     const sql = await getReadySql();

@@ -393,6 +393,12 @@ export const api = {
       body: JSON.stringify({ password }),
     }),
 
+  adminChangePassword: (current: string, next: string) =>
+    requestJson<{ ok: boolean }>('/api/admin/password', {
+      method: 'POST',
+      body: JSON.stringify({ current, next }),
+    }),
+
   adminLogout: () =>
     requestJson<{ ok: boolean }>('/api/admin/logout', {
       method: 'POST',

@@ -18,7 +18,7 @@
 | Perintah | Hasil | Waktu |
 | --- | --- | --- |
 | `npm run lint` (`tsc --noEmit`) | **0 error** | ~40 dtk |
-| `npm test` | **155 test lulus, 0 gagal** | ~1,3 dtk |
+| `npm test` | **160 test lulus, 0 gagal** | ~1,6 dtk |
 | `npm run build` | **sukses**; `dist/` + `api/index.js` (esbuild) dihasilkan | ~1 mnt |
 
 ## 3. Peta Pengujian
@@ -45,6 +45,7 @@
 | Alat cetak | `print-tools.test.ts` | Konversi satuan, mata ayam, imposition, jarak baca/DPI |
 | Badge pelanggan | `customer-badges.test.ts` | Ambang langganan/VIP, pembatalan berulang, prioritas badge |
 | Filter tanggal | `date-filter.test.ts` | `DDMMYY`, bentuk berpemisah, tanggal mustahil, preset minggu/bulan |
+| Ganti password | `admin-password.test.ts` | Boot app: bootstrap, password lama salah, password pendek, tanpa token, password baru berlaku |
 | SEO & rute | `route-meta.test.ts` | Metadata, `noindex` konsol admin |
 | PWA & gateway | `pwa.test.ts`, `gateway-config.test.ts`, `mockup.test.ts` | Panduan instalasi, konfigurasi gateway |
 | Push | `push` (dipakai UI) | Daftar/berhenti langganan |

@@ -40,6 +40,103 @@ function GatewayStatusRow({
   );
 }
 
+/** Ubah kata sandi admin dari dalam aplikasi (spesifikasi §2). */
+function AdminPasswordCard({ envManaged }: { envManaged: boolean }) {
+  const { showToast } = useToast();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError('');
+    if (next.length < 8) {
+      setError('Password baru minimal 8 karakter.');
+      return;
+    }
+    if (next !== confirm) {
+      setError('Konfirmasi password belum sama dengan password baru.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.adminChangePassword(current, next);
+      showToast('Kata sandi diperbarui. Pakai password baru saat masuk berikutnya.', 'success');
+      setCurrent('');
+      setNext('');
+      setConfirm('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah kata sandi.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
+      <h2 className="text-sm font-semibold text-[var(--text-primary)]">Kata Sandi Admin</h2>
+      <p className="mt-1 text-xs text-[var(--text-muted)]">
+        Minimal 8 karakter. Sesi yang sedang terbuka tetap aktif sampai Anda keluar sendiri.
+      </p>
+      {envManaged ? (
+        <p
+          role="status"
+          className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
+        >
+          Password aktif berasal dari variabel <code>ADMIN_PASSWORD</code> di hosting, jadi tidak
+          bisa diubah dari sini. Ubah di dashboard hosting lalu deploy ulang, atau hapus variabel
+          itu agar aplikasi memakai password akun di database.
+        </p>
+      ) : (
+        <form onSubmit={submit} className="mt-3 grid gap-3 sm:grid-cols-3">
+          <FormField id="pwd-current" label="Password saat ini" required>
+            <Input
+              id="pwd-current"
+              type="password"
+              autoComplete="current-password"
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField id="pwd-next" label="Password baru" required>
+            <Input
+              id="pwd-next"
+              type="password"
+              autoComplete="new-password"
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField id="pwd-confirm" label="Ulangi password baru" required>
+            <Input
+              id="pwd-confirm"
+              type="password"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              required
+            />
+          </FormField>
+          {error && (
+            <p role="alert" className="text-xs text-red-600 dark:text-red-400 sm:col-span-3">
+              {error}
+            </p>
+          )}
+          <div className="sm:col-span-3">
+            <Button type="submit" variant="secondary" size="sm" disabled={saving}>
+              {saving ? 'Menyimpan…' : 'Simpan password baru'}
+            </Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
 export function AdminSettingsPage() {
   const { data, loading, error, reload } = useAdminData();
   const { refreshBootstrap } = useApp();
@@ -323,6 +420,10 @@ export function AdminSettingsPage() {
                 <p className="py-4 text-xs text-[var(--text-muted)]">Memeriksa konfigurasi gateway...</p>
               )}
             </section>
+
+            <AdminPasswordCard
+              envManaged={Boolean(integrations?.security.adminPasswordEnabled)}
+            />
 
             <PushNotifications context="admin" />
 
