@@ -34,6 +34,13 @@ import {
   filterByDateRange,
   type CsvColumn,
 } from '../../lib/export-csv';
+import {
+  DATE_PRESETS,
+  parseQuickDate,
+  presetRange,
+  rangeLabel,
+  type DatePreset,
+} from '../../lib/date-filter';
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
 import { productionProgress } from '../../lib/production';
@@ -113,6 +120,11 @@ export function AdminOrdersPage() {
 
   const [filter, setFilter] = useState<OrderFilter>('all');
   const [query, setQuery] = useState('');
+  // Filter tanggal cepat (§7.1): ketik 051226 atau pilih preset.
+  const [dateQuery, setDateQuery] = useState('');
+  const [datePreset, setDatePreset] = useState<'' | DatePreset>('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
@@ -215,7 +227,7 @@ export function AdminOrdersPage() {
     ? deadlineBadgeInfo(editDeadlineIso, editStatus, liveNow)
     : null;
 
-  const filteredOrders = useMemo(() => {
+  const searchedOrders = useMemo(() => {
     const q = query.trim().toLowerCase();
     return orders.filter((o) => {
       if (filter === 'unpaid' && (o.paid || o.status === 'batal')) return false;
@@ -256,6 +268,43 @@ export function AdminOrdersPage() {
       return true;
     });
   }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow]);
+
+  const filteredOrders = useMemo(
+    () => filterByDateRange(searchedOrders, dateFrom, dateTo, (order) => order.created_at),
+    [searchedOrders, dateFrom, dateTo],
+  );
+
+  const dateInvalid = dateQuery.trim().length > 0 && !parseQuickDate(dateQuery);
+
+  const applyDateQuery = (value: string) => {
+    setDateQuery(value);
+    setDatePreset('');
+    if (!value.trim()) {
+      setDateFrom('');
+      setDateTo('');
+      return;
+    }
+    const key = parseQuickDate(value);
+    if (key) {
+      setDateFrom(key);
+      setDateTo(key);
+    }
+  };
+
+  const applyDatePreset = (preset: DatePreset) => {
+    const range = presetRange(preset);
+    setDatePreset(preset);
+    setDateQuery('');
+    setDateFrom(range.from);
+    setDateTo(range.to);
+  };
+
+  const clearDateFilter = () => {
+    setDateQuery('');
+    setDatePreset('');
+    setDateFrom('');
+    setDateTo('');
+  };
 
   const exportOrders = useMemo(
     () => filterByDateRange(filteredOrders, exportFrom, exportTo, (order) => order.created_at),
@@ -611,14 +660,54 @@ export function AdminOrdersPage() {
               ))}
             </div>
 
-            <div className="relative w-full lg:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari kode, nama, atau WA..."
-                className="pl-9 h-9 text-xs"
-              />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2">
+                <Input
+                  value={dateQuery}
+                  onChange={(e) => applyDateQuery(e.target.value)}
+                  placeholder="Tanggal 051226"
+                  aria-label="Filter tanggal, contoh 051226"
+                  hasError={dateInvalid}
+                  className="h-9 w-32 font-mono text-xs"
+                />
+                <Select
+                  value={datePreset}
+                  onChange={(e) => {
+                    const next = e.target.value as '' | DatePreset;
+                    if (!next) clearDateFilter();
+                    else applyDatePreset(next);
+                  }}
+                  aria-label="Pilih rentang tanggal cepat"
+                  className="h-9 w-32 text-xs"
+                >
+                  <option value="">Tanggal</option>
+                  {DATE_PRESETS.map((preset) => (
+                    <option key={preset.value} value={preset.value}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </Select>
+                {(dateFrom || dateTo) && (
+                  <button
+                    type="button"
+                    onClick={clearDateFilter}
+                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border)] px-2 py-1.5 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                    title="Hapus filter tanggal"
+                  >
+                    <X className="size-3" />
+                    {rangeLabel(dateFrom, dateTo)}
+                  </button>
+                )}
+              </div>
+              <div className="relative w-full lg:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Cari kode, nama, atau WA..."
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
             </div>
           </div>
 

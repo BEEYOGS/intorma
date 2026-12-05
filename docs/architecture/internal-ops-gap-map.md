@@ -31,7 +31,7 @@ Poin stack di spesifikasi diperlakukan sebagai arah jangka panjang, bukan syarat
 | 5.3 | Pustaka template & bank logo | **Belum** | — |
 | 6.1 | Papan produksi per mesin + batching + timer | **Sebagian** — Kanban pesanan ada; batching dan timer belum | `AdminOrdersPage` (papan Kanban) |
 | 6.2 | Gerbang QC + tiket rework + catat waste | **Belum** — "Quality check" hanya satu baris checklist | `src/lib/production.ts` |
-| 7.1 | Histori multi-filter (tanggal `DDMMYY`, item, PIC) | **Sebagian** — pencarian & filter status/kanal ada; filter tanggal presisi belum | `AdminOrdersPage` |
+| 7.1 | Histori multi-filter (tanggal `DDMMYY`, item, PIC) | **Sebagian** — tanggal cepat `051226` + preset (hari ini…tahun lalu) sudah ada; filter item/PIC belum | `src/lib/date-filter.ts`, `AdminOrdersPage` |
 | 7.1 | Quick re-order | **Selesai** | `src/lib/reorder.ts` |
 | 7.2 | Badge & tier pelanggan | **Sebagian** — otomatis (baru, langganan, VIP, perlu perhatian); RESELLER & EVENT belum bisa ditandai manual | `src/lib/customer-badges.ts`, tab Pelanggan |
 | 8.1 | Stok bahan + reorder point + auto-deduct SPK | **Sebagian** — stok, mutasi, saran restock manual; auto-deduct per SPK belum | `src/lib/inventory.ts`, `src/lib/procurement.ts` |
