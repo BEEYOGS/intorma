@@ -3535,7 +3535,9 @@ async function getReadySql() {
 	const { databaseUrl } = getEnv();
 	if (!databaseUrl) return null;
 	const sql = createPgSql(databaseUrl);
-	await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
+	await ensureNeonSchema(sql, databaseUrl).catch((err) => {
+		console.error("schema init failed", err);
+	});
 	return sql;
 }
 function resolveStorePath() {
@@ -6340,8 +6342,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "3ec16b17",
-		builtAt: "2026-12-05T13:46:42.427Z",
+		commit: "3a850f70",
+		builtAt: "2026-12-05T14:11:06.861Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

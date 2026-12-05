@@ -92,6 +92,11 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
 const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/login': { title: `Masuk Admin — ${SITE_NAME}`, description: 'Masuk ke konsol admin in.torma.', noindex: true },
+  '/admin/pemilik': { title: `Ruang Pemilik — Admin ${SITE_NAME}`, description: 'Ringkasan prioritas, risiko, dan agenda pemilik studio.', noindex: true },
+  '/admin/studio': { title: `Studio & SPK — Admin ${SITE_NAME}`, description: 'Papan SPK desain, beban desainer, dan verifikasi kesiapan produksi.', noindex: true },
+  '/admin/lapangan': { title: `Tim Lapangan — Admin ${SITE_NAME}`, description: 'Jadwal instalasi, status kru, dan bukti serah terima lapangan.', noindex: true },
+  '/admin/kalender': { title: `Kalender Kampanye — Admin ${SITE_NAME}`, description: 'Agenda kampanye nasional, H-day, dan kesiapan material promosi.', noindex: true },
+  '/admin/vendor': { title: `Vendor & Bahan — Admin ${SITE_NAME}`, description: 'Direktori pemasok, bahan, kontak, toko online, dan restock.', noindex: true },
   '/admin/tools': { title: `Studio Desain — Admin ${SITE_NAME}`, description: 'Kalkulator cetak, imposition, dan alat bantu desainer in.torma.', noindex: true },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },
   '/admin/sistem': { title: `Sistem & Kapasitas — Admin ${SITE_NAME}`, description: 'Status build, database, gateway, PWA, dan beban produksi studio.', noindex: true },

@@ -687,7 +687,10 @@ async function getReadySql(): Promise<PgCompatSql | null> {
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
   const sql = createPgSql(databaseUrl);
-  await ensureNeonSchema(sql as unknown as NeonQueryFunction<false, false>, databaseUrl).catch(() => undefined);
+  await ensureNeonSchema(sql as unknown as NeonQueryFunction<false, false>, databaseUrl).catch((err) => {
+    // Jangan diam-diam melewati migrasi: tabel baru bisa 500 tanpa jejak.
+    console.error('schema init failed', err);
+  });
   return sql;
 }
 

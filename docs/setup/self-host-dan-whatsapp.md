@@ -61,6 +61,18 @@ DATABASE_URL="postgres://intorma:password@127.0.0.1:5432/intorma?sslmode=disable
 
 Kalau aplikasi ikut berjalan di dalam jaringan Docker yang sama, nama service tetap boleh dipakai. Setelah build, pastikan tunnel/nginx mengarah ke port aplikasi yang baru (misalnya `3002`), bukan container lama di `8090`; cek `curl http://127.0.0.1:3002/api/health` dari server sebelum mengubah routing publik.
 
+### Hak akses migrasi
+
+Role aplikasi harus bisa membuat tabel di schema `public` **dan** memiliki tabel/sequence lama, karena migrasi memakai `ALTER TABLE` dan `ALTER SEQUENCE`. Kalau role hanya punya akses baca/tulis, tabel baru gagal dibuat atau migrasi berhenti di tengah dan endpoint baru membalas 500.
+
+```sql
+GRANT CREATE ON SCHEMA public TO intorma;
+-- Untuk database lama yang tabelnya dimiliki role lain:
+ALTER TABLE orders OWNER TO intorma;
+ALTER TABLE service_options OWNER TO intorma;
+-- Ulangi untuk tabel/sequence lain, atau buat database dengan OWNER intorma sejak awal.
+```
+
 ## 2. WhatsApp tanpa Fonnte
 
 Ada dua jalur yang sudah didukung kode:
