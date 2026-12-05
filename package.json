@@ -7,10 +7,11 @@
     "dev": "tsx server.ts",
     "build:web": "vite build",
     "build:api": "vite build --config vite.server.config.ts",
-    "build": "npm run build:web && npm run build:api",
+    "build:server": "vite build --config vite.standalone.config.ts",
+    "build": "npm run build:web && npm run build:api && npm run build:server",
     "start": "tsx server.ts",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist dist-server server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/lib/*.test.ts server/routes/*.test.ts"
   },

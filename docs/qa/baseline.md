@@ -19,7 +19,7 @@
 | --- | --- | --- |
 | `npm run lint` (`tsc --noEmit`) | **0 error** | ~40 dtk |
 | `npm test` | **205 test lulus, 0 gagal** | ~3,3 dtk |
-| `npm run build` | **sukses**; `dist/` + `api/index.js` (SSR Vite) dihasilkan | ~3 dtk |
+| `npm run build` | **sukses**; `dist/` + `api/index.js` + `dist-server/server.js` dihasilkan | ~4 dtk |
 
 ## 3. Peta Pengujian
 

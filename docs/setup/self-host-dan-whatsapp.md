@@ -46,10 +46,10 @@ Jangan pernah menaruh kredensial database di frontend; variabel ini hanya dibaca
 ```bash
 npm ci
 npm run build
-npm start
+NODE_ENV=production node dist-server/server.js
 ```
 
-Aplikasi berjalan di port `PORT` (default 3100 saat dev; sesuaikan env produksi). Gunakan process manager seperti systemd, pm2, atau Docker agar otomatis restart.
+`dist-server/server.js` adalah bundle Vite mandiri untuk self-host dan melayani API + aset `dist/` di satu port. `npm start` hanya untuk pengembangan (`tsx server.ts`). Aplikasi berjalan di port `PORT` (sesuaikan env produksi). Gunakan process manager seperti systemd, pm2, atau Docker agar otomatis restart; contoh unit systemd memakai `ExecStart=/usr/bin/node dist-server/server.js`.
 
 ### Jika Postgres berjalan di Docker
 

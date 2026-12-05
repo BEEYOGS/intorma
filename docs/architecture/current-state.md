@@ -118,7 +118,7 @@ Panduan Postgres rumah dan OpenWA ada di `docs/setup/self-host-dan-whatsapp.md`.
 npm run dev        # tsx server.ts (Express + Vite middleware, mode pengembangan)
 npm run lint       # tsc --noEmit
 npm test           # tsx --test src/lib/*.test.ts server/routes/*.test.ts
-npm run build      # build:web (vite build) + build:api (vite SSR -> api/index.js)
+npm run build      # build:web (dist/) + build:api (api/index.js) + build:server (dist-server/server.js)
 ```
 
 Plugin `plugins/build-info.ts` mengisi `__BUILD_*` untuk server, menyediakan modul
