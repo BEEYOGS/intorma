@@ -7,8 +7,10 @@ import {
   ExternalLink,
   FileCheck2,
   ListChecks,
+  PenTool,
   Receipt,
   Search,
+  ShieldCheck,
   Table2,
   Trash2,
   X,
@@ -44,6 +46,8 @@ import {
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
 import { productionProgress } from '../../lib/production';
+import { qcCompletionBlocker, qcMetrics } from '../../lib/qc';
+import { workflowCompletionBlocker, workflowMetrics } from '../../lib/workflow';
 import { useLiveNow } from '../../lib/use-live-now';
 import {
   deadlineInputToIso,
@@ -65,6 +69,8 @@ import { ReportExportBar } from '../../components/admin/ReportExportBar';
 import { OrderConversation } from '../../components/ui/OrderConversation';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import { ProductionChecklist } from '../../components/ui/ProductionChecklist';
+import { QcPanel } from '../../components/ui/QcPanel';
+import { WorkflowPanel } from '../../components/ui/WorkflowPanel';
 import type { Order, OrderStatus, ProductionTask, ProofStatus } from '../../lib/types';
 
 type OrderFilter =
@@ -76,7 +82,9 @@ type OrderFilter =
   | 'cancel'
   | 'messages'
   | 'proofs'
-  | 'checklist';
+  | 'checklist'
+  | 'qc'
+  | 'design';
 type ViewMode = 'table' | 'board';
 
 function ChecklistMini({ tasks }: { tasks?: ProductionTask[] }) {
@@ -93,6 +101,58 @@ function ChecklistMini({ tasks }: { tasks?: ProductionTask[] }) {
       {progress.done}/{progress.total} tahap · {progress.percent}%
     </p>
   );
+}
+
+function QcOrderBadge({ qc, status }: { qc?: Order['qc']; status: OrderStatus }) {
+  if (status === 'selesai' || status === 'batal') return null;
+  const qcStatus = qc?.status ?? 'tidak_wajib';
+  if (qcStatus === 'rework') {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+        <ShieldCheck aria-hidden="true" className="size-3" />
+        QC rework
+      </p>
+    );
+  }
+  if (qcStatus === 'belum' && (status === 'dikerjakan' || status === 'revisi')) {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+        <ShieldCheck aria-hidden="true" className="size-3" />
+        QC belum
+      </p>
+    );
+  }
+  return null;
+}
+
+function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow']; status: OrderStatus }) {
+  if (status === 'selesai' || status === 'batal') return null;
+  const stage = workflow.design_stage;
+  if (stage === 'revisi') {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+        <PenTool aria-hidden="true" className="size-3" />
+        Revisi desain
+      </p>
+    );
+  }
+  if (stage === 'verifikasi') {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+        <PenTool aria-hidden="true" className="size-3" />
+        Cek desain
+      </p>
+    );
+  }
+  if (stage === 'siap') {
+    return (
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+        <PenTool aria-hidden="true" className="size-3" />
+        Desain siap
+      </p>
+    );
+  }
+  return null;
 }
 
 function ProofOrderBadge({ status }: { status?: ProofStatus }) {
@@ -126,6 +186,8 @@ export function AdminOrdersPage() {
   const [datePreset, setDatePreset] = useState<'' | DatePreset>('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [serviceFilter, setServiceFilter] = useState('semua');
+  const [picFilter, setPicFilter] = useState('semua');
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
@@ -165,6 +227,8 @@ export function AdminOrdersPage() {
       }, 0),
     [orders, proofByCode],
   );
+  const qcStats = useMemo(() => qcMetrics(orders), [orders]);
+  const designStats = useMemo(() => workflowMetrics(orders), [orders]);
 
   useEffect(() => {
     if (!activeOrder) return;
@@ -249,6 +313,16 @@ export function AdminOrdersPage() {
         const progress = productionProgress(o.production_tasks);
         if (progress.total > 0 && progress.complete) return false;
       }
+      if (filter === 'qc') {
+        if (o.status === 'selesai' || o.status === 'batal') return false;
+        if (o.qc?.status !== 'rework') return false;
+      }
+      if (filter === 'design') {
+        if (o.status === 'selesai' || o.status === 'batal') return false;
+        if (o.workflow.design_stage !== 'verifikasi' && o.workflow.design_stage !== 'revisi') return false;
+      }
+      if (serviceFilter !== 'semua' && o.service_label !== serviceFilter) return false;
+      if (picFilter !== 'semua' && (o.workflow.designer.trim() || 'Belum ada PIC') !== picFilter) return false;
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
@@ -258,17 +332,19 @@ export function AdminOrdersPage() {
         filter !== 'messages' &&
         filter !== 'proofs' &&
         filter !== 'checklist' &&
+        filter !== 'qc' &&
+        filter !== 'design' &&
         o.status !== filter
       ) {
         return false;
       }
       if (q) {
-        const hay = `${o.code} ${o.name} ${o.wa} ${o.service_label}`.toLowerCase();
+        const hay = `${o.code} ${o.name} ${o.wa} ${o.service_label} ${o.brief} ${o.workflow.designer} ${o.workflow.spk_no}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow]);
+  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow, serviceFilter, picFilter]);
 
   const filteredOrders = useMemo(
     () => filterByDateRange(searchedOrders, dateFrom, dateTo, (order) => order.created_at),
@@ -276,6 +352,14 @@ export function AdminOrdersPage() {
   );
 
   const dateInvalid = dateQuery.trim().length > 0 && !parseQuickDate(dateQuery);
+  const serviceOptions = useMemo(
+    () => [...new Set(orders.map((order) => order.service_label))].sort((a, b) => a.localeCompare(b, 'id')),
+    [orders],
+  );
+  const picOptions = useMemo(
+    () => [...new Set(orders.map((order) => order.workflow.designer.trim() || 'Belum ada PIC'))].sort((a, b) => a.localeCompare(b, 'id')),
+    [orders],
+  );
 
   const applyDateQuery = (value: string) => {
     setDateQuery(value);
@@ -463,6 +547,8 @@ export function AdminOrdersPage() {
     { key: 'checklist', label: 'Checklist' },
     { key: 'messages', label: messageTotal > 0 ? `Pesan Baru (${messageTotal})` : 'Pesan Baru' },
     { key: 'proofs', label: proofAttention > 0 ? `Proof Desain (${proofAttention})` : 'Proof Desain' },
+    { key: 'qc', label: qcStats.rework > 0 ? `QC Rework (${qcStats.rework})` : 'QC Rework' },
+    { key: 'design', label: designStats.verifikasi + designStats.revisi > 0 ? `Desain (${designStats.verifikasi + designStats.revisi})` : 'Desain' },
   ];
 
   return (
@@ -618,6 +704,25 @@ export function AdminOrdersPage() {
                   style={{ width: `${checklistWatch.percent}%` }}
                 />
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                  Desain: {designStats.verifikasi} cek · {designStats.revisi} revisi · {designStats.siap} siap
+                  {designStats.belumAdaDesainer > 0 && ` · ${designStats.belumAdaDesainer} tanpa PIC`}
+                </p>
+                <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                  QC: {qcStats.passed} lolos · {qcStats.rework} rework · {qcStats.pending} belum
+                  {qcStats.checked > 0 && ` · ${qcStats.passRate}% pass`}
+                </p>
+                {qcStats.rework > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFilter('qc')}
+                    className="rounded-md border border-red-500/30 bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400 cursor-pointer"
+                  >
+                    Tinjau {qcStats.rework} rework
+                  </button>
+                )}
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-mono text-[11px] text-[var(--text-muted)]">
                   {checklistWatch.doneTasks} tahap selesai dari {checklistWatch.totalTasks}
@@ -671,6 +776,28 @@ export function AdminOrdersPage() {
                   hasError={dateInvalid}
                   className="h-9 w-32 font-mono text-xs"
                 />
+                <Select
+                  value={serviceFilter}
+                  onChange={(e) => setServiceFilter(e.target.value)}
+                  aria-label="Filter layanan"
+                  className="h-9 w-36 text-xs"
+                >
+                  <option value="semua">Semua item</option>
+                  {serviceOptions.map((service) => (
+                    <option key={service} value={service}>{service}</option>
+                  ))}
+                </Select>
+                <Select
+                  value={picFilter}
+                  onChange={(e) => setPicFilter(e.target.value)}
+                  aria-label="Filter desainer"
+                  className="h-9 w-32 text-xs"
+                >
+                  <option value="semua">Semua PIC</option>
+                  {picOptions.map((pic) => (
+                    <option key={pic} value={pic}>{pic}</option>
+                  ))}
+                </Select>
                 <Select
                   value={datePreset}
                   onChange={(e) => {
@@ -820,6 +947,8 @@ export function AdminOrdersPage() {
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
                             <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
+                            <QcOrderBadge qc={o.qc} status={o.status} />
+                            <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
                             <ChecklistMini tasks={o.production_tasks} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
@@ -953,6 +1082,8 @@ export function AdminOrdersPage() {
                             <div className="mt-1">
  <CustomerNameBadge name={o.name} wa={o.wa} />
                             <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
+                            <QcOrderBadge qc={o.qc} status={o.status} />
+                            <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
                             <ChecklistMini tasks={o.production_tasks} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
@@ -1078,6 +1209,8 @@ export function AdminOrdersPage() {
                           <div>
                             <CustomerNameBadge name={o.name} wa={o.wa} />
                             <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
+                            <QcOrderBadge qc={o.qc} status={o.status} />
+                            <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
  <p className="text-sm font-semibold">{o.service_label}</p>
                             <ChecklistMini tasks={o.production_tasks} />
                             <p className="text-xs text-[var(--text-muted)]">{o.name}</p>
@@ -1228,6 +1361,28 @@ export function AdminOrdersPage() {
               }}
             />
 
+            {/* SPK, verifikasi desain, dan penugasan lapangan. */}
+            <WorkflowPanel
+              key={`wf-${activeOrder.code}`}
+              order={activeOrder}
+              latestProofStatus={proofByCode[activeOrder.code]}
+              onOrderChange={(updated) => {
+                setActiveOrder(updated);
+                void reload();
+              }}
+            />
+
+            {/* Gerbang QC: wajib lolos sebelum status selesai; catat rework dan waste. */}
+            <QcPanel
+              key={activeOrder.code}
+              order={activeOrder}
+              latestProofStatus={proofByCode[activeOrder.code]}
+              onOrderChange={(updated) => {
+                setActiveOrder(updated);
+                void reload();
+              }}
+            />
+
             {/* Ruang kerja pesanan: balasan studio langsung tercatat dan dikirim ke WhatsApp pelanggan. */}
             <OrderConversation
               order={activeOrder}
@@ -1302,6 +1457,16 @@ export function AdminOrdersPage() {
                     </option>
                   ))}
                 </Select>
+                {editStatus === 'selesai' && workflowCompletionBlocker(activeOrder.workflow) && (
+                  <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+                    {workflowCompletionBlocker(activeOrder.workflow)}
+                  </p>
+                )}
+                {editStatus === 'selesai' && qcCompletionBlocker(activeOrder.qc) && (
+                  <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+                    {qcCompletionBlocker(activeOrder.qc)}
+                  </p>
+                )}
               </FormField>
 
               <FormField id="edit-price" label="Harga Final (Rp)">

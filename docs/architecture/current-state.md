@@ -4,7 +4,8 @@
 > Tujuan: memberi peta jujur tentang apa yang sudah ada sebelum perubahan besar,
 > supaya tidak ada modul yang diduplikasi dan fitur yang berjalan tidak rusak.
 >
-> Terakhir diperbarui: pemeriksaan kode pada commit `216b03d` (branch `main`).
+> Terakhir diperbarui: 5 Desember 2026, setelah batch workflow desain, QC, tim lapangan,
+> kalender kampanye, direktori vendor, dan tipografi Geist.
 
 ## 1. Ringkasan
 
@@ -17,9 +18,9 @@ notifikasi WhatsApp/web push — semuanya dalam satu aplikasi React + Express.
 | --- | --- |
 | Frontend | React 19 + TypeScript, Vite 8 (Rolldown), Tailwind 4, routing SPA ringan buatan sendiri (`src/lib/router.tsx`) |
 | Backend | Express 5 (`server/app.ts`), satu proses Node, tanpa framework ORM |
-| Database | Neon Postgres via `@neondatabase/serverless` (fallback driver `pg`) |
+| Database | Postgres via `pg` — kompatibel Neon, Supabase, atau server rumah |
 | Fallback lokal | JSON store di `.data/intorma-store.json` bila `DATABASE_URL` kosong |
-| Deploy | Vercel: `dist/` statis + `api/index.js` (hasil SSR build Vite dari `server/api-entry.ts`) |
+| Deploy | Vercel: `dist/` statis + `api/index.js`; bisa juga self-host Node + Postgres rumah |
 | Bahasa | Seluruh kode, komentar, pesan error, dan UI berbahasa Indonesia |
 
 ## 2. Peta Direktori
@@ -38,7 +39,8 @@ server/
 src/
   App.tsx                 Registrasi rute SPA (lazy loaded)
   pages/customer/         Home, Catalog, Calculator, Order, Track, Portal, Nota, Reviews, FAQ, Favorites, Download
-  pages/admin/            Login, Orders, Services, Payments, Customers, Inventory, Procurement, Promos, Reviews, Analytics, Settings, Physics, System
+  pages/admin/            Login, Owner, Orders, Studio, Field, Calendar, Vendors, Services, Payments,
+                          Customers, Inventory, Procurement, Promos, Reviews, Analytics, Settings, Physics, System
   components/             44 komponen UI (shell admin, input, dialog, command palette, dsb.)
   lib/                    Mesin harga, tipe domain, API client, util format/status/analitik, kapasitas studio, fisika cetak, fuzzy command
 db/schema.sql             Skema Postgres (migrasi idempoten, dijalankan otomatis)
@@ -47,7 +49,7 @@ docs/                     Dokumentasi arsitektur, QA, keamanan (mulai Fase 0)
 
 ## 3. Permukaan API
 
-71 route HTTP di 10 router. Semua route admin berada di bawah `/api/admin/*`.
+Sekitar 70 route HTTP di 10 router. Semua route admin berada di bawah `/api/admin/*`.
 
 | Router | Jumlah | Tanggung jawab |
 | --- | --- | --- |
@@ -69,7 +71,7 @@ Tabel di `db/schema.sql` (Postgres):
 | Tabel | Isi |
 | --- | --- |
 | `services`, `service_option_groups`, `service_options` | Katalog & aturan harga (model `flat`/`per_unit`/`area`, grup opsi `single`/`multi`/`count`/`breakdown`) |
-| `orders` | Pesanan + `snapshot` harga, `status`, tenggat, `access_token`, `client_request_id`, `payment_status` |
+| `orders` | Pesanan + `snapshot` harga, `status`, tenggat, `access_token`, `client_request_id`, `payment_status`, `workflow` (JSONB), `qc` (JSONB) |
 | `order_events`, `order_files`, `payments` | Riwayat status, file pesanan, pembayaran (Midtrans & manual) |
 | `customers`, `reviews`, `promo_codes` | CRM, ulasan, diskon |
 | `app_settings` | Pengaturan pembayaran & studio (satu baris) |
@@ -88,7 +90,8 @@ selain itu JSON file.
 
 - **Admin**: token HMAC stateless (`signAdminToken`) berisi aktor, waktu kedaluwarsa (7 hari),
   nonce, dan tanda tangan `HMAC-SHA256(ADMIN_SECRET)`. Dikirim sebagai `Authorization: Bearer`.
-  Token hanya disimpan di memori tab (`setAdminToken`), tidak di `localStorage`.
+  Token disimpan di `sessionStorage` (`setAdminToken`) agar refresh tidak memaksa login,
+  tetapi tidak dibagikan ke tab lain dan hilang saat tab ditutup.
 - **Pelanggan**: identitas = nomor WhatsApp yang dikirim di header `x-customer-wa`.
   Pesanan hanya terbuka bila nomor cocok (`isOrderOwnedBy`) atau pemanggil admin.
 - **Password admin**: hash scrypt di `admin_accounts`; fallback `ADMIN_PASSWORD` env
@@ -101,12 +104,13 @@ Detail dan daftar celah ada di `docs/security/current-state.md`.
 | Integrasi | Modul | Status tanpa kredensial |
 | --- | --- | --- |
 | Midtrans Core API (charge, status, webhook) | `server/gateways/midtrans.ts` | Nonaktif; UI menampilkan transfer manual |
-| WhatsApp (Fonnte / Meta Cloud API / OpenWA) | `server/gateways/whatsapp.ts` | Pesan dilewati, tetap dicatat di `wa_outbox` |
+| WhatsApp (OpenWA / Meta Cloud API / Fonnte) | `server/gateways/whatsapp.ts` | Pesan dilewati, tetap dicatat di `wa_outbox` |
 | Google Drive (OAuth / service account) | `server/gateways/drive.ts` | Verifikasi manual link |
 | Web Push (VAPID) | `server/gateways/push.ts` | Tombol notifikasi disembunyikan |
 | Cron pengingat pembayaran | `GET /api/cron/reminders` | Butuh `CRON_SECRET` atau `ALLOW_LOCAL_CRON=1` |
 
 Nama variabel environment ada di `.env.example`; nilai rahasia tidak pernah ditulis di repo.
+Panduan Postgres rumah dan OpenWA ada di `docs/setup/self-host-dan-whatsapp.md`.
 
 ## 7. Alur Build & Deploy
 

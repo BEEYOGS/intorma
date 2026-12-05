@@ -92,6 +92,8 @@ function supplierPayload(supplier: Supplier): SupplierPayload {
     email: supplier.email,
     address: supplier.address,
     lead_days: supplier.lead_days,
+    materials: supplier.materials,
+    shop_url: supplier.shop_url,
     notes: supplier.notes,
   };
 }
@@ -409,6 +411,8 @@ const EMPTY_SUPPLIER_FORM = {
   email: '',
   address: '',
   lead_days: '0',
+  materials: '',
+  shop_url: '',
   notes: '',
 };
 
@@ -437,6 +441,8 @@ function SupplierDialog({
       email: supplier.email,
       address: supplier.address,
       lead_days: String(supplier.lead_days),
+      materials: supplier.materials,
+      shop_url: supplier.shop_url,
       notes: supplier.notes,
     } : EMPTY_SUPPLIER_FORM);
     setError('');
@@ -457,6 +463,8 @@ function SupplierDialog({
       email: form.email.trim(),
       address: form.address.trim(),
       lead_days: Number(form.lead_days),
+      materials: form.materials.trim(),
+      shop_url: form.shop_url.trim(),
       notes: form.notes.trim(),
     };
     setSaving(true);
@@ -493,6 +501,14 @@ function SupplierDialog({
           </FormField>
           <FormField id="supplier-lead" label="Estimasi kirim (hari)" hint="Dipakai untuk saran tanggal tiba.">
             <Input id="supplier-lead" type="number" min="0" max="90" step="1" value={form.lead_days} onChange={(event) => update('lead_days', event.target.value)} />
+          </FormField>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="supplier-materials" label="Bahan yang dipasok" hint="Pisahkan dengan koma.">
+            <Input id="supplier-materials" value={form.materials} onChange={(event) => update('materials', event.target.value)} placeholder="Flexi 440, vinyl, tinta eco" maxLength={160} />
+          </FormField>
+          <FormField id="supplier-shop" label="Link toko online" hint="Marketplace atau katalog vendor.">
+            <Input id="supplier-shop" type="url" value={form.shop_url} onChange={(event) => update('shop_url', event.target.value)} placeholder="https://shopee.co.id/..." maxLength={300} />
           </FormField>
         </div>
         <FormField id="supplier-address" label="Alamat">
@@ -879,7 +895,8 @@ export function AdminProcurementPage() {
       if (!query) return true;
       return `${supplier.name} ${supplier.contact_name} ${supplier.wa} ${supplier.email} ${supplier.address}`
         .toLocaleLowerCase('id')
-        .includes(query);
+        .includes(query) ||
+        `${supplier.materials} ${supplier.shop_url}`.toLocaleLowerCase('id').includes(query);
     });
   }, [suppliers, supplierFilter, supplierQuery]);
 
@@ -1234,6 +1251,7 @@ export function AdminProcurementPage() {
                       </div>
                       <dl className="mt-4 flex-1 space-y-1.5 text-xs">
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.wa || '-'}</dd></div>
+                        <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Bahan</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.materials || '-'}</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Lead time</dt><dd className="text-right text-[var(--text-secondary)]">{supplier.lead_days} hari</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">PO berjalan</dt><dd className="text-right text-[var(--text-secondary)]">{supplierOrders.length}</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Tepat waktu</dt><dd className="text-right text-[var(--text-secondary)]">{performance?.on_time_percent != null ? `${performance.on_time_percent}% (${performance.on_time_orders}/${performance.scheduled_orders})` : '-'}</dd></div>
@@ -1244,6 +1262,7 @@ export function AdminProcurementPage() {
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
                         <div className="flex gap-1">
                           {supplier.wa && <a href={waHref(supplier.wa, `Halo ${supplier.contact_name || supplier.name},`)} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]">Chat</a>}
+                          {supplier.shop_url && <a href={supplier.shop_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]">Toko</a>}
                           <button type="button" onClick={() => openEditSupplier(supplier)} className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer">Ubah</button>
                         </div>
                         <button type="button" onClick={() => void toggleSupplierActive(supplier)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer">

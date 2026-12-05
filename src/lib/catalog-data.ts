@@ -1,5 +1,7 @@
 import type { Order, PaymentSettings, PromoCode, Review, Service } from './types';
 import { seedProductionTasks } from './production';
+import { emptyQcRecord } from './qc';
+import { emptyWorkflow } from './workflow';
 
 export const INITIAL_PAYMENT_SETTINGS: PaymentSettings = {
   enabled: true,
@@ -951,6 +953,14 @@ export const INITIAL_ORDERS: Order[] = [
     status: 'dikerjakan',
     deadline_at: new Date(Date.now() + 2 * 86400_000).toISOString(),
     production_tasks: seedProductionTasks('logo', 'design', 2),
+    qc: emptyQcRecord('belum'),
+    workflow: emptyWorkflow('INT-011226001', {
+      designer: 'Dinda',
+      design_stage: 'desain',
+      design_note: 'Konsep 1 monokrom + tembaga sedang difinalkan.',
+      folder_url: 'https://drive.google.com/drive/folders/kopi-sumbu-kerja',
+      preflight_note: 'Vektor AI, CMYK, teks sudah outline.',
+    }),
     admin_note: 'Konsep 1 dan 2 sudah masuk tahap vektorisasi.',
     snapshot: {
       version: 1,
@@ -1006,6 +1016,14 @@ export const INITIAL_ORDERS: Order[] = [
     status: 'menunggu',
     deadline_at: new Date(Date.now() + 5 * 3600_000).toISOString(),
     production_tasks: seedProductionTasks('spanduk-flexi', 'print', 0),
+    qc: emptyQcRecord('belum'),
+    workflow: emptyWorkflow('INT-011226002', {
+      designer: 'Bagas',
+      design_stage: 'verifikasi',
+      design_note: 'Layout 300x200 cm, mata ayam 50 cm sudah siap dicek.',
+      folder_url: 'https://drive.google.com/drive/folders/booth-banner-kerja',
+      preflight_note: 'Resolusi 150 dpi, bleed 2 cm, mode CMYK.',
+    }),
     admin_note: 'Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.',
     snapshot: {
       version: 1,
@@ -1059,6 +1077,20 @@ export const INITIAL_ORDERS: Order[] = [
     status: 'selesai',
     deadline_at: new Date(Date.now() - 1 * 86400_000).toISOString(),
     production_tasks: seedProductionTasks('kaos-dtf', 'print', 7),
+    qc: {
+      ...emptyQcRecord('lolos'),
+      note: 'Warna, potong, dan mata ayam sudah diperiksa.',
+      checked_at: '2026-12-01T09:30:00.000Z',
+    },
+    workflow: emptyWorkflow('INT-301126001', {
+      designer: 'Dinda',
+      design_stage: 'siap',
+      design_note: 'Mockup depan-belakang disetujui klien.',
+      folder_url: 'https://drive.google.com/drive/folders/kaos-panitia-kerja',
+      preflight_note: '300 dpi, DTF mirror, ukuran cetak sesuai.',
+      verified_at: new Date(Date.now() - 2 * 86400_000).toISOString(),
+      verified_by: 'Yogi',
+    }),
     admin_note: 'Sudah dipacking dan diambil kurir.',
     snapshot: {
       version: 1,
@@ -1109,6 +1141,21 @@ export const INITIAL_ORDERS: Order[] = [
     status: 'revisi',
     deadline_at: new Date(Date.now() + 1 * 86400_000).toISOString(),
     production_tasks: seedProductionTasks('kartu-nama', 'print', 3),
+    qc: {
+      ...emptyQcRecord('rework'),
+      note: 'Margin QR terlalu mepet; layout perlu digeser 5 mm.',
+      waste_qty: 2,
+      waste_unit: 'lembar',
+      checked_at: '2026-11-30T14:10:00.000Z',
+      rework_count: 1,
+    },
+    workflow: emptyWorkflow('INT-291126003', {
+      designer: 'Bagas',
+      design_stage: 'revisi',
+      design_note: 'Geser margin QR 5 mm dan kirim proof v2.',
+      folder_url: 'https://drive.google.com/drive/folders/kartu-nama-kerja',
+      preflight_note: 'Ukuran jadi 90x55 mm, bleed 3 mm.',
+    }),
     admin_note: 'Klien minta penyesuaian margin QR pada sisi belakang.',
     snapshot: {
       version: 1,
@@ -1159,6 +1206,14 @@ export const INITIAL_ORDERS: Order[] = [
     status: 'selesai',
     deadline_at: new Date(Date.now() - 2 * 86400_000).toISOString(),
     production_tasks: seedProductionTasks('kemasan', 'print', 7),
+    qc: emptyQcRecord('tidak_wajib'),
+    workflow: emptyWorkflow('INT-281126002', {
+      designer: 'Dinda',
+      design_stage: 'tidak_wajib',
+      design_note: 'Master desain sudah diserahkan, tanpa produksi cetak.',
+      folder_url: 'https://drive.google.com/drive/folders/kemasan-master',
+      preflight_note: 'File master final, tidak perlu verifikasi produksi.',
+    }),
     admin_note: 'Master PDF & AI dikirim via Drive.',
     snapshot: null,
     created_at: new Date(Date.now() - 6 * 86400_000).toISOString(),

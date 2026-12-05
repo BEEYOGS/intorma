@@ -24,6 +24,9 @@ export class AppErrorBoundary extends React.Component<
       Object.keys(window.localStorage)
         .filter((key) => key.startsWith('intorma-'))
         .forEach((key) => window.localStorage.removeItem(key));
+      Object.keys(window.sessionStorage)
+        .filter((key) => key.startsWith('intorma-'))
+        .forEach((key) => window.sessionStorage.removeItem(key));
     } catch {}
     window.location.replace('/');
   };

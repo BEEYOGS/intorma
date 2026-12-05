@@ -46,6 +46,15 @@ const DownloadPage = lazy(() =>
 const AdminLoginPage = lazy(() =>
   import('./pages/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
 );
+const AdminOwnerPage = lazy(() =>
+  import('./pages/admin/AdminOwnerPage').then((m) => ({ default: m.AdminOwnerPage })),
+);
+const AdminStudioPage = lazy(() =>
+  import('./pages/admin/AdminStudioPage').then((m) => ({ default: m.AdminStudioPage })),
+);
+const AdminFieldPage = lazy(() =>
+  import('./pages/admin/AdminFieldPage').then((m) => ({ default: m.AdminFieldPage })),
+);
 const AdminDesignToolsPage = lazy(() =>
   import('./pages/admin/AdminDesignToolsPage').then((m) => ({ default: m.AdminDesignToolsPage })),
 );
@@ -57,6 +66,9 @@ const AdminSystemPage = lazy(() =>
 );
 const AdminOrdersPage = lazy(() =>
   import('./pages/admin/AdminOrdersPage').then((m) => ({ default: m.AdminOrdersPage })),
+);
+const AdminCalendarPage = lazy(() =>
+  import('./pages/admin/AdminCalendarPage').then((m) => ({ default: m.AdminCalendarPage })),
 );
 const AdminAnalyticsPage = lazy(() =>
   import('./pages/admin/AdminAnalyticsPage').then((m) => ({ default: m.AdminAnalyticsPage })),
@@ -72,6 +84,9 @@ const AdminPaymentsPage = lazy(() =>
 );
 const AdminInventoryPage = lazy(() =>
   import('./pages/admin/AdminInventoryPage').then((m) => ({ default: m.AdminInventoryPage })),
+);
+const AdminVendorsPage = lazy(() =>
+  import('./pages/admin/AdminVendorsPage').then((m) => ({ default: m.AdminVendorsPage })),
 );
 const AdminProcurementPage = lazy(() =>
   import('./pages/admin/AdminProcurementPage').then((m) => ({ default: m.AdminProcurementPage })),
@@ -127,14 +142,19 @@ function RouteSwitch() {
 
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/admin' || path === '/admin/pesanan') return <AdminOrdersPage />;
+  if (path === '/admin/pemilik') return <AdminOwnerPage />;
+  if (path === '/admin/studio') return <AdminStudioPage />;
+  if (path === '/admin/lapangan') return <AdminFieldPage />;
   if (path === '/admin/tools') return <AdminDesignToolsPage />;
   if (path === '/admin/fisika') return <AdminPhysicsPage />;
   if (path === '/admin/sistem') return <AdminSystemPage />;
+  if (path === '/admin/kalender') return <AdminCalendarPage />;
   if (path === '/admin/analitik') return <AdminAnalyticsPage />;
   if (path === '/admin/layanan') return <AdminServicesPage />;
   if (path === '/admin/pelanggan') return <AdminCustomersPage />;
   if (path === '/admin/pembayaran') return <AdminPaymentsPage />;
   if (path === '/admin/inventaris') return <AdminInventoryPage />;
+  if (path === '/admin/vendor') return <AdminVendorsPage />;
   if (path === '/admin/pengadaan') return <AdminProcurementPage />;
   if (path === '/admin/promo') return <AdminPromosPage />;
   if (path === '/admin/ulasan') return <AdminReviewsPage />;

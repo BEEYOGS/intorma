@@ -145,7 +145,7 @@ selalu tercatat di `wa_outbox` meski provider tidak dikonfigurasi.
 
 ```
 AdminLoginPage --POST /api/admin/login (authLimiter)--> verifyAdminPassword
-   sukses -> signAdminToken(actor) (7 hari) -> token di memori tab
+   sukses -> signAdminToken(actor) (7 hari) -> token di sessionStorage tab
    gagal  -> 401 + audit ADMIN_LOGIN_FAILED (tanpa menyimpan password)
 setiap route /api/admin/* -> verifyAdminHeader -> 401 bila tidak valid
 operasi tulis -> storeRepo.* + addAudit(actor, AKSI, target, detail)

@@ -35,6 +35,8 @@ export interface SupplierInput {
   email?: unknown;
   address?: unknown;
   lead_days?: unknown;
+  materials?: unknown;
+  shop_url?: unknown;
   notes?: unknown;
 }
 
@@ -45,6 +47,8 @@ export interface SupplierValues {
   email: string;
   address: string;
   lead_days: number;
+  materials: string;
+  shop_url: string;
   notes: string;
 }
 
@@ -58,6 +62,8 @@ export function normalizeSupplierInput(input: SupplierInput): SupplierValues {
     email: String(input.email ?? '').trim().toLowerCase(),
     address: String(input.address ?? '').trim(),
     lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
+    materials: String(input.materials ?? '').trim(),
+    shop_url: String(input.shop_url ?? '').trim(),
     notes: String(input.notes ?? '').trim(),
   };
 }
@@ -73,6 +79,15 @@ export function validateSupplierInput(input: SupplierInput): string | null {
   }
   if (values.email.length > 160) return 'Email pemasok maksimal 160 karakter.';
   if (values.address.length > 240) return 'Alamat pemasok maksimal 240 karakter.';
+  if (values.materials.length > 160) return 'Daftar bahan maksimal 160 karakter.';
+  if (values.shop_url) {
+    try {
+      const url = new URL(values.shop_url);
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'Link toko harus http(s).';
+    } catch {
+      return 'Link toko online tidak valid.';
+    }
+  }
   if (values.notes.length > 300) return 'Catatan pemasok maksimal 300 karakter.';
   if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) {
     return 'Estimasi hari kirim harus 0 sampai 90 hari.';

@@ -16,12 +16,14 @@ import type {
   OrderProof,
   OrderProofResult,
   OrderStatus,
+  OrderWorkflow,
   ProofStatus,
   PaymentReviewStatus,
   PaymentSettings,
   PricingAuditResult,
   ProductionTask,
   PromoCode,
+  QcRecord,
   PurchaseOrder,
   QuoteResponse,
   QuoteSelection,
@@ -107,6 +109,8 @@ export interface SupplierPayload {
   email: string;
   address: string;
   lead_days: number;
+  materials: string;
+  shop_url: string;
   notes: string;
 }
 
@@ -129,7 +133,11 @@ export interface PurchaseOrderReceiptPayload {
 }
 
 const CUSTOMER_STORAGE_KEY = 'intorma-customer-session';
-let memoryAdminToken: string | null = null;
+const ADMIN_TOKEN_KEY = 'intorma-admin-token';
+// sessionStorage menjaga sesi tetap hidup saat tab di-refresh, tetapi tidak
+// dibagikan ke tab lain dan hilang ketika tab ditutup.
+let memoryAdminToken: string | null =
+  typeof window !== 'undefined' ? window.sessionStorage.getItem(ADMIN_TOKEN_KEY) : null;
 
 export function getAdminToken(): string | null {
   return memoryAdminToken;
@@ -137,6 +145,13 @@ export function getAdminToken(): string | null {
 
 export function setAdminToken(token: string | null) {
   memoryAdminToken = token;
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) window.sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
+    else window.sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch {
+    // Mode privat atau storage penuh: sesi tetap bekerja di memori.
+  }
 }
 
 export function getSavedCustomer(): { name: string; wa: string } | null {
@@ -459,6 +474,8 @@ export const api = {
       admin_note?: string;
       deadline_at?: string | null;
       production_tasks?: ProductionTask[];
+      qc?: Partial<QcRecord>;
+      workflow?: Partial<OrderWorkflow>;
       forceStatus?: boolean;
     },
   ) =>

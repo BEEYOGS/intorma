@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildReorderHref, buildReorderSelection } from './reorder';
+import { emptyQcRecord } from './qc';
+import { emptyWorkflow } from './workflow';
 import type { Order, QuoteSnapshot, Service } from './types';
 
 function makeService(overrides: Partial<Service> = {}): Service {
@@ -51,6 +53,8 @@ function makeOrder(snapshot: QuoteSnapshot | null, overrides: Partial<Order> = {
     payment_status: 'approved',
     status: 'selesai',
     deadline_at: null,
+    qc: emptyQcRecord('tidak_wajib'),
+    workflow: emptyWorkflow('INT-011226001', { design_stage: 'tidak_wajib' }),
     admin_note: '',
     snapshot,
     created_at: '2026-12-01T10:00:00.000Z',

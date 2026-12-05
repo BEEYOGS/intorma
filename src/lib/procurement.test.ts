@@ -40,6 +40,8 @@ test('validates and normalizes supplier contact data', () => {
     email: ' ORDER@sinar.id ',
     lead_days: '3',
     address: 'Jl. Merdeka 10',
+    materials: '  Flexi 340, vinyl reflectif  ',
+    shop_url: ' https://tokopedia.com/sinarmedia ',
     notes: 'Kirim pagi',
   };
   assert.equal(validateSupplierInput(raw), null);
@@ -50,12 +52,15 @@ test('validates and normalizes supplier contact data', () => {
     email: 'order@sinar.id',
     lead_days: 3,
     address: 'Jl. Merdeka 10',
+    materials: 'Flexi 340, vinyl reflectif',
+    shop_url: 'https://tokopedia.com/sinarmedia',
     notes: 'Kirim pagi',
   });
   assert.match(validateSupplierInput({ ...raw, name: ' ' }) ?? '', /Nama pemasok/);
   assert.match(validateSupplierInput({ ...raw, wa: '123' }) ?? '', /WhatsApp/);
   assert.match(validateSupplierInput({ ...raw, email: 'bukan-email' }) ?? '', /email/);
   assert.match(validateSupplierInput({ ...raw, lead_days: -1 }) ?? '', /0 sampai 90/);
+  assert.match(validateSupplierInput({ ...raw, shop_url: 'bukan url' }) ?? '', /toko online/i);
 });
 
 test('normalizes purchase order lines from active inventory only', () => {

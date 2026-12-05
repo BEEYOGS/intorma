@@ -14,6 +14,8 @@ import { normalizeCode, normalizeWA } from '../../src/lib/format';
 import { asStatus, canTransition, STATUS_META } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
 import { sanitizeProductionTasks } from '../../src/lib/production';
+import { normalizeQcRecord, qcCompletionBlocker, sanitizeQcPatch } from '../../src/lib/qc';
+import { sanitizeWorkflowPatch, workflowCompletionBlocker } from '../../src/lib/workflow';
 import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
 import { auditServicePricing, summarizePricingAudit } from '../../src/lib/pricing';
 import { validateInventoryItemInput, validateInventoryOrderReference } from '../../src/lib/inventory';
@@ -27,7 +29,7 @@ import {
 } from '../../src/lib/procurement';
 import { signAdminToken, verifyAdminHeader } from '../lib/middleware';
 import { authLimiter } from '../lib/rate-limit';
-import type { InventoryCategory, InventoryMovementType, ProductionTask, Service } from '../../src/lib/types';
+import type { InventoryCategory, InventoryMovementType, OrderWorkflow, ProductionTask, QcRecord, Service } from '../../src/lib/types';
 
 export function mountAdminRoutes(app: express.Express): void {
   // Admin setup status check
@@ -613,12 +615,34 @@ export function mountAdminRoutes(app: express.Express): void {
       }
       nextProductionTasks = sanitized;
     }
-    if (body.status && body.status !== existing.status) {
-      const nextStatus = asStatus(String(body.status));
-      if (!canTransition(existing.status, nextStatus) && !body.forceStatus) {
-        return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
+    const currentQc = normalizeQcRecord(existing.qc);
+    let nextQc: QcRecord | undefined;
+    if (body.qc !== undefined) {
+      const parsed = sanitizeQcPatch(body.qc, currentQc);
+      if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
+      nextQc = parsed;
+    }
+    const effectiveQc = nextQc ?? currentQc;
+    let nextWorkflow: OrderWorkflow | undefined;
+    if (body.workflow !== undefined) {
+      const parsed = sanitizeWorkflowPatch(
+        body.workflow,
+        existing.workflow,
+        auth.actor,
+        code,
+      );
+      if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
+      nextWorkflow = parsed;
+    }
+    const effectiveWorkflow = nextWorkflow ?? existing.workflow;
+    const requestedStatus = body.status ? asStatus(String(body.status)) : existing.status;
+    const statusChanges = Boolean(body.status && requestedStatus !== existing.status);
+
+    if (statusChanges) {
+      if (!canTransition(existing.status, requestedStatus) && !body.forceStatus) {
+        return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
       }
-      if (nextStatus === 'selesai') {
+      if (requestedStatus === 'selesai') {
         const [latestProof] = await storeRepo.getOrderProofs(code, 1);
         if (latestProof && latestProof.status !== 'disetujui') {
           return res.status(409).json({
@@ -628,6 +652,31 @@ export function mountAdminRoutes(app: express.Express): void {
                 : 'Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan.',
           });
         }
+      }
+    }
+
+    // QC adalah gerbang terakhir: pesanan hanya boleh selesai dengan hasil lolos
+    // (atau tidak wajib untuk data lama). Pesanan yang sudah selesai harus dibuka
+    // kembali sebelum hasil QC bisa diubah menjadi belum/rework.
+    if (
+      existing.status === 'selesai' &&
+      !statusChanges &&
+      nextQc &&
+      nextQc.status !== 'lolos' &&
+      nextQc.status !== 'tidak_wajib'
+    ) {
+      return res.status(409).json({
+        error: 'Pesanan sudah selesai. Ubah status ke Dikerjakan dulu sebelum mencatat QC ulang.',
+      });
+    }
+    if (requestedStatus === 'selesai') {
+      const workflowBlocker = workflowCompletionBlocker(effectiveWorkflow);
+      if (workflowBlocker) {
+        return res.status(409).json({ error: workflowBlocker, designStage: effectiveWorkflow.design_stage });
+      }
+      const qcBlocker = qcCompletionBlocker(effectiveQc);
+      if (qcBlocker) {
+        return res.status(409).json({ error: qcBlocker, qcStatus: effectiveQc.status });
       }
     }
 
@@ -649,6 +698,8 @@ export function mountAdminRoutes(app: express.Express): void {
             : null
           : undefined,
       production_tasks: nextProductionTasks,
+      qc: nextQc,
+      workflow: nextWorkflow,
     });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 
@@ -656,7 +707,7 @@ export function mountAdminRoutes(app: express.Express): void {
       auth.actor,
       'ORDER_UPDATED',
       code,
-      `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}`,
+      `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}, qc=${updated.qc.status}, desain=${updated.workflow.design_stage}`,
     );
 
     const env = getEnv();
@@ -752,8 +803,31 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!Array.isArray(codes) || codes.length === 0) {
       return res.status(400).json({ error: 'Pilih minimal satu pesanan.' });
     }
+    const requestedStatus = status ? asStatus(String(status)) : undefined;
+    if (requestedStatus === 'selesai') {
+      // Aksi massal tidak boleh melewati gerbang proof & QC yang berlaku di update satuan.
+      for (const raw of codes.map(String)) {
+        const code = normalizeCode(raw);
+        const order = await storeRepo.getOrderByCode(code);
+        if (!order) continue;
+        const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+        if (latestProof && latestProof.status !== 'disetujui') {
+          return res.status(409).json({
+            error: `Pesanan ${code}: proof desain belum disetujui pelanggan.`,
+          });
+        }
+        const workflowBlocker = workflowCompletionBlocker(order.workflow);
+        if (workflowBlocker) {
+          return res.status(409).json({ error: `Pesanan ${code}: ${workflowBlocker}` });
+        }
+        const qcBlocker = qcCompletionBlocker(order.qc);
+        if (qcBlocker) {
+          return res.status(409).json({ error: `Pesanan ${code}: ${qcBlocker}` });
+        }
+      }
+    }
     const updated = await storeRepo.bulkUpdateOrders(codes.map(String), {
-      status: status ? asStatus(String(status)) : undefined,
+      status: requestedStatus,
       paid: typeof paid === 'boolean' ? paid : undefined,
     });
     await storeRepo.addAudit(auth.actor, 'ORDER_BULK_UPDATE', `${updated} pesanan`, `status=${status || '-'}, paid=${String(paid)}`);

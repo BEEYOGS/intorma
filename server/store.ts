@@ -17,6 +17,8 @@ import { MESSAGE_BODY_MAX, normalizeMessageBody } from '../src/lib/messages';
 import { asStatus } from '../src/lib/status';
 import { normalizeProofFeedback, normalizeProofLink, normalizeProofNote, nextProofVersion } from '../src/lib/proofs';
 import { defaultProductionTasks, sanitizeProductionTasks } from '../src/lib/production';
+import { emptyQcRecord, normalizeQcRecord } from '../src/lib/qc';
+import { emptyWorkflow, normalizeWorkflow } from '../src/lib/workflow';
 import { calculateInventoryBalance } from '../src/lib/inventory';
 import {
   normalizePurchaseOrderReceipts,
@@ -38,6 +40,8 @@ import type {
   PaymentSettings,
   ProductionTask,
   PromoCode,
+  QcRecord,
+  OrderWorkflow,
   PurchaseOrder,
   PurchaseOrderLine,
   PurchaseOrderStatus,
@@ -269,6 +273,8 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
           deadline date,
           deadline_at timestamptz,
           production_tasks jsonb not null default '[]'::jsonb,
+          qc jsonb not null default '{}'::jsonb,
+          workflow jsonb not null default '{}'::jsonb,
           status text not null default 'menunggu',
           cancel_requested_at timestamptz,
           cancel_reason text not null default '',
@@ -420,11 +426,15 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         email text not null default '',
         address text not null default '',
         lead_days int not null default 0 check (lead_days >= 0),
+        materials text not null default '',
+        shop_url text not null default '',
         notes text not null default '',
         active boolean not null default true,
         created_at timestamptz not null default now(),
         updated_at timestamptz not null default now()
       )`);
+      await sql.query(`alter table suppliers add column if not exists materials text not null default ''`);
+      await sql.query(`alter table suppliers add column if not exists shop_url text not null default ''`);
       await sql.query(`create unique index if not exists suppliers_name_ci_idx on suppliers (lower(name))`);
       await sql.query(`create table if not exists purchase_orders (
         id text primary key,
@@ -449,6 +459,8 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
       await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
       await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
       await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
+      await sql.query(`alter table orders add column if not exists qc jsonb not null default '{}'::jsonb`);
+      await sql.query(`alter table orders add column if not exists workflow jsonb not null default '{}'::jsonb`);
 
       await sql.query(`create table if not exists push_subscriptions (
         endpoint text primary key,
@@ -753,6 +765,8 @@ function readLocalStore(): LocalStoreState {
       ...order,
       production_tasks:
         sanitizeProductionTasks(order.production_tasks ?? [], [], Date.now()) ?? [],
+      qc: normalizeQcRecord(order.qc),
+      workflow: normalizeWorkflow(order.workflow, order.code),
     }));
     return {
       ...base,
@@ -766,7 +780,11 @@ function readLocalStore(): LocalStoreState {
       customers: parsed.customers ?? [],
       inventoryItems: parsed.inventoryItems ?? [],
       inventoryMovements: parsed.inventoryMovements ?? [],
-      suppliers: parsed.suppliers ?? [],
+      suppliers: (parsed.suppliers ?? []).map((supplier) => ({
+        ...supplier,
+        materials: String(supplier.materials ?? ''),
+        shop_url: String(supplier.shop_url ?? ''),
+      })),
       purchaseOrders: (parsed.purchaseOrders ?? []).map((order) => ({
         ...order,
         lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status)),
@@ -836,6 +854,8 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
         ? new Date(String(row.deadline)).toISOString()
         : null,
     production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
+    qc: normalizeQcRecord(row.qc),
+    workflow: normalizeWorkflow(row.workflow, String(row.code ?? '')),
     admin_note: String(row.note ?? ''),
     snapshot: (row.options as QuoteSnapshot | null) ?? null,
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -879,6 +899,8 @@ function mapPgSupplier(row: Record<string, unknown>): Supplier {
     email: String(row.email ?? ''),
     address: String(row.address ?? ''),
     lead_days: Number(row.lead_days ?? 0),
+    materials: String(row.materials ?? ''),
+    shop_url: String(row.shop_url ?? ''),
     notes: String(row.notes ?? ''),
     active: Boolean(row.active),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -1712,6 +1734,8 @@ export const storeRepo = {
         status: 'menunggu',
         deadline_at: input.deadlineAt,
         production_tasks: defaultProductionTasks(input.service.id, input.service.category),
+        qc: emptyQcRecord('belum'),
+        workflow: emptyWorkflow(code),
         admin_note: '',
         cancel_requested_at: null,
         cancel_reason: '',
@@ -1754,11 +1778,11 @@ export const storeRepo = {
          code, name, wa, service_id, service_label, brief, ref_link, file_url,
          deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
          qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
-         production_tasks
+         production_tasks, qc, workflow
        ) values (
          $1,$2,$3,$4,$5,$6,$7,$7,
          $8,$9,'menunggu',$10,$11,$12,$13,
-         $14,$15,$16,$17,$18,false,'unpaid',$19,$20
+         $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22
        ) returning *`,
       [
         code,
@@ -1781,6 +1805,8 @@ export const storeRepo = {
         input.snapshot ? JSON.stringify(input.snapshot) : null,
         accessToken,
         JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
+        JSON.stringify(emptyQcRecord('belum')),
+        JSON.stringify(emptyWorkflow(code)),
       ],
     )) as Array<Record<string, unknown>>;
 
@@ -1876,6 +1902,8 @@ export const storeRepo = {
       admin_note?: string;
       deadline_at?: string | null;
       production_tasks?: ProductionTask[];
+      qc?: QcRecord;
+      workflow?: OrderWorkflow;
     },
   ): Promise<Order | null> {
     const clean = normalizeCode(code);
@@ -1898,6 +1926,8 @@ export const storeRepo = {
       if (patch.admin_note !== undefined) order.admin_note = patch.admin_note;
       if (patch.deadline_at !== undefined) order.deadline_at = patch.deadline_at;
       if (patch.production_tasks !== undefined) order.production_tasks = patch.production_tasks;
+      if (patch.qc !== undefined) order.qc = patch.qc;
+      if (patch.workflow !== undefined) order.workflow = patch.workflow;
       order.updated_at = new Date().toISOString();
       writeLocalStore(store);
       return order;
@@ -1914,6 +1944,8 @@ export const storeRepo = {
     const nextNote = patch.admin_note !== undefined ? patch.admin_note : order.admin_note;
     const nextDeadline = patch.deadline_at !== undefined ? patch.deadline_at : order.deadline_at;
     const nextTasks = patch.production_tasks !== undefined ? patch.production_tasks : order.production_tasks ?? [];
+    const nextQc = patch.qc !== undefined ? patch.qc : order.qc ?? normalizeQcRecord(null);
+    const nextWorkflow = patch.workflow !== undefined ? patch.workflow : order.workflow;
 
     await sql.query(
       `update orders set
@@ -1926,6 +1958,8 @@ export const storeRepo = {
          deadline_at = $7,
          deadline = $8,
          production_tasks = $9,
+         qc = $10,
+         workflow = $11,
          updated_at = now()
        where id = $1`,
       [
@@ -1938,6 +1972,8 @@ export const storeRepo = {
         nextDeadline,
         nextDeadline ? nextDeadline.slice(0, 10) : null,
         JSON.stringify(nextTasks),
+        JSON.stringify(nextQc),
+        JSON.stringify(nextWorkflow),
       ],
     );
     return this.getOrderByCode(clean);
@@ -2614,7 +2650,7 @@ export const storeRepo = {
         .sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'id'));
     }
     const rows = (await sql.query(
-      `select id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at
+      `select id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at
        from suppliers ${includeInactive ? '' : 'where active = true'}
        order by active desc, lower(name) asc`,
     )) as Array<Record<string, unknown>>;
@@ -2628,6 +2664,8 @@ export const storeRepo = {
     email: string;
     address: string;
     lead_days: number;
+    materials: string;
+    shop_url: string;
     notes: string;
   }): Promise<Supplier> {
     const sql = await getReadySql();
@@ -2641,10 +2679,10 @@ export const storeRepo = {
       return supplier;
     }
     const rows = (await sql.query(
-      `insert into suppliers (id, name, contact_name, wa, email, address, lead_days, notes)
-       values ($1,$2,$3,$4,$5,$6,$7,$8)
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
-      [id, input.name, input.contact_name, input.wa, input.email, input.address, input.lead_days, input.notes],
+      `insert into suppliers (id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       returning id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at`,
+      [id, input.name, input.contact_name, input.wa, input.email, input.address, input.lead_days, input.materials, input.shop_url, input.notes],
     )) as Array<Record<string, unknown>>;
     return mapPgSupplier(rows[0]);
   },
@@ -2658,6 +2696,8 @@ export const storeRepo = {
       email: string;
       address: string;
       lead_days: number;
+      materials: string;
+      shop_url: string;
       notes: string;
       active: boolean;
     },
@@ -2677,10 +2717,10 @@ export const storeRepo = {
     }
     const rows = (await sql.query(
       `update suppliers
-       set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, notes=$8, active=$9, updated_at=now()
+       set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, materials=$8, shop_url=$9, notes=$10, active=$11, updated_at=now()
        where id=$1
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`,
-      [id, patch.name, patch.contact_name, patch.wa, patch.email, patch.address, patch.lead_days, patch.notes, patch.active],
+       returning id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at`,
+      [id, patch.name, patch.contact_name, patch.wa, patch.email, patch.address, patch.lead_days, patch.materials, patch.shop_url, patch.notes, patch.active],
     )) as Array<Record<string, unknown>>;
     return rows[0] ? mapPgSupplier(rows[0]) : null;
   },

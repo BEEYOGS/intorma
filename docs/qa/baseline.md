@@ -10,7 +10,7 @@
 | OS | Windows (PowerShell 7) |
 | Node.js | v26.3.1 |
 | npm | 11.16.0 |
-| Commit | `216b03d` (`main`) |
+| Commit | `main` — batch Desember 2026 |
 | Database | Tidak ada `DATABASE_URL` → store JSON lokal |
 
 ## 2. Hasil Baseline
@@ -18,12 +18,12 @@
 | Perintah | Hasil | Waktu |
 | --- | --- | --- |
 | `npm run lint` (`tsc --noEmit`) | **0 error** | ~40 dtk |
-| `npm test` | **181 test lulus, 0 gagal** | ~3 dtk |
-| `npm run build` | **sukses**; `dist/` + `api/index.js` (SSR Vite) dihasilkan | ~4 dtk |
+| `npm test` | **205 test lulus, 0 gagal** | ~3,3 dtk |
+| `npm run build` | **sukses**; `dist/` + `api/index.js` (SSR Vite) dihasilkan | ~3 dtk |
 
 ## 3. Peta Pengujian
 
-29 berkas uji unit di `src/lib/` + 3 berkas uji integrasi HTTP di `server/routes/`.
+32 berkas uji unit di `src/lib/` + 3 berkas uji integrasi HTTP di `server/routes/`.
 
 | Area | Berkas uji | Yang dijaga |
 | --- | --- | --- |
@@ -34,7 +34,7 @@
 | Status | `status.test.ts` | Transisi status yang sah |
 | Pembayaran | `payment.test.ts`, `payment-reminder.test.ts` | Instruksi bayar, kelayakan pengingat |
 | Pelanggan | `customer.test.ts` | Kepemilikan & ringkasan pelanggan |
-| Produksi | `production.test.ts` | Checklist produksi |
+| Produksi | `production.test.ts`, `workflow.test.ts` | Checklist produksi, SPK, verifikasi desain, tugas lapangan |
 | Inventori | `inventory.test.ts` | Mutasi stok |
 | Pengadaan | `procurement.test.ts` | Penerimaan PO |
 | Pesan & proof | `messages.test.ts`, `proofs.test.ts` | Normalisasi isi pesan, proof, feedback |
@@ -43,6 +43,7 @@
 | Format & tenggat | `format.test.ts`, `deadline-input.test.ts`, `calendar.test.ts` | Normalisasi WA/kode, input tenggat |
 | Analitik & ekspor | `analytics` (tak langsung), `export-csv.test.ts` | Metrik & CSV |
 | Alat cetak | `print-tools.test.ts` | Konversi satuan, mata ayam, imposition, jarak baca/DPI |
+| Alat desain | `design-tools.test.ts` | Pre-flight DPI/bleed, nama file, label, kontras WCAG |
 | Fisika cetak | `print-physics.test.ts` | Kaliber kertas, geometri gulungan, pemakaian tinta, waktu kering |
 | Kapasitas studio | `capacity.test.ts` | Beban harian, antrean, keterlambatan, ambang tone |
 | Command palette | `command.test.ts` | Skor fuzzy, filter hasil, navigasi indeks |
@@ -89,7 +90,12 @@ yang hanya diverifikasi manual.
 [ ] Buat pesanan     -> dapat kode INT-*, halaman lacak terbuka
 [ ] /lacak/<kode>    -> tanpa nomor WA: 401; nomor salah: 404; nomor benar: detail
 [ ] Kirim bukti bayar-> status 'menunggu verifikasi'
-[ ] /admin login     -> berhasil; refresh halaman meminta login lagi (token di memori)
+[ ] /admin login     -> berhasil; refresh halaman tetap masuk (token sessionStorage)
+[ ] /admin/pemilik   -> sapaan, omzet, fokus risiko, agenda event tampil
+[ ] /admin/studio    -> papan SPK, beban desainer, aksi maju tahap
+[ ] /admin/lapangan  -> filter status, jadwal, dan detail tugas
+[ ] /admin/kalender  -> ganti bulan/tipe, salin brief
+[ ] /admin/vendor    -> kartu pemasok, WA, link toko, salin restock
 [ ] /admin/pesanan   -> ubah status, checklist produksi, balas WA
 [ ] /admin/layanan   -> audit harga tampil, simulator menghitung, simpan layanan
 [ ] /admin/inventori -> tambah item, mutasi stok

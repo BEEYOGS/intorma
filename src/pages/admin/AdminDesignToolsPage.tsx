@@ -1,9 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Eye, Grip, LayoutGrid, Ruler, ShieldCheck } from 'lucide-react';
+import { Copy, Eye, FileText, Grip, LayoutGrid, Palette, Ruler, ScanLine, ShieldCheck, Tags } from 'lucide-react';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
+import {
+  buildFileName,
+  contrastGrade,
+  contrastRatio,
+  preflightCheck,
+  productionLabel,
+} from '../../lib/design-tools';
 import {
   LENGTH_UNITS,
   convertLength,
@@ -113,6 +120,64 @@ export function AdminDesignToolsPage() {
   // 4. Jarak baca & DPI
   const [distanceM, setDistanceM] = useState('1');
   const viewing = useMemo(() => viewingRecommendation(numberValue(distanceM)), [distanceM]);
+
+  // 5. Pre-flight resolusi & bleed
+  const [preflight, setPreflight] = useState({
+    widthCm: '100',
+    heightCm: '50',
+    pxWidth: '6000',
+    pxHeight: '3000',
+    targetDpi: '300',
+    bleedMm: '3',
+  });
+  const updatePreflight = (key: keyof typeof preflight, value: string) =>
+    setPreflight((prev) => ({ ...prev, [key]: value }));
+  const preflightResult = useMemo(
+    () =>
+      preflightCheck({
+        widthCm: numberValue(preflight.widthCm),
+        heightCm: numberValue(preflight.heightCm),
+        pxWidth: numberValue(preflight.pxWidth),
+        pxHeight: numberValue(preflight.pxHeight),
+        targetDpi: numberValue(preflight.targetDpi),
+        bleedMm: numberValue(preflight.bleedMm),
+      }),
+    [preflight],
+  );
+
+  // 6. Penamaan file produksi
+  const [fileName, setFileName] = useState({
+    orderCode: 'INT-011226001',
+    customer: 'Budi Santoso',
+    item: 'Banner',
+    version: '1',
+    extension: 'pdf',
+  });
+  const updateFileName = (key: keyof typeof fileName, value: string) =>
+    setFileName((prev) => ({ ...prev, [key]: value }));
+  const normalizedFileName = buildFileName(fileName);
+
+  // 7. Label produksi
+  const [label, setLabel] = useState({
+    spkNo: 'SPK-011226001',
+    orderCode: 'INT-011226001',
+    customer: 'Budi Santoso',
+    item: 'Banner flexi',
+    size: '300 x 100 cm',
+    quantity: '1',
+    deadline: '',
+    designer: 'Dinda',
+    note: 'Mata ayam 50 cm',
+  });
+  const updateLabel = (key: keyof typeof label, value: string) =>
+    setLabel((prev) => ({ ...prev, [key]: value }));
+  const labelText = productionLabel(label);
+
+  // 8. Kontras warna
+  const [fgColor, setFgColor] = useState('#111111');
+  const [bgColor, setBgColor] = useState('#ffffff');
+  const ratio = contrastRatio(fgColor, bgColor);
+  const ratioNote = ratio ? 'Kontras ' + ratio + ':1 — ' + contrastGrade(ratio) : 'Warna tidak valid.';
 
   const conversionNote = conversion
     ? printNote({
@@ -373,6 +438,161 @@ export function AdminDesignToolsPage() {
                 </Button>
               </>
             )}
+          </ToolCard>
+          <ToolCard
+            icon={ScanLine}
+            title="Pre-flight resolusi & bleed"
+            description="Cek DPI efektif, ukuran piksel wajib, bleed, dan safe area sebelum kirim ke produksi."
+          >
+            <div className="grid gap-3 sm:grid-cols-3">
+              <FormField id="pf-width" label="Lebar cetak (cm)">
+                <Input id="pf-width" inputMode="decimal" value={preflight.widthCm} onChange={(event) => updatePreflight('widthCm', event.target.value)} />
+              </FormField>
+              <FormField id="pf-height" label="Tinggi cetak (cm)">
+                <Input id="pf-height" inputMode="decimal" value={preflight.heightCm} onChange={(event) => updatePreflight('heightCm', event.target.value)} />
+              </FormField>
+              <FormField id="pf-dpi" label="Target DPI">
+                <Input id="pf-dpi" inputMode="numeric" value={preflight.targetDpi} onChange={(event) => updatePreflight('targetDpi', event.target.value)} />
+              </FormField>
+              <FormField id="pf-px-w" label="Lebar file (px)">
+                <Input id="pf-px-w" inputMode="numeric" value={preflight.pxWidth} onChange={(event) => updatePreflight('pxWidth', event.target.value)} />
+              </FormField>
+              <FormField id="pf-px-h" label="Tinggi file (px)">
+                <Input id="pf-px-h" inputMode="numeric" value={preflight.pxHeight} onChange={(event) => updatePreflight('pxHeight', event.target.value)} />
+              </FormField>
+              <FormField id="pf-bleed" label="Bleed (mm)">
+                <Input id="pf-bleed" inputMode="decimal" value={preflight.bleedMm} onChange={(event) => updatePreflight('bleedMm', event.target.value)} />
+              </FormField>
+            </div>
+            {!preflightResult ? (
+              <p className="text-xs text-red-600 dark:text-red-400">Isi ukuran dan piksel lebih dari 0.</p>
+            ) : (
+              <>
+                <div className={preflightResult.status === 'ok' ? 'rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2' : preflightResult.status === 'warn' ? 'rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2' : 'rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2'}>
+                  <p className="font-mono text-xs font-semibold">{preflightResult.status === 'ok' ? 'LOLOS PRE-FLIGHT' : preflightResult.status === 'warn' ? 'PERLU DICEK' : 'BERISIKO CETAK'}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">DPI efektif {preflightResult.effectiveDpi} · safe area {preflightResult.safeAreaMm} mm</p>
+                </div>
+                <dl className="rounded-md border border-[var(--border)] px-3">
+                  <ResultRow label="Piksel wajib" value={preflightResult.requiredWidthPx + ' x ' + preflightResult.requiredHeightPx + ' px'} />
+                  <ResultRow label="Dengan bleed" value={preflightResult.bleedWidthPx + ' x ' + preflightResult.bleedHeightPx + ' px'} />
+                  <ResultRow label="Status" value={preflightResult.status === 'ok' ? 'Aman' : preflightResult.status === 'warn' ? 'Perlu perbaikan' : 'Jangan cetak'} />
+                </dl>
+                <ul className="space-y-1 text-xs text-[var(--text-secondary)]">
+                  {preflightResult.messages.map((message) => (
+                    <li key={message}>• {message}</li>
+                  ))}
+                </ul>
+                <Button variant="secondary" size="sm" onClick={() => copy(preflightResult.messages.join(' ') + ' DPI efektif: ' + preflightResult.effectiveDpi + '.')}>
+                  <Copy className="size-3.5" /> Salin hasil
+                </Button>
+              </>
+            )}
+          </ToolCard>
+
+          <ToolCard
+            icon={FileText}
+            title="Penamaan file produksi"
+            description="Nama file konsisten: kode pesanan, pelanggan, item, versi, dan ekstensi."
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField id="fn-order" label="Kode pesanan">
+                <Input id="fn-order" value={fileName.orderCode} onChange={(event) => updateFileName('orderCode', event.target.value)} />
+              </FormField>
+              <FormField id="fn-customer" label="Pelanggan">
+                <Input id="fn-customer" value={fileName.customer} onChange={(event) => updateFileName('customer', event.target.value)} />
+              </FormField>
+              <FormField id="fn-item" label="Item">
+                <Input id="fn-item" value={fileName.item} onChange={(event) => updateFileName('item', event.target.value)} />
+              </FormField>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField id="fn-version" label="Versi">
+                  <Input id="fn-version" inputMode="numeric" value={fileName.version} onChange={(event) => updateFileName('version', event.target.value)} />
+                </FormField>
+                <FormField id="fn-ext" label="Ekstensi">
+                  <Input id="fn-ext" value={fileName.extension} onChange={(event) => updateFileName('extension', event.target.value)} />
+                </FormField>
+              </div>
+            </div>
+            <div className="rounded-md border border-dashed border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5">
+              <p className="font-mono text-[10px] text-[var(--text-muted)]">HASIL</p>
+              <p className="mt-1 break-all font-mono text-xs font-semibold">{normalizedFileName}</p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => copy(normalizedFileName)}>
+              <Copy className="size-3.5" /> Salin nama file
+            </Button>
+          </ToolCard>
+
+          <ToolCard
+            icon={Tags}
+            title="Label produksi"
+            description="Teks label siap tempel untuk berkas kerja, roll, atau meja finishing."
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField id="lb-spk" label="SPK">
+                <Input id="lb-spk" value={label.spkNo} onChange={(event) => updateLabel('spkNo', event.target.value)} />
+              </FormField>
+              <FormField id="lb-order" label="Kode pesanan">
+                <Input id="lb-order" value={label.orderCode} onChange={(event) => updateLabel('orderCode', event.target.value)} />
+              </FormField>
+              <FormField id="lb-customer" label="Pelanggan">
+                <Input id="lb-customer" value={label.customer} onChange={(event) => updateLabel('customer', event.target.value)} />
+              </FormField>
+              <FormField id="lb-item" label="Item">
+                <Input id="lb-item" value={label.item} onChange={(event) => updateLabel('item', event.target.value)} />
+              </FormField>
+              <FormField id="lb-size" label="Ukuran">
+                <Input id="lb-size" value={label.size} onChange={(event) => updateLabel('size', event.target.value)} />
+              </FormField>
+              <FormField id="lb-qty" label="Qty">
+                <Input id="lb-qty" value={label.quantity} onChange={(event) => updateLabel('quantity', event.target.value)} />
+              </FormField>
+              <FormField id="lb-designer" label="Desainer">
+                <Input id="lb-designer" value={label.designer} onChange={(event) => updateLabel('designer', event.target.value)} />
+              </FormField>
+              <FormField id="lb-deadline" label="Deadline">
+                <Input id="lb-deadline" value={label.deadline} onChange={(event) => updateLabel('deadline', event.target.value)} />
+              </FormField>
+            </div>
+            <FormField id="lb-note" label="Catatan finishing">
+              <Input id="lb-note" value={label.note} onChange={(event) => updateLabel('note', event.target.value)} />
+            </FormField>
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 font-mono text-[10px] leading-relaxed">{labelText}</pre>
+            <Button variant="secondary" size="sm" onClick={() => copy(labelText)}>
+              <Copy className="size-3.5" /> Salin label
+            </Button>
+          </ToolCard>
+
+          <ToolCard
+            icon={Palette}
+            title="Kontras teks WCAG"
+            description="Pastikan teks tetap terbaca di banner, poster, dan layar."
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FormField id="ct-fg" label="Warna teks">
+                <div className="flex gap-2">
+                  <input type="color" value={fgColor} onChange={(event) => setFgColor(event.target.value)} className="h-9 w-10 rounded border border-[var(--border)] bg-transparent" aria-label="Pilih warna teks" />
+                  <Input id="ct-fg" value={fgColor} onChange={(event) => setFgColor(event.target.value)} />
+                </div>
+              </FormField>
+              <FormField id="ct-bg" label="Warna latar">
+                <div className="flex gap-2">
+                  <input type="color" value={bgColor} onChange={(event) => setBgColor(event.target.value)} className="h-9 w-10 rounded border border-[var(--border)] bg-transparent" aria-label="Pilih warna latar" />
+                  <Input id="ct-bg" value={bgColor} onChange={(event) => setBgColor(event.target.value)} />
+                </div>
+              </FormField>
+            </div>
+            <div className="rounded-md border border-[var(--border)] p-4 text-center" style={{ backgroundColor: bgColor, color: fgColor }}>
+              <p className="text-sm font-semibold">Contoh teks produksi</p>
+              <p className="text-xs">Ukuran kecil harus tetap terbaca.</p>
+            </div>
+            <dl className="rounded-md border border-[var(--border)] px-3">
+              <ResultRow label="Rasio kontras" value={ratio ? ratio + ':1' : '-'} />
+              <ResultRow label="Level WCAG" value={ratio ? contrastGrade(ratio) : '-'} />
+              <ResultRow label="Target teks normal" value="Minimal 4.5:1" />
+            </dl>
+            <Button variant="secondary" size="sm" onClick={() => copy(ratioNote)} disabled={!ratio}>
+              <Copy className="size-3.5" /> Salin hasil
+            </Button>
           </ToolCard>
         </div>
       </div>

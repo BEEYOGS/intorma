@@ -39,6 +39,10 @@ export interface Supplier {
   email: string;
   address: string;
   lead_days: number;
+  /** Kategori bahan yang biasa dipasok, dipisah koma. */
+  materials: string;
+  /** Link toko online/marketplace untuk cek harga cepat. */
+  shop_url: string;
   notes: string;
   active: boolean;
   created_at: string;
@@ -242,6 +246,71 @@ export interface ProductionTask {
   created_at: string;
 }
 
+/** Hasil gerbang quality control akhir sebelum pesanan boleh ditutup. */
+export type QcStatus = 'belum' | 'lolos' | 'rework' | 'tidak_wajib';
+
+export type QcWasteUnit = 'lembar' | 'm2' | 'pcs' | 'gram';
+
+/** Catatan QC satu pesanan: hasil, alasan rework, dan waste aktual. */
+export interface QcRecord {
+  status: QcStatus;
+  note: string;
+  waste_qty: number | null;
+  waste_unit: QcWasteUnit | '';
+  waste_note: string;
+  checked_at: string | null;
+  rework_count: number;
+}
+
+/** Tahap desain/SPK sebelum produksi. */
+export type DesignStage =
+  | 'brief'
+  | 'desain'
+  | 'verifikasi'
+  | 'revisi'
+  | 'siap'
+  | 'tidak_wajib';
+
+/** Status pekerjaan tim lapangan (instalasi/pemasangan). */
+export type FieldStatus =
+  | 'belum'
+  | 'dijadwalkan'
+  | 'berangkat'
+  | 'dikerjakan'
+  | 'selesai'
+  | 'batal';
+
+export interface FieldTask {
+  enabled: boolean;
+  status: FieldStatus;
+  scheduled_at: string | null;
+  crew: string;
+  address: string;
+  contact_name: string;
+  note: string;
+  before_url: string;
+  after_url: string;
+  signature: string;
+  completed_at: string | null;
+}
+
+/**
+ * Workflow internal satu pesanan: SPK desain, verifikasi pre-flight, folder
+ * kerja bersama, dan tugas lapangan. Disimpan di kolom orders.workflow.
+ */
+export interface OrderWorkflow {
+  spk_no: string;
+  designer: string;
+  design_stage: DesignStage;
+  design_note: string;
+  folder_url: string;
+  preflight_note: string;
+  verified_at: string | null;
+  verified_by: string;
+  field: FieldTask;
+  updated_at: string | null;
+}
+
 export interface Order {
   id: number;
   code: string;
@@ -270,6 +339,10 @@ export interface Order {
   deadline_at: string | null;
   /** Tahap produksi yang dicentang admin; terlihat di halaman lacak pelanggan. */
   production_tasks?: ProductionTask[];
+  /** Gerbang QC akhir + catatan waste. Pesanan baru wajib lolos sebelum selesai. */
+  qc: QcRecord;
+  /** SPK desain, verifikasi, folder bersama, dan tugas lapangan. */
+  workflow: OrderWorkflow;
   admin_note: string;
   /** Waktu pelanggan mengajukan pembatalan; kosong bila tidak ada permintaan. */
   cancel_requested_at?: string | null;
@@ -451,7 +524,7 @@ export interface AdminIntegrationsStatus {
   siteUrl: string;
   database: {
     ok: boolean;
-    driver: 'neon' | 'local-json';
+    driver: 'postgres' | 'local-json';
     latencyMs: number;
   };
   whatsapp: {

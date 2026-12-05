@@ -3,12 +3,17 @@ import {
   Activity,
   BarChart3,
   Boxes,
+  CalendarDays,
   ClipboardList,
+  Crown,
   FlaskConical,
   Layers3,
+  MapPinned,
   MessageSquareQuote,
+  PenTool,
   Settings2,
   ShoppingCart,
+  Store,
   Tag,
   UsersRound,
   Wallet,
@@ -16,14 +21,19 @@ import {
 } from 'lucide-react';
 
 export type AdminNavKey =
+  | 'owner'
+  | 'studio'
+  | 'field'
   | 'tools'
   | 'physics'
   | 'orders'
   | 'analytics'
+  | 'calendar'
   | 'services'
   | 'customers'
   | 'payments'
   | 'inventory'
+  | 'vendors'
   | 'procurement'
   | 'promos'
   | 'reviews'
@@ -40,9 +50,33 @@ export interface AdminNavItem {
   keywords?: string[];
 }
 
-export const ADMIN_NAV_GROUPS = ['Produksi', 'Operasional', 'Pertumbuhan', 'Pengelolaan'] as const;
+export const ADMIN_NAV_GROUPS = ['Pemilik', 'Produksi', 'Operasional', 'Pertumbuhan', 'Pengelolaan'] as const;
 
 export const ADMIN_NAV: readonly AdminNavItem[] = [
+  {
+    key: 'owner',
+    href: '/admin/pemilik',
+    label: 'Ruang Pemilik',
+    group: 'Pemilik',
+    icon: Crown,
+    keywords: ['yogi', 'owner', 'omzet', 'ringkasan', 'keputusan'],
+  },
+  {
+    key: 'studio',
+    href: '/admin/studio',
+    label: 'Studio & SPK',
+    group: 'Produksi',
+    icon: PenTool,
+    keywords: ['spk', 'desainer', 'verifikasi', 'folder', 'brief'],
+  },
+  {
+    key: 'field',
+    href: '/admin/lapangan',
+    label: 'Tim Lapangan',
+    group: 'Produksi',
+    icon: MapPinned,
+    keywords: ['instalasi', 'survey', 'kru', 'jadwal', 'lapangan'],
+  },
   {
     key: 'tools',
     href: '/admin/tools',
@@ -84,6 +118,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     keywords: ['stok', 'bahan', 'gudang'],
   },
   {
+    key: 'vendors',
+    href: '/admin/vendor',
+    label: 'Vendor & Bahan',
+    group: 'Operasional',
+    icon: Store,
+    keywords: ['vendor', 'pemasok', 'bahan', 'toko', 'restock', 'kontak'],
+  },
+  {
     key: 'procurement',
     href: '/admin/pengadaan',
     label: 'Pengadaan',
@@ -106,6 +148,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pertumbuhan',
     icon: BarChart3,
     keywords: ['laporan', 'omzet', 'statistik'],
+  },
+  {
+    key: 'calendar',
+    href: '/admin/kalender',
+    label: 'Kalender Kampanye',
+    group: 'Pertumbuhan',
+    icon: CalendarDays,
+    keywords: ['kalender', 'libur', 'lebaran', 'hut ri', 'kampanye', 'event'],
   },
   {
     key: 'promos',

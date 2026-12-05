@@ -335,18 +335,18 @@ export function AdminSettingsPage() {
                   <GatewayStatusRow
                     label="Database"
                     detail={
-                      integrations.database.driver === 'neon'
-                        ? `Neon Postgres · ${integrations.database.latencyMs} ms`
+                      integrations.database.driver === 'postgres'
+                        ? `Postgres · ${integrations.database.latencyMs} ms`
                         : `Lokal JSON fallback · ${integrations.database.latencyMs} ms`
                     }
-                    badge={integrations.database.driver === 'neon' ? 'NEON' : 'LOKAL'}
+                    badge={integrations.database.driver === 'postgres' ? 'POSTGRES' : 'LOKAL'}
                     ok={integrations.database.ok}
                   />
                   <GatewayStatusRow
                     label={`WhatsApp (${integrations.whatsapp.provider.toUpperCase()})`}
                     detail={
                       !integrations.whatsapp.configured
-                        ? 'Atur token gateway WhatsApp di Environment Vercel'
+                        ? 'Atur kredensial gateway WhatsApp di environment server (OpenWA / Meta / Fonnte)'
                         : integrations.whatsapp.reachable
                           ? [
                               integrations.whatsapp.device || integrations.whatsapp.sessionStatus,

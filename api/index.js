@@ -543,7 +543,7 @@ function productionTemplateFor(serviceId, category) {
 function cleanLabel(raw) {
 	return raw.replace(/\s+/g, " ").trim();
 }
-function toIso(value) {
+function toIso$1(value) {
 	if (typeof value !== "string" || !value.trim()) return null;
 	const date = new Date(value);
 	return Number.isNaN(date.getTime()) ? null : date.toISOString();
@@ -603,8 +603,8 @@ function sanitizeProductionTasks(input, previous = [], now = Date.now()) {
 		used.add(id);
 		const previousTask = prevById.get(id) ?? (rawId ? prevById.get(rawId) : void 0);
 		const done = item.done === true;
-		const doneAt = done ? toIso(item.done_at) ?? previousTask?.done_at ?? new Date(now).toISOString() : null;
-		const createdAt = toIso(item.created_at) ?? previousTask?.created_at ?? new Date(now).toISOString();
+		const doneAt = done ? toIso$1(item.done_at) ?? previousTask?.done_at ?? new Date(now).toISOString() : null;
+		const createdAt = toIso$1(item.created_at) ?? previousTask?.created_at ?? new Date(now).toISOString();
 		result.push({
 			id,
 			label,
@@ -614,6 +614,378 @@ function sanitizeProductionTasks(input, previous = [], now = Date.now()) {
 		});
 	}
 	return result;
+}
+// src/lib/qc.ts
+var QC_STATUSES = [
+	"belum",
+	"lolos",
+	"rework",
+	"tidak_wajib"
+];
+var QC_WASTE_UNITS = [
+	"lembar",
+	"m2",
+	"pcs",
+	"gram"
+];
+var QC_WASTE_MAX = 1e6;
+function asQcStatus(raw) {
+	return typeof raw === "string" && QC_STATUSES.includes(raw) ? raw : null;
+}
+function asQcWasteUnit(raw) {
+	return typeof raw === "string" && QC_WASTE_UNITS.includes(raw) ? raw : null;
+}
+function emptyQcRecord(status = "tidak_wajib") {
+	return {
+		status,
+		note: "",
+		waste_qty: null,
+		waste_unit: "",
+		waste_note: "",
+		checked_at: null,
+		rework_count: 0
+	};
+}
+function cleanText(raw, max) {
+	return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+function toIso(raw) {
+	if (typeof raw !== "string" || !raw.trim()) return null;
+	const date = new Date(raw);
+	return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+/**
+* Normalisasi data dari JSON lama/kolom baru. Nilai yang tidak dikenal tidak
+* pernah membuat pesanan hilang; fallback-nya adalah `tidak_wajib`.
+*/
+function normalizeQcRecord(raw, fallback = "tidak_wajib") {
+	const directStatus = asQcStatus(raw);
+	if (directStatus) return emptyQcRecord(directStatus);
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return emptyQcRecord(fallback);
+	const row = raw;
+	const status = asQcStatus(row.status) ?? fallback;
+	let wasteQty = null;
+	if (row.waste_qty !== null && row.waste_qty !== void 0 && row.waste_qty !== "") {
+		const n = Number(row.waste_qty);
+		if (Number.isFinite(n) && n >= 0 && n <= 1e6) wasteQty = n;
+	}
+	let wasteUnit = asQcWasteUnit(row.waste_unit) ?? "";
+	if (wasteQty === null || wasteQty <= 0) {
+		wasteQty = null;
+		wasteUnit = "";
+	}
+	const checkedAt = status === "lolos" || status === "rework" ? toIso(row.checked_at) : null;
+	let reworkCount = Number.isFinite(Number(row.rework_count)) ? Math.max(0, Math.floor(Number(row.rework_count))) : 0;
+	if (status === "rework") reworkCount = Math.max(1, reworkCount);
+	return {
+		status,
+		note: cleanText(row.note, 500),
+		waste_qty: wasteQty,
+		waste_unit: wasteUnit,
+		waste_note: cleanText(row.waste_note, 200),
+		checked_at: checkedAt,
+		rework_count: reworkCount
+	};
+}
+/**
+* Terapkan patch parsial ke catatan QC sebelumnya.
+* Mengembalikan string berisi pesan kesalahan bila patch tidak valid.
+*/
+function sanitizeQcPatch(input, previous, now = Date.now()) {
+	if (!input || typeof input !== "object" || Array.isArray(input)) return "Data QC tidak valid.";
+	const row = input;
+	let status = previous.status;
+	if (row.status !== void 0) {
+		const parsed = asQcStatus(row.status);
+		if (!parsed) return "Status QC tidak valid.";
+		status = parsed;
+	}
+	let note = previous.note;
+	if (row.note !== void 0) {
+		if (typeof row.note !== "string") return "Catatan QC harus berupa teks.";
+		note = cleanText(row.note, 501);
+		if (note.length > 500) return `Catatan QC maksimal 500 karakter.`;
+	}
+	let wasteQty = previous.waste_qty;
+	if (row.waste_qty !== void 0) {
+		if (row.waste_qty === null || row.waste_qty === "") wasteQty = null;
+		else {
+			const n = typeof row.waste_qty === "number" ? row.waste_qty : Number(row.waste_qty);
+			if (!Number.isFinite(n) || n < 0 || n > 1e6) return `Waste harus angka 0–${QC_WASTE_MAX.toLocaleString("id-ID")}.`;
+			wasteQty = Math.round(n * 100) / 100;
+		}
+	}
+	let wasteUnit = previous.waste_unit;
+	if (row.waste_unit !== void 0) {
+		if (row.waste_unit === null || row.waste_unit === "") wasteUnit = "";
+		else {
+			const parsed = asQcWasteUnit(row.waste_unit);
+			if (!parsed) return "Satuan waste tidak dikenal.";
+			wasteUnit = parsed;
+		}
+	}
+	let wasteNote = previous.waste_note;
+	if (row.waste_note !== void 0) {
+		if (typeof row.waste_note !== "string") return "Catatan waste harus berupa teks.";
+		wasteNote = cleanText(row.waste_note, 201);
+		if (wasteNote.length > 200) return `Catatan waste maksimal 200 karakter.`;
+	}
+	if (wasteQty !== null && wasteQty <= 0) wasteQty = null;
+	if (wasteQty === null) {
+		wasteUnit = "";
+		wasteNote = "";
+	} else if (!wasteUnit) return "Pilih satuan waste (lembar, m², pcs, atau gram).";
+	if (status === "rework" && note.length < 3) return "Tulis alasan rework minimal 3 karakter.";
+	let checkedAt = previous.checked_at;
+	if (status !== "lolos" && status !== "rework") checkedAt = null;
+	else if (status !== previous.status || !checkedAt) checkedAt = new Date(now).toISOString();
+	let reworkCount = previous.rework_count;
+	if (status === "rework") {
+		if (previous.status !== "rework") reworkCount += 1;
+		reworkCount = Math.max(1, reworkCount);
+	}
+	return {
+		status,
+		note,
+		waste_qty: wasteQty,
+		waste_unit: wasteUnit,
+		waste_note: wasteNote,
+		checked_at: checkedAt,
+		rework_count: reworkCount
+	};
+}
+/** Alasan pesanan belum boleh ditutup; null berarti boleh. */
+function qcCompletionBlocker(qc) {
+	if (!qc || qc.status === "lolos" || qc.status === "tidak_wajib") return null;
+	if (qc.status === "rework") return "QC masih berstatus rework. Perbaiki dulu, lalu catat QC lolos sebelum menutup pesanan.";
+	return "Catat hasil QC (lolos) sebelum menandai pesanan selesai.";
+}
+var DESIGN_STAGES = [
+	{
+		value: "brief",
+		label: "Brief masuk",
+		tone: "neutral"
+	},
+	{
+		value: "desain",
+		label: "Desain",
+		tone: "blue"
+	},
+	{
+		value: "verifikasi",
+		label: "Menunggu verifikasi",
+		tone: "amber"
+	},
+	{
+		value: "revisi",
+		label: "Revisi desain",
+		tone: "rose"
+	},
+	{
+		value: "siap",
+		label: "Siap produksi",
+		tone: "emerald"
+	},
+	{
+		value: "tidak_wajib",
+		label: "Tanpa desain",
+		tone: "neutral"
+	}
+];
+var FIELD_STATUSES = [
+	{
+		value: "belum",
+		label: "Belum dijadwalkan"
+	},
+	{
+		value: "dijadwalkan",
+		label: "Dijadwalkan"
+	},
+	{
+		value: "berangkat",
+		label: "Berangkat"
+	},
+	{
+		value: "dikerjakan",
+		label: "Dikerjakan"
+	},
+	{
+		value: "selesai",
+		label: "Selesai"
+	},
+	{
+		value: "batal",
+		label: "Batal"
+	}
+];
+var DESIGN_VALUES = new Set(DESIGN_STAGES.map((stage) => stage.value));
+var FIELD_VALUES = new Set(FIELD_STATUSES.map((status) => status.value));
+function asDesignStage(value) {
+	return typeof value === "string" && DESIGN_VALUES.has(value) ? value : null;
+}
+function asFieldStatus(value) {
+	return typeof value === "string" && FIELD_VALUES.has(value) ? value : null;
+}
+function designStageLabel(stage) {
+	return DESIGN_STAGES.find((entry) => entry.value === stage)?.label ?? stage;
+}
+function clean(value, max) {
+	return String(value ?? "").trim().slice(0, max);
+}
+function normalizeIso(value) {
+	if (!value) return null;
+	const date = new Date(String(value));
+	return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+function isHttpUrl(value) {
+	try {
+		const url = new URL(value);
+		return url.protocol === "http:" || url.protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+function emptyFieldTask() {
+	return {
+		enabled: false,
+		status: "belum",
+		scheduled_at: null,
+		crew: "",
+		address: "",
+		contact_name: "",
+		note: "",
+		before_url: "",
+		after_url: "",
+		signature: "",
+		completed_at: null
+	};
+}
+function emptyWorkflow(code, overrides = {}) {
+	return {
+		spk_no: `SPK-${code.replace(/^INT-/, "")}`,
+		designer: "",
+		design_stage: "brief",
+		design_note: "",
+		folder_url: "",
+		preflight_note: "",
+		verified_at: null,
+		verified_by: "",
+		field: emptyFieldTask(),
+		updated_at: null,
+		...overrides
+	};
+}
+function normalizeField(raw) {
+	const row = raw && typeof raw === "object" ? raw : {};
+	const status = asFieldStatus(row.status) ?? "belum";
+	return {
+		enabled: row.enabled === true || status !== "belum",
+		status,
+		scheduled_at: normalizeIso(row.scheduled_at),
+		crew: clean(row.crew, 120),
+		address: clean(row.address, 300),
+		contact_name: clean(row.contact_name, 80),
+		note: clean(row.note, 400),
+		before_url: clean(row.before_url, 500),
+		after_url: clean(row.after_url, 500),
+		signature: clean(row.signature, 80),
+		completed_at: normalizeIso(row.completed_at)
+	};
+}
+/** Menyelamatkan data lama yang belum punya workflow. */
+function normalizeWorkflow(raw, code) {
+	const base = emptyWorkflow(code);
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+	const row = raw;
+	const stage = asDesignStage(row.design_stage) ?? base.design_stage;
+	return {
+		spk_no: clean(row.spk_no, 60) || base.spk_no,
+		designer: clean(row.designer, 80),
+		design_stage: stage,
+		design_note: clean(row.design_note, 600),
+		folder_url: clean(row.folder_url, 500),
+		preflight_note: clean(row.preflight_note, 500),
+		verified_at: normalizeIso(row.verified_at),
+		verified_by: clean(row.verified_by, 80),
+		field: normalizeField(row.field),
+		updated_at: normalizeIso(row.updated_at)
+	};
+}
+function fieldPatch(input, previous, now) {
+	const next = { ...previous };
+	if (typeof input.enabled === "boolean") next.enabled = input.enabled;
+	if (input.status !== void 0) {
+		const status = asFieldStatus(input.status);
+		if (!status) return "Status tim lapangan tidak valid.";
+		next.status = status;
+	}
+	if (input.scheduled_at !== void 0) {
+		next.scheduled_at = normalizeIso(input.scheduled_at);
+		if (input.scheduled_at && !next.scheduled_at) return "Jadwal lapangan tidak valid.";
+	}
+	if (input.crew !== void 0) next.crew = clean(input.crew, 120);
+	if (input.address !== void 0) next.address = clean(input.address, 300);
+	if (input.contact_name !== void 0) next.contact_name = clean(input.contact_name, 80);
+	if (input.note !== void 0) next.note = clean(input.note, 400);
+	if (input.before_url !== void 0) next.before_url = clean(input.before_url, 500);
+	if (input.after_url !== void 0) next.after_url = clean(input.after_url, 500);
+	if (input.signature !== void 0) next.signature = clean(input.signature, 80);
+	if (next.before_url && !isHttpUrl(next.before_url)) return "Foto sebelum harus berupa tautan http(s).";
+	if (next.after_url && !isHttpUrl(next.after_url)) return "Foto sesudah harus berupa tautan http(s).";
+	if (next.enabled && next.status !== "belum" && next.status !== "batal" && !next.address) return "Alamat lokasi wajib diisi untuk tugas lapangan.";
+	if (next.status === "selesai") {
+		if (!next.after_url) return "Foto sesudah wajib dilampirkan sebelum tugas lapangan selesai.";
+		if (next.signature.length < 2) return "Nama penerima/tanda tangan wajib diisi.";
+		next.completed_at = next.completed_at ?? new Date(now).toISOString();
+	} else next.completed_at = null;
+	return next;
+}
+/**
+* Validasi patch workflow. Mengembalikan workflow baru atau pesan galat.
+* Verifikasi hanya boleh disahkan bila desainer, folder kerja, dan pre-flight siap.
+*/
+function sanitizeWorkflowPatch(input, previous, actor, code, now = Date.now()) {
+	if (!input || typeof input !== "object" || Array.isArray(input)) return "Data workflow tidak valid.";
+	const row = input;
+	const next = normalizeWorkflow(previous, code);
+	if (row.designer !== void 0) next.designer = clean(row.designer, 80);
+	if (row.design_note !== void 0) next.design_note = clean(row.design_note, 600);
+	if (row.preflight_note !== void 0) next.preflight_note = clean(row.preflight_note, 500);
+	if (row.folder_url !== void 0) next.folder_url = clean(row.folder_url, 500);
+	if (row.design_stage !== void 0) {
+		const stage = asDesignStage(row.design_stage);
+		if (!stage) return "Tahap desain tidak valid.";
+		next.design_stage = stage;
+	}
+	if (next.design_stage === "revisi" && next.design_note.length < 3) return "Alasan revisi wajib diisi minimal 3 karakter.";
+	if (next.design_stage === "siap") {
+		if (!next.designer) return "Nama desainer wajib diisi sebelum verifikasi.";
+		if (!next.folder_url) return "Folder kerja wajib diisi sebelum verifikasi.";
+		if (!next.verified_at) {
+			next.verified_at = new Date(now).toISOString();
+			next.verified_by = clean(actor, 80) || "admin";
+		}
+	} else if (next.design_stage !== "tidak_wajib") {
+		next.verified_at = null;
+		next.verified_by = "";
+	}
+	if (row.field !== void 0) {
+		if (!row.field || typeof row.field !== "object" || Array.isArray(row.field)) return "Data tugas lapangan tidak valid.";
+		const field = fieldPatch(row.field, next.field, now);
+		if (typeof field === "string") return field;
+		next.field = field;
+	}
+	next.updated_at = new Date(now).toISOString();
+	return next;
+}
+/** Gerbang sebelum status pesanan boleh menjadi 'selesai'. */
+function workflowCompletionBlocker(workflow) {
+	if (!workflow) return "Workflow desain/SPK belum diisi.";
+	if (workflow.design_stage === "tidak_wajib") return workflow.field.enabled && workflow.field.status !== "selesai" ? "Tim lapangan belum menyelesaikan pekerjaan." : null;
+	if (workflow.design_stage !== "siap") return `Desain belum siap produksi (tahap: ${designStageLabel(workflow.design_stage)}).`;
+	if (!workflow.verified_at) return "Verifikasi desain belum dikunci.";
+	if (workflow.field.enabled && workflow.field.status !== "selesai") return "Tim lapangan belum menyelesaikan pekerjaan.";
+	return null;
 }
 // src/lib/catalog-data.ts
 var INITIAL_PAYMENT_SETTINGS = {
@@ -2039,6 +2411,14 @@ var INITIAL_ORDERS = [
 		status: "dikerjakan",
 		deadline_at: new Date(Date.now() + 1728e5).toISOString(),
 		production_tasks: seedProductionTasks("logo", "design", 2),
+		qc: emptyQcRecord("belum"),
+		workflow: emptyWorkflow("INT-011226001", {
+			designer: "Dinda",
+			design_stage: "desain",
+			design_note: "Konsep 1 monokrom + tembaga sedang difinalkan.",
+			folder_url: "https://drive.google.com/drive/folders/kopi-sumbu-kerja",
+			preflight_note: "Vektor AI, CMYK, teks sudah outline."
+		}),
 		admin_note: "Konsep 1 dan 2 sudah masuk tahap vektorisasi.",
 		snapshot: {
 			version: 1,
@@ -2115,6 +2495,14 @@ var INITIAL_ORDERS = [
 		status: "menunggu",
 		deadline_at: new Date(Date.now() + 18e6).toISOString(),
 		production_tasks: seedProductionTasks("spanduk-flexi", "print", 0),
+		qc: emptyQcRecord("belum"),
+		workflow: emptyWorkflow("INT-011226002", {
+			designer: "Bagas",
+			design_stage: "verifikasi",
+			design_note: "Layout 300x200 cm, mata ayam 50 cm sudah siap dicek.",
+			folder_url: "https://drive.google.com/drive/folders/booth-banner-kerja",
+			preflight_note: "Resolusi 150 dpi, bleed 2 cm, mode CMYK."
+		}),
 		admin_note: "Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.",
 		snapshot: {
 			version: 1,
@@ -2189,6 +2577,20 @@ var INITIAL_ORDERS = [
 		status: "selesai",
 		deadline_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString(),
 		production_tasks: seedProductionTasks("kaos-dtf", "print", 7),
+		qc: {
+			...emptyQcRecord("lolos"),
+			note: "Warna, potong, dan mata ayam sudah diperiksa.",
+			checked_at: "2026-12-01T09:30:00.000Z"
+		},
+		workflow: emptyWorkflow("INT-301126001", {
+			designer: "Dinda",
+			design_stage: "siap",
+			design_note: "Mockup depan-belakang disetujui klien.",
+			folder_url: "https://drive.google.com/drive/folders/kaos-panitia-kerja",
+			preflight_note: "300 dpi, DTF mirror, ukuran cetak sesuai.",
+			verified_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString(),
+			verified_by: "Yogi"
+		}),
 		admin_note: "Sudah dipacking dan diambil kurir.",
 		snapshot: {
 			version: 1,
@@ -2251,6 +2653,21 @@ var INITIAL_ORDERS = [
 		status: "revisi",
 		deadline_at: new Date(Date.now() + 864e5).toISOString(),
 		production_tasks: seedProductionTasks("kartu-nama", "print", 3),
+		qc: {
+			...emptyQcRecord("rework"),
+			note: "Margin QR terlalu mepet; layout perlu digeser 5 mm.",
+			waste_qty: 2,
+			waste_unit: "lembar",
+			checked_at: "2026-11-30T14:10:00.000Z",
+			rework_count: 1
+		},
+		workflow: emptyWorkflow("INT-291126003", {
+			designer: "Bagas",
+			design_stage: "revisi",
+			design_note: "Geser margin QR 5 mm dan kirim proof v2.",
+			folder_url: "https://drive.google.com/drive/folders/kartu-nama-kerja",
+			preflight_note: "Ukuran jadi 90x55 mm, bleed 3 mm."
+		}),
 		admin_note: "Klien minta penyesuaian margin QR pada sisi belakang.",
 		snapshot: {
 			version: 1,
@@ -2313,6 +2730,14 @@ var INITIAL_ORDERS = [
 		status: "selesai",
 		deadline_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString(),
 		production_tasks: seedProductionTasks("kemasan", "print", 7),
+		qc: emptyQcRecord("tidak_wajib"),
+		workflow: emptyWorkflow("INT-281126002", {
+			designer: "Dinda",
+			design_stage: "tidak_wajib",
+			design_note: "Master desain sudah diserahkan, tanpa produksi cetak.",
+			folder_url: "https://drive.google.com/drive/folders/kemasan-master",
+			preflight_note: "File master final, tidak perlu verifikasi produksi."
+		}),
 		admin_note: "Master PDF & AI dikirim via Drive.",
 		snapshot: null,
 		created_at: (/* @__PURE__ */ new Date(Date.now() - 5184e5)).toISOString(),
@@ -2469,6 +2894,8 @@ function normalizeSupplierInput(input) {
 		email: String(input.email ?? "").trim().toLowerCase(),
 		address: String(input.address ?? "").trim(),
 		lead_days: Number.isFinite(lead) ? Math.round(lead) : 0,
+		materials: String(input.materials ?? "").trim(),
+		shop_url: String(input.shop_url ?? "").trim(),
 		notes: String(input.notes ?? "").trim()
 	};
 }
@@ -2481,6 +2908,13 @@ function validateSupplierInput(input) {
 	if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) return "Alamat email pemasok tidak valid.";
 	if (values.email.length > 160) return "Email pemasok maksimal 160 karakter.";
 	if (values.address.length > 240) return "Alamat pemasok maksimal 240 karakter.";
+	if (values.materials.length > 160) return "Daftar bahan maksimal 160 karakter.";
+	if (values.shop_url) try {
+		const url = new URL(values.shop_url);
+		if (url.protocol !== "http:" && url.protocol !== "https:") return "Link toko harus http(s).";
+	} catch {
+		return "Link toko online tidak valid.";
+	}
 	if (values.notes.length > 300) return "Catatan pemasok maksimal 300 karakter.";
 	if (!Number.isInteger(values.lead_days) || values.lead_days < 0 || values.lead_days > 90) return "Estimasi hari kirim harus 0 sampai 90 hari.";
 	return null;
@@ -2758,6 +3192,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
           deadline date,
           deadline_at timestamptz,
           production_tasks jsonb not null default '[]'::jsonb,
+          qc jsonb not null default '{}'::jsonb,
+          workflow jsonb not null default '{}'::jsonb,
           status text not null default 'menunggu',
           cancel_requested_at timestamptz,
           cancel_reason text not null default '',
@@ -2896,11 +3332,15 @@ async function ensureNeonSchema(sql, databaseUrl) {
         email text not null default '',
         address text not null default '',
         lead_days int not null default 0 check (lead_days >= 0),
+        materials text not null default '',
+        shop_url text not null default '',
         notes text not null default '',
         active boolean not null default true,
         created_at timestamptz not null default now(),
         updated_at timestamptz not null default now()
       )`);
+			await sql.query(`alter table suppliers add column if not exists materials text not null default ''`);
+			await sql.query(`alter table suppliers add column if not exists shop_url text not null default ''`);
 			await sql.query(`create unique index if not exists suppliers_name_ci_idx on suppliers (lower(name))`);
 			await sql.query(`create table if not exists purchase_orders (
         id text primary key,
@@ -2924,6 +3364,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
 			await sql.query(`alter table orders add column if not exists cancel_requested_at timestamptz`);
 			await sql.query(`alter table orders add column if not exists cancel_reason text not null default ''`);
 			await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
+			await sql.query(`alter table orders add column if not exists qc jsonb not null default '{}'::jsonb`);
+			await sql.query(`alter table orders add column if not exists workflow jsonb not null default '{}'::jsonb`);
 			await sql.query(`create table if not exists push_subscriptions (
         endpoint text primary key,
         p256dh text not null,
@@ -3156,7 +3598,9 @@ function readLocalStore() {
 		for (const svc of base.services) if (!services.some((s) => s.id === svc.id)) services.push(structuredClone(svc));
 		const orders = (parsed.orders ?? base.orders).map((order) => ({
 			...order,
-			production_tasks: sanitizeProductionTasks(order.production_tasks ?? [], [], Date.now()) ?? []
+			production_tasks: sanitizeProductionTasks(order.production_tasks ?? [], [], Date.now()) ?? [],
+			qc: normalizeQcRecord(order.qc),
+			workflow: normalizeWorkflow(order.workflow, order.code)
 		}));
 		return {
 			...base,
@@ -3170,7 +3614,11 @@ function readLocalStore() {
 			customers: parsed.customers ?? [],
 			inventoryItems: parsed.inventoryItems ?? [],
 			inventoryMovements: parsed.inventoryMovements ?? [],
-			suppliers: parsed.suppliers ?? [],
+			suppliers: (parsed.suppliers ?? []).map((supplier) => ({
+				...supplier,
+				materials: String(supplier.materials ?? ""),
+				shop_url: String(supplier.shop_url ?? "")
+			})),
 			purchaseOrders: (parsed.purchaseOrders ?? []).map((order) => ({
 				...order,
 				lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status))
@@ -3228,6 +3676,8 @@ function mapPgOrder(row, unitLabel = "paket") {
 		cancel_reason: String(row.cancel_reason ?? ""),
 		deadline_at: row.deadline_at ? new Date(String(row.deadline_at)).toISOString() : row.deadline ? new Date(String(row.deadline)).toISOString() : null,
 		production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
+		qc: normalizeQcRecord(row.qc),
+		workflow: normalizeWorkflow(row.workflow, String(row.code ?? "")),
 		admin_note: String(row.note ?? ""),
 		snapshot: row.options ?? null,
 		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -3268,6 +3718,8 @@ function mapPgSupplier(row) {
 		email: String(row.email ?? ""),
 		address: String(row.address ?? ""),
 		lead_days: Number(row.lead_days ?? 0),
+		materials: String(row.materials ?? ""),
+		shop_url: String(row.shop_url ?? ""),
 		notes: String(row.notes ?? ""),
 		active: Boolean(row.active),
 		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -3996,6 +4448,8 @@ var storeRepo = {
 				status: "menunggu",
 				deadline_at: input.deadlineAt,
 				production_tasks: defaultProductionTasks(input.service.id, input.service.category),
+				qc: emptyQcRecord("belum"),
+				workflow: emptyWorkflow(code),
 				admin_note: "",
 				cancel_requested_at: null,
 				cancel_reason: "",
@@ -4026,11 +4480,11 @@ var storeRepo = {
          code, name, wa, service_id, service_label, brief, ref_link, file_url,
          deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
          qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
-         production_tasks
+         production_tasks, qc, workflow
        ) values (
          $1,$2,$3,$4,$5,$6,$7,$7,
          $8,$9,'menunggu',$10,$11,$12,$13,
-         $14,$15,$16,$17,$18,false,'unpaid',$19,$20
+         $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22
        ) returning *`, [
 			code,
 			input.name,
@@ -4051,7 +4505,9 @@ var storeRepo = {
 			input.unitRate,
 			input.snapshot ? JSON.stringify(input.snapshot) : null,
 			accessToken,
-			JSON.stringify(defaultProductionTasks(input.service.id, input.service.category))
+			JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
+			JSON.stringify(emptyQcRecord("belum")),
+			JSON.stringify(emptyWorkflow(code))
 		]))[0], input.service.unit_label);
 	},
 	async saveManualPaymentProof(code, note) {
@@ -4140,6 +4596,8 @@ var storeRepo = {
 			if (patch.admin_note !== void 0) order.admin_note = patch.admin_note;
 			if (patch.deadline_at !== void 0) order.deadline_at = patch.deadline_at;
 			if (patch.production_tasks !== void 0) order.production_tasks = patch.production_tasks;
+			if (patch.qc !== void 0) order.qc = patch.qc;
+			if (patch.workflow !== void 0) order.workflow = patch.workflow;
 			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
 			writeLocalStore(store);
 			return order;
@@ -4155,6 +4613,8 @@ var storeRepo = {
 		const nextNote = patch.admin_note !== void 0 ? patch.admin_note : order.admin_note;
 		const nextDeadline = patch.deadline_at !== void 0 ? patch.deadline_at : order.deadline_at;
 		const nextTasks = patch.production_tasks !== void 0 ? patch.production_tasks : order.production_tasks ?? [];
+		const nextQc = patch.qc !== void 0 ? patch.qc : order.qc ?? normalizeQcRecord(null);
+		const nextWorkflow = patch.workflow !== void 0 ? patch.workflow : order.workflow;
 		await sql.query(`update orders set
          status = $2,
          paid = $3,
@@ -4165,6 +4625,8 @@ var storeRepo = {
          deadline_at = $7,
          deadline = $8,
          production_tasks = $9,
+         qc = $10,
+         workflow = $11,
          updated_at = now()
        where id = $1`, [
 			order.id,
@@ -4175,7 +4637,9 @@ var storeRepo = {
 			nextNote,
 			nextDeadline,
 			nextDeadline ? nextDeadline.slice(0, 10) : null,
-			JSON.stringify(nextTasks)
+			JSON.stringify(nextTasks),
+			JSON.stringify(nextQc),
+			JSON.stringify(nextWorkflow)
 		]);
 		return this.getOrderByCode(clean);
 	},
@@ -4776,7 +5240,7 @@ var storeRepo = {
 	async getSuppliers(includeInactive = false) {
 		const sql = await getReadySql();
 		if (!sql) return readLocalStore().suppliers.filter((supplier) => includeInactive || supplier.active).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "id"));
-		return (await sql.query(`select id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at
+		return (await sql.query(`select id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at
        from suppliers ${includeInactive ? "" : "where active = true"}
        order by active desc, lower(name) asc`)).map(mapPgSupplier);
 	},
@@ -4797,9 +5261,9 @@ var storeRepo = {
 			writeLocalStore(store);
 			return supplier;
 		}
-		return mapPgSupplier((await sql.query(`insert into suppliers (id, name, contact_name, wa, email, address, lead_days, notes)
-       values ($1,$2,$3,$4,$5,$6,$7,$8)
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`, [
+		return mapPgSupplier((await sql.query(`insert into suppliers (id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       returning id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at`, [
 			id,
 			input.name,
 			input.contact_name,
@@ -4807,6 +5271,8 @@ var storeRepo = {
 			input.email,
 			input.address,
 			input.lead_days,
+			input.materials,
+			input.shop_url,
 			input.notes
 		]))[0]);
 	},
@@ -4825,9 +5291,9 @@ var storeRepo = {
 			return store.suppliers[index];
 		}
 		const rows = await sql.query(`update suppliers
-       set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, notes=$8, active=$9, updated_at=now()
+       set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, materials=$8, shop_url=$9, notes=$10, active=$11, updated_at=now()
        where id=$1
-       returning id, name, contact_name, wa, email, address, lead_days, notes, active, created_at, updated_at`, [
+       returning id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at`, [
 			id,
 			patch.name,
 			patch.contact_name,
@@ -4835,6 +5301,8 @@ var storeRepo = {
 			patch.email,
 			patch.address,
 			patch.lead_days,
+			patch.materials,
+			patch.shop_url,
 			patch.notes,
 			patch.active
 		]);
@@ -5872,8 +6340,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "216b03d2",
-		builtAt: "2026-12-05T12:08:43.995Z",
+		commit: "db127a8c",
+		builtAt: "2026-12-05T13:21:44.731Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -8280,13 +8748,42 @@ function mountAdminRoutes(app) {
 			if (!sanitized) return res.status(400).json({ error: "Checklist produksi tidak valid." });
 			nextProductionTasks = sanitized;
 		}
-		if (body.status && body.status !== existing.status) {
-			const nextStatus = asStatus(String(body.status));
-			if (!canTransition(existing.status, nextStatus) && !body.forceStatus) return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${nextStatus} tidak valid.` });
-			if (nextStatus === "selesai") {
+		const currentQc = normalizeQcRecord(existing.qc);
+		let nextQc;
+		if (body.qc !== void 0) {
+			const parsed = sanitizeQcPatch(body.qc, currentQc);
+			if (typeof parsed === "string") return res.status(400).json({ error: parsed });
+			nextQc = parsed;
+		}
+		const effectiveQc = nextQc ?? currentQc;
+		let nextWorkflow;
+		if (body.workflow !== void 0) {
+			const parsed = sanitizeWorkflowPatch(body.workflow, existing.workflow, auth.actor, code);
+			if (typeof parsed === "string") return res.status(400).json({ error: parsed });
+			nextWorkflow = parsed;
+		}
+		const effectiveWorkflow = nextWorkflow ?? existing.workflow;
+		const requestedStatus = body.status ? asStatus(String(body.status)) : existing.status;
+		const statusChanges = Boolean(body.status && requestedStatus !== existing.status);
+		if (statusChanges) {
+			if (!canTransition(existing.status, requestedStatus) && !body.forceStatus) return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
+			if (requestedStatus === "selesai") {
 				const [latestProof] = await storeRepo.getOrderProofs(code, 1);
 				if (latestProof && latestProof.status !== "disetujui") return res.status(409).json({ error: latestProof.status === "menunggu" ? "Proof desain terbaru masih menunggu persetujuan pelanggan." : "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan." });
 			}
+		}
+		if (existing.status === "selesai" && !statusChanges && nextQc && nextQc.status !== "lolos" && nextQc.status !== "tidak_wajib") return res.status(409).json({ error: "Pesanan sudah selesai. Ubah status ke Dikerjakan dulu sebelum mencatat QC ulang." });
+		if (requestedStatus === "selesai") {
+			const workflowBlocker = workflowCompletionBlocker(effectiveWorkflow);
+			if (workflowBlocker) return res.status(409).json({
+				error: workflowBlocker,
+				designStage: effectiveWorkflow.design_stage
+			});
+			const qcBlocker = qcCompletionBlocker(effectiveQc);
+			if (qcBlocker) return res.status(409).json({
+				error: qcBlocker,
+				qcStatus: effectiveQc.status
+			});
 		}
 		const updated = await storeRepo.updateOrder(code, {
 			status: body.status ? asStatus(String(body.status)) : void 0,
@@ -8295,10 +8792,12 @@ function mountAdminRoutes(app) {
 			price: body.price !== void 0 ? body.price === null || body.price === "" ? null : Math.max(0, Number(body.price)) : void 0,
 			admin_note: body.admin_note !== void 0 ? String(body.admin_note) : void 0,
 			deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0,
-			production_tasks: nextProductionTasks
+			production_tasks: nextProductionTasks,
+			qc: nextQc,
+			workflow: nextWorkflow
 		});
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-		await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}`);
+		await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}, qc=${updated.qc.status}, desain=${updated.workflow.design_stage}`);
 		const env = getEnv();
 		if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
 			const msg = formatStudioWhatsAppStatusUpdate({
@@ -8366,8 +8865,20 @@ function mountAdminRoutes(app) {
 		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
 		const { codes, status, paid } = req.body ?? {};
 		if (!Array.isArray(codes) || codes.length === 0) return res.status(400).json({ error: "Pilih minimal satu pesanan." });
+		const requestedStatus = status ? asStatus(String(status)) : void 0;
+		if (requestedStatus === "selesai") for (const raw of codes.map(String)) {
+			const code = normalizeCode(raw);
+			const order = await storeRepo.getOrderByCode(code);
+			if (!order) continue;
+			const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+			if (latestProof && latestProof.status !== "disetujui") return res.status(409).json({ error: `Pesanan ${code}: proof desain belum disetujui pelanggan.` });
+			const workflowBlocker = workflowCompletionBlocker(order.workflow);
+			if (workflowBlocker) return res.status(409).json({ error: `Pesanan ${code}: ${workflowBlocker}` });
+			const qcBlocker = qcCompletionBlocker(order.qc);
+			if (qcBlocker) return res.status(409).json({ error: `Pesanan ${code}: ${qcBlocker}` });
+		}
 		const updated = await storeRepo.bulkUpdateOrders(codes.map(String), {
-			status: status ? asStatus(String(status)) : void 0,
+			status: requestedStatus,
 			paid: typeof paid === "boolean" ? paid : void 0
 		});
 		await storeRepo.addAudit(auth.actor, "ORDER_BULK_UPDATE", `${updated} pesanan`, `status=${status || "-"}, paid=${String(paid)}`);

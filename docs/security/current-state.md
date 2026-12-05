@@ -8,7 +8,7 @@
 
 | Area | Status |
 | --- | --- |
-| Autentikasi admin | Token HMAC stateless, 7 hari, disimpan di memori tab |
+| Autentikasi admin | Token HMAC stateless, 7 hari, disimpan di sessionStorage tab |
 | Otorisasi admin | Setiap route memanggil `verifyAdminHeader(req)` sendiri; belum ada peran |
 | Identitas pelanggan | Nomor WhatsApp di header `x-customer-wa`; belum ada OTP |
 | Pembatas laju | Login, tulis, pencarian pesanan, pencarian pelanggan, webhook |
@@ -26,8 +26,9 @@
   **secret acak per proses** (`EPHEMERAL_ADMIN_SECRET`).
 - Password: `ADMIN_PASSWORD` (env) atau akun di `admin_accounts` dengan hash **scrypt**
   (garam per akun, 64 byte, `timingSafeEqual`).
-- Token klien hanya di memori (`setAdminToken`), tidak di `localStorage`/`sessionStorage`;
-  refresh halaman berarti login ulang.
+- Token klien disimpan di `sessionStorage` (`setAdminToken`), bukan `localStorage`:
+  refresh tidak memaksa login, tetapi token tidak dibagikan ke tab lain dan hilang saat tab ditutup.
+  Risiko XSS tetap sama seperti token bearer lain; jangan menaruh markup tak tepercaya di konsol.
 - Login & setup awal memakai `authLimiter` (20 percobaan / 15 menit / IP).
 - Login gagal menulis audit `ADMIN_LOGIN_FAILED` tanpa menyimpan kata sandi.
 - **Produksi tanpa `ADMIN_SECRET`**: `POST /api/admin/login` dan `/api/admin/bootstrap`
