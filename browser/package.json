@@ -1,0 +1,31 @@
+{
+  "name": "nusa-browser",
+  "productName": "Nusa Browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser desktop ringan, cepat, dan lokal untuk Windows",
+  "author": "Yogi",
+  "license": "MIT",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.intorma.nusa",
+    "productName": "Nusa Browser",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["main.js", "preload.js", "ui/**/*"],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.png",
+      "target": [{ "target": "portable", "arch": ["x64"] }]
+    },
+    "portable": { "artifactName": "NusaBrowser-${version}-portable.exe" }
+  }
+}

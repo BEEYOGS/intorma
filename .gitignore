@@ -13,3 +13,7 @@ coverage/
 *.zip
 .env*
 !.env.example
+
+# ikon build Nusa Browser
+!browser/build/
+!browser/build/icon.png
