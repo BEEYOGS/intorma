@@ -11,7 +11,7 @@ const PAGES = {
   security: { label: 'keamanan', eyebrow: 'pertahanan', title: 'Keamanan', desc: 'Port terbuka, percobaan masuk, sesi konsol, dan jejak audit.' },
   deploy: { label: 'deploy', eyebrow: 'operasional', title: 'Deploy', desc: 'Kirim perubahan dari GitHub ke server tanpa upacara.' },
   files: { label: 'berkas', eyebrow: 'operasional', title: 'Berkas', desc: 'Jelajahi dan kelola berkas di area kerja server.' },
-  whatsapp: { label: 'whatsapp', eyebrow: 'operasional', title: 'WhatsApp', desc: 'Status gateway, sesi perangkat, dan uji kirim pesan.' },
+  whatsapp: { label: 'WhatsApp', eyebrow: 'operasional', title: 'WhatsApp', desc: 'Status gateway, sesi perangkat, dan uji kirim pesan.' },
   backups: { label: 'backup', eyebrow: 'operasional', title: 'Backup', desc: 'Cadangan PostgreSQL dan retensi berkas.' },
   settings: { label: 'pengaturan', eyebrow: 'sistem', title: 'Pengaturan', desc: 'Tampilan, notifikasi, keamanan, dan informasi konsol.' }
 };
@@ -567,7 +567,7 @@ function updateChrome() {
     const overviewBadge = $('#badge-overview'); if (overviewBadge) { overviewBadge.textContent = String(snapshot.servicesOk); overviewBadge.className = 'nav-badge accent'; }
   }
   const themeBtn = $('#theme-btn');
-  if (themeBtn) themeBtn.innerHTML = icon(document.documentElement.dataset.theme === 'light' ? 'sun' : 'moon', 17);
+  if (themeBtn) themeBtn.innerHTML = icon(document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun', 17);
   const version = $('#version-line'); if (version && state.meta) version.textContent = `v${state.meta.version}`;
 }
 
@@ -1464,7 +1464,9 @@ function chartColors() {
     primary: style.getPropertyValue("--chart-primary").trim() || "#ededed",
     secondary: style.getPropertyValue("--chart-secondary").trim() || "#73737a",
     info: style.getPropertyValue("--info").trim() || "#6aa8ff",
-    warn: style.getPropertyValue("--warn").trim() || "#e2b341"
+    warn: style.getPropertyValue("--warn").trim() || "#e2b341",
+    rx: style.getPropertyValue("--chart-rx").trim() || style.getPropertyValue("--info").trim() || "#3ecf8e",
+    tx: style.getPropertyValue("--chart-tx").trim() || style.getPropertyValue("--warn").trim() || "#f5a623"
   };
 }
 
@@ -1479,12 +1481,12 @@ function drawOverviewTrend(samples) {
 }
 
 function drawHistoryCharts(samples) {
-  const { primary, secondary, info, warn } = chartColors();
+  const { primary, secondary, rx, tx } = chartColors();
   drawSeriesChart($("#chart-cpu"), samples, [{ color: primary, value: (sample) => sample.cpu }], { max: 100, unit: "%" });
   drawSeriesChart($("#chart-mem"), samples, [{ color: secondary, value: (sample) => sample.mem }], { max: 100, unit: "%" });
   const netMax = Math.max(1, ...samples.map((sample) => Math.max(Number(sample.rx || 0), Number(sample.tx || 0)))) * 8 / 1e6 * 1.15;
   drawSeriesChart($("#chart-net"), samples, [
-    { color: info, value: (sample) => Number(sample.rx || 0) * 8 / 1e6 },
-    { color: warn, value: (sample) => Number(sample.tx || 0) * 8 / 1e6 }
+    { color: rx, value: (sample) => Number(sample.rx || 0) * 8 / 1e6 },
+    { color: tx, value: (sample) => Number(sample.tx || 0) * 8 / 1e6 }
   ], { max: netMax, unit: "M" });
 }
