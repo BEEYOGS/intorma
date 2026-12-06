@@ -24,7 +24,7 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(HERE, 'data'));
 const LEGACY_DIR = path.resolve(process.env.LEGACY_DATA_DIR || '/opt/dashboard');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
-const VERSION = '5.1.0';
+const VERSION = '5.1.1';
 const STARTED_AT = Date.now();
 const REFRESH_MS = clamp(Number(process.env.REFRESH_MS) || 8000, 4000, 60000);
 const COOKIE = 'intorma_console';
@@ -246,10 +246,27 @@ async function refreshStatic(force = false) {
   return changed;
 }
 
+// Aset diberi cap versi di HTML agar peramban dan edge cache tidak menyajikan
+// CSS/JS lama setelah deploy (Cloudflare memberi TTL peramban sendiri).
+let versionedIndex = { signature: '', asset: null };
+function withAssetVersions(asset) {
+  const css = staticFiles.get('/styles.css');
+  const js = staticFiles.get('/app.js');
+  const signature = `${asset.etag}|${css?.etag || ''}|${js?.etag || ''}`;
+  if (versionedIndex.signature === signature) return versionedIndex.asset;
+  const tag = (entry) => (entry ? entry.etag.replace(/"/g, '').slice(0, 10) : 'dev');
+  const body = Buffer.from(asset.body.toString('utf8')
+    .replace('/styles.css"', `/styles.css?v=${tag(css)}"`)
+    .replace('/app.js"', `/app.js?v=${tag(js)}"`), 'utf8');
+  versionedIndex = { signature, asset: buildAsset('index.html', body, { mtimeMs: asset.mtimeMs }) };
+  return versionedIndex.asset;
+}
+
 function serveStatic(req, res, pathname) {
   const key = pathname === '/' ? '/index.html' : pathname;
-  const asset = staticFiles.get(key);
+  let asset = staticFiles.get(key);
   if (!asset) return false;
+  if (key === '/index.html') asset = withAssetVersions(asset);
   const isFont = key.startsWith('/fonts/');
   res.setHeader('Content-Type', asset.type);
   res.setHeader('Cache-Control', isFont ? 'public, max-age=31536000, immutable' : 'no-cache');
