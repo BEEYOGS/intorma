@@ -209,6 +209,7 @@ async function api(path, options = {}) {
   try { data = await response.json(); } catch { /* respons kosong */ }
   if (response.status === 401) { showLogin(); throw new Error('sesi konsol berakhir — masuk kembali'); }
   if (!response.ok || data?.ok === false) throw new Error(data?.error || `HTTP ${response.status}`);
+  state.lastUpdate = Date.now();
   return data;
 }
 

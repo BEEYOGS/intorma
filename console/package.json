@@ -1,6 +1,6 @@
 {
   "name": "intorma-console",
-  "version": "6.0.1",
+  "version": "6.0.2",
   "private": true,
   "type": "module",
   "description": "Konsol operasi ringan untuk home server in.torma",
