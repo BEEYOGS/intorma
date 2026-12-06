@@ -2,7 +2,7 @@ const { app, BrowserWindow, Menu, ipcMain, session, shell, clipboard } = require
 const path = require('node:path');
 const fs = require('node:fs');
 
-const PARTITION = 'persist:nusa';
+const PARTITION = 'persist:intbrowser';
 const isDev = process.argv.includes('--dev');
 let mainWindow = null;
 let downloadSeq = 0;
@@ -108,11 +108,11 @@ function createWindow() {
     minWidth: 980,
     minHeight: 620,
     show: false,
-    backgroundColor: '#0b0b0c',
+    backgroundColor: '#0a0a0b',
     icon: path.join(__dirname, 'build', 'icon.png'),
     ...(process.platform === 'win32' ? {
       titleBarStyle: 'hidden',
-      titleBarOverlay: { color: '#0b0b0c', symbolColor: '#e8e8ea', height: 44 }
+      titleBarOverlay: { color: '#0b0b0c', symbolColor: '#e8e8ea', height: 42 }
     } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -295,17 +295,17 @@ ipcMain.handle('app:info', () => ({
 ipcMain.on('ui:theme', (event, theme) => {
   if (!mainWindow) return;
   const light = theme === 'light';
-  mainWindow.setBackgroundColor(light ? '#f4f3ef' : '#0b0b0c');
+  mainWindow.setBackgroundColor(light ? '#f5f5f3' : '#0a0a0b');
   if (process.platform !== 'win32') return;
   mainWindow.setTitleBarOverlay({
-    color: light ? '#f7f7f4' : '#0b0b0c',
-    symbolColor: light ? '#1b1b1d' : '#e8e8ea',
-    height: 44
+    color: light ? '#f9f9f7' : '#0b0b0c',
+    symbolColor: light ? '#121214' : '#e8e8ea',
+    height: 42
   });
 });
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('dev.intorma.nusa');
+  app.setAppUserModelId('dev.intorma.intbrowser');
   Menu.setApplicationMenu(null);
   loadDownloads();
   setupSession();

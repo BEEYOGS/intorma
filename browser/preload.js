@@ -6,7 +6,7 @@ function subscribe(channel, callback) {
   return () => ipcRenderer.removeListener(channel, handler);
 }
 
-contextBridge.exposeInMainWorld('nusa', {
+contextBridge.exposeInMainWorld('intbrowser', {
   platform: process.platform,
   info: () => ipcRenderer.invoke('app:info'),
   setTheme: (theme) => ipcRenderer.send('ui:theme', theme),

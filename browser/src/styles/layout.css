@@ -1,0 +1,92 @@
+.app-shell {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+}
+
+.chrome {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  background: var(--bg-chrome);
+  backdrop-filter: blur(22px) saturate(1.05);
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.webviews {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+}
+.webviews webview {
+  display: none;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #ffffff;
+}
+.webviews webview.is-active {
+  display: flex;
+}
+
+.loadbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+.loadbar.is-on { opacity: 1; }
+.loadbar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--fg-dim), transparent);
+  animation: loadslide 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes loadslide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(350%); }
+}
+
+.fade-enter-active, .fade-leave-active { transition: opacity 180ms ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
+body.is-web-fullscreen .chrome,
+body.is-web-fullscreen .rail { display: none !important; }
+body.is-web-fullscreen .workspace { display: block; }
+body.is-web-fullscreen .stage { position: fixed; inset: 0; }
+body.is-web-fullscreen .webviews,
+body.is-web-fullscreen .webviews webview.is-active {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+body[data-platform='win32'] .tabbar { padding-right: 146px; }
+
+@media (max-height: 680px) {
+  :root { --tabbar-h: 38px; --toolbar-h: 44px; }
+}
