@@ -86,6 +86,7 @@ const ICONS = {
   download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
   upload: '<path d="M12 21V9"/><path d="m7 14 5-5 5 5"/><path d="M5 3h14"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z"/>',
+  rename: '<path d="M4 7V4h16v3"/><path d="M12 4v16"/><path d="M9 20h6"/>',
   trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
@@ -140,7 +141,7 @@ function fmtUptime(seconds) {
   const days = Math.floor(total / 86400);
   const hours = Math.floor((total % 86400) / 3600);
   const minutes = Math.floor((total % 3600) / 60);
-  if (days) return `${days} hr ${hours} jam`;
+  if (days) return `${days} hari ${hours} jam`;
   if (hours) return `${hours} jam ${minutes} mnt`;
   return `${minutes} mnt`;
 }
@@ -288,12 +289,14 @@ function promptDialog({ title, message, value = '', placeholder = '', confirmLab
 }
 
 function openLogs(title, subtitle) {
-  openModal({ title, eyebrow: 'log', subtitle, body: `<div class="log-loading"><span class="spinner"></span>mengambil log…</div>` });
+  openModal({ title, eyebrow: 'log', subtitle, body: `<div class="log-loading"><span class="spinner"></span>mengambil log…</div>`, footer: `<button class="btn ghost" data-action="copy-log">${icon('copy', 15)} Salin</button><button class="btn ghost" data-action="modal-cancel">Tutup</button>` });
 }
 
 function setLogs(text) {
   const body = $('#modal-root .modal-body');
-  if (body) body.innerHTML = `<pre class="log-block">${esc(text || '(log kosong)')}</pre>`;
+  if (!body) return;
+  body.innerHTML = `<pre class="log-block" id="modal-log">${esc(text || '(log kosong)')}</pre>`;
+  body.scrollTop = body.scrollHeight;
 }
 
 function skeletonBlock() {
@@ -310,7 +313,7 @@ function navHtml() {
 }
 
 function shellHtml() {
-  return `<div class="app-shell"><div class="sidebar-scrim" data-action="close-sidebar"></div><aside class="sidebar" aria-label="Navigasi konsol"><a class="brand" href="#/overview" data-nav="overview" aria-label="in.torma.dev — konsol operasi"><span class="brand-lockup brand-lockup--on-dark" role="img" aria-label="in.torma.dev — Creative without idea"><img class="brand-logo" src="/intorma-logo-white.svg" alt=""><span class="brand-dev">.DEV</span></span><span class="brand-lockup brand-lockup--on-light" role="img" aria-label="in.torma.dev — Creative without idea"><img class="brand-logo" src="/intorma-logo-dark.svg" alt=""><span class="brand-dev">.DEV</span></span></a><nav class="nav">${navHtml()}</nav><div class="sidebar-bottom"><div class="host-mini"><span class="pulse-dot" id="host-dot"></span><div><strong id="host-name">home server</strong><span id="host-note">wsl2 · memuat…</span></div></div><div class="sidebar-actions"><a class="sidebar-link" href="https://app.intorma.dpdns.org" target="_blank" rel="noreferrer">${icon('external', 15)} Buka aplikasi</a><button class="sidebar-link" data-action="logout">${icon('logout', 15)} Keluar</button></div><p class="version-line">console <span id="version-line">v5</span> · home server</p></div></aside><div class="main"><header class="topbar"><button class="icon-btn mobile-only" data-action="open-sidebar" aria-label="Buka navigasi">${icon('menu', 19)}</button><div class="crumbs"><span>konsol</span><b>/</b><strong id="crumb">ringkasan</strong></div><div class="top-actions"><button class="command-trigger" data-action="open-palette">${icon('search', 15)}<span>Cari atau jalankan…</span><kbd>⌘K</kbd></button><span class="live-pill" id="live-pill"><i></i><span id="live-text">menyambung</span></span><time class="clock" id="clock">--:--</time><button class="icon-btn" data-action="toggle-theme" aria-label="Ganti tema" id="theme-btn">${icon('moon', 17)}</button><button class="avatar" data-action="logout" title="Keluar dari konsol">Y</button></div></header><main class="view" id="view">${skeletonBlock()}</main></div></div><div id="modal-root"></div><div id="palette-root"></div><div id="toasts" aria-live="polite"></div>`;
+  return `<div class="app-shell"><div class="sidebar-scrim" data-action="close-sidebar"></div><aside class="sidebar" aria-label="Navigasi konsol"><a class="brand" href="#/overview" data-nav="overview" aria-label="in.torma.dev — konsol operasi"><span class="brand-lockup brand-lockup--on-dark" role="img" aria-label="in.torma.dev — Creative without idea"><img class="brand-logo" src="/intorma-logo-white.svg" alt=""><span class="brand-dev">.DEV</span></span><span class="brand-lockup brand-lockup--on-light" role="img" aria-label="in.torma.dev — Creative without idea"><img class="brand-logo" src="/intorma-logo-dark.svg" alt=""><span class="brand-dev">.DEV</span></span></a><nav class="nav">${navHtml()}</nav><div class="sidebar-bottom"><div class="host-mini"><span class="pulse-dot" id="host-dot"></span><div><strong id="host-name">home server</strong><span id="host-note">wsl2 · memuat…</span></div></div><div class="sidebar-actions"><a class="sidebar-link" href="https://app.intorma.dpdns.org" target="_blank" rel="noreferrer">${icon('external', 15)} Buka aplikasi</a><button class="sidebar-link" data-action="logout">${icon('logout', 15)} Keluar</button></div><p class="version-line">console <span id="version-line">v5</span> · home server</p></div></aside><div class="main"><header class="topbar"><button class="icon-btn mobile-only" data-action="open-sidebar" aria-label="Buka navigasi">${icon('menu', 19)}</button><div class="crumbs"><span>konsol</span><b>/</b><strong id="crumb">ringkasan</strong></div><div class="top-actions"><button class="command-trigger" data-action="open-palette" aria-label="Cari atau jalankan perintah">${icon('search', 15)}<span>Cari atau jalankan…</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'}</kbd></button><span class="live-pill" id="live-pill"><i></i><span id="live-text">menyambung</span></span><time class="clock" id="clock">--:--</time><button class="icon-btn" data-action="toggle-theme" aria-label="Ganti tema" id="theme-btn">${icon('moon', 17)}</button><button class="avatar" data-action="logout" title="Keluar dari konsol">Y</button></div></header><main class="view" id="view">${skeletonBlock()}</main></div></div><div id="modal-root"></div><div id="palette-root"></div><div id="toasts" aria-live="polite"></div>`;
 }
 
 function loginHtml() {
@@ -824,13 +827,20 @@ async function savePassword() {
 
 async function openFileEditor(pathValue, name) {
   openModal({ title: `Edit ${name}`, eyebrow: 'berkas', subtitle: pathValue, wide: true, body: `<div class="log-loading"><span class="spinner"></span>membaca berkas…</div>` });
+  const modal = state.modal;
   try {
     const file = await api(`/api/files/read?path=${encodeURIComponent(pathValue)}`);
-    const body = $('#modal-root .modal-body');
-    if (body) body.innerHTML = `<textarea id="file-editor" class="file-editor" spellcheck="false">${esc(file.text)}</textarea><p class="file-editor-note">${fmtBytes(file.size)} · maksimum ${fmtBytes(file.maxBytes)} · Ctrl/⌘+S untuk menyimpan</p>`;
+    if (state.modal !== modal) return;
+    state.modal.body = `<textarea id="file-editor" class="file-editor" spellcheck="false">${esc(file.text)}</textarea><p class="file-editor-note">${fmtBytes(file.size)} · maksimum ${fmtBytes(file.maxBytes)} · Ctrl/⌘+S untuk menyimpan</p>`;
     state.modal.footer = `<button class="btn ghost" data-action="modal-cancel">Tutup</button><button class="btn primary" data-action="save-file" data-path="${esc(pathValue)}">Simpan</button>`;
     renderModal();
-  } catch (error) { setLogs(`Gagal membaca berkas: ${error.message}`); }
+    setTimeout(() => $('#file-editor')?.focus(), 40);
+  } catch (error) {
+    if (state.modal !== modal) return;
+    state.modal.body = `<div class="notice warn">${icon('alert', 17)}<p><strong>Berkas tidak bisa dibuka.</strong> ${esc(error.message)}</p></div><p class="file-editor-note">Berkas biner atau terlalu besar tidak dapat diedit dari konsol. Gunakan tombol unduh di daftar berkas.</p>`;
+    state.modal.footer = `<button class="btn ghost" data-action="modal-cancel">Tutup</button><a class="btn ghost" href="/api/files/download?path=${encodeURIComponent(pathValue)}">${icon('download', 15)} Unduh</a>`;
+    renderModal();
+  }
 }
 
 async function saveFile(pathValue) {
@@ -844,7 +854,7 @@ async function handleFileAction(action, element) {
   const name = element.dataset.name || pathValue.split('/').pop();
   if (action === 'file-open') {
     if (element.dataset.type === 'dir') { state.filesPath = pathValue; navigate('files', { path: pathValue }); }
-    else { location.href = `/api/files/download?path=${encodeURIComponent(pathValue)}`; }
+    else { openFileEditor(pathValue, name); }
     return;
   }
   if (action === 'file-up') { state.filesPath = state.files?.parent || ''; navigate('files', state.filesPath ? { path: state.filesPath } : {}); return; }
@@ -946,6 +956,7 @@ function onClick(event) {
   if (action === 'toggle-density') { state.density = state.density === 'compact' ? 'comfort' : 'compact'; applyDensity(); renderSettings(); return; }
   if (action === 'enable-notify') { void enableNotifications(); return; }
   if (action === 'copy') { void copyText(element.dataset.value || '', element.dataset.message || 'Disalin'); return; }
+  if (action === 'copy-log') { const text = $('#modal-log')?.textContent || ''; if (!text.trim()) { toast('Log belum termuat', 'warn'); return; } void copyText(text, 'Log disalin'); return; }
   if (action === 'open-app') { window.open('https://app.intorma.dpdns.org', '_blank', 'noopener'); return; }
 }
 
@@ -1108,9 +1119,9 @@ function serviceButtons(service) {
   const allowed = service.allowedActions || (service.actions ? ["start", "stop", "restart"] : []);
   if (!allowed.length) return `<span class="managed" title="Unit dikelola sistem">${icon("shield", 14)}</span>`;
   const verbs = [];
-  if (service.state !== "ok" && allowed.includes("start")) verbs.push(`<button class="icon-btn accent" data-action="service-action" data-unit="${esc(service.unit)}" data-verb="start" title="Nyalakan">${icon("play", 15)}</button>`);
-  if (allowed.includes("restart")) verbs.push(`<button class="icon-btn" data-action="service-action" data-unit="${esc(service.unit)}" data-verb="restart" title="Restart">${icon("restart", 15)}</button>`);
-  if (service.state === "ok" && allowed.includes("stop")) verbs.push(`<button class="icon-btn danger" data-action="service-action" data-unit="${esc(service.unit)}" data-verb="stop" title="Hentikan">${icon("stop", 14)}</button>`);
+  if (service.state !== "ok" && allowed.includes("start")) verbs.push(`<button class="icon-btn accent" data-action="service-action" data-unit="${esc(service.unit)}" data-verb="start" title="Nyalakan" aria-label="Nyalakan ${esc(service.label)}">${icon("play", 15)}</button>`);
+  if (allowed.includes("restart")) verbs.push(`<button class="icon-btn" data-action="service-action" data-unit="${esc(service.unit)}" data-verb="restart" title="Restart" aria-label="Restart ${esc(service.label)}">${icon("restart", 15)}</button>`);
+  if (service.state === "ok" && allowed.includes("stop")) verbs.push(`<button class="icon-btn danger" data-action="service-action" data-unit="${esc(service.unit)}" data-verb="stop" title="Hentikan" aria-label="Hentikan ${esc(service.label)}">${icon("stop", 14)}</button>`);
   return verbs.join("");
 }
 
@@ -1125,7 +1136,7 @@ function renderServices(view = $("#view")) {
   const filtered = services.filter((service) => state.serviceFilter === "all" ? true : state.serviceFilter === "ok" ? service.state === "ok" : service.state !== "ok");
   target.innerHTML = `${pageHead("services", actions)}
     <div class="filter-bar"><div class="segmented"><button class="${state.serviceFilter === "all" ? "active" : ""}" data-service-filter="all">semua <b>${services.length}</b></button><button class="${state.serviceFilter === "ok" ? "active" : ""}" data-service-filter="ok">aktif <b>${ok}</b></button><button class="${state.serviceFilter === "issues" ? "active" : ""}" data-service-filter="issues">perlu perhatian <b>${services.length - ok}</b></button></div><p class="filter-note">${icon("terminal", 14)} aksi memakai sudo terbatas, hanya unit yang diizinkan</p></div>
-    <div class="service-grid">${filtered.map((service) => `<article class="service-card ${service.state}"><div class="service-top"><span class="service-icon">${icon(service.unit.startsWith("cloudflared") ? "network" : service.unit === "docker" ? "containers" : service.unit === "wa-gateway" ? "whatsapp" : service.unit === "pg-backup" ? "backups" : service.unit === "nginx" ? "home" : "services", 19)}</span><div class="service-title"><h3>${esc(service.label)}</h3><code>${esc(service.unit)}</code></div><span class="chip ${toneOf(service.state)}"><i></i>${statusLabel(service.state)}</span></div><p class="service-desc">${esc(service.desc)}</p><div class="service-metrics"><span><small>memori</small><b>${service.memoryBytes ? fmtBytes(service.memoryBytes) : "—"}</b></span><span><small>pid</small><b>${service.pid || "—"}</b></span><span><small>restart</small><b>${service.restarts}</b></span></div><div class="service-foot"><span class="mono">${esc(service.activeSince ? fmtDate(Date.parse(service.activeSince)) : service.subState || "—")}</span><div class="service-actions"><button class="icon-btn" data-action="service-logs" data-unit="${esc(service.unit)}" title="Lihat log">${icon("terminal", 15)}</button>${serviceButtons(service)}</div></div></article>`).join("")}</div>
+    <div class="service-grid">${filtered.map((service) => `<article class="service-card ${service.state}"><div class="service-top"><span class="service-icon">${icon(service.unit.startsWith("cloudflared") ? "network" : service.unit === "docker" ? "containers" : service.unit === "wa-gateway" ? "whatsapp" : service.unit === "pg-backup" ? "backups" : service.unit === "nginx" ? "home" : "services", 19)}</span><div class="service-title"><h3>${esc(service.label)}</h3><code>${esc(service.unit)}</code></div><span class="chip ${toneOf(service.state)}"><i></i>${statusLabel(service.state)}</span></div><p class="service-desc">${esc(service.desc)}</p><div class="service-metrics"><span><small>memori</small><b>${service.memoryBytes ? fmtBytes(service.memoryBytes) : "—"}</b></span><span><small>pid</small><b>${service.pid || "—"}</b></span><span><small>restart</small><b>${service.restarts}</b></span></div><div class="service-foot"><span class="mono">${esc(service.activeSince ? fmtDate(Date.parse(service.activeSince)) : service.subState || "—")}</span><div class="service-actions"><button class="icon-btn" data-action="service-logs" data-unit="${esc(service.unit)}" title="Lihat log" aria-label="Lihat log ${esc(service.label)}">${icon("terminal", 15)}</button>${serviceButtons(service)}</div></div></article>`).join("")}</div>
     ${!filtered.length ? emptyState("Tidak ada unit di filter ini", "Coba pilih semua layanan atau segarkan data.", "services") : ""}
     <div class="panel service-tip"><span>${icon("info", 17)}</span><p>Status dibaca langsung dari systemd setiap ${Math.round((state.meta?.refreshMs || 8000) / 1000)} detik. Tombol stop tersedia untuk unit yang memang dapat dikelola; unit inti konsol tidak diekspos.</p></div>`;
   $$("[data-service-filter]", target).forEach((button) => button.addEventListener("click", () => { state.serviceFilter = button.dataset.serviceFilter; renderServices(); }));
@@ -1144,7 +1155,7 @@ function renderContainers(view = $("#view")) {
   target.innerHTML = `${pageHead("containers", actions)}
     <div class="stat-strip compact-strip"><div class="stat-cell"><span>Total</span><strong>${data.summary?.total ?? containers.length}</strong><small>kontainer</small></div><div class="stat-cell"><span>Berjalan</span><strong>${data.summary?.running ?? containers.filter((row) => row.state === "running").length}</strong><small>aktif</small></div><div class="stat-cell"><span>Berhenti</span><strong>${data.summary?.stopped ?? containers.filter((row) => row.state !== "running").length}</strong><small>tidak aktif</small></div><div class="stat-cell"><span>Statistik</span><strong>${state.containerStats ? (state.containerStats.available ? "live" : "n/a") : "idle"}</strong><small>${state.containerStats ? "docker stats" : "muat saat perlu"}</small></div></div>
     ${data.available === false ? `<div class="notice warn">${icon("alert", 17)}<p><strong>Docker tidak dapat dibaca.</strong> ${esc(data.error || "Periksa izin sudo atau status daemon.")}</p></div>` : ""}
-    <section class="panel"><header class="panel-head"><div><h2>Daftar kontainer</h2><p>${containers.length} kontainer di host · ${stats.size ? `${stats.size} dengan statistik` : "statistik belum dimuat"}</p></div><div class="table-tools"><label class="search-inline">${icon("search", 14)}<input id="container-search" value="${esc(query)}" placeholder="cari kontainer…" autocomplete="off"></label></div></header>${filtered.length ? `<div class="table-wrap"><table class="data-table container-table"><thead><tr><th>Kontainer</th><th>Image</th><th>Status</th><th>Port</th><th>CPU</th><th>Memori</th><th></th></tr></thead><tbody>${filtered.map((container) => { const stat = stats.get(container.name); return `<tr><td><div class="container-cell"><span class="dot ${container.state === "running" ? "ok" : "down"}"></span><div><strong>${esc(container.name)}</strong><small class="mono">${esc(container.id.slice(0, 12))}</small></div></div></td><td class="mono truncate" title="${esc(container.image)}">${esc(container.image)}</td><td><span class="chip ${container.state === "running" ? "ok" : "down"}"><i></i>${statusLabel(container.state)}</span><small class="cell-sub">${esc(container.status)}</small></td><td class="mono small-text">${esc(container.ports || "—")}</td><td class="mono">${stat ? esc(stat.cpu) : "—"}</td><td class="mono">${stat ? esc(stat.memory) : "—"}</td><td><button class="icon-btn" data-action="container-logs" data-id="${esc(container.id)}" data-name="${esc(container.name)}" title="Lihat log">${icon("terminal", 15)}</button></td></tr>`; }).join("")}</tbody></table></div>` : emptyState("Tidak ada kontainer", "Docker belum memiliki kontainer atau pencarian tidak menemukan hasil.", "containers")}</section>
+    <section class="panel"><header class="panel-head"><div><h2>Daftar kontainer</h2><p>${containers.length} kontainer di host · ${stats.size ? `${stats.size} dengan statistik` : "statistik belum dimuat"}</p></div><div class="table-tools"><label class="search-inline">${icon("search", 14)}<input id="container-search" value="${esc(query)}" placeholder="cari kontainer…" aria-label="Cari kontainer" autocomplete="off"></label></div></header>${filtered.length ? `<div class="table-wrap"><table class="data-table container-table"><thead><tr><th>Kontainer</th><th>Image</th><th>Status</th><th>Port</th><th>CPU</th><th>Memori</th><th></th></tr></thead><tbody>${filtered.map((container) => { const stat = stats.get(container.name); return `<tr><td><div class="container-cell"><span class="dot ${container.state === "running" ? "ok" : "down"}"></span><div><strong>${esc(container.name)}</strong><small class="mono">${esc(container.id.slice(0, 12))}</small></div></div></td><td class="mono truncate" title="${esc(container.image)}">${esc(container.image)}</td><td><span class="chip ${container.state === "running" ? "ok" : "down"}"><i></i>${statusLabel(container.state)}</span><small class="cell-sub">${esc(container.status)}</small></td><td class="mono small-text" title="${esc(container.ports || "")}">${esc(container.ports || "—")}</td><td class="mono">${stat ? esc(stat.cpu) : "—"}</td><td class="mono">${stat ? esc(stat.memory) : "—"}</td><td><button class="icon-btn" data-action="container-logs" data-id="${esc(container.id)}" data-name="${esc(container.name)}" title="Lihat log" aria-label="Lihat log ${esc(container.name)}">${icon("terminal", 15)}</button></td></tr>`; }).join("")}</tbody></table></div>` : emptyState(query ? "Tidak ada kontainer yang cocok" : "Tidak ada kontainer", query ? `Tidak ada nama atau image yang cocok dengan “${query}”. Coba kata kunci lain atau hapus pencarian.` : "Docker belum memiliki kontainer yang bisa ditampilkan.", "containers")}</section>
     <div class="panel service-tip"><span>${icon("shield", 17)}</span><p>Konsol hanya membaca <code>docker ps</code>, <code>docker logs</code>, dan <code>docker stats</code>. Tidak ada aksi start/stop kontainer dari sini.</p></div>`;
   const search = $("#container-search", target);
   if (search) {
@@ -1193,7 +1204,8 @@ function fileRow(entry, base) {
   const full = base ? `${base}/${entry.name}` : entry.name;
   const isDir = entry.type === "dir";
   const iconName = isDir ? "files" : entry.type === "symlink" ? "external" : "files";
-  return `<div class="file-row ${entry.type}" data-file-name="${esc(entry.name)}"><button class="file-name" data-action="file-open" data-type="${isDir ? "dir" : "file"}" data-path="${esc(full)}" title="${esc(entry.name)}">${icon(iconName, 16)}<span>${esc(entry.name)}</span>${entry.type === "symlink" ? `<em class="symlink">link</em>` : ""}</button><span class="mono small-text">${isDir ? "folder" : fmtBytes(entry.size)}</span><span class="small-text">${fmtDate(entry.mtime)}</span><span class="mono small-text">${esc(entry.mode)}</span><span class="file-actions">${!isDir ? `<button class="icon-btn" data-action="file-download" data-path="${esc(full)}" title="Unduh">${icon("download", 15)}</button>` : ""}${entry.type === "file" ? `<button class="icon-btn" data-action="file-edit" data-path="${esc(full)}" data-name="${esc(entry.name)}" title="Edit teks">${icon("edit", 15)}</button>` : ""}<button class="icon-btn" data-action="file-rename" data-path="${esc(full)}" data-name="${esc(entry.name)}" title="Ganti nama">${icon("terminal", 14)}</button><button class="icon-btn danger" data-action="file-delete" data-path="${esc(full)}" data-name="${esc(entry.name)}" title="Pindahkan ke sampah">${icon("trash", 14)}</button></span></div>`;
+  const label = esc(entry.name);
+  return `<div class="file-row ${entry.type}" data-file-name="${label}"><button class="file-name" data-action="file-open" data-type="${isDir ? "dir" : "file"}" data-path="${esc(full)}" title="${label}" aria-label="${isDir ? "Buka folder" : "Buka"} ${label}">${icon(iconName, 16)}<span>${label}</span>${entry.type === "symlink" ? `<em class="symlink">link</em>` : ""}</button><span class="mono small-text">${isDir ? "folder" : fmtBytes(entry.size)}</span><span class="small-text">${fmtDate(entry.mtime)}</span><span class="mono small-text">${esc(entry.mode)}</span><span class="file-actions">${!isDir ? `<button class="icon-btn" data-action="file-download" data-path="${esc(full)}" title="Unduh" aria-label="Unduh ${label}">${icon("download", 15)}</button>` : ""}${entry.type === "file" ? `<button class="icon-btn" data-action="file-edit" data-path="${esc(full)}" data-name="${label}" title="Edit teks" aria-label="Edit ${label}">${icon("edit", 15)}</button>` : ""}<button class="icon-btn" data-action="file-rename" data-path="${esc(full)}" data-name="${label}" title="Ganti nama" aria-label="Ganti nama ${label}">${icon("rename", 14)}</button><button class="icon-btn danger" data-action="file-delete" data-path="${esc(full)}" data-name="${label}" title="Pindahkan ke sampah" aria-label="Pindahkan ${label} ke sampah">${icon("trash", 14)}</button></span></div>`;
 }
 
 function renderFiles(view = $("#view")) {
@@ -1205,16 +1217,28 @@ function renderFiles(view = $("#view")) {
   if (!data) { target.innerHTML = pageHead("files", actions) + skeletonBlock(); return; }
   const entries = data.entries || [];
   const parts = String(data.path || "").split("/").filter(Boolean);
+  const rootLabel = String(data.root || "root").split("/").filter(Boolean).pop() || "root";
   let accumulated = "";
-  const crumbs = [`<button class="crumb-link" data-action="file-open" data-type="dir" data-path="" title="${esc(data.root)}">${icon("home", 13)} opt</button>`];
+  const crumbs = [`<button class="crumb-link" data-action="file-open" data-type="dir" data-path="" title="${esc(data.root)}">${icon("home", 13)} ${esc(rootLabel)}</button>`];
   for (const part of parts) { accumulated = accumulated ? `${accumulated}/${part}` : part; crumbs.push(`<span class="crumb-sep">/</span><button class="crumb-link" data-action="file-open" data-type="dir" data-path="${esc(accumulated)}">${esc(part)}</button>`); }
   target.innerHTML = `${pageHead("files", actions)}
-    <div class="file-toolbar"><div class="file-crumbs">${crumbs.join("")}</div><div class="file-tools"><label class="search-inline">${icon("search", 14)}<input id="file-search" placeholder="filter nama…" autocomplete="off" value="${esc(state.fileQuery || "")}"></label><span class="subtle">${entries.length} item</span></div></div>
+    <div class="file-toolbar"><div class="file-crumbs">${crumbs.join("")}</div><div class="file-tools"><label class="search-inline">${icon("search", 14)}<input id="file-search" placeholder="filter nama…" aria-label="Filter nama berkas" autocomplete="off" value="${esc(state.fileQuery || "")}"></label><span class="subtle" id="file-count">${entries.length} item</span></div></div>
     <section class="panel file-panel"><div class="file-head"><span>Nama</span><span>Ukuran</span><span>Diubah</span><span>Mode</span><span></span></div><div class="file-list">${data.parent !== null ? `<div class="file-row parent-row"><button class="file-name" data-action="file-up">${icon("files", 16)}<span>..</span></button><span>—</span><span>—</span><span>—</span><span></span></div>` : ""}${entries.length ? entries.map((entry) => fileRow(entry, data.path)).join("") : emptyState("Folder ini kosong", "Unggah berkas atau buat folder baru untuk mulai.", "files")}</div></section>
     ${data.truncated ? `<div class="notice warn">${icon("alert", 17)}<p>Folder berisi lebih dari 600 item. Daftar dipotong agar konsol tetap ringan.</p></div>` : ""}
     <div class="file-foot"><span>${icon("shield", 14)} Area aman: <code>${esc(data.root)}</code> · maksimum unggah ${data.maxUploadMb || 25} MB</span><span>Hapus memindahkan item ke sampah konsol.</span></div><input type="file" id="file-upload-input" hidden>`;
   const search = $("#file-search", target);
-  if (search) search.addEventListener("input", (event) => { const query = event.target.value.toLowerCase(); state.fileQuery = event.target.value; $$(".file-row[data-file-name]", target).forEach((row) => { row.style.display = row.dataset.fileName.toLowerCase().includes(query) ? "" : "none"; }); });
+  if (search) search.addEventListener("input", (event) => {
+    const query = event.target.value.toLowerCase();
+    state.fileQuery = event.target.value;
+    let visible = 0;
+    $$(".file-row[data-file-name]", target).forEach((row) => {
+      const show = row.dataset.fileName.toLowerCase().includes(query);
+      row.style.display = show ? "" : "none";
+      if (show) visible += 1;
+    });
+    const count = $("#file-count", target);
+    if (count) count.textContent = query ? `${visible} / ${entries.length} item` : `${entries.length} item`;
+  });
   const upload = $("#file-upload-input", target);
   if (upload) upload.addEventListener("change", (event) => { const file = event.target.files?.[0]; if (!file) return; if (file.size > (data.maxUploadMb || 25) * 1024 * 1024) { toast(`Berkas melebihi ${data.maxUploadMb || 25} MB`, "warn"); return; } uploadFile(file); event.target.value = ""; });
 }
