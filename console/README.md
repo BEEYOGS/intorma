@@ -50,9 +50,11 @@ Buka `http://127.0.0.1:4173`. Di Windows/Linux tanpa systemd, halaman tetap terb
 | `WA_URL` / `WA_API_KEY` | `http://127.0.0.1:4010` / kosong | Gateway WhatsApp. |
 | `WA_SESSION` | `intorma` | Nama sesi Baileys. |
 | `CONSOLE_ORIGIN` | `https://console.intorma.dpdns.org` | Origin tambahan yang diizinkan untuk POST (selain Host saat ini). |
+| `CONSOLE_CANONICAL_ORIGIN` | kosong | Alamat kanonis, mis. `https://console.intorma.dev`. Host lain (kecuali health check) dialihkan 301/308 ke sini. |
+| `CONSOLE_ALLOWED_ORIGINS` | kosong | Daftar origin dipisah koma yang juga diizinkan untuk POST, mis. `https://console.intorma.dev,https://console.intorma.dpdns.org`. |
 | `FILE_MANAGER_MAX_UPLOAD_MB` | `25` | Batas upload. |
 | `FILE_MANAGER_TRASH_RETENTION_DAYS` | `14` | Retensi trash. |
-| `REFRESH_MS` | `8000` | Interval snapshot (kode memakai konstanta 8 detik; ubah di `server.mjs` bila perlu). |
+| `REFRESH_MS` | `8000` | Interval snapshot bersama (dibatasi 4000–60000 ms). |
 
 ## Produksi di home server
 
@@ -80,7 +82,16 @@ sudo systemctl restart dashboard
 
 `/opt/dashboard` tidak diubah, sehingga rollback tetap memakai data dan kode lama.
 
-## Verifikasi
+const fs = require('node:fs');
+const p = 'console/README.md';
+let s = fs.readFileSync(p, 'utf8');
+const marker = '## Verifikasi';
+if (s.includes('## Alias domain dan pembaruan aset')) { console.log('already'); process.exit(0); }
+if (!s.includes(marker)) { console.error('marker missing'); process.exit(1); }
+const block = fs.readFileSync(process.argv[1], 'utf8');
+s = s.replace(marker, block + marker);
+fs.writeFileSync(p, s);
+console.log('ok', s.length);## Verifikasi
 
 ```bash
 curl -fsS http://127.0.0.1:3000/healthz

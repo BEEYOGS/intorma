@@ -24,12 +24,20 @@ const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(HERE, 'data'));
 const LEGACY_DIR = path.resolve(process.env.LEGACY_DATA_DIR || '/opt/dashboard');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
-const VERSION = '5.0.0';
+const VERSION = '5.1.0';
 const STARTED_AT = Date.now();
 const REFRESH_MS = clamp(Number(process.env.REFRESH_MS) || 8000, 4000, 60000);
 const COOKIE = 'intorma_console';
 const MAX_CLIENTS = 24;
 let password = String(process.env.CONSOLE_PASSWORD || '');
+
+// Alias domain: host lama dialihkan ke host kanonik (301/308) tanpa mengubah isi.
+const CANONICAL_ORIGIN = String(process.env.CONSOLE_CANONICAL_ORIGIN || '').trim().replace(/\/+$/, '');
+const ALLOWED_ORIGINS = String(process.env.CONSOLE_ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((value) => value.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const STATIC_NAMES = ['index.html', 'app.js', 'styles.css', 'favicon.svg', 'manifest.webmanifest', 'intorma-logo-white.svg', 'intorma-logo-dark.svg'];
 
 const store = new Store(DATA_DIR, LEGACY_DIR);
 const clients = new Set();
@@ -115,10 +123,21 @@ function sameOrigin(req) {
   try {
     const parsed = new URL(origin);
     const allowed = new Set([req.headers.host, String(req.headers['x-forwarded-host'] || '').split(',')[0].trim()]);
-    const publicOrigin = process.env.CONSOLE_ORIGIN || 'https://console.intorma.dpdns.org';
-    try { allowed.add(new URL(publicOrigin).host); } catch { /* abaikan */ }
+    for (const candidate of [process.env.CONSOLE_ORIGIN, CANONICAL_ORIGIN, ...ALLOWED_ORIGINS]) {
+      if (!candidate) continue;
+      try { allowed.add(new URL(candidate).host); } catch { /* abaikan */ }
+    }
     return allowed.has(parsed.host);
   } catch { return false; }
+}
+
+function canonicalHost() {
+  if (!CANONICAL_ORIGIN) return '';
+  try { return new URL(CANONICAL_ORIGIN).host; } catch { return ''; }
+}
+
+function requestHost(req) {
+  return String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
 }
 
 function rateLimit(ip) {
@@ -166,15 +185,30 @@ async function changePassword(next) {
   });
 }
 
+function buildAsset(name, body, stat) {
+  const ext = path.extname(name);
+  const gzip = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.svg' || ext === '.webmanifest' ? zlib.gzipSync(body) : null;
+  return {
+    body,
+    gzip,
+    type: MIME[ext] || 'application/octet-stream',
+    etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"`,
+    mtimeMs: stat?.mtimeMs ?? 0,
+    size: body.length
+  };
+}
+
+async function loadAsset(name) {
+  const full = path.join(PUBLIC_DIR, name);
+  const stat = await fs.stat(full);
+  const body = await fs.readFile(full);
+  return buildAsset(name, body, stat);
+}
+
 async function loadStatic() {
-  const names = ['index.html', 'app.js', 'styles.css', 'favicon.svg', 'manifest.webmanifest', 'intorma-logo-white.svg', 'intorma-logo-dark.svg'];
-  for (const name of names) {
-    const full = path.join(PUBLIC_DIR, name);
+  for (const name of STATIC_NAMES) {
     try {
-      const body = await fs.readFile(full);
-      const ext = path.extname(name);
-      const gzip = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.svg' || ext === '.webmanifest' ? zlib.gzipSync(body) : null;
-      staticFiles.set(`/${name}`, { body, gzip, type: MIME[ext] || 'application/octet-stream', etag: `"${createHash('sha256').update(body).digest('hex').slice(0, 20)}"` });
+      staticFiles.set(`/${name}`, await loadAsset(name));
     } catch (error) {
       if (name === 'index.html') throw error;
     }
@@ -185,9 +219,31 @@ async function loadStatic() {
       if (!entry.isFile() || !/\.woff2$/.test(entry.name)) continue;
       const name = `/fonts/${entry.name}`;
       const body = await fs.readFile(path.join(fontDir, entry.name));
-      staticFiles.set(name, { body, gzip: null, type: 'font/woff2', etag: `"${body.length.toString(16)}"` });
+      staticFiles.set(name, { body, gzip: null, type: 'font/woff2', etag: `"${body.length.toString(16)}"`, mtimeMs: 0, size: body.length });
     }
   } catch { /* font opsional */ }
+}
+
+// Aset dimuat ulang otomatis saat berkas di disk berubah, jadi unggahan lewat
+// file manager langsung aktif tanpa perlu restart unit.
+let staticCheckedAt = 0;
+async function refreshStatic(force = false) {
+  const now = Date.now();
+  if (!force && now - staticCheckedAt < 1500) return false;
+  staticCheckedAt = now;
+  let changed = false;
+  for (const name of STATIC_NAMES) {
+    const key = `/${name}`;
+    const cached = staticFiles.get(key);
+    try {
+      const stat = await fs.stat(path.join(PUBLIC_DIR, name));
+      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) continue;
+      staticFiles.set(key, await loadAsset(name));
+      changed = true;
+      console.log(`[console] aset dimuat ulang: ${name}`);
+    } catch { /* berkas hilang: pertahankan cache lama */ }
+  }
+  return changed;
 }
 
 function serveStatic(req, res, pathname) {
@@ -339,7 +395,11 @@ async function handleApi(req, res, url, ip) {
     return json(res, 200, {
       version: VERSION, node: process.version, startedAt: new Date(STARTED_AT).toISOString(),
       uptime: Math.round(process.uptime()), refreshMs: REFRESH_MS, host: os.hostname(),
-      fileRoot: FILE_ROOT, features: ['sse', 'services', 'containers', 'deploy', 'files', 'whatsapp', 'backups', 'security']
+      fileRoot: FILE_ROOT,
+      canonicalOrigin: CANONICAL_ORIGIN || null,
+      publicOrigin: process.env.CONSOLE_ORIGIN || null,
+      allowedOrigins: ALLOWED_ORIGINS,
+      features: ['sse', 'services', 'containers', 'deploy', 'files', 'whatsapp', 'backups', 'security']
     });
   }
 
@@ -518,9 +578,21 @@ async function handle(req, res) {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const ip = clientIp(req);
   try {
+    const canonical = canonicalHost();
+    const host = requestHost(req);
+    const isHealth = url.pathname === '/healthz' || url.pathname === '/api/health';
+    if (canonical && host && host !== canonical && !isHealth) {
+      const safe = (req.method || 'GET') === 'GET' || (req.method || 'GET') === 'HEAD';
+      res.statusCode = safe ? 301 : 308;
+      res.setHeader('Location', `${CANONICAL_ORIGIN}${url.pathname}${url.search}`);
+      res.setHeader('Cache-Control', 'no-store');
+      res.end();
+      return;
+    }
     if (url.pathname === '/healthz') return json(res, 200, { ok: true, uptime: Math.round(process.uptime()), version: VERSION });
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url, ip);
     if (req.method !== 'GET' && req.method !== 'HEAD') return fail(res, 405, 'metode tidak diizinkan');
+    await refreshStatic();
     if (serveStatic(req, res, url.pathname)) return;
     if (url.pathname === '/' || url.pathname === '/index.html') return serveStatic(req, res, '/');
     res.statusCode = 404;

@@ -10,7 +10,7 @@ const SERVICE_DEFS = [
   { unit: 'intorma', label: 'Aplikasi in.torma', desc: 'Express + PostgreSQL · :3002', critical: true, actions: true },
   { unit: 'deployer', label: 'Deployer', desc: 'mini-PaaS GitHub · :4000', critical: true, actions: true },
   { unit: 'wa-gateway', label: 'WhatsApp Gateway', desc: 'Baileys · :4010', critical: true, actions: true },
-  { unit: 'dashboard', label: 'Konsol', desc: 'mission control · :3000', critical: false, actions: false },
+  { unit: 'dashboard', label: 'Konsol', desc: 'mission control · :3000', critical: false, actions: true, allow: ['restart'] },
   { unit: 'nginx', label: 'Nginx', desc: 'reverse proxy · :80', critical: true, actions: true },
   { unit: 'docker', label: 'Docker', desc: 'Coolify + PostgreSQL', critical: true, actions: false },
   { unit: 'smbd', label: 'Samba', desc: 'berbagi folder · :445', critical: false, actions: true },
@@ -114,6 +114,7 @@ export async function collectServices() {
       desc: definition.desc,
       critical: definition.critical,
       actions: ACTIONABLE.has(definition.unit),
+      allowedActions: ACTIONABLE.has(definition.unit) ? (definition.allow || [...ACTIONS]) : [],
       state,
       activeState,
       subState: String(row.SubState || ''),
@@ -475,12 +476,30 @@ export async function getServiceLogs(unit, lines = 120) {
 }
 
 export async function serviceAction(unit, action) {
-  if (!ACTIONABLE.has(unit)) throw new Error('aksi unit tidak diizinkan');
+  const definition = SERVICE_DEFS.find((service) => service.unit === unit);
+  if (!definition || !definition.actions) throw new Error('aksi unit tidak diizinkan');
   if (!ACTIONS.has(action)) throw new Error('aksi tidak dikenal');
-  if (unit === 'dashboard' && action !== 'restart') throw new Error('konsol hanya boleh restart');
+  const allowed = definition.allow || [...ACTIONS];
+  if (!allowed.includes(action)) throw new Error(`unit ${unit} hanya boleh ${allowed.join(', ')}`);
+  if (unit === 'dashboard') return scheduleConsoleRestart(unit, action);
   await sudo(['/usr/bin/systemctl', action, unit], { timeout: 15000 });
   overviewCache = null;
   return { ok: true, unit, action, time: new Date().toISOString() };
+}
+
+// Restart konsol diantre lewat systemd-run supaya proses ini tidak memutus respons.
+async function scheduleConsoleRestart(unit, action) {
+  const transient = `intorma-console-${Date.now()}`;
+  const deferred = await trySudo([
+    '/usr/bin/systemd-run', '--quiet', `--unit=${transient}`, '--on-active=2',
+    '/usr/bin/systemctl', action, unit
+  ], { timeout: 8000 });
+  if (deferred.ok) {
+    return { ok: true, unit, action, deferred: true, mode: 'systemd-run', time: new Date().toISOString() };
+  }
+  setTimeout(() => { void sudo(['/usr/bin/systemctl', action, unit], { timeout: 15000 }).catch(() => {}); }, 400);
+  overviewCache = null;
+  return { ok: true, unit, action, deferred: true, mode: 'delayed', time: new Date().toISOString() };
 }
 
 async function collectSecurity() {
