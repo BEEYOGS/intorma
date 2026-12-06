@@ -568,6 +568,8 @@ function updateChrome() {
   }
   const themeBtn = $('#theme-btn');
   if (themeBtn) themeBtn.innerHTML = icon(document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun', 17);
+  const refreshNote = $('#refresh-note');
+  if (refreshNote) refreshNote.textContent = state.lastUpdate ? `diperbarui ${fmtAge((Date.now() - state.lastUpdate) / 1000)}` : 'menunggu data';
   const version = $('#version-line'); if (version && state.meta) version.textContent = `v${state.meta.version}`;
 }
 
