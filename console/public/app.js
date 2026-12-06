@@ -1280,6 +1280,30 @@ function drawSparklines(samples) {
   });
 }
 
+function withAlpha(color, alpha) {
+  const value = String(color || "").trim();
+  const hex = value.replace("#", "");
+  if (/^[0-9a-f]{6}$/i.test(hex)) return `#${hex}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
+  if (/^[0-9a-f]{3}$/i.test(hex)) return `#${hex.split("").map((c) => c + c).join("")}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
+  if (value.startsWith("rgb(")) return value.replace("rgb(", "rgba(").replace(")", `, ${alpha})`);
+  return value;
+}
+
+function smoothBeziers(context, points) {
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const p0 = points[index - 1] || points[index];
+    const p1 = points[index];
+    const p2 = points[index + 1];
+    const p3 = points[index + 2] || p2;
+    const tension = 0.16;
+    context.bezierCurveTo(
+      p1[0] + (p2[0] - p0[0]) * tension, p1[1] + (p2[1] - p0[1]) * tension,
+      p2[0] - (p3[0] - p1[0]) * tension, p2[1] - (p3[1] - p1[1]) * tension,
+      p2[0], p2[1]
+    );
+  }
+}
+
 function drawSparkline(canvas, values, key) {
   const setup = setupCanvas(canvas);
   if (!setup) return;
@@ -1293,27 +1317,37 @@ function drawSparkline(canvas, values, key) {
     context.beginPath(); context.moveTo(0, height * 0.65); context.lineTo(width, height * 0.65); context.stroke();
     return;
   }
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const series = values.length < 2 ? [values[0] || 0, values[0] || 0] : values;
+  const min = Math.min(...series);
+  const max = Math.max(...series);
   const range = max - min || 1;
-  const step = values.length > 1 ? width / (values.length - 1) : width;
-  const points = values.map((value, index) => [index * step, height - 4 - (value - min) / range * (height - 10)]);
+  const step = width / (series.length - 1);
+  const points = series.map((value, index) => [index * step, height - 5 - (value - min) / range * (height - 14)]);
   const gradient = context.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, `${color}44`);
-  gradient.addColorStop(1, `${color}00`);
+  gradient.addColorStop(0, withAlpha(color, 0.3));
+  gradient.addColorStop(1, withAlpha(color, 0));
   context.beginPath();
   context.moveTo(points[0][0], height);
-  for (const point of points) context.lineTo(point[0], point[1]);
+  context.lineTo(points[0][0], points[0][1]);
+  smoothBeziers(context, points);
   context.lineTo(points[points.length - 1][0], height);
   context.closePath();
   context.fillStyle = gradient;
   context.fill();
   context.beginPath();
-  points.forEach((point, index) => index ? context.lineTo(point[0], point[1]) : context.moveTo(point[0], point[1]));
-  context.strokeStyle = color;
-  context.lineWidth = 1.6;
+  context.moveTo(points[0][0], points[0][1]);
+  smoothBeziers(context, points);
   context.lineJoin = "round";
+  context.lineCap = "round";
+  context.strokeStyle = withAlpha(color, 0.16);
+  context.lineWidth = 4.5;
   context.stroke();
+  context.strokeStyle = color;
+  context.lineWidth = 1.5;
+  context.stroke();
+  const last = points[points.length - 1];
+  context.beginPath(); context.arc(last[0], last[1], 3.6, 0, Math.PI * 2); context.fillStyle = withAlpha(color, 0.22); context.fill();
+  context.beginPath(); context.arc(last[0], last[1], 1.7, 0, Math.PI * 2); context.fillStyle = color; context.fill();
 }
 
 function setupCanvas(canvas) {
@@ -1335,6 +1369,9 @@ function chartGrid(context, width, height, pad, maxValue, unit, samples) {
   const style = getComputedStyle(document.documentElement);
   const line = style.getPropertyValue("--line").trim() || "rgba(148,163,184,.18)";
   const muted = style.getPropertyValue("--muted").trim() || "#94a3b8";
+  let factor = 1;
+  let suffix = unit;
+  if (unit === "M" && maxValue < 1) { factor = 1000; suffix = "K"; }
   context.font = "10px Geist Mono, monospace";
   context.textAlign = "right";
   context.textBaseline = "middle";
@@ -1345,7 +1382,7 @@ function chartGrid(context, width, height, pad, maxValue, unit, samples) {
     context.lineWidth = 1;
     context.beginPath(); context.moveTo(pad.l, y); context.lineTo(width - pad.r, y); context.stroke();
     context.fillStyle = muted;
-    context.fillText(`${Math.round(value)}${unit}`, pad.l - 8, y);
+    context.fillText(`${Math.round(value * factor)}${suffix}`, pad.l - 8, y);
   }
   if (samples.length) {
     context.textAlign = "left";
@@ -1378,23 +1415,46 @@ function drawSeriesChart(canvas, samples, series, options = {}) {
   chartGrid(context, width, height, pad, max, options.unit || "", samples);
   const plotWidth = width - pad.l - pad.r;
   const plotHeight = height - pad.t - pad.b;
+  const bottom = pad.t + plotHeight;
+  const markers = [];
+  context.save();
+  context.beginPath();
+  context.rect(pad.l, pad.t - 2, plotWidth + 4, plotHeight + 4);
+  context.clip();
   for (const item of series) {
     const values = samples.map((sample) => Math.max(0, Number(item.value(sample) || 0)));
+    const points = values.map((value, index) => [
+      pad.l + (samples.length > 1 ? index / (samples.length - 1) : 0) * plotWidth,
+      pad.t + plotHeight - Math.min(1, value / max) * plotHeight
+    ]);
+    const gradient = context.createLinearGradient(0, pad.t, 0, bottom);
+    gradient.addColorStop(0, withAlpha(item.color, 0.22));
+    gradient.addColorStop(1, withAlpha(item.color, 0));
     context.beginPath();
-    values.forEach((value, index) => {
-      const x = pad.l + (samples.length > 1 ? index / (samples.length - 1) : 0) * plotWidth;
-      const y = pad.t + plotHeight - Math.min(1, value / max) * plotHeight;
-      if (index) context.lineTo(x, y); else context.moveTo(x, y);
-    });
-    context.strokeStyle = item.color;
-    context.lineWidth = 2;
+    context.moveTo(points[0][0], bottom);
+    context.lineTo(points[0][0], points[0][1]);
+    smoothBeziers(context, points);
+    context.lineTo(points[points.length - 1][0], bottom);
+    context.closePath();
+    context.fillStyle = gradient;
+    context.fill();
+    context.beginPath();
+    context.moveTo(points[0][0], points[0][1]);
+    smoothBeziers(context, points);
     context.lineJoin = "round";
+    context.lineCap = "round";
+    context.strokeStyle = withAlpha(item.color, 0.16);
+    context.lineWidth = 6;
     context.stroke();
-    const lastX = pad.l + plotWidth;
-    const lastValue = values[values.length - 1] || 0;
-    const lastY = pad.t + plotHeight - Math.min(1, lastValue / max) * plotHeight;
-    context.fillStyle = item.color;
-    context.beginPath(); context.arc(lastX, lastY, 2.8, 0, Math.PI * 2); context.fill();
+    context.strokeStyle = item.color;
+    context.lineWidth = 1.8;
+    context.stroke();
+    markers.push({ color: item.color, point: points[points.length - 1] });
+  }
+  context.restore();
+  for (const marker of markers) {
+    context.beginPath(); context.arc(marker.point[0], marker.point[1], 5, 0, Math.PI * 2); context.fillStyle = withAlpha(marker.color, 0.18); context.fill();
+    context.beginPath(); context.arc(marker.point[0], marker.point[1], 2.2, 0, Math.PI * 2); context.fillStyle = marker.color; context.fill();
   }
 }
 
@@ -1402,7 +1462,9 @@ function chartColors() {
   const style = getComputedStyle(document.documentElement);
   return {
     primary: style.getPropertyValue("--chart-primary").trim() || "#ededed",
-    secondary: style.getPropertyValue("--chart-secondary").trim() || "#73737a"
+    secondary: style.getPropertyValue("--chart-secondary").trim() || "#73737a",
+    info: style.getPropertyValue("--info").trim() || "#6aa8ff",
+    warn: style.getPropertyValue("--warn").trim() || "#e2b341"
   };
 }
 
@@ -1417,12 +1479,12 @@ function drawOverviewTrend(samples) {
 }
 
 function drawHistoryCharts(samples) {
-  const { primary, secondary } = chartColors();
+  const { primary, secondary, info, warn } = chartColors();
   drawSeriesChart($("#chart-cpu"), samples, [{ color: primary, value: (sample) => sample.cpu }], { max: 100, unit: "%" });
   drawSeriesChart($("#chart-mem"), samples, [{ color: secondary, value: (sample) => sample.mem }], { max: 100, unit: "%" });
   const netMax = Math.max(1, ...samples.map((sample) => Math.max(Number(sample.rx || 0), Number(sample.tx || 0)))) * 8 / 1e6 * 1.15;
   drawSeriesChart($("#chart-net"), samples, [
-    { color: primary, value: (sample) => Number(sample.rx || 0) * 8 / 1e6 },
-    { color: secondary, value: (sample) => Number(sample.tx || 0) * 8 / 1e6 }
+    { color: info, value: (sample) => Number(sample.rx || 0) * 8 / 1e6 },
+    { color: warn, value: (sample) => Number(sample.tx || 0) * 8 / 1e6 }
   ], { max: netMax, unit: "M" });
 }
