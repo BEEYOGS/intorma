@@ -1,8 +1,9 @@
 # Laporan QA — Revamp UI/UX Vue Bits
 
-> Tanggal: 7 Desember 2026
+> Tanggal: 7–8 Desember 2026
 > Lingkup: seluruh permukaan UI (Vue publik + React pelanggan/admin) setelah
-> migrasi bahasa visual dan perbaikan shell. Bukan laporan pentest.
+> migrasi bahasa visual, perbaikan shell, dan pemasangan 19 komponen Vue Bits
+> pada permukaan publik Vue. Bukan laporan pentest.
 
 ## 1. Ringkasan hasil
 
@@ -10,7 +11,7 @@
 | --- | --- |
 | Typecheck (`npm run lint`) | Lulus, tanpa error |
 | Unit/integration test (`npm test -- --run`) | 205 lulus, 0 gagal |
-| Build web (`npm run build:web`) | Lulus |
+| Build web (`npm run build:web`) | Lulus; 164 entri precache |
 | Smoke 32 rute | Semua 200/ter-render, tanpa halaman 404 tak sengaja |
 | Navigasi React ↔ Vue | Lulus (dokumen penuh, satu shell aktif) |
 | Console error pada smoke | 0 |
@@ -35,16 +36,18 @@ npm test -- --run
 npm run build:web
 ```
 
-Build terakhir menghasilkan `main-*.js` 378.83 kB (gzip 131.34 kB), turun dari
+Build terakhir menghasilkan `main-*.js` 378.86 kB (gzip 131.35 kB), turun dari
 474.10 kB (gzip 151.97 kB) setelah rute Vue yang tidak terpakai dihapus dari
-router React. Chunk halaman Vue tetap terpisah dan dimuat sesuai rute.
+router React. Chunk halaman Vue tetap terpisah dan dimuat sesuai rute; komponen
+Vue Bits yang berat berada di chunk `HomePage`, `CatalogPage`, `FaqPage`, dan
+`ReviewsPage`.
 
 ## 4. Hasil otomatis
 
 - 205 tes lulus. Cakupan mencakup harga, workflow desain/QC, kapasitas, metadata
   rute, normalisasi status, dan pembuatan SPK.
 - Typecheck lulus setelah pembersihan `App.tsx` dan perubahan komponen.
-- Build PWA menghasilkan 160 entri precache; tidak ada aset yang gagal.
+- Build PWA menghasilkan 164 entri precache; tidak ada aset yang gagal.
 
 ## 5. Smoke test rute
 
@@ -171,3 +174,28 @@ Tidak ada warna teks yang hilang kontras pada halaman yang diperiksa.
 Tidak ada klaim bahwa seluruh halaman React telah dimigrasikan ke Vue. Migrasi
 framework penuh tetap pekerjaan terpisah; dokumen batasnya ada di
 `docs/architecture/frontend-vue-react.md`.
+
+## 16. Verifikasi gelombang 2 (8 Desember 2026)
+
+19 komponen Vue Bits dipasang pada permukaan publik Vue. Pemetaan lengkap ada di
+`docs/design/vue-bits-ui-ux-migration.md` §5.5.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Semua 19 komponen punya konsumen nyata | Lulus; tidak ada komponen demo |
+| Beranda: SpecularButton, TiltedCard, StatusMark, CodeSlots, BorderGlow, MagicBento, PixelCard, AnimatedList, Stepper, SlideCommit | Tampil; kartu dan tautan membawa data layanan nyata |
+| Katalog: GooeyNav, GlideSelect, FuseButton | Filter kategori/harga/urut berfungsi; reset menampilkan undo |
+| Ulasan: ReflectiveCard | Menampilkan `5.0 / 5`, 3 ulasan, tanggal terbaru dari API |
+| FAQ: BorderGlow, SwipeRow | Salin tautan berhasil; status `aria-live` diperbarui |
+| Header: CardNav | Panel tiga grup terbuka penuh (9 tautan) dan menutup kembali |
+| Footer: BranchedMenu, BellToggle | Peta situs dan status push dibaca dari API nyata |
+| Lacak cepat | Sembilan digit `011226001` membuka `/lacak/INT-011226001` |
+| Mobile 390×760 | Dock lima tujuan tampil di bawah, tinggi 68px; header menyembunyikan CardNav |
+| `:intro` dan konten tak terlihat | MagicBento/PixelCard selalu terlihat; CardNav menyelesaikan panel saat tab tersembunyi |
+| `npm run lint`, `npm test`, `npm run build:web` | Lulus; 205 tes; build 378.86 kB (gzip 131.35 kB) |
+
+Catatan pengujian: browser QA berjalan sebagai tab tersembunyi, sehingga animasi
+WAAPI/JS dapat tertunda. Temuan yang hanya muncul karena tab tersembunyi tidak
+dianggap regresi bila konten akhir tetap tampil saat tab aktif; dua kasus yang
+benar-benar meninggalkan konten tak terlihat (MagicBento dan CardNav) sudah
+diperbaiki dengan fallback di komponen.

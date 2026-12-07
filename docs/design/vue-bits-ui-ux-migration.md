@@ -1,9 +1,11 @@
 # Migrasi UI/UX in.torma ke Vue Bits
 
-> Status: selesai untuk gelombang 1 (7 Desember 2026).
-> Dokumen ini mencatat audit sebelum perubahan, sistem visual yang dipakai, halaman
-> yang berubah, keputusan migrasi, dan hal yang sengaja belum diubah. Laporan
-> pengujian ada di `docs/qa/ui-ux-revamp-2026-12.md`.
+> Status: selesai untuk gelombang 1 (7 Desember 2026) dan gelombang 2
+> (8 Desember 2026). Gelombang 2 memasang 19 komponen Vue Bits pada permukaan
+> publik Vue; admin/owner React mempertahankan design system yang sudah direvamp
+> pada gelombang 1. Dokumen ini mencatat audit, sistem visual, halaman yang berubah,
+> keputusan migrasi, dan hal yang sengaja belum diubah. Laporan pengujian ada di
+> `docs/qa/ui-ux-revamp-2026-12.md`.
 
 ## 1. Tujuan dan ruang lingkup
 
@@ -88,17 +90,25 @@ Tidak ada halaman yang boleh menetapkan latar hitam/putih mutlak di luar token.
 - Halaman Vue memakai `GeistFrame`: garis rambut vertikal, maksimum 1180px,
   padding 32px di desktop dan 20px di mobile.
 - Admin memakai grid 240px + konten cair, dengan header halaman yang sama di semua rute.
-- Radius: 6–10px untuk kontrol, 12–16px untuk panel; kartu spotlight boleh 24px
-  karena merupakan objek visual, bukan panel data.
+- Radius: 6–10px untuk kontrol, 12–18px untuk panel; objek visual seperti
+  `ReflectiveCard` dan `MagicBento` boleh 18px, bukan panel data admin.
 - Jarak vertikal utama 16/20/24/32/48px; hindari nilai acak.
 
 ### 4.4 Gerak
 
 - Durasi 0.3–0.8s, easing keluar; tidak ada animasi masuk yang menunda aksi.
-- `ClickSpark` global di shell Vue, `CountUp` untuk angka, `SpotlightCard` untuk kartu
-  yang memang interaktif.
-- `DecryptedText` selalu menampilkan teks terbaca saat istirahat.
-- Semua animasi non-esensial dimatikan oleh `prefers-reduced-motion`.
+- Komponen gerak yang dipakai: `SpecularButton`, `TiltedCard`, `MagicBento`,
+  `PixelCard`, `AnimatedList`, `Stepper`, `StatusMark`, `CodeSlots`,
+  `BorderGlow`, `SlideCommit`, `CardNav`, `Dock`, `BranchedMenu`,
+  `BellToggle`, `ReflectiveCard`, `GooeyNav`, `GlideSelect`, `FuseButton`, dan
+  `SwipeRow`.
+- `ClickSpark` global, `CountUp` untuk angka, dan `DecryptedText` untuk label
+  pendek tetap dipakai. Semua teks selalu terbaca saat animasi berhenti.
+- Animasi masuk yang bisa membuat konten tak terlihat dimatikan jika tidak esensial:
+  `MagicBento` memakai `:intro="false"`, `PixelCard` memakai `:intro="false"`,
+  dan `CardNav` langsung menyelesaikan panel saat tab tidak terlihat.
+- `prefers-reduced-motion` mematikan tilt, glow, magnet, particle, dan animasi
+  masuk; konten tetap tampil pada posisi akhir.
 
 ### 4.5 Mobile
 
@@ -115,23 +125,41 @@ Tidak ada halaman yang boleh menetapkan latar hitam/putih mutlak di luar token.
 
 - `src/home/App.vue`: `ClickSpark` global, `MobileTabBar`, dan padding bawah badan
   agar konten tidak tertutup navigasi.
-- `src/home/components/ui/MobileTabBar.vue`: lima tujuan nyata, ikon SVG inline,
-  rel aksen di atas item aktif, tinggi 56px + safe area, hanya tampil di bawah 768px.
-- `src/home/components/ui/SiteHeader.vue` dan `SiteFooter.vue` tetap memakai logo
-  resmi serta preferensi tema/teks yang sama dengan React.
+- `src/home/components/ui/MobileTabBar.vue`: `Dock` dengan lima tujuan nyata
+  (Beranda, Katalog, Pesan, Kalkulator, Lacak), tinggi 56px + safe area, hanya
+  tampil di bawah 1024px.
+- `src/home/components/ui/SiteHeader.vue`: `CardNav` di desktop (≥1024px) dengan
+  tiga grup menu Produksi/Jelajahi/Bantuan, CTA `/order`, kontrol tema/teks, dan
+  logo resmi. Di bawah 1024px header menampilkan CTA ringkas; navigasi utama
+  disediakan `Dock`.
+- `src/home/components/ui/SiteFooter.vue`: `BranchedMenu` peta situs,
+  `BellToggle` yang benar-benar membaca/mengaktifkan push studio, rekening bank
+  nyata, dan preferensi tema/teks.
 
 ### 5.2 Beranda, katalog, ulasan, FAQ
 
 - Beranda tetap menjadi etalase utama: hero, layanan nyata, portofolio, cara kerja,
   ulasan, dan CTA. Tidak ada data dummy baru.
-- Statistik hero memakai `CountUp`; selektor label diperbaiki menjadi child langsung
-  agar ukuran angka tidak mewarisi font 12px dari label.
+- Hero: `SpecularButton` untuk `/order`; `StatusMark` membaca kapasitas studio
+  nyata; `TiltedCard` membungkus ilustrasi layanan yang bisa diganti lewat tab;
+  `BorderGlow` membingkai pelacakan cepat `CodeSlots`; `CountUp` dan
+  `DecryptedText` tetap dipakai untuk metrik dan label.
+- Kapabilitas: `MagicBento` menampilkan tiga jalur produksi dan kartu brief custom
+  yang membuka WhatsApp asli.
+- Layanan unggulan: `PixelCard` membungkus kartu layanan nyata; `AnimatedList`
+  menjadi indeks cepat 17 layanan yang membuka form pesanan dengan layanan terpilih.
+- Alur: `Stepper` menampilkan empat langkah nyata; penutup memakai
+  `SpecularButton` WhatsApp dan `SlideCommit` menuju `/order`.
 - Katalog dibungkus `GeistFrame`; pencarian, filter kategori/harga, favorit, dan
-  kartu layanan dipertahankan.
-- Ulasan memakai ringkasan rating + sebaran bintang, lalu kartu `SpotlightCard`.
-  Rata-rata memakai `CountUp` dan tetap menampilkan angka akhir yang terbaca.
-- FAQ menjadi dua kolom: pencarian dan kartu bantuan di kiri, akordeon bernomor di
-  kanan. Semua pertanyaan dan tautan WhatsApp asli dipertahankan.
+  kartu layanan dipertahankan. `GooeyNav` menggantikan chip kategori,
+  `GlideSelect` menangani rentang harga dan urutan, `FuseButton` mereset filter
+  dengan jendela undo nyata.
+- Ulasan memakai ringkasan `ReflectiveCard` berisi rata-rata, jumlah, bintang, dan
+  tanggal ulasan terbaru dari data nyata; kartu ulasan tetap kartu data biasa.
+- FAQ menjadi dua kolom: pencarian dan kartu bantuan `BorderGlow` di kiri,
+  akordeon bernomor di kanan, dan `SwipeRow` untuk menyalin tautan halaman bantuan
+  (dengan fallback clipboard). Semua pertanyaan dan tautan WhatsApp asli
+  dipertahankan.
 
 ### 5.3 Header dan footer publik React
 
@@ -155,14 +183,48 @@ Tidak ada halaman yang boleh menetapkan latar hitam/putih mutlak di luar token.
 - Halaman admin lain mempertahankan fungsinya; bahasa visual disatukan lewat shell,
   tombol, input, badge, dan empty state yang sama.
 
+### 5.5 Gelombang 2: 19 komponen Vue Bits
+
+Semua komponen disalin ke `src/home/components/vuebits/` dengan atribusi
+`Vue Bits — Components|Micro / <Nama>`, URL sumber, dan lisensi MIT. Tidak ada
+komponen yang dipakai sebagai demo; setiap permukaan membaca data atau menjalankan
+aksi nyata.
+
+| Komponen | Permukaan nyata | Data/aksi |
+| --- | --- | --- |
+| `SpecularButton` | Hero dan penutup beranda | Buka `/order`; WhatsApp studio |
+| `AnimatedList` | Indeks cepat katalog beranda | 17 layanan aktif, membuka form dengan layanan terpilih |
+| `MagicBento` | Kapabilitas studio | Tiga jalur produksi dan brief custom |
+| `ReflectiveCard` | Ringkasan ulasan | Rata-rata, jumlah, bintang, tanggal terbaru dari API |
+| `CardNav` | Header desktop | Tiga grup rute publik dan CTA pesan |
+| `TiltedCard` | Pratinjau layanan hero | Layanan unggulan nyata + tautan pesan |
+| `Dock` | Navigasi bawah <1024px | Lima rute utama Vue |
+| `GooeyNav` | Kategori katalog | Filter kategori dengan hitungan nyata |
+| `PixelCard` | Layanan unggulan beranda | Kartu layanan dan tautan pesan |
+| `BorderGlow` | Lacak cepat dan bantuan FAQ | Bingkai input kode; kartu bantuan WhatsApp |
+| `Stepper` | Alur pemesanan beranda | Empat tahap brief → bayar → lacak |
+| `BranchedMenu` | Footer | Peta situs bertingkat |
+| `BellToggle` | Footer | Baca status, aktifkan, dan uji push studio |
+| `StatusMark` | Hero | Status kapasitas dari API studio |
+| `GlideSelect` | Toolbar katalog | Rentang harga dan urutan |
+| `SwipeRow` | Kartu bantuan FAQ | Salin tautan halaman dengan fallback |
+| `CodeSlots` | Lacak cepat | Input sembilan digit kode pesanan |
+| `FuseButton` | Toolbar katalog | Reset filter dengan undo 1,8 detik |
+| `SlideCommit` | Penutup beranda | Konfirmasi menuju `/order` |
+
+Panel `CardNav` menyelesaikan tinggi dan posisinya saat tab tersembunyi agar menu
+tidak pernah tertinggal setengah terbuka. `MagicBento` dan `PixelCard` mematikan
+animasi masuk yang tidak esensial supaya kartu tidak pernah kosong bila animasi
+dihentikan browser.
+
 ## 6. Cakupan rute
 
 | Rute | Perubahan utama |
 | --- | --- |
-| `/` | Shell Vue, klik spark, kartu spotlight, angka, navigasi mobile |
-| `/katalog` | Frame, pencarian/filter dipertahankan, kartu dan favorit |
-| `/ulasan` | Ringkasan rating, CountUp, sebaran, kartu spotlight |
-| `/faq` | Dua kolom, pencarian, akordeon bernomor, kartu bantuan |
+| `/` | SpecularButton, TiltedCard, StatusMark, CodeSlots, BorderGlow, MagicBento, PixelCard, AnimatedList, Stepper, SlideCommit |
+| `/katalog` | GooeyNav, GlideSelect, FuseButton, kartu layanan dan favorit |
+| `/ulasan` | ReflectiveCard berisi rating nyata, kartu ulasan data |
+| `/faq` | BorderGlow, SwipeRow salin tautan, akordeon dan bantuan |
 | `/kalkulator` | Header/footer baru, label konsisten |
 | `/order` | Header/footer baru, bottom nav tetap |
 | `/lacak`, `/lacak/:kode` | Header/footer baru |
@@ -174,14 +236,19 @@ Tidak ada halaman yang boleh menetapkan latar hitam/putih mutlak di luar token.
 | `/admin` dan seluruh `/admin/*` | Shell baru, navigasi, tanggal, aksesibilitas |
 | `/admin/pemilik` | Sparkline omzet nyata + KPI |
 
-Catatan jujur: halaman React pelanggan selain kalkulator belum ditulis ulang;
-perubahan mereka berasal dari chrome bersama dan konsistensi token. Ini disengaja
-agar alur pembayaran/pesanan yang sudah teruji tidak berisiko.
+Header/footer Vue (CardNav, Dock, BranchedMenu, BellToggle) muncul di seluruh rute
+Vue. Catatan jujur: halaman React pelanggan dan admin/owner belum ditulis ulang
+dengan komponen Vue Bits; perubahan mereka berasal dari revamp gelombang 1, chrome
+bersama, dan konsistensi token. Ini disengaja agar alur pembayaran/pesanan yang
+sudah teruji tidak berisiko dan tidak menjalankan dua runtime framework pada satu
+halaman.
 
 ## 7. Keputusan dan asumsi
 
 1. **Vue Bits dipakai di rute Vue, bukan dipaksakan ke React.** Menyalin komponen Vue
-   ke React akan menggandakan implementasi dan melanggar batas framework.
+   ke React akan menggandakan implementasi, menambah runtime kedua, dan melanggar
+   batas framework. Admin/owner tetap memakai design system React yang sudah
+   direvamp; komponen Vue Bits tidak dipasang sebagai pulau di dalam halaman React.
 2. **React dipertahankan untuk halaman transaksional.** Form pesanan, kalkulator, dan
    admin memiliki state, validasi, dan efek yang tidak ekonomis ditulis ulang dalam
    satu gelombang tanpa regresi.

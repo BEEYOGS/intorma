@@ -79,8 +79,8 @@ watch(currentKey, (key) => {
 <style scoped>
 .shell { display: flex; flex-direction: column; min-height: 100dvh; background: var(--bg); color: var(--text-primary); }
 .shell-body { display: flex; flex-direction: column; flex: 1; height: auto; }
-@media (max-width: 767px) {
-  .shell-body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 1023px) {
+  .shell-body { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
 }
 .skip-link {
   position: absolute;

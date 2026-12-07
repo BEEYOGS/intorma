@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
 import { FAQS } from '../../lib/catalog-data';
 import { waHref } from '../../lib/format';
 import { ensureBootstrap, useBootstrap } from '../lib/bootstrap';
 import { usePreferences } from '../lib/preferences';
 import GeistFrame from '../components/ui/GeistFrame.vue';
-import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
+import BorderGlow from '../components/vuebits/BorderGlow.vue';
+import SwipeRow, { type SwipeAction } from '../components/vuebits/SwipeRow.vue';
 
 const { settings } = useBootstrap();
 const { isDark, reducedMotion } = usePreferences();
@@ -28,6 +29,81 @@ const toggle = (question: string) => {
 };
 
 const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ingin berkonsultasi.'));
+
+const CopyGlyph = () =>
+  h(
+    'svg',
+    {
+      viewBox: '0 0 24 24',
+      width: 18,
+      height: 18,
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': 1.7,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    },
+    [
+      h('rect', { x: 8, y: 8, width: 11, height: 11, rx: 2 }),
+      h('path', { d: 'M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2' }),
+    ],
+  );
+
+const copyState = ref<'idle' | 'done' | 'error'>('idle');
+let copyTimer: ReturnType<typeof setTimeout> | undefined;
+
+function legacyCopy(text: string): boolean {
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.setAttribute('readonly', '');
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.appendChild(field);
+  field.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
+  }
+  field.remove();
+  return copied;
+}
+
+async function copyFaqLink(): Promise<void> {
+  const url = new URL('/faq', window.location.origin).toString();
+  let copied = false;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await Promise.race([
+        navigator.clipboard.writeText(url),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('clipboard timeout')), 1200)),
+      ]);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+  if (!copied) copied = legacyCopy(url);
+  copyState.value = copied ? 'done' : 'error';
+  if (copyTimer) clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => {
+    copyState.value = 'idle';
+  }, 3200);
+}
+
+const copyActions = computed<SwipeAction[]>(() => [
+  {
+    id: 'copy',
+    label: copyState.value === 'done' ? 'Disalin' : 'Salin',
+    icon: CopyGlyph,
+  },
+]);
+
+onBeforeUnmount(() => {
+  if (copyTimer) clearTimeout(copyTimer);
+});
 </script>
 
 <template>
@@ -51,27 +127,56 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
             <input v-model="query" type="search" placeholder="Cari pertanyaan…" />
           </label>
 
-          <SpotlightCard
+          <BorderGlow
             class="support-card"
-            :theme="isDark ? 'dark' : 'light'"
-            :intensity="reducedMotion ? 0 : 0.12"
-            :spotlight-size="220"
-            :border-glow="reducedMotion ? 0 : 0.32"
-            :proximity="60"
-            :grain="0.025"
+            :border-radius="16"
+            :glow-color="'211 100% 50%'"
+            :background-color="isDark ? '#141614' : '#f8f9f7'"
+            :glow-radius="220"
+            :glow-intensity="0.75"
+            :colors="['#0070f3', '#6aa6ff', '#d7e6ff']"
+            :animated="!reducedMotion"
           >
-            <p class="support-label">Butuh jawaban langsung?</p>
-            <p class="support-copy">
-              Tim studio membalas lewat WhatsApp pada jam kerja. Sertakan detail bahan dan ukuran
-              agar jawabannya lebih cepat.
+            <div class="support-inner">
+              <p class="support-label">Butuh jawaban langsung?</p>
+              <p class="support-copy">
+                Tim studio membalas lewat WhatsApp pada jam kerja. Sertakan detail bahan dan ukuran
+                agar jawabannya lebih cepat.
+              </p>
+              <a :href="waLink" target="_blank" rel="noopener noreferrer" class="support-link">
+                WhatsApp {{ settings.waDisplay }}
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M7 17 17 7M9 7h8v8" />
+                </svg>
+              </a>
+            </div>
+          </BorderGlow>
+
+          <div class="faq-share">
+            <p class="share-label">Aksi cepat</p>
+            <SwipeRow
+              label="Bagikan halaman bantuan"
+              :actions="copyActions"
+              :height="58"
+              :radius="12"
+              :action-width="86"
+              :action-color="'#0070f3'"
+              :drawer-color="'#0059c2'"
+              :row-color="isDark ? '#1a1d1a' : '#f4f5f3'"
+              :text-color="isDark ? '#f4f5f4' : '#161816'"
+              @action="copyFaqLink"
+            >
+              <span class="share-copy">
+                <span class="share-title">Salin tautan halaman bantuan</span>
+                <span class="share-hint">Geser kiri untuk menyalin</span>
+              </span>
+            </SwipeRow>
+            <p class="share-status" aria-live="polite">
+              <template v-if="copyState === 'done'">Tautan halaman bantuan disalin.</template>
+              <template v-else-if="copyState === 'error'">Salin manual dari bilah alamat browser.</template>
+              <template v-else>Tempel tautan ini saat bertanya ke studio.</template>
             </p>
-            <a :href="waLink" target="_blank" rel="noopener noreferrer" class="support-link">
-              WhatsApp {{ settings.waDisplay }}
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 17 17 7M9 7h8v8" />
-              </svg>
-            </a>
-          </SpotlightCard>
+          </div>
         </aside>
 
         <div class="faq-content">
@@ -175,7 +280,8 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
   outline: none;
 }
 
-.support-card.support-card { margin-top: 26px; padding: 18px; border-radius: var(--radius-lg); }
+.support-card { margin-top: 26px; }
+.support-inner { padding: 18px 18px 20px; }
 .support-label {
   margin: 0;
   font-family: var(--font-mono);
@@ -196,6 +302,20 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
 }
 .support-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .support-link svg { width: 13px; height: 13px; }
+
+.faq-share { margin-top: 14px; }
+.share-label {
+  margin: 0 0 8px;
+  font-family: var(--font-mono);
+  font-size: 0.6563rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.share-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.share-title { font-size: 0.75rem; font-weight: 500; color: var(--text-primary); }
+.share-hint { font-size: 0.6875rem; color: var(--text-muted); }
+.share-status { margin: 7px 2px 0; font-size: 0.6875rem; line-height: 1.5; color: var(--text-muted); }
 
 .faq-content { min-width: 0; border-top: 1px solid var(--border); }
 .faq-count {
@@ -274,7 +394,7 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
 @media (max-width: 980px) {
   .faq-layout { grid-template-columns: 1fr; gap: 32px; padding-top: 36px; }
   .faq-aside h1 { max-width: 22ch; }
-  .support-card.support-card {
+  .support-inner {
     display: grid;
     grid-template-columns: 1fr auto;
     align-items: center;
@@ -287,7 +407,7 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
   .page-frame { padding: 0 20px 48px; }
   .faq-layout { padding-top: 30px; gap: 26px; }
   .faq-aside h1 { font-size: 2rem; }
-  .support-card.support-card { display: block; }
+  .support-inner { display: block; }
   .support-copy { margin: 7px 0 13px; }
   .faq-question { padding: 16px 2px; font-size: 0.875rem; }
   .faq-answer { margin-left: 0; }

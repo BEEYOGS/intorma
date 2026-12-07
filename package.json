@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
+    "@hugeicons/core-free-icons": "^4.3.3",
+    "@hugeicons/vue": "^1.0.8",
     "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/vite": "^4.3.3",
     "@types/qrcode": "^1.5.6",

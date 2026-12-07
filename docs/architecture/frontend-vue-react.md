@@ -80,19 +80,41 @@ Untuk tautan dari Vue ke React, `src/home/lib/router.ts` melakukan hal yang sama
 
 Semua komponen disalin ke repo (vendored) agar build tidak bergantung pada CDN:
 
-| Komponen | Lokasi | Pemakaian nyata |
-| --- | --- | --- |
-| `ClickSpark` | `src/home/components/vuebits/ClickSpark.vue` | Efek klik global di `src/home/App.vue`. |
-| `SpotlightCard` | `src/home/components/vuebits/SpotlightCard.vue` | Kartu layanan beranda, kartu ulasan, kartu bantuan FAQ. |
-| `CountUp` | `src/home/components/vuebits/CountUp.vue` | Statistik beranda dan rata-rata rating ulasan. |
-| `DecryptedText` | `src/home/components/vuebits/DecryptedText.vue` | Aksen teks beranda; selalu punya tampilan awal yang terbaca. |
-| `Magnet` | `src/home/components/vuebits/Magnet.vue` | Tombol/CTA beranda. |
-| `DotGrid` | `src/home/components/vuebits/DotGrid.vue` | Latar hero beranda. |
-| `GradientText` | `src/home/components/vuebits/GradientText.vue` | Aksen judul beranda. |
-| `Noise` | `src/home/components/vuebits/Noise.vue` | Tekstur halus latar beranda. |
+Vendored di `src/home/components/vuebits/`, masing-masing dengan komentar
+atribusi, URL sumber, dan lisensi MIT. Tidak ada impor CDN.
+
+| Komponen | Pemakaian nyata |
+| --- | --- |
+| `SpecularButton` | CTA hero dan penutup beranda. |
+| `AnimatedList` | Indeks cepat layanan di beranda. |
+| `MagicBento` | Grid kapabilitas studio. |
+| `ReflectiveCard` | Ringkasan rating di `/ulasan`. |
+| `CardNav` | Header desktop Vue. |
+| `TiltedCard` | Pratinjau layanan hero. |
+| `Dock` | Navigasi bawah Vue <1024px. |
+| `GooeyNav` | Filter kategori katalog. |
+| `PixelCard` | Layanan unggulan beranda. |
+| `BorderGlow` | Lacak cepat dan kartu bantuan FAQ. |
+| `Stepper` | Alur pemesanan beranda. |
+| `BranchedMenu` | Peta situs footer. |
+| `BellToggle` | Aktivasi/status push studio di footer. |
+| `StatusMark` | Status kapasitas studio dari API. |
+| `GlideSelect` | Filter harga dan urutan katalog. |
+| `SwipeRow` | Aksi salin tautan bantuan di FAQ. |
+| `CodeSlots` | Input kode pesanan lacak cepat. |
+| `FuseButton` | Reset filter katalog dengan undo. |
+| `SlideCommit` | Konfirmasi menuju `/order` di penutup beranda. |
+| `ClickSpark` | Efek klik global di `src/home/App.vue`. |
+| `CountUp` | Statistik beranda dan rating ulasan. |
+| `DecryptedText` | Label pendek; selalu terbaca saat diam. |
+| `Magnet` | CTA sekunder beranda. |
+| `DotGrid`, `Noise`, `GradientText` | Latar dan aksen hero. |
+| `SpotlightCard` | Tetap tersedia sebagai komponen vendored; tidak lagi menjadi kartu utama. |
 
 Warna diteruskan lewat props atau token CSS; jangan menanam warna brand di dalam
-komponen vendored. `CountUp` dan `SpotlightCard` harus tetap aman saat data kosong.
+komponen vendored. Komponen data harus aman saat daftar kosong. Komponen yang
+memakai animasi masuk wajib punya keadaan akhir yang terlihat tanpa animasi
+(`:intro="false"` atau fallback setara).
 
 ## 6. Aturan menambah halaman
 

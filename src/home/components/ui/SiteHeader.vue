@@ -1,53 +1,66 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
 import { toggleComfort, toggleTheme, usePreferences } from '../../lib/preferences';
-import { route } from '../../lib/router';
+import CardNav from '../vuebits/CardNav.vue';
 import BrandMark from './BrandMark.vue';
 
 const { isDark, isComfort } = usePreferences();
 
-const NAV = [
-  { href: '/katalog', label: 'Katalog' },
-  { href: '/kalkulator', label: 'Kalkulator' },
-  { href: '/lacak', label: 'Lacak' },
-  { href: '/ulasan', label: 'Ulasan' },
-  { href: '/faq', label: 'FAQ' },
+const NAV_CARDS = [
+  {
+    label: 'Produksi',
+    description: 'Dari brief sampai barang jadi.',
+    links: [
+      { label: 'Katalog layanan', href: '/katalog' },
+      { label: 'Kalkulator cetak', href: '/kalkulator' },
+      { label: 'Buat pesanan', href: '/order' },
+    ],
+  },
+  {
+    label: 'Jelajahi',
+    description: 'Hasil kerja, ulasan, dan akses klien.',
+    links: [
+      { label: 'Ulasan klien', href: '/ulasan' },
+      { label: 'Favorit saya', href: '/favorit' },
+      { label: 'Unduh aplikasi', href: '/download' },
+    ],
+  },
+  {
+    label: 'Bantuan',
+    description: 'Lacak pesanan atau tanya langsung.',
+    links: [
+      { label: 'Lacak pesanan', href: '/lacak' },
+      { label: 'Pertanyaan umum', href: '/faq' },
+      { label: 'Portal klien', href: '/masuk' },
+    ],
+  },
 ];
 
-const menuOpen = ref(false);
-
-const closeMenu = () => {
-  menuOpen.value = false;
-};
-
-const onKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') closeMenu();
-};
-
-watch(() => route.pathname, closeMenu);
-
-window.addEventListener('keydown', onKeydown);
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
+const CTA = { label: 'Mulai pesan', href: '/order' };
 </script>
 
 <template>
   <header class="shell-header">
-    <div class="shell-header-inner">
-      <a href="/" class="brand-link" aria-label="in.torma beranda" @click="closeMenu">
+    <div class="shell-header__inner">
+      <a href="/" class="brand-link" aria-label="in.torma beranda">
         <BrandMark :size="20" />
       </a>
 
-      <nav class="shell-nav" aria-label="Navigasi utama">
-        <a
-          v-for="item in NAV"
-          :key="item.href"
-          :href="item.href"
-          :aria-current="route.pathname === item.href ? 'page' : undefined"
-          :class="['shell-nav-link', { 'is-active': route.pathname === item.href }]"
-        >
-          {{ item.label }}
-        </a>
-      </nav>
+      <div class="desktop-nav">
+        <CardNav
+          :items="NAV_CARDS"
+          :cta="CTA"
+          :theme="isDark ? 'dark' : 'light'"
+          surface="glass"
+          card-effect="rise"
+          :intro="false"
+          :max-width="820"
+          menu-text="Menu"
+          close-text="Tutup"
+          menu-aria-label="Buka menu navigasi"
+          close-aria-label="Tutup menu navigasi"
+          aria-label="Navigasi utama"
+        />
+      </div>
 
       <div class="shell-actions">
         <button
@@ -74,34 +87,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         >
           Aa
         </button>
-        <button
-          type="button"
-          class="icon-button menu-button"
-          :aria-expanded="menuOpen"
-          aria-controls="shell-menu"
-          :aria-label="menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'"
-          @click="menuOpen = !menuOpen"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
-            <path v-if="menuOpen" d="M6 6l12 12M18 6L6 18" />
-            <path v-else d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
-        </button>
-        <a href="/order" class="header-cta">Mulai Pesan</a>
+        <a href="/order" class="header-cta">Mulai pesan</a>
       </div>
     </div>
-
-    <nav v-if="menuOpen" id="shell-menu" class="shell-menu" aria-label="Navigasi seluler">
-      <a
-        v-for="item in NAV"
-        :key="item.href"
-        :href="item.href"
-        :aria-current="route.pathname === item.href ? 'page' : undefined"
-        @click="closeMenu"
-      >{{ item.label }}</a>
-      <a href="/download" @click="closeMenu">Unduh Aplikasi</a>
-      <a href="/order" class="menu-cta" @click="closeMenu">Mulai Pesan</a>
-    </nav>
   </header>
 </template>
 
@@ -111,44 +99,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   top: 0;
   z-index: 40;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(16px);
 }
-.shell-header-inner {
+.shell-header__inner {
   display: flex;
   align-items: center;
-  gap: 24px;
-  height: 56px;
-  width: min(1180px, 100% - 40px);
+  gap: 18px;
+  height: 64px;
+  width: min(1240px, 100% - 40px);
   margin: 0 auto;
 }
-.brand-link {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
-.shell-nav {
-  display: none;
-  align-items: center;
-  gap: 4px;
-}
-.shell-nav-link {
-  padding: 6px 10px;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  font-size: 0.8438rem;
-  text-decoration: none;
-  transition: color 160ms ease, background 160ms ease;
-}
-.shell-nav-link:hover { color: var(--text-primary); background: var(--surface-hover); }
-.shell-nav-link.is-active { color: var(--text-primary); }
-.shell-nav-link.is-active::after {
-  content: '';
-  display: block;
-  height: 1px;
-  margin-top: 2px;
-  background: var(--accent);
-}
+.brand-link { display: inline-flex; flex: none; align-items: center; text-decoration: none; }
+.desktop-nav { display: none; flex: 1; min-width: 0; max-width: 860px; margin: 0 auto; }
 .shell-actions {
   margin-left: auto;
   display: inline-flex;
@@ -173,7 +136,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 .icon-button svg { width: 16px; height: 16px; }
 .icon-button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 .text-button { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600; }
-.menu-button { display: inline-flex; }
 .header-cta {
   display: none;
   align-items: center;
@@ -185,37 +147,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
   transition: background 160ms ease;
 }
 .header-cta:hover { background: var(--accent); color: #fff; }
-.shell-menu {
-  display: grid;
-  gap: 2px;
-  padding: 8px 20px 16px;
-  border-top: 1px solid var(--border);
-}
-.shell-menu a {
-  padding: 9px 4px;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  text-decoration: none;
-}
-.shell-menu a:hover { color: var(--text-primary); }
-.shell-menu .menu-cta {
-  margin-top: 8px;
-  padding: 10px 16px;
-  border-radius: var(--radius-md);
-  background: var(--text-primary);
-  color: var(--bg);
-  font-weight: 500;
-  text-align: center;
-}
-.shell-menu .menu-cta:hover { background: var(--accent); color: #fff; }
 
-@media (min-width: 768px) {
-  .shell-nav { display: inline-flex; }
-  .menu-button { display: none; }
+@media (min-width: 640px) {
   .header-cta { display: inline-flex; }
-  .shell-menu { display: none; }
+}
+@media (min-width: 1024px) {
+  .desktop-nav { display: block; }
+  .shell-actions { margin-left: 0; }
+  .header-cta { display: none; }
 }
 </style>

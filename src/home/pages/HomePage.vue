@@ -1,15 +1,26 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref } from 'vue';
+import { api } from '../../lib/api';
+import type { StudioCapacity } from '../../lib/capacity';
 import { FAQS } from '../../lib/catalog-data';
 import { formatQty, waHref } from '../../lib/format';
 import { priceLabel } from '../../lib/pricing';
+import AnimatedList from '../components/vuebits/AnimatedList.vue';
+import BorderGlow from '../components/vuebits/BorderGlow.vue';
+import CodeSlots from '../components/vuebits/CodeSlots.vue';
 import CountUp from '../components/vuebits/CountUp.vue';
 import DecryptedText from '../components/vuebits/DecryptedText.vue';
 import DotGrid from '../components/vuebits/DotGrid.vue';
 import GradientText from '../components/vuebits/GradientText.vue';
+import MagicBento from '../components/vuebits/MagicBento.vue';
 import Magnet from '../components/vuebits/Magnet.vue';
 import Noise from '../components/vuebits/Noise.vue';
-import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
+import PixelCard from '../components/vuebits/PixelCard.vue';
+import SlideCommit from '../components/vuebits/SlideCommit.vue';
+import SpecularButton from '../components/vuebits/SpecularButton.vue';
+import StatusMark from '../components/vuebits/StatusMark.vue';
+import Stepper, { Step } from '../components/vuebits/Stepper.vue';
+import TiltedCard from '../components/vuebits/TiltedCard.vue';
 import BankCard from '../components/ui/BankCard.vue';
 import BrandMark from '../components/ui/BrandMark.vue';
 import DisciplineArt from '../components/ui/DisciplineArt.vue';
@@ -18,13 +29,59 @@ import ServiceIllustration from '../components/ui/ServiceIllustration.vue';
 import StarRating from '../components/ui/StarRating.vue';
 import { ensureBootstrap, useBootstrap } from '../lib/bootstrap';
 import { usePreferences } from '../lib/preferences';
+import { navigate } from '../lib/router';
 
 const { services, reviews, settings } = useBootstrap();
 const { isDark, reducedMotion } = usePreferences();
 
+const capacity = ref<StudioCapacity | null>(null);
+const quickCode = ref('');
+const quickError = ref(false);
+
+async function loadCapacity(): Promise<void> {
+  try {
+    const result = await api.studioCapacity();
+    capacity.value = result.capacity;
+  } catch {
+    capacity.value = null;
+  }
+}
+
 onMounted(() => {
   ensureBootstrap();
+  void loadCapacity();
 });
+
+const studioStatus = computed(() => {
+  const value = capacity.value;
+  if (!value) return null;
+  if (value.loadPercent > 100) {
+    return { status: 'running' as const, progress: 1, label: 'Antrean penuh' };
+  }
+  if (value.loadPercent >= 80) {
+    return { status: 'running' as const, progress: value.loadPercent / 100, label: 'Hampir penuh' };
+  }
+  return { status: 'done' as const, progress: 1, label: 'Menerima pesanan' };
+});
+
+function openQuickTrack(): void {
+  if (!/^\d{9}$/.test(quickCode.value)) {
+    quickError.value = true;
+    return;
+  }
+  quickError.value = false;
+  navigate(`/lacak/INT-${quickCode.value}`);
+}
+
+function quickStatus() {
+  if (quickError.value) return 'error' as const;
+  return quickCode.value.length === 9 ? ('success' as const) : ('idle' as const);
+}
+
+function onQuickChange(value: string): void {
+  quickError.value = false;
+  quickCode.value = value;
+}
 
 const FEATURED_LIMIT = 4;
 const REVIEW_LIMIT = 3;
@@ -165,6 +222,66 @@ const stats = computed(() => {
 const categoryLabel = (category: string) =>
   category === 'design' ? 'Desain' : category === 'print' ? 'Cetak' : 'Lainnya';
 
+const bentoItems = computed(() => [
+  {
+    id: 'design',
+    label: '01 · Desain',
+    title: DISCIPLINES[0].heading,
+    description: DISCIPLINES[0].desc,
+    href: DISCIPLINES[0].href,
+    colSpan: 2,
+    rowSpan: 2,
+    visual: h(DisciplineArt, { kind: 'design' }),
+  },
+  {
+    id: 'print',
+    label: '02 · Cetak',
+    title: DISCIPLINES[1].heading,
+    description: DISCIPLINES[1].desc,
+    href: DISCIPLINES[1].href,
+    colSpan: 1,
+    rowSpan: 1,
+    visual: h(DisciplineArt, { kind: 'print' }),
+  },
+  {
+    id: 'merch',
+    label: '03 · Merch',
+    title: DISCIPLINES[2].heading,
+    description: DISCIPLINES[2].desc,
+    href: DISCIPLINES[2].href,
+    colSpan: 1,
+    rowSpan: 1,
+    visual: h(DisciplineArt, { kind: 'merch' }),
+  },
+  {
+    id: 'custom',
+    label: '04 · Custom',
+    title: 'Brief belum ada di katalog?',
+    description: 'Kirim ukuran, bahan, dan tenggat lewat WhatsApp. Studio menyiapkan spesifikasi khusus.',
+    href: waLink.value,
+    target: '_blank',
+    rel: 'noopener noreferrer',
+    colSpan: 2,
+    rowSpan: 1,
+    visual: h(BrandMark, { size: 30 }),
+  },
+]);
+
+const serviceEntries = computed(() =>
+  catalogPreview.value.map((service) => ({
+    id: service.id,
+    icon: h('span', { class: 'service-glyph' }, service.name.slice(0, 1)),
+    title: service.name,
+    description: service.blurb,
+    meta: `${priceLabel(service)} · ${service.unit_label}`,
+  })),
+);
+
+function onCatalogSelect(_item: unknown, index: number): void {
+  const service = catalogPreview.value[index];
+  if (service) navigate(`/order?layanan=${service.id}`);
+}
+
 const gradientColors = computed(() =>
   isDark.value ? ['#f5f5f5', '#3291ff', '#f5f5f5'] : ['#171717', '#0070f3', '#171717'],
 );
@@ -232,15 +349,40 @@ function toggleFaq(index: number) {
               Spesifikasi jelas, harga dihitung otomatis, dan progres produksi bisa dilacak.
             </p>
 
+            <div v-if="studioStatus" class="hero-status">
+              <StatusMark
+                :status="studioStatus.status"
+                :progress="studioStatus.progress"
+                :label="studioStatus.label"
+                :size="18"
+                :font-size="12"
+                :strike="false"
+                :done-color="'#22c55e'"
+              />
+              <span class="mono">·</span>
+              <span class="mono">Diperbarui dari antrean studio</span>
+            </div>
+
             <div class="hero-ctas">
-              <Magnet :magnet-strength="6" :max-offset="5" :padding="90" :scale="1.03" :disabled="reducedMotion">
-                <a href="/order" class="cta-primary">
-                  <span>Mulai Pesan</span>
-                  <span class="cta-arrow" aria-hidden="true">→</span>
-                </a>
-              </Magnet>
+              <SpecularButton
+                href="/order"
+                size="md"
+                :radius="10"
+                :tint="isDark ? '#ffffff' : '#161816'"
+                :tint-opacity="isDark ? 0.06 : 1"
+                :text-color="isDark ? '#f5f5f5' : '#ffffff'"
+                :line-color="isDark ? '#ffffff' : '#ffffff'"
+                :base-color="sparkColor"
+                :intensity="reducedMotion ? 0.4 : 1"
+                :idle-intensity="0.3"
+                :glow="reducedMotion ? 0 : 1"
+                :follow-mouse="!reducedMotion"
+              >
+                <span>Mulai pesan</span>
+                <span aria-hidden="true">→</span>
+              </SpecularButton>
               <Magnet :magnet-strength="4" :max-offset="4" :padding="80" :scale="1.02" :disabled="reducedMotion">
-                <a href="/kalkulator" class="cta-secondary">Hitung Harga</a>
+                <a href="/kalkulator" class="cta-secondary">Hitung harga</a>
               </Magnet>
             </div>
 
@@ -291,11 +433,26 @@ function toggleFaq(index: number) {
             </div>
 
             <div class="preview-stage">
-              <ServiceIllustration
+              <TiltedCard
                 :key="heroService.id"
-                :service="heroService"
-                class="preview-art"
-              />
+                class="preview-tilt"
+                :container-height="300"
+                :container-width="'100%'"
+                :image-height="230"
+                :image-width="'min(230px, 86%)'"
+                :show-tooltip="false"
+                :flip-on-click="false"
+                :rotate-amplitude="reducedMotion ? 0 : 7"
+                :scale-on-hover="1.12"
+                :intro="false"
+                :glare="0.5"
+                :shadow="0.35"
+                :radius="18"
+              >
+                <div class="preview-cardface">
+                  <ServiceIllustration :service="heroService" class="preview-art" />
+                </div>
+              </TiltedCard>
             </div>
 
             <div class="preview-info">
@@ -313,6 +470,70 @@ function toggleFaq(index: number) {
       </section>
     </GeistFrame>
 
+    <GeistFrame>
+      <section class="quick-track-section" aria-labelledby="quick-track-title">
+        <BorderGlow
+          class="quick-track-glow"
+          :glow-color="isDark ? 'hsl(211 100% 58%)' : 'hsl(211 100% 42%)'"
+          :background-color="isDark ? '#111311' : '#ffffff'"
+          :border-radius="20"
+          :glow-radius="32"
+          :glow-intensity="reducedMotion ? 0.35 : 0.8"
+          :edge-sensitivity="34"
+          :cone-spread="26"
+          :animated="!reducedMotion"
+          :colors="['#0070f3']"
+          :fill-opacity="0.1"
+        >
+          <div class="quick-track">
+            <div class="quick-track-copy">
+              <p class="eyebrow">Lacak cepat</p>
+              <h2 id="quick-track-title">Sembilan digit, langsung ke pesananmu.</h2>
+              <p>
+                Kode pesanan berformat <span class="mono">INT-DDMMYY###</span>. Masukkan sembilan
+                digit setelah <span class="mono">INT-</span>, lalu buka pelacakan. Nomor WhatsApp
+                pemesan tetap diminta untuk membuka rincian.
+              </p>
+              <p class="quick-track-example mono">Contoh: INT-011226001 → ketik 011226001</p>
+            </div>
+
+            <div class="quick-track-form">
+              <span class="quick-track-label">Kode pesanan</span>
+              <div class="quick-track-code" :class="{ 'is-error': quickError }">
+                <span class="quick-track-prefix mono" aria-hidden="true">INT-</span>
+                <CodeSlots
+                  id="quick-track-code"
+                  :length="9"
+                  :value="quickCode"
+                  :status="quickStatus()"
+                  :slot-size="30"
+                  :gap="4"
+                  :radius="7"
+                  :accent-color="sparkColor"
+                  :ink-color="isDark ? '#f4f5f4' : '#161816'"
+                  :slot-color="isDark ? '#1d201e' : '#f4f4f5'"
+                  :digit-color="'#ffffff'"
+                  :danger-color="'#ef4444'"
+                  aria-label="Sembilan digit kode pesanan setelah INT-"
+                  @change="onQuickChange"
+                  @complete="openQuickTrack"
+                />
+              </div>
+              <p v-if="quickError" class="quick-track-error" role="alert">
+                Kode harus tepat 9 digit. Periksa kembali nota atau pesan konfirmasi.
+              </p>
+              <div class="quick-track-actions">
+                <button type="button" class="cta-secondary quick-track-submit" @click="openQuickTrack">
+                  Buka pelacakan
+                </button>
+                <a href="/lacak" class="quick-track-help">Punya kode lengkap? Lacak di sini →</a>
+              </div>
+            </div>
+          </div>
+        </BorderGlow>
+      </section>
+    </GeistFrame>
+
     <GeistFrame subtle>
       <section aria-labelledby="kapabilitas-title">
         <header class="section-head">
@@ -323,27 +544,27 @@ function toggleFaq(index: number) {
           <a href="/kalkulator" class="section-link">Buka kalkulator cetak →</a>
         </header>
 
-        <div class="discipline-grid">
-          <a
-            v-for="item in DISCIPLINES"
-            :key="item.key"
-            :href="item.href"
-            :class="['discipline-card', item.key === 'design' ? 'is-wide' : '']"
-          >
-            <div class="bento-art">
-              <DisciplineArt :kind="item.kind" />
-            </div>
-            <div class="discipline-body">
-              <div class="discipline-top">
-                <span class="mono accent">{{ item.num }} · {{ item.title }}</span>
-                <span class="discipline-arrow" aria-hidden="true">↗</span>
-              </div>
-              <h3>{{ item.heading }}</h3>
-              <p>{{ item.desc }}</p>
-              <p class="mono muted">{{ item.meta }}</p>
-            </div>
-          </a>
-        </div>
+        <MagicBento
+          class="home-bento"
+          :items="bentoItems"
+          :columns="4"
+          :row-height="164"
+          :gap="12"
+          :radius="18"
+          :theme="isDark ? 'dark' : 'light'"
+          :glow-color="'#0070f3'"
+          :text-auto-hide="false"
+          :enable-border-glow="!reducedMotion"
+          :enable-spotlight="!reducedMotion"
+          :spotlight-radius="320"
+          :enable-stars="!reducedMotion"
+          :particle-count="7"
+          :enable-tilt="!reducedMotion"
+          :enable-magnetism="!reducedMotion"
+          :click-effect="!reducedMotion"
+          :intro="false"
+          :disable-animations="reducedMotion"
+        />
       </section>
     </GeistFrame>
 
@@ -357,46 +578,65 @@ function toggleFaq(index: number) {
           <a href="/katalog" class="section-link">Lihat semua layanan →</a>
         </header>
 
-        <div v-if="featured.length" class="service-grid">
-          <SpotlightCard
+        <div v-if="featured.length" class="pixel-grid">
+          <PixelCard
             v-for="service in featured"
             :key="service.id"
-            class="service-card"
+            class="pixel-service"
+            variant="blue"
             :theme="isDark ? 'dark' : 'light'"
-            :intensity="reducedMotion ? 0 : 0.2"
-            :spotlight-size="280"
-            :softness="0.72"
-            :border-glow="reducedMotion ? 0 : 0.45"
-            :proximity="85"
-            :grain="0.05"
+            :gap="7"
+            :pixel-size="4"
+            :speed="reducedMotion ? 100 : 28"
+            :trigger="reducedMotion ? 'click' : 'hover'"
+            :click-pulse="!reducedMotion"
+            :intro="false"
+            :radius="18"
           >
-            <div class="card-art">
-              <ServiceIllustration :service="service" />
+            <div class="pixel-inner">
+              <div class="card-art">
+                <ServiceIllustration :service="service" />
+              </div>
+              <div class="card-body">
+                <p class="card-meta">
+                  <span class="pill">{{ categoryLabel(service.category) }}</span>
+                  <span class="card-days">± {{ service.days }} hari kerja</span>
+                </p>
+                <h3>{{ service.name }}</h3>
+                <p class="card-blurb">{{ service.blurb }}</p>
+                <p class="card-price mono">{{ priceLabel(service) }}</p>
+                <a :href="`/order?layanan=${service.id}`" class="card-link">Pesan layanan ini →</a>
+              </div>
             </div>
-            <div class="card-body">
-              <p class="card-meta">
-                <span class="pill">{{ categoryLabel(service.category) }}</span>
-                <span class="card-days">± {{ service.days }} hari kerja</span>
-              </p>
-              <h3>{{ service.name }}</h3>
-              <p class="card-blurb">{{ service.blurb }}</p>
-              <p class="card-price mono">{{ priceLabel(service) }}</p>
-              <a :href="`/order?layanan=${service.id}`" class="card-link">Pesan layanan ini →</a>
-            </div>
-          </SpotlightCard>
+          </PixelCard>
         </div>
         <p v-else class="empty">Katalog belum tersedia. Hubungi studio lewat WhatsApp untuk spesifikasi custom.</p>
 
-        <ul v-if="catalogPreview.length" class="catalog-rows" aria-label="Ringkasan katalog">
-          <li v-for="service in catalogPreview" :key="service.id">
-            <span class="row-art"><ServiceIllustration :service="service" /></span>
-            <span class="row-name">{{ service.name }}</span>
-            <span class="row-cat">{{ categoryLabel(service.category) }}</span>
-            <span class="row-unit mono muted">{{ service.unit_label }}</span>
-            <span class="row-price mono">{{ priceLabel(service) }}</span>
-            <a :href="`/order?layanan=${service.id}`" class="row-link" :aria-label="`Pesan ${service.name}`">Pilih</a>
-          </li>
-        </ul>
+        <div v-if="serviceEntries.length" class="catalog-index">
+          <div class="catalog-index-head">
+            <p class="mono muted">Indeks cepat · {{ services.length }} layanan aktif</p>
+            <p>Pilih baris untuk membuka formulir dengan layanan tersebut.</p>
+          </div>
+          <AnimatedList
+            class="catalog-animated-list"
+            :items="serviceEntries"
+            :initial-selected-index="0"
+            :theme="isDark ? 'dark' : 'light'"
+            :accent-color="sparkColor"
+            :select-on-hover="!reducedMotion"
+            :enable-arrow-navigation="!reducedMotion"
+            :animation="reducedMotion ? 'none' : 'slide'"
+            :animate-once="false"
+            :stagger="40"
+            :show-gradients="!reducedMotion"
+            :frame="true"
+            :radius="14"
+            :gap="5"
+            :max-height="330"
+            :width="'100%'"
+            :on-item-select="onCatalogSelect"
+          />
+        </div>
       </section>
     </GeistFrame>
 
@@ -408,13 +648,34 @@ function toggleFaq(index: number) {
             <h2 id="alur-title">Jelas dari spesifikasi sampai serah terima.</h2>
           </div>
         </header>
-        <ol class="workflow">
-          <li v-for="step in WORKFLOW" :key="step.num">
-            <span class="step-num mono accent">{{ step.num }}</span>
-            <h3>{{ step.title }}</h3>
-            <p>{{ step.desc }}</p>
-          </li>
-        </ol>
+        <Stepper
+          class="workflow-stepper"
+          :initial-step="1"
+          :theme="isDark ? 'dark' : 'light'"
+          :accent-color="sparkColor"
+          :width="'100%'"
+          :frame="true"
+          :radius="18"
+          indicator="numbers"
+          :transition="reducedMotion ? 'none' : 'slide'"
+          :linear="false"
+          :back-button-text="'Kembali'"
+          :next-button-text="'Lanjut'"
+          :complete-button-text="'Buka kalkulator'"
+          :on-final-step-completed="() => navigate('/kalkulator')"
+        >
+          <Step
+            v-for="step in WORKFLOW"
+            :key="step.num"
+            :title="step.title"
+            :description="step.desc"
+          >
+            <div class="workflow-step">
+              <p>{{ step.desc }}</p>
+              <span class="mono muted">Langkah {{ step.num }} dari {{ WORKFLOW.length }}</span>
+            </div>
+          </Step>
+        </Stepper>
       </section>
     </GeistFrame>
 
@@ -534,11 +795,41 @@ function toggleFaq(index: number) {
           Kirim ukuran, bahan, dan tenggat lewat WhatsApp. Studio akan mengonfirmasi estimasi
           biaya sebelum produksi berjalan.
         </p>
-        <div class="hero-ctas">
-          <a :href="waLink" target="_blank" rel="noopener noreferrer" class="cta-primary">
-            <span>Konsultasi WhatsApp</span>
-          </a>
-          <a href="/lacak" class="cta-secondary">Lacak Pesanan</a>
+        <div class="closing-actions">
+          <div class="hero-ctas">
+            <SpecularButton
+              :href="waLink"
+              target="_blank"
+              rel="noopener noreferrer"
+              size="md"
+              :radius="10"
+              :tint="isDark ? '#ffffff' : '#161816'"
+              :tint-opacity="isDark ? 0.06 : 1"
+              :text-color="isDark ? '#f5f5f5' : '#ffffff'"
+              :line-color="'#ffffff'"
+              :base-color="sparkColor"
+              :intensity="reducedMotion ? 0.4 : 1"
+              :follow-mouse="!reducedMotion"
+            >
+              <span>Konsultasi WhatsApp</span>
+            </SpecularButton>
+            <a href="/lacak" class="cta-secondary">Lacak pesanan</a>
+          </div>
+          <div class="closing-slide">
+            <p class="mono muted">Atau mulai sendiri lewat formulir pesanan.</p>
+            <SlideCommit
+              :width="296"
+              :height="54"
+              :radius="27"
+              label="Geser untuk mulai pesan"
+              done-label="Membuka formulir"
+              :track-color="isDark ? '#262826' : '#e8e8e8'"
+              :handle-color="isDark ? '#f5f5f5' : '#161816'"
+              :success-color="sparkColor"
+              :on-confirm="() => navigate('/order')"
+              :disabled="false"
+            />
+          </div>
         </div>
       </section>
     </GeistFrame>
@@ -954,6 +1245,87 @@ function toggleFaq(index: number) {
   .workflow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .workflow li:nth-child(2n) { border-right: 1px solid var(--border); }
   .workflow li:last-child { border-right: 0; }
+}
+
+/* ---------- Vue Bits integrations ---------- */
+.hero-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: -4px; color: var(--text-muted); font-size: 0.75rem; }
+.hero-status .mono { font-size: 0.6875rem; }
+
+.preview-tilt { width: 100%; }
+.preview-tilt :deep(.tilted-card-figure) { cursor: default; }
+.preview-cardface { display: flex; align-items: stretch; justify-content: center; width: 100%; height: 100%; padding: 6px; border-radius: 14px; background: var(--bg-subtle); }
+.preview-cardface .preview-art { width: 100%; }
+
+.quick-track-section { padding: 0; }
+.quick-track-glow { margin: 24px; width: auto; }
+.quick-track { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 28px 24px; }
+.quick-track-copy { display: flex; flex-direction: column; gap: 10px; }
+.quick-track-copy h2 { margin: 0; font-family: var(--font-display); font-size: clamp(1.3rem, 3.2vw, 1.8rem); font-weight: 600; letter-spacing: -0.03em; }
+.quick-track-copy p { margin: 0; max-width: 56ch; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.65; }
+.quick-track-example { margin-top: 2px; color: var(--text-muted); font-size: 0.6875rem; }
+.quick-track-form { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.quick-track-label { color: var(--text-secondary); font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.05em; text-transform: uppercase; }
+.quick-track-code { display: flex; align-items: center; gap: 8px; max-width: 100%; padding-bottom: 4px; overflow-x: auto; }
+.quick-track-prefix { flex-shrink: 0; color: var(--text-muted); font-size: 1rem; letter-spacing: 0.02em; }
+.quick-track-error { margin: 0; color: var(--danger); font-size: 0.75rem; line-height: 1.5; }
+.quick-track-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.quick-track-submit { cursor: pointer; }
+.quick-track-help { color: var(--accent); font-size: 0.75rem; text-decoration: none; }
+.quick-track-help:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+.home-bento { padding: 18px 24px 26px; }
+.home-bento :deep(.magic-bento__title) { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.025em; }
+.home-bento :deep(.magic-bento__description) { font-size: 0.8125rem; line-height: 1.6; }
+.home-bento :deep(.magic-bento__visual) { min-height: 0; }
+.home-bento :deep(.magic-bento__visual svg) { width: 100%; height: 100%; }
+
+.pixel-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 24px 24px; background: var(--bg); }
+.pixel-service { display: block; width: 100% !important; height: 100% !important; min-height: 392px; }
+.pixel-inner { position: relative; z-index: 1; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 390px; text-align: left; }
+.pixel-inner .card-art { flex-shrink: 0; height: 148px; }
+.pixel-inner .card-body { flex: 1; justify-content: flex-start; }
+.pixel-inner .card-link { margin-top: auto; padding-top: 6px; }
+
+.catalog-index { padding: 10px 24px 24px; background: var(--bg); border-top: 1px solid var(--border); }
+.catalog-index-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 6px 0 14px; }
+.catalog-index-head p { margin: 0; color: var(--text-secondary); font-size: 0.75rem; }
+.catalog-index-head .mono { color: var(--text-muted); font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.catalog-animated-list { width: 100%; }
+.catalog-index :deep(.service-glyph) { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--accent); font-family: var(--font-display); font-size: 0.9375rem; font-weight: 600; }
+
+.workflow-stepper { display: block; }
+.workflow-step { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
+.workflow-step p { margin: 0; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.65; }
+.workflow-step .mono { font-size: 0.6875rem; }
+
+.closing-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 22px; }
+.closing-slide { display: flex; flex-direction: column; gap: 8px; }
+.closing-slide .mono { margin: 0; font-size: 0.6875rem; }
+.closing-actions .hero-ctas { margin-top: 0; }
+
+@media (min-width: 760px) {
+  .quick-track { grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr); padding: 34px 32px; gap: 32px; }
+  .pixel-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .quick-track-glow { margin: 28px; }
+}
+
+@media (min-width: 1120px) {
+  .pixel-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .quick-track { padding: 38px 40px; }
+  .quick-track-glow { margin: 34px; }
+  .home-bento { padding: 20px 40px 30px; }
+  .catalog-index { padding: 14px 40px 28px; }
+  .pixel-grid { padding: 20px 40px 30px; }
+  .quick-track-slots { gap: 5px; }
+}
+
+@media (max-width: 420px) {
+  .quick-track-glow { margin: 16px; }
+  .quick-track { padding: 22px 18px; }
+  .home-bento { padding: 14px 18px 20px; }
+  .pixel-grid { padding: 12px 18px 20px; }
+  .catalog-index { padding: 8px 18px 20px; }
+  .closing { padding: 32px 20px; }
 }
 </style>
 

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import { tanggal, waHref } from '../../lib/format';
 import CountUp from '../components/vuebits/CountUp.vue';
-import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
+import ReflectiveCard from '../components/vuebits/ReflectiveCard.vue';
 import GeistFrame from '../components/ui/GeistFrame.vue';
 import StarRating from '../components/ui/StarRating.vue';
 import { ensureBootstrap, useBootstrap } from '../lib/bootstrap';
@@ -91,6 +91,14 @@ const pickRating = (star: number) => {
 };
 
 const percentOf = (count: number) => (stats.value.total ? (count / stats.value.total) * 100 : 0);
+
+const latestReview = computed(() => {
+  let latest = approved.value[0] ?? null;
+  for (const review of approved.value) {
+    if (latest && timestamp(review.created_at) > timestamp(latest.created_at)) latest = review;
+  }
+  return latest;
+});
 </script>
 
 <template>
@@ -106,14 +114,32 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
 
       <template v-if="stats.total">
         <section class="summary" aria-label="Ringkasan rating">
-          <div class="summary-score">
-            <p class="label">Rata-rata rating</p>
-            <p class="score">
-              <CountUp :to="stats.average" :decimals="1" :duration="1.1" :delay="0.15" />
-            </p>
-            <StarRating :rating="stats.average" :size="15" />
-            <p class="hint">Dari {{ stats.total }} ulasan terverifikasi</p>
-          </div>
+          <ReflectiveCard
+            class="rating-plate"
+            :theme="isDark ? 'dark' : 'light'"
+            :width="'100%'"
+            :height="272"
+            :radius="18"
+            :tint="isDark ? '#6f8dff' : '#dbe6ff'"
+            :metalness="0.82"
+            :roughness="0.38"
+            :glare="0.4"
+            :enable-tilt="!reducedMotion"
+            :intro="!reducedMotion"
+          >
+            <div class="reflect-body">
+              <span class="reflect-kicker">Ulasan terverifikasi</span>
+              <p class="reflect-score">
+                <CountUp :to="stats.average" :decimals="1" :duration="1.1" :delay="0.15" />
+                <span class="reflect-outof">/ 5</span>
+              </p>
+              <StarRating :rating="stats.average" :size="16" />
+              <p class="reflect-meta">Dari {{ stats.total }} ulasan yang sudah diperiksa admin.</p>
+              <p v-if="latestReview" class="reflect-latest">
+                Ulasan terbaru {{ tanggal(latestReview.created_at) }}
+              </p>
+            </div>
+          </ReflectiveCard>
 
           <div class="summary-bars">
             <p class="label">Sebaran rating</p>
@@ -161,18 +187,8 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
         </div>
 
         <div class="review-grid">
-          <SpotlightCard
-            v-for="review in visible"
-            :key="review.id"
-            class="review-card"
-            :theme="isDark ? 'dark' : 'light'"
-            :intensity="reducedMotion ? 0 : 0.14"
-            :spotlight-size="240"
-            :border-glow="reducedMotion ? 0 : 0.35"
-            :proximity="70"
-            :grain="0.03"
-          >
-            <article class="review-body">
+          <article v-for="review in visible" :key="review.id" class="review-card">
+            <div class="review-body">
             <header>
               <StarRating :rating="review.rating" />
               <span class="review-date">{{ tanggal(review.created_at) }}</span>
@@ -186,8 +202,8 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
               <strong>{{ review.name }}</strong>
               <span>{{ review.role }}</span>
             </footer>
-            </article>
-          </SpotlightCard>
+            </div>
+          </article>
         </div>
 
         <p v-if="!visible.length" class="empty">Belum ada ulasan dengan rating ini.</p>
@@ -253,8 +269,13 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
 
 .summary { display: grid; gap: 24px; padding: 20px 0; border-block: 1px solid var(--border); }
 .label { margin: 0; font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
-.score { margin: 6px 0 6px; font-family: var(--font-display); font-size: 2.875rem; line-height: 1; font-weight: 500; letter-spacing: -0.04em; }
-.hint { margin: 8px 0 0; font-size: 0.75rem; color: var(--text-secondary); }
+.rating-plate { width: 100%; align-self: stretch; }
+.reflect-body { display: flex; height: 100%; flex-direction: column; gap: 8px; color: var(--rc-ink); }
+.reflect-kicker { font-family: var(--font-mono); font-size: 0.625rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rc-muted); }
+.reflect-score { display: flex; align-items: baseline; gap: 7px; margin: 6px 0 2px; font-family: var(--font-display); font-size: 3.1rem; font-weight: 500; letter-spacing: -0.05em; line-height: 1; }
+.reflect-outof { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.02em; color: var(--rc-muted); }
+.reflect-meta { margin: auto 0 0; max-width: 32ch; font-size: 0.7188rem; line-height: 1.55; color: var(--rc-muted); }
+.reflect-latest { margin: 0; font-family: var(--font-mono); font-size: 0.625rem; letter-spacing: 0.02em; color: var(--rc-muted); }
 .summary-bars { display: grid; gap: 2px; align-content: start; }
 .bar-row {
   display: grid;
@@ -301,10 +322,14 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
 }
 
 .review-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
-.review-card.review-card {
+.review-card {
   padding: 20px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  background: var(--bg);
+  transition: border-color 180ms ease, transform 180ms ease;
 }
+.review-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
 .review-body { display: grid; gap: 12px; }
 .review-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .review-date { font-size: 0.7188rem; color: var(--text-muted); }

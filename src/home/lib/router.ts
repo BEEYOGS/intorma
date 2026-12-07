@@ -59,6 +59,27 @@ function onClick(event: MouseEvent): void {
   if (url.hash) window.requestAnimationFrame(() => scrollToHash(url.hash));
 }
 
+/** Navigasi aman dari komponen tanpa anchor: Vue route tanpa reload, React route dengan reload. */
+export function navigate(href: string): void {
+  const url = new URL(href, window.location.origin);
+  if (url.origin !== window.location.origin) {
+    window.location.assign(url.href);
+    return;
+  }
+  const nextPath = normalizePath(url.pathname);
+  if (!VUE_ROUTES.has(nextPath)) {
+    window.location.assign(url.href);
+    return;
+  }
+  if (nextPath === route.pathname && url.search === route.search) {
+    scrollToHash(url.hash);
+    return;
+  }
+  window.history.pushState({}, '', url.pathname + url.search + url.hash);
+  commit(url);
+  if (url.hash) window.requestAnimationFrame(() => scrollToHash(url.hash));
+}
+
 export function startRouter(): void {
   commit(new URL(window.location.href));
   window.addEventListener('popstate', () => commit(new URL(window.location.href)));

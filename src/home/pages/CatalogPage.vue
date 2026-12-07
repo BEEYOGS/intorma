@@ -4,8 +4,10 @@ import { optionPriceLabel, priceLabel } from '../../lib/pricing';
 import { rupiah } from '../../lib/format';
 import type { Service } from '../../lib/types';
 import GeistFrame from '../components/ui/GeistFrame.vue';
-import Magnet from '../components/vuebits/Magnet.vue';
-import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
+import ServiceIllustration from '../components/ui/ServiceIllustration.vue';
+import FuseButton from '../components/vuebits/FuseButton.vue';
+import GlideSelect from '../components/vuebits/GlideSelect.vue';
+import GooeyNav from '../components/vuebits/GooeyNav.vue';
 import { ensureBootstrap, useBootstrap, useFavorites } from '../lib/bootstrap';
 import { route } from '../lib/router';
 import { usePreferences } from '../lib/preferences';
@@ -182,6 +184,67 @@ const resetFilters = () => {
   budget.value = 'all';
   sort.value = 'recommended';
 };
+
+const hasFilters = computed(
+  () =>
+    query.value.trim().length > 0 ||
+    category.value !== 'all' ||
+    budget.value !== 'all' ||
+    sort.value !== 'recommended',
+);
+
+const categoryIndex = computed(() =>
+  Math.max(
+    0,
+    CATEGORY_FILTERS.findIndex((item) => item.value === category.value),
+  ),
+);
+
+const gooeyItems = computed(() =>
+  CATEGORY_FILTERS.map((item) => ({ label: `${item.label} ${counts.value[item.value]}` })),
+);
+
+const budgetOptions = BUDGET_FILTERS.map((item) => ({ value: item.value, label: item.label }));
+const sortOptions = SORT_OPTIONS.map((item) => ({ value: item.value, label: item.label }));
+
+function selectCategory(index: number): void {
+  const next = CATEGORY_FILTERS[index];
+  if (next) category.value = next.value;
+}
+
+function selectBudget(value: string): void {
+  budget.value = value as BudgetFilter;
+}
+
+function selectSort(value: string): void {
+  sort.value = value as SortKey;
+}
+
+let filterSnapshot: {
+  query: string;
+  category: CategoryFilter;
+  budget: BudgetFilter;
+  sort: SortKey;
+} | null = null;
+
+function commitReset(): void {
+  filterSnapshot = {
+    query: query.value,
+    category: category.value,
+    budget: budget.value,
+    sort: sort.value,
+  };
+  resetFilters();
+}
+
+function undoReset(): void {
+  if (!filterSnapshot) return;
+  query.value = filterSnapshot.query;
+  category.value = filterSnapshot.category;
+  budget.value = filterSnapshot.budget;
+  sort.value = filterSnapshot.sort;
+  filterSnapshot = null;
+}
 </script>
 
 <template>
@@ -197,32 +260,85 @@ const resetFilters = () => {
       </header>
 
       <div class="toolbar">
-        <label class="search">
-          <span class="sr-only">Cari layanan</span>
-          <input v-model="query" type="search" placeholder="Cari layanan, bahan, atau finishing…" />
-        </label>
-
-        <div class="chips" role="group" aria-label="Filter kategori">
-          <button
-            v-for="item in CATEGORY_FILTERS"
-            :key="item.value"
-            type="button"
-            :class="['chip', { 'is-active': category === item.value }]"
-            :aria-pressed="category === item.value"
-            @click="category = item.value"
+        <div class="toolbar-row">
+          <label class="search">
+            <span class="sr-only">Cari layanan</span>
+            <input v-model="query" type="search" placeholder="Cari layanan, bahan, atau finishing…" />
+          </label>
+          <FuseButton
+            v-if="hasFilters"
+            class="filter-fuse"
+            label="Reset filter"
+            done-label="Filter direset"
+            undo-label="Urungkan"
+            :undo-window="1800"
+            commit-on="fuseEnd"
+            :color="isDark ? '#f4f5f4' : '#161816'"
+            :background="isDark ? '#1b1e1b' : '#f4f5f3'"
+            :fuse-color="'#0070f3'"
+            :size="'sm'"
+            :radius="9"
+            @commit="commitReset"
+            @undo="undoReset"
           >
-            {{ item.label }}
-            <span class="chip-count">{{ counts[item.value] }}</span>
-          </button>
+            <template #icon>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 11a9 9 0 1 1 2.6 6.4" />
+                <path d="M3 5v6h6" />
+              </svg>
+            </template>
+          </FuseButton>
         </div>
 
+        <GooeyNav
+          class="catalog-gooey"
+          :items="gooeyItems"
+          :active-index="categoryIndex"
+          :theme="isDark ? 'dark' : 'light'"
+          :color="'#0070f3'"
+          active-text-color="#ffffff"
+          :size="'sm'"
+          :frame="true"
+          :particle-count="reducedMotion ? 0 : 12"
+          :hover-effect="!reducedMotion"
+          :on-change="selectCategory"
+        />
+
         <div class="selects">
-          <select v-model="budget" aria-label="Rentang harga">
-            <option v-for="item in BUDGET_FILTERS" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-          <select v-model="sort" aria-label="Urutkan layanan">
-            <option v-for="item in SORT_OPTIONS" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
+          <label class="select-field">
+            <span>Rentang harga</span>
+            <GlideSelect
+              :options="budgetOptions"
+              :value="budget"
+              aria-label="Rentang harga"
+              placeholder="Semua harga"
+              :size="'sm'"
+              :radius="8"
+              :menu-width="188"
+              :accent-color="'#0070f3'"
+              :surface-color="isDark ? '#191c19' : '#f4f5f3'"
+              :highlight-color="isDark ? '#262a26' : '#e6e9e6'"
+              :text-color="isDark ? '#f4f5f4' : '#161816'"
+              @change="selectBudget"
+            />
+          </label>
+          <label class="select-field">
+            <span>Urutkan</span>
+            <GlideSelect
+              :options="sortOptions"
+              :value="sort"
+              aria-label="Urutkan layanan"
+              placeholder="Rekomendasi"
+              :size="'sm'"
+              :radius="8"
+              :menu-width="188"
+              :accent-color="'#0070f3'"
+              :surface-color="isDark ? '#191c19' : '#f4f5f3'"
+              :highlight-color="isDark ? '#262a26' : '#e6e9e6'"
+              :text-color="isDark ? '#f4f5f4' : '#161816'"
+              @change="selectSort"
+            />
+          </label>
         </div>
       </div>
 
@@ -231,18 +347,11 @@ const resetFilters = () => {
       </p>
 
       <div v-if="spotlights.length" class="grid">
-        <SpotlightCard
-          v-for="entry in spotlights"
-          :key="entry.service.id"
-          :theme="isDark ? 'dark' : 'light'"
-          :intensity="reducedMotion ? 0 : 0.18"
-          :spotlight-size="260"
-          :border-glow="reducedMotion ? 0 : 0.4"
-          :proximity="70"
-          :grain="0.04"
-          class="catalog-card"
-        >
+        <article v-for="entry in spotlights" :key="entry.service.id" class="catalog-card">
           <div class="card">
+            <div class="card-art">
+              <ServiceIllustration :service="entry.service" />
+            </div>
             <p class="card-meta">
               <span class="pill">
                 {{ entry.service.category === 'design' ? 'Desain' : entry.service.category === 'print' ? 'Cetak' : 'Lainnya' }}
@@ -266,13 +375,11 @@ const resetFilters = () => {
             <p class="price">{{ priceLabel(entry.service) }}</p>
             <p class="days">Estimasi ± {{ entry.service.days }} hari kerja</p>
             <div class="card-actions">
-              <Magnet :magnet-strength="4" :max-offset="3" :padding="60" :scale="1.02" :disabled="reducedMotion">
-                <a :href="entry.orderHref" class="btn-primary">Pesan</a>
-              </Magnet>
+              <a :href="entry.orderHref" class="btn-primary">Pesan</a>
               <button type="button" class="btn-ghost" @click="openDetail(entry.service, $event)">Rincian</button>
             </div>
           </div>
-        </SpotlightCard>
+        </article>
       </div>
 
       <div v-else class="empty">
@@ -486,15 +593,41 @@ const resetFilters = () => {
   white-space: nowrap;
 }
 
+
+/* ---------- Vue Bits catalog controls ---------- */
+.toolbar { display: grid; gap: 14px; }
+.toolbar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.toolbar-row .search { flex: 1 1 260px; min-width: 0; }
+.filter-fuse { flex-shrink: 0; }
+.catalog-gooey { max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.catalog-gooey::-webkit-scrollbar { display: none; }
+.selects { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.select-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.select-field > span { color: var(--text-muted); font-family: var(--font-mono); font-size: 0.625rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.select-field :deep(.group) { width: 100%; }
+.select-field :deep(button[role='combobox']) { width: 100%; justify-content: space-between; border: 1px solid var(--border); }
+.select-field :deep(button[role='combobox']:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.catalog-card {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  transition: border-color 180ms ease, box-shadow 220ms ease, transform 220ms var(--motion-ease);
+}
+.catalog-card:hover { border-color: var(--border-strong); box-shadow: 0 16px 38px -28px rgb(0 0 0 / 0.5); transform: translateY(-2px); }
+.card-art { height: 132px; overflow: hidden; border-bottom: 1px solid var(--border); background: var(--bg-subtle); }
+.card-art :deep(svg) { width: 100%; height: 100%; }
+.card { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 18px 20px 20px; }
+
 @media (max-width: 640px) {
   .page-frame { padding: 0 20px 48px; }
   .page-head { padding: 32px 0 22px; }
 }
 @media (min-width: 720px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .toolbar { grid-template-columns: 1fr auto; align-items: center; }
-  .selects { grid-template-columns: 160px 160px; }
-  .chips { grid-column: 1 / -1; }
+  .toolbar { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+  .selects { grid-template-columns: 190px 190px; justify-content: start; }
 }
 @media (min-width: 1040px) {
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

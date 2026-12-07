@@ -4,8 +4,9 @@
 > Tujuan: memberi peta jujur tentang apa yang sudah ada sebelum perubahan besar,
 > supaya tidak ada modul yang diduplikasi dan fitur yang berjalan tidak rusak.
 >
-> Terakhir diperbarui: 7 Desember 2026, setelah migrasi UI/UX hybrid Vue 3 + React,
-> komponen vue-bits.dev, dan penyelarasan shell publik/admin.
+> Terakhir diperbarui: 8 Desember 2026, setelah pemasangan 19 komponen Vue Bits
+> pada permukaan publik Vue, di atas migrasi UI/UX hybrid Vue 3 + React dan
+> penyelarasan shell publik/admin.
 
 ## 1. Ringkasan
 
@@ -17,7 +18,7 @@ notifikasi WhatsApp/web push — semuanya dalam satu aplikasi hybrid Vue + React
 | Aspek | Pilihan saat ini |
 | --- | --- |
 | Frontend | Vue 3.5 + TypeScript untuk beranda, katalog, ulasan, FAQ; React 19 + TypeScript untuk kalkulator, pesanan, pelacakan, portal, nota, dan seluruh konsol admin. Keduanya berbagi token desain Tailwind 4. |
-| Animasi/UI | `motion-v` + komponen vue-bits.dev yang divendor di `src/home/components/vuebits/`; GSAP dipakai terbatas di halaman React yang membutuhkan animasi produk. |
+| Animasi/UI | `motion-v` + 19 komponen Vue Bits aktif (ditambah komponen pendukung) yang divendor di `src/home/components/vuebits/`; GSAP dipakai terbatas di halaman React yang membutuhkan animasi produk. Admin/owner tetap memakai design system React. |
 | Routing | Satu entry (`src/entry.ts`) memilih shell Vue atau React; tiap shell punya router SPA ringan sendiri (`src/home/lib/router.ts` dan `src/lib/router.tsx`). |
 | Backend | Express 5 (`server/app.ts`), satu proses Node, tanpa framework ORM |
 | Database | Postgres via `pg` — kompatibel Neon, Supabase, atau server rumah |
