@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Heart, Menu, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { ArrowRight, Heart, Menu, Minus, Moon, Plus, ShoppingBag, Sun, Trash2, Type, X } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { BrandLogo } from '../ui/BrandLogo';
 import { formatWaDisplay, rupiah, waHref } from '../../lib/format';
@@ -7,15 +7,26 @@ import { CART_MAX_QTY } from '../../lib/cart';
 
 const NAV_LINKS = [
   { href: '/katalog', label: 'Katalog' },
-  { href: '/kalkulator', label: 'Hitung Cetak' },
+  { href: '/kalkulator', label: 'Kalkulator' },
   { href: '/lacak', label: 'Lacak' },
   { href: '/ulasan', label: 'Ulasan' },
   { href: '/faq', label: 'FAQ' },
 ] as const;
 
 export function Header() {
-  const { location, bootstrap, cart, updateCartItemQty, removeFromCart, clearCart, favorites } =
-    useApp();
+  const {
+    location,
+    bootstrap,
+    cart,
+    updateCartItemQty,
+    removeFromCart,
+    clearCart,
+    favorites,
+    theme,
+    toggleTheme,
+    comfort,
+    toggleComfort,
+  } = useApp();
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -82,6 +93,12 @@ export function Header() {
           : 'bg-white/95 dark:bg-black/95 backdrop-blur-md'
       }`}
     >
+      <a
+        href="#konten"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:border focus:border-[var(--border-strong)] focus:bg-[var(--bg)] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-[var(--text-primary)]"
+      >
+        Lewati ke konten utama
+      </a>
       <div className="mx-auto flex h-14 md:h-16 max-w-[1200px] items-center justify-between gap-8 px-4 sm:px-6">
         {/* Zone 1: Brand Wordmark */}
         <AppLink
@@ -108,7 +125,7 @@ export function Header() {
                 aria-current={active ? 'page' : undefined}
                 className={`whitespace-nowrap shrink-0 transition-colors duration-150 ${
                   active
-                    ? 'text-[var(--text-primary)] underline underline-offset-8 decoration-[#0070f3] decoration-2'
+                    ? 'text-[var(--text-primary)] underline underline-offset-8 decoration-[var(--accent)] decoration-2'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -118,8 +135,37 @@ export function Header() {
           })}
         </nav>
 
-        {/* Zone 3: Mobile Menu + Favorites + Cart + Single Primary Action */}
+        {/* Zone 3: Mobile Menu + Display + Favorites + Cart + Single Primary Action */}
         <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden lg:flex items-center gap-1 border-r border-[var(--border)] pr-2 mr-1">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
+              title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+              className="comfort-target inline-flex size-8 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+            >
+              {theme === 'dark' ? (
+                <Sun aria-hidden="true" className="size-4" />
+              ) : (
+                <Moon aria-hidden="true" className="size-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={toggleComfort}
+              aria-label={comfort ? 'Nonaktifkan teks besar' : 'Aktifkan teks besar'}
+              aria-pressed={comfort}
+              title="Ukuran teks"
+              className={`comfort-target inline-flex size-8 items-center justify-center rounded-md transition-colors cursor-pointer ${
+                comfort
+                  ? 'bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Type aria-hidden="true" className="size-4" />
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -367,6 +413,34 @@ export function Header() {
                 <ShoppingBag aria-hidden="true" className="size-4" />
                 <span>Portal Klien</span>
               </AppLink>
+            </div>
+
+            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="comfort-target inline-flex items-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                {theme === 'dark' ? (
+                  <Sun aria-hidden="true" className="size-4" />
+                ) : (
+                  <Moon aria-hidden="true" className="size-4" />
+                )}
+                <span>Tema {theme === 'dark' ? 'terang' : 'gelap'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleComfort}
+                aria-pressed={comfort}
+                className={`comfort-target inline-flex items-center gap-2 rounded-md px-2 py-2 text-sm font-medium transition-colors cursor-pointer ${
+                  comfort
+                    ? 'bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Type aria-hidden="true" className="size-4" />
+                <span>Teks besar</span>
+              </button>
             </div>
 
             <AppLink

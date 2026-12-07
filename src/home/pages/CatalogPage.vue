@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { optionPriceLabel, priceLabel } from '../../lib/pricing';
 import { rupiah } from '../../lib/format';
 import type { Service } from '../../lib/types';
+import GeistFrame from '../components/ui/GeistFrame.vue';
 import Magnet from '../components/vuebits/Magnet.vue';
 import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
 import { ensureBootstrap, useBootstrap, useFavorites } from '../lib/bootstrap';
@@ -185,6 +186,7 @@ const resetFilters = () => {
 
 <template>
   <main id="konten" class="page-main">
+    <GeistFrame class="page-frame">
       <header class="page-head">
         <p class="eyebrow">Katalog</p>
         <h1>Pilih layanan, lihat harga, lalu pesan.</h1>
@@ -277,6 +279,7 @@ const resetFilters = () => {
         <p>Tidak ada layanan yang cocok dengan filter ini.</p>
         <button type="button" class="btn-ghost" @click="resetFilters">Reset filter</button>
       </div>
+    </GeistFrame>
 
     <Teleport to="body">
       <div v-if="detail" class="modal" role="dialog" aria-modal="true" :aria-labelledby="`detail-${detail.id}`" @click.self="detail = null">
@@ -320,8 +323,9 @@ const resetFilters = () => {
 </template>
 
 <style scoped>
-.page-main { flex: 1; width: min(1100px, 100% - 40px); margin: 0 auto; padding-bottom: 64px; }
-.page-head { padding: 40px 0 24px; }
+.page-main { flex: 1; }
+.page-frame { padding: 0 32px 64px; }
+.page-head { padding: 48px 0 28px; }
 .eyebrow {
   margin: 0;
   font-family: var(--font-mono);
@@ -482,6 +486,10 @@ const resetFilters = () => {
   white-space: nowrap;
 }
 
+@media (max-width: 640px) {
+  .page-frame { padding: 0 20px 48px; }
+  .page-head { padding: 32px 0 22px; }
+}
 @media (min-width: 720px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar { grid-template-columns: 1fr auto; align-items: center; }

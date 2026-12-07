@@ -20,7 +20,7 @@ import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { api } from '../../lib/api';
 import { AppLink } from '../../lib/router';
-import { computeOrderMetrics, filterOrdersByRange } from '../../lib/analytics';
+import { buildDailySeries, computeOrderMetrics, filterOrdersByRange } from '../../lib/analytics';
 import { rupiah, tanggalJam } from '../../lib/format';
 import { isLowInventory } from '../../lib/inventory';
 import { qcMetrics } from '../../lib/qc';
@@ -103,6 +103,16 @@ export function AdminOwnerPage() {
   const monthOrders = useMemo(() => filterOrdersByRange(orders, '30', now), [orders, now]);
   const monthMetrics = useMemo(() => computeOrderMetrics(monthOrders), [monthOrders]);
   const allMetrics = useMemo(() => computeOrderMetrics(orders), [orders]);
+  const dailySeries = useMemo(() => buildDailySeries(orders, '30', now), [orders, now]);
+  const dailyMax = Math.max(...dailySeries.map((point) => point.revenue), 1);
+  const linePoints = dailySeries
+    .map((point, index) => {
+      const x = dailySeries.length > 1 ? (index / (dailySeries.length - 1)) * 100 : 0;
+      const y = 36 - (point.revenue / dailyMax) * 32;
+      return `${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(' ');
+  const areaPath = linePoints ? `M ${linePoints.replaceAll(' ', ' L ')} L 100 40 L 0 40 Z` : '';
   const design = useMemo(() => workflowMetrics(orders, now.getTime()), [orders, now]);
   const qc = useMemo(() => qcMetrics(orders), [orders]);
   const lowStock = useMemo(() => inventory.filter(isLowInventory), [inventory]);
@@ -188,6 +198,24 @@ export function AdminOwnerPage() {
                   <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
                     {monthMetrics.paidCount} pesanan lunas · avg {rupiah(monthMetrics.avgPrice)}
                   </p>
+                  <svg
+                    viewBox="0 0 100 40"
+                    preserveAspectRatio="none"
+                    role="img"
+                    aria-label={`Tren omzet harian 30 hari terakhir, total ${rupiah(monthMetrics.revenue)}`}
+                    className="mt-2 h-8 w-full min-w-[150px]"
+                  >
+                    <path d={areaPath} fill="#0070f3" fillOpacity="0.12" />
+                    <polyline
+                      points={linePoints}
+                      fill="none"
+                      stroke="#0070f3"
+                      strokeWidth="1.5"
+                      vectorEffect="non-scaling-stroke"
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </div>
               </div>
             </div>

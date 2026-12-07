@@ -3,8 +3,12 @@ import { computed, onMounted, ref } from 'vue';
 import { FAQS } from '../../lib/catalog-data';
 import { waHref } from '../../lib/format';
 import { ensureBootstrap, useBootstrap } from '../lib/bootstrap';
+import { usePreferences } from '../lib/preferences';
+import GeistFrame from '../components/ui/GeistFrame.vue';
+import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
 
 const { settings } = useBootstrap();
+const { isDark, reducedMotion } = usePreferences();
 
 onMounted(() => {
   ensureBootstrap();
@@ -28,59 +32,107 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
 
 <template>
   <main id="konten" class="page-main">
-      <header class="page-head">
-        <p class="eyebrow">Informasi &amp; Bantuan</p>
-        <h1>Pertanyaan yang sering ditanyakan.</h1>
-        <p class="lede">
-          Panduan kalkulasi harga, format file siap cetak, pembayaran transfer bank, dan
-          pelacakan progres produksi.
-        </p>
-
-        <label class="search">
-          <span class="sr-only">Cari pertanyaan</span>
-          <input v-model="query" type="search" placeholder="Cari pertanyaan…" />
-        </label>
-      </header>
-
-      <div class="faq-list">
-        <div v-for="item in filtered" :key="item.q" class="faq-row">
-          <h2 class="faq-heading">
-            <button
-              type="button"
-              class="faq-question"
-              :aria-expanded="openKey === item.q"
-              :aria-controls="`faq-${FAQS.indexOf(item)}`"
-              @click="toggle(item.q)"
-            >
-              <span>{{ item.q }}</span>
-              <span class="faq-mark" aria-hidden="true">{{ openKey === item.q ? '−' : '+' }}</span>
-            </button>
-          </h2>
-          <p v-show="openKey === item.q" :id="`faq-${FAQS.indexOf(item)}`" class="faq-answer">
-            {{ item.a }}
+    <GeistFrame class="page-frame">
+      <div class="faq-layout">
+        <aside class="faq-aside">
+          <p class="eyebrow">Informasi &amp; Bantuan</p>
+          <h1>Pertanyaan yang sering ditanyakan.</h1>
+          <p class="lede">
+            Panduan kalkulasi harga, format file siap cetak, pembayaran transfer bank, dan
+            pelacakan progres produksi.
           </p>
-        </div>
-        <p v-if="!filtered.length" class="faq-empty">
-          Tidak ada pertanyaan yang cocok. Coba kata kunci lain atau tanyakan langsung lewat WhatsApp.
-        </p>
-      </div>
 
-      <section class="cta">
-        <div>
-          <h2>Butuh konsultasi langsung?</h2>
-          <p>Hubungi studio melalui WhatsApp {{ settings.waDisplay }} atau langsung buat pesanan.</p>
+          <label class="search">
+            <span class="sr-only">Cari pertanyaan</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4 4" />
+            </svg>
+            <input v-model="query" type="search" placeholder="Cari pertanyaan…" />
+          </label>
+
+          <SpotlightCard
+            class="support-card"
+            :theme="isDark ? 'dark' : 'light'"
+            :intensity="reducedMotion ? 0 : 0.12"
+            :spotlight-size="220"
+            :border-glow="reducedMotion ? 0 : 0.32"
+            :proximity="60"
+            :grain="0.025"
+          >
+            <p class="support-label">Butuh jawaban langsung?</p>
+            <p class="support-copy">
+              Tim studio membalas lewat WhatsApp pada jam kerja. Sertakan detail bahan dan ukuran
+              agar jawabannya lebih cepat.
+            </p>
+            <a :href="waLink" target="_blank" rel="noopener noreferrer" class="support-link">
+              WhatsApp {{ settings.waDisplay }}
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 17 17 7M9 7h8v8" />
+              </svg>
+            </a>
+          </SpotlightCard>
+        </aside>
+
+        <div class="faq-content">
+          <p class="faq-count" aria-live="polite">
+            <span class="mono">{{ String(filtered.length).padStart(2, '0') }}</span>
+            pertanyaan {{ query.trim() ? 'cocok dengan pencarian' : 'tersedia' }}
+          </p>
+
+          <div class="faq-list">
+            <div v-for="item in filtered" :key="item.q" class="faq-row">
+              <h2 class="faq-heading">
+                <button
+                  type="button"
+                  class="faq-question"
+                  :aria-expanded="openKey === item.q"
+                  :aria-controls="`faq-${FAQS.indexOf(item)}`"
+                  @click="toggle(item.q)"
+                >
+                  <span class="faq-index" aria-hidden="true">
+                    {{ String(FAQS.indexOf(item) + 1).padStart(2, '0') }}
+                  </span>
+                  <span class="faq-text">{{ item.q }}</span>
+                  <span class="faq-mark" aria-hidden="true">{{ openKey === item.q ? '−' : '+' }}</span>
+                </button>
+              </h2>
+              <p v-show="openKey === item.q" :id="`faq-${FAQS.indexOf(item)}`" class="faq-answer">
+                {{ item.a }}
+              </p>
+            </div>
+            <p v-if="!filtered.length" class="faq-empty">
+              Tidak ada pertanyaan yang cocok. Coba kata kunci lain atau tanyakan langsung lewat
+              WhatsApp.
+            </p>
+          </div>
+
+          <section class="cta">
+            <div>
+              <h2>Butuh konsultasi langsung?</h2>
+              <p>Hubungi studio melalui WhatsApp {{ settings.waDisplay }} atau langsung buat pesanan.</p>
+            </div>
+            <div class="cta-actions">
+              <a :href="waLink" target="_blank" rel="noopener noreferrer" class="btn-ghost">WhatsApp</a>
+              <a href="/order" class="btn-primary">Mulai pesan</a>
+            </div>
+          </section>
         </div>
-        <div class="cta-actions">
-          <a :href="waLink" target="_blank" rel="noopener noreferrer" class="btn-ghost">WhatsApp</a>
-          <a href="/order" class="btn-primary">Mulai pesan</a>
-        </div>
-      </section>
+      </div>
+    </GeistFrame>
   </main>
 </template>
 
 <style scoped>
-.page-main { flex: 1; width: min(880px, 100% - 40px); margin: 0 auto; padding-bottom: 64px; }
-.page-head { padding: 40px 0 24px; }
+.page-main { flex: 1; }
+.page-frame { padding: 0 32px 72px; }
+.faq-layout {
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr);
+  gap: 64px;
+  padding-top: 48px;
+}
+.faq-aside { align-self: start; }
 .eyebrow {
   margin: 0;
   font-family: var(--font-mono);
@@ -89,55 +141,104 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.page-head h1 {
-  margin: 10px 0;
+.faq-aside h1 {
+  margin: 12px 0 12px;
+  max-width: 15ch;
   font-family: var(--font-display);
-  font-size: clamp(1.625rem, 3.6vw, 2.25rem);
+  font-size: clamp(1.875rem, 3.2vw, 2.5rem);
   font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
+  letter-spacing: -0.04em;
+  line-height: 1.04;
 }
-.lede { margin: 0 0 20px; max-width: 60ch; font-size: 0.875rem; line-height: 1.65; color: var(--text-secondary); }
-.search input {
-  width: min(360px, 100%);
-  height: 38px;
+.lede { margin: 0 0 22px; max-width: 46ch; font-size: 0.875rem; line-height: 1.65; color: var(--text-secondary); }
+.search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
   padding: 0 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
+  transition: border-color 160ms ease;
+}
+.search:focus-within { border-color: var(--border-strong); }
+.search svg { flex-shrink: 0; width: 15px; height: 15px; color: var(--text-muted); }
+.search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
   color: var(--text-primary);
   font-size: 0.8438rem;
+  outline: none;
 }
-.search input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.faq-list { border-top: 1px solid var(--border); }
+.support-card.support-card { margin-top: 26px; padding: 18px; border-radius: var(--radius-lg); }
+.support-label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.6563rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.support-copy { margin: 7px 0 14px; font-size: 0.75rem; line-height: 1.6; color: var(--text-secondary); }
+.support-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.support-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.support-link svg { width: 13px; height: 13px; }
+
+.faq-content { min-width: 0; border-top: 1px solid var(--border); }
+.faq-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 2px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.7188rem;
+}
+.mono { font-family: var(--font-mono); color: var(--text-primary); }
 .faq-heading { margin: 0; font: inherit; }
 .faq-row { border-bottom: 1px solid var(--border); }
 .faq-question {
-  display: flex;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 20px;
+  align-items: start;
+  gap: 12px;
   width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 2px;
+  padding: 19px 2px;
   border: 0;
   background: none;
   color: var(--text-primary);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: 0.9063rem;
+  font-weight: 500;
+  line-height: 1.45;
   text-align: left;
   cursor: pointer;
 }
-.faq-question:hover { color: var(--accent); }
-.faq-mark { font-family: var(--font-mono); color: var(--text-muted); }
-.faq-answer { margin: 0 0 16px; max-width: 68ch; font-size: 0.8438rem; line-height: 1.7; color: var(--text-secondary); }
-.faq-empty { padding: 28px 0; font-size: 0.8438rem; color: var(--text-secondary); }
+.faq-question:hover .faq-text { color: var(--accent); }
+.faq-index { padding-top: 2px; font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+.faq-text { transition: color 150ms ease; }
+.faq-mark { justify-self: end; font-family: var(--font-mono); font-size: 0.9375rem; line-height: 1.3; color: var(--text-muted); }
+.faq-answer { margin: -4px 0 20px 38px; max-width: 68ch; font-size: 0.8438rem; line-height: 1.72; color: var(--text-secondary); }
+.faq-empty { padding: 32px 0; font-size: 0.8438rem; line-height: 1.6; color: var(--text-secondary); }
 
 .cta {
   display: grid;
   gap: 16px;
   margin-top: 36px;
-  padding: 24px;
+  padding: 22px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg-subtle);
@@ -170,6 +271,28 @@ const waLink = computed(() => waHref(settings.waNumber, 'Halo in.torma, saya ing
   white-space: nowrap;
 }
 
+@media (max-width: 980px) {
+  .faq-layout { grid-template-columns: 1fr; gap: 32px; padding-top: 36px; }
+  .faq-aside h1 { max-width: 22ch; }
+  .support-card.support-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 4px 18px;
+  }
+  .support-copy { margin: 0; grid-column: 1; }
+  .support-link { grid-column: 2; grid-row: 1 / span 2; }
+}
+@media (max-width: 640px) {
+  .page-frame { padding: 0 20px 48px; }
+  .faq-layout { padding-top: 30px; gap: 26px; }
+  .faq-aside h1 { font-size: 2rem; }
+  .support-card.support-card { display: block; }
+  .support-copy { margin: 7px 0 13px; }
+  .faq-question { padding: 16px 2px; font-size: 0.875rem; }
+  .faq-answer { margin-left: 0; }
+  .cta { margin-top: 28px; }
+}
 @media (min-width: 760px) {
   .cta { grid-template-columns: 1fr auto; align-items: center; }
 }

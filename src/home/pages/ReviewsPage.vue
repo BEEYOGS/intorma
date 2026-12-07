@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { tanggal, waHref } from '../../lib/format';
+import CountUp from '../components/vuebits/CountUp.vue';
+import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
+import GeistFrame from '../components/ui/GeistFrame.vue';
 import StarRating from '../components/ui/StarRating.vue';
 import { ensureBootstrap, useBootstrap } from '../lib/bootstrap';
+import { usePreferences } from '../lib/preferences';
 
 const PAGE_SIZE = 6;
 const RATING_FILTERS = [5, 4, 3, 2, 1];
@@ -16,6 +20,7 @@ const SORT_OPTIONS: Array<{ value: SortKey; label: string }> = [
 ];
 
 const { reviews, settings } = useBootstrap();
+const { isDark, reducedMotion } = usePreferences();
 
 const waLink = computed(() =>
   waHref(settings.waNumber, 'Halo in.torma, saya ingin menulis ulasan untuk pesanan yang sudah selesai.'),
@@ -90,6 +95,7 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
 
 <template>
   <main id="konten" class="page-main">
+    <GeistFrame class="page-frame">
       <header class="page-head">
         <p class="eyebrow">Ulasan Klien Terverifikasi</p>
         <h1>Cerita dari klien yang sudah mencetak.</h1>
@@ -102,7 +108,9 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
         <section class="summary" aria-label="Ringkasan rating">
           <div class="summary-score">
             <p class="label">Rata-rata rating</p>
-            <p class="score">{{ stats.average.toFixed(1) }}</p>
+            <p class="score">
+              <CountUp :to="stats.average" :decimals="1" :duration="1.1" :delay="0.15" />
+            </p>
             <StarRating :rating="stats.average" :size="15" />
             <p class="hint">Dari {{ stats.total }} ulasan terverifikasi</p>
           </div>
@@ -153,7 +161,18 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
         </div>
 
         <div class="review-grid">
-          <article v-for="review in visible" :key="review.id" class="review-card">
+          <SpotlightCard
+            v-for="review in visible"
+            :key="review.id"
+            class="review-card"
+            :theme="isDark ? 'dark' : 'light'"
+            :intensity="reducedMotion ? 0 : 0.14"
+            :spotlight-size="240"
+            :border-glow="reducedMotion ? 0 : 0.35"
+            :proximity="70"
+            :grain="0.03"
+          >
+            <article class="review-body">
             <header>
               <StarRating :rating="review.rating" />
               <span class="review-date">{{ tanggal(review.created_at) }}</span>
@@ -167,7 +186,8 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
               <strong>{{ review.name }}</strong>
               <span>{{ review.role }}</span>
             </footer>
-          </article>
+            </article>
+          </SpotlightCard>
         </div>
 
         <p v-if="!visible.length" class="empty">Belum ada ulasan dengan rating ini.</p>
@@ -204,12 +224,14 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
           <a href="/lacak" class="btn-ghost">Lacak pesanan</a>
         </div>
       </section>
+    </GeistFrame>
   </main>
 </template>
 
 <style scoped>
-.page-main { flex: 1; width: min(1100px, 100% - 40px); margin: 0 auto; padding-bottom: 64px; }
-.page-head { padding: 40px 0 20px; }
+.page-main { flex: 1; }
+.page-frame { padding: 0 32px 64px; }
+.page-head { padding: 48px 0 22px; }
 .eyebrow {
   margin: 0;
   font-family: var(--font-mono);
@@ -279,14 +301,11 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
 }
 
 .review-grid { display: grid; gap: 14px; grid-template-columns: 1fr; }
-.review-card {
-  display: grid;
-  gap: 12px;
+.review-card.review-card {
   padding: 20px;
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface);
 }
+.review-body { display: grid; gap: 12px; }
 .review-card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .review-date { font-size: 0.7188rem; color: var(--text-muted); }
 .review-card blockquote { margin: 0; font-size: 0.8438rem; line-height: 1.65; color: var(--text-primary); }
@@ -355,6 +374,10 @@ const percentOf = (count: number) => (stats.value.total ? (count / stats.value.t
 }
 .btn-primary:hover { background: var(--accent); color: #fff; }
 
+@media (max-width: 640px) {
+  .page-frame { padding: 0 20px 48px; }
+  .page-head { padding: 32px 0 18px; }
+}
 @media (min-width: 760px) {
   .review-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .summary { grid-template-columns: 260px 1fr; align-items: center; }

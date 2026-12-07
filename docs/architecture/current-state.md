@@ -4,19 +4,21 @@
 > Tujuan: memberi peta jujur tentang apa yang sudah ada sebelum perubahan besar,
 > supaya tidak ada modul yang diduplikasi dan fitur yang berjalan tidak rusak.
 >
-> Terakhir diperbarui: 5 Desember 2026, setelah batch workflow desain, QC, tim lapangan,
-> kalender kampanye, direktori vendor, dan tipografi Geist.
+> Terakhir diperbarui: 7 Desember 2026, setelah migrasi UI/UX hybrid Vue 3 + React,
+> komponen vue-bits.dev, dan penyelarasan shell publik/admin.
 
 ## 1. Ringkasan
 
 in.torma adalah situs studio desain & cetak yang sekaligus menjadi **sistem operasi bisnis
 cetak**: katalog + kalkulator harga, pemesanan, pelacakan pesanan, pembayaran (Midtrans +
 transfer manual), produksi, inventori, pengadaan, CRM pelanggan, promo, ulasan, dan
-notifikasi WhatsApp/web push — semuanya dalam satu aplikasi React + Express.
+notifikasi WhatsApp/web push — semuanya dalam satu aplikasi hybrid Vue + React + Express.
 
 | Aspek | Pilihan saat ini |
 | --- | --- |
-| Frontend | React 19 + TypeScript, Vite 8 (Rolldown), Tailwind 4, routing SPA ringan buatan sendiri (`src/lib/router.tsx`) |
+| Frontend | Vue 3.5 + TypeScript untuk beranda, katalog, ulasan, FAQ; React 19 + TypeScript untuk kalkulator, pesanan, pelacakan, portal, nota, dan seluruh konsol admin. Keduanya berbagi token desain Tailwind 4. |
+| Animasi/UI | `motion-v` + komponen vue-bits.dev yang divendor di `src/home/components/vuebits/`; GSAP dipakai terbatas di halaman React yang membutuhkan animasi produk. |
+| Routing | Satu entry (`src/entry.ts`) memilih shell Vue atau React; tiap shell punya router SPA ringan sendiri (`src/home/lib/router.ts` dan `src/lib/router.tsx`). |
 | Backend | Express 5 (`server/app.ts`), satu proses Node, tanpa framework ORM |
 | Database | Postgres via `pg` — kompatibel Neon, Supabase, atau server rumah |
 | Fallback lokal | JSON store di `.data/intorma-store.json` bila `DATABASE_URL` kosong |
@@ -37,8 +39,11 @@ server/
   gateways/               midtrans, whatsapp, drive, push, notifications
   lib/                    middleware (auth), responses, validate, rate-limit
 src/
-  App.tsx                 Registrasi rute SPA (lazy loaded)
-  pages/customer/         Home, Catalog, Calculator, Order, Track, Portal, Nota, Reviews, FAQ, Favorites, Download
+  entry.ts                Pemilih shell: rute Vue dimuat via src/home/boot.ts, sisanya src/main.tsx
+  App.tsx                 Registrasi rute SPA React (lazy loaded; tanpa rute milik Vue)
+  home/                   Shell Vue 3 + vue-bits: App, router, preferences, halaman dan komponen
+  pages/customer/         Calculator, Order, Track, Portal, Nota, Favorites, Download di React;
+                          versi React lama Home/Catalog/Reviews/FAQ tidak lagi dirutekan
   pages/admin/            Login, Owner, Orders, Studio, Field, Calendar, Vendors, Services, Payments,
                           Customers, Inventory, Procurement, Promos, Reviews, Analytics, Settings, Physics, System
   components/             44 komponen UI (shell admin, input, dialog, command palette, dsb.)
@@ -46,6 +51,19 @@ src/
 db/schema.sql             Skema Postgres (migrasi idempoten, dijalankan otomatis)
 docs/                     Dokumentasi arsitektur, QA, keamanan (mulai Fase 0)
 ```
+
+### 2.1 Batas Vue–React
+
+| Rute | Shell | Alasan |
+| --- | --- | --- |
+| `/`, `/katalog`, `/ulasan`, `/faq` | Vue 3 | Halaman presentasi/konten; cocok untuk animasi vue-bits, transisi, dan tipografi editorial. |
+| `/kalkulator`, `/order`, `/lacak`, `/lacak/*`, `/favorit`, `/masuk`, `/portal`, `/download`, `/aplikasi`, `/app`, `/nota/*` | React 19 | Form, state kompleks, unggah file, pembayaran, dan alur pelanggan yang sudah teruji. |
+| `/admin/*` | React 19 | Konsol operasional dengan data, auth, dan workflow yang tidak boleh diduplikasi. |
+
+Aturan yang dijaga: shell Vue tidak pernah mengimpor modul React (dan sebaliknya); hanya
+satu framework yang melakukan mount ke `#root`; tautan antar-shell memicu navigasi dokumen
+penuh; metadata halaman Vue memakai `src/lib/route-head.ts`. Detail ada di
+`docs/architecture/frontend-vue-react.md`.
 
 ## 3. Permukaan API
 

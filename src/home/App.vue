@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, shallowRef, watch } from 'vue';
 import ClickSpark from './components/vuebits/ClickSpark.vue';
+import MobileTabBar from './components/ui/MobileTabBar.vue';
 import SiteFooter from './components/ui/SiteFooter.vue';
 import SiteHeader from './components/ui/SiteHeader.vue';
 import { ensureBootstrap } from './lib/bootstrap';
@@ -70,6 +71,7 @@ watch(currentKey, (key) => {
         <span>Memuat halaman…</span>
       </div>
       <SiteFooter />
+      <MobileTabBar />
     </ClickSpark>
   </div>
 </template>
@@ -77,6 +79,9 @@ watch(currentKey, (key) => {
 <style scoped>
 .shell { display: flex; flex-direction: column; min-height: 100dvh; background: var(--bg); color: var(--text-primary); }
 .shell-body { display: flex; flex-direction: column; flex: 1; height: auto; }
+@media (max-width: 767px) {
+  .shell-body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+}
 .skip-link {
   position: absolute;
   left: -9999px;

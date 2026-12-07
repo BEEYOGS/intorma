@@ -472,7 +472,8 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
   // Animasi masuk. Diulang saat jenis, easing, atau tombol putar ulang berubah.
   useLayoutEffect(() => {
     const root = stageRef.current;
-    if (!root) return;
+    // Mode 3D dan ukuran belum valid tidak punya elemen DOM yang dianimasikan GSAP.
+    if (!root || show3d || !sizeValid) return;
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ timeScale: speedRef.current });
       addEntrance(tl, anim, MOCKUP_EASES[ease].gsap);
@@ -502,7 +503,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
       tlRef.current = null;
     };
     // Ukuran dan rasio sengaja tidak memicu ulang: objek hanya menyesuaikan diri.
-  }, [anim, ease, playKey, profile.kind, show3d]);
+  }, [anim, ease, playKey, profile.kind, show3d, sizeValid]);
 
   // Gerak halus: objek melayang pelan. Dimatikan untuk pengguna yang minta reduced motion.
   useEffect(() => {

@@ -613,7 +613,7 @@ function toggleFaq(index: number) {
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
-.hero-stats span { color: var(--text-muted); font-size: 0.75rem; line-height: 1.4; }
+.hero-stats > li > span { color: var(--text-muted); font-size: 0.75rem; line-height: 1.4; }
 
 /* Hero preview */
 .hero-preview {

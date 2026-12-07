@@ -47,6 +47,12 @@ export function AdminShell({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const today = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date());
+
   const handleLogout = async () => {
     try {
       await api.adminLogout();
@@ -78,7 +84,9 @@ export function AdminShell({
         <nav aria-label="Navigasi admin" className="space-y-5">
           {ADMIN_NAV_GROUPS.map((group) => (
             <div key={group} className="space-y-1">
-              <p className="px-2.5 text-[11px] font-medium text-[var(--text-muted)]">{group}</p>
+              <p className="px-2.5 pb-1 font-mono text-[9.5px] font-medium uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                {group}
+              </p>
               {ADMIN_NAV.filter((item) => item.group === group).map((item) => {
                 const Icon = item.icon;
                 const isActive = item.key === active;
@@ -134,8 +142,18 @@ export function AdminShell({
 
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex">
+      <a
+        href="#admin-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[60] focus:rounded-md focus:border focus:border-[var(--border-strong)] focus:bg-[var(--bg)] focus:px-3 focus:py-2 focus:text-xs focus:font-medium focus:text-[var(--text-primary)]"
+      >
+        Lewati ke konten admin
+      </a>
+
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-y-auto">
+      <aside
+        aria-label="Navigasi utama admin"
+        className="hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-y-auto"
+      >
         {navContent}
       </aside>
 
@@ -168,6 +186,7 @@ export function AdminShell({
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Buka navigasi admin"
+              aria-expanded={sidebarOpen}
               className="lg:hidden inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)]"
             >
               <Menu className="size-4" />
@@ -180,6 +199,12 @@ export function AdminShell({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
+            <span
+              aria-hidden="true"
+              className="mr-1 hidden font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)] xl:inline"
+            >
+              {today}
+            </span>
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
@@ -196,7 +221,11 @@ export function AdminShell({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-5 pb-24 lg:pb-8 sm:px-6 lg:px-8 max-w-[1320px] w-full mx-auto">
+        <main
+          id="admin-content"
+          tabIndex={-1}
+          className="flex-1 px-4 py-5 pb-24 lg:pb-8 sm:px-6 lg:px-8 max-w-[1320px] w-full mx-auto outline-none"
+        >
           {children}
         </main>
       </div>

@@ -8,14 +8,11 @@ import { ToastProvider } from './components/ui/Toast';
 import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
 import { MotionEffects } from './components/ui/MotionEffects';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
-import { HomePage } from './pages/customer/HomePage';
 import { useOnlineStatus } from './lib/pwa';
 import { useRouteMeta } from './lib/seo';
 
-// Halaman selain beranda dimuat sesuai rute agar bundel awal tetap ringan.
-const CatalogPage = lazy(() =>
-  import('./pages/customer/CatalogPage').then((m) => ({ default: m.CatalogPage })),
-);
+// Rute Vue (beranda, katalog, ulasan, FAQ) tidak diimpor di sini: entry.ts
+// menyerahkannya ke src/home. Halaman React lain dimuat sesuai rute.
 const CalculatorPage = lazy(() =>
   import('./pages/customer/CalculatorPage').then((m) => ({ default: m.CalculatorPage })),
 );
@@ -30,12 +27,6 @@ const NotaPage = lazy(() =>
 );
 const PortalPage = lazy(() =>
   import('./pages/customer/PortalPage').then((m) => ({ default: m.PortalPage })),
-);
-const FaqPage = lazy(() =>
-  import('./pages/customer/FaqPage').then((m) => ({ default: m.FaqPage })),
-);
-const ReviewsPage = lazy(() =>
-  import('./pages/customer/ReviewsPage').then((m) => ({ default: m.ReviewsPage })),
 );
 const FavoritesPage = lazy(() =>
   import('./pages/customer/FavoritesPage').then((m) => ({ default: m.FavoritesPage })),
@@ -121,8 +112,6 @@ function RouteSwitch() {
   const rawPath = location.pathname || '/';
   const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
 
-  if (path === '/') return <HomePage />;
-  if (path === '/katalog') return <CatalogPage />;
   if (path === '/kalkulator') return <CalculatorPage />;
   if (path === '/order') return <OrderPage />;
   if (path === '/lacak') return <TrackPage />;
@@ -136,8 +125,6 @@ function RouteSwitch() {
   }
   if (path === '/masuk' || path === '/portal') return <PortalPage />;
   if (path === '/download' || path === '/aplikasi' || path === '/app') return <DownloadPage />;
-  if (path === '/faq') return <FaqPage />;
-  if (path === '/ulasan') return <ReviewsPage />;
   if (path === '/favorit') return <FavoritesPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
