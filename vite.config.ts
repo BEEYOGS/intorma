@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import vue from '@vitejs/plugin-vue';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
@@ -16,6 +17,8 @@ export default defineConfig(() => {
     },
     plugins: [
       buildInfoPlugin({ emitFile: true }),
+      // Plugin Vue dipakai oleh beranda Vue 3 (src/home).
+      vue(),
       react(),
       tailwindcss(),
       VitePWA({
@@ -87,10 +90,6 @@ export default defineConfig(() => {
               },
             },
           ],
-        },
-        devOptions: {
-          enabled: true,
-          type: 'module',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
