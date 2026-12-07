@@ -34,7 +34,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
   <header class="shell-header">
     <div class="shell-header-inner">
       <a href="/" class="brand-link" aria-label="in.torma beranda" @click="closeMenu">
-        <BrandMark :size="16" />
+        <BrandMark :size="20" />
       </a>
 
       <nav class="shell-nav" aria-label="Navigasi utama">

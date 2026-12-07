@@ -15,4 +15,13 @@ Versi di sini disesuaikan untuk beranda Vue `in.torma`.
 - Animasi dimatikan lewat status reduced motion aplikasi (`prefers-reduced-motion: reduce`).
 - Warna DotGrid dan GradientText dilewatkan dari halaman pemakai, bukan di-hardcode di komponen.
 
+## Komponen yang dipakai beranda
+
+- `DotGrid` + `Noise` sebagai latar hero, dengan warna dari token tema.
+- `GradientText` pada potongan judul hero.
+- `DecryptedText` pada label pratinjau layanan; teks tetap terbaca dan baru
+  beranimasi saat kursor diarahkan ke label.
+- `CountUp` pada statistik studio setelah data layanan siap.
+- `Magnet` pada tombol pratinjau dan `SpotlightCard` pada kartu layanan.
+
 Logika animasi inti tidak diubah dari upstream.

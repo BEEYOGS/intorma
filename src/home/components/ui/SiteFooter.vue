@@ -42,7 +42,7 @@ const LINK_GROUPS = [
     <div class="site-footer-inner">
       <div class="footer-grid">
         <div class="footer-brand">
-          <a href="/" aria-label="in.torma beranda"><BrandMark :size="16" /></a>
+          <a href="/" aria-label="in.torma beranda"><BrandMark :size="18" /></a>
           <p>
             Studio desain grafis dan produksi cetak di Indonesia. Spesifikasi jelas, kalkulasi
             harga terbuka sebelum memesan, dan pelacakan progres dalam satu alur.

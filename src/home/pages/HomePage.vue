@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+import { FAQS } from '../../lib/catalog-data';
 import { formatQty, waHref } from '../../lib/format';
 import { priceLabel } from '../../lib/pricing';
 import CountUp from '../components/vuebits/CountUp.vue';
+import DecryptedText from '../components/vuebits/DecryptedText.vue';
 import DotGrid from '../components/vuebits/DotGrid.vue';
 import GradientText from '../components/vuebits/GradientText.vue';
 import Magnet from '../components/vuebits/Magnet.vue';
 import Noise from '../components/vuebits/Noise.vue';
 import SpotlightCard from '../components/vuebits/SpotlightCard.vue';
+import BankCard from '../components/ui/BankCard.vue';
+import BrandMark from '../components/ui/BrandMark.vue';
+import DisciplineArt from '../components/ui/DisciplineArt.vue';
+import GeistFrame from '../components/ui/GeistFrame.vue';
+import ServiceIllustration from '../components/ui/ServiceIllustration.vue';
 import StarRating from '../components/ui/StarRating.vue';
 import { ensureBootstrap, useBootstrap } from '../lib/bootstrap';
 import { usePreferences } from '../lib/preferences';
@@ -19,8 +26,51 @@ onMounted(() => {
   ensureBootstrap();
 });
 
-const FEATURED_LIMIT = 6;
+const FEATURED_LIMIT = 4;
 const REVIEW_LIMIT = 3;
+const CATALOG_PREVIEW = 6;
+const FAQ_PREVIEW = 5;
+
+const HERO_SHOWCASE_IDS = ['logo', 'spanduk-flexi', 'kaos-dtf'] as const;
+const FEATURED_IDS = ['logo', 'kemasan', 'spanduk-flexi', 'kaos-dtf'] as const;
+const HERO_SHORT_LABELS: Record<string, string> = {
+  logo: 'Logo',
+  'spanduk-flexi': 'Spanduk',
+  'kaos-dtf': 'Kaos DTF',
+};
+
+const DISCIPLINES = [
+  {
+    key: 'design',
+    kind: 'design' as const,
+    num: '01',
+    title: 'Desain & Identitas',
+    heading: 'Identitas brand, UI web & materi kampanye',
+    desc: 'Logo, panduan warna, feed media sosial, fotografi produk, hingga desain landing page.',
+    meta: 'Logo & Brand · UI Web · Feed & Foto',
+    href: '/katalog?kategori=design',
+  },
+  {
+    key: 'print',
+    kind: 'print' as const,
+    num: '02',
+    title: 'Cetak Presisi',
+    heading: 'Spanduk, poster & kartu nama',
+    desc: 'Hitung otomatis per m² atau per unit lengkap dengan laminasi dan finishing.',
+    meta: 'CMYK 300 DPI · Hitung / m² · Laminasi',
+    href: '/katalog?kategori=print',
+  },
+  {
+    key: 'merch',
+    kind: 'merch' as const,
+    num: '03',
+    title: 'Kemasan & Merch',
+    heading: 'Label produk, vinyl & kaos DTF',
+    desc: 'Potong kiss cut/die cut presisi serta sablon DTF mulai satu pcs.',
+    meta: 'Kiss Cut · Cotton 24s · DTF 1 Pcs',
+    href: '/katalog?kategori=other',
+  },
+];
 
 const WORKFLOW = [
   {
@@ -45,11 +95,32 @@ const WORKFLOW = [
   },
 ];
 
-const featured = computed(() =>
-  [...services]
-    .filter((service) => service.active)
-    .sort((a, b) => a.sort - b.sort)
-    .slice(0, FEATURED_LIMIT),
+const activeServices = computed(() =>
+  [...services].filter((service) => service.active).sort((a, b) => a.sort - b.sort),
+);
+
+const featured = computed(() => {
+  const byId = new Map(activeServices.value.map((service) => [service.id, service]));
+  const picks = FEATURED_IDS.map((id) => byId.get(id)).filter(
+    (service): service is NonNullable<typeof service> => Boolean(service),
+  );
+  const rest = activeServices.value.filter(
+    (service) => !FEATURED_IDS.some((id) => id === service.id),
+  );
+  return [...picks, ...rest].slice(0, FEATURED_LIMIT);
+});
+
+const catalogPreview = computed(() => activeServices.value.slice(0, CATALOG_PREVIEW));
+
+const showcaseServices = computed(() =>
+  HERO_SHOWCASE_IDS.map((id) => activeServices.value.find((service) => service.id === id)).filter(
+    (service): service is NonNullable<typeof service> => Boolean(service),
+  ),
+);
+
+const heroIndex = ref(0);
+const heroService = computed(
+  () => showcaseServices.value[heroIndex.value] ?? showcaseServices.value[0] ?? null,
 );
 
 const approvedReviews = computed(() =>
@@ -69,21 +140,13 @@ const latestReviews = computed(() =>
 );
 
 const fastestDays = computed(() => {
-  const days = services
-    .filter((service) => service.active)
-    .map((service) => service.days)
-    .filter((value) => value > 0);
+  const days = activeServices.value.map((service) => service.days).filter((value) => value > 0);
   return days.length ? Math.min(...days) : null;
 });
 
 const stats = computed(() => {
   const items = [
-    {
-      key: 'services',
-      to: services.filter((service) => service.active).length,
-      decimals: 0,
-      label: 'Layanan aktif',
-    },
+    { key: 'services', to: activeServices.value.length, decimals: 0, label: 'Layanan aktif' },
   ];
   if (averageRating.value !== null) {
     items.push({
@@ -94,20 +157,16 @@ const stats = computed(() => {
     });
   }
   if (fastestDays.value !== null) {
-    items.push({
-      key: 'fastest',
-      to: fastestDays.value,
-      decimals: 0,
-      label: 'Hari kerja tercepat',
-    });
+    items.push({ key: 'fastest', to: fastestDays.value, decimals: 0, label: 'Hari kerja tercepat' });
   }
   return items;
 });
 
+const categoryLabel = (category: string) =>
+  category === 'design' ? 'Desain' : category === 'print' ? 'Cetak' : 'Lainnya';
+
 const gradientColors = computed(() =>
-  isDark.value
-    ? ['#f5f5f5', '#3291ff', '#f5f5f5']
-    : ['#171717', '#0070f3', '#171717'],
+  isDark.value ? ['#f5f5f5', '#3291ff', '#f5f5f5'] : ['#171717', '#0070f3', '#171717'],
 );
 
 const sparkColor = computed(() => (isDark.value ? '#3291ff' : '#0070f3'));
@@ -116,10 +175,17 @@ const waLink = computed(() =>
 );
 
 const fadeDuration = computed(() => (reducedMotion.value ? 0.001 : 1.1));
+
+const openFaq = ref<number | null>(0);
+const faqItems = computed(() => FAQS.slice(0, FAQ_PREVIEW));
+function toggleFaq(index: number) {
+  openFaq.value = openFaq.value === index ? null : index;
+}
 </script>
 
 <template>
   <main id="konten" class="home-main">
+    <GeistFrame class="hero-frame">
       <section class="hero" aria-labelledby="hero-title">
         <div class="hero-backdrop" aria-hidden="true">
           <DotGrid
@@ -130,7 +196,7 @@ const fadeDuration = computed(() => (reducedMotion.value ? 0.001 : 1.1));
             :proximity="120"
             :strength="0.7"
             :opacity="0.9"
-            :shape="'circle'"
+            shape="circle"
             :fade="0.12"
             :shock-strength="2"
             :shock-radius="220"
@@ -142,60 +208,152 @@ const fadeDuration = computed(() => (reducedMotion.value ? 0.001 : 1.1));
           <Noise :opacity="isDark ? 0.012 : 0.014" :size="1.1" blend-mode="overlay" class="fill" />
         </div>
 
-        <div class="hero-inner">
-          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Studio Desain &amp; Cetak</p>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Studio Desain &amp; Cetak</p>
 
-          <h1 id="hero-title" class="hero-title">
-            <span>Ide kamu,</span>
-            <span class="hero-line">dibikin <GradientText
-              :colors="gradientColors"
-              :animation-speed="reducedMotion ? 0.2 : 6"
-              variant="linear"
-              direction="horizontal"
-              :glow="0"
-              :follow-pointer="!reducedMotion"
-              :paused="reducedMotion"
-            >kelihatan.</GradientText></span>
-          </h1>
+            <h1 id="hero-title" class="hero-title">
+              <span>Ide kamu,</span>
+              <span class="hero-line">
+                dibikin
+                <GradientText
+                  :colors="gradientColors"
+                  :animation-speed="reducedMotion ? 0.2 : 6"
+                  variant="linear"
+                  direction="horizontal"
+                  :glow="0"
+                  :follow-pointer="!reducedMotion"
+                  :paused="reducedMotion"
+                >kelihatan.</GradientText>
+              </span>
+            </h1>
 
-          <p class="hero-sub">
-            Spesifikasi jelas, harga dihitung otomatis, dan progres produksi bisa dilacak.
-          </p>
+            <p class="hero-sub">
+              Spesifikasi jelas, harga dihitung otomatis, dan progres produksi bisa dilacak.
+            </p>
 
-          <div class="hero-ctas">
-            <Magnet :magnet-strength="6" :max-offset="5" :padding="90" :scale="1.03" :disabled="reducedMotion">
-              <a href="/order" class="cta-primary">
-                <span>Mulai Pesan</span>
-                <span class="cta-arrow" aria-hidden="true">→</span>
-              </a>
-            </Magnet>
-            <Magnet :magnet-strength="4" :max-offset="4" :padding="80" :scale="1.02" :disabled="reducedMotion">
-              <a href="/kalkulator" class="cta-secondary">Hitung Harga</a>
-            </Magnet>
+            <div class="hero-ctas">
+              <Magnet :magnet-strength="6" :max-offset="5" :padding="90" :scale="1.03" :disabled="reducedMotion">
+                <a href="/order" class="cta-primary">
+                  <span>Mulai Pesan</span>
+                  <span class="cta-arrow" aria-hidden="true">→</span>
+                </a>
+              </Magnet>
+              <Magnet :magnet-strength="4" :max-offset="4" :padding="80" :scale="1.02" :disabled="reducedMotion">
+                <a href="/kalkulator" class="cta-secondary">Hitung Harga</a>
+              </Magnet>
+            </div>
+
+            <ul v-if="activeServices.length" class="hero-stats" aria-label="Ringkasan studio">
+              <li v-for="stat in stats" :key="stat.key">
+                <b>
+                  <CountUp
+                    :to="stat.to"
+                    :decimals="stat.decimals"
+                    :duration="fadeDuration"
+                    mode="roll"
+                    trigger="view"
+                    :replay-on-hover="!reducedMotion"
+                  />
+                </b>
+                <span>{{ stat.label }}</span>
+              </li>
+            </ul>
           </div>
 
-          <ul class="hero-stats" aria-label="Ringkasan studio">
-            <li v-for="stat in stats" :key="stat.key">
-              <b>
-                <CountUp
-                  :to="stat.to"
-                  :decimals="stat.decimals"
-                  :duration="fadeDuration"
-                  mode="roll"
-                  trigger="view"
-                  :replay-on-hover="!reducedMotion"
-                />
-              </b>
-              <span>{{ stat.label }}</span>
-            </li>
-          </ul>
+          <div v-if="heroService" class="hero-preview" data-testid="hero-preview">
+            <div class="preview-bar">
+              <DecryptedText
+                class="preview-label"
+                text="Pratinjau layanan"
+                :speed="reducedMotion ? 0 : 22"
+                :max-iterations="6"
+                sequential
+                reveal-direction="start"
+                use-original-chars-only
+                animate-on="hover"
+                effect="scramble"
+                :scramble-color="sparkColor"
+              />
+              <div class="preview-tabs" role="tablist" aria-label="Pilih pratinjau layanan">
+                <button
+                  v-for="(service, index) in showcaseServices"
+                  :key="service.id"
+                  type="button"
+                  role="tab"
+                  :aria-selected="heroIndex === index"
+                  :class="['preview-tab', { 'is-active': heroIndex === index }]"
+                  @click="heroIndex = index"
+                >
+                  {{ HERO_SHORT_LABELS[service.id] ?? service.name }}
+                </button>
+              </div>
+            </div>
+
+            <div class="preview-stage">
+              <ServiceIllustration
+                :key="heroService.id"
+                :service="heroService"
+                class="preview-art"
+              />
+            </div>
+
+            <div class="preview-info">
+              <div>
+                <p class="preview-name">{{ heroService.name }}</p>
+                <p class="preview-blurb">{{ heroService.blurb }}</p>
+              </div>
+              <a :href="`/order?layanan=${heroService.id}`" class="preview-cta">
+                <span class="mono">{{ priceLabel(heroService) }}</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </div>
         </div>
       </section>
+    </GeistFrame>
 
-      <section class="section" aria-labelledby="layanan-title">
+    <GeistFrame subtle>
+      <section aria-labelledby="kapabilitas-title">
         <header class="section-head">
-          <p class="eyebrow">Katalog</p>
-          <h2 id="layanan-title">Layanan yang bisa langsung dipesan</h2>
+          <div>
+            <p class="eyebrow">Kapabilitas Studio</p>
+            <h2 id="kapabilitas-title">Tiga jalur produksi terintegrasi.</h2>
+          </div>
+          <a href="/kalkulator" class="section-link">Buka kalkulator cetak →</a>
+        </header>
+
+        <div class="discipline-grid">
+          <a
+            v-for="item in DISCIPLINES"
+            :key="item.key"
+            :href="item.href"
+            :class="['discipline-card', item.key === 'design' ? 'is-wide' : '']"
+          >
+            <div class="bento-art">
+              <DisciplineArt :kind="item.kind" />
+            </div>
+            <div class="discipline-body">
+              <div class="discipline-top">
+                <span class="mono accent">{{ item.num }} · {{ item.title }}</span>
+                <span class="discipline-arrow" aria-hidden="true">↗</span>
+              </div>
+              <h3>{{ item.heading }}</h3>
+              <p>{{ item.desc }}</p>
+              <p class="mono muted">{{ item.meta }}</p>
+            </div>
+          </a>
+        </div>
+      </section>
+    </GeistFrame>
+
+    <GeistFrame>
+      <section aria-labelledby="layanan-title">
+        <header class="section-head">
+          <div>
+            <p class="eyebrow">Katalog</p>
+            <h2 id="layanan-title">Layanan yang bisa langsung dipesan</h2>
+          </div>
           <a href="/katalog" class="section-link">Lihat semua layanan →</a>
         </header>
 
@@ -212,46 +370,98 @@ const fadeDuration = computed(() => (reducedMotion.value ? 0.001 : 1.1));
             :proximity="85"
             :grain="0.05"
           >
+            <div class="card-art">
+              <ServiceIllustration :service="service" />
+            </div>
             <div class="card-body">
               <p class="card-meta">
-                <span class="pill">{{ service.category === 'design' ? 'Desain' : service.category === 'print' ? 'Cetak' : 'Lainnya' }}</span>
+                <span class="pill">{{ categoryLabel(service.category) }}</span>
                 <span class="card-days">± {{ service.days }} hari kerja</span>
               </p>
               <h3>{{ service.name }}</h3>
               <p class="card-blurb">{{ service.blurb }}</p>
-              <p class="card-price">{{ priceLabel(service) }}</p>
+              <p class="card-price mono">{{ priceLabel(service) }}</p>
               <a :href="`/order?layanan=${service.id}`" class="card-link">Pesan layanan ini →</a>
             </div>
           </SpotlightCard>
         </div>
         <p v-else class="empty">Katalog belum tersedia. Hubungi studio lewat WhatsApp untuk spesifikasi custom.</p>
-      </section>
 
-      <section class="section section-plain" aria-labelledby="alur-title">
+        <ul v-if="catalogPreview.length" class="catalog-rows" aria-label="Ringkasan katalog">
+          <li v-for="service in catalogPreview" :key="service.id">
+            <span class="row-art"><ServiceIllustration :service="service" /></span>
+            <span class="row-name">{{ service.name }}</span>
+            <span class="row-cat">{{ categoryLabel(service.category) }}</span>
+            <span class="row-unit mono muted">{{ service.unit_label }}</span>
+            <span class="row-price mono">{{ priceLabel(service) }}</span>
+            <a :href="`/order?layanan=${service.id}`" class="row-link" :aria-label="`Pesan ${service.name}`">Pilih</a>
+          </li>
+        </ul>
+      </section>
+    </GeistFrame>
+
+    <GeistFrame subtle>
+      <section aria-labelledby="alur-title">
         <header class="section-head">
-          <p class="eyebrow">Alur Pemesanan</p>
-          <h2 id="alur-title">Jelas dari spesifikasi sampai serah terima.</h2>
+          <div>
+            <p class="eyebrow">Alur Pemesanan</p>
+            <h2 id="alur-title">Jelas dari spesifikasi sampai serah terima.</h2>
+          </div>
         </header>
         <ol class="workflow">
           <li v-for="step in WORKFLOW" :key="step.num">
-            <span class="step-num">{{ step.num }}</span>
+            <span class="step-num mono accent">{{ step.num }}</span>
             <h3>{{ step.title }}</h3>
             <p>{{ step.desc }}</p>
           </li>
         </ol>
       </section>
+    </GeistFrame>
 
-      <section v-if="latestReviews.length" class="section section-plain" aria-labelledby="ulasan-title">
+    <GeistFrame>
+      <section id="pembayaran" class="payment" aria-labelledby="bayar-title">
+        <div class="payment-copy">
+          <p class="eyebrow">Pembayaran Langsung</p>
+          <h2 id="bayar-title">Transfer bank, terverifikasi.</h2>
+          <p>{{ settings.note }}</p>
+          <p class="payment-hint">
+            Ketuk kartu untuk membalik sisi belakang, menyalin nomor rekening, atau langsung
+            membuka konfirmasi di halaman lacak.
+          </p>
+          <a href="/lacak" class="section-link">Buka halaman lacak →</a>
+        </div>
+        <div class="payment-card">
+          <BankCard
+            :bank-name="settings.bankName"
+            :bank-account="settings.bankAccount"
+            :bank-holder="settings.bankHolder"
+            :note="settings.note"
+          />
+        </div>
+      </section>
+    </GeistFrame>
+
+    <GeistFrame subtle>
+      <section v-if="latestReviews.length" aria-labelledby="ulasan-title">
         <header class="section-head">
-          <p class="eyebrow">Ulasan terverifikasi</p>
-          <h2 id="ulasan-title">Kata klien yang sudah mencetak</h2>
+          <div>
+            <p class="eyebrow">Ulasan terverifikasi</p>
+            <h2 id="ulasan-title">Kata klien yang sudah mencetak</h2>
+          </div>
           <a href="/ulasan" class="section-link">Baca semua ulasan →</a>
         </header>
 
         <div class="review-grid">
           <article v-for="review in latestReviews" :key="review.id" class="review-card">
-            <StarRating :rating="review.rating" />
+            <div class="review-top">
+              <StarRating :rating="review.rating" />
+              <span class="mono muted">{{ formatQty(review.rating) }}/5</span>
+            </div>
             <blockquote>“{{ review.comment }}”</blockquote>
+            <div v-if="review.reply" class="studio-reply">
+              <p class="mono accent">Balasan studio</p>
+              <p>{{ review.reply }}</p>
+            </div>
             <footer>
               <strong>{{ review.name }}</strong>
               <span>{{ review.role }}</span>
@@ -259,50 +469,91 @@ const fadeDuration = computed(() => (reducedMotion.value ? 0.001 : 1.1));
           </article>
         </div>
       </section>
+    </GeistFrame>
 
-      <section class="section payment" aria-labelledby="bayar-title">
-        <div class="payment-copy">
-          <p class="eyebrow">Pembayaran Langsung</p>
-          <h2 id="bayar-title">Transfer bank, terverifikasi.</h2>
-          <p>
-            Transfer sesuai nominal tagihan, lalu kirim konfirmasi lewat halaman lacak atau
-            WhatsApp. Admin menandai pesanan lunas setelah dana masuk.
-          </p>
-          <a href="/lacak" class="section-link">Konfirmasi pembayaran →</a>
+    <GeistFrame subtle>
+      <section class="app-band" aria-labelledby="app-band-title">
+        <div class="app-band-copy">
+          <img
+            class="app-band-icon"
+            src="/icon.svg"
+            alt="Ikon aplikasi in.torma"
+            width="48"
+            height="48"
+          />
+          <div>
+            <p class="app-band-meta">
+              <BrandMark :size="15" />
+              <span>· Android · iOS · Desktop</span>
+            </p>
+            <h2 id="app-band-title">Pasang aplikasi in.torma di layar utama.</h2>
+            <p>
+              Lacak pesanan, hitung kalkulator cetak, dan buka nota A4 lebih cepat tanpa lewat
+              toko aplikasi.
+            </p>
+          </div>
         </div>
-        <dl class="bank-card">
-          <div><dt>Bank</dt><dd>{{ settings.bankName }}</dd></div>
-          <div><dt>Nomor rekening</dt><dd class="mono">{{ settings.bankAccount }}</dd></div>
-          <div><dt>Atas nama</dt><dd>{{ settings.bankHolder }}</dd></div>
-        </dl>
+        <a href="/download" class="cta-secondary app-band-cta">Halaman unduh app →</a>
       </section>
+    </GeistFrame>
 
-      <section class="section closing">
-        <div class="closing-inner">
-          <h2>Belum yakin spesifikasinya?</h2>
-          <p>
-            Kirim ukuran, bahan, dan tenggat lewat WhatsApp. Studio akan mengonfirmasi estimasi
-            biaya sebelum produksi berjalan.
-          </p>
-          <div class="hero-ctas">
-            <a :href="waLink" target="_blank" rel="noopener noreferrer" class="cta-primary">
-              <span>Konsultasi WhatsApp</span>
-            </a>
-            <a href="/lacak" class="cta-secondary">Lacak Pesanan</a>
+    <GeistFrame>
+      <section class="faq-section" aria-labelledby="faq-title">
+        <header class="section-head">
+          <div>
+            <p class="eyebrow">Pertanyaan Umum</p>
+            <h2 id="faq-title">Sebelum kamu pesan.</h2>
+          </div>
+          <a href="/faq" class="section-link">Semua pertanyaan →</a>
+        </header>
+        <div class="home-faq">
+          <div v-for="(item, index) in faqItems" :key="item.q" class="faq-row">
+            <h3>
+              <button
+                type="button"
+                :aria-expanded="openFaq === index"
+                :aria-controls="`home-faq-${index}`"
+                @click="toggleFaq(index)"
+              >
+                <span>{{ item.q }}</span>
+                <span class="faq-toggle mono" aria-hidden="true">{{ openFaq === index ? '−' : '+' }}</span>
+              </button>
+            </h3>
+            <div v-show="openFaq === index" :id="`home-faq-${index}`" class="faq-panel">
+              <p>{{ item.a }}</p>
+            </div>
           </div>
         </div>
       </section>
+    </GeistFrame>
+
+    <GeistFrame class="closing-frame">
+      <section class="closing" aria-labelledby="tanya-title">
+        <h2 id="tanya-title">Belum yakin spesifikasinya?</h2>
+        <p>
+          Kirim ukuran, bahan, dan tenggat lewat WhatsApp. Studio akan mengonfirmasi estimasi
+          biaya sebelum produksi berjalan.
+        </p>
+        <div class="hero-ctas">
+          <a :href="waLink" target="_blank" rel="noopener noreferrer" class="cta-primary">
+            <span>Konsultasi WhatsApp</span>
+          </a>
+          <a href="/lacak" class="cta-secondary">Lacak Pesanan</a>
+        </div>
+      </section>
+    </GeistFrame>
   </main>
 </template>
 
 <style scoped>
-.home-main { flex: 1; }
+.home-main { flex: 1; display: flex; flex-direction: column; gap: 26px; padding-bottom: 56px; }
 
-.hero { position: relative; isolation: isolate; padding: 92px 0 76px; overflow: clip; }
-.hero-backdrop { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
-.fill { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.hero-inner { position: relative; width: min(1100px, 100% - 40px); margin: 0 auto; }
-
+/* ---------- Hero ---------- */
+.hero { position: relative; overflow: hidden; }
+.hero-backdrop { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.hero-backdrop :deep(.fill) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+.hero-copy { display: flex; flex-direction: column; gap: 18px; padding: 52px 24px 44px; }
 .eyebrow {
   display: inline-flex;
   align-items: center;
@@ -310,231 +561,399 @@ const fadeDuration = computed(() => (reducedMotion.value ? 0.001 : 1.1));
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
-.eyebrow-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
+.eyebrow-dot { width: 6px; height: 6px; border-radius: 2px; background: var(--accent); }
 .hero-title {
-  margin: 20px 0 20px;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(2.375rem, 6.2vw, 4.75rem);
-  line-height: 0.98;
-  letter-spacing: -0.045em;
-  font-weight: 500;
+  font-size: clamp(2.1rem, 6vw, 3.4rem);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
 }
-.hero-title > span { display: block; }
-.hero-sub {
-  margin: 0 0 32px;
-  max-width: 46ch;
-  font-size: 0.9688rem;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-.hero-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.cta-primary {
+.hero-line { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.34em; }
+.hero-sub { display: block; margin: 0; max-width: 46ch; color: var(--text-secondary); font-size: 1rem; line-height: 1.65; }
+.hero-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cta-primary, .cta-secondary {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 18px;
   border-radius: var(--radius-md);
-  background: var(--text-primary);
-  color: var(--bg);
+  padding: 12px 18px;
   font-size: 0.875rem;
   font-weight: 500;
+  text-decoration: none;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.cta-primary { background: var(--text-primary); color: var(--bg); }
+.cta-primary:hover { background: var(--accent); color: #ffffff; }
+.cta-arrow { transition: transform 200ms var(--motion-ease); }
+.cta-primary:hover .cta-arrow { transform: translateX(3px); }
+.cta-secondary { border: 1px solid var(--border); background: var(--bg); color: var(--text-primary); }
+.cta-secondary:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 14px;
+  margin: 6px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+.hero-stats li { display: flex; flex-direction: column; gap: 3px; }
+.hero-stats b {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.hero-stats span { color: var(--text-muted); font-size: 0.75rem; line-height: 1.4; }
+
+/* Hero preview */
+.hero-preview {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+.preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  padding: 12px 16px;
+}
+.preview-label { font-family: var(--font-mono); font-size: 0.6875rem; color: var(--text-muted); }
+.preview-tabs { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+.preview-tab {
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 5px 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.preview-tab:hover { color: var(--text-primary); background: var(--surface-hover); }
+.preview-tab.is-active { border-color: var(--accent-soft); background: var(--accent-soft); color: var(--accent); }
+.preview-stage { position: relative; display: flex; flex: 1; min-height: 240px; padding: 18px; }
+.preview-art { flex: 1; border: 0; background: transparent; }
+.preview-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  padding: 16px;
+}
+.preview-name { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; }
+.preview-blurb { margin: 4px 0 0; max-width: 42ch; color: var(--text-secondary); font-size: 0.8125rem; line-height: 1.55; }
+.preview-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: var(--radius-md);
+  padding: 7px 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 600;
   text-decoration: none;
   transition: background 160ms ease, color 160ms ease;
 }
-.cta-primary:hover { background: var(--accent); color: #fff; }
-.cta-arrow { transition: transform 160ms ease; }
-.cta-primary:hover .cta-arrow { transform: translateX(3px); }
-.cta-secondary {
-  display: inline-flex;
-  align-items: center;
-  height: 40px;
-  padding: 0 18px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-decoration: none;
-  transition: border-color 160ms ease, background 160ms ease;
-}
-.cta-secondary:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.preview-cta:hover { background: var(--accent); color: #ffffff; }
 
-.hero-stats {
+/* ---------- Sections ---------- */
+.section-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 48px;
-  margin: 44px 0 0;
-  padding: 0;
-  list-style: none;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  padding: 30px 24px;
 }
-.hero-stats li { display: grid; gap: 2px; }
-.hero-stats b {
-  font-family: var(--font-mono);
-  font-size: 1.625rem;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-  color: var(--text-primary);
-}
-.hero-stats > li > span { font-size: 0.75rem; color: var(--text-muted); }
-
-@media (max-width: 559px) {
-  .hero-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
-    gap: 14px 16px;
-  }
-}
-
-.section { width: min(1100px, 100% - 40px); margin: 0 auto; padding: 20px 0 72px; }
-.section-plain { padding-bottom: 72px; }
-.section-head { display: grid; gap: 8px; margin-bottom: 26px; }
 .section-head h2 {
-  margin: 0;
+  margin: 6px 0 0;
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 3vw, 2.125rem);
-  font-weight: 500;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.3rem, 3.2vw, 1.75rem);
+  font-weight: 600;
+  letter-spacing: -0.028em;
 }
 .section-link {
-  color: var(--text-secondary);
+  flex-shrink: 0;
+  color: var(--accent);
   font-size: 0.8125rem;
+  font-weight: 500;
   text-decoration: none;
-  transition: color 160ms ease;
+  white-space: nowrap;
 }
-.section-link:hover { color: var(--accent); }
+.section-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.mono { font-family: var(--font-mono); }
+.accent { color: var(--accent); }
+.muted { color: var(--text-muted); }
 
-.service-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
-.service-card { display: flex; flex-direction: column; height: 100%; padding: 0; border-radius: var(--radius-lg); }
-.card-body { display: flex; flex: 1; flex-direction: column; gap: 10px; padding: 22px; }
-.card-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; }
+/* Disciplines */
+.discipline-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.discipline-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: inherit;
+  text-decoration: none;
+  transition: background 180ms ease;
+  border-bottom: 1px solid var(--border);
+}
+.discipline-card:last-child { border-bottom: 0; }
+.discipline-card:hover { background: var(--surface-hover); }
+.bento-art { height: 176px; overflow: hidden; border-bottom: 1px solid var(--border); }
+.discipline-body { display: flex; flex-direction: column; gap: 6px; padding: 20px 24px 24px; }
+.discipline-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 0.75rem; }
+.discipline-arrow { color: var(--text-muted); transition: color 160ms ease, transform 200ms var(--motion-ease); }
+.discipline-card:hover .discipline-arrow { color: var(--text-primary); transform: translate(2px, -2px); }
+.discipline-body h3 { margin: 0; font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; }
+.discipline-body p { margin: 0; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.6; }
+.discipline-body .muted { margin-top: 10px; font-size: 0.6875rem; }
+
+.preview-stage :deep(svg) { width: 100%; height: 244px; }
+.card-art :deep(svg) { width: 100%; height: 100%; }
+
+/* Service cards */
+.service-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.service-card { padding: 0 !important; border-radius: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--bg); }
+.service-card:last-child { border-bottom: 0; }
+.card-art { height: 150px; border-bottom: 1px solid var(--border); overflow: hidden; }
+.card-body { display: flex; flex-direction: column; gap: 8px; padding: 20px 22px 22px; }
+.card-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; }
 .pill {
-  padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 0.6563rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  padding: 2px 9px;
   color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
-.card-days { font-size: 0.75rem; color: var(--text-muted); }
-.card-body h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-.card-blurb { margin: 0; font-size: 0.8438rem; line-height: 1.55; color: var(--text-secondary); }
-.card-price { margin: 0; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-primary); }
+.card-days { color: var(--text-muted); font-family: var(--font-mono); font-size: 0.6875rem; }
+.card-body h3 { margin: 0; font-family: var(--font-display); font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.02em; }
+.card-blurb { margin: 0; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.6; }
+.card-price { margin: 6px 0 0; color: var(--text-primary); font-size: 0.8125rem; font-weight: 600; }
 .card-link {
-  margin-top: auto;
-  padding-top: 4px;
+  margin-top: 4px;
   color: var(--accent);
   font-size: 0.8125rem;
   font-weight: 500;
   text-decoration: none;
 }
-.card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.empty { margin: 0; color: var(--text-secondary); font-size: 0.875rem; }
+.card-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.empty { margin: 0; padding: 28px 24px; color: var(--text-secondary); font-size: 0.875rem; }
 
-.workflow {
+/* Catalog rows */
+.catalog-rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); background: var(--bg); }
+.catalog-rows li {
   display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+}
+.catalog-rows li:last-child { border-bottom: 0; }
+.row-art { display: flex; width: 56px; height: 40px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); }
+.row-name { font-size: 0.875rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-cat, .row-unit { display: none; font-family: var(--font-mono); font-size: 0.6875rem; }
+.row-price { font-size: 0.75rem; color: var(--text-secondary); grid-column: 2; }
+.row-link {
+  grid-row: 1 / span 2;
+  grid-column: 3;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--border);
-  overflow: hidden;
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease;
 }
-.workflow li { display: grid; gap: 6px; padding: 20px; background: var(--bg); }
-.step-num { font-family: var(--font-mono); font-size: 0.6875rem; font-weight: 600; color: var(--accent); }
-.workflow h3 { margin: 8px 0 0; font-family: var(--font-display); font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.015em; }
-.workflow p { margin: 0; font-size: 0.8125rem; line-height: 1.6; color: var(--text-secondary); }
+.row-link:hover { border-color: var(--accent); color: var(--accent); }
 
-.payment {
-  display: grid;
-  gap: 24px;
-  padding-top: 28px;
-  border-top: 1px solid var(--border);
-}
-.payment-copy { display: grid; gap: 10px; align-content: start; }
-.payment-copy h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.375rem, 2.6vw, 1.75rem);
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-.payment-copy p { margin: 0; max-width: 52ch; font-size: 0.8438rem; line-height: 1.65; color: var(--text-secondary); }
-.payment-copy .section-link { margin-top: 4px; }
-.bank-card {
-  display: grid;
-  gap: 1px;
-  align-self: start;
-  margin: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--border);
-  overflow: hidden;
-}
-.bank-card div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 14px 16px; background: var(--surface); }
-.bank-card dt { font-size: 0.75rem; color: var(--text-muted); }
-.bank-card dd { margin: 0; font-size: 0.8438rem; font-weight: 500; color: var(--text-primary); text-align: right; }
-.mono { font-family: var(--font-mono); letter-spacing: 0.01em; }
-
-.review-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
-.review-card {
-  display: grid;
+/* Workflow */
+.workflow { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.workflow li {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  padding: 22px 24px;
 }
-.review-card blockquote { margin: 0; font-size: 0.8438rem; line-height: 1.6; color: var(--text-primary); }
-.review-card footer { display: grid; gap: 1px; font-size: 0.75rem; color: var(--text-muted); }
-.review-card strong { font-size: 0.8125rem; font-weight: 600; color: var(--text-primary); }
+.workflow li:last-child { border-bottom: 0; }
+.step-num { font-size: 0.75rem; font-weight: 600; }
+.workflow h3 { margin: 0; font-family: var(--font-display); font-size: 1rem; font-weight: 600; letter-spacing: -0.02em; }
+.workflow p { margin: 0; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.6; }
 
-.closing { padding-bottom: 84px; }
-.closing-inner {
-  display: grid;
-  gap: 14px;
-  padding: 32px 24px;
+/* Payment */
+.payment { display: grid; grid-template-columns: minmax(0, 1fr); }
+.payment-copy { display: flex; flex-direction: column; gap: 10px; padding: 32px 24px; }
+.payment-copy h2 { margin: 0; font-family: var(--font-display); font-size: clamp(1.3rem, 3.2vw, 1.75rem); font-weight: 600; letter-spacing: -0.028em; }
+.payment-copy p { margin: 0; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.65; }
+.payment-hint { color: var(--text-muted); font-size: 0.8125rem; }
+.payment-card { border-top: 1px solid var(--border); background: var(--bg-subtle); padding: 24px; }
+
+/* Reviews */
+.review-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.review-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  padding: 24px;
+}
+.review-card:last-child { border-bottom: 0; }
+.review-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.6875rem; }
+.review-card blockquote { margin: 0; font-size: 0.9375rem; line-height: 1.7; color: var(--text-primary); }
+.studio-reply {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+.studio-reply p { margin: 0; font-size: 0.8125rem; line-height: 1.6; color: var(--text-secondary); }
+.studio-reply .accent { font-size: 0.625rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.review-card footer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 0.8125rem; }
+.review-card footer strong { font-weight: 600; }
+.review-card footer span { color: var(--text-muted); }
+
+/* ---------- PWA band ---------- */
+.app-band {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 24px;
+}
+.app-band-copy { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.app-band-icon {
+  width: 48px;
+  height: 48px;
+  flex: none;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-subtle);
+  border-radius: 10px;
+  background: var(--bg);
 }
-.closing-inner h2 {
+.app-band-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.375rem, 2.6vw, 1.875rem);
-  font-weight: 500;
-  letter-spacing: -0.03em;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: var(--text-muted);
 }
-.closing-inner p { margin: 0; max-width: 56ch; font-size: 0.875rem; line-height: 1.6; color: var(--text-secondary); }
+.app-band h2 {
+  margin: 6px 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.app-band p:last-child { margin: 0; max-width: 62ch; color: var(--text-secondary); font-size: 0.8125rem; line-height: 1.6; }
+.app-band-cta { flex: none; }
+
+/* FAQ */
+.home-faq { background: var(--bg); }
+.faq-row { border-bottom: 1px solid var(--border); }
+.faq-row:last-child { border-bottom: 0; }
+.faq-row h3 { margin: 0; font-size: 1rem; }
+.faq-row button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  padding: 18px 24px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+.faq-row button:hover { background: var(--surface-hover); }
+.faq-toggle { color: var(--text-muted); font-size: 1rem; }
+.faq-panel { padding: 0 24px 20px; }
+.faq-panel p { margin: 0; max-width: 70ch; color: var(--text-secondary); font-size: 0.875rem; line-height: 1.7; }
+
+/* Closing */
+.closing { display: flex; flex-direction: column; gap: 12px; padding: 40px 24px; }
+.closing h2 { margin: 0; font-family: var(--font-display); font-size: clamp(1.4rem, 3.6vw, 2rem); font-weight: 600; letter-spacing: -0.03em; }
+.closing p { margin: 0; max-width: 60ch; color: var(--text-secondary); font-size: 0.9375rem; line-height: 1.65; }
+.closing .hero-ctas { margin-top: 4px; }
 
 @media (min-width: 720px) {
+  .hero-grid { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  .app-band { flex-direction: row; align-items: center; gap: 32px; padding: 30px 40px; }
+  .hero-copy { padding: 64px 40px 52px; }
+  .hero-preview { border-top: 0; border-left: 1px solid var(--border); }
+  .section-head { padding: 34px 40px; }
+  .discipline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .discipline-card { border-right: 1px solid var(--border); }
+  .discipline-card:last-child { border-right: 0; }
+  .discipline-card.is-wide { grid-column: 1 / -1; border-right: 0; }
+  .discipline-card.is-wide .bento-art { height: 220px; }
   .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .review-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .closing-inner { padding: 40px 36px; }
+  .service-card { border-right: 1px solid var(--border); }
+  .service-card:nth-child(2n) { border-right: 0; }
+  .service-card:nth-last-child(-n + 2) { border-bottom: 0; }
+  .catalog-rows li { grid-template-columns: 56px minmax(0, 1fr) 72px 88px 132px 56px; padding: 10px 40px; }
+  .row-cat, .row-unit { display: block; }
+  .row-price { grid-column: 5; }
+  .row-link { grid-row: auto; grid-column: 6; }
   .workflow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .payment { grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr); align-items: start; }
+  .workflow li { border-right: 1px solid var(--border); }
+  .workflow li:nth-child(2n) { border-right: 0; }
+  .payment { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .payment-copy { padding: 40px; }
+  .payment-card { border-top: 0; border-left: 1px solid var(--border); padding: 40px; }
+  .review-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .review-card { border-right: 1px solid var(--border); border-bottom: 0; }
+  .review-card:last-child { border-right: 0; }
+  .closing { padding: 56px 40px; }
 }
-@media (min-width: 1040px) {
-  .service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+@media (min-width: 1024px) {
+  .discipline-grid { grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr); }
+  .discipline-card.is-wide .bento-art { height: 240px; }
+  .service-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .service-card:nth-child(2n) { border-right: 1px solid var(--border); }
+  .service-card:nth-child(4n) { border-right: 0; }
+  .service-card { border-bottom: 0; }
+  .workflow { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .workflow li:nth-child(2n) { border-right: 1px solid var(--border); }
+  .workflow li:last-child { border-right: 0; }
 }
 </style>
+

@@ -1,29 +1,34 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ size?: number }>(), { size: 18 });
+import { computed } from 'vue';
+import { usePreferences } from '../../lib/preferences';
+
+const props = withDefaults(
+  defineProps<{ size?: number; variant?: 'auto' | 'on-dark' }>(),
+  { size: 20, variant: 'auto' },
+);
+
+const { isDark } = usePreferences();
+const src = computed(() =>
+  props.variant === 'on-dark' || isDark.value ? '/int.svg' : '/int-dark.svg',
+);
 </script>
 
 <template>
-  <span class="brand" :style="{ fontSize: `${size}px` }">
-    <span class="brand-dot" aria-hidden="true"></span>
-    <span>in<span class="brand-accent">.</span>torma</span>
-  </span>
+  <img
+    :src="src"
+    alt="in.torma"
+    :style="{ height: `${size}px` }"
+    class="brand"
+    draggable="false"
+  />
 </template>
 
 <style scoped>
 .brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  user-select: none;
 }
-.brand-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--accent);
-}
-.brand-accent { color: var(--accent); }
 </style>
