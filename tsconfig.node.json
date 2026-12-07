@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": ["server.ts", "server/**/*.ts", "vite*.config.ts", "scripts/**/*.ts", "src/build-env.d.ts"],
+  "exclude": ["server/**/*.test.ts"]
+}

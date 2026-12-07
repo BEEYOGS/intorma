@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'react';
+/**
+ * Pembantu Progressive Web App: deteksi platform, panduan pasang, prompt
+ * instalasi, dan status koneksi. Bagian murni (deteksi platform) bisa diuji
+ * tanpa DOM; hook Vue hanya membungkusnya.
+ */
+import { onBeforeUnmount, onMounted, readonly, ref, type Ref } from 'vue';
 
 export type InstallPlatform = 'android' | 'ios' | 'desktop';
 
@@ -17,12 +22,8 @@ export interface BeforeInstallPromptEvent extends Event {
 export function detectInstallPlatform(userAgent: string, maxTouchPoints = 0): InstallPlatform {
   const ua = (userAgent || '').toLowerCase();
   const isAppleTouchMac = ua.includes('macintosh') && maxTouchPoints > 1;
-  if (/iphone|ipad|ipod/.test(ua) || isAppleTouchMac) {
-    return 'ios';
-  }
-  if (/android/.test(ua)) {
-    return 'android';
-  }
+  if (/iphone|ipad|ipod/.test(ua) || isAppleTouchMac) return 'ios';
+  if (/android/.test(ua)) return 'android';
   return 'desktop';
 }
 
@@ -65,78 +66,77 @@ export function getPlatformInstallGuide(platform: InstallPlatform): PlatformGuid
   }
 }
 
+interface InstallState {
+  installable: boolean;
+  installed: boolean;
+  platform: InstallPlatform;
+}
+
+const installState = ref<InstallState>({
+  installable: false,
+  installed: false,
+  platform: 'desktop',
+});
+let deferredPrompt: BeforeInstallPromptEvent | null = null;
+let bound = false;
+
+function bindInstallEvents(): void {
+  if (bound || typeof window === 'undefined') return;
+  bound = true;
+  const standalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+  installState.value = {
+    installable: false,
+    installed: standalone,
+    platform: detectInstallPlatform(window.navigator.userAgent, window.navigator.maxTouchPoints || 0),
+  };
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredPrompt = event as BeforeInstallPromptEvent;
+    installState.value = { ...installState.value, installable: true };
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    installState.value = { ...installState.value, installed: true, installable: false };
+  });
+}
+
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [platform, setPlatform] = useState<InstallPlatform>('desktop');
+  bindInstallEvents();
+  const state = readonly(installState);
 
-  useEffect(() => {
-    const isStandalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsInstalled(isStandalone);
-
-    setPlatform(
-      detectInstallPlatform(window.navigator.userAgent, window.navigator.maxTouchPoints || 0),
-    );
-
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-
-    const handleAppInstalled = () => {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
-    };
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
-  }, []);
-
-  const install = async (): Promise<boolean> => {
+  async function install(): Promise<boolean> {
     if (!deferredPrompt) return false;
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === 'accepted') {
-      setIsInstalled(true);
-      setDeferredPrompt(null);
+      deferredPrompt = null;
+      installState.value = { ...installState.value, installed: true, installable: false };
       return true;
     }
     return false;
-  };
+  }
 
-  return {
-    isInstallable: !!deferredPrompt,
-    isInstalled,
-    platform,
-    isIOS: platform === 'ios',
-    install,
-  };
+  return { state, install };
 }
 
-export function useOnlineStatus() {
-  const [isOnline, setIsOnline] = useState(
-    typeof navigator !== 'undefined' ? navigator.onLine : true,
-  );
+const online = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
+let onlineBound = false;
 
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
+export function useOnlineStatus(): Ref<boolean> {
+  if (!onlineBound && typeof window !== 'undefined') {
+    onlineBound = true;
+    window.addEventListener('online', () => (online.value = true));
+    window.addEventListener('offline', () => (online.value = false));
+  }
+  return online;
+}
 
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+/** Status koneksi untuk komponen yang hanya ingin membaca. */
+export const connectionOnline = readonly(online);
 
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  return isOnline;
+export function useLifecycle(fn: () => void | (() => void)): void {
+  onMounted(fn);
+  onBeforeUnmount(() => undefined);
 }

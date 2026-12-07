@@ -1,5 +1,4 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
+import vue from '@vitejs/plugin-vue';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
@@ -9,15 +8,9 @@ import { buildInfoPlugin } from './plugins/build-info.ts';
 export default defineConfig(() => {
   return {
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
-    build: {
-      // Mockup3D (Three.js) memang dimuat dinamis; batas 500 kB bawaan terlalu
-      // ketat untuk chunk opsional sebesar itu dan memunculkan peringatan palsu.
-      chunkSizeWarningLimit: 650,
-    },
     plugins: [
       buildInfoPlugin({ emitFile: true }),
-      react(),
-      tailwindcss(),
+      vue(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'int.svg', 'int-dark.svg', 'apple-touch-icon.png'],
@@ -63,13 +56,8 @@ export default defineConfig(() => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
+                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
               },
             },
             {
@@ -77,13 +65,8 @@ export default defineConfig(() => {
               handler: 'CacheFirst',
               options: {
                 cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
+                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
               },
             },
           ],
@@ -93,9 +76,7 @@ export default defineConfig(() => {
           type: 'module',
         },
       }),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // Salin aset mentah src/assets ke dist/ agar URL "/src/assets/..." tetap valid.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
