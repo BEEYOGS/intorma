@@ -1,0 +1,12 @@
+in.torma — Studio desain & cetak independen
+CREATIVE WITHOUT IDEA.
+
+in.torma Desktop adalah aplikasi Windows yang membuka situs resmi in.torma
+di dalam jendela desktop. Pesanan, akun, dan data layanan tetap dikelola oleh
+website dan backend aslinya; aplikasi ini tidak membuat database pesanan baru.
+
+Website resmi:
+https://intorma-psi.vercel.app
+
+Dengan melanjutkan instalasi, Anda setuju menggunakan aplikasi ini untuk
+mengakses layanan in.torma sesuai ketentuan yang ditampilkan pada website.

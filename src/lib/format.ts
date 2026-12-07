@@ -1,121 +1,77 @@
-export function rupiah(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(Number(value))) return '-';
-  return 'Rp' + new Intl.NumberFormat('id-ID').format(Math.round(Number(value)));
-}
+export const rupiah = (n: number | null | undefined) =>
+  n == null ? "-" : "Rp" + new Intl.NumberFormat("id-ID").format(n);
 
-export function formatQty(value: number): string {
-  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(value);
-}
-
-export function tanggal(d: string | Date | null | undefined): string {
-  if (!d) return '-';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'Asia/Jakarta',
+export const tanggal = (d: string | Date) =>
+  new Date(d).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
   });
-}
 
-export function jam(d: string | Date | null | undefined): string {
-  if (!d) return '-';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Jakarta',
+export const jam = (d: string | Date) =>
+  new Date(d).toLocaleString("id-ID", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
   });
+
+/** Tanggal + jam lengkap dalam zona WIB, dipakai deadline dan pesan WhatsApp. */
+export const tanggalJam = (d: string | Date | null | undefined) =>
+  d == null
+    ? "-"
+    : new Date(d).toLocaleString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta",
+      });
+
+/**
+ * Deadline wajib tanggal + jam WIB. Data lama hanya menyimpan tanggal;
+ * untuk itu dipakai akhir hari WIB (23:59), bukan UTC midnight.
+ */
+export function deadlineWib(
+  deadlineAt: string | Date | null | undefined,
+  deadline: string | Date | null | undefined,
+): Date | null {
+  if (deadlineAt) {
+    const explicit = new Date(deadlineAt);
+    return Number.isNaN(explicit.getTime()) ? null : explicit;
+  }
+  if (!deadline) return null;
+  const raw = typeof deadline === "string" ? deadline : deadline.toISOString();
+  const [year, month, day] = raw.slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return null;
+  // WIB = UTC+7, jadi 23:59 lokal sama dengan 16:59 UTC.
+  return new Date(Date.UTC(year, month - 1, day, 16, 59, 0));
 }
 
-export function tanggalJam(d: string | Date | null | undefined): string {
-  if (!d) return '-';
-  const date = new Date(d);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString('id-ID', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'Asia/Jakarta',
-  });
-}
+export const deadlineLabel = (
+  deadlineAt: string | Date | null | undefined,
+  deadline: string | Date | null | undefined,
+) => {
+  const date = deadlineWib(deadlineAt, deadline);
+  return date ? jam(date) : "Fleksibel";
+};
 
+/** Tanggal hari ini di WIB, format YYYY-MM-DD. Dipakai kunci idempoten cron. */
+export const tanggalHariIni = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+/** 0812..., 812..., +62812... -> 62812... (kosong kalau tidak valid) */
 export function normalizeWA(input: string): string {
-  let n = input.replace(/\D/g, '');
-  if (n.startsWith('0')) n = '62' + n.slice(1);
-  else if (n.startsWith('8')) n = '62' + n;
-  return /^62\d{8,13}$/.test(n) ? n : '';
-}
-
-export function formatWaDisplay(wa: string): string {
-  const n = normalizeWA(wa) || wa.replace(/\D/g, '');
-  if (n.length < 8) return wa;
-  return `+${n.slice(0, 2)} ${n.slice(2, 5)}-${n.slice(5, 9)}-${n.slice(9)}`;
-}
-
-export function waHref(waNumber: string, text?: string): string {
-  const normalized = normalizeWA(waNumber) || '6289617607952';
-  const base = `https://wa.me/${normalized}`;
-  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
-}
-
-export function normalizeCode(raw: string): string {
-  return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-}
-
-export function isValidCode(code: string): boolean {
-  return /^INT-[A-Z0-9]{4,16}$/.test(normalizeCode(code));
-}
-
-/** Ringkasan durasi ringkas untuk badge tenggat: "12 mnt", "4 j 12 m", "2 hr 4 j". */
-function compactDuration(ms: number): string {
-  const totalMinutes = Math.max(1, Math.floor(ms / 60_000));
-  if (totalMinutes < 60) return `${totalMinutes} mnt`;
-  const totalHours = Math.floor(totalMinutes / 60);
-  if (totalHours < 24) {
-    const minutes = totalMinutes % 60;
-    return minutes === 0 ? `${totalHours} j` : `${totalHours} j ${minutes} m`;
-  }
-  const days = Math.floor(totalHours / 24);
-  const hours = totalHours % 24;
-  return hours === 0 ? `${days} hr` : `${days} hr ${hours} j`;
-}
-
-export function deadlineBadgeInfo(
-  deadlineAt: string | null | undefined,
-  status: string,
-  nowMs = Date.now(),
-): { label: string; tone: 'overdue' | 'soon' | 'ok' } | null {
-  if (!deadlineAt || status === 'selesai' || status === 'batal') return null;
-  const target = new Date(deadlineAt);
-  if (Number.isNaN(target.getTime())) return null;
-  const diff = target.getTime() - nowMs;
-  if (diff < 0 && diff > -60_000) {
-    return { label: 'Baru saja lewat tenggat', tone: 'overdue' };
-  }
-  if (diff < 0) {
-    return { label: `Terlambat ${compactDuration(Math.abs(diff))}`, tone: 'overdue' };
-  }
-  if (diff <= 6 * 3600_000) {
-    return { label: `Sisa ${compactDuration(diff)}`, tone: 'soon' };
-  }
-  return { label: `Sisa ${compactDuration(diff)}`, tone: 'ok' };
-}
-
-/** Angka nominal untuk input: hanya digit, ditampilkan dengan titik ribuan (1.000.000). */
-export function formatIdInput(value: string | number | null | undefined): string {
-  const digits = String(value ?? '').replace(/\D/g, '');
-  if (!digits) return '';
-  return new Intl.NumberFormat('id-ID').format(Number(digits));
-}
-
-/** Ambil digit saja dari input nominal (membuang titik/pemisah). */
-export function digitsOnly(value: string): string {
-  return value.replace(/\D/g, '');
+  let n = input.replace(/\D/g, "");
+  if (n.startsWith("0")) n = "62" + n.slice(1);
+  else if (n.startsWith("8")) n = "62" + n;
+  return /^62\d{8,13}$/.test(n) ? n : "";
 }

@@ -1,0 +1,73 @@
+name: Web CI
+
+on:
+  push:
+    branches:
+      - main
+      - intorma-new-ui
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: intorma_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d intorma_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Database sementara berisi data dummy; tidak ada kredensial produksi.
+      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/intorma_ci
+      DATABASE_DRIVER: pg
+      ADMIN_SECRET: ci-only-admin-secret
+      ADMIN_PASSWORD_ENABLED: "0"
+      NEXT_PUBLIC_SITE_URL: https://example.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npx tsc --noEmit --incremental false
+      - run: npm run build
+      - name: Apply CI schema and dummy data
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/schema.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/a11y-seed.sql
+      - name: Generate CI session cookies
+        # Tanpa banner npm: $GITHUB_ENV hanya menerima baris NAME=value.
+        run: node scripts/ci-cookies.mjs >> "$GITHUB_ENV"
+      - name: Accessibility (public + authenticated)
+        env:
+          BASE_URL: http://127.0.0.1:3100
+        run: |
+          npm run start -- -p 3100 > /tmp/intorma-next.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:3100/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:3100/api/health > /dev/null || { cat /tmp/intorma-next.log; exit 1; }
+          npm run test:a11y
+      - name: Restore drill (dummy data only)
+        env:
+          SOURCE_DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/intorma_ci
+          RESTORE_DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/intorma_restore
+        run: |
+          psql "$SOURCE_DATABASE_URL" -v ON_ERROR_STOP=1 -q -c 'create database intorma_restore'
+          npm run test:restore-drill

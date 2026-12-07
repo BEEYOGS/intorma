@@ -1,0 +1,1428 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  /* Vercel/Neon dark: kanvas obsidian, permukaan bertingkat, aksen fungsional. */
+  --bg: #09090b;
+  --bg-2: #0f0f11;
+  --panel: #111113;
+  --panel-2: #18181b;
+  --border: #27272a;
+  --border-2: #3f3f46;
+  --text: #fafafa;
+  --text-2: #a1a1aa;
+  --text-3: #8a8a93;
+  --accent: #0070f3;
+  --accent-2: #3291ff;
+  --accent-deep: #0059c9;
+  --quiet: #a1a1aa;
+  --red: #ef4444;
+  --radius: 8px;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Arial dipakai supaya UI selaras dengan wordmark "creative without idea". */
+  --font-sans: Arial, "Helvetica Neue", Helvetica, sans-serif;
+  /* Skala tipografi tunggal: jangan menulis ukuran font ad-hoc di komponen. */
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 14px;
+  --fs-base: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 30px;
+  /* Sudut khas in.torma: tiga sudut membulat, kiri bawah tajam. */
+  --radius-sharp: 8px 8px 8px 0;
+  /* Bottom bar: satu ukuran untuk nav, action bar, toast, dan kartu install. */
+  --bottom-bar-height: 56px;
+  --bottom-bar-safe: calc(var(--bottom-bar-height) + env(safe-area-inset-bottom, 0px));
+  --bottom-bar-clearance: calc(var(--bottom-bar-safe) + 0.75rem);
+  /* Overlay tidak ikut dinamis: action bar /order tetap butuh ruang walau nav disembunyikan. */
+  --bottom-overlay-offset: calc(var(--bottom-bar-safe) + 0.75rem);
+  --action-bar-padding: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  /* Topbar mengikuti safe area supaya logo/menu tidak tertutup status bar APK. */
+  --topbar-height: 56px;
+  --topbar-offset: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
+  /* Tinggi bar filter mobile saat pinned: input 48 + chip 48 + padding 28. */
+  --catalog-compact-height: 128px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--topbar-offset) + 28px);
+  overscroll-behavior-x: none;
+}
+
+/* Scroll tetap berfungsi, tetapi scroll bar disembunyikan di semua browser. */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* Native smooth scroll bertabrakan dengan ScrollToPlugin: setiap update tween
+   memulai animasi browser baru sehingga target tidak pernah tercapai. Saat
+   lapisan GSAP aktif, scroll harus instan dan GSAP yang menganimasikan. */
+html.gsap-motion {
+  scroll-behavior: auto;
+}
+
+/* WebKit belum mendukung scrollbar-color, jadi samakan sendiri tampilannya. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #3a3a3a;
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-2);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 75%, white);
+  outline-offset: 2px;
+}
+
+/* Banyak perbaikan kecil sekaligus: target sentuh lebih responsif, teks terpilih jelas,
+   input nyaman, dan print tidak membawa dekorasi halaman. */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button {
+  user-select: none;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--text);
+}
+
+h1, h2, h3, h4 {
+  scroll-margin-top: calc(var(--topbar-offset) + 12px);
+}
+
+input,
+textarea,
+select {
+  caret-color: var(--accent);
+}
+
+/* Kontrol native WebKit mengikuti palet gelap aplikasi, bukan putih bawaan. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+  opacity: 1;
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--panel) inset;
+  caret-color: var(--accent);
+  transition: background-color 9999s ease-out;
+}
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--accent);
+}
+input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
+}
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) opacity(0.7);
+  cursor: pointer;
+}
+input[type="file"]::file-selector-button,
+input[type="file"]::-webkit-file-upload-button {
+  min-height: 44px;
+  margin-right: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sharp);
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+progress::-webkit-progress-bar {
+  background: var(--panel-2);
+  border-radius: 999px;
+}
+progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: #52525b;
+    --border-2: #71717a;
+    --text-2: #d4d4d8;
+    --text-3: #a1a1aa;
+  }
+}
+
+@media print {
+  body::before,
+  body::after,
+  .topbar,
+  .storefront-bottom-nav,
+  .admin-bottom-nav {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+body {
+  font-feature-settings: "ss01" 1, "cv01" 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  overflow-x: clip;
+}
+
+html {
+  overflow-x: clip;
+}
+
+/* Halaman dengan action bar sendiri tidak perlu ruang untuk nav global. */
+html[data-bottom-nav="hidden"] {
+  --bottom-bar-clearance: 0px;
+}
+
+.main-content {
+  padding-bottom: var(--bottom-bar-clearance);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --bottom-bar-clearance: 0px;
+  }
+}
+
+/* Subtle grid background - very faint, not AI-looking */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%);
+}
+
+/* Kanvas tetap polos: tidak ada glow berwarna di atas halaman. */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: none;
+}
+
+
+
+/* Teks gradasi seperti hero Next.js/Vercel. Warna solid tetap dibaca pembaca layar
+   dan audit kontras; isi hurufnya diganti transparan supaya gradasi terlihat. */
+.gradient-text {
+  background: linear-gradient(110deg, #ffffff 0%, #a1a1aa 45%, #0070f3 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: #fafafa;
+  -webkit-text-fill-color: transparent;
+}
+
+/* #0070f3 tetap jadi aksen bidang/border. Untuk teks kecil di atas panel gelap,
+   pakai turunan lebih terang agar kontras memenuhi 4.5:1. */
+@layer utilities {
+  .text-accent {
+    color: #3291ff;
+  }
+}
+
+.wrap {
+  width: min(1280px, calc(100vw - 64px));
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@media (max-width: 768px) {
+  .wrap {
+    width: calc(100vw - 32px);
+  }
+}
+
+/* Typography */
+.display {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-feature-settings: "tnum" 1;
+}
+
+.eyebrow {
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Buttons - sharp, no glow */
+.btn {
+  border-radius: var(--radius-sharp);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn-primary {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-2);
+  border-color: var(--border);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border-2);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.btn-danger {
+  background: transparent;
+  color: var(--red);
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: var(--red);
+}
+
+/* Cards - permukaan bertingkat, garis tipis, tanpa glow berwarna. */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sharp);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* Kartu katalog: border aksen saat hover/fokus, bukan cahaya. */
+.card-lift {
+  transition:
+    border-color 0.35s var(--motion-ease),
+    background-color 0.45s var(--motion-ease),
+    transform 0.55s var(--motion-ease),
+    box-shadow 0.55s var(--motion-ease);
+}
+
+.card-lift:hover,
+.card-lift:focus-within {
+  border-color: var(--accent);
+  transform: translateY(-5px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.card-lift:active {
+  transform: scale(0.99);
+}
+
+.catalog-service-art {
+  transition: transform 0.45s var(--motion-ease);
+}
+
+@keyframes catalog-art-settle {
+  0% { transform: translateY(2px) rotate(0deg); }
+  65% { transform: translateY(-2px) rotate(1.5deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+.service-option__surface,
+.preset-tile {
+  transition:
+    border-color 0.3s var(--motion-ease),
+    background-color 0.35s var(--motion-ease),
+    transform 0.35s var(--motion-ease);
+}
+
+.service-option:focus-within .service-option__surface {
+  border-color: var(--accent-2);
+}
+
+.daily-chart-bar {
+  transform-origin: bottom;
+  transition: height 0.45s var(--motion-ease);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-lift:hover .catalog-service-art,
+  .card-lift:focus-within .catalog-service-art {
+    transform: scale(1.04);
+  }
+
+  .card-lift:hover .catalog-service-art__shape,
+  .card-lift:focus-within .catalog-service-art__shape {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: catalog-art-settle 0.42s var(--motion-ease) both;
+  }
+
+  .service-option:hover .service-option__surface,
+  .preset-tile:hover {
+    transform: translateY(-2px);
+  }
+
+  .preset-tile:hover {
+    border-color: var(--accent-2);
+  }
+}
+
+/* Inputs */
+.input {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: var(--radius-sharp);
+  padding: 8px 12px;
+  font-size: var(--fs-base);
+  outline: none;
+  transition: border-color 0.15s ease;
+  width: 100%;
+}
+
+.input:focus {
+  border-color: var(--accent);
+}
+
+select.field,
+select.input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  cursor: pointer;
+}
+
+select.field:disabled,
+select.input:disabled {
+  cursor: not-allowed;
+}
+
+select.field option,
+select.input option,
+select.field optgroup,
+select.input optgroup {
+  color: var(--text);
+  background-color: var(--panel);
+}
+
+.input::placeholder {
+  color: var(--text-3);
+}
+
+/* Cegah auto-zoom paksa pada iOS Safari saat mengetik di input mobile. */
+@media (max-width: 768px) {
+  .input {
+    font-size: var(--fs-base);
+  }
+  /* Target sentuh minimum 48px di mobile, mengikuti panduan platform. */
+  .btn {
+    min-height: 48px;
+  }
+  .field {
+    min-height: 48px;
+  }
+}
+
+.time-picker-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.time-picker-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.time-picker-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-2);
+  border-radius: 999px;
+}
+
+.time-picker-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Topbar */
+.topbar {
+  height: var(--topbar-offset);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  padding: env(safe-area-inset-top, 0px) 24px 0;
+}
+
+/* Table */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Status dot */
+.status-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+/* Divider */
+.divider {
+  height: 1px;
+  background: var(--border);
+  border: none;
+  margin: 0;
+}
+
+/* Kbd */
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: var(--text-3);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sharp);
+}
+
+/* Stat grid */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sharp);
+  overflow: hidden;
+}
+
+.stat-cell {
+  background: var(--panel);
+  padding: 20px 24px;
+}
+
+.stat-value {
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1;
+}
+
+.stat-label {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+  margin-top: 6px;
+}
+
+/* Section */
+.section {
+  padding: 96px 0;
+}
+
+.section-sm {
+  padding: 64px 0;
+}
+
+/* Page entrance animation */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-in {
+  animation: fade-in 0.3s ease-out;
+}
+
+/* GSAP-inspired motion, built with progressive CSS effects to keep the bundle light. */
+.hero-motion {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.hero-motion::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -25rem;
+  right: -17rem;
+  width: clamp(36rem, 68vw, 72rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 24%, transparent), transparent 74%),
+    conic-gradient(from 25deg, transparent, color-mix(in srgb, var(--accent) 10%, transparent), transparent 62%);
+  opacity: 0.8;
+  pointer-events: none;
+  animation: hero-drift 18s var(--motion-ease) infinite alternate;
+  will-change: transform;
+}
+
+.hero-motion::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text) 5%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse at 76% 38%, #000 0%, transparent 68%);
+  pointer-events: none;
+}
+
+.hero-copy > * {
+  animation: hero-enter 820ms var(--motion-ease) both;
+}
+
+.hero-copy > :nth-child(2) { animation-delay: 80ms; }
+.hero-copy > :nth-child(3) { animation-delay: 150ms; }
+.hero-copy > :nth-child(4) { animation-delay: 220ms; }
+
+.hero-showcase {
+  position: relative;
+  overflow: hidden;
+  transform: rotate(2deg);
+  transition:
+    border-color 0.45s var(--motion-ease),
+    box-shadow 0.55s var(--motion-ease),
+    transform 0.7s var(--motion-ease);
+}
+
+.hero-showcase__art {
+  position: relative;
+  display: grid;
+  min-height: 270px;
+  place-items: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background:
+    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 70%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.035), transparent 70%),
+    var(--bg-2);
+}
+
+.hero-showcase__art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(color-mix(in srgb, var(--text) 20%, transparent) 0.7px, transparent 0.7px);
+  background-size: 13px 13px;
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 72%);
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.hero-showcase__badge {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  left: 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sharp);
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  padding: 0.4rem 0.65rem;
+  color: var(--text-2);
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "Consolas", monospace;
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.hero-showcase__orbit {
+  position: absolute;
+  width: 70%;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--accent-2) 24%, transparent);
+  border-radius: 50%;
+  transform: scaleX(0.58) rotate(-24deg);
+  animation: hero-orbit 24s linear infinite;
+}
+
+.hero-showcase__orbit::after {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border: 1px dashed color-mix(in srgb, var(--text) 14%, transparent);
+  border-radius: 50%;
+}
+
+.hero-showcase__illustration {
+  position: relative;
+  z-index: 1;
+  height: 12rem;
+  width: 100%;
+  max-width: 20rem;
+  animation: hero-float 5.8s ease-in-out infinite;
+}
+
+.hero-showcase__arrow {
+  transition: transform 0.45s var(--motion-ease);
+}
+
+.workflow-icon {
+  transition:
+    border-color 0.35s var(--motion-ease),
+    transform 0.55s var(--motion-ease);
+}
+
+@keyframes hero-drift {
+  from { transform: translate3d(1%, -1%, 0) rotate(-8deg) scale(0.94); }
+  to { transform: translate3d(-4%, 5%, 0) rotate(10deg) scale(1.08); }
+}
+
+@keyframes hero-enter {
+  from { opacity: 0; transform: translate3d(0, 26px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes hero-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-1deg); }
+  50% { transform: translate3d(0, -9px, 0) rotate(1deg); }
+}
+
+@keyframes hero-orbit {
+  to { transform: scaleX(0.58) rotate(336deg); }
+}
+
+@keyframes scroll-reveal {
+  from { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes scroll-reveal-left {
+  from { opacity: 0; transform: translate3d(-24px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes scroll-reveal-right {
+  from { opacity: 0; transform: translate3d(24px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes scroll-reveal-scale {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@supports (animation-timeline: view()) {
+  [data-motion="reveal"] {
+    animation: scroll-reveal 1s var(--motion-ease) both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 42%;
+  }
+
+  [data-motion="reveal-left"] { animation: scroll-reveal-left 850ms var(--motion-ease) both; }
+  [data-motion="reveal-right"] { animation: scroll-reveal-right 850ms var(--motion-ease) both; }
+  [data-motion="reveal-scale"] { animation: scroll-reveal-scale 850ms var(--motion-ease) both; }
+
+  [data-motion^="reveal"] {
+    animation-timeline: view();
+    animation-range: entry 0% entry 42%;
+  }
+}
+
+[data-motion-stagger] > [data-motion^="reveal"]:nth-child(2) { animation-delay: 55ms; }
+[data-motion-stagger] > [data-motion^="reveal"]:nth-child(3) { animation-delay: 110ms; }
+[data-motion-stagger] > [data-motion^="reveal"]:nth-child(4) { animation-delay: 165ms; }
+[data-motion-stagger] > [data-motion^="reveal"]:nth-child(5) { animation-delay: 220ms; }
+[data-motion-stagger] > [data-motion^="reveal"]:nth-child(6) { animation-delay: 275ms; }
+
+/* Saat lapisan GSAP hidup, CSS scroll-driven di atas hanya menjadi fallback. */
+.gsap-motion .hero-copy > *,
+.gsap-motion [data-motion^="reveal"] {
+  animation: none !important;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hero-showcase:hover,
+  .hero-showcase:focus-visible {
+    border-color: var(--accent-2);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+    transform: translateY(-5px) rotate(0);
+  }
+
+  .hero-showcase:hover .hero-showcase__arrow,
+  .hero-showcase:focus-visible .hero-showcase__arrow {
+    transform: translate(2px, -2px);
+  }
+
+  .workflow-step:hover .workflow-icon,
+  .workflow-step:focus-within .workflow-icon {
+    border-color: var(--accent-2);
+    transform: rotate(-8deg) scale(1.08);
+  }
+
+  .hero-cta-arrow {
+    transition: transform 0.4s var(--motion-ease);
+  }
+
+  .hero-actions .btn:hover .hero-cta-arrow {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-motion::before,
+  .hero-showcase__orbit,
+  .hero-showcase__illustration,
+  .hero-copy > *,
+  [data-motion^="reveal"] {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .hero-showcase,
+  .hero-showcase:hover,
+  .hero-showcase:focus-visible,
+  .card-lift:hover,
+  .card-lift:focus-within,
+  .card-lift:active {
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+/* SplitText membungkus tiap kata; mask menjaga reveal tetap rapi saat wrap. */
+.motion-word,
+.motion-word-mask {
+  display: inline-block;
+  vertical-align: top;
+}
+
+.motion-word-mask {
+  overflow: clip;
+}
+
+/* Garis alur: gradasi warna status mengalir halus dari atas ke bawah. */
+@keyframes flow-line {
+  from { background-position: 0% 0%; }
+  to { background-position: 0% 100%; }
+}
+
+.flow-line {
+  animation: flow-line 2.4s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-line { animation: none; }
+}
+
+/* Halaman: fade halus. Sengaja tanpa transform karena elemen `position: fixed`
+   di dalam subtree (nav/action bar) harus tetap menempel ke viewport saat scroll. */
+@keyframes page-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.page-fade {
+  animation: page-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.scroll-progress-fill {
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-2), #9bc7ff);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent-2) 55%, transparent);
+}
+
+/* Sentuh lebih halus di mobile: hilangkan double-tap-to-zoom delay. */
+a,
+button,
+[role="button"],
+[role="link"],
+[role="tab"],
+[tabindex]:not([tabindex="-1"]) {
+  touch-action: manipulation;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.toast-item {
+  animation: toast-in 0.22s ease-out both;
+}
+
+/* Komponen bentuk yang dipakai halaman pesan, lacak, dan admin. */
+@layer components {
+  .field {
+    @apply input min-h-10 w-full;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-mute;
+  }
+
+  .tag {
+    @apply inline-flex items-center gap-1.5 rounded-tag-sm border border-line bg-white/[0.02] px-2 py-1 text-xs font-medium text-mute;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-2 rounded-tag-sm border border-line bg-white/[0.02] px-3 py-1.5 text-xs font-medium text-mute;
+  }
+
+  .btn-outline {
+    @apply btn-ghost;
+  }
+
+  .btn-wa {
+    @apply btn;
+    background: var(--bg-2);
+    color: var(--text);
+    border-color: var(--border-2);
+  }
+
+  .btn-wa:hover {
+    background: var(--panel-2);
+    color: #fff;
+  }
+
+  .check-tile {
+    @apply flex min-h-12 items-center gap-3 rounded-tag-sm border border-line bg-white/[0.02] px-3.5 py-2.5 text-left transition-colors;
+  }
+
+  .check-box {
+    @apply grid size-4 shrink-0 place-items-center rounded-[3px] border border-border text-xs font-bold text-transparent;
+  }
+
+  input:checked + .check-tile {
+    @apply border-accent/50 bg-accent/[0.07];
+  }
+
+  input:checked + .check-tile .check-box {
+    @apply border-accent bg-accent text-[var(--bg)];
+  }
+
+/* Ciri khas in.torma: sudut rounded, kiri bawah tajam. */
+.tag,
+.card,
+.btn,
+.input,
+.field,
+.skeleton,
+.skip-link {
+  border-radius: var(--radius-sharp);
+}
+}
+
+/* Interactive feedback */
+.input:focus-visible,
+.field:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+
+  .btn:not(:disabled):active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .btn-primary:not(:disabled):hover {
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  }
+
+  .input:not(:disabled):hover,
+  .field:not(:disabled):hover {
+    border-color: var(--border-2);
+  }
+
+  .check-tile {
+    transition:
+      border-color 0.22s var(--motion-ease),
+      background-color 0.22s var(--motion-ease),
+      transform 0.22s var(--motion-ease);
+  }
+
+  .check-tile:hover,
+  .check-tile:focus-within {
+    border-color: var(--border-2);
+    transform: translateY(-1px);
+  }
+
+  input:checked + .check-tile:hover,
+  input:checked + .check-tile:focus-within {
+    border-color: color-mix(in srgb, var(--accent) 72%, var(--border-2));
+  }
+
+  .check-tile:active {
+    transform: scale(0.99);
+  }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .wrap {
+    width: calc(100vw - 32px);
+  }
+  .topbar {
+    padding: env(safe-area-inset-top, 0px) 16px 0;
+  }
+  .stat-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .stat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile: target sentuh minimal 48px, teks 16px agar iOS tidak zoom otomatis. */
+@media (max-width: 640px) {
+  .hero-motion::before {
+    top: -20rem;
+    right: -24rem;
+    opacity: 0.55;
+  }
+
+  .hero-showcase {
+    transform: rotate(1deg);
+  }
+
+  .input,
+  .field,
+  textarea.input,
+  textarea.field {
+    min-height: 48px;
+    font-size: var(--fs-base);
+  }
+  /* Menyamakan semua input yang bisa difokus, termasuk palette dan field admin,
+     supaya Safari tidak memperbesar halaman saat keyboard muncul. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),
+  select,
+  textarea {
+    font-size: var(--fs-base);
+  }
+  /* Utilitas seperti !h-10 atau min-h-9 tidak boleh mengalahkan target 48px. */
+  .btn {
+    min-height: 48px !important;
+  }
+  button,
+  [role="button"] {
+    min-height: 48px;
+  }
+  /* Grid/flex tidak boleh melebar karena min-width:auto pada form dan fieldset. */
+  form,
+  fieldset,
+  label {
+    min-width: 0;
+  }
+}
+
+/* Baris chip horizontal: bisa digeser, tidak menggulung halaman, tanpa scrollbar. */
+.chip-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+}
+.chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+.chip-scroll > * {
+  scroll-snap-align: start;
+}
+
+/* Dev workspace hides scrollbar chrome while retaining native page and panel scrolling. */
+html:has(.dev-console),
+html:has(.dev-console) body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html:has(.dev-console)::-webkit-scrollbar,
+html:has(.dev-console) body::-webkit-scrollbar {
+  display: none;
+}
+
+.dev-console,
+.dev-console * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.dev-console::-webkit-scrollbar,
+.dev-console *::-webkit-scrollbar {
+  display: none;
+}
+
+/* Daftar panjang: browser boleh melewati render kartu di luar viewport. */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+/* Toast bisa digeser horizontal untuk ditutup tanpa mengganggu scroll vertikal. */
+.toast-item {
+  touch-action: pan-y;
+  user-select: none;
+}
+
+@media (hover: none) {
+  /* Hindari hover “nyangkut” pada layar sentuh; state aktif tetap responsif. */
+  .card-lift:hover {
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+/* Perangkat dengan transparansi dikurangi tetap mendapat chrome yang solid. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-mobile-chrome] {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: var(--bg) !important;
+  }
+}
+
+/* Skeleton loading: shimmer halus untuk state muat. */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel-2);
+  border-radius: var(--radius-sharp);
+}
+
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}
+
+/* Skip link untuk akses keyboard cepat ke konten utama. */
+.skip-link {
+  position: fixed;
+  top: -40px;
+  left: 16px;
+  z-index: 100;
+  padding: 8px 12px;
+  border-radius: var(--radius-sharp);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus {
+  top: 16px;
+}
+
+/* Nota: kertas putih di atas tema gelap, mengikuti nota asli in.torma. */
+.nota-paper {
+  width: min(210mm, calc(100vw - 32px));
+  min-height: 297mm;
+  padding: 14mm;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+.nota-caption {
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #555;
+}
+
+.nota-table th,
+.nota-table td {
+  line-height: 1.45;
+  vertical-align: top;
+}
+
+/* Nota di layar kecil: kertas lebih tipis dan tabel bisa digeser, tanpa mengubah hasil cetak. */
+@media screen and (max-width: 640px) {
+  .nota-paper {
+    width: calc(100vw - 16px);
+    padding: 16px;
+  }
+  .nota-table {
+    min-width: 30rem;
+  }
+  .nota-caption {
+    font-size: var(--fs-xs);
+  }
+}
+
+/* Tampilan nyaman (40 tahun ke atas): tetap monokrom, hanya lebih besar dan kontras. */
+html[data-comfort="1"] {
+  --text-2: #d4d4d8;
+  --text-3: #b8b8c0;
+  --border-2: #52525b;
+  --fs-2xs: 13px;
+  --fs-xs: 14px;
+  --fs-sm: 16px;
+  --fs-base: 18px;
+  --fs-lg: 20px;
+  --fs-xl: 22px;
+  --fs-2xl: 26px;
+  --fs-3xl: 32px;
+  --topbar-height: 64px;
+  --bottom-bar-height: 64px;
+  --catalog-compact-height: 148px;
+}
+
+html[data-comfort="1"] body {
+  font-size: var(--fs-base);
+  line-height: 1.65;
+}
+
+html[data-comfort="1"] .btn,
+html[data-comfort="1"] .field,
+html[data-comfort="1"] .input,
+html[data-comfort="1"] .check-tile,
+html[data-comfort="1"] button,
+html[data-comfort="1"] [role="button"] {
+  min-height: 56px;
+  font-size: var(--fs-base);
+}
+
+html[data-comfort="1"] .btn {
+  min-height: 56px !important;
+  height: auto;
+  padding: 0 20px;
+  font-size: var(--fs-base);
+}
+
+html[data-comfort="1"] .field,
+html[data-comfort="1"] .input,
+html[data-comfort="1"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),
+html[data-comfort="1"] select,
+html[data-comfort="1"] textarea {
+  min-height: 56px;
+  padding: 12px 16px;
+  font-size: var(--fs-base);
+}
+
+html[data-comfort="1"] .label,
+html[data-comfort="1"] .eyebrow,
+html[data-comfort="1"] .tag,
+html[data-comfort="1"] .chip {
+  font-size: var(--fs-sm);
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  /* Nota tetap memakai skala cetak asli meski tampilan layar diperbesar. */
+  html[data-comfort="1"] {
+    --fs-2xs: 11px;
+    --fs-xs: 12px;
+    --fs-sm: 14px;
+    --fs-base: 16px;
+    --fs-lg: 18px;
+    --fs-xl: 20px;
+    --fs-2xl: 24px;
+    --fs-3xl: 30px;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  body::before,
+  .no-print {
+    display: none !important;
+  }
+
+  .nota-paper {
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 12mm;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
