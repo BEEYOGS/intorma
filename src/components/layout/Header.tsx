@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -16,6 +16,15 @@ import { AppLink, useApp } from '../../lib/router';
 import { BrandLogo } from '../ui/BrandLogo';
 import { formatWaDisplay, rupiah, waHref } from '../../lib/format';
 import { CART_MAX_QTY } from '../../lib/cart';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from '../ui/shadcn/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '../ui/shadcn/popover';
 
 const NAV_LINKS = [
   { href: '/katalog', label: 'Katalog' },
@@ -53,7 +62,6 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const cartRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -66,37 +74,6 @@ export function Header() {
     setCartOpen(false);
     setMobileOpen(false);
   }, [location.pathname, location.search]);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    document.documentElement.classList.add('no-scroll');
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      document.documentElement.classList.remove('no-scroll');
-    };
-  }, [mobileOpen]);
-
-  useEffect(() => {
-    if (!cartOpen) return;
-    const onPointerDown = (event: MouseEvent) => {
-      if (cartRef.current && !cartRef.current.contains(event.target as Node)) {
-        setCartOpen(false);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setCartOpen(false);
-    };
-    document.addEventListener('mousedown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [cartOpen]);
 
   const cartDetails = useMemo(
     () =>
@@ -111,31 +88,34 @@ export function Header() {
   const badgeLabel = totalQty > 99 ? '99+' : String(totalQty);
 
   return (
-    <header
-      className={cx(
-        'no-print sticky top-0 z-50 border-b border-[var(--border)] transition-colors duration-200',
+    <Dialog
+      open={mobileOpen}
+      onOpenChange={(open) => {
+        setMobileOpen(open);
+        if (open) setCartOpen(false);
+      }}
+    >
+      <header
+        className={cx(
+          'no-print sticky top-0 z-50 border-b border-[var(--border)] transition-colors duration-200',
         scrolled ? 'bg-[var(--bg)]/85 backdrop-blur-xl' : 'bg-[var(--bg)]',
       )}
     >
       <div className="shell flex h-16 items-center justify-between gap-3 lg:h-[var(--header-h)]">
         <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen((prev) => !prev);
-              setCartOpen(false);
-            }}
-            aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-            aria-expanded={mobileOpen}
-            aria-controls="navigasi-mobile"
-            className="comfort-target -ml-2 inline-flex size-10 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer lg:hidden"
-          >
-            {mobileOpen ? (
-              <X aria-hidden="true" className="size-5" />
-            ) : (
-              <Menu aria-hidden="true" className="size-5" />
-            )}
-          </button>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+              className="comfort-target -ml-2 inline-flex size-10 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer lg:hidden"
+            >
+              {mobileOpen ? (
+                <X aria-hidden="true" className="size-5" />
+              ) : (
+                <Menu aria-hidden="true" className="size-5" />
+              )}
+            </button>
+          </DialogTrigger>
 
           <AppLink
             href="/"
@@ -202,35 +182,38 @@ export function Header() {
             )}
           </AppLink>
 
-          <div ref={cartRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setCartOpen((prev) => !prev);
-                setMobileOpen(false);
-              }}
-              aria-label={'Buka keranjang, ' + totalQty + ' item'}
-              aria-expanded={cartOpen}
-              aria-haspopup="dialog"
-              className="comfort-target relative inline-flex size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              <ShoppingBag aria-hidden="true" className="size-[18px]" />
-              {totalQty > 0 && (
-                <span
-                  key={totalQty}
-                  className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--bg)]"
-                >
-                  {badgeLabel}
-                </span>
-              )}
-            </button>
-
-            {cartOpen && (
-              <div
-                role="dialog"
-                aria-label="Keranjang belanja"
-                className="absolute right-0 z-50 mt-3 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] shadow-[var(--shadow-pop)]"
+          <Popover
+            open={cartOpen}
+            onOpenChange={(open) => {
+              setCartOpen(open);
+              if (open) setMobileOpen(false);
+            }}
+          >
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label={'Buka keranjang, ' + totalQty + ' item'}
+                className="comfort-target relative inline-flex size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
               >
+                <ShoppingBag aria-hidden="true" className="size-[18px]" />
+                {totalQty > 0 && (
+                  <span
+                    key={totalQty}
+                    className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--bg)]"
+                  >
+                    {badgeLabel}
+                  </span>
+                )}
+              </button>
+            </PopoverTrigger>
+
+            <PopoverContent
+              aria-label="Keranjang belanja"
+              align="end"
+              sideOffset={12}
+              className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] shadow-[var(--shadow-pop)]"
+            >
+              <div>
                 <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-5 py-4">
                   <div>
                     <p className="font-display text-sm font-semibold">Keranjang</p>
@@ -352,8 +335,8 @@ export function Header() {
                   </>
                 )}
               </div>
-            )}
-          </div>
+            </PopoverContent>
+          </Popover>
 
           <AppLink
             href="/order"
@@ -365,11 +348,19 @@ export function Header() {
         </div>
       </div>
 
-      {mobileOpen && (
-        <div
-          id="navigasi-mobile"
-          className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-[var(--bg)] lg:hidden"
-        >
+      <DialogContent
+        id="navigasi-mobile"
+        aria-modal="true"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('a[href]')?.focus();
+        }}
+        className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-[var(--bg)] lg:hidden"
+      >
+        <DialogTitle className="sr-only">Menu navigasi</DialogTitle>
+        <DialogDescription className="sr-only">
+          Navigasi utama in.torma untuk perangkat seluler.
+        </DialogDescription>
           <div className="shell flex min-h-full flex-col py-6">
             <nav aria-label="Navigasi seluler" className="flex flex-col">
               {MOBILE_LINKS.map((item, index) => {
@@ -471,8 +462,16 @@ export function Header() {
               </p>
             </div>
           </div>
-        </div>
-      )}
+        <DialogClose asChild>
+          <button
+            type="button"
+            className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:top-4 focus:z-10 focus:rounded-full focus:border focus:border-[var(--border)] focus:bg-[var(--bg)] focus:px-3 focus:py-2 focus:text-xs focus:font-medium"
+          >
+            Tutup menu
+          </button>
+        </DialogClose>
+      </DialogContent>
     </header>
+    </Dialog>
   );
 }

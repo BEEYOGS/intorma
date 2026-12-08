@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, ChevronsUpDown, Search, X } from 'lucide-react';
 import { priceLabel } from '../../lib/pricing';
 import { ServiceIllustration } from './ServiceIllustration';
+import { Popover, PopoverAnchor, PopoverContent } from './shadcn/popover';
 import type { Service, ServiceCategory } from '../../lib/types';
 
 interface ServiceComboboxProps {
@@ -76,7 +77,7 @@ export function ServiceCombobox({
   className = '',
 }: ServiceComboboxProps) {
   const listboxId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -150,26 +151,6 @@ export function ServiceCombobox({
 
   useEffect(() => {
     if (!open) return;
-    const handlePointerDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
     const el = optionRefs.current[highlightedIndex];
     if (el) {
       el.scrollIntoView({ block: 'nearest' });
@@ -215,8 +196,11 @@ export function ServiceCombobox({
   const selectedMeta = selectedService ? CATEGORY_META[selectedService.category] : CATEGORY_META.design;
 
   return (
-    <div ref={rootRef} className={`relative ${open ? 'z-50' : 'z-20'} ${className}`}>
+    <Popover open={open} onOpenChange={setOpen}>
+      <div className={`relative ${open ? 'z-50' : 'z-20'} ${className}`}>
+        <PopoverAnchor asChild>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         role="combobox"
@@ -264,14 +248,20 @@ export function ServiceCombobox({
           <ChevronsUpDown aria-hidden="true" className="size-4 text-[var(--text-muted)] shrink-0" />
         </div>
       </button>
+        </PopoverAnchor>
 
-      {open && (
-        <div
-          id={listboxId}
-          role="listbox"
-          aria-label="Daftar layanan studio"
-          className="absolute left-0 right-0 z-50 mt-2 overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.6)]"
-        >
+      <PopoverContent
+        aria-label="Pilih layanan"
+        align="start"
+        sideOffset={8}
+        collisionPadding={{ top: 76, bottom: 12, left: 12, right: 12 }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          triggerRef.current?.focus();
+        }}
+        className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.6)]"
+      >
+        <div id={listboxId} role="listbox" aria-label="Daftar layanan studio">
           {/* Search Bar & Category Filter */}
           <div className="border-b border-[var(--border)] p-3 space-y-2.5 bg-[var(--bg-subtle)]">
             <div className="relative flex items-center">
@@ -325,7 +315,7 @@ export function ServiceCombobox({
           </div>
 
           {/* Scrollable Grouped Listbox */}
-          <div className="max-h-[270px] overflow-y-auto overscroll-contain p-2 space-y-3">
+          <div className="max-h-[min(270px,22vh)] overflow-y-auto overscroll-contain p-2 space-y-3 sm:max-h-[270px]">
             {grouped.length === 0 ? (
               <div className="px-4 py-8 text-center space-y-2">
                 <p className="text-xs text-[var(--text-muted)]">
@@ -420,7 +410,8 @@ export function ServiceCombobox({
             <span>↑↓ Pilih · Enter Konfirmasi · Esc Tutup</span>
           </div>
         </div>
-      )}
-    </div>
+      </PopoverContent>
+      </div>
+    </Popover>
   );
 }
