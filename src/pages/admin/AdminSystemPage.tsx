@@ -37,7 +37,7 @@ function StatusDot({ ok }: { ok: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`inline-block size-1.5 rounded-full ${ok ? 'bg-emerald-500' : 'bg-amber-500'}`}
+      className={`inline-block size-1.5 rounded-full ${ok ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'}`}
     />
   );
 }
@@ -58,7 +58,7 @@ function Metric({ label, value, danger }: { label: string; value: string; danger
   return (
     <div className="rounded-md border border-[var(--border)] px-2.5 py-2">
       <p className="text-[11px] text-[var(--text-muted)]">{label}</p>
-      <p className={`mt-0.5 font-mono text-sm ${danger ? 'text-red-600 dark:text-red-400' : 'text-[var(--text-primary)]'}`}>
+      <p className={`mt-0.5 font-mono text-sm ${danger ? 'text-[var(--danger-fg)]' : 'text-[var(--text-primary)]'}`}>
         {value}
       </p>
     </div>
@@ -170,10 +170,10 @@ export function AdminSystemPage() {
 
   const toneClass =
     capacity?.tone === 'padat'
-      ? 'text-red-600 dark:text-red-400'
+      ? 'text-[var(--danger-fg)]'
       : capacity?.tone === 'seimbang'
-        ? 'text-amber-600 dark:text-amber-400'
-        : 'text-emerald-600 dark:text-emerald-400';
+        ? 'text-[var(--warning-fg)]'
+        : 'text-[var(--success-fg)]';
 
   return (
     <AdminShell
@@ -188,10 +188,10 @@ export function AdminSystemPage() {
     >
       <div className="mx-auto w-full max-w-5xl space-y-4">
         {error && (
-          <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-red-500/30 bg-red-500/5 p-3.5">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-red-600 dark:text-red-400" />
+          <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3.5">
+            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--danger-fg)]" />
             <div className="min-w-0 text-xs">
-              <p className="font-medium text-red-600 dark:text-red-400">Status sistem gagal dimuat</p>
+              <p className="font-medium text-[var(--danger-fg)]">Status sistem gagal dimuat</p>
               <p className="mt-0.5 text-[var(--text-secondary)]">{error}</p>
             </div>
           </div>
@@ -208,8 +208,8 @@ export function AdminSystemPage() {
             <div
               className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border px-3.5 py-2.5 text-xs ${
                 health.ok
-                  ? 'border-emerald-500/25 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300'
-                  : 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
+                  ? 'border-[var(--success)]/25 bg-[var(--success)]/5 text-[var(--success-fg)]'
+                  : 'border-[var(--warning)]/30 bg-[var(--warning)]/5 text-[var(--warning-fg)]'
               }`}
             >
               {health.ok ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />}
@@ -275,10 +275,10 @@ export function AdminSystemPage() {
                       <div
                         className={`h-full rounded-full ${
                           capacity.tone === 'padat'
-                            ? 'bg-red-500'
+                            ? 'bg-[var(--danger)]'
                             : capacity.tone === 'seimbang'
-                              ? 'bg-amber-500'
-                              : 'bg-emerald-500'
+                              ? 'bg-[var(--warning)]'
+                              : 'bg-[var(--success)]'
                         }`}
                         style={{ width: `${Math.min(100, capacity.loadPercent)}%` }}
                       />

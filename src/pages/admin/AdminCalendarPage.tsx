@@ -106,9 +106,9 @@ export function AdminCalendarPage() {
                 tenggat persiapan sendiri supaya desain, stok, dan produksi tidak bertabrakan.
               </p>
             </div>
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5">
-              <p className="font-mono text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-300">Sedang disiapkan</p>
-              <p className="mt-0.5 font-mono text-xl font-semibold text-amber-800 dark:text-amber-200">{activePreparation.length} acara</p>
+            <div className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-3.5 py-2.5">
+              <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--warning-fg)]">Sedang disiapkan</p>
+              <p className="mt-0.5 font-mono text-xl font-semibold text-[var(--warning-fg)]">{activePreparation.length} acara</p>
             </div>
           </div>
 
@@ -165,14 +165,14 @@ export function AdminCalendarPage() {
                 const start = eventCampaignStart(event);
                 const close = days >= 0 && days <= 14;
                 return (
-                  <article key={event.id} className={cx('rounded-lg border bg-[var(--bg-subtle)] p-3.5', close ? 'border-amber-500/40' : 'border-[var(--border)]')}>
+                  <article key={event.id} className={cx('rounded-lg border bg-[var(--bg-subtle)] p-3.5', close ? 'border-[var(--warning)]/40' : 'border-[var(--border)]')}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className={cx('inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold', meta.className)}>{meta.label}</span>
                         <h3 className="mt-1.5 text-sm font-semibold">{event.name}</h3>
                         <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">{formatEventDate(event)}</p>
                       </div>
-                      <span className={cx('shrink-0 rounded-md px-2 py-1 font-mono text-[10px] font-semibold', days < 0 ? 'bg-zinc-500/10 text-zinc-500' : close ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-[var(--bg)] text-[var(--text-muted)]')}>
+                      <span className={cx('shrink-0 rounded-md px-2 py-1 font-mono text-[10px] font-semibold', days < 0 ? 'bg-zinc-500/10 text-zinc-500' : close ? 'bg-[var(--warning)]/15 text-[var(--warning)]' : 'bg-[var(--bg)] text-[var(--text-muted)]')}>
                         {days < 0 ? 'Lewat' : days === 0 ? 'Hari ini' : 'H-' + days}
                       </span>
                     </div>
@@ -187,7 +187,7 @@ export function AdminCalendarPage() {
                         Salin brief
                       </Button>
                       {event.type === 'momen-komersial' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-1 text-[10px] text-[var(--warning-fg)]">
                           <Megaphone aria-hidden="true" className="size-3" />
                           Peluang promo
                         </span>

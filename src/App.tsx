@@ -193,7 +193,7 @@ function OfflineBanner() {
   return (
     <div
       role="status"
-      className="no-print fixed bottom-20 left-4 md:bottom-4 z-40 rounded-md border border-amber-500/40 bg-amber-500 px-3 py-1.5 font-mono text-xs font-medium text-neutral-950 shadow-lg"
+      className="no-print fixed bottom-20 left-4 md:bottom-4 z-40 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)] px-3 py-1.5 font-mono text-xs font-medium text-neutral-950 shadow-lg"
     >
       Mode Offline — Menampilkan data tersimpan
     </div>

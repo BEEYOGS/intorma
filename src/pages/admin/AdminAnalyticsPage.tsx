@@ -95,7 +95,7 @@ export function AdminAnalyticsPage() {
             </div>
             <div className="bg-[var(--bg)] p-5">
               <p className="text-xs text-[var(--text-muted)]">Piutang Berjalan</p>
-              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+              <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--warning-fg)]">
                 <AnimatedRupiah value={metrics.unpaidAmount} />
               </p>
               <p className="mt-1 text-xs text-[var(--text-muted)]">{metrics.unpaidCount} belum dibayar</p>

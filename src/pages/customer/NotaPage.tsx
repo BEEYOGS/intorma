@@ -73,9 +73,9 @@ export function NotaPage({ code }: { code: string }) {
 
   const meta = STATUS_META[asStatus(order.status)];
   const paidTextCls = order.paid
-    ? 'text-emerald-700'
+    ? 'text-[var(--success-fg)]'
     : order.payment_status === 'pending_review'
-      ? 'text-amber-700'
+      ? 'text-[var(--warning-fg)]'
       : 'text-neutral-600';
 
   return (
@@ -228,7 +228,7 @@ export function NotaPage({ code }: { code: string }) {
                 </div>
               )}
               {order.discount_amount > 0 && (
-                <div className="flex justify-between text-emerald-700">
+                <div className="flex justify-between text-[var(--success-fg)]">
                   <span>Promo ({order.promo_code})</span>
                   <span className="font-mono tabular-nums">−{rupiah(order.discount_amount)}</span>
                 </div>

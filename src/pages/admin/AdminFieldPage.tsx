@@ -31,9 +31,9 @@ const STATUS_TONE: Record<FieldStatus, string> = {
   belum: 'border-zinc-300 bg-zinc-500/10 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
   dijadwalkan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   berangkat: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
-  dikerjakan: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  selesai: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  batal: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
+  dikerjakan: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+  selesai: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
+  batal: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
 };
 
 const cx = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(' ');
@@ -190,7 +190,7 @@ export function AdminFieldPage() {
           ].map((item) => (
             <div key={item.label} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5">
               <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{item.label}</p>
-              <p className={cx('mt-1 font-mono text-2xl font-semibold tabular-nums', item.label === 'Lewat jadwal' && item.value > 0 && 'text-red-600 dark:text-red-400')}>{item.value}</p>
+              <p className={cx('mt-1 font-mono text-2xl font-semibold tabular-nums', item.label === 'Lewat jadwal' && item.value > 0 && 'text-[var(--danger-fg)]')}>{item.value}</p>
               <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{item.hint}</p>
             </div>
           ))}
@@ -311,13 +311,13 @@ export function AdminFieldPage() {
                           </div>
 
                           {overdue && (
-                            <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-red-500/10 px-2 py-1 text-[10px] font-medium text-red-600 dark:text-red-400">
+                            <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-[var(--danger)]/10 px-2 py-1 text-[10px] font-medium text-[var(--danger)]">
                               <AlertTriangle aria-hidden="true" className="size-3" />
                               Sudah lewat jadwal
                             </p>
                           )}
                           {field.status === 'selesai' && (
-                            <p className="mt-2 inline-flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-300">
+                            <p className="mt-2 inline-flex items-center gap-1 text-[10px] text-[var(--success-fg)]">
                               <CheckCircle2 aria-hidden="true" className="size-3" />
                               Diterima {field.signature || '-'} · {field.completed_at ? tanggalJam(field.completed_at) : '-'}
                             </p>

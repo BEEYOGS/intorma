@@ -165,7 +165,7 @@ export function AdminPaymentsPage() {
                   <p className="font-mono text-[10px] uppercase tracking-wider text-[#d4af37]">
                     Rekening Penerima Aktif
                   </p>
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-300">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--success-fg)]">
                     <ShieldCheck aria-hidden="true" className="size-3" />
                     Aktif
                   </span>
@@ -183,7 +183,7 @@ export function AdminPaymentsPage() {
               >
                 {copiedAcc ? (
                   <>
-                    <Check className="size-3.5 text-emerald-300" />
+                    <Check className="size-3.5 text-[var(--success-fg)]" />
                     <span>Disalin</span>
                   </>
                 ) : (
@@ -207,7 +207,7 @@ export function AdminPaymentsPage() {
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
           <div className="bg-[var(--bg)] p-4">
             <p className="text-xs text-[var(--text-muted)]">Menunggu Verifikasi</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--warning-fg)]">
               {pendingReview.length}
             </p>
           </div>
@@ -219,7 +219,7 @@ export function AdminPaymentsPage() {
           </div>
           <div className="bg-[var(--bg)] p-4">
             <p className="text-xs text-[var(--text-muted)]">Total Terkonfirmasi Lunas ({paidOrders.length})</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--success-fg)]">
               {rupiah(totalPaidAmount)}
             </p>
           </div>
@@ -294,13 +294,13 @@ export function AdminPaymentsPage() {
                       </AppLink>
                       <StatusBadge status={order.status} compact />
                       {order.payment_status === 'pending_review' && (
-                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-amber-600 dark:text-amber-400">
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--warning-fg)]">
                           <Clock className="size-3.5 shrink-0" />
                           <span>Menunggu Verifikasi</span>
                         </span>
                       )}
                       {order.payment_status === 'rejected' && (
-                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-red-600 dark:text-red-400">
+                        <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-[var(--danger-fg)]">
                           <AlertCircle className="size-3.5 shrink-0" />
                           <span>Ditolak</span>
                         </span>

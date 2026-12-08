@@ -30,14 +30,14 @@ export function FormField({
       >
         <span>{label}</span>
         {required && (
-          <span className="text-red-500" aria-hidden="true">
+          <span className="text-[var(--danger)]" aria-hidden="true">
             *
           </span>
         )}
       </label>
       {children}
       {error ? (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="text-xs text-[var(--danger-fg)]">
           {error}
         </p>
       ) : hint ? (
@@ -58,7 +58,7 @@ export const Input = React.forwardRef<
     <input
       ref={ref}
       className={`${baseInputCls} ${
-        hasError ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : ''
+        hasError ? 'border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/15' : ''
       } ${className}`}
       {...rest}
     />
@@ -73,7 +73,7 @@ export const Textarea = React.forwardRef<
     <textarea
       ref={ref}
       className={`${baseInputCls} min-h-24 resize-y ${
-        hasError ? 'border-red-500 focus:border-red-500 focus:ring-red-500/15' : ''
+        hasError ? 'border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/15' : ''
       } ${className}`}
       {...rest}
     />
@@ -257,7 +257,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         onKeyDown={handleKeyDown}
         className={`flex w-full items-center justify-between gap-2 rounded-md border bg-[var(--bg)] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${paddingCls} ${
           hasError
-            ? 'border-red-500'
+            ? 'border-[var(--danger)]'
             : open
               ? 'border-[var(--border-strong)] ring-2 ring-neutral-900/10 dark:ring-white/10'
               : 'border-[var(--border)] hover:border-[var(--border-strong)]'

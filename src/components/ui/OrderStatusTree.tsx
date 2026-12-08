@@ -26,11 +26,11 @@ const TOTAL_STEPS = 7;
 function markerCls(state: NodeState): string {
   switch (state) {
     case 'done':
-      return 'border-emerald-500 bg-emerald-500 text-white';
+      return 'border-[var(--success)] bg-[var(--success)] text-[var(--on-status)]';
     case 'active':
       return 'border-[var(--accent)] bg-white text-[var(--accent)] dark:bg-zinc-950 dark:text-[var(--accent)]';
     case 'cancelled':
-      return 'border-red-500 bg-red-500 text-white';
+      return 'border-[var(--danger)] bg-[var(--danger)] text-[var(--on-status)]';
     default:
       return 'border-zinc-300 bg-white text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950';
   }
@@ -39,11 +39,11 @@ function markerCls(state: NodeState): string {
 function stateTextCls(state: NodeState): string {
   switch (state) {
     case 'done':
-      return 'text-emerald-600 dark:text-emerald-400';
+      return 'text-[var(--success-fg)]';
     case 'active':
       return 'text-[var(--accent)] dark:text-[var(--accent)]';
     case 'cancelled':
-      return 'text-red-600 dark:text-red-400';
+      return 'text-[var(--danger-fg)]';
     default:
       return 'text-[var(--text-muted)]';
   }
@@ -83,7 +83,7 @@ function Step({
         <span
           aria-hidden="true"
           className={`absolute left-[15px] top-8 bottom-0 w-0.5 rounded-full ${
-            state === 'done' ? 'bg-emerald-500' : 'bg-zinc-200 dark:bg-zinc-800'
+            state === 'done' ? 'bg-[var(--success)]' : 'bg-zinc-200 dark:bg-zinc-800'
           }`}
         />
       )}
@@ -107,7 +107,7 @@ function Step({
           state === 'active'
             ? 'border-[var(--accent)]/40 bg-[var(--accent)]/[0.05] dark:bg-[var(--accent)]/[0.1]'
             : state === 'cancelled'
-              ? 'border-red-500/30 bg-red-500/[0.05]'
+              ? 'border-[var(--danger)]/30 bg-[var(--danger)]/[0.05]'
               : 'border-[var(--border)] bg-[var(--bg)]'
         }`}
       >
@@ -271,7 +271,7 @@ export function OrderStatusTree({ order }: { order: Order }) {
             className="h-1.5 w-28 overflow-hidden rounded-full bg-[var(--bg-subtle)]"
           >
             <div
-              className={`h-full rounded-full transition-[width] duration-500 ${isCancelled ? 'bg-red-500' : 'bg-emerald-500'}`}
+              className={`h-full rounded-full transition-[width] duration-500 ${isCancelled ? 'bg-[var(--danger)]' : 'bg-[var(--success)]'}`}
               style={{ width: `${isCancelled ? 100 : progressPct}%` }}
             />
           </div>
@@ -289,7 +289,7 @@ export function OrderStatusTree({ order }: { order: Order }) {
           </p>
           <p className="font-mono text-[11px] text-[var(--text-muted)]">Masuk {jam(order.created_at)}</p>
         </div>
-        <span className="shrink-0 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+        <span className="shrink-0 rounded-full border border-[var(--success)]/30 bg-[var(--success)]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--success)]">
           Diterima
         </span>
       </div>

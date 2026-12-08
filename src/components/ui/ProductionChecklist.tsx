@@ -153,7 +153,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
         >
           <div
             className={`h-full rounded-full transition-[width] duration-500 ${
-              progress.complete ? 'bg-emerald-500' : 'bg-[var(--accent)]'
+              progress.complete ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'
             }`}
             style={{ width: `${progress.percent}%` }}
           />
@@ -184,7 +184,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
               key={task.id}
               className={`group flex items-start gap-2 rounded-md border px-2.5 py-2 transition-colors ${
                 task.done
-                  ? 'border-emerald-500/20 bg-emerald-500/[0.04]'
+                  ? 'border-[var(--success)]/20 bg-[var(--success)]/[0.04]'
                   : 'border-[var(--border)] bg-[var(--bg)]'
               }`}
             >
@@ -196,7 +196,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                 aria-label={`${task.done ? 'Batalkan' : 'Tandai selesai'}: ${task.label}`}
                 className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border transition-colors cursor-pointer disabled:opacity-50 ${
                   task.done
-                    ? 'border-emerald-500 bg-emerald-500 text-white'
+                    ? 'border-[var(--success)] bg-[var(--success)] text-[var(--on-status)]'
                     : 'border-[var(--border-strong)] bg-[var(--bg)] text-transparent hover:border-[var(--accent)]'
                 }`}
               >
@@ -214,7 +214,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                   {task.label}
                 </p>
                 {task.done && task.done_at && (
-                  <p className="mt-0.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                  <p className="mt-0.5 font-mono text-[10px] text-[var(--success-fg)]">
                     Selesai {tanggalJam(task.done_at)}
                   </p>
                 )}
@@ -244,7 +244,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                   onClick={() => setDeleteTarget(task)}
                   disabled={saving}
                   aria-label={`Hapus tahap ${task.label}`}
-                  className="rounded-sm p-1 text-[var(--text-muted)] transition-colors hover:bg-red-500/10 hover:text-red-600 disabled:opacity-25 cursor-pointer dark:hover:text-red-400"
+                  className="rounded-sm p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] disabled:opacity-25 cursor-pointer"
                 >
                   <Trash2 aria-hidden="true" className="size-3.5" />
                 </button>
@@ -255,7 +255,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
       )}
 
       {progress.complete && (
-        <p className="flex items-start gap-2 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs leading-relaxed text-emerald-700 dark:text-emerald-300">
+        <p className="flex items-start gap-2 rounded-md border border-[var(--success)]/25 bg-[var(--success)]/10 px-3 py-2 text-xs leading-relaxed text-[var(--success)]">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span>Semua tahap beres. Pesanan siap di-QC akhir dan diserahkan ke pelanggan.</span>
         </p>
@@ -284,7 +284,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
           </Button>
         </div>
         {labelError && (
-          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          <p role="alert" className="text-xs text-[var(--danger-fg)]">
             {labelError}
           </p>
         )}

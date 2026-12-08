@@ -157,27 +157,27 @@ export function AdminVendorsPage() {
               </div>
               <div className="rounded-lg border border-[var(--border)] p-3">
                 <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Tepat waktu</p>
-                <p className={cx('mt-1 font-mono text-lg font-semibold', (summary.on_time_percent ?? 0) >= 80 ? 'text-emerald-600 dark:text-emerald-400' : '')}>
+                <p className={cx('mt-1 font-mono text-lg font-semibold', (summary.on_time_percent ?? 0) >= 80 ? 'text-[var(--success-fg)]' : '')}>
                   {summary.on_time_percent == null ? '—' : summary.on_time_percent + '%'}
                 </p>
                 <p className="text-[10px] text-[var(--text-muted)]">{summary.overdue_orders} terlambat</p>
               </div>
               <div className="rounded-lg border border-[var(--border)] p-3">
                 <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Bahan perlu restock</p>
-                <p className={cx('mt-1 font-mono text-lg font-semibold', restock.length > 0 ? 'text-amber-600 dark:text-amber-400' : '')}>{restock.length}</p>
+                <p className={cx('mt-1 font-mono text-lg font-semibold', restock.length > 0 ? 'text-[var(--warning-fg)]' : '')}>{restock.length}</p>
                 <p className="text-[10px] text-[var(--text-muted)]">dari {inventory.length} item stok</p>
               </div>
             </div>
           </section>
 
           {restock.length > 0 && (
-            <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3.5">
-              <p className="flex items-center gap-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
+            <section className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-3.5">
+              <p className="flex items-center gap-2 text-xs font-semibold text-[var(--warning-fg)]">
                 <AlertTriangle className="size-3.5" /> Stok menipis
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {restock.slice(0, 8).map((entry) => (
-                  <span key={entry.item.id} className="rounded-full border border-amber-500/30 bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px]">
+                  <span key={entry.item.id} className="rounded-full border border-[var(--warning)]/30 bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px]">
                     {entry.item.name} · saran {entry.suggested_quantity} {entry.item.unit}
                   </span>
                 ))}
@@ -221,7 +221,7 @@ export function AdminVendorsPage() {
                         <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa kontak'} · lead {supplier.lead_days} hari</p>
                       </div>
                       <div className="flex shrink-0 gap-1">
-                        <a href={waHref(supplier.wa, stockMessage(supplier, related.map((item) => ({ name: item.item.name, quantity: item.suggested_quantity, unit: item.item.unit }))))} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] text-emerald-600 hover:bg-[var(--surface-hover)] dark:text-emerald-400" title="Chat WhatsApp">
+                        <a href={waHref(supplier.wa, stockMessage(supplier, related.map((item) => ({ name: item.item.name, quantity: item.suggested_quantity, unit: item.item.unit }))))} target="_blank" rel="noreferrer" className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--success-fg)] hover:bg-[var(--surface-hover)]" title="Chat WhatsApp">
                           <MessageCircle className="size-4" />
                         </a>
                         {supplier.shop_url && (
@@ -266,7 +266,7 @@ export function AdminVendorsPage() {
                       <Button size="sm" variant="secondary" onClick={() => void copyForVendor(supplier)}>
                         <Boxes className="size-3.5" /> Salin daftar restock
                       </Button>
-                      {related.length > 0 && <span className="self-center text-[10px] text-amber-600 dark:text-amber-400">{related.length} bahan cocok</span>}
+                      {related.length > 0 && <span className="self-center text-[10px] text-[var(--warning-fg)]">{related.length} bahan cocok</span>}
                     </div>
                   </article>
                 );

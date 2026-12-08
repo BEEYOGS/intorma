@@ -95,7 +95,7 @@ export function AdminReviewsPage() {
           </div>
           <div className="bg-[var(--bg)] p-4">
             <p className="text-xs text-[var(--text-muted)]">Tampil di Beranda</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--success-fg)]">
               {approvedCount}
             </p>
           </div>
@@ -132,7 +132,7 @@ export function AdminReviewsPage() {
                     {rev.order_code && (
                       <span className="font-mono text-xs text-[var(--text-muted)]">{rev.order_code}</span>
                     )}
-                    <span className="inline-flex items-center gap-0.5 text-amber-500">
+                    <span className="inline-flex items-center gap-0.5 text-[var(--warning)]">
                       {Array.from({ length: rev.rating }).map((_, idx) => (
                         <Star key={idx} className="size-3 fill-current" />
                       ))}
@@ -220,7 +220,7 @@ export function AdminReviewsPage() {
                     <span
                       className={`text-xs font-medium ${
                         rev.approved
-                          ? 'text-emerald-600 dark:text-emerald-400'
+                          ? 'text-[var(--success-fg)]'
                           : 'text-[var(--text-muted)]'
                       }`}
                     >

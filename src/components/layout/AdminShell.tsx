@@ -123,7 +123,7 @@ export function AdminShell({
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--danger-fg)] hover:bg-[var(--danger)]/10 cursor-pointer"
         >
           <LogOut className="size-4" />
           <span>Keluar</span>

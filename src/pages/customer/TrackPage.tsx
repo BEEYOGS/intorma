@@ -741,7 +741,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           aria-label="Salin kode pesanan"
                           className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-0.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                         >
-                          {copiedCode ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                          {copiedCode ? <Check className="size-3 text-[var(--success)]" /> : <Copy className="size-3" />}
                           <span>{copiedCode ? 'Disalin' : 'Salin'}</span>
                         </button>
                         <StatusBadge status={order.status} />
@@ -852,7 +852,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     )}
 
                     {order.discount_amount > 0 && (
-                      <div className="flex justify-between border-t border-[var(--border)] pt-3 text-sm text-emerald-600 dark:text-emerald-400">
+                      <div className="flex justify-between border-t border-[var(--border)] pt-3 text-sm text-[var(--success-fg)]">
                         <span>Diskon promo ({order.promo_code})</span>
                         <span className="font-mono tabular-nums">
                           −{rupiah(order.discount_amount)}
@@ -928,11 +928,11 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           <span
                             className={`inline-flex items-center gap-1 font-mono text-xs font-medium ${
                               order.paid
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-[var(--success-fg)]'
                                 : order.payment_status === 'pending_review'
-                                  ? 'text-amber-600 dark:text-amber-400'
+                                  ? 'text-[var(--warning-fg)]'
                                   : order.payment_status === 'rejected'
-                                    ? 'text-red-600 dark:text-red-400'
+                                    ? 'text-[var(--danger-fg)]'
                                     : 'text-[var(--text-muted)]'
                             }`}
                           >
@@ -957,7 +957,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       </div>
 
                       {order.paid ? (
-                        <div className="rounded-md border border-emerald-500/30 bg-emerald-500/[0.06] p-4 space-y-3">
+                        <div className="rounded-md border border-[var(--success)]/30 bg-[var(--success)]/[0.06] p-4 space-y-3">
                           <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
                             Pembayaran sebesar{' '}
                             <strong className="font-mono text-[var(--text-primary)]">{rupiah(order.price)}</strong>{' '}
@@ -965,7 +965,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                           </p>
                           <AppLink
                             href={`/nota/${order.code}`}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 transition-colors"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-[var(--success)]/40 bg-[var(--success)]/15 px-4 py-2 text-xs font-medium text-[var(--success)] hover:bg-[var(--success)]/25 transition-colors"
                           >
                             <Receipt className="size-3.5" />
                             <span>Buka Nota Resmi Lunas</span>
@@ -1182,12 +1182,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               )}
 
                               {order.payment_proof_note && (
-                                <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs space-y-1.5">
-                                  <p className="font-medium text-amber-800 dark:text-amber-200">
+                                <div className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/10 p-3.5 text-xs space-y-1.5">
+                                  <p className="font-medium text-[var(--warning-fg)]">
                                     Konfirmasi Terakhir Tercatat
                                   </p>
                                   {parsedProof.isStructured ? (
-                                    <p className="font-mono text-[11px] leading-relaxed text-amber-950 dark:text-amber-100">
+                                    <p className="font-mono text-[11px] leading-relaxed text-[var(--warning-fg)]">
                                       {[
                                         parsedProof.method,
                                         parsedProof.sender ? `a.n. ${parsedProof.sender}` : null,
@@ -1198,7 +1198,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                         .join(' · ')}
                                     </p>
                                   ) : (
-                                    <p className="text-amber-900 dark:text-amber-100 font-medium">
+                                    <p className="text-[var(--warning-fg)] font-medium">
                                       {order.payment_proof_note}
                                     </p>
                                   )}
@@ -1278,7 +1278,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     {order.status !== 'selesai' && order.status !== 'batal' && (
                       <div className="card p-5 space-y-3">
                         <div className="flex items-start gap-2.5">
-                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--warning)]/10 text-[var(--warning)]">
                             <AlertTriangle aria-hidden="true" className="size-4" />
                           </span>
                           <div>
@@ -1292,8 +1292,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         </div>
 
                         {order.cancel_requested_at ? (
-                          <div className="rounded-md border border-amber-500/30 bg-amber-500/[0.07] p-3.5 space-y-1.5 text-xs">
-                            <p className="font-medium text-amber-800 dark:text-amber-200">
+                          <div className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/[0.07] p-3.5 space-y-1.5 text-xs">
+                            <p className="font-medium text-[var(--warning-fg)]">
                               Menunggu tinjauan admin
                             </p>
                             <p className="text-[var(--text-secondary)]">
@@ -1320,7 +1320,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               />
                             </FormField>
                             {order.paid && (
-                              <p className="rounded-md border border-amber-500/30 bg-amber-500/[0.07] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                              <p className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/[0.07] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                                 Pesanan ini sudah lunas. Jika disetujui, admin akan menghubungi Anda untuk proses pengembalian dana atau kredit produksi.
                               </p>
                             )}

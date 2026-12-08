@@ -45,10 +45,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           >
             <div className="flex items-center gap-2.5 min-w-0">
               {toast.tone === 'success' && (
-                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-500" />
+                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-[var(--success)]" />
               )}
               {toast.tone === 'error' && (
-                <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-red-500" />
+                <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-[var(--danger)]" />
               )}
               {toast.tone === 'info' && (
                 <Info aria-hidden="true" className="size-4 shrink-0 text-[var(--accent)]" />

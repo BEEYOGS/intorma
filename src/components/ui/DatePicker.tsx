@@ -170,7 +170,7 @@ export function DatePicker({
   const rovingIso = focusIso ?? (value || todayIso);
   const sizeCls = size === 'sm' ? 'h-8 px-2.5 text-xs' : 'comfort-target px-3.5 py-2.5 text-sm';
   const borderCls = hasError
-    ? 'border-red-500'
+    ? 'border-[var(--danger)]'
     : open
       ? 'border-[var(--border-strong)]'
       : 'border-[var(--border)] hover:border-[var(--border-strong)]';

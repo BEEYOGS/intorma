@@ -27,12 +27,12 @@ type VerifyState =
 
 function toneClasses(tone: 'ok' | 'warn' | 'bad'): string {
   if (tone === 'ok') {
-    return 'border-emerald-500/35 bg-emerald-500/[0.07] text-emerald-700 dark:text-emerald-300';
+    return 'border-[var(--success)]/35 bg-[var(--success)]/[0.07] text-[var(--success-fg)]';
   }
   if (tone === 'warn') {
-    return 'border-amber-500/35 bg-amber-500/[0.07] text-amber-800 dark:text-amber-200';
+    return 'border-[var(--warning)]/35 bg-[var(--warning)]/[0.07] text-[var(--warning-fg)]';
   }
-  return 'border-red-500/40 bg-red-500/[0.07] text-red-700 dark:text-red-300';
+  return 'border-[var(--danger)]/40 bg-[var(--danger)]/[0.07] text-[var(--danger-fg)]';
 }
 
 function toneIcon(tone: 'ok' | 'warn' | 'bad'): React.ReactNode {
@@ -150,7 +150,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
       {state.kind === 'error' && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/[0.07] p-3 text-xs text-red-700 dark:text-red-300"
+          className="flex items-start gap-2 rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/[0.07] p-3 text-xs text-[var(--danger)]"
         >
           <XCircle className="size-3.5 shrink-0 mt-0.5" />
           <span>{state.message}</span>
@@ -162,10 +162,10 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
           <div
             className={`flex items-start gap-2 rounded-md border p-3 text-xs ${
               state.result.checks.some((c) => c.tone === 'bad')
-                ? 'border-red-500/40 bg-red-500/[0.07] text-red-700 dark:text-red-300'
+                ? 'border-[var(--danger)]/40 bg-[var(--danger)]/[0.07] text-[var(--danger-fg)]'
                 : state.result.checks.every((c) => c.tone === 'ok')
-                ? 'border-emerald-500/35 bg-emerald-500/[0.07] text-emerald-700 dark:text-emerald-300'
-                : 'border-amber-500/35 bg-amber-500/[0.07] text-amber-800 dark:text-amber-200'
+                ? 'border-[var(--success)]/35 bg-[var(--success)]/[0.07] text-[var(--success-fg)]'
+                : 'border-[var(--warning)]/35 bg-[var(--warning)]/[0.07] text-[var(--warning-fg)]'
             }`}
           >
             {state.result.checks.some((c) => c.tone === 'bad') ? (
@@ -214,8 +214,8 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
                 <dd
                   className={
                     state.result.file.inStudioFolder
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-amber-700 dark:text-amber-300'
+                      ? 'text-[var(--success-fg)]'
+                      : 'text-[var(--warning-fg)]'
                   }
                 >
                   {state.result.file.inStudioFolder

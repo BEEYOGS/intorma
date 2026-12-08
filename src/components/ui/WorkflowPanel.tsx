@@ -240,9 +240,9 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               key={`${alert.level}-${alert.message}`}
               className={`flex items-start gap-1.5 rounded-md border px-2.5 py-1.5 text-[11px] leading-relaxed ${
                 alert.level === 'kritis'
-                  ? 'border-red-500/30 bg-red-500/5 text-red-700 dark:text-red-300'
+                  ? 'border-[var(--danger)]/30 bg-[var(--danger)]/5 text-[var(--danger-fg)]'
                   : alert.level === 'peringatan'
-                    ? 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
+                    ? 'border-[var(--warning)]/30 bg-[var(--warning)]/5 text-[var(--warning-fg)]'
                     : 'border-[var(--accent)]/30 bg-[var(--accent)]/5 text-[var(--accent)] dark:text-[var(--accent)]'
               }`}
             >
@@ -254,7 +254,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
       )}
 
       {latestProofStatus && latestProofStatus !== 'disetujui' && stage === 'siap' && (
-        <p className="flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+        <p className="flex items-start gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--warning)]">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           Proof pelanggan belum disetujui. Verifikasi internal boleh jalan, tetapi jangan cetak massal sebelum ACC.
         </p>
@@ -372,7 +372,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
       </FormField>
 
       {saved.verified_at && (
-        <p className="flex items-center gap-1.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+        <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--success-fg)]">
           <CheckCircle2 aria-hidden="true" className="size-3.5" />
           Diverifikasi {saved.verified_by || 'admin'} · {tanggalJam(saved.verified_at)}
         </p>
@@ -446,7 +446,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               <Textarea id={`wf-field-note-${order.code}`} value={fieldNote} disabled={locked} onChange={(event) => setFieldNote(event.target.value)} rows={2} maxLength={400} />
             </FormField>
             {fieldStatus === 'selesai' && saved.field.completed_at && (
-              <p className="font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
+              <p className="font-mono text-[10px] text-[var(--success-fg)]">
                 Selesai {tanggalJam(saved.field.completed_at)} · {fieldStatusLabel(fieldStatus)}
               </p>
             )}
@@ -455,14 +455,14 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
       </div>
 
       {completionBlocker && (
-        <p className="flex items-start gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+        <p className="flex items-start gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--warning)]">
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           {completionBlocker}
         </p>
       )}
 
       {error && (
-        <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">
           {error}
         </p>
       )}

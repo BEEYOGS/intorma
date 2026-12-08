@@ -33,10 +33,10 @@ type ReadinessTone = 'ok' | 'warn' | 'muted';
 
 function ReadinessIcon({ tone }: { tone: ReadinessTone }) {
   if (tone === 'ok') {
-    return <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />;
+    return <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0 text-[var(--success-fg)]" />;
   }
   if (tone === 'warn') {
-    return <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />;
+    return <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-[var(--warning-fg)]" />;
   }
   return <Circle aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />;
 }
@@ -154,7 +154,7 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--success)]/10 text-[var(--success)]">
             <ShieldCheck aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -302,13 +302,13 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
       </div>
 
       {error && (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="text-xs text-[var(--danger-fg)]">
           {error}
         </p>
       )}
 
       {locked && (
-        <p className="rounded-md border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+        <p className="rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] px-3 py-2 text-[11px] leading-relaxed text-[var(--warning)]">
           {order.status === 'selesai'
             ? 'Pesanan sudah selesai. Buka status ke Dikerjakan dulu bila perlu QC ulang.'
             : 'Pesanan dibatalkan; catatan QC tidak dapat diubah.'}

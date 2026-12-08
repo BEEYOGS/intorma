@@ -165,16 +165,16 @@ export function PushNotifications({
       aria-label="Notifikasi tembus"
       className={`relative overflow-hidden rounded-xl border bg-[var(--bg)] ${compact ? 'p-3.5' : 'p-4'} ${
         subscribed
-          ? 'border-emerald-500/25'
+          ? 'border-[var(--success)]/25'
           : status.state === 'denied'
-            ? 'border-amber-500/30'
+            ? 'border-[var(--warning)]/30'
             : 'border-[var(--border)]'
       } ${className}`}
     >
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -right-10 -top-16 size-40 rounded-full blur-2xl ${
-          subscribed ? 'bg-emerald-500/10' : 'bg-[var(--accent)]/10'
+          subscribed ? 'bg-[var(--success)]/10' : 'bg-[var(--accent)]/10'
         }`}
       />
       <div className="relative flex items-start gap-3">
@@ -182,9 +182,9 @@ export function PushNotifications({
           aria-hidden="true"
           className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border ${
             subscribed
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+              ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]'
               : status.state === 'denied'
-                ? 'border-amber-500/30 bg-amber-500/10 text-amber-500'
+                ? 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]'
                 : 'border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]'
           }`}
         >
@@ -199,7 +199,7 @@ export function PushNotifications({
             <span
               className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
                 subscribed
-                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  ? 'bg-[var(--success)]/10 text-[var(--success-fg)]'
                   : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
               }`}
             >
@@ -251,7 +251,7 @@ export function PushNotifications({
 
           {showDetails && !subscribed && status.state === 'default' && (
             <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
-              <CheckCircle2 aria-hidden="true" className="size-3 text-emerald-500" />
+              <CheckCircle2 aria-hidden="true" className="size-3 text-[var(--success)]" />
               Tanpa spam. Bisa dimatikan kapan saja dari perangkat ini.
             </p>
           )}
@@ -266,7 +266,7 @@ export function PushNotifications({
           disabled={!canToggle}
           className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
             subscribed
-              ? 'border-emerald-500/40 bg-emerald-500'
+              ? 'border-[var(--success)]/40 bg-[var(--success)]'
               : 'border-[var(--border-strong)] bg-[var(--surface-hover)]'
           }`}
         >
@@ -311,7 +311,7 @@ function StatusHint({
   }
   if (state === 'denied') {
     return (
-      <div className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+      <div className="mt-2 rounded-lg border border-[var(--warning)]/25 bg-[var(--warning)]/5 px-3 py-2 text-[11px] leading-relaxed text-[var(--warning)]">
         <p className="flex items-center gap-1.5 font-medium">
           <ShieldAlert aria-hidden="true" className="size-3.5" />
           Izin diblokir browser
@@ -325,7 +325,7 @@ function StatusHint({
   }
   if (state === 'server-off') {
     return (
-      <div className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+      <div className="mt-2 rounded-lg border border-[var(--warning)]/25 bg-[var(--warning)]/5 px-3 py-2 text-[11px] leading-relaxed text-[var(--warning)]">
         <p className="flex items-center gap-1.5 font-medium">
           <AlertCircle aria-hidden="true" className="size-3.5" />
           Server belum siap

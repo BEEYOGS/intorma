@@ -582,7 +582,7 @@ export function OrderPage() {
                       dikonfirmasi admin sebelum pembayaran dilakukan.
                     </p>
                   ) : quote?.error ? (
-                    <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                    <p role="alert" className="text-sm text-[var(--danger-fg)]">
                       {quote.error}
                     </p>
                   ) : (
@@ -631,7 +631,7 @@ export function OrderPage() {
                         </Button>
                       </div>
                       {promoError && (
-                        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                        <p role="alert" className="text-xs text-[var(--danger-fg)]">
                           {promoError}
                         </p>
                       )}
@@ -685,7 +685,7 @@ export function OrderPage() {
                   {submitError && (
                     <p
                       role="alert"
-                      className="rounded-md border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-600 dark:text-red-400"
+                      className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3 text-xs text-[var(--danger)]"
                     >
                       {submitError}
                     </p>

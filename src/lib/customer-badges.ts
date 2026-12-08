@@ -28,9 +28,9 @@ export const BADGE_TONE_CLASS: Record<CustomerBadgeTone, string> = {
   neutral:
     'border-neutral-400/40 bg-neutral-500/10 text-neutral-700 dark:text-neutral-300',
   emerald:
-    'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  amber: 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  rose: 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+    'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
+  amber: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+  rose: 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
 };
 
 export type BadgeCustomerInput = Pick<

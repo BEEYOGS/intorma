@@ -188,7 +188,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                 {viewer === 'studio' ? 'Percakapan Pelanggan' : 'Ruang Kerja Pesanan'}
               </h3>
               {unread > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 text-[11px] font-semibold text-[var(--danger)]">
                   <span className="live-dot" aria-hidden="true" />
                   {unread} baru
                 </span>
@@ -226,7 +226,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
             <span>Memuat percakapan…</span>
           </div>
         ) : error && !loaded ? (
-          <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/[0.06] p-3 text-xs text-red-700 dark:text-red-300">
+          <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/[0.06] p-3 text-xs text-[var(--danger)]">
             {error}
           </p>
         ) : messages.length === 0 ? (
@@ -335,7 +335,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           className="min-h-[84px]"
         />
         {error && (
-          <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+          <p role="alert" className="text-xs text-[var(--danger-fg)]">
             {error}
           </p>
         )}

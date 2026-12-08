@@ -31,7 +31,7 @@ const CATEGORY_TABS: Array<{
   {
     key: 'print',
     label: 'Cetak',
-    activeClass: 'bg-emerald-500 text-zinc-950 border-emerald-500',
+    activeClass: 'bg-[var(--success)] text-[var(--on-status)] border-[var(--success)]',
   },
   {
     key: 'other',
@@ -58,8 +58,8 @@ const CATEGORY_META: Record<
   print: {
     title: 'Cetak & Produksi',
     shortBadge: 'Cetak',
-    badgeClass: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
-    iconBoxClass: 'border-emerald-500/25 bg-emerald-500/8',
+    badgeClass: 'border-[var(--success)]/30 bg-[var(--success)]/12 text-[var(--success-fg)]',
+    iconBoxClass: 'border-[var(--success)]/25 bg-[var(--success)]/8',
   },
   other: {
     title: 'Konsultasi',

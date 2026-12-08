@@ -58,11 +58,11 @@ function Metric({
 }) {
   const toneClass =
     tone === 'danger'
-      ? 'text-red-600 dark:text-red-400'
+      ? 'text-[var(--danger-fg)]'
       : tone === 'warn'
-        ? 'text-amber-600 dark:text-amber-400'
+        ? 'text-[var(--warning-fg)]'
         : tone === 'ok'
-          ? 'text-emerald-600 dark:text-emerald-400'
+          ? 'text-[var(--success-fg)]'
           : 'text-[var(--text-primary)]';
   return (
     <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5">
@@ -185,7 +185,7 @@ export function AdminOwnerPage() {
                 <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-right">
                   <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Omzet 30 hari</p>
                   <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums">{rupiah(monthMetrics.revenue)}</p>
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                  <p className="text-[10px] text-[var(--success-fg)]">
                     {monthMetrics.paidCount} pesanan lunas · avg {rupiah(monthMetrics.avgPrice)}
                   </p>
                 </div>
@@ -210,7 +210,7 @@ export function AdminOwnerPage() {
               </div>
               {focus.length === 0 ? (
                 <div className="p-5 text-center">
-                  <CheckCircle2 aria-hidden="true" className="mx-auto size-6 text-emerald-500" />
+                  <CheckCircle2 aria-hidden="true" className="mx-auto size-6 text-[var(--success)]" />
                   <p className="mt-2 text-sm font-medium">Semua terkendali.</p>
                   <p className="text-xs text-[var(--text-muted)]">Tidak ada revisi, QC rework, deadline lewat, atau stok kritis.</p>
                 </div>
@@ -219,7 +219,7 @@ export function AdminOwnerPage() {
                   {focus.map((item) => (
                     <li key={item.title + item.detail}>
                       <AppLink href={item.href} className="flex items-start gap-2.5 px-4 py-2.5 hover:bg-[var(--surface-hover)]">
-                        <span className={cx('mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md', item.tone === 'danger' ? 'bg-red-500/10 text-red-600 dark:text-red-400' : item.tone === 'warn' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]')}>
+                        <span className={cx('mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md', item.tone === 'danger' ? 'bg-[var(--danger)]/10 text-[var(--danger)]' : item.tone === 'warn' ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : 'bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]')}>
                           <AlertTriangle aria-hidden="true" className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -266,7 +266,7 @@ export function AdminOwnerPage() {
           <div className="grid gap-4 lg:grid-cols-3">
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
               <div className="flex items-center gap-2">
-                <TrendingUp aria-hidden="true" className="size-4 text-emerald-600 dark:text-emerald-400" />
+                <TrendingUp aria-hidden="true" className="size-4 text-[var(--success-fg)]" />
                 <h2 className="text-sm font-semibold">Kesehatan studio</h2>
               </div>
               <dl className="mt-3 space-y-2 text-xs">
@@ -275,7 +275,7 @@ export function AdminOwnerPage() {
                 <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Rata-rata nilai</dt><dd className="font-mono">{rupiah(allMetrics.avgPrice)}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Desain siap</dt><dd className="font-mono">{design.siap}/{design.total}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Tim lapangan</dt><dd className="font-mono">{design.fieldAktif} tugas</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Stok kritis</dt><dd className={cx('font-mono', lowStock.length > 0 ? 'text-red-600 dark:text-red-400' : '')}>{lowStock.length} bahan</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Stok kritis</dt><dd className={cx('font-mono', lowStock.length > 0 ? 'text-[var(--danger-fg)]' : '')}>{lowStock.length} bahan</dd></div>
               </dl>
             </section>
 
@@ -311,12 +311,12 @@ export function AdminOwnerPage() {
           </div>
 
           {upcoming.length > 0 && (
-            <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
-              <p className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
+            <section className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold text-[var(--warning-fg)]">
                 <CalendarDays aria-hidden="true" className="size-4" />
                 {upcoming.length} momen kampanye dalam 30 hari
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-amber-800/80 dark:text-amber-200/80">
+              <p className="mt-1 text-xs leading-relaxed text-[var(--warning-fg)]/80">
                 Siapkan stok bahan, template desain, dan jadwal konten sekarang agar tidak bentrok dengan produksi reguler.
               </p>
             </section>

@@ -231,7 +231,7 @@ export function AdminDesignToolsPage() {
     <AdminShell active="tools" title="Studio Desain">
       <div className="mx-auto w-full max-w-5xl space-y-4">
         <div className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
-          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success-fg)]" />
           <p className="text-xs text-[var(--text-secondary)]">
             Semua perhitungan berjalan di browser ini — tidak ada data pelanggan yang
             dikirim ke server. Salin ringkasan hasil ke catatan SPK atau WhatsApp tim produksi.
@@ -290,7 +290,7 @@ export function AdminDesignToolsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-red-600 dark:text-red-400">
+              <p className="text-xs text-[var(--danger-fg)]">
                 Isi nilai lebih dari 0 (maksimal 100 meter).
               </p>
             )}
@@ -313,7 +313,7 @@ export function AdminDesignToolsPage() {
               </FormField>
             </div>
             {plan.error ? (
-              <p className="text-xs text-red-600 dark:text-red-400">{plan.error}</p>
+              <p className="text-xs text-[var(--danger-fg)]">{plan.error}</p>
             ) : (
               <>
                 <div className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
@@ -339,7 +339,7 @@ export function AdminDesignToolsPage() {
                         cx={point.x}
                         cy={point.y}
                         r={Math.max(numberValue(bannerWidth), numberValue(bannerHeight)) * 0.012}
-                        className="fill-emerald-500"
+                        className="fill-[var(--success)]"
                       />
                     ))}
                   </svg>
@@ -351,7 +351,7 @@ export function AdminDesignToolsPage() {
                   <ResultRow label="Jarak dipakai" value={`${plan.spacingCm} cm`} />
                 </dl>
                 {plan.warning && (
-                  <p className="text-xs text-amber-600 dark:text-amber-400">{plan.warning}</p>
+                  <p className="text-xs text-[var(--warning-fg)]">{plan.warning}</p>
                 )}
                 <Button variant="secondary" size="sm" onClick={() => copy(eyeletNote)}>
                   <Copy className="size-3.5" /> Salin ringkasan
@@ -386,7 +386,7 @@ export function AdminDesignToolsPage() {
               </FormField>
             </div>
             {imposition.error || !imposition.best ? (
-              <p className="text-xs text-red-600 dark:text-red-400">
+              <p className="text-xs text-[var(--danger-fg)]">
                 {imposition.error ?? 'Tidak ada kombinasi yang muat.'}
               </p>
             ) : (
@@ -422,7 +422,7 @@ export function AdminDesignToolsPage() {
               <Input id="tool-distance" inputMode="decimal" value={distanceM} onChange={(event) => setDistanceM(event.target.value)} />
             </FormField>
             {viewing.error ? (
-              <p className="text-xs text-red-600 dark:text-red-400">{viewing.error}</p>
+              <p className="text-xs text-[var(--danger-fg)]">{viewing.error}</p>
             ) : (
               <>
                 <dl className="rounded-md border border-[var(--border)] px-3">
@@ -465,10 +465,10 @@ export function AdminDesignToolsPage() {
               </FormField>
             </div>
             {!preflightResult ? (
-              <p className="text-xs text-red-600 dark:text-red-400">Isi ukuran dan piksel lebih dari 0.</p>
+              <p className="text-xs text-[var(--danger-fg)]">Isi ukuran dan piksel lebih dari 0.</p>
             ) : (
               <>
-                <div className={preflightResult.status === 'ok' ? 'rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2' : preflightResult.status === 'warn' ? 'rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2' : 'rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2'}>
+                <div className={preflightResult.status === 'ok' ? 'rounded-md border border-[var(--success)]/30 bg-[var(--success)]/5 px-3 py-2' : preflightResult.status === 'warn' ? 'rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-3 py-2' : 'rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2'}>
                   <p className="font-mono text-xs font-semibold">{preflightResult.status === 'ok' ? 'LOLOS PRE-FLIGHT' : preflightResult.status === 'warn' ? 'PERLU DICEK' : 'BERISIKO CETAK'}</p>
                   <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">DPI efektif {preflightResult.effectiveDpi} · safe area {preflightResult.safeAreaMm} mm</p>
                 </div>

@@ -63,13 +63,13 @@ export function AdminCustomersPage() {
           </div>
           <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
             <p className="text-xs text-[var(--text-muted)]">Total Belanja Lunas</p>
-            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-emerald-600 dark:text-emerald-400">
+            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-[var(--success-fg)]">
               {rupiah(kpis.totalSpent)}
             </p>
           </div>
           <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
             <p className="text-xs text-[var(--text-muted)]">Tagihan Tertunda</p>
-            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-amber-600 dark:text-amber-400">
+            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-[var(--warning-fg)]">
               {rupiah(kpis.totalDue)}
             </p>
           </div>
@@ -121,7 +121,7 @@ export function AdminCustomersPage() {
                       <p className="font-mono text-xs text-[var(--text-muted)]">{cust.wa}</p>
                     </div>
                     {cust.orders >= 2 && (
-                      <span className="shrink-0 font-mono text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                      <span className="shrink-0 font-mono text-[11px] font-medium text-[var(--success-fg)]">
                         Repeat
                       </span>
                     )}
@@ -185,7 +185,7 @@ export function AdminCustomersPage() {
                             );
                           }
                           return cust.orders >= 2 ? (
-                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                            <p className="text-[11px] text-[var(--success-fg)]">
                               Pelanggan repeat
                             </p>
                           ) : null;
@@ -202,7 +202,7 @@ export function AdminCustomersPage() {
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap font-mono text-xs tabular-nums">
                         {cust.due > 0 ? (
-                          <span className="text-amber-600 dark:text-amber-400">{rupiah(cust.due)}</span>
+                          <span className="text-[var(--warning-fg)]">{rupiah(cust.due)}</span>
                         ) : (
                           <span className="text-[var(--text-muted)]">{rupiah(0)}</span>
                         )}
@@ -260,7 +260,7 @@ export function AdminCustomersPage() {
               </div>
               <div className="bg-[var(--bg-subtle)] p-3">
                 <span className="text-[var(--text-muted)]">Tagihan Aktif</span>
-                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-[var(--warning-fg)]">
                   {rupiah(selectedCustomer.due)}
                 </p>
               </div>
@@ -275,7 +275,7 @@ export function AdminCustomersPage() {
                   )}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--success-fg)] hover:underline"
                 >
                   Hubungi via WhatsApp
                   <ExternalLink className="size-3" />

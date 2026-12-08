@@ -46,14 +46,14 @@ interface OrderProofPanelProps {
 
 const TONE_STYLES = {
   wait: {
-    pill: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    border: 'border-amber-500/25',
-    icon: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    pill: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+    border: 'border-[var(--warning)]/25',
+    icon: 'bg-[var(--warning)]/10 text-[var(--warning-fg)]',
   },
   ok: {
-    pill: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-    border: 'border-emerald-500/25',
-    icon: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    pill: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
+    border: 'border-[var(--success)]/25',
+    icon: 'bg-[var(--success)]/10 text-[var(--success-fg)]',
   },
   revise: {
     pill: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
@@ -233,7 +233,7 @@ export function OrderProofPanel({
     <section className={`rounded-lg border border-[var(--border)] bg-[var(--bg)] ${className}`}>
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] p-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--success)]/10 text-[var(--success)]">
             <FileCheck2 aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -269,12 +269,12 @@ export function OrderProofPanel({
             <span>Memuat proof desain…</span>
           </div>
         ) : error && !loaded ? (
-          <div role="alert" className="rounded-md border border-red-500/30 bg-red-500/[0.06] p-3">
-            <p className="text-xs text-red-700 dark:text-red-300">{error}</p>
+          <div role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/[0.06] p-3">
+            <p className="text-xs text-[var(--danger-fg)]">{error}</p>
             <button
               type="button"
               onClick={() => void load()}
-              className="comfort-target mt-2 text-xs font-semibold text-red-700 underline underline-offset-2 dark:text-red-300 cursor-pointer"
+              className="comfort-target mt-2 text-xs font-semibold text-[var(--danger-fg)] underline underline-offset-2 cursor-pointer"
             >
               Coba lagi
             </button>
@@ -336,8 +336,8 @@ export function OrderProofPanel({
                 </div>
               )}
               {current.status === 'disetujui' && (
-                <div className="mt-3 flex items-start gap-2 rounded-md border border-emerald-500/25 bg-emerald-500/[0.06] p-3">
-                  <BadgeCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div className="mt-3 flex items-start gap-2 rounded-md border border-[var(--success)]/25 bg-[var(--success)]/[0.06] p-3">
+                  <BadgeCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success-fg)]" />
                   <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                     {viewer === 'studio'
                       ? 'Pelanggan sudah menyetujui proof ini. Desain siap masuk produksi.'
@@ -346,8 +346,8 @@ export function OrderProofPanel({
                 </div>
               )}
               {current.status === 'menunggu' && viewer === 'studio' && (
-                <div className="mt-3 flex items-start gap-2 rounded-md border border-amber-500/25 bg-amber-500/[0.06] p-3">
-                  <Loader2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="mt-3 flex items-start gap-2 rounded-md border border-[var(--warning)]/25 bg-[var(--warning)]/[0.06] p-3">
+                  <Loader2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
                   <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                     Menunggu keputusan {order.name}. Notifikasi WhatsApp sudah dikirim saat proof ini dipublikasikan.
                   </p>
@@ -448,7 +448,7 @@ export function OrderProofPanel({
                   </form>
                 )}
                 {actionError && (
-                  <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                  <p role="alert" className="text-xs text-[var(--danger-fg)]">
                     {actionError}
                   </p>
                 )}
@@ -472,7 +472,7 @@ export function OrderProofPanel({
                 className="comfort-target flex w-full items-center justify-between gap-3 rounded-md px-1 py-1 text-left cursor-pointer"
               >
                 <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-                  <FileCheck2 aria-hidden="true" className="size-4 text-emerald-600 dark:text-emerald-400" />
+                  <FileCheck2 aria-hidden="true" className="size-4 text-[var(--success-fg)]" />
                   <span>{current ? 'Kirim versi baru' : 'Kirim proof pertama'}</span>
                 </span>
                 <ChevronDown aria-hidden="true" className="size-4 text-[var(--text-muted)]" />
@@ -540,7 +540,7 @@ export function OrderProofPanel({
                   />
                 </FormField>
                 {actionError && (
-                  <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                  <p role="alert" className="text-xs text-[var(--danger-fg)]">
                     {actionError}
                   </p>
                 )}

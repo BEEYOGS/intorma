@@ -65,7 +65,7 @@ export function ReviewForm({
     return (
       <p
         role="status"
-        className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"
+        className="rounded-lg border border-[var(--success)]/30 bg-[var(--success)]/[0.08] p-4 text-sm text-[var(--success)]"
       >
         Ulasan terkirim dan menunggu pemeriksaan admin sebelum ditampilkan.
       </p>
@@ -94,7 +94,7 @@ export function ReviewForm({
                 aria-hidden="true"
                 className={`size-5 ${
                   star <= rating
-                    ? 'fill-amber-500 text-amber-500'
+                    ? 'fill-[var(--warning)] text-[var(--warning)]'
                     : 'text-neutral-300 dark:text-neutral-700'
                 }`}
               />

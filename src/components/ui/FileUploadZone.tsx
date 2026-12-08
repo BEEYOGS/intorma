@@ -273,7 +273,7 @@ export function FileUploadZone({
                     {uploadState === 'uploading' ? (
                       <Loader2 aria-hidden="true" className="size-5 animate-spin" />
                     ) : uploadState === 'done' ? (
-                      <CheckCircle2 aria-hidden="true" className="size-5 text-emerald-500" />
+                      <CheckCircle2 aria-hidden="true" className="size-5 text-[var(--success)]" />
                     ) : (
                       <FileCheck2 aria-hidden="true" className="size-5" />
                     )}
@@ -306,7 +306,7 @@ export function FileUploadZone({
                   type="button"
                   onClick={clearFile}
                   aria-label="Hapus file"
-                  className="inline-flex size-8 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-500 hover:text-red-500 hover:border-red-500/40 cursor-pointer"
+                  className="inline-flex size-8 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-500 hover:text-[var(--danger)] hover:border-[var(--danger)]/40 cursor-pointer"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -323,7 +323,7 @@ export function FileUploadZone({
             )}
 
             {uploadNotice && (
-              <p className="text-xs text-amber-600 dark:text-amber-400">{uploadNotice}</p>
+              <p className="text-xs text-[var(--warning-fg)]">{uploadNotice}</p>
             )}
           </div>
         ) : (

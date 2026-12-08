@@ -47,9 +47,9 @@ function StageBadge({ stage }: { stage: DesignStage }) {
   const tone: Record<DesignStage, string> = {
     brief: 'border-zinc-300 bg-zinc-500/10 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
     desain: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
-    verifikasi: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-    revisi: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
-    siap: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    verifikasi: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+    revisi: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+    siap: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
     tidak_wajib: 'border-zinc-300 bg-transparent text-zinc-500 dark:border-zinc-700',
   };
   return (
@@ -73,11 +73,11 @@ function MetricCard({
 }) {
   const toneClass =
     tone === 'danger'
-      ? 'text-red-600 dark:text-red-400'
+      ? 'text-[var(--danger-fg)]'
       : tone === 'warn'
-        ? 'text-amber-600 dark:text-amber-400'
+        ? 'text-[var(--warning-fg)]'
         : tone === 'ok'
-          ? 'text-emerald-600 dark:text-emerald-400'
+          ? 'text-[var(--success-fg)]'
           : 'text-[var(--text-primary)]';
   return (
     <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5">
@@ -223,11 +223,11 @@ export function AdminStudioPage() {
         </div>
 
         {alerts.length > 0 && (
-          <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3.5">
+          <section className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-3.5">
             <div className="flex items-center gap-2">
-              <AlertTriangle aria-hidden="true" className="size-4 text-amber-600 dark:text-amber-400" />
-              <h2 className="text-sm font-semibold text-amber-800 dark:text-amber-200">Peringatan sebelum produksi</h2>
-              <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300">{alerts.length}</span>
+              <AlertTriangle aria-hidden="true" className="size-4 text-[var(--warning-fg)]" />
+              <h2 className="text-sm font-semibold text-[var(--warning-fg)]">Peringatan sebelum produksi</h2>
+              <span className="rounded-full bg-[var(--warning)]/15 px-1.5 py-0.5 font-mono text-[10px] text-[var(--warning)]">{alerts.length}</span>
             </div>
             <ul className="mt-2 grid gap-1 sm:grid-cols-2">
               {alerts.slice(0, 6).map((alert) => (
@@ -235,7 +235,7 @@ export function AdminStudioPage() {
                   <button
                     type="button"
                     onClick={() => setSelected(alert.orderCode)}
-                    className="w-full text-left text-xs text-amber-800 underline-offset-2 hover:underline dark:text-amber-200"
+                    className="w-full text-left text-xs text-[var(--warning-fg)] underline-offset-2 hover:underline"
                   >
                     {alert.message}
                   </button>
@@ -297,7 +297,7 @@ export function AdminStudioPage() {
                 >
                   <UsersRound aria-hidden="true" className="size-3" />
                   {name} · {stat.total}
-                  {stat.revisi > 0 && <span className="text-red-600 dark:text-red-400">· {stat.revisi} revisi</span>}
+                  {stat.revisi > 0 && <span className="text-[var(--danger-fg)]">· {stat.revisi} revisi</span>}
                 </button>
               ))}
             </div>
@@ -325,8 +325,8 @@ export function AdminStudioPage() {
                           {deadline && (
                             <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
                               deadline.tone === 'overdue'
-                                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
-                                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                ? 'bg-[var(--danger)]/10 text-[var(--danger-fg)]'
+                                : 'bg-[var(--warning)]/10 text-[var(--warning-fg)]'
                             }`}>
                               <Clock3 aria-hidden="true" className="size-3" />
                               {deadline.label}
@@ -354,7 +354,7 @@ export function AdminStudioPage() {
                       </p>
                     )}
                     {blocker && order.workflow.design_stage === 'verifikasi' && (
-                      <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+                      <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-[var(--warning-fg)]">
                         <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
                         {blocker}
                       </p>
@@ -455,7 +455,7 @@ export function AdminStudioPage() {
               />
 
               {selectedOrder.workflow.design_stage === 'siap' && (
-                <p className="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                <p className="flex items-center gap-1.5 rounded-md border border-[var(--success)]/30 bg-[var(--success)]/5 px-3 py-2 text-xs text-[var(--success)]">
                   <CheckCircle2 aria-hidden="true" className="size-3.5" />
                   Desain terverifikasi dan siap masuk produksi.
                 </p>

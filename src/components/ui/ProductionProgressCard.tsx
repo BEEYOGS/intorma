@@ -55,7 +55,7 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
         <div
           className={`h-full rounded-full transition-[width] duration-700 ease-out ${
             progress.complete
-              ? 'bg-emerald-500'
+              ? 'bg-[var(--success)]'
               : 'bg-[var(--accent)] dark:bg-[var(--accent)]'
           }`}
           style={{ width: `${progress.percent}%` }}
@@ -68,7 +68,7 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
             key={task.id}
             className={`flex items-start gap-2.5 rounded-md border px-3 py-2 transition-colors ${
               task.done
-                ? 'border-emerald-500/20 bg-emerald-500/[0.04]'
+                ? 'border-[var(--success)]/20 bg-[var(--success)]/[0.04]'
                 : 'border-[var(--border)] bg-[var(--bg)]'
             }`}
           >
@@ -76,7 +76,7 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
               aria-hidden="true"
               className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border ${
                 task.done
-                  ? 'border-emerald-500 bg-emerald-500 text-white'
+                  ? 'border-[var(--success)] bg-[var(--success)] text-[var(--on-status)]'
                   : 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-muted)]'
               }`}
             >
@@ -93,7 +93,7 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
                 {task.label}
               </p>
               {task.done && task.done_at && (
-                <p className="mt-0.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                <p className="mt-0.5 font-mono text-[10px] text-[var(--success-fg)]">
                   Selesai {tanggalJam(task.done_at)}
                 </p>
               )}
@@ -104,7 +104,7 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
       </ol>
 
       {progress.complete && (
-        <p className="flex items-start gap-2 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-xs leading-relaxed text-emerald-700 dark:text-emerald-300">
+        <p className="flex items-start gap-2 rounded-md border border-[var(--success)]/25 bg-[var(--success)]/10 px-3 py-2 text-xs leading-relaxed text-[var(--success)]">
           <CheckCircle2 aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span>Checklist produksi lengkap. Terima kasih sudah sabar menunggu!</span>
         </p>

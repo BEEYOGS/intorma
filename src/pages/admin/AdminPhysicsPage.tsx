@@ -342,7 +342,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-red-600 dark:text-red-400">
+              <p className="text-xs text-[var(--danger-fg)]">
                 Isi jumlah lembar, gramatur, bulk, dan ukuran lebih dari 0.
               </p>
             )}
@@ -389,7 +389,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-red-600 dark:text-red-400">
+              <p className="text-xs text-[var(--danger-fg)]">
                 Diameter luar harus lebih besar dari inti; tebal dan lebar lebih dari 0.
               </p>
             )}
@@ -439,7 +439,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-red-600 dark:text-red-400">
+              <p className="text-xs text-[var(--danger-fg)]">
                 Luas dan pemakaian acuan harus lebih dari 0; cakupan 0-200%.
               </p>
             )}
@@ -487,7 +487,7 @@ export function AdminPhysicsPage() {
                 </Button>
               </>
             ) : (
-              <p className="text-xs text-red-600 dark:text-red-400">
+              <p className="text-xs text-[var(--danger-fg)]">
                 Suhu -10 sampai 70 C, kelembapan 0-100%, aliran udara 0-20 m/s.
               </p>
             )}

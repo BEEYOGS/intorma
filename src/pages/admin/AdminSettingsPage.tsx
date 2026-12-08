@@ -31,7 +31,7 @@ function GatewayStatusRow({
       </div>
       <span
         className={`shrink-0 font-mono text-[11px] font-medium ${
-          ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'
+          ok ? 'text-[var(--success-fg)]' : 'text-[var(--text-muted)]'
         }`}
       >
         {badge}
@@ -83,7 +83,7 @@ function AdminPasswordCard({ envManaged }: { envManaged: boolean }) {
       {envManaged ? (
         <p
           role="status"
-          className="mt-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300"
+          className="mt-3 rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 p-3 text-xs text-[var(--warning)]"
         >
           Password aktif berasal dari variabel <code>ADMIN_PASSWORD</code> di hosting, jadi tidak
           bisa diubah dari sini. Ubah di dashboard hosting lalu deploy ulang, atau hapus variabel
@@ -122,7 +122,7 @@ function AdminPasswordCard({ envManaged }: { envManaged: boolean }) {
             />
           </FormField>
           {error && (
-            <p role="alert" className="text-xs text-red-600 dark:text-red-400 sm:col-span-3">
+            <p role="alert" className="text-xs text-[var(--danger-fg)] sm:col-span-3">
               {error}
             </p>
           )}

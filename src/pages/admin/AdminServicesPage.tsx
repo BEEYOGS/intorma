@@ -238,7 +238,7 @@ export function AdminServicesPage() {
           </div>
           <div className="bg-[var(--bg)] p-4">
             <p className="text-xs text-[var(--text-muted)]">Aktif di Katalog</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[var(--success-fg)]">
               {activeCount}
             </p>
           </div>
@@ -258,11 +258,11 @@ export function AdminServicesPage() {
 
         {/* Audit konfigurasi harga — temuan dihitung server dari data terbaru. */}
         {pricingAudit && pricingAudit.warnings.length > 0 && (
-          <section className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
+          <section className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/5 p-4">
             <div className="flex items-start gap-2">
               <AlertTriangle
                 aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]"
               />
               <div>
                 <p className="text-sm font-semibold text-[var(--text-primary)]">
@@ -286,8 +286,8 @@ export function AdminServicesPage() {
                     <span
                       className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
                         warning.level === 'error'
-                          ? 'bg-red-500/15 text-red-600 dark:text-red-400'
-                          : 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                          ? 'bg-[var(--danger)]/15 text-[var(--danger-fg)]'
+                          : 'bg-[var(--warning)]/20 text-[var(--warning-fg)]'
                       }`}
                     >
                       {warning.level === 'error' ? 'Error' : 'Catatan'}
@@ -384,7 +384,7 @@ export function AdminServicesPage() {
                       onClick={() => handleToggleActive(svc)}
                       className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
                         svc.active
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                          ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]'
                           : 'border-[var(--border)] text-[var(--text-muted)]'
                       }`}
                     >
@@ -442,7 +442,7 @@ export function AdminServicesPage() {
                       type="button"
                       onClick={() => setDeleteTarget(svc)}
                       aria-label={`Hapus ${svc.name}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger-fg)] hover:bg-[var(--danger)]/10 cursor-pointer"
                     >
                       <Trash2 className="size-3.5" />
                       <span>Hapus</span>
@@ -515,7 +515,7 @@ export function AdminServicesPage() {
                           onClick={() => handleToggleActive(svc)}
                           className={`inline-flex items-center gap-1.5 text-xs font-medium cursor-pointer ${
                             svc.active
-                              ? 'text-emerald-600 dark:text-emerald-400'
+                              ? 'text-[var(--success-fg)]'
                               : 'text-[var(--text-muted)]'
                           }`}
                         >
@@ -536,7 +536,7 @@ export function AdminServicesPage() {
                             type="button"
                             onClick={() => setDeleteTarget(svc)}
                             aria-label={`Hapus ${svc.name}`}
-                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>

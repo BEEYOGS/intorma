@@ -21,7 +21,7 @@ export const EVENT_TYPE_META: Record<
 > = {
   'libur-nasional': {
     label: 'Libur nasional',
-    className: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
+    className: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
   },
   'hari-nasional': {
     label: 'Hari nasional',
@@ -33,7 +33,7 @@ export const EVENT_TYPE_META: Record<
   },
   'momen-komersial': {
     label: 'Momen kampanye',
-    className: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    className: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
   },
 };
 

@@ -47,7 +47,7 @@ export function ConfirmationDialog({
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             {destructive && (
-              <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-red-500/10 text-red-600 dark:text-red-400">
+              <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--danger)]/10 text-[var(--danger)]">
                 <AlertTriangle aria-hidden="true" className="size-4" />
               </div>
             )}

@@ -70,8 +70,8 @@ const CATEGORY_LABELS = Object.fromEntries(
 const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
   draft: 'border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
   dipesan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
-  diterima: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  dibatalkan: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
+  diterima: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
+  dibatalkan: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
 };
 
 function formatQtyUnit(value: number, unit: string) {
@@ -371,7 +371,7 @@ function PurchaseOrderDialog({
                     type="button"
                     onClick={() => setLines((prev) => (prev.length === 1 ? prev.map((entry, i) => (i === 0 ? { item_id: '', quantity: '1', unit_cost: '' } : entry)) : prev.filter((_, i) => i !== index)))}
                     aria-label={`Hapus baris ${index + 1}`}
-                    className="comfort-target flex size-9 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-600 cursor-pointer"
+                    className="comfort-target flex size-9 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] cursor-pointer"
                   >
                     <X className="size-4" />
                   </button>
@@ -392,7 +392,7 @@ function PurchaseOrderDialog({
         </div>
 
         {error && (
-          <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">{error}</p>
+          <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">{error}</p>
         )}
 
         <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
@@ -517,7 +517,7 @@ function SupplierDialog({
         <FormField id="supplier-notes" label="Catatan">
           <Textarea id="supplier-notes" value={form.notes} onChange={(event) => update('notes', event.target.value)} placeholder="Kondisi pembayaran, jam kirim, dll." maxLength={300} className="min-h-20" />
         </FormField>
-        {error && <p role="alert" className="rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-[var(--border)] pt-4">
           <Button variant="secondary" onClick={onClose} disabled={saving}>Batal</Button>
           <Button type="submit" loading={saving}>Simpan pemasok</Button>
@@ -557,7 +557,7 @@ function PurchaseOrderDetail({
               {purchaseOrderStatusLabel(order.status)}
             </span>
             {progress.partial && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-2.5 py-1 text-[11px] font-medium text-[var(--warning)]">
                 Diterima sebagian
               </span>
             )}
@@ -585,7 +585,7 @@ function PurchaseOrderDetail({
               <p className="text-[var(--text-muted)]">Progres penerimaan</p>
               <p className="mt-1 text-[var(--text-primary)]"><span className="font-mono font-semibold tabular-nums">{progress.lines_complete}</span> / {progress.lines_total} baris selesai</p>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
-                <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${progress.percent}%` }} />
+                <div className="h-full rounded-full bg-[var(--success)] transition-[width]" style={{ width: `${progress.percent}%` }} />
               </div>
               <p className="mt-1 text-[var(--text-muted)]">{rupiah(calculateReceivedPurchaseOrderTotal(order.lines))} sudah masuk stok</p>
             </div>
@@ -611,7 +611,7 @@ function PurchaseOrderDetail({
                       <td className="px-3 py-2.5 text-[var(--text-primary)]">{line.item_name}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.quantity, line.unit)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{formatQtyUnit(line.received_quantity, line.unit)}</td>
-                      <td className={`px-3 py-2.5 text-right tabular-nums ${remaining > 0 ? 'font-medium text-amber-700 dark:text-amber-300' : 'text-[var(--text-muted)]'}`}>{formatQtyUnit(remaining, line.unit)}</td>
+                      <td className={`px-3 py-2.5 text-right tabular-nums ${remaining > 0 ? 'font-medium text-[var(--warning-fg)]' : 'text-[var(--text-muted)]'}`}>{formatQtyUnit(remaining, line.unit)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-secondary)]">{rupiah(line.unit_cost)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-[var(--text-primary)]">{rupiah(Math.round(line.quantity * line.unit_cost))}</td>
                     </tr>
@@ -635,12 +635,12 @@ function PurchaseOrderDetail({
           )}
 
           {order.status === 'diterima' ? (
-            <div className="flex items-start gap-2.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-emerald-700 dark:text-emerald-300">
+            <div className="flex items-start gap-2.5 rounded-md border border-[var(--success)]/30 bg-[var(--success)]/5 p-3 text-xs text-[var(--success)]">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
               <p>Semua barang sudah diterima dan stok untuk {order.lines.length} bahan bertambah otomatis.</p>
             </div>
           ) : progress.partial && (order.status === 'draft' || order.status === 'dipesan') ? (
-            <div className="flex items-start gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
+            <div className="flex items-start gap-2.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-3 text-xs text-[var(--warning)]">
               <Truck className="mt-0.5 size-4 shrink-0" />
               <p>Sebagian barang sudah masuk stok. Terima sisa barang saat sudah tiba; status PO berubah menjadi diterima setelah semua baris lengkap.</p>
             </div>
@@ -763,7 +763,7 @@ function ReceivePurchaseOrderDialog({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-[var(--text-primary)]">{line.item_name}</p>
                   <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                    Dipesan {formatQtyUnit(line.quantity, line.unit)} · diterima {formatQtyUnit(line.received_quantity, line.unit)} · sisa <span className="font-medium text-amber-700 dark:text-amber-300">{formatQtyUnit(remaining, line.unit)}</span>
+                    Dipesan {formatQtyUnit(line.quantity, line.unit)} · diterima {formatQtyUnit(line.received_quantity, line.unit)} · sisa <span className="font-medium text-[var(--warning-fg)]">{formatQtyUnit(remaining, line.unit)}</span>
                   </p>
                 </div>
                 <Input
@@ -791,7 +791,7 @@ function ReceivePurchaseOrderDialog({
               <span className="font-medium text-[var(--text-primary)]">{projected.lines_complete} / {projected.lines_total} baris · {projected.percent}%</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
-              <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${projected.percent}%` }} />
+              <div className="h-full rounded-full bg-[var(--success)] transition-[width]" style={{ width: `${projected.percent}%` }} />
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-[var(--text-muted)]">
               <span>Tambahan nilai stok</span>
@@ -800,7 +800,7 @@ function ReceivePurchaseOrderDialog({
           </div>
 
           {error && (
-            <div role="alert" className="flex items-start gap-2.5 rounded-md border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-300">
+            <div role="alert" className="flex items-start gap-2.5 rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3 text-xs text-[var(--danger)]">
               <CircleAlert className="mt-0.5 size-4 shrink-0" />
               <p>{error}</p>
             </div>
@@ -1064,7 +1064,7 @@ export function AdminProcurementPage() {
           </div>
           <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
             <p className="text-xs text-[var(--text-muted)]">Bahan perlu restok</p>
-            <p className={`mt-1 font-mono text-xl font-semibold tabular-nums sm:text-2xl ${restockPlan.length ? 'text-amber-600 dark:text-amber-400' : 'text-[var(--text-primary)]'}`}>{restockPlan.length}</p>
+            <p className={`mt-1 font-mono text-xl font-semibold tabular-nums sm:text-2xl ${restockPlan.length ? 'text-[var(--warning-fg)]' : 'text-[var(--text-primary)]'}`}>{restockPlan.length}</p>
           </div>
           <div className="min-w-0 bg-[var(--bg)] p-3.5 sm:p-4">
             <p className="text-xs text-[var(--text-muted)]">Pemasok aktif</p>
@@ -1134,7 +1134,7 @@ export function AdminProcurementPage() {
                       <div className="flex items-end justify-between gap-3 border-t border-[var(--border)] pt-2.5">
                         <div>
                           <p className="text-[11px] text-[var(--text-muted)]">{order.lines.length} bahan · tiba {tanggal(order.expected_at)}</p>
-                          {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">{orderReceiptHint(order)}</p>}
+                          {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-[var(--warning-fg)]">{orderReceiptHint(order)}</p>}
                           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Dibuat {tanggal(order.created_at)}</p>
                         </div>
                         <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</p>
@@ -1164,7 +1164,7 @@ export function AdminProcurementPage() {
                           <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span></td>
                           <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
                             {order.lines.length} bahan
-                            {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">{orderReceiptHint(order)}</p>}
+                            {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-[var(--warning-fg)]">{orderReceiptHint(order)}</p>}
                           </td>
                           <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{tanggal(order.expected_at)}</td>
                           <td className="px-4 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)]">{rupiah(order.total)}</td>
@@ -1182,7 +1182,7 @@ export function AdminProcurementPage() {
           <section className="space-y-4">
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-xs text-[var(--text-secondary)]">
               <div className="flex items-start gap-2.5">
-                <CircleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <CircleAlert className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
                 <p>Rencana restok otomatis menyorot bahan aktif dengan stok di bawah minimum. Target pengisian adalah dua kali batas minimum, dikurangi stok saat ini dan sisa barang yang belum diterima pada PO draft/dipesan.</p>
               </div>
             </div>
@@ -1196,13 +1196,13 @@ export function AdminProcurementPage() {
                   return (
                     <div key={entry.item.id} className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 items-start gap-3">
-                        <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${entry.urgency === 'kritis' ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
+                        <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${entry.urgency === 'kritis' ? 'bg-[var(--danger)]/10 text-[var(--danger)]' : 'bg-[var(--warning)]/10 text-[var(--warning)]'}`}>
                           <Boxes className="size-4" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-medium text-[var(--text-primary)]">{entry.item.name}</p>
-                            <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${entry.urgency === 'kritis' ? 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>{entry.urgency === 'kritis' ? 'Kritis' : 'Menipis'}</span>
+                            <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${entry.urgency === 'kritis' ? 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger)]' : 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]'}`}>{entry.urgency === 'kritis' ? 'Kritis' : 'Menipis'}</span>
                           </div>
                           <p className="mt-1 text-xs text-[var(--text-secondary)]">Stok {formatQtyUnit(entry.item.quantity, entry.item.unit)} · minimum {formatQtyUnit(entry.item.minimum_quantity, entry.item.unit)}{entry.incoming_quantity > 0 ? ` · ${formatQty(entry.incoming_quantity)} ${entry.item.unit} dalam PO` : ''}</p>
                           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{CATEGORY_LABELS[entry.item.category] ?? entry.item.category} · target {formatQtyUnit(entry.target_quantity, entry.item.unit)}{estimated > 0 ? ` · estimasi ${rupiah(estimated)}` : ''}</p>
@@ -1247,7 +1247,7 @@ export function AdminProcurementPage() {
                             <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa nama kontak'}</p>
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${supplier.active ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-zinc-400/30 bg-zinc-500/10 text-zinc-500'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${supplier.active ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]' : 'border-zinc-400/30 bg-zinc-500/10 text-zinc-500'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
                       </div>
                       <dl className="mt-4 flex-1 space-y-1.5 text-xs">
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.wa || '-'}</dd></div>
@@ -1256,7 +1256,7 @@ export function AdminProcurementPage() {
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">PO berjalan</dt><dd className="text-right text-[var(--text-secondary)]">{supplierOrders.length}</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Tepat waktu</dt><dd className="text-right text-[var(--text-secondary)]">{performance?.on_time_percent != null ? `${performance.on_time_percent}% (${performance.on_time_orders}/${performance.scheduled_orders})` : '-'}</dd></div>
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">Lead time aktual</dt><dd className="text-right text-[var(--text-secondary)]">{performance?.avg_lead_days != null ? `${performance.avg_lead_days} hari` : '-'}</dd></div>
-                        {performance && performance.overdue_orders > 0 && <div className="flex justify-between gap-3"><dt className="text-amber-700 dark:text-amber-300">Terlambat</dt><dd className="text-right font-medium text-amber-700 dark:text-amber-300">{performance.overdue_orders} PO</dd></div>}
+                        {performance && performance.overdue_orders > 0 && <div className="flex justify-between gap-3"><dt className="text-[var(--warning-fg)]">Terlambat</dt><dd className="text-right font-medium text-[var(--warning-fg)]">{performance.overdue_orders} PO</dd></div>}
                       </dl>
                       {supplier.address && <p className="mt-2 line-clamp-2 text-[11px] text-[var(--text-muted)]">{supplier.address}</p>}
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">

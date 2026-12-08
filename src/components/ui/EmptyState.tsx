@@ -41,9 +41,9 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-3 rounded-lg border border-red-500/30 bg-red-500/5 p-5 text-sm"
+      className="flex flex-col items-start gap-3 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-5 text-sm"
     >
-      <div className="flex items-center gap-2 font-semibold text-red-600 dark:text-red-400">
+      <div className="flex items-center gap-2 font-semibold text-[var(--danger-fg)]">
         <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
         <span>{title}</span>
       </div>

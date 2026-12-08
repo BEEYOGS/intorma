@@ -252,15 +252,15 @@ export function AdminInventoryPage() {
         </div>
 
         {lowStockItems.length > 0 && (
-          <section aria-label="Peringatan stok menipis" className="rounded-lg border border-amber-500/35 bg-amber-500/5 p-4 sm:p-5">
+          <section aria-label="Peringatan stok menipis" className="rounded-lg border border-[var(--warning)]/35 bg-[var(--warning)]/5 p-4 sm:p-5">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300"><CircleAlert className="size-4" /></span>
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--warning)]/10 text-[var(--warning)]"><CircleAlert className="size-4" /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="text-sm font-semibold">Stok perlu diperiksa</h2>
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">{lowStockItems.length} bahan berada di atau di bawah batas minimum.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {lowStockItems.slice(0, 8).map((item) => (
-                    <button key={item.id} type="button" onClick={() => openMovement(item, 'in')} className="rounded-full border border-amber-500/30 bg-[var(--bg)] px-3 py-1.5 text-xs font-medium hover:bg-amber-500/10">
+                    <button key={item.id} type="button" onClick={() => openMovement(item, 'in')} className="rounded-full border border-[var(--warning)]/30 bg-[var(--bg)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--warning)]/10">
                       {item.name} · {formatStock(item.quantity)} {item.unit}
                     </button>
                   ))}
@@ -308,13 +308,13 @@ export function AdminInventoryPage() {
                           <h3 className="truncate text-sm font-semibold">{item.name}</h3>
                           <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">{CATEGORY_LABELS[item.category]}</span>
                           {!item.active && <span className="rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Diarsipkan</span>}
-                          {low && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">Stok menipis</span>}
+                          {low && <span className="rounded-full bg-[var(--warning)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--warning)]">Stok menipis</span>}
                         </div>
                         <p className="mt-1 text-xs text-[var(--text-muted)]">Batas minimum: {formatStock(item.minimum_quantity)} {item.unit} · Diperbarui {formatDate(item.updated_at)}</p>
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                         <div className="min-w-24 sm:text-right">
-                          <p className={`text-lg font-semibold tabular-nums ${low ? 'text-amber-700 dark:text-amber-300' : ''}`}>{formatStock(item.quantity)} <span className="text-xs font-normal text-[var(--text-secondary)]">{item.unit}</span></p>
+                          <p className={`text-lg font-semibold tabular-nums ${low ? 'text-[var(--warning-fg)]' : ''}`}>{formatStock(item.quantity)} <span className="text-xs font-normal text-[var(--text-secondary)]">{item.unit}</span></p>
                           <p className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Saldo saat ini</p>
                         </div>
                         <div className="flex items-center gap-1">
@@ -347,9 +347,9 @@ export function AdminInventoryPage() {
               {movements.slice(0, 30).map((movement) => (
                 <div key={movement.id} className="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${movement.type === 'in' ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-orange-500/10 text-orange-700 dark:text-orange-300'}`}>{movement.type === 'in' ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
+                    <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${movement.type === 'in' ? 'bg-[var(--success)]/10 text-[var(--success)]' : 'bg-[var(--info)]/10 text-[var(--info)]'}`}>{movement.type === 'in' ? <ArrowDownLeft className="size-4" /> : <ArrowUpRight className="size-4" />}</span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
+                      <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-[var(--success-fg)]' : 'text-[var(--info-fg)]'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
                       <p className="truncate text-xs text-[var(--text-secondary)]">{movement.note}</p>
                       {movement.order_code && <p className="mt-1 text-[10px] font-medium text-[var(--accent)] dark:text-[var(--accent)]">Pesanan terkait: {movement.order_code}</p>}
                     </div>
@@ -429,10 +429,10 @@ function SummaryCard({
   icon, label, value, detail, warning = false,
 }: { icon: React.ReactNode; label: string; value: string; detail: string; warning?: boolean }) {
   return (
-    <div className={`rounded-lg border p-4 ${warning ? 'border-amber-500/30 bg-amber-500/5' : 'border-[var(--border)] bg-[var(--bg)]'}`}>
+    <div className={`rounded-lg border p-4 ${warning ? 'border-[var(--warning)]/30 bg-[var(--warning)]/5' : 'border-[var(--border)] bg-[var(--bg)]'}`}>
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-medium text-[var(--text-secondary)]">{label}</p>
-        <span className={`flex size-8 items-center justify-center rounded-md ${warning ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : 'bg-[var(--surface-hover)] text-[var(--text-secondary)]'}`}>{icon}</span>
+        <span className={`flex size-8 items-center justify-center rounded-md ${warning ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : 'bg-[var(--surface-hover)] text-[var(--text-secondary)]'}`}>{icon}</span>
       </div>
       <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-[var(--text-muted)]">{detail}</p>

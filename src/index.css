@@ -17,9 +17,18 @@
   --accent-hover: #2e2e2e;
   --accent-soft: rgba(10, 10, 10, 0.06);
   --on-accent: #ffffff;
-  --danger: #b42318;
-  --success: #067647;
-  --warning: #b54708;
+  /* Aksen semantik. Monokrom tetap dominan; hanya makna status yang
+     mendapat warna, dan dipakai lewat var(--danger|success|warning|info). */
+  --accent-plus: #4a5ae8;
+  --on-status: #ffffff;
+  --danger: #c22a20;
+  --danger-fg: #a71f16;
+  --success: #0f9f5f;
+  --success-fg: #08754a;
+  --warning: #e39b0c;
+  --warning-fg: #96590a;
+  --info: #2563eb;
+  --info-fg: #1d4ed8;
   --art-main: #1d1d1d;
   --art-accent: #8f8f8f;
   --art-soft: #d9d9d9;
@@ -53,9 +62,16 @@ html.dark {
   --accent-hover: #d7d7d7;
   --accent-soft: rgba(255, 255, 255, 0.08);
   --on-accent: #080808;
-  --danger: #ff6b6b;
-  --success: #3ecf8e;
-  --warning: #f5a623;
+  --on-status: #0b0b0b;
+  --accent-plus: #a3aaff;
+  --danger: #ff6b5e;
+  --danger-fg: #ff8d82;
+  --success: #3ddc97;
+  --success-fg: #6ff0b8;
+  --warning: #ffc24d;
+  --warning-fg: #ffd47f;
+  --info: #7aa9ff;
+  --info-fg: #a8c6ff;
   --art-main: #ededed;
   --art-accent: #8a8a8a;
   --art-soft: #333333;

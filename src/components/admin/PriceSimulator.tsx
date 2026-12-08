@@ -217,7 +217,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
                 <div key={group.code} className="space-y-2">
                   <p className="text-xs font-medium text-[var(--text-primary)]">
                     {group.label}
-                    {group.required && <span className="ml-1 text-red-500">*</span>}
+                    {group.required && <span className="ml-1 text-[var(--danger)]">*</span>}
                   </p>
                   {group.select_type === 'single' && (
                     <Select
@@ -292,7 +292,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
           </div>
 
           {error && (
-            <p role="alert" className="flex items-start gap-2 rounded-md border border-red-500/40 bg-red-500/5 px-3 py-2 text-xs text-red-600 dark:text-red-400">
+            <p role="alert" className="flex items-start gap-2 rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/5 px-3 py-2 text-xs text-[var(--danger)]">
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               {error}
             </p>
@@ -305,8 +305,8 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                     priceMismatch
-                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                      : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      ? 'bg-[var(--warning)]/15 text-[var(--warning-fg)]'
+                      : 'bg-[var(--success)]/15 text-[var(--success-fg)]'
                   }`}
                 >
                   {priceMismatch ? (
@@ -340,12 +340,12 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
                   <span className="font-mono tabular-nums">{rupiah(result.subtotal)}</span>
                 </div>
                 {result.discount > 0 && (
-                  <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
+                  <div className="flex justify-between text-[var(--success-fg)]">
                     <span>Diskon {result.promoCode}</span>
                     <span className="font-mono tabular-nums">−{rupiah(result.discount)}</span>
                   </div>
                 )}
-                {result.promoError && <p className="text-xs text-amber-600 dark:text-amber-400">{result.promoError}</p>}
+                {result.promoError && <p className="text-xs text-[var(--warning-fg)]">{result.promoError}</p>}
                 <div className="flex justify-between font-semibold text-[var(--text-primary)]">
                   <span>Total</span>
                   <span className="font-mono tabular-nums">{rupiah(result.total)}</span>

@@ -315,7 +315,7 @@ export function BcaBankCard({
 
                 {/* Unboxed quiet metadata */}
                 <p className="flex items-center gap-1.5 font-mono text-[10px] text-[#e8cf7a]/85">
-                  <ShieldCheck aria-hidden="true" className="size-3 text-emerald-400" />
+                  <ShieldCheck aria-hidden="true" className="size-3 text-[var(--success)]" />
                   <span>Terverifikasi</span>
                   <span aria-hidden="true" className="opacity-50">·</span>
                   <span>BI-FAST · IDR</span>
@@ -360,13 +360,13 @@ export function BcaBankCard({
                   aria-label={`Salin nomor rekening ${bankName} ${bankAccount}`}
                   className={`rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     copied
-                      ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
+                      ? 'border-[var(--success)]/55 bg-[var(--success)]/20 text-[var(--success-fg)]'
                       : 'border-[#d4af37]/45 bg-[#d4af37]/14 text-[#fce8a6] hover:bg-[#d4af37]/28 hover:border-[#f3d16c]/75'
                   }`}
                 >
                   {copied ? (
                     <>
-                      <Check aria-hidden="true" className="size-3.5 text-emerald-300" />
+                      <Check aria-hidden="true" className="size-3.5 text-[var(--success-fg)]" />
                       <span>Disalin</span>
                     </>
                   ) : (
@@ -452,7 +452,7 @@ export function BcaBankCard({
                   onClick={handleCopy}
                   className="rounded-md inline-flex items-center gap-1.5 border border-[#d4af37]/45 bg-[#d4af37]/15 px-3 py-1.5 text-[11px] font-medium text-[#fce8a6] hover:bg-[#d4af37]/28 transition-colors cursor-pointer"
                 >
-                  {copied ? <Check className="size-3 text-emerald-300" /> : <Copy className="size-3" />}
+                  {copied ? <Check className="size-3 text-[var(--success-fg)]" /> : <Copy className="size-3" />}
                   <span>{copied ? 'Disalin' : 'Salin Rekening'}</span>
                 </button>
                 <AppLink

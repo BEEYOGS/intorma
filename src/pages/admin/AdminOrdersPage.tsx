@@ -94,7 +94,7 @@ function ChecklistMini({ tasks }: { tasks?: ProductionTask[] }) {
     <p
       title={`${progress.done} dari ${progress.total} tahap produksi selesai`}
       className={`mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] tabular-nums ${
-        progress.complete ? 'text-emerald-600 dark:text-emerald-400' : 'text-[var(--text-muted)]'
+        progress.complete ? 'text-[var(--success-fg)]' : 'text-[var(--text-muted)]'
       }`}
     >
       <ListChecks aria-hidden="true" className="size-3" />
@@ -108,7 +108,7 @@ function QcOrderBadge({ qc, status }: { qc?: Order['qc']; status: OrderStatus })
   const qcStatus = qc?.status ?? 'tidak_wajib';
   if (qcStatus === 'rework') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
         <ShieldCheck aria-hidden="true" className="size-3" />
         QC rework
       </p>
@@ -116,7 +116,7 @@ function QcOrderBadge({ qc, status }: { qc?: Order['qc']; status: OrderStatus })
   }
   if (qcStatus === 'belum' && (status === 'dikerjakan' || status === 'revisi')) {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--warning)]">
         <ShieldCheck aria-hidden="true" className="size-3" />
         QC belum
       </p>
@@ -130,7 +130,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   const stage = workflow.design_stage;
   if (stage === 'revisi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
         <PenTool aria-hidden="true" className="size-3" />
         Revisi desain
       </p>
@@ -138,7 +138,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   }
   if (stage === 'verifikasi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--warning)]">
         <PenTool aria-hidden="true" className="size-3" />
         Cek desain
       </p>
@@ -146,7 +146,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   }
   if (stage === 'siap') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--success)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--success)]">
         <PenTool aria-hidden="true" className="size-3" />
         Desain siap
       </p>
@@ -166,7 +166,7 @@ function ProofOrderBadge({ status }: { status?: ProofStatus }) {
   }
   if (status === 'menunggu') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--warning)]">
         <FileCheck2 aria-hidden="true" className="size-3" />
         Menunggu approval
       </p>
@@ -601,7 +601,7 @@ export function AdminOrdersPage() {
             </div>
             <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
               <p className="text-xs text-[var(--text-muted)]">Menunggu Konfirmasi</p>
-              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--warning-fg)]">
                 <AnimatedNumber value={metrics.waitingCount} />
               </p>
             </div>
@@ -621,14 +621,14 @@ export function AdminOrdersPage() {
 
           {/* Pita fokus: membantu studio memprioritaskan pesanan yang mepet tenggat. */}
           {deadlineWatch.total > 0 && (
-            <div className="detail-rise flex flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="detail-rise flex flex-col gap-3 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
-                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--warning)]/15 text-[var(--warning)]">
                   <AlertTriangle aria-hidden="true" className="size-4" />
                 </span>
                 <div>
                   <p className="flex items-center gap-1.5 text-sm font-semibold">
-                    <span className="live-dot text-amber-500" aria-hidden="true" />
+                    <span className="live-dot text-[var(--warning)]" aria-hidden="true" />
                     Ada yang perlu ditengok
                   </p>
                   <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -644,7 +644,7 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setFilter('overdue')}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-red-500/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--danger)]/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer"
                   >
                     Terlambat · {deadlineWatch.overdue}
                   </button>
@@ -653,7 +653,7 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setFilter('soon')}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/10 dark:text-amber-300 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--bg)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--warning)] transition-colors hover:bg-[var(--warning)]/10 cursor-pointer"
                   >
                     Segera · {deadlineWatch.soon}
                   </button>
@@ -699,7 +699,7 @@ export function AdminOrdersPage() {
               >
                 <div
                   className={`h-full rounded-full transition-[width] duration-500 ${
-                    checklistWatch.percent === 100 ? 'bg-emerald-500' : 'bg-[var(--accent)]'
+                    checklistWatch.percent === 100 ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'
                   }`}
                   style={{ width: `${checklistWatch.percent}%` }}
                 />
@@ -717,7 +717,7 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => setFilter('qc')}
-                    className="rounded-md border border-red-500/30 bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-semibold text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400 cursor-pointer"
+                    className="rounded-md border border-[var(--danger)]/30 bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-semibold text-[var(--danger)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer"
                   >
                     Tinjau {qcStats.rework} rework
                   </button>
@@ -738,7 +738,7 @@ export function AdminOrdersPage() {
                     </button>
                   )}
                   {checklistWatch.completeOrders > 0 && (
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded-full border border-[var(--success)]/30 bg-[var(--success)]/10 px-2 py-1 font-mono text-[10px] font-semibold text-[var(--success)]">
                       {checklistWatch.completeOrders} siap diserahkan
                     </span>
                   )}
@@ -952,7 +952,7 @@ export function AdminOrdersPage() {
                             <ChecklistMini tasks={o.production_tasks} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
-   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
      <span className="live-dot" aria-hidden="true" />
      {messageUnread[o.code]} pesan baru
    </p>
@@ -966,9 +966,9 @@ export function AdminOrdersPage() {
                           <span
                             className={`font-mono text-[11px] font-medium ${
                               o.paid
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-[var(--success-fg)]'
                                 : o.payment_status === 'pending_review'
-                                  ? 'text-amber-600 dark:text-amber-400'
+                                  ? 'text-[var(--warning-fg)]'
                                   : 'text-[var(--text-muted)]'
                             }`}
                           >
@@ -993,9 +993,9 @@ export function AdminOrdersPage() {
                             title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
                             className={`font-mono text-[11px] ${
                               sla.tone === 'overdue'
-                                ? 'text-red-600 dark:text-red-400'
+                                ? 'text-[var(--danger-fg)]'
                                 : sla.tone === 'soon'
-                                  ? 'text-amber-600 dark:text-amber-400'
+                                  ? 'text-[var(--warning-fg)]'
                                   : 'text-[var(--text-muted)]'
                             }`}
                           >
@@ -1003,7 +1003,7 @@ export function AdminOrdersPage() {
                           </p>
                         )}
                         {o.cancel_requested_at && (
-                          <p className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                          <p className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--warning)]">
                             <AlertTriangle aria-hidden="true" className="size-3" />
                             Minta batal
                           </p>
@@ -1087,7 +1087,7 @@ export function AdminOrdersPage() {
                             <ChecklistMini tasks={o.production_tasks} />
  </div>
  {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
-   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-red-600 dark:text-red-400">
+   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
      <span className="live-dot" aria-hidden="true" />
      {messageUnread[o.code]} pesan baru
    </p>
@@ -1106,9 +1106,9 @@ export function AdminOrdersPage() {
                                 title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
                                 className={`font-mono text-[11px] ${
                                   sla.tone === 'overdue'
-                                    ? 'text-red-600 dark:text-red-400'
+                                    ? 'text-[var(--danger-fg)]'
                                     : sla.tone === 'soon'
-                                      ? 'text-amber-600 dark:text-amber-400'
+                                      ? 'text-[var(--warning-fg)]'
                                       : 'text-[var(--text-muted)]'
                                 }`}
                               >
@@ -1119,7 +1119,7 @@ export function AdminOrdersPage() {
                           <td className="px-3 py-3 whitespace-nowrap">
                             <StatusBadge status={o.status} compact />
                             {o.cancel_requested_at && (
-                              <span className="mt-1 flex items-center gap-1 font-mono text-[10px] text-amber-600 dark:text-amber-400">
+                              <span className="mt-1 flex items-center gap-1 font-mono text-[10px] text-[var(--warning-fg)]">
                                 <AlertTriangle aria-hidden="true" className="size-3" />
                                 Minta batal
                               </span>
@@ -1129,9 +1129,9 @@ export function AdminOrdersPage() {
                             <span
                               className={`font-mono font-medium ${
                                 o.paid
-                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  ? 'text-[var(--success-fg)]'
                                   : o.payment_status === 'pending_review'
-                                    ? 'text-amber-600 dark:text-amber-400'
+                                    ? 'text-[var(--warning-fg)]'
                                     : 'text-[var(--text-muted)]'
                               }`}
                             >
@@ -1395,23 +1395,23 @@ export function AdminOrdersPage() {
 
             {/* Permintaan pembatalan dari pelanggan */}
             {activeOrder.cancel_requested_at && (
-              <div className="rounded-md border border-amber-500/40 bg-amber-500/[0.08] p-4 space-y-3">
+              <div className="rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/[0.08] p-4 space-y-3">
                 <div className="flex items-start gap-2.5">
-                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+                    <p className="text-sm font-semibold text-[var(--warning-fg)]">
                       Pelanggan meminta pembatalan
                     </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-amber-700 dark:text-amber-300">
+                    <p className="mt-0.5 font-mono text-[11px] text-[var(--warning-fg)]">
                       Diajukan {tanggalJam(activeOrder.cancel_requested_at)}
                     </p>
                   </div>
                 </div>
-                <p className="whitespace-pre-line rounded-md border border-amber-500/25 bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                <p className="whitespace-pre-line rounded-md border border-[var(--warning)]/25 bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                   {activeOrder.cancel_reason || 'Tanpa alasan tertulis.'}
                 </p>
                 {activeOrder.paid && (
-                  <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-200">
+                  <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
                     Pesanan sudah lunas. Siapkan pengembalian dana atau kredit produksi sebelum menyetujui pembatalan.
                   </p>
                 )}
@@ -1458,12 +1458,12 @@ export function AdminOrdersPage() {
                   ))}
                 </Select>
                 {editStatus === 'selesai' && workflowCompletionBlocker(activeOrder.workflow) && (
-                  <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+                  <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
                     {workflowCompletionBlocker(activeOrder.workflow)}
                   </p>
                 )}
                 {editStatus === 'selesai' && qcCompletionBlocker(activeOrder.qc) && (
-                  <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+                  <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
                     {qcCompletionBlocker(activeOrder.qc)}
                   </p>
                 )}
@@ -1510,7 +1510,7 @@ export function AdminOrdersPage() {
                     <button
                       type="button"
                       onClick={() => setEditDeadline('')}
-                      className="rounded-md px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-muted)] transition-colors hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                      className="rounded-md px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--danger-fg)] cursor-pointer"
                     >
                       Kosongkan
                     </button>

@@ -880,7 +880,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
             <span
               className={
                 supportsBack
-                  ? 'rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  ? 'rounded-full border border-[var(--success)]/30 bg-[var(--success)]/[0.08] px-2 py-0.5 text-[10px] font-medium text-[var(--success-fg)]'
                   : 'rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-muted)]'
               }
             >
@@ -1200,7 +1200,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
               </button>
             )}
           </div>
-          {fileError && <p className="text-red-600">{fileError}</p>}
+          {fileError && <p className="text-[var(--danger-fg)]">{fileError}</p>}
           {artwork && check ? (
             <div className="grid gap-1 text-[var(--text-muted)]">
               <p className="truncate text-[var(--text-primary)]" title={artwork.name}>

@@ -200,7 +200,7 @@ export function AdminPromosPage() {
                         onClick={() => handleToggle(p)}
                         className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer transition-colors ${
                           p.active
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]'
                             : 'border-[var(--border)] text-[var(--text-muted)]'
                         }`}
                       >
@@ -237,7 +237,7 @@ export function AdminPromosPage() {
                         type="button"
                         onClick={() => setDeleteTarget(p)}
                         aria-label={`Hapus ${p.code}`}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--danger-fg)] hover:bg-[var(--danger)]/10 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                         <span>Hapus</span>
@@ -289,7 +289,7 @@ export function AdminPromosPage() {
                             onClick={() => handleToggle(p)}
                             className={`text-xs font-medium cursor-pointer ${
                               p.active
-                                ? 'text-emerald-600 dark:text-emerald-400'
+                                ? 'text-[var(--success-fg)]'
                                 : 'text-[var(--text-muted)]'
                             }`}
                           >
@@ -301,7 +301,7 @@ export function AdminPromosPage() {
                             type="button"
                             onClick={() => setDeleteTarget(p)}
                             aria-label={`Hapus ${p.code}`}
-                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--danger)]/10 hover:text-[var(--danger-fg)] cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
