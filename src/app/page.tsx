@@ -17,10 +17,12 @@ import { ProductIllustration } from "@/components/ProductIllustration";
 import { BankLogo } from "@/components/BankLogo";
 import { CopyTextButton } from "@/components/CopyTextButton";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
+import { StorefrontServices } from "@/components/StorefrontServices";
 import { isAdmin } from "@/lib/auth";
 import { getServices } from "@/lib/db";
 import { sql } from "@/lib/db";
 import { priceLabel } from "@/lib/pricing";
+import { WA_NUMBER } from "@/lib/site";
 
 export const metadata = {
   alternates: { canonical: "/" },
@@ -48,6 +50,18 @@ export default async function ProductPage() {
     `.then((rows) => rows as Array<{ name: string; rating: number; comment: string; created_at: string | Date; service: string | null }>),
   ]);
   const featuredServices = services.slice(0, 9);
+  const storefrontServices = services.map((svc) => {
+    const mode = svc.pricing_model ?? svc.pricing_mode;
+    const rate = Math.round(Number(svc.price_from ?? 0));
+    return {
+      id: svc.id,
+      name: svc.name,
+      blurb: svc.blurb,
+      days: svc.days,
+      priceText: priceLabel(svc),
+      unitPrice: rate > 0 && mode !== "area" && mode !== "per_unit" ? rate : null,
+    };
+  });
   const serviceHighlights = [
     {
       icon: Layers3,
@@ -180,35 +194,7 @@ export default async function ProductPage() {
             Pilih bahan, ukuran, finishing, dan jumlah—total dihitung otomatis sebelum kamu membayar.
           </p>
 
-          <div data-motion="stagger" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-[var(--border)] border border-[var(--border)] rounded-[var(--radius-sharp)] overflow-hidden">
-            {featuredServices.map((svc) => (
-              <Link
-                key={svc.id}
-                href={`/order?layanan=${svc.id}`}
-                data-motion="reveal"
-                className="card-lift group bg-[var(--panel)] p-5 sm:p-6 hover:bg-[var(--panel-2)]"
-              >
-                <div className="relative mb-4 grid h-32 place-items-center overflow-hidden rounded-tag-sm border border-line bg-white/[0.015] px-4 text-[var(--text-2)] transition-colors group-hover:text-[var(--text)]">
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 opacity-[0.16]"
-                    style={{
-                      backgroundImage: "radial-gradient(currentColor 0.6px, transparent 0.6px)",
-                      backgroundSize: "11px 11px",
-                    }}
-                  />
-                  <ProductIllustration service={svc} className="relative h-24 w-full max-w-[220px]" />
-                  <ArrowUpRight aria-hidden className="absolute right-3 top-3 size-4 text-[var(--text-3)] transition-colors group-hover:text-[var(--accent-2)]" />
-                </div>
-                <h3 className="text-base font-medium text-[var(--text)] mb-1">{svc.name}</h3>
-                <p className="text-xs text-[var(--text-3)] leading-relaxed min-h-[2.5rem]">{svc.blurb}</p>
-                <div className="flex items-center justify-between mt-4">
-                  <span className="mono text-sm text-[var(--accent-2)]">{priceLabel(svc)}</span>
-                  <span className="text-xs text-[var(--text-3)]">± {svc.days} hari</span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <StorefrontServices services={storefrontServices} featuredCount={9} waNumber={WA_NUMBER} />
           {services.length > featuredServices.length && (
             <p className="mt-4 text-xs text-[var(--text-3)]">
               Menampilkan <span data-motion="count" suppressHydrationWarning>{featuredServices.length}</span> dari{" "}
