@@ -1,94 +1,109 @@
-// Warna status memakai padanan semantik (title case) di atas tema monokrom.
-// `printColor` adalah versi gelap yang tetap terbaca di atas kertas putih.
-export const STATUSES = ["menunggu", "dikerjakan", "revisi", "selesai", "batal"] as const;
-export type Status = (typeof STATUSES)[number];
-export type StatusIconName = "clock" | "brush" | "rotate" | "check" | "ban";
+import type { OrderStatus } from './types';
+
+export const STATUSES: readonly OrderStatus[] = [
+  'menunggu',
+  'dikerjakan',
+  'revisi',
+  'selesai',
+  'batal',
+] as const;
+
+export type StatusIconName = 'clock' | 'hammer' | 'rotate' | 'check' | 'ban';
 
 export const STATUS_META: Record<
-  Status,
+  OrderStatus,
   {
     label: string;
     short: string;
     color: string;
-    /** Warna teks di atas kertas putih (nota HTML dan PDF). */
     printColor: string;
-    soft: string;
+    bgClass: string;
+    textClass: string;
+    borderClass: string;
     icon: StatusIconName;
     wa: (code: string, name: string) => string;
   }
 > = {
   menunggu: {
-    label: "Menunggu konfirmasi",
-    short: "Menunggu",
-    color: "#f59e0b",
-    printColor: "#92400e",
-    soft: "rgba(245, 158, 11, 0.14)",
-    icon: "clock",
-    wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal harga dan jadwal.`,
+    label: 'Menunggu konfirmasi',
+    short: 'Menunggu',
+    color: '#f59e0b',
+    printColor: '#92400e',
+    bgClass: 'bg-amber-500/10',
+    textClass: 'text-amber-600 dark:text-amber-400',
+    borderClass: 'border-amber-500/30',
+    icon: 'clock',
+    wa: (c, n) =>
+      `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal jadwal produksi.`,
   },
   dikerjakan: {
-    label: "Sedang dikerjakan",
-    short: "Dikerjakan",
-    color: "#3291ff",
-    printColor: "#1d4ed8",
-    soft: "rgba(0, 112, 243, 0.14)",
-    icon: "brush",
-    wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan.`,
+    label: 'Sedang dikerjakan',
+    short: 'Dikerjakan',
+    color: 'var(--accent)',
+    printColor: '#0a0a0a',
+    bgClass: 'bg-[var(--accent)]/10',
+    textClass: 'text-[var(--accent)] dark:text-[var(--accent)]',
+    borderClass: 'border-[var(--accent)]/30',
+    icon: 'hammer',
+    wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`,
   },
   revisi: {
-    label: "Revisi",
-    short: "Revisi",
-    color: "#a78bfa",
-    printColor: "#6d28d9",
-    soft: "rgba(167, 139, 250, 0.14)",
-    icon: "rotate",
+    label: 'Revisi',
+    short: 'Revisi',
+    color: 'var(--accent)',
+    printColor: '#0a0a0a',
+    bgClass: 'bg-[var(--accent)]/10',
+    textClass: 'text-[var(--accent)] dark:text-[var(--accent)]',
+    borderClass: 'border-[var(--accent)]/30',
+    icon: 'rotate',
     wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`,
   },
   selesai: {
-    label: "Selesai",
-    short: "Selesai",
-    color: "#22c55e",
-    printColor: "#15803d",
-    soft: "rgba(34, 197, 94, 0.14)",
-    icon: "check",
-    wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final dikirim lewat chat ini.`,
+    label: 'Selesai',
+    short: 'Selesai',
+    color: '#22c55e',
+    printColor: '#15803d',
+    bgClass: 'bg-emerald-500/10',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
+    borderClass: 'border-emerald-500/30',
+    icon: 'check',
+    wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final atau jadwal pengambilan siap dikirim.`,
   },
   batal: {
-    label: "Dibatalkan",
-    short: "Batal",
-    color: "#ef4444",
-    printColor: "#b91c1c",
-    soft: "rgba(239, 68, 68, 0.14)",
-    icon: "ban",
+    label: 'Dibatalkan',
+    short: 'Batal',
+    color: '#ef4444',
+    printColor: '#b91c1c',
+    bgClass: 'bg-red-500/10',
+    textClass: 'text-red-600 dark:text-red-400',
+    borderClass: 'border-red-500/30',
+    icon: 'ban',
     wa: (c, n) => `Halo ${n}, pesanan ${c} dibatalkan. Kalau ini keliru, balas chat ini.`,
   },
 };
 
-export const isStatus = (s: string): s is Status => (STATUSES as readonly string[]).includes(s);
+export function isStatus(value: string): value is OrderStatus {
+  return (STATUSES as readonly string[]).includes(value);
+}
 
-export const asStatus = (s: string): Status => (isStatus(s) ? s : "menunggu");
+export function asStatus(value: string): OrderStatus {
+  return isStatus(value) ? value : 'menunggu';
+}
 
-/** Transisi lanjutan yang diizinkan. Sumber tunggal untuk UI dan server action. */
-export const NEXT_STATUS: Record<Status, readonly Status[]> = {
-  menunggu: ["dikerjakan", "batal"],
-  dikerjakan: ["selesai", "revisi"],
-  revisi: ["dikerjakan", "selesai"],
-  selesai: ["dikerjakan"],
-  batal: ["menunggu"],
+export const NEXT_STATUS: Record<OrderStatus, readonly OrderStatus[]> = {
+  menunggu: ['dikerjakan', 'batal'],
+  dikerjakan: ['selesai', 'revisi', 'batal'],
+  revisi: ['dikerjakan', 'selesai', 'batal'],
+  selesai: ['dikerjakan'],
+  batal: ['menunggu'],
 };
 
-/**
- * Validasi transisi dipakai ulang oleh aksi cepat, editor penuh, bulk update,
- * dan board. Status yang tidak berubah sengaja diizinkan supaya edit catatan,
- * harga, atau pembayaran tidak tertolak.
- */
 export function canTransition(from: string, to: string): boolean {
   if (!isStatus(from) || !isStatus(to)) return false;
   return from === to || NEXT_STATUS[from].includes(to);
 }
 
-/** Opsi yang boleh dipilih untuk suatu status saat ini (termasuk status itu sendiri). */
-export function allowedStatuses(current: string): readonly Status[] {
+export function allowedStatuses(current: string): readonly OrderStatus[] {
   if (!isStatus(current)) return STATUSES;
-  return [current, ...NEXT_STATUS[current].filter((status) => status !== current)];
+  return [current, ...NEXT_STATUS[current].filter((s) => s !== current)];
 }

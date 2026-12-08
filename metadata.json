@@ -1,0 +1,6 @@
+{
+  "name": "in.torma — Studio Desain & Cetak",
+  "description": "Studio desain dan cetak presisi di Indonesia. Hitung spesifikasi otomatis, pesan online, dan pantau progres produksi secara transparan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

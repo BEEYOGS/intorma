@@ -1,0 +1,475 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardCopy,
+  Clock3,
+  Download,
+  ExternalLink,
+  FolderOpen,
+  PenTool,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+  UsersRound,
+  X,
+} from 'lucide-react';
+import { AdminShell } from '../../components/layout/AdminShell';
+import { WorkflowPanel } from '../../components/ui/WorkflowPanel';
+import { Button } from '../../components/ui/Button';
+import { Input, Select } from '../../components/ui/Input';
+import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
+import { useToast } from '../../components/ui/Toast';
+import { api } from '../../lib/api';
+import { AppLink } from '../../lib/router';
+import { deadlineBadgeInfo, rupiah, tanggal, tanggalJam } from '../../lib/format';
+import {
+  DESIGN_STAGES,
+  designStageLabel,
+  folderHref,
+  spkText,
+  workflowAlerts,
+  workflowCompletionBlocker,
+  workflowMetrics,
+} from '../../lib/workflow';
+import type { DesignStage, Order } from '../../lib/types';
+import { useAdminData } from './useAdminData';
+
+const NEXT_STAGE: Partial<Record<DesignStage, { to: DesignStage; label: string }>> = {
+  brief: { to: 'desain', label: 'Mulai desain' },
+  desain: { to: 'verifikasi', label: 'Ajukan verifikasi' },
+  revisi: { to: 'verifikasi', label: 'Kirim ulang' },
+  verifikasi: { to: 'siap', label: 'Verifikasi' },
+};
+
+function StageBadge({ stage }: { stage: DesignStage }) {
+  const tone: Record<DesignStage, string> = {
+    brief: 'border-zinc-300 bg-zinc-500/10 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
+    desain: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+    verifikasi: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    revisi: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
+    siap: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+    tidak_wajib: 'border-zinc-300 bg-transparent text-zinc-500 dark:border-zinc-700',
+  };
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${tone[stage]}`}>
+      <PenTool aria-hidden="true" className="size-3" />
+      {designStageLabel(stage)}
+    </span>
+  );
+}
+
+function MetricCard({
+  label,
+  value,
+  hint,
+  tone = 'default',
+}: {
+  label: string;
+  value: string | number;
+  hint: string;
+  tone?: 'default' | 'warn' | 'danger' | 'ok';
+}) {
+  const toneClass =
+    tone === 'danger'
+      ? 'text-red-600 dark:text-red-400'
+      : tone === 'warn'
+        ? 'text-amber-600 dark:text-amber-400'
+        : tone === 'ok'
+          ? 'text-emerald-600 dark:text-emerald-400'
+          : 'text-[var(--text-primary)]';
+  return (
+    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5">
+      <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{label}</p>
+      <p className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${toneClass}`}>{value}</p>
+      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{hint}</p>
+    </div>
+  );
+}
+
+export function AdminStudioPage() {
+  const { data, loading, error, reload } = useAdminData();
+  const { showToast } = useToast();
+  const [query, setQuery] = useState('');
+  const [stageFilter, setStageFilter] = useState<'aktif' | DesignStage | 'semua'>('aktif');
+  const [designerFilter, setDesignerFilter] = useState('semua');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const orders = data?.orders ?? [];
+  const activeOrders = useMemo(
+    () => orders.filter((order) => order.status !== 'selesai' && order.status !== 'batal'),
+    [orders],
+  );
+  const metrics = useMemo(() => workflowMetrics(orders), [orders]);
+  const alerts = useMemo(() => workflowAlerts(orders), [orders]);
+
+  const designers = useMemo(() => {
+    const set = new Set<string>();
+    for (const order of activeOrders) {
+      if (order.workflow.designer.trim()) set.add(order.workflow.designer.trim());
+    }
+    return [...set].sort((a, b) => a.localeCompare(b, 'id'));
+  }, [activeOrders]);
+
+  const workload = useMemo(() => {
+    const map = new Map<string, { total: number; revisi: number; siap: number }>();
+    for (const order of activeOrders) {
+      const name = order.workflow.designer.trim() || 'Belum ada PIC';
+      const entry = map.get(name) ?? { total: 0, revisi: 0, siap: 0 };
+      entry.total += 1;
+      if (order.workflow.design_stage === 'revisi') entry.revisi += 1;
+      if (order.workflow.design_stage === 'siap') entry.siap += 1;
+      map.set(name, entry);
+    }
+    return [...map.entries()].sort((a, b) => b[1].total - a[1].total);
+  }, [activeOrders]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return activeOrders
+      .filter((order) => {
+        const stage = order.workflow.design_stage;
+        if (stageFilter === 'aktif') {
+          if (stage === 'siap' || stage === 'tidak_wajib') return false;
+        } else if (stageFilter !== 'semua' && stage !== stageFilter) {
+          return false;
+        }
+        if (designerFilter !== 'semua' && (order.workflow.designer.trim() || 'Belum ada PIC') !== designerFilter) {
+          return false;
+        }
+        if (q) {
+          const hay = `${order.code} ${order.name} ${order.service_label} ${order.workflow.designer} ${order.workflow.spk_no}`
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const stageRank = (stage: DesignStage) => {
+          if (stage === 'revisi') return 0;
+          if (stage === 'verifikasi') return 1;
+          if (stage === 'brief') return 2;
+          if (stage === 'desain') return 3;
+          if (stage === 'siap') return 4;
+          return 5;
+        };
+        const rankDiff = stageRank(a.workflow.design_stage) - stageRank(b.workflow.design_stage);
+        if (rankDiff !== 0) return rankDiff;
+        return new Date(a.deadline_at ?? '9999').getTime() - new Date(b.deadline_at ?? '9999').getTime();
+      });
+  }, [activeOrders, query, stageFilter, designerFilter]);
+
+  const selectedOrder = selected ? orders.find((order) => order.code === selected) ?? null : null;
+
+  const advance = async (order: Order, to: DesignStage) => {
+    if (busy) return;
+    setBusy(order.code);
+    try {
+      if (to === 'siap') {
+        if (!order.workflow.designer.trim()) throw new Error('Isi nama desainer dulu di panel detail.');
+        if (!order.workflow.folder_url.trim()) throw new Error('Isi folder kerja dulu di panel detail.');
+      }
+      const res = await api.adminUpdateOrder(order.code, { workflow: { design_stage: to } });
+      showToast(`${order.code} → ${designStageLabel(to)}.`, 'success');
+      setSelected(res.order.code);
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memindahkan tahap desain.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const copySpk = async (order: Order) => {
+    try {
+      await navigator.clipboard.writeText(spkText(order));
+      showToast('SPK disalin.', 'success');
+    } catch {
+      showToast('Clipboard ditolak browser.', 'error');
+    }
+  };
+
+  const downloadSpk = (order: Order) => {
+    const blob = new Blob([spkText(order)], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${order.workflow.spk_no}.txt`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <AdminShell
+      active="studio"
+      title="Studio & SPK"
+      actions={
+        <Button variant="secondary" size="sm" onClick={() => void reload()} loading={loading}>
+          <RefreshCw aria-hidden="true" className="size-3.5" />
+          Muat ulang
+        </Button>
+      }
+    >
+      <div className="space-y-5">
+        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-6">
+          <MetricCard label="Brief" value={metrics.brief} hint="Belum mulai desain" />
+          <MetricCard label="Dikerjakan" value={metrics.desain} hint="Sedang digarap" />
+          <MetricCard label="Cek desain" value={metrics.verifikasi} hint="Menunggu verifikasi" tone="warn" />
+          <MetricCard label="Revisi" value={metrics.revisi} hint="Perlu perbaikan" tone="danger" />
+          <MetricCard label="Siap produksi" value={metrics.siap} hint="Sudah diverifikasi" tone="ok" />
+          <MetricCard label="Tanpa PIC" value={metrics.belumAdaDesainer} hint="Belum ada desainer" tone={metrics.belumAdaDesainer > 0 ? 'warn' : 'default'} />
+        </div>
+
+        {alerts.length > 0 && (
+          <section className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3.5">
+            <div className="flex items-center gap-2">
+              <AlertTriangle aria-hidden="true" className="size-4 text-amber-600 dark:text-amber-400" />
+              <h2 className="text-sm font-semibold text-amber-800 dark:text-amber-200">Peringatan sebelum produksi</h2>
+              <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-700 dark:text-amber-300">{alerts.length}</span>
+            </div>
+            <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+              {alerts.slice(0, 6).map((alert) => (
+                <li key={`${alert.level}-${alert.orderCode}-${alert.message}`}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(alert.orderCode)}
+                    className="w-full text-left text-xs text-amber-800 underline-offset-2 hover:underline dark:text-amber-200"
+                  >
+                    {alert.message}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] p-3">
+            <div className="relative min-w-0 flex-1 sm:max-w-xs">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Cari kode, pelanggan, SPK, desainer…"
+                className="pl-8"
+                aria-label="Cari pesanan desain"
+              />
+            </div>
+            <Select
+              value={stageFilter}
+              onValueChange={(value) => setStageFilter(value as typeof stageFilter)}
+              options={[
+                { value: 'aktif', label: 'Belum siap' },
+                ...DESIGN_STAGES.map((stage) => ({ value: stage.value, label: stage.label })),
+                { value: 'semua', label: 'Semua tahap' },
+              ]}
+              className="w-full sm:w-40"
+              aria-label="Filter tahap desain"
+            />
+            <Select
+              value={designerFilter}
+              onValueChange={setDesignerFilter}
+              options={[
+                { value: 'semua', label: 'Semua desainer' },
+                ...designers.map((name) => ({ value: name, label: name })),
+                { value: 'Belum ada PIC', label: 'Belum ada PIC' },
+              ]}
+              className="w-full sm:w-44"
+              aria-label="Filter desainer"
+            />
+            <span className="ml-auto font-mono text-[11px] text-[var(--text-muted)]">{filtered.length} SPK</span>
+          </div>
+
+          {workload.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 border-b border-[var(--border)] px-3 py-2">
+              {workload.map(([name, stat]) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setDesignerFilter(name)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-[10px] ${
+                    designerFilter === name
+                      ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]'
+                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <UsersRound aria-hidden="true" className="size-3" />
+                  {name} · {stat.total}
+                  {stat.revisi > 0 && <span className="text-red-600 dark:text-red-400">· {stat.revisi} revisi</span>}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {loading && !data ? (
+            <LoadingSkeleton rows={4} />
+          ) : error ? (
+            <ErrorState title="Gagal memuat studio" description={error} onRetry={() => void reload()} />
+          ) : filtered.length === 0 ? (
+            <EmptyState title="Tidak ada SPK di tahap ini" description="Ubah filter atau tunggu pesanan baru masuk." />
+          ) : (
+            <div className="grid gap-3 p-3 lg:grid-cols-2">
+              {filtered.map((order) => {
+                const deadline = deadlineBadgeInfo(order.deadline_at, order.status);
+                const next = NEXT_STAGE[order.workflow.design_stage];
+                const blocker = workflowCompletionBlocker(order.workflow);
+                const folder = folderHref(order.workflow.folder_url);
+                return (
+                  <article key={order.code} className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StageBadge stage={order.workflow.design_stage} />
+                          {deadline && (
+                            <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                              deadline.tone === 'overdue'
+                                ? 'bg-red-500/10 text-red-600 dark:text-red-400'
+                                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                            }`}>
+                              <Clock3 aria-hidden="true" className="size-3" />
+                              {deadline.label}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-1.5 truncate text-sm font-semibold">{order.name}</h3>
+                        <p className="truncate font-mono text-[10px] text-[var(--text-muted)]">
+                          {order.workflow.spk_no} · {order.code} · {order.service_label}
+                        </p>
+                      </div>
+                      <p className="shrink-0 font-mono text-xs font-semibold">{rupiah(order.price)}</p>
+                    </div>
+
+                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Desainer</dt><dd className="truncate text-right">{order.workflow.designer || '—'}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Deadline</dt><dd className="text-right">{order.deadline_at ? tanggal(order.deadline_at) : '—'}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Diperbarui</dt><dd className="text-right">{tanggalJam(order.workflow.updated_at)}</dd></div>
+                      <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Lapangan</dt><dd className="text-right">{order.workflow.field.enabled ? order.workflow.field.status : '—'}</dd></div>
+                    </dl>
+
+                    {order.workflow.design_note && (
+                      <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                        {order.workflow.design_note}
+                      </p>
+                    )}
+                    {blocker && order.workflow.design_stage === 'verifikasi' && (
+                      <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-amber-700 dark:text-amber-300">
+                        <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+                        {blocker}
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-2.5">
+                      {next && (
+                        <Button
+                          size="sm"
+                          loading={busy === order.code}
+                          disabled={busy !== null}
+                          onClick={() => void advance(order, next.to)}
+                        >
+                          {next.label}
+                          <ArrowRight aria-hidden="true" className="size-3.5" />
+                        </Button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelected(order.code)}
+                        className="rounded-md border border-[var(--border)] px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                      >
+                        Detail
+                      </button>
+                      {folder && (
+                        <a href={folder} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]" aria-label={`Buka folder ${order.code}`}>
+                          <FolderOpen aria-hidden="true" className="size-3.5" />
+                        </a>
+                      )}
+                      <button type="button" onClick={() => void copySpk(order)} className="rounded-md px-2 py-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer" aria-label={`Salin SPK ${order.code}`}>
+                        <ClipboardCopy aria-hidden="true" className="size-3.5" />
+                      </button>
+                      <button type="button" onClick={() => downloadSpk(order)} className="rounded-md px-2 py-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer" aria-label={`Unduh SPK ${order.code}`}>
+                        <Download aria-hidden="true" className="size-3.5" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+          Alur: brief → desain → verifikasi → siap. Revisi bisa dibuka dari panel detail dengan alasan wajib.
+          Pesanan tidak bisa ditutup sebelum desain siap dan QC lolos.{' '}
+          <AppLink href="/admin" className="text-[var(--accent)] hover:underline">Buka daftar pesanan</AppLink>
+        </p>
+      </div>
+
+      {selectedOrder && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/35" onClick={() => setSelected(null)}>
+          <aside
+            className="h-full w-full max-w-2xl overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`Detail SPK ${selectedOrder.code}`}
+          >
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3 backdrop-blur">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] text-[var(--text-muted)]">{selectedOrder.workflow.spk_no}</p>
+                <h2 className="truncate text-sm font-semibold">{selectedOrder.name} · {selectedOrder.code}</h2>
+              </div>
+              <button type="button" onClick={() => setSelected(null)} className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer" aria-label="Tutup detail SPK">
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <div className="space-y-4 p-4">
+              <section className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StageBadge stage={selectedOrder.workflow.design_stage} />
+                  <span className="font-mono text-[10px] text-[var(--text-muted)]">{selectedOrder.service_label}</span>
+                  <span className="ml-auto font-mono text-xs font-semibold">{rupiah(selectedOrder.price)}</span>
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {selectedOrder.brief || 'Tanpa brief tambahan.'}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {selectedOrder.workflow.folder_url && (
+                    <a href={folderHref(selectedOrder.workflow.folder_url) ?? '#'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">
+                      <ExternalLink aria-hidden="true" className="size-3" />
+                      Folder kerja
+                    </a>
+                  )}
+                  <a href={`https://wa.me/${selectedOrder.wa.replace(/\D/g, '').replace(/^0/, '62')}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">
+                    WhatsApp pelanggan
+                  </a>
+                  <AppLink href="/admin" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">
+                    Buka pesanan
+                  </AppLink>
+                </div>
+              </section>
+
+              <WorkflowPanel
+                key={`studio-${selectedOrder.code}`}
+                order={selectedOrder}
+                latestProofStatus={data?.proofStatus?.[selectedOrder.code]}
+                onOrderChange={() => void reload()}
+              />
+
+              {selectedOrder.workflow.design_stage === 'siap' && (
+                <p className="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 aria-hidden="true" className="size-3.5" />
+                  Desain terverifikasi dan siap masuk produksi.
+                </p>
+              )}
+              {selectedOrder.workflow.verified_at && (
+                <p className="flex items-center gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+                  <ShieldCheck aria-hidden="true" className="size-3" />
+                  Diverifikasi {selectedOrder.workflow.verified_by || 'admin'} · {tanggalJam(selectedOrder.workflow.verified_at)}
+                </p>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+    </AdminShell>
+  );
+}

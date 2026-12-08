@@ -1,0 +1,739 @@
+import type {
+  AdminIntegrationsStatus,
+  AuditEntry,
+  CustomerLookupResult,
+  CustomerProfile,
+  CustomerSummary,
+  DriveVerifyResult,
+  GatewayFlags,
+  InventoryItem,
+  InventoryMovement,
+  InventoryMovementType,
+  MidtransChargeResult,
+  Order,
+  OrderConversation,
+  OrderMessage,
+  OrderProof,
+  OrderProofResult,
+  OrderStatus,
+  OrderWorkflow,
+  ProofStatus,
+  PaymentReviewStatus,
+  PaymentSettings,
+  PricingAuditResult,
+  ProductionTask,
+  PromoCode,
+  QcRecord,
+  PurchaseOrder,
+  QuoteResponse,
+  QuoteSelection,
+  Review,
+  Service,
+  Supplier,
+} from './types';
+import type { StudioCapacity } from './capacity';
+
+export interface BuildMeta {
+  bundler: string;
+  version: string;
+  commit: string;
+  builtAt: string | null;
+  mode: string;
+  node: string;
+  uptimeSec: number;
+}
+
+export interface HealthResponse {
+  ok: boolean;
+  db: 'postgres' | 'local-json';
+  latencyMs: number;
+  gateways: {
+    midtrans: boolean;
+    midtransEnv: string;
+    wa: boolean;
+    waProvider: string;
+    drive: boolean;
+  };
+  build: BuildMeta;
+  time: string;
+}
+
+export interface StudioCapacityResponse {
+  capacity: StudioCapacity;
+}
+
+export interface BootstrapResponse {
+  services: Service[];
+  settings: PaymentSettings;
+  reviews: Review[];
+  activity: Array<{
+    id: number;
+    service: string;
+    status: OrderStatus;
+    created_at: string;
+  }>;
+  gateways?: GatewayFlags;
+}
+
+export interface SerializedPushSubscription {
+  endpoint: string;
+  expirationTime: number | null;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface PushConfigResponse {
+  configured: boolean;
+  publicKey: string;
+  subjectHost?: string;
+  error?: string;
+}
+
+export interface AdminDashboardResponse {
+  orders: Order[];
+  services: Service[];
+  promos: PromoCode[];
+  reviews: Review[];
+  customers: CustomerSummary[];
+  settings: PaymentSettings;
+  audits: AuditEntry[];
+  /** Jumlah pesan pelanggan yang belum dibaca studio, per kode pesanan. */
+  messageUnread?: Record<string, number>;
+  /** Status versi proof desain terbaru, per kode pesanan. */
+  proofStatus?: Record<string, ProofStatus>;
+}
+
+export interface SupplierPayload {
+  name: string;
+  contact_name: string;
+  wa: string;
+  email: string;
+  address: string;
+  lead_days: number;
+  materials: string;
+  shop_url: string;
+  notes: string;
+}
+
+export interface PurchaseOrderLinePayload {
+  item_id: string;
+  quantity: number;
+  unit_cost: number;
+}
+
+export interface PurchaseOrderPayload {
+  supplier_id: string;
+  expected_at: string | null;
+  note: string;
+  lines: PurchaseOrderLinePayload[];
+}
+
+export interface PurchaseOrderReceiptPayload {
+  item_id: string;
+  quantity: number;
+}
+
+const CUSTOMER_STORAGE_KEY = 'intorma-customer-session';
+const ADMIN_TOKEN_KEY = 'intorma-admin-token';
+// sessionStorage menjaga sesi tetap hidup saat tab di-refresh, tetapi tidak
+// dibagikan ke tab lain dan hilang ketika tab ditutup.
+let memoryAdminToken: string | null =
+  typeof window !== 'undefined' ? window.sessionStorage.getItem(ADMIN_TOKEN_KEY) : null;
+
+export function getAdminToken(): string | null {
+  return memoryAdminToken;
+}
+
+export function setAdminToken(token: string | null) {
+  memoryAdminToken = token;
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) window.sessionStorage.setItem(ADMIN_TOKEN_KEY, token);
+    else window.sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch {
+    // Mode privat atau storage penuh: sesi tetap bekerja di memori.
+  }
+}
+
+export function getSavedCustomer(): { name: string; wa: string } | null {
+  try {
+    const raw = window.localStorage.getItem(CUSTOMER_STORAGE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const { name, wa } = parsed as { name?: unknown; wa?: unknown };
+    return typeof name === 'string' && typeof wa === 'string' ? { name, wa } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setSavedCustomer(customer: { name: string; wa: string } | null) {
+  try {
+    if (customer) window.localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(customer));
+    else window.localStorage.removeItem(CUSTOMER_STORAGE_KEY);
+  } catch {}
+}
+
+async function requestJson<T>(
+  url: string,
+  init?: RequestInit,
+  options?: { acceptStatus?: number[] },
+): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && !options?.acceptStatus?.includes(res.status)) {
+    throw new Error(data?.error || `Permintaan gagal (${res.status})`);
+  }
+  return data as T;
+}
+
+function adminHeaders(): HeadersInit {
+  const token = getAdminToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export const api = {
+  bootstrap: () => requestJson<BootstrapResponse>('/api/bootstrap'),
+
+  /** Health probe; status 503 tetap dikembalikan agar UI bisa menampilkan degradasi. */
+  health: () => requestJson<HealthResponse>('/api/health', undefined, { acceptStatus: [503] }),
+
+  studioCapacity: () => requestJson<StudioCapacityResponse>('/api/studio/capacity'),
+
+  validatePromo: (code: string, subtotal: number) =>
+    requestJson<{
+      valid: boolean;
+      promo: { code: string; description: string; type: 'percent' | 'fixed'; value: number };
+      discount: number;
+    }>('/api/promo/validate', {
+      method: 'POST',
+      body: JSON.stringify({ code, subtotal }),
+    }),
+
+  /**
+   * Harga resmi dari server. Dipakai kalkulator, simulator admin, dan
+   * pembuatan pesanan supaya total yang tampil sama dengan yang ditagih.
+   */
+  quote: (payload: {
+    serviceId: string;
+    qty?: string | number;
+    widthCm?: string | number;
+    heightCm?: string | number;
+    selected?: QuoteSelection;
+    promoCode?: string;
+    includeInactive?: boolean;
+  }) =>
+    requestJson<{ quote: QuoteResponse }>('/api/quote', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  /** Temuan audit konfigurasi harga untuk seluruh layanan. */
+  pricingAudit: () =>
+    requestJson<PricingAuditResult>('/api/admin/pricing-audit', { headers: adminHeaders() }),
+
+  createOrder: (payload: {
+    serviceId: string;
+    name: string;
+    wa: string;
+    brief: string;
+    fileLink?: string;
+    fileName?: string;
+    qty?: string | number;
+    widthCm?: string | number;
+    heightCm?: string | number;
+    selected?: QuoteSelection;
+    promoCode?: string;
+    deadlineAt?: string | null;
+    designAck?: boolean;
+  }) =>
+    requestJson<{ order: Order }>('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  /** `customerWa` membuktikan kepemilikan pesanan; admin cukup dengan tokennya. */
+  getOrder: (code: string, customerWa?: string) =>
+    requestJson<{
+      order: Order;
+      settings: PaymentSettings;
+      customer?: CustomerProfile | null;
+      midtransEnabled?: boolean;
+    }>(`/api/orders/${encodeURIComponent(code)}`, {
+      headers: customerWa
+        ? { ...(adminHeaders() as Record<string, string>), 'x-customer-wa': customerWa }
+        : adminHeaders(),
+    }),
+
+  /** Percakapan pesanan; pelanggan wajib menyertakan nomor WA pemilik. */
+  getOrderMessages: (code: string, customerWa?: string) =>
+    requestJson<OrderConversation>(`/api/orders/${encodeURIComponent(code)}/messages`, {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  sendOrderMessage: (code: string, body: string, customerWa?: string) =>
+    requestJson<{ message: OrderMessage }>(`/api/orders/${encodeURIComponent(code)}/messages`, {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      body: JSON.stringify({ body }),
+    }),
+
+  markOrderMessagesRead: (code: string, customerWa?: string) =>
+    requestJson<{ ok: boolean; updated: number }>(
+      `/api/orders/${encodeURIComponent(code)}/messages/read`,
+      {
+        method: 'PATCH',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    ),
+
+  /** Versi proof desain beserta status persetujuan; pelanggan wajib menyertakan nomor WA. */
+  getOrderProofs: (code: string, customerWa?: string) =>
+    requestJson<OrderProofResult>(`/api/orders/${encodeURIComponent(code)}/proofs`, {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  createOrderProof: (code: string, fileLink: string, note: string) =>
+    requestJson<{ proof: OrderProof; proofs: OrderProof[] }>(
+      `/api/orders/${encodeURIComponent(code)}/proofs`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ fileLink, note }),
+      },
+    ),
+
+  decideOrderProof: (
+    code: string,
+    proofId: string,
+    decision: 'approve' | 'revisi',
+    feedback: string,
+    customerWa?: string,
+  ) =>
+    requestJson<{ proof: OrderProof; latest: OrderProof }>(
+      `/api/orders/${encodeURIComponent(code)}/proofs/${encodeURIComponent(proofId)}/decision`,
+      {
+        method: 'POST',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+        body: JSON.stringify({ decision, feedback }),
+      },
+    ),
+
+  createMidtransCharge: (
+    code: string,
+    method: 'qris' | 'bca_va' | 'bni_va' | 'bri_va' | 'permata_va',
+    customerWa: string,
+  ) =>
+    requestJson<MidtransChargeResult>('/api/payment/charge', {
+      method: 'POST',
+      headers: { 'x-customer-wa': customerWa },
+      body: JSON.stringify({ code, method }),
+    }),
+
+  checkMidtransStatus: (code: string, customerWa: string) =>
+    requestJson<{
+      ok: boolean;
+      paid: boolean;
+      pending?: boolean;
+      status: OrderStatus;
+      expiresAt?: string;
+      transactionStatus?: string;
+    }>(`/api/payment/status?code=${encodeURIComponent(code)}`, {
+      headers: { 'x-customer-wa': customerWa },
+    }),
+
+  getUploadSession: () =>
+    requestJson<{ token: string; drive: boolean }>('/api/upload/session'),
+
+  initDriveUpload: (
+    token: string,
+    payload: { fileName: string; mimeType: string; fileSize: number },
+  ) =>
+    requestJson<{ uploadUrl: string; formattedFileName: string }>('/api/drive/init-upload', {
+      method: 'POST',
+      headers: { 'x-upload-token': token },
+      body: JSON.stringify(payload),
+    }),
+
+  finalizeDriveUpload: (token: string, driveFileId: string) =>
+    requestJson<{
+      id: number;
+      code: string;
+      url: string;
+      proxyUrl: string;
+      name: string;
+      size: number;
+      mime: string;
+      storage: 'drive';
+    }>('/api/drive/finalize-upload', {
+      method: 'POST',
+      headers: { 'x-upload-token': token },
+      body: JSON.stringify({ driveFileId }),
+    }),
+
+  submitPaymentProof: (code: string, note: string, customerWa: string) =>
+    requestJson<{ order: Order }>(
+      `/api/orders/${encodeURIComponent(code)}/payment-proof`,
+      {
+        method: 'POST',
+        headers: { 'x-customer-wa': customerWa },
+        body: JSON.stringify({ note }),
+      },
+    ),
+
+  requestOrderCancellation: (code: string, reason: string, customerWa: string) =>
+    requestJson<{ order: Order }>(
+      `/api/orders/${encodeURIComponent(code)}/cancel-request`,
+      {
+        method: 'POST',
+        headers: { 'x-customer-wa': customerWa },
+        body: JSON.stringify({ reason }),
+      },
+    ),
+
+  submitReview: (payload: {
+    orderCode?: string;
+    name: string;
+    role?: string;
+    rating: number;
+    comment: string;
+    customerWa?: string;
+  }) =>
+    requestJson<{ review: Review }>('/api/reviews', {
+      method: 'POST',
+      headers: payload.customerWa ? { 'x-customer-wa': payload.customerWa } : {},
+      body: JSON.stringify(payload),
+    }),
+
+  customerAuth: (wa: string) =>
+    requestJson<{
+      customer: { name: string; wa: string };
+      orders: Order[];
+      notice?: string;
+    }>('/api/customer/auth', {
+      method: 'POST',
+      body: JSON.stringify({ wa }),
+    }),
+
+  lookupCustomer: (query: string) =>
+    requestJson<CustomerLookupResult>('/api/customers/lookup', {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+    }),
+
+  adminAuthStatus: () =>
+    requestJson<{
+      needsSetup: boolean;
+      envPasswordConfigured: boolean;
+      secretConfigured?: boolean;
+      secretRequired?: boolean;
+    }>('/api/admin/auth-status'),
+
+  adminBootstrap: (password: string) =>
+    requestJson<{ token: string; actor: string }>('/api/admin/bootstrap', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
+  adminLogin: (password: string) =>
+    requestJson<{ token: string; actor?: string }>('/api/admin/login', {
+      method: 'POST',
+      body: JSON.stringify({ password }),
+    }),
+
+  adminChangePassword: (current: string, next: string) =>
+    requestJson<{ ok: boolean }>('/api/admin/password', {
+      method: 'POST',
+      body: JSON.stringify({ current, next }),
+    }),
+
+  adminLogout: () =>
+    requestJson<{ ok: boolean }>('/api/admin/logout', {
+      method: 'POST',
+      headers: adminHeaders(),
+    }),
+
+  adminDashboard: () =>
+    requestJson<AdminDashboardResponse>('/api/admin/dashboard', {
+      headers: adminHeaders(),
+    }),
+
+  adminUpdateOrder: (
+    code: string,
+    payload: {
+      status?: OrderStatus;
+      paid?: boolean;
+      payment_status?: PaymentReviewStatus;
+      price?: number | null;
+      admin_note?: string;
+      deadline_at?: string | null;
+      production_tasks?: ProductionTask[];
+      qc?: Partial<QcRecord>;
+      workflow?: Partial<OrderWorkflow>;
+      forceStatus?: boolean;
+    },
+  ) =>
+    requestJson<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminGetInventory: () =>
+    requestJson<{ items: InventoryItem[]; movements: InventoryMovement[] }>('/api/admin/inventory', {
+      headers: adminHeaders(),
+    }),
+
+  adminCreateInventoryItem: (payload: {
+    name: string;
+    category: InventoryItem['category'];
+    unit: string;
+    minimum_quantity: number;
+  }) =>
+    requestJson<{ item: InventoryItem }>('/api/admin/inventory/items', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateInventoryItem: (id: string, payload: {
+    name: string;
+    category: InventoryItem['category'];
+    unit: string;
+    minimum_quantity: number;
+    active: boolean;
+  }) =>
+    requestJson<{ item: InventoryItem }>(`/api/admin/inventory/items/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminRecordInventoryStocktake: (id: string, payload: { quantity: number; note: string }) =>
+    requestJson<{ item: InventoryItem; movement: InventoryMovement | null; unchanged: boolean }>(
+      `/api/admin/inventory/items/${encodeURIComponent(id)}/stocktake`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  adminRecordInventoryMovement: (id: string, payload: {
+    type: InventoryMovementType;
+    quantity: number;
+    note: string;
+    order_code?: string | null;
+  }) =>
+    requestJson<{ movement: InventoryMovement }>(
+      `/api/admin/inventory/items/${encodeURIComponent(id)}/movements`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  adminSendPaymentReminder: (code: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/admin/orders/${encodeURIComponent(code)}/payment-reminder`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+      },
+    ),
+
+  adminResolveCancellation: (code: string, action: 'approve' | 'reject') =>
+    requestJson<{ order: Order }>(
+      `/api/admin/orders/${encodeURIComponent(code)}/cancel-request`,
+      {
+        method: 'PATCH',
+        headers: adminHeaders(),
+        body: JSON.stringify({ action }),
+      },
+    ),
+
+  adminBulkOrders: (codes: string[], payload: { status?: OrderStatus; paid?: boolean }) =>
+    requestJson<{ updated: number }>('/api/admin/orders/bulk', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ codes, ...payload }),
+    }),
+
+  adminDeleteOrder: (code: string) =>
+    requestJson<{ ok: boolean }>(`/api/admin/orders/${encodeURIComponent(code)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    }),
+
+  adminCreateService: (payload: Partial<Service>) =>
+    requestJson<{ service: Service }>('/api/admin/services', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateService: (id: string, payload: Partial<Service>) =>
+    requestJson<{ service: Service }>(`/api/admin/services/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminDeleteService: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/admin/services/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    }),
+
+  adminCreatePromo: (payload: Partial<PromoCode>) =>
+    requestJson<{ promo: PromoCode }>('/api/admin/promos', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdatePromo: (id: string, payload: Partial<PromoCode>) =>
+    requestJson<{ promo: PromoCode }>(`/api/admin/promos/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminDeletePromo: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/admin/promos/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    }),
+
+  adminModerateReview: (id: string, approved: boolean) =>
+    requestJson<{ review: Review }>(`/api/admin/reviews/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify({ approved }),
+    }),
+
+  adminReplyReview: (id: string, reply: string) =>
+    requestJson<{ review: Review }>(`/api/admin/reviews/${encodeURIComponent(id)}/reply`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify({ reply }),
+    }),
+
+  adminUpdateSettings: (payload: Partial<PaymentSettings>) =>
+    requestJson<{ settings: PaymentSettings }>('/api/admin/settings', {
+      method: 'PUT',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminIntegrations: () =>
+    requestJson<AdminIntegrationsStatus>('/api/admin/integrations', {
+      headers: adminHeaders(),
+    }),
+
+  adminVerifyDriveFile: (payload: {
+    url?: string;
+    fileId?: string;
+    orderCode?: string;
+  }) =>
+    requestJson<DriveVerifyResult>('/api/admin/drive/verify', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminGetProcurement: () =>
+    requestJson<{ suppliers: Supplier[]; purchaseOrders: PurchaseOrder[] }>(
+      '/api/admin/procurement',
+      { headers: adminHeaders() },
+    ),
+
+  adminCreateSupplier: (payload: SupplierPayload) =>
+    requestJson<{ supplier: Supplier }>('/api/admin/suppliers', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateSupplier: (id: string, payload: SupplierPayload & { active: boolean }) =>
+    requestJson<{ supplier: Supplier }>(`/api/admin/suppliers/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminCreatePurchaseOrder: (payload: PurchaseOrderPayload) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>('/api/admin/purchase-orders', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdatePurchaseOrder: (id: string, payload: PurchaseOrderPayload) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  adminMarkPurchaseOrderOrdered: (id: string) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}/order`,
+      { method: 'POST', headers: adminHeaders() },
+    ),
+
+  adminReceivePurchaseOrder: (id: string, lines?: PurchaseOrderReceiptPayload[]) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}/receive`,
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify({ lines }),
+      },
+    ),
+
+  adminCancelPurchaseOrder: (id: string) =>
+    requestJson<{ purchaseOrder: PurchaseOrder }>(
+      `/api/admin/purchase-orders/${encodeURIComponent(id)}/cancel`,
+      { method: 'POST', headers: adminHeaders() },
+    ),
+
+  /** Kunci publik VAPID + status kesiapan server. Tidak berisi rahasia. */
+  pushConfig: () => requestJson<PushConfigResponse>('/api/push/config'),
+
+  pushSubscribe: (subscription: SerializedPushSubscription, customerWa?: string) =>
+    requestJson<{
+      ok: boolean;
+      role: 'admin' | 'customer';
+      customerWa: string | null;
+      configured: boolean;
+      total: number;
+    }>('/api/push/subscribe', {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      body: JSON.stringify(subscription),
+    }),
+
+  pushUnsubscribe: (subscription: SerializedPushSubscription, customerWa?: string) =>
+    requestJson<{ ok: boolean; removed: number }>('/api/push/subscribe', {
+      method: 'DELETE',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      body: JSON.stringify(subscription),
+    }),
+
+  pushTest: (customerWa?: string) =>
+    requestJson<{ ok: boolean; sent: number; failed: number }>('/api/push/test', {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+};

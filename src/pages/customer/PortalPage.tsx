@@ -1,0 +1,468 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Download, LogOut, RotateCw, Search } from 'lucide-react';
+import { Header } from '../../components/layout/Header';
+import { Footer } from '../../components/layout/Footer';
+import { AppLink, useApp } from '../../lib/router';
+import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
+import { formatWaDisplay, normalizeWA, rupiah, tanggal, tanggalJam } from '../../lib/format';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { AnimatedNumber } from '../../components/ui/AnimatedNumber';
+import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
+import { Button } from '../../components/ui/Button';
+import { FormField, Input, Select } from '../../components/ui/Input';
+import { EmptyState, LoadingSkeleton } from '../../components/ui/EmptyState';
+import { GeistGrid, GeistSection } from '../../components/ui/GeistGrid';
+import { useToast } from '../../components/ui/Toast';
+import { PushNotifications } from '../../components/ui/PushNotifications';
+import { buildReorderHref } from '../../lib/reorder';
+import { productionProgress } from '../../lib/production';
+import type { Order } from '../../lib/types';
+
+export function PortalPage() {
+  const { navigate, bootstrap } = useApp();
+  const { showToast } = useToast();
+
+  const [customer, setCustomer] = useState<{ name: string; wa: string } | null>(() =>
+    getSavedCustomer(),
+  );
+  const [waInput, setWaInput] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState('');
+
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const loadCustomerOrders = async (wa: string) => {
+    setLoadingOrders(true);
+    try {
+      const res = await api.customerAuth(wa);
+      setCustomer(res.customer);
+      setSavedCustomer(res.customer);
+      setOrders(res.orders);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Gagal memuat portal.');
+    } finally {
+      setLoadingOrders(false);
+    }
+  };
+
+  useEffect(() => {
+    if (customer?.wa) {
+      loadCustomerOrders(customer.wa);
+    }
+  }, []);
+
+ const handleLogin = async (e: React.FormEvent) => {
+ e.preventDefault();
+ setAuthError('');
+ const cleanWa = normalizeWA(waInput);
+ if (!cleanWa) {
+ setAuthError('Masukkan nomor WhatsApp yang dipakai saat memesan.');
+ return;
+ }
+ setAuthLoading(true);
+ try {
+ const res = await api.customerAuth(cleanWa);
+ setCustomer(res.customer);
+ setSavedCustomer(res.customer.wa ? res.customer : null);
+ setOrders(res.orders);
+ if (res.notice) {
+ showToast(res.notice, 'info');
+ } else {
+ showToast(`Selamat datang, ${res.customer.name}.`, 'success');
+ }
+ } catch (err) {
+ setAuthError(err instanceof Error ? err.message : 'Gagal masuk ke portal.');
+ } finally {
+ setAuthLoading(false);
+ }
+ };
+
+  const handleLogout = () => {
+    setSavedCustomer(null);
+    setCustomer(null);
+    setOrders([]);
+  };
+
+  const filteredOrders = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (statusFilter === 'unpaid' && (o.paid || o.status === 'batal')) return false;
+      if (statusFilter === 'done' && o.status !== 'selesai') return false;
+      if (statusFilter === 'active' && (o.status === 'selesai' || o.status === 'batal')) return false;
+      if (q && !`${o.code} ${o.service_label} ${o.name}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [orders, statusFilter, query]);
+
+  const reorderLink = (order: Order): string | null => {
+    if (!bootstrap.settings.reorderEnabled) return null;
+    const service = bootstrap.services.find((entry) => entry.id === order.service_id);
+    return service ? buildReorderHref(service, order) : null;
+  };
+
+  const stats = useMemo(() => {
+    const unpaid = orders.filter((o) => !o.paid && o.status !== 'batal').length;
+    const done = orders.filter((o) => o.status === 'selesai').length;
+    const totalValue = orders.reduce((sum, o) => sum + Number(o.price ?? 0), 0);
+    return { total: orders.length, unpaid, done, totalValue };
+  }, [orders]);
+
+  return (
+    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+      <Header />
+
+      <main id="konten" className="flex-1">
+        <section className="bg-[var(--bg-subtle)]">
+          <div className="shell py-8 md:py-12">
+            {!customer ? (
+              <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 lg:min-h-[calc(100dvh-var(--header-h)-6rem)] lg:grid-cols-2 lg:items-center">
+                <div className="hidden lg:block">
+                  <p className="eyebrow">Portal klien</p>
+                  <h2 className="display-2 mt-3">Semua pesananmu, dalam satu portal.</h2>
+                  <p className="lede mt-4 max-w-md">
+                    Riwayat pesanan, nota PDF, status pembayaran, dan pesan ulang — tanpa perlu
+                    mencari kode.
+                  </p>
+                  <ul className="mt-8 space-y-4">
+                    {[
+                      'Riwayat & status semua pesanan',
+                      'Nota PDF siap unduh kapan saja',
+                      'Pesan ulang spesifikasi yang pernah dipakai',
+                    ].map((text, index) => (
+                      <li key={text} className="flex gap-3 text-sm text-[var(--text-secondary)]">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <span>{text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-8 border-t border-[var(--border)] pt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                    Aman · hanya nomor pemesan yang bisa membuka
+                  </p>
+                </div>
+
+                <div className="card w-full p-6 sm:p-8">
+                  <div>
+                    <p className="eyebrow">Akses akun</p>
+                    <h1 className="mt-3 font-display text-2xl font-semibold tracking-[-0.02em]">
+                      Masuk dengan nomor WhatsApp.
+                    </h1>
+                    <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                      Lihat riwayat pesanan, unduh nota, dan pesan ulang layanan yang pernah dibuat.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleLogin} className="mt-6 space-y-4">
+                    <FormField
+                      id="portal-wa"
+                      label="Nomor WhatsApp"
+                      hint="Hanya pesanan dengan nomor ini yang ditampilkan."
+                    >
+                      <Input
+                        id="portal-wa"
+                        type="tel"
+                        value={waInput}
+                        onChange={(e) => setWaInput(e.target.value)}
+                        placeholder="081234567890"
+                      />
+                    </FormField>
+
+                    {authError && (
+                      <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                        {authError}
+                      </p>
+                    )}
+
+                    <Button type="submit" loading={authLoading} className="w-full">
+                      <span>Buka portal klien</span>
+                      <ArrowRight className="size-4" />
+                    </Button>
+                  </form>
+
+                  <div className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4 text-xs">
+                    <div className="min-w-0">
+                      <p className="font-medium text-[var(--text-primary)]">Aplikasi mobile &amp; desktop</p>
+                      <p className="text-[var(--text-muted)]">
+                        Pasang portal di layar utama HP atau laptop.
+                      </p>
+                    </div>
+                    <AppLink href="/download" className="btn btn-outline btn-sm shrink-0">
+                      <Download className="size-3.5" />
+                      <span>Unduh app</span>
+                    </AppLink>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-6 md:space-y-8">
+                {/* Portal Header */}
+                <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                  <div>
+                    <p className="eyebrow">
+                      Portal klien · {customer.wa ? formatWaDisplay(customer.wa) : 'Pelanggan'}
+                    </p>
+                    <h1 className="display-3 mt-3">Halo, {customer.name}.</h1>
+                    <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                      {stats.total} pesanan · {stats.unpaid} menunggu pembayaran
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AppLink href="/download" className="btn btn-outline btn-sm">
+                      <Download className="size-3.5" />
+                      <span>Unduh app</span>
+                    </AppLink>
+                    <AppLink href="/order" className="btn btn-primary btn-sm">
+                      <span>Pesan baru</span>
+                    </AppLink>
+                    <Button variant="ghost" size="sm" onClick={handleLogout}>
+                      <LogOut className="size-3.5" />
+                      <span>Keluar</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <PushNotifications context="customer" customerWa={customer.wa} compact />
+
+                {/* KPI Grid */}
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+                  {[
+                    { label: 'Total pesanan', value: <AnimatedNumber value={stats.total} /> },
+                    { label: 'Menunggu bayar', value: <AnimatedNumber value={stats.unpaid} /> },
+                    { label: 'Selesai', value: <AnimatedNumber value={stats.done} /> },
+                    { label: 'Total nilai', value: <AnimatedRupiah value={stats.totalValue} /> },
+                  ].map((stat) => (
+                    <div key={stat.label} className="card min-w-0 p-4 md:p-5">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                        {stat.label}
+                      </p>
+                      <p className="mt-2 truncate font-display text-xl font-semibold tabular-nums md:text-2xl">
+                        {stat.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Filters */}
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <div className="relative flex-1">
+                    <label htmlFor="portal-search" className="sr-only">
+                      Cari pesanan
+                    </label>
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                    />
+                    <input
+                      id="portal-search"
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder="Cari kode INT atau layanan..."
+                      className="field pl-10 pr-4"
+                    />
+                  </div>
+                  <Select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    className="sm:w-52"
+                  >
+                    <option value="all">Semua status</option>
+                    <option value="active">Sedang diproses</option>
+                    <option value="unpaid">Belum dibayar</option>
+                    <option value="done">Selesai</option>
+                  </Select>
+                </div>
+
+                {/* Order History */}
+                {loadingOrders ? (
+                  <LoadingSkeleton rows={4} />
+                ) : filteredOrders.length === 0 ? (
+                  <div className="card flex flex-col items-center px-6 py-14 text-center">
+                    <span className="inline-flex size-12 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
+                      <Search aria-hidden="true" className="size-5" />
+                    </span>
+                    <h2 className="mt-5 font-display text-xl font-semibold tracking-[-0.02em]">
+                      Belum ada pesanan tercatat.
+                    </h2>
+                    <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+                      Mulai pesanan pertamamu dari katalog layanan atau formulir pemesanan.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => navigate('/order')}
+                      className="btn btn-primary btn-sm mt-6"
+                    >
+                      <span>Buat pesanan</span>
+                      <ArrowRight aria-hidden="true" className="size-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {/* Mobile Cards (< md) */}
+                    <div className="md:hidden space-y-2.5">
+                      {filteredOrders.map((o) => (
+                        <article
+                          key={o.code}
+                          className="card space-y-3 p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <AppLink
+                                href={`/lacak/${o.code}`}
+                                className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline"
+                              >
+                                {o.code}
+                              </AppLink>
+                              <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                              {o.deadline_at && o.status !== 'selesai' && o.status !== 'batal' && (
+                                <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                                  Target {tanggalJam(o.deadline_at)}
+                                </p>
+                              )}
+                            </div>
+                            <StatusBadge status={o.status} compact />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                                {o.service_label}
+                              </p>
+                              {(() => {
+                                const progress = productionProgress(o.production_tasks);
+                                if (progress.total === 0) return null;
+                                return (
+                                  <p
+                                    className={`font-mono text-[10px] tabular-nums ${
+                                      progress.complete
+                                        ? 'text-[var(--text-primary)]'
+                                        : 'text-[var(--text-secondary)]'
+                                    }`}
+                                  >
+                                    Progres {progress.done}/{progress.total} · {progress.percent}%
+                                  </p>
+                                );
+                              })()}
+                              <p className="text-xs text-[var(--text-muted)]">
+                                {o.paid ? 'Lunas' : 'Belum lunas'}
+                              </p>
+                            </div>
+                            <p className="shrink-0 font-mono text-sm font-semibold tabular-nums">
+                              {o.price != null ? rupiah(o.price) : '-'}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--border)]">
+                            <AppLink
+                              href={`/lacak/${o.code}`}
+                              className={o.paid ? 'btn btn-outline btn-sm' : 'btn btn-primary btn-sm'}
+                            >
+                              {o.paid ? 'Lacak' : 'Bayar'}
+                            </AppLink>
+                            {reorderLink(o) && (
+                              <AppLink
+                                href={reorderLink(o)!}
+                                className="btn btn-outline btn-sm"
+                              >
+                                <RotateCw className="size-3" />
+                                <span>Pesan Lagi</span>
+                              </AppLink>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+
+                    {/* Desktop Table (>= md) */}
+                    <div className="card hidden overflow-x-auto md:block">
+                      <table className="w-full text-left text-sm">
+                        <thead>
+                          <tr className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                            <th className="px-4 py-3 whitespace-nowrap">Kode</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Layanan</th>
+                            <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                            <th className="px-4 py-3 whitespace-nowrap text-right">Total</th>
+                            <th className="px-4 py-3 whitespace-nowrap text-right">Aksi</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--border)]">
+                          {filteredOrders.map((o) => (
+                            <tr key={o.code} className="hover:bg-[var(--surface-hover)] transition-colors">
+                              <td className="px-4 py-3.5 font-mono text-xs font-semibold whitespace-nowrap">
+                                <AppLink href={`/lacak/${o.code}`} className="hover:text-[var(--accent)]">
+                                  {o.code}
+                                </AppLink>
+                                <p className="font-sans font-normal text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                                {o.deadline_at && o.status !== 'selesai' && o.status !== 'batal' && (
+                                  <p className="font-mono font-normal text-[10px] text-[var(--text-muted)]">
+                                    Target {tanggalJam(o.deadline_at)}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <p className="font-medium">{o.service_label}</p>
+                                {(() => {
+                                  const progress = productionProgress(o.production_tasks);
+                                  if (progress.total === 0) return null;
+                                  return (
+                                    <p
+                                      className={`font-mono text-[10px] tabular-nums ${
+                                        progress.complete
+                                          ? 'text-emerald-600 dark:text-emerald-400'
+                                          : 'text-[var(--accent)] dark:text-[var(--accent)]'
+                                      }`}
+                                    >
+                                      Progres {progress.done}/{progress.total} · {progress.percent}%
+                                    </p>
+                                  );
+                                })()}
+                                <p className="text-xs text-[var(--text-muted)]">
+                                  {o.paid ? 'Lunas' : 'Belum lunas'}
+                                </p>
+                              </td>
+                              <td className="px-4 py-3.5 whitespace-nowrap">
+                                <StatusBadge status={o.status} compact />
+                              </td>
+                              <td className="px-4 py-3.5 text-right font-mono tabular-nums whitespace-nowrap">
+                                {o.price != null ? rupiah(o.price) : '-'}
+                              </td>
+                              <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-2">
+                                  <AppLink
+                                    href={`/lacak/${o.code}`}
+                                    className="btn btn-outline btn-sm"
+                                  >
+                                    Lacak
+                                  </AppLink>
+                                  {reorderLink(o) && (
+                                    <AppLink
+                                      href={reorderLink(o)!}
+                                      className="btn btn-outline btn-sm"
+                                    >
+                                      <RotateCw className="size-3" />
+                                      <span>Pesan Lagi</span>
+                                    </AppLink>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}

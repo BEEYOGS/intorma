@@ -1,0 +1,176 @@
+import React, { useEffect, useState } from 'react';
+import { AlertTriangle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
+import { AppLink, useApp } from '../../lib/router';
+import { api, setAdminToken } from '../../lib/api';
+import { Button } from '../../components/ui/Button';
+import { FormField, Input } from '../../components/ui/Input';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+
+export function AdminLoginPage() {
+  const { navigate } = useApp();
+  const [needsSetup, setNeedsSetup] = useState(false);
+  const [secretRequired, setSecretRequired] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(true);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api
+      .adminAuthStatus()
+      .then((res) => {
+        if (!active) return;
+        setNeedsSetup(res.needsSetup);
+        setSecretRequired(res.secretRequired === true);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setCheckingStatus(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (!password) {
+      setError('Masukkan password admin.');
+      return;
+    }
+
+    if (needsSetup) {
+      if (password.length < 8) {
+        setError('Password admin minimal 8 karakter.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError('Konfirmasi password tidak cocok.');
+        return;
+      }
+    }
+
+    setLoading(true);
+    try {
+      const res = needsSetup
+        ? await api.adminBootstrap(password)
+        : await api.adminLogin(password);
+      setAdminToken(res.token);
+      navigate('/admin');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Password tidak valid.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-dvh flex flex-col justify-between bg-[var(--bg-subtle)] text-[var(--text-primary)] px-4 py-8">
+      <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between">
+        <AppLink href="/" aria-label="in.torma beranda" className="inline-flex items-center">
+          <BrandLogo className="h-6 w-auto" />
+        </AppLink>
+        <AppLink
+          href="/"
+          className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+        >
+          Kembali ke toko
+        </AppLink>
+      </div>
+
+      <main className="mx-auto w-full max-w-sm">
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 sm:p-8 space-y-6">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-[var(--text-muted)]">
+              {needsSetup ? <ShieldCheck className="size-3.5" /> : <Lock className="size-3.5" />}
+              <span className="font-mono text-xs">
+                {needsSetup ? 'Setup Awal Konsol' : 'Akses Konsol Admin'}
+              </span>
+            </div>
+            <h1 className="font-display text-2xl font-semibold tracking-[-0.025em]">
+              {needsSetup ? 'Buat Password Admin' : 'Masuk Admin'}
+            </h1>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {needsSetup
+                ? 'Atur password admin pertama kali untuk mengamankan konsol operasional studio.'
+                : 'Kelola pesanan, layanan, pembayaran, dan laporan operasional studio.'}
+            </p>
+          </div>
+
+          {secretRequired && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-700 dark:text-amber-300"
+            >
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              <span>
+                Server belum dikonfigurasi: <code className="font-mono">ADMIN_SECRET</code> belum diset.
+                Login admin dinonaktifkan sampai pemilik deployment mengisi variabel tersebut.
+              </span>
+            </p>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <FormField
+              id="admin-password"
+              label={needsSetup ? 'Password Baru (min. 8 karakter)' : 'Password'}
+              required
+              error={error}
+            >
+              <div className="relative">
+                <Input
+                  id="admin-password"
+                  type={showPass ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={needsSetup ? 'Minimal 8 karakter' : 'Masukkan password'}
+                  hasError={Boolean(error)}
+                  className="pr-10"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label={showPass ? 'Sembunyikan password' : 'Lihat password'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+            </FormField>
+
+            {needsSetup && (
+              <FormField id="admin-password-confirm" label="Ulangi Password" required>
+                <Input
+                  id="admin-password-confirm"
+                  type={showPass ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Ketik ulang password"
+                />
+              </FormField>
+            )}
+
+            <Button
+              type="submit"
+              loading={loading || checkingStatus}
+              disabled={secretRequired}
+              className="w-full"
+            >
+              <span>{needsSetup ? 'Simpan & Masuk' : 'Masuk ke Konsol'}</span>
+              <ArrowRight className="size-4" />
+            </Button>
+          </form>
+        </div>
+      </main>
+
+      <p className="text-center font-mono text-xs text-[var(--text-muted)]">
+        in.torma Operations Console
+      </p>
+    </div>
+  );
+}

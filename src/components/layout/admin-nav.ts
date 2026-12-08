@@ -1,0 +1,200 @@
+import type { ComponentType } from 'react';
+import {
+  Activity,
+  BarChart3,
+  Boxes,
+  CalendarDays,
+  ClipboardList,
+  Crown,
+  FlaskConical,
+  Layers3,
+  MapPinned,
+  MessageSquareQuote,
+  PenTool,
+  Settings2,
+  ShoppingCart,
+  Store,
+  Tag,
+  UsersRound,
+  Wallet,
+  Wrench,
+} from 'lucide-react';
+
+export type AdminNavKey =
+  | 'owner'
+  | 'studio'
+  | 'field'
+  | 'tools'
+  | 'physics'
+  | 'orders'
+  | 'analytics'
+  | 'calendar'
+  | 'services'
+  | 'customers'
+  | 'payments'
+  | 'inventory'
+  | 'vendors'
+  | 'procurement'
+  | 'promos'
+  | 'reviews'
+  | 'settings'
+  | 'system';
+
+export interface AdminNavItem {
+  key: AdminNavKey;
+  href: string;
+  label: string;
+  group: string;
+  icon: ComponentType<{ className?: string }>;
+  /** Kata kunci untuk command palette. */
+  keywords?: string[];
+}
+
+export const ADMIN_NAV_GROUPS = ['Pemilik', 'Produksi', 'Operasional', 'Pertumbuhan', 'Pengelolaan'] as const;
+
+export const ADMIN_NAV: readonly AdminNavItem[] = [
+  {
+    key: 'owner',
+    href: '/admin/pemilik',
+    label: 'Ruang Pemilik',
+    group: 'Pemilik',
+    icon: Crown,
+    keywords: ['yogi', 'owner', 'omzet', 'ringkasan', 'keputusan'],
+  },
+  {
+    key: 'studio',
+    href: '/admin/studio',
+    label: 'Studio & SPK',
+    group: 'Produksi',
+    icon: PenTool,
+    keywords: ['spk', 'desainer', 'verifikasi', 'folder', 'brief'],
+  },
+  {
+    key: 'field',
+    href: '/admin/lapangan',
+    label: 'Tim Lapangan',
+    group: 'Produksi',
+    icon: MapPinned,
+    keywords: ['instalasi', 'survey', 'kru', 'jadwal', 'lapangan'],
+  },
+  {
+    key: 'tools',
+    href: '/admin/tools',
+    label: 'Studio Desain',
+    group: 'Produksi',
+    icon: Wrench,
+    keywords: ['desain', 'imposition', 'dpi', 'mata ayam'],
+  },
+  {
+    key: 'physics',
+    href: '/admin/fisika',
+    label: 'Lab Fisika Cetak',
+    group: 'Produksi',
+    icon: FlaskConical,
+    keywords: ['fisika', 'kertas', 'gulungan', 'tinta', 'kering', 'kaliber'],
+  },
+  {
+    key: 'orders',
+    href: '/admin',
+    label: 'Pesanan',
+    group: 'Operasional',
+    icon: ClipboardList,
+    keywords: ['order', 'antrean', 'kanban'],
+  },
+  {
+    key: 'payments',
+    href: '/admin/pembayaran',
+    label: 'Pembayaran',
+    group: 'Operasional',
+    icon: Wallet,
+    keywords: ['bayar', 'midtrans', 'invoice'],
+  },
+  {
+    key: 'inventory',
+    href: '/admin/inventaris',
+    label: 'Inventaris',
+    group: 'Operasional',
+    icon: Boxes,
+    keywords: ['stok', 'bahan', 'gudang'],
+  },
+  {
+    key: 'vendors',
+    href: '/admin/vendor',
+    label: 'Vendor & Bahan',
+    group: 'Operasional',
+    icon: Store,
+    keywords: ['vendor', 'pemasok', 'bahan', 'toko', 'restock', 'kontak'],
+  },
+  {
+    key: 'procurement',
+    href: '/admin/pengadaan',
+    label: 'Pengadaan',
+    group: 'Operasional',
+    icon: ShoppingCart,
+    keywords: ['supplier', 'pembelian', 'po'],
+  },
+  {
+    key: 'customers',
+    href: '/admin/pelanggan',
+    label: 'Pelanggan',
+    group: 'Operasional',
+    icon: UsersRound,
+    keywords: ['customer', 'klien', 'wa'],
+  },
+  {
+    key: 'analytics',
+    href: '/admin/analitik',
+    label: 'Laporan & Analitik',
+    group: 'Pertumbuhan',
+    icon: BarChart3,
+    keywords: ['laporan', 'omzet', 'statistik'],
+  },
+  {
+    key: 'calendar',
+    href: '/admin/kalender',
+    label: 'Kalender Kampanye',
+    group: 'Pertumbuhan',
+    icon: CalendarDays,
+    keywords: ['kalender', 'libur', 'lebaran', 'hut ri', 'kampanye', 'event'],
+  },
+  {
+    key: 'promos',
+    href: '/admin/promo',
+    label: 'Promo',
+    group: 'Pertumbuhan',
+    icon: Tag,
+    keywords: ['diskon', 'kupon'],
+  },
+  {
+    key: 'reviews',
+    href: '/admin/ulasan',
+    label: 'Ulasan',
+    group: 'Pertumbuhan',
+    icon: MessageSquareQuote,
+    keywords: ['review', 'testimoni'],
+  },
+  {
+    key: 'services',
+    href: '/admin/layanan',
+    label: 'Layanan & Harga',
+    group: 'Pengelolaan',
+    icon: Layers3,
+    keywords: ['katalog', 'harga', 'layanan'],
+  },
+  {
+    key: 'settings',
+    href: '/admin/pengaturan',
+    label: 'Pengaturan',
+    group: 'Pengelolaan',
+    icon: Settings2,
+    keywords: ['setting', 'config', 'integrasi', 'password'],
+  },
+  {
+    key: 'system',
+    href: '/admin/sistem',
+    label: 'Sistem & Kapasitas',
+    group: 'Pengelolaan',
+    icon: Activity,
+    keywords: ['health', 'status', 'cache', 'server', 'antrean'],
+  },
+] as const;

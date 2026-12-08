@@ -1,0 +1,437 @@
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { QRCodeSVG } from 'qrcode.react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Download,
+  Laptop,
+  QrCode,
+  ShieldCheck,
+  Smartphone,
+  WifiOff,
+  Zap,
+} from 'lucide-react';
+import { Header } from '../../components/layout/Header';
+import { Footer } from '../../components/layout/Footer';
+import { AppLink } from '../../lib/router';
+import { MOTION_EASE, setupMotion } from '../../lib/motion';
+import {
+  getPlatformInstallGuide,
+  useOnlineStatus,
+  usePWAInstall,
+  type InstallPlatform,
+} from '../../lib/pwa';
+import { BrandLogo } from '../../components/ui/BrandLogo';
+import { Button } from '../../components/ui/Button';
+import { ContextCard } from '../../components/ui/ContextCard';
+import { StudioModal } from '../../components/ui/StudioModal';
+import { GeistSection } from '../../components/ui/GeistGrid';
+import { useToast } from '../../components/ui/Toast';
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+function DownloadPageQr({ url }: { url: string }) {
+  return (
+    <QRCodeSVG
+      value={url}
+      size={128}
+      level="M"
+      marginSize={4}
+      fgColor="#09090b"
+      bgColor="#ffffff"
+      title="QR tautan pasang aplikasi"
+      className="h-24 w-24 shrink-0 sm:h-32 sm:w-32"
+    />
+  );
+}
+
+const PLATFORM_TABS: Array<{
+  id: InstallPlatform;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'android', label: 'Android', Icon: Smartphone },
+  { id: 'ios', label: 'iOS / Safari', Icon: Smartphone },
+  { id: 'desktop', label: 'Desktop', Icon: Laptop },
+];
+
+export function DownloadPage() {
+  const { isInstallable, isInstalled, platform, install } = usePWAInstall();
+  const isOnline = useOnlineStatus();
+  const { showToast } = useToast();
+
+  const [selectedPlatform, setSelectedPlatform] = useState<InstallPlatform>(platform);
+  const [guideOpen, setGuideOpen] = useState(false);
+
+  const panelRef = useRef<HTMLDivElement>(null);
+  const deviceCardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSelectedPlatform(platform);
+  }, [platform]);
+
+  useIsoLayoutEffect(() => {
+    setupMotion();
+    const el = panelRef.current;
+    if (!el) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    const tween = gsap.fromTo(
+      el,
+      { opacity: 0, y: 8 },
+      { opacity: 1, y: 0, duration: 0.24, ease: MOTION_EASE, clearProps: 'opacity,transform' },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, [selectedPlatform]);
+
+  useIsoLayoutEffect(() => {
+    setupMotion();
+    const card = deviceCardRef.current;
+    if (!card) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    const items = card.querySelectorAll<HTMLElement>('[data-device-item]');
+    const tween = gsap.fromTo(
+      items,
+      { opacity: 0, y: 10 },
+      {
+        opacity: 1,
+        y: 0,
+        duration: 0.35,
+        stagger: 0.06,
+        ease: MOTION_EASE,
+        clearProps: 'opacity,transform',
+      },
+    );
+    return () => {
+      tween.kill();
+    };
+  }, []);
+
+  const activeGuide = getPlatformInstallGuide(selectedPlatform);
+  const appUrl =
+    typeof window !== 'undefined' ? window.location.origin : 'https://in-torma.vercel.app';
+
+  const handleInstallAction = async () => {
+    if (isInstallable) {
+      const ok = await install();
+      if (ok) {
+        showToast('Aplikasi in.torma berhasil dipasang.', 'success');
+      } else {
+        setGuideOpen(true);
+      }
+      return;
+    }
+    setGuideOpen(true);
+  };
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+      <Header />
+
+      <main id="konten" className="flex-1">
+        {/* Hero */}
+        <section className="border-b border-[var(--border)]">
+          <div className="shell py-10 md:py-14">
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
+              <div className="space-y-6 lg:col-span-7">
+                <div className="hidden items-center gap-3 sm:flex">
+                  <img
+                    src="/icon.svg"
+                    alt="Ikon aplikasi in.torma"
+                    className="size-10 shrink-0 rounded-[10px] border border-[var(--border)] bg-[var(--bg)]"
+                  />
+                  <div>
+                    <BrandLogo className="h-4 w-auto" />
+                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                      PWA · Gratis &amp; ringan
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="eyebrow">Aplikasi in.torma</p>
+                  <h1 className="display-2 mt-3 max-w-2xl">
+                    Akses studio lebih cepat langsung dari layar utama.
+                  </h1>
+                  <p className="lede mt-4 max-w-xl">
+                    Pasang di Android, iPhone, atau desktop tanpa Play Store atau App Store. Pantau
+                    progres pesanan INT, buka nota A4, dan hitung estimasi cetak dalam satu sentuhan.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {isInstalled ? (
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] px-3 py-1.5 font-mono text-xs text-[var(--text-secondary)]">
+                      <CheckCircle2 className="size-4" />
+                      <span>Aplikasi sudah terpasang</span>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={handleInstallAction} className="btn btn-primary btn-lg w-full sm:w-auto">
+                      <Download aria-hidden="true" className="size-4" />
+                      <span>
+                        {isInstallable ? 'Pasang aplikasi' : 'Pasang / buka panduan'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setGuideOpen(true)}
+                    className="btn btn-outline btn-lg w-full sm:w-auto"
+                  >
+                    <QrCode aria-hidden="true" className="size-4" />
+                    <span>Pop-up &amp; QR</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--text-muted)]">
+                  <ContextCard
+                    triggerLabel="Tanpa kuota toko aplikasi"
+                    eyebrow="Teknologi PWA resmi"
+                    title="Ringan di memori & otomatis diperbarui"
+                    description="Aplikasi diinstal langsung dari browser resmi studio sehingga selalu memakai versi terbaru tanpa perlu mengunduh file APK."
+                    meta={[
+                      { label: 'Ukuran cache awal', value: '< 1.2 MB' },
+                      { label: 'Pembaruan', value: 'Otomatis' },
+                      { label: 'Mode tampilan', value: 'Layar penuh' },
+                    ]}
+                    action={{ label: 'Mulai pesan sekarang', href: '/order' }}
+                  />
+                  <span aria-hidden="true">·</span>
+                  <span>{isOnline ? 'Koneksi aktif' : 'Mode offline siap pakai'}</span>
+                </div>
+              </div>
+
+              {/* App preview frame */}
+              <div className="lg:col-span-5">
+                <div
+                  ref={deviceCardRef}
+                  className="card space-y-4 p-4 md:p-5"
+                >
+                  <div
+                    data-device-item
+                    className="flex items-center justify-between border-b border-[var(--border)] pb-3"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src="/icon.svg"
+                        alt="in.torma"
+                        className="size-8 rounded-md border border-[var(--border)]"
+                      />
+                      <div>
+                        <p className="text-xs font-semibold text-[var(--text-primary)]">
+                          in.torma Studio
+                        </p>
+                        <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                          display: standalone
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                      <span className="size-1.5 rounded-full bg-[var(--text-primary)]" />
+                      Siap pasang
+                    </span>
+                  </div>
+
+                  <div
+                    data-device-item
+                    className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)]"
+                  >
+                    <AppLink
+                      href="/order"
+                      className="bg-[var(--bg-subtle)] p-3.5 transition-colors hover:bg-[var(--surface-hover)]"
+                    >
+                      <Zap className="size-4 text-[var(--text-primary)]" />
+                      <p className="mt-2 text-xs font-semibold">Order cepat</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">18 layanan &amp; harga otomatis</p>
+                    </AppLink>
+                    <AppLink
+                      href="/lacak"
+                      className="bg-[var(--bg-subtle)] p-3.5 transition-colors hover:bg-[var(--surface-hover)]"
+                    >
+                      <ShieldCheck className="size-4 text-[var(--text-primary)]" />
+                      <p className="mt-2 text-xs font-semibold">Lacak &amp; nota</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">Pohon progres &amp; bukti bayar</p>
+                    </AppLink>
+                  </div>
+
+                  <div
+                    data-device-item
+                    className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                        Buka di HP lewat kamera
+                      </p>
+                      <p className="mt-1 text-xs font-medium leading-snug">
+                        Scan QR untuk langsung buka &amp; pasang
+                      </p>
+                    </div>
+                    <div className="shrink-0 rounded-md bg-white p-1.5">
+                      <DownloadPageQr url={appUrl + '/download'} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Panduan perangkat */}
+        <section className="bg-[var(--bg-subtle)]">
+          <div className="shell py-8 md:py-12">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="eyebrow">Panduan perangkat</p>
+                <h2 className="display-3 mt-3">Pilih perangkatmu untuk langkah pemasangan.</h2>
+              </div>
+
+              <div
+                role="tablist"
+                aria-label="Pilih platform perangkat"
+                className="-mx-1 flex flex-wrap items-center gap-2 px-1 pb-1"
+              >
+                {PLATFORM_TABS.map(({ id, label, Icon }) => {
+                  const active = selectedPlatform === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      data-active={active}
+                      onClick={() => setSelectedPlatform(id)}
+                      className="chip comfort-target"
+                    >
+                      <Icon className="size-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+              <div
+                ref={panelRef}
+                role="tabpanel"
+                className="card space-y-5 p-5 md:p-6 lg:col-span-8"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+                  <h3 className="font-display text-lg font-semibold tracking-[-0.02em]">
+                    {activeGuide.title}
+                  </h3>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                    {activeGuide.browserNote}
+                  </span>
+                </div>
+
+                <ol className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+                  {activeGuide.steps.map((step, i) => (
+                    <li key={step} className="flex items-start gap-3.5 p-4">
+                      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--text-primary)] font-mono text-xs font-semibold text-[var(--bg)]">
+                        {i + 1}
+                      </span>
+                      <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {step}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="space-y-4 lg:col-span-4">
+                <div className="card space-y-3 p-5">
+                  <WifiOff className="size-4 text-[var(--text-primary)]" />
+                  <h3 className="font-display text-base font-semibold">
+                    Katalog &amp; kalkulator tetap responsif
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                    Aset studio dan halaman utama tersimpan otomatis di cache perangkat setelah
+                    pemasangan sehingga waktu muat berikutnya lebih cepat.
+                  </p>
+                </div>
+
+                <div className="card space-y-3 p-5">
+                  <h3 className="font-display text-base font-semibold">Siap langsung memesan?</h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                    Lanjutkan ke kalkulator atau formulir order kapan saja.
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <AppLink href="/order" className="btn btn-primary btn-sm">
+                      <span>Buat pesanan</span>
+                      <ArrowRight className="size-3.5" />
+                    </AppLink>
+                    <AppLink href="/lacak" className="btn btn-outline btn-sm">
+                      <span>Lacak pesanan</span>
+                    </AppLink>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+
+      <StudioModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        eyebrow={`Panduan Instalasi · ${activeGuide.browserNote}`}
+        title={activeGuide.title}
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setGuideOpen(false)}>
+              Tutup
+            </Button>
+            {isInstallable && (
+              <Button size="sm" onClick={handleInstallAction}>
+                <Download className="size-3.5" />
+                <span>Pasang Sekarang</span>
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-center gap-4 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+            <img src="/icon.svg" alt="in.torma" className="size-11 shrink-0 rounded-md border border-[var(--border)]" />
+            <div className="min-w-0">
+              <BrandLogo className="h-4 w-auto" />
+              <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)] truncate">
+                {appUrl}
+              </p>
+            </div>
+          </div>
+
+          <ol className="space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+            {activeGuide.steps.map((step, idx) => (
+              <li key={step} className="flex items-start gap-2.5">
+                <span className="font-mono font-semibold text-[var(--accent)]">{idx + 1}.</span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+
+          <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Atau scan QR ini di kamera HP untuk membuka halaman unduh langsung.
+            </p>
+            <div className="rounded-md bg-white p-1.5 shrink-0 border border-[var(--border)]">
+              <DownloadPageQr url={`${appUrl}/download`} />
+            </div>
+          </div>
+        </div>
+      </StudioModal>
+
+      <Footer />
+    </div>
+  );
+}

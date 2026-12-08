@@ -1,0 +1,75 @@
+/**
+ * Orkestrator aplikasi Express.
+ *
+ * Titik masuk tipis: keamanan dasar + parser body + request logging, lalu
+ * mount semua router per-resource dari ./routes/*. Logika handler ada di
+ * masing-masing modul agar file ini mudah dibaca dan diuji.
+ */
+import express from 'express';
+import helmet from 'helmet';
+import { logger, newRequestId } from './logger';
+import { mountPublicRoutes } from './routes/public';
+import { mountOrderRoutes } from './routes/orders';
+import { mountPaymentRoutes } from './routes/payment';
+import { mountQuoteRoutes } from './routes/quote';
+import { mountDriveRoutes } from './routes/drive';
+import { mountWaRoutes } from './routes/wa';
+import { mountCustomerRoutes } from './routes/customers';
+import { mountReviewRoutes } from './routes/reviews';
+import { mountAdminRoutes } from './routes/admin';
+import { pushRoutes } from './routes/push';
+
+export function createApiApp(): express.Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Security headers (helmet). KontenPreview & storefront masih di domain yang sama,
+  // dan tidak memuat iframe pihak ketiga, jadi default CSP sudah cukup.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // SPA di-serve statis; CSP diurus oleh Vercel/Netlify headers
+      crossOriginResourcePolicy: { policy: 'same-site' },
+    }),
+  );
+
+  app.use(
+    express.json({
+      limit: '5mb',
+      verify: (req, _res, buf) => {
+        (req as express.Request & { rawBody?: string }).rawBody = buf.toString('utf8');
+      },
+    }),
+  );
+
+  // Request logger + ID correlation
+  app.use((req, res, next) => {
+    const id = newRequestId();
+    (req as express.Request & { id?: string }).id = id;
+    res.setHeader('x-request-id', id);
+    const started = Date.now();
+    res.on('finish', () => {
+      logger.info('http', {
+        reqId: id,
+        method: req.method,
+        path: req.originalUrl,
+        status: res.statusCode,
+        ms: Date.now() - started,
+      });
+    });
+    next();
+  });
+
+  mountPublicRoutes(app);
+  mountQuoteRoutes(app);
+  mountOrderRoutes(app);
+  mountPaymentRoutes(app);
+  mountDriveRoutes(app);
+  mountWaRoutes(app);
+  mountCustomerRoutes(app);
+  mountReviewRoutes(app);
+  mountAdminRoutes(app);
+  pushRoutes(app);
+
+  return app;
+}
