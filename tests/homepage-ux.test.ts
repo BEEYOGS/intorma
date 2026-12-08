@@ -10,7 +10,7 @@ test("homepage separates browsing the catalog from starting an order", () => {
 });
 
 test("homepage highlights real capabilities instead of public operational counts", () => {
-  assert.match(homepage, /title: `\$\{services\.length\} layanan aktif`/);
+  assert.match(homepage, /<CountUp to=\{services\.length\} \/> layanan aktif/);
   assert.match(homepage, /Harga transparan/);
   assert.match(homepage, /Progres dapat dilacak/);
   assert.match(homepage, /Bantuan langsung/);

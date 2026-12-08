@@ -18,6 +18,7 @@ import { BankLogo } from "@/components/BankLogo";
 import { CopyTextButton } from "@/components/CopyTextButton";
 import { WhatsAppIcon, WhatsAppLink } from "@/components/WhatsApp";
 import { StorefrontServices } from "@/components/StorefrontServices";
+import { CountUp } from "@/components/CountUp";
 import { isAdmin } from "@/lib/auth";
 import { getServices } from "@/lib/db";
 import { sql } from "@/lib/db";
@@ -65,7 +66,7 @@ export default async function ProductPage() {
   const serviceHighlights = [
     {
       icon: Layers3,
-      title: `${services.length} layanan aktif`,
+      title: <><CountUp to={services.length} /> layanan aktif</>,
       description: "Desain, cetak, dan kebutuhan kreatif dalam satu katalog.",
     },
     {
@@ -168,7 +169,7 @@ export default async function ProductPage() {
         <div className="wrap">
           <div data-motion="stagger" className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-sharp)] border border-[var(--border)] bg-[var(--border)] lg:grid-cols-4">
             {serviceHighlights.map(({ icon: Icon, title, description }) => (
-              <article key={title} className="bg-[var(--panel)] p-4 sm:p-5">
+              <article key={description} className="bg-[var(--panel)] p-4 sm:p-5">
                 <Icon aria-hidden className="size-5 text-[var(--accent-2)]" />
                 <h2 className="mt-3 text-sm font-semibold text-[var(--text)]">{title}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-[var(--text-3)]">{description}</p>
