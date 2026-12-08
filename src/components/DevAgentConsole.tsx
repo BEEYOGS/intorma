@@ -321,7 +321,7 @@ export function DevAgentConsole() {
             <div key={key} data-motion="reveal" className="flex min-h-12 items-center justify-between gap-3 rounded-tag-sm border border-line bg-panel/60 px-3.5 py-2.5">
               <span className="text-sm font-medium">{label}</span>
               <span className="inline-flex items-center gap-2 text-xs text-mute" title={health[key]?.detail}>
-                <span aria-hidden className={`size-2 rounded-full ${state === "online" ? "bg-emerald-400" : state === "offline" ? "bg-rose-400" : "bg-slate-400"}`} />
+                <span aria-hidden className={`size-2 rounded-full ${state === "online" ? "bg-[#3291ff]" : state === "offline" ? "bg-rose-400" : "bg-neutral-500"}`} />
                 {state === "online" ? "Terhubung" : state === "offline" ? "Offline" : "Belum dicek"}
               </span>
             </div>
@@ -388,7 +388,7 @@ export function DevAgentConsole() {
                 <p className="eyebrow">OpenCode Workspace</p>
                 <h2 className="mt-2 text-lg font-semibold">{selectedSession?.title ?? "Pilih atau buat tugas"}</h2>
               </div>
-              {busy && <span role="status" className="tag"><span className="size-2 animate-pulse rounded-full bg-emerald-400" /> Agen sedang bekerja</span>}
+              {busy && <span role="status" className="tag"><span className="size-2 animate-pulse rounded-full bg-[#3291ff]" /> Agen sedang bekerja</span>}
             </div>
             {selectedId && !selectedArchived && (
               <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">

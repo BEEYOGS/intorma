@@ -437,6 +437,39 @@ body::after {
   transform: scale(0.99);
 }
 
+/* Sorotan putih netral yang mengikuti kursor; tanpa warna, di bawah konten. */
+.spotlight-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    220px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(255, 255, 255, 0.07),
+    transparent 70%
+  );
+  transition: opacity 0.35s var(--motion-ease);
+}
+
+@media (hover: hover) {
+  .spotlight-card:hover::before {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-card::before {
+    display: none;
+  }
+}
+
 .catalog-service-art {
   transition: transform 0.45s var(--motion-ease);
 }
