@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   MessageSquareQuote,
   ShieldCheck,
   Star,
@@ -11,9 +11,6 @@ import {
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
-import { Button } from '../../components/ui/Button';
-import { EmptyState } from '../../components/ui/EmptyState';
-import { GeistSection } from '../../components/ui/GeistGrid';
 import { Select } from '../../components/ui/Input';
 import { StudioReply } from '../../components/ui/StudioReply';
 import { tanggal, waHref } from '../../lib/format';
@@ -38,19 +35,20 @@ const ratingFilterLabels: Record<RatingFilter, string> = {
   1: '1 bintang',
 };
 
-function StarRow({ rating }: { rating: number }) {
+function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }) {
   return (
     <span
-      className="inline-flex items-center gap-0.5 text-amber-500"
-      aria-label={`${rating} dari 5 bintang`}
+      className="inline-flex items-center gap-0.5 text-[var(--text-primary)]"
+      aria-label={rating + ' dari 5 bintang'}
     >
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}
           aria-hidden="true"
-          className={`size-3.5 ${
-            star <= rating ? 'fill-current' : 'text-neutral-300 dark:text-neutral-700'
-          }`}
+          className={
+            (size === 'md' ? 'size-4 ' : 'size-3.5 ') +
+            (star <= rating ? 'fill-current text-[var(--text-primary)]' : 'text-[var(--border-strong)]')
+          }
         />
       ))}
     </span>
@@ -123,251 +121,261 @@ export function ReviewsPage() {
   };
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
       <Header />
 
       <main id="konten" className="flex-1">
-        <GeistSection>
-          <div className="px-6 py-10 sm:px-10 sm:py-12">
-            <p className="font-mono text-xs text-[var(--text-muted)]">Ulasan Klien Terverifikasi</p>
-            <h1 className="mt-2 max-w-2xl font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-              Cerita dari klien yang sudah mencetak.
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
-              Semua ulasan di halaman ini berasal dari pesanan yang sudah selesai dan telah
-              diperiksa admin. Rating, profesi, dan pengalaman ditampilkan apa adanya.
+        <section className="border-b border-[var(--border)]">
+          <div className="shell py-10 md:py-14">
+            <p className="eyebrow">Ulasan klien terverifikasi</p>
+            <h1 className="display-2 mt-3 max-w-3xl">Cerita dari klien yang sudah mencetak.</h1>
+            <p className="lede mt-4 max-w-2xl">
+              Semua ulasan berasal dari pesanan yang sudah selesai dan diperiksa admin. Rating,
+              profesi, dan pengalaman ditampilkan apa adanya.
             </p>
           </div>
-        </GeistSection>
+        </section>
 
         {reviews.length === 0 ? (
-          <GeistSection subtle>
-            <div className="p-6 sm:p-10">
-              <EmptyState
-                title="Belum ada ulasan terverifikasi"
-                description="Jadi klien pertama yang membagikan pengalaman setelah pesanan selesai. Ulasan akan tampil setelah diperiksa admin."
-                actionLabel="Buka halaman lacak"
-                onAction={() => navigate('/lacak')}
-              />
+          <section className="bg-[var(--bg-subtle)]">
+            <div className="shell py-8 md:py-10">
+              <div className="card flex flex-col items-center px-6 py-16 text-center">
+                <span className="inline-flex size-12 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
+                  <MessageSquareQuote aria-hidden="true" className="size-5" />
+                </span>
+                <h2 className="mt-5 font-display text-xl font-semibold tracking-[-0.02em]">
+                  Belum ada ulasan terverifikasi.
+                </h2>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Jadi klien pertama yang membagikan pengalaman setelah pesanan selesai. Ulasan
+                  akan tampil setelah diperiksa admin.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate('/lacak')}
+                  className="btn btn-primary btn-sm mt-6"
+                >
+                  <span>Buka halaman lacak</span>
+                  <ArrowRight aria-hidden="true" className="size-3.5" />
+                </button>
+              </div>
             </div>
-          </GeistSection>
+          </section>
         ) : (
           <>
-            <GeistSection subtle>
-              <div className="grid grid-cols-1 lg:grid-cols-12">
-                <div className="border-b border-[var(--border)] p-6 sm:p-10 lg:col-span-4 lg:border-b-0 lg:border-r">
-                  <p className="font-mono text-xs text-[var(--text-muted)]">Rata-rata rating</p>
-                  <p className="mt-1 font-display text-5xl font-semibold tracking-[-0.03em]">
-                    {stats.average.toFixed(1)}
-                  </p>
-                  <div className="mt-2">
-                    <StarRow rating={Math.round(stats.average)} />
-                  </div>
-                  <p className="mt-2 text-xs text-[var(--text-secondary)]">
-                    Dari {stats.total} ulasan terverifikasi
-                  </p>
-                </div>
+            <section className="bg-[var(--bg-subtle)]">
+              <div className="shell py-8 md:py-12">
+                <div className="grid gap-8 lg:grid-cols-12">
+                  <aside className="space-y-4 lg:col-span-4">
+                    <div className="card p-5 md:p-6">
+                      <p className="eyebrow">Rata-rata rating</p>
+                      <div className="mt-3 flex items-end gap-3">
+                        <p className="font-display text-5xl font-semibold tracking-[-0.04em]">
+                          {stats.average.toFixed(1)}
+                        </p>
+                        <div className="pb-1.5">
+                          <StarRow rating={Math.round(stats.average)} size="md" />
+                          <p className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
+                            {stats.total} ulasan
+                          </p>
+                        </div>
+                      </div>
 
-                <div className="p-6 sm:p-10 lg:col-span-8">
-                  <p className="font-mono text-xs text-[var(--text-muted)]">Sebaran rating</p>
-                  <div className="mt-3 space-y-1.5">
-                    {stats.distribution.map(({ star, count }) => {
-                      const percent = stats.total ? (count / stats.total) * 100 : 0;
-                      return (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => pickRating(star as RatingFilter)}
-                          aria-pressed={rating === star}
-                          aria-label={`Filter ${star} bintang (${count} ulasan)`}
-                          className={`comfort-target flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors cursor-pointer hover:bg-[var(--surface-hover)] ${
-                            rating === star ? 'bg-[var(--surface-hover)]' : ''
-                          }`}
-                        >
-                          <span className="w-3 font-mono text-xs text-[var(--text-secondary)]">
-                            {star}
-                          </span>
-                          <Star aria-hidden="true" className="size-3.5 fill-amber-500 text-amber-500" />
-                          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
-                            <span
-                              aria-hidden="true"
-                              className="block h-full rounded-full bg-amber-500"
-                              style={{ width: `${percent}%` }}
-                            />
-                          </span>
-                          <span className="w-8 text-right font-mono text-xs text-[var(--text-muted)]">
-                            {count}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </GeistSection>
-
-            <GeistSection>
-              <div className="p-6 sm:p-10 space-y-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter rating ulasan">
-                    {RATING_FILTERS.map((value) => (
-                      <button
-                        key={value}
-                        type="button"
-                        onClick={() => pickRating(value)}
-                        aria-pressed={rating === value}
-                        className={`comfort-target inline-flex items-center rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                          rating === value
-                            ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
-                            : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
-                        }`}
-                      >
-                        {ratingFilterLabels[value]}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs text-[var(--text-muted)]">Urutkan</span>
-                    <Select
-                      value={sort}
-                      onChange={(e) => {
-                        setSort(e.target.value as SortKey);
-                        setPage(1);
-                      }}
-                      options={SORT_OPTIONS}
-                      aria-label="Urutkan ulasan"
-                      size="sm"
-                      className="w-44"
-                    />
-                  </div>
-                </div>
-
-                {filtered.length === 0 ? (
-                  <EmptyState
-                    title="Tidak ada ulasan di filter ini"
-                    description={`Belum ada ulasan ${rating === 'all' ? '' : `${rating} bintang `}yang lolos moderasi. Coba pilih filter lain.`}
-                    actionLabel="Tampilkan semua ulasan"
-                    onAction={() => pickRating('all')}
-                  />
-                ) : (
-                  <>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      {visible.map((review) => (
-                        <article
-                          key={review.id}
-                          className="flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 space-y-3"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <StarRow rating={review.rating} />
-                            {review.order_code && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
-                                <ShieldCheck aria-hidden="true" className="size-3" />
-                                <span>Terverifikasi</span>
+                      <div className="mt-6 space-y-1.5">
+                        {stats.distribution.map(({ star, count }) => {
+                          const percent = stats.total ? (count / stats.total) * 100 : 0;
+                          return (
+                            <button
+                              key={star}
+                              type="button"
+                              onClick={() => pickRating(star as RatingFilter)}
+                              aria-pressed={rating === star}
+                              aria-label={'Filter ' + star + ' bintang (' + count + ' ulasan)'}
+                              className="comfort-target flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--surface-hover)]"
+                            >
+                              <span className="w-3 font-mono text-[11px] text-[var(--text-secondary)]">
+                                {star}
                               </span>
-                            )}
-                          </div>
-                          <blockquote className="flex-1 text-sm leading-relaxed text-[var(--text-primary)]">
-                            “{review.comment}”
-                          </blockquote>
-                          <StudioReply reply={review.reply} repliedAt={review.replied_at} />
-                          <div className="border-t border-[var(--border)] pt-3">
-                            <p className="text-sm font-medium text-[var(--text-primary)]">
-                              {review.name}
-                            </p>
-                            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-                              {review.role} · {tanggal(review.created_at)}
-                            </p>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-
-                    <div className="flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="font-mono text-xs text-[var(--text-muted)]">
-                        Menampilkan {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, filtered.length)} dari{' '}
-                        {filtered.length} ulasan
-                      </p>
-
-                      <div className="flex items-center gap-1.5" aria-label="Navigasi halaman ulasan">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setPage(Math.max(1, safePage - 1))}
-                          disabled={safePage === 1}
-                          aria-label="Halaman sebelumnya"
-                        >
-                          <ChevronLeft aria-hidden="true" className="size-3.5" />
-                        </Button>
-
-                        {pageNumbers.map((number) => (
-                          <button
-                            key={number}
-                            type="button"
-                            onClick={() => setPage(number)}
-                            aria-current={number === safePage ? 'page' : undefined}
-                            aria-label={`Halaman ${number}`}
-                            className={`comfort-target inline-flex size-9 items-center justify-center rounded-md border text-xs font-medium transition-colors cursor-pointer ${
-                              number === safePage
-                                ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
-                                : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
-                            }`}
-                          >
-                            {number}
-                          </button>
-                        ))}
-
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setPage(Math.min(totalPages, safePage + 1))}
-                          disabled={safePage === totalPages}
-                          aria-label="Halaman berikutnya"
-                        >
-                          <ChevronRight aria-hidden="true" className="size-3.5" />
-                        </Button>
+                              <Star
+                                aria-hidden="true"
+                                className="size-3 fill-current text-[var(--text-primary)]"
+                              />
+                              <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
+                                <span
+                                  aria-hidden="true"
+                                  className="block h-full rounded-full bg-[var(--text-primary)]"
+                                  style={{ width: percent + '%' }}
+                                />
+                              </span>
+                              <span className="w-6 text-right font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                                {count}
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-                  </>
-                )}
-              </div>
-            </GeistSection>
 
-            <GeistSection subtle noBorderBottom>
-              <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 sm:items-center sm:p-10">
-                <div className="flex items-start gap-3">
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]">
-                    <MessageSquareQuote aria-hidden="true" className="size-4" />
-                  </span>
-                  <div>
-                    <h2 className="font-display text-base font-semibold">
-                      Sudah selesai mencetak bersama kami?
-                    </h2>
-                    <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                      Buka halaman lacak, masukkan kode pesanan, lalu bagikan pengalamanmu di sana.
-                    </p>
+                    <div className="card p-5 md:p-6">
+                      <p className="eyebrow">Sudah selesai mencetak?</p>
+                      <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        Buka halaman lacak, masukkan kode pesanan, lalu bagikan pengalamanmu.
+                      </p>
+                      <div className="mt-4 space-y-2">
+                        <AppLink href="/lacak" className="btn btn-primary btn-sm w-full">
+                          <span>Tulis ulasan</span>
+                          <ArrowRight aria-hidden="true" className="size-3.5" />
+                        </AppLink>
+                        <a
+                          href={waHref(settings.waNumber, 'Halo in.torma, saya ingin berbagi pengalaman.')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-outline btn-sm w-full"
+                        >
+                          <span>WhatsApp studio</span>
+                          <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </aside>
+
+                  <div className="min-w-0 lg:col-span-8">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div
+                        className="-mx-1 flex min-w-0 flex-wrap items-center gap-2 px-1 pb-1"
+                        role="group"
+                        aria-label="Filter rating ulasan"
+                      >
+                        {RATING_FILTERS.map((value) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => pickRating(value)}
+                            aria-pressed={rating === value}
+                            data-active={rating === value}
+                            className="chip comfort-target"
+                          >
+                            {ratingFilterLabels[value]}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                          Urutkan
+                        </span>
+                        <Select
+                          value={sort}
+                          onChange={(e) => {
+                            setSort(e.target.value as SortKey);
+                            setPage(1);
+                          }}
+                          options={SORT_OPTIONS}
+                          aria-label="Urutkan ulasan"
+                          size="sm"
+                          className="w-40"
+                        />
+                      </div>
+                    </div>
+
+                    {filtered.length === 0 ? (
+                      <div className="card mt-5 p-8 text-center">
+                        <p className="font-display text-lg font-semibold">
+                          Tidak ada ulasan di filter ini.
+                        </p>
+                        <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                          Belum ada ulasan {rating === 'all' ? '' : rating + ' bintang '}yang lolos
+                          moderasi. Coba pilih filter lain.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => pickRating('all')}
+                          className="btn btn-outline btn-sm mt-5"
+                        >
+                          Tampilkan semua ulasan
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+                          {visible.map((review) => (
+                            <article
+                              key={review.id}
+                              className="card flex flex-col p-5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <StarRow rating={review.rating} />
+                                {review.order_code && (
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                                    <ShieldCheck aria-hidden="true" className="size-3" />
+                                    <span>Terverifikasi</span>
+                                  </span>
+                                )}
+                              </div>
+                              <blockquote className="mt-4 flex-1 text-sm leading-relaxed text-[var(--text-primary)]">
+                                “{review.comment}”
+                              </blockquote>
+                              <StudioReply reply={review.reply} repliedAt={review.replied_at} />
+                              <div className="mt-4 border-t border-[var(--border)] pt-3">
+                                <p className="text-sm font-medium text-[var(--text-primary)]">
+                                  {review.name}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                                  {review.role} · {tanggal(review.created_at)}
+                                </p>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+
+                        <div className="mt-6 flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                          <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                            Menampilkan {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, filtered.length)} dari{' '}
+                            {filtered.length} ulasan
+                          </p>
+
+                          <div className="flex items-center gap-1.5" aria-label="Navigasi halaman ulasan">
+                            <button
+                              type="button"
+                              onClick={() => setPage(Math.max(1, safePage - 1))}
+                              disabled={safePage === 1}
+                              aria-label="Halaman sebelumnya"
+                              className="btn btn-outline btn-sm size-9 px-0"
+                            >
+                              <ChevronLeft aria-hidden="true" className="size-3.5" />
+                            </button>
+
+                            {pageNumbers.map((number) => (
+                              <button
+                                key={number}
+                                type="button"
+                                onClick={() => setPage(number)}
+                                aria-current={number === safePage ? 'page' : undefined}
+                                aria-label={'Halaman ' + number}
+                                data-active={number === safePage}
+                                className="chip comfort-target size-9 justify-center px-0 font-mono tabular-nums"
+                              >
+                                {number}
+                              </button>
+                            ))}
+
+                            <button
+                              type="button"
+                              onClick={() => setPage(Math.min(totalPages, safePage + 1))}
+                              disabled={safePage === totalPages}
+                              aria-label="Halaman berikutnya"
+                              className="btn btn-outline btn-sm size-9 px-0"
+                            >
+                              <ChevronRight aria-hidden="true" className="size-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                  <a
-                    href={waHref(settings.waNumber, 'Halo in.torma, saya ingin berbagi pengalaman.')}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="comfort-target inline-flex items-center gap-2 rounded-md border border-[var(--border)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
-                  >
-                    <span>WhatsApp</span>
-                    <ExternalLink aria-hidden="true" className="size-3.5" />
-                  </a>
-                  <AppLink
-                    href="/lacak"
-                    className="comfort-target inline-flex items-center gap-2 rounded-md bg-neutral-950 dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-black hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
-                  >
-                    <span>Tulis Ulasan</span>
-                    <ArrowRight aria-hidden="true" className="size-3.5" />
-                  </AppLink>
-                </div>
               </div>
-            </GeistSection>
+            </section>
           </>
         )}
       </main>

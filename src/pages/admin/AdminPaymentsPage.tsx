@@ -288,7 +288,7 @@ export function AdminPaymentsPage() {
                     <div className="flex flex-wrap items-center gap-3">
                       <AppLink
                         href={`/nota/${order.code}`}
-                        className="font-mono text-sm font-semibold text-[var(--text-primary)] hover:text-[#0070f3]"
+                        className="font-mono text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
                       >
                         {order.code}
                       </AppLink>

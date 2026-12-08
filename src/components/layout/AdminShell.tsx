@@ -226,14 +226,14 @@ export function AdminShell({
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
                   isActive
-                    ? 'text-[#0070f3] dark:text-[#3291ff]'
+                    ? 'text-[var(--accent)] dark:text-[var(--accent)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
+                    className="absolute top-0 h-[2px] w-7 bg-[var(--accent)] dark:bg-[var(--accent)]"
                   />
                 )}
                 <Icon
@@ -258,14 +258,14 @@ export function AdminShell({
             aria-label="Menu admin lainnya"
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 cursor-pointer ${
               menuActive
-                ? 'text-[#0070f3] dark:text-[#3291ff]'
+                ? 'text-[var(--accent)] dark:text-[var(--accent)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             {menuActive && (
               <span
                 aria-hidden="true"
-                className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
+                className="absolute top-0 h-[2px] w-7 bg-[var(--accent)] dark:bg-[var(--accent)]"
               />
             )}
             <Menu aria-hidden="true" className="size-[19px] shrink-0" strokeWidth={1.85} />

@@ -39,7 +39,7 @@ export function PackageCompare({ service, group, selected, onPick }: PackageComp
               onClick={() => onPick(group.code, opt.code)}
               className={`comfort-target flex cursor-pointer flex-col rounded-md border p-3 text-left transition-colors ${
                 active
-                  ? 'border-[#0070f3] bg-[#0070f3]/8 text-[var(--text-primary)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]'
                   : 'border-[var(--border)] hover:border-[var(--border-strong)]'
               }`}
             >

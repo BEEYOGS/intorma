@@ -44,10 +44,10 @@ export function MobileBottomNav() {
     <nav
       aria-label="Navigasi bawah seluler"
       data-testid="mobile-bottom-nav"
-      className="no-print fixed bottom-0 left-0 right-0 z-50 md:hidden border-t border-[var(--border)] bg-white/92 dark:bg-black/92 backdrop-blur-xl [transform:translateZ(0)] will-change-transform"
+      className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--bg)]/92 backdrop-blur-xl md:hidden [transform:translateZ(0)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">
+      <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch">
         {MOBILE_TABS.map((tab) => {
           const active = tab.match(path);
           const Icon = tab.icon;
@@ -56,27 +56,29 @@ export function MobileBottomNav() {
               key={tab.href}
               href={tab.href}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
-                active
-                  ? 'text-[#0070f3] dark:text-[#3291ff]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
+              className="relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
             >
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 h-[2px] w-7 bg-[#0070f3] dark:bg-[#3291ff]"
+                  className="absolute top-0 h-[2px] w-6 rounded-full bg-[var(--text-primary)]"
                 />
               )}
-              <Icon
-                aria-hidden="true"
-                className="size-[19px] shrink-0"
-                strokeWidth={active ? 2.2 : 1.75}
-              />
               <span
-                className={`whitespace-nowrap text-[11px] leading-none tracking-tight ${
-                  active ? 'font-semibold' : 'font-medium'
-                }`}
+                className={
+                  active
+                    ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--surface-hover)] text-[var(--text-primary)]'
+                    : 'inline-flex size-7 items-center justify-center text-[var(--text-muted)]'
+                }
+              >
+                <Icon aria-hidden="true" className="size-[18px]" strokeWidth={active ? 2.1 : 1.7} />
+              </span>
+              <span
+                className={
+                  active
+                    ? 'text-[10px] font-semibold leading-none tracking-tight text-[var(--text-primary)]'
+                    : 'text-[10px] font-medium leading-none tracking-tight text-[var(--text-muted)]'
+                }
               >
                 {tab.label}
               </span>

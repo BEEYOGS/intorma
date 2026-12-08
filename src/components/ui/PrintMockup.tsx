@@ -63,8 +63,8 @@ const PRODUCT = '[data-product]';
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)';
 
 const SCENE_STYLE: Record<MockupScene, string> = {
-  dinding: 'linear-gradient(to bottom, #efebe4 0%, #e2ddd3 78%, #cbc4b8 78%, #c2bbae 100%)',
-  meja: 'linear-gradient(to bottom, #f7f4ef 0%, #efe9df 60%, #a07a57 60%, #7d5b3c 100%)',
+  dinding: 'linear-gradient(to bottom, #ececec 0%, #dedede 78%, #c6c6c6 78%, #b9b9b9 100%)',
+  meja: 'linear-gradient(to bottom, #f5f5f5 0%, #ededed 60%, #8c8c8c 60%, #6d6d6d 100%)',
   polos: '#f4f4f5',
 };
 
@@ -249,17 +249,17 @@ function ArtFace({
           <>
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute inset-[5%] rounded-[1px] border border-dashed border-sky-400/80"
+              className="pointer-events-none absolute inset-[5%] rounded-[1px] border border-dashed border-[var(--accent)]/80"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-sky-400/25"
+              className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-[var(--accent)]/25"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-sky-400/25"
+              className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[var(--accent)]/25"
             />
-            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-sky-500/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-white">
+            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-[var(--accent)]/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-white">
               Area aman
             </span>
           </>
@@ -356,6 +356,11 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
     w: String(profile.presets[0][0]),
     h: String(profile.presets[0][1]),
   }));
+  // Panel ukuran mengikuti nilai kalkulator (atau ukuran dari pesanan saat diedit) agar sama piksel.
+  useEffect(() => {
+    if (!size || !(size.widthCm > 0) || !(size.heightCm > 0)) return;
+    setOwnSize({ w: String(size.widthCm), h: String(size.heightCm) });
+  }, [size?.widthCm, size?.heightCm]);
   // Sistem bolak-balik: karya dan penempatan disimpan terpisah per sisi.
   const [artworks, setArtworks] = useState<Record<ShirtView, Artwork | null>>({ depan: null, belakang: null });
   const [fileError, setFileError] = useState('');
@@ -993,7 +998,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                   scale: Number(event.target.value) / 100,
                 }))
               }
-              className="h-1.5 w-full cursor-pointer accent-[#0070f3] disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-1.5 w-full cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
             />
           </label>
           <label className="grid gap-1.5 text-[11px] text-[var(--text-muted)]">
@@ -1016,7 +1021,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                   rotation: Number(event.target.value),
                 }))
               }
-              className="h-1.5 w-full cursor-pointer accent-[#0070f3] disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-1.5 w-full cursor-pointer accent-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40"
             />
           </label>
         </div>
@@ -1109,9 +1114,16 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                 Orientasi juga tersedia sebagai opsi di kalkulator. Kartu selalu tampil bolak-balik saat opsi 2 sisi dipilih.
               </p>
             </div>
+          ) : usesCalcSize ? (
+            <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2.5 text-xs">
+              <span className="text-[var(--text-muted)]">Ukuran pratinjau</span>
+              <span className="font-mono font-medium tabular-nums text-[var(--text-primary)]">
+                {formatCm(drawW)} × {formatCm(drawH)} cm
+              </span>
+            </div>
           ) : (
             <div className="grid gap-2">
-              <div className="flex flex-wrap gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {profile.presets.map(([w, h]) => {
                   const active = ownValid && ownW === w && ownH === h;
                   return (
@@ -1120,7 +1132,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
                       type="button"
                       aria-pressed={active}
                       onClick={() => setOwnSize({ w: String(w), h: String(h) })}
-                      className={chipClass(active)}
+                      className={chipClass(active) + ' min-w-0 justify-center whitespace-nowrap px-1.5 text-[10px]'}
                     >
                       {formatCm(w)} × {formatCm(h)} cm
                     </button>
@@ -1172,7 +1184,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
             {view === 'belakang' && !artwork ? ' · opsional' : ''}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-[var(--border)] px-3 py-2 text-[var(--text-primary)] transition-colors hover:border-[#0070f3]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-dashed border-[var(--border)] px-3 py-2 text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]">
               <Upload className="size-3.5" aria-hidden />
               {artwork ? 'Ganti desain' : 'Unggah desain'}
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={handleFile} />
@@ -1224,12 +1236,12 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
 }
 
 const selectClass =
-  'h-8 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text-primary)] focus:border-[#0070f3] focus:outline-none';
+  'h-8 w-full min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none';
 
 function chipClass(active: boolean): string {
   return `rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
     active
-      ? 'border-[#0070f3] bg-[#0070f3]/10 text-[var(--text-primary)]'
+      ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]'
       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
   }`;
 }

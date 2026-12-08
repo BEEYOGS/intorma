@@ -351,7 +351,7 @@ export function AdminInventoryPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
                       <p className="truncate text-xs text-[var(--text-secondary)]">{movement.note}</p>
-                      {movement.order_code && <p className="mt-1 text-[10px] font-medium text-sky-700 dark:text-sky-300">Pesanan terkait: {movement.order_code}</p>}
+                      {movement.order_code && <p className="mt-1 text-[10px] font-medium text-[var(--accent)] dark:text-[var(--accent)]">Pesanan terkait: {movement.order_code}</p>}
                     </div>
                   </div>
                   <div className="pl-10 text-left text-xs text-[var(--text-muted)] sm:pl-0 sm:text-right">

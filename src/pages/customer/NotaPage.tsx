@@ -63,7 +63,7 @@ export function NotaPage({ code }: { code: string }) {
       <div className="min-h-dvh bg-[var(--bg-subtle)] p-8">
         <div className="mx-auto max-w-xl space-y-4">
           <ErrorState description={error || 'Pesanan tidak ditemukan.'} />
-          <AppLink href="/lacak" className="text-sm text-[#0070f3] hover:underline">
+          <AppLink href="/lacak" className="text-sm text-[var(--accent)] hover:underline">
             Kembali ke halaman lacak
           </AppLink>
         </div>

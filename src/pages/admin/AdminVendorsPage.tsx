@@ -130,7 +130,7 @@ export function AdminVendorsPage() {
       ) : (
         <div className="space-y-5">
           <section className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
-            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0070f3]">
+            <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
               <Store aria-hidden="true" className="size-3.5" />
               Direktori pemasok
             </p>

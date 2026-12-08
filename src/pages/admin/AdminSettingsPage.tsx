@@ -314,7 +314,7 @@ export function AdminSettingsPage() {
             >
               <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                 <div className="flex items-center gap-2">
-                  <ServerCog aria-hidden="true" className="size-4 text-[#0070f3]" />
+                  <ServerCog aria-hidden="true" className="size-4 text-[var(--accent)]" />
                   <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                     Status API, Database &amp; Gateway
                   </h2>

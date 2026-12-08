@@ -103,7 +103,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
             href={order.file_link}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-[#0070f3] hover:underline"
+            className="text-xs text-[var(--accent)] hover:underline"
           >
             Buka URL
           </a>
@@ -274,7 +274,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
               href={state.result.file.webViewLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0070f3] hover:underline"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent)] hover:underline"
             >
               Lihat pratinjau di Google Drive →
             </a>

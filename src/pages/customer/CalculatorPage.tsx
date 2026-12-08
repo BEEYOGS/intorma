@@ -168,25 +168,25 @@ export function CalculatorPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <GeistSection>
-          <div className="px-6 py-10 sm:px-10 sm:py-12">
-            <p className="font-mono text-xs text-[var(--text-muted)]">Kalkulator Biaya</p>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
+        <section className="border-b border-[var(--border)]">
+          <div className="shell py-10 md:py-14">
+            <p className="eyebrow">Kalkulator biaya</p>
+            <h1 className="display-2 mt-3 max-w-3xl">
               Hitung estimasi cetak &amp; desain sebelum memesan.
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+            <p className="lede mt-4 max-w-2xl">
               Pilih layanan, atur ukuran atau jumlah, lalu lihat rincian perhitungan harga secara
               langsung tanpa biaya tersembunyi.
             </p>
           </div>
-        </GeistSection>
+        </section>
 
-        <GeistSection subtle>
-          <div className="p-6 sm:p-10">
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <section className="bg-[var(--bg-subtle)]">
+          <div className="shell py-8 md:py-10">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Configuration Panel */}
-              <div className="lg:col-span-7 space-y-6">
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+              <div className="space-y-4 lg:col-span-7">
+                <div className="card space-y-5 p-5 md:p-6">
                   <FormField id="calc-service" label="Pilih Layanan">
                     <ServiceCombobox
                       id="calc-service"
@@ -229,45 +229,42 @@ export function CalculatorPage() {
                       </FormField>
                     </div>
                   )}
-
                   {service.pricing_model === 'area' && (
                     <div className="space-y-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="mr-1 text-xs text-[var(--text-muted)]">Ukuran umum:</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-[var(--text-muted)]">Ukuran umum</span>
+                        <button
+                          type="button"
+                          onClick={handleSwapSize}
+                          aria-label="Tukar lebar dan tinggi"
+                          className="comfort-target flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                        >
+                          <ArrowLeftRight className="size-3.5" />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
                         {SIZE_PRESETS.map(([w, h]) => {
                           const active = widthCm === String(w) && heightCm === String(h);
                           return (
                             <button
-                              key={`${w}x${h}`}
+                              key={w + 'x' + h}
                               type="button"
                               aria-pressed={active}
                               onClick={() => {
                                 setWidthCm(String(w));
                                 setHeightCm(String(h));
                               }}
-                              className={`comfort-target rounded-full border px-3 py-1 font-mono text-xs tabular-nums cursor-pointer transition-colors ${
-                                active
-                                  ? 'border-[#0070f3] bg-[#0070f3]/10 text-[var(--text-primary)]'
-                                  : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
-                              }`}
+                              data-active={active}
+                              className="chip comfort-target font-mono tabular-nums"
                             >
                               {w}×{h}
                             </button>
                           );
                         })}
-                        <button
-                          type="button"
-                          onClick={handleSwapSize}
-                          aria-label="Tukar lebar dan tinggi"
-                          className="comfort-target ml-auto flex size-8 items-center justify-center rounded-full border border-[var(--border)] hover:bg-[var(--surface-hover)] cursor-pointer"
-                        >
-                          <ArrowLeftRight className="size-3.5" />
-                        </button>
                       </div>
                       <AreaPreview widthCm={widthNum} heightCm={heightNum} />
                     </div>
                   )}
-
                   {service.pricing_model === 'per_unit' && !breakdownGroup && (
                     <FormField
                       id="calc-qty"
@@ -379,7 +376,7 @@ export function CalculatorPage() {
                                 key={opt.code}
                                 className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
                                   isChecked
-                                    ? 'border-[#0070f3] bg-[#0070f3]/8 text-[var(--text-primary)]'
+                                    ? 'border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]'
                                     : 'border-[var(--border)] hover:border-[var(--border-strong)]'
                                 }`}
                               >
@@ -393,7 +390,7 @@ export function CalculatorPage() {
                                         ? handleSingleSelect(group.code, opt.code)
                                         : handleMultiToggle(group.code, opt.code)
                                     }
-                                    className="shrink-0 accent-[#0070f3]"
+                                    className="shrink-0 accent-[var(--accent)]"
                                   />
                                   <span className="leading-snug">{opt.label}</span>
                                 </div>
@@ -423,10 +420,10 @@ export function CalculatorPage() {
 
               {/* Right Sticky Quote Result */}
               <div className="lg:col-span-5">
-                <div className="sticky top-24 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                <div className="card sticky top-[calc(var(--header-h)+1rem)] space-y-5 p-5 md:p-6">
                   <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
                     <div>
-                      <p className="font-mono text-xs text-[var(--text-muted)]">Estimasi Rincian</p>
+                      <p className="eyebrow">Estimasi rincian</p>
                       <h2 className="mt-1 font-display text-lg font-semibold tracking-tight">
                         {service.name}
                       </h2>
@@ -489,21 +486,20 @@ export function CalculatorPage() {
                     <ArrowRight className="size-4" />
                   </Button>
 
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    className="w-full"
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-lg w-full"
                     disabled={Boolean(quote?.error)}
                     onClick={handleShareWA}
                   >
-                    <MessageCircle className="size-4" />
-                    <span>Kirim Rincian ke WhatsApp</span>
-                  </Button>
+                    <MessageCircle aria-hidden="true" className="size-4" />
+                    <span>Kirim rincian ke WhatsApp</span>
+                  </button>
                 </div>
               </div>
             </div>
           </div>
-        </GeistSection>
+        </section>
       </main>
 
       <Footer />

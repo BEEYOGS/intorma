@@ -107,7 +107,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
             <ListChecks aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -153,7 +153,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
         >
           <div
             className={`h-full rounded-full transition-[width] duration-500 ${
-              progress.complete ? 'bg-emerald-500' : 'bg-[#0070f3]'
+              progress.complete ? 'bg-emerald-500' : 'bg-[var(--accent)]'
             }`}
             style={{ width: `${progress.percent}%` }}
           />
@@ -197,7 +197,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
                 className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-sm border transition-colors cursor-pointer disabled:opacity-50 ${
                   task.done
                     ? 'border-emerald-500 bg-emerald-500 text-white'
-                    : 'border-[var(--border-strong)] bg-[var(--bg)] text-transparent hover:border-[#0070f3]'
+                    : 'border-[var(--border-strong)] bg-[var(--bg)] text-transparent hover:border-[var(--accent)]'
                 }`}
               >
                 <Check aria-hidden="true" className="size-3.5" />

@@ -144,22 +144,22 @@ var STATUS_META = {
 	dikerjakan: {
 		label: "Sedang dikerjakan",
 		short: "Dikerjakan",
-		color: "#3291ff",
-		printColor: "#1d4ed8",
-		bgClass: "bg-blue-500/10",
-		textClass: "text-blue-600 dark:text-blue-400",
-		borderClass: "border-blue-500/30",
+		color: "var(--accent)",
+		printColor: "#0a0a0a",
+		bgClass: "bg-[var(--accent)]/10",
+		textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
+		borderClass: "border-[var(--accent)]/30",
 		icon: "hammer",
 		wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`
 	},
 	revisi: {
 		label: "Revisi",
 		short: "Revisi",
-		color: "#a78bfa",
-		printColor: "#6d28d9",
-		bgClass: "bg-violet-500/10",
-		textClass: "text-violet-600 dark:text-violet-400",
-		borderClass: "border-violet-500/30",
+		color: "var(--accent)",
+		printColor: "#0a0a0a",
+		bgClass: "bg-[var(--accent)]/10",
+		textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
+		borderClass: "border-[var(--accent)]/30",
 		icon: "rotate",
 		wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`
 	},
@@ -6340,8 +6340,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "db127a8c",
-		builtAt: "2026-12-05T13:21:44.731Z",
+		commit: "3ec16b17",
+		builtAt: "2026-12-08T13:45:40.061Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

@@ -194,7 +194,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
             <ShieldCheck aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -243,7 +243,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
                   ? 'border-red-500/30 bg-red-500/5 text-red-700 dark:text-red-300'
                   : alert.level === 'peringatan'
                     ? 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-300'
-                    : 'border-blue-500/30 bg-blue-500/5 text-blue-700 dark:text-blue-300'
+                    : 'border-[var(--accent)]/30 bg-[var(--accent)]/5 text-[var(--accent)] dark:text-[var(--accent)]'
               }`}
             >
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
@@ -304,7 +304,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
             href={folderLink}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]"
           >
             <ExternalLink aria-hidden="true" className="size-3.5" />
             Buka folder

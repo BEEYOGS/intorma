@@ -1,5 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Heart, Menu, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Heart,
+  Menu,
+  Minus,
+  Moon,
+  Plus,
+  ShoppingBag,
+  Sun,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { BrandLogo } from '../ui/BrandLogo';
 import { formatWaDisplay, rupiah, waHref } from '../../lib/format';
@@ -13,18 +25,38 @@ const NAV_LINKS = [
   { href: '/faq', label: 'FAQ' },
 ] as const;
 
+const MOBILE_LINKS = [
+  { href: '/katalog', label: 'Katalog layanan', hint: 'Semua layanan siap dipesan' },
+  { href: '/order', label: 'Buat pesanan', hint: 'Spesifikasi & estimasi otomatis' },
+  { href: '/kalkulator', label: 'Kalkulator cetak', hint: 'Hitung per m² dan per lembar' },
+  { href: '/lacak', label: 'Lacak pesanan', hint: 'Status produksi & pembayaran' },
+  { href: '/ulasan', label: 'Ulasan klien', hint: 'Cerita dari pelanggan' },
+  { href: '/faq', label: 'Pertanyaan umum', hint: 'Harga, file, pembayaran' },
+] as const;
+
+function cx(...values: Array<string | false | null | undefined>) {
+  return values.filter(Boolean).join(' ');
+}
+
 export function Header() {
-  const { location, bootstrap, cart, updateCartItemQty, removeFromCart, clearCart, favorites } =
-    useApp();
+  const {
+    location,
+    bootstrap,
+    cart,
+    updateCartItemQty,
+    removeFromCart,
+    clearCart,
+    favorites,
+    theme,
+    toggleTheme,
+  } = useApp();
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const cartRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 8);
-    };
+    const onScroll = () => setScrolled(window.scrollY > 8);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -41,7 +73,11 @@ export function Header() {
       if (event.key === 'Escape') setMobileOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    document.documentElement.classList.add('no-scroll');
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.documentElement.classList.remove('no-scroll');
+    };
   }, [mobileOpen]);
 
   useEffect(() => {
@@ -76,50 +112,13 @@ export function Header() {
 
   return (
     <header
-      className={`no-print sticky top-0 z-50 border-b border-[var(--border)] transition-[background-color,backdrop-filter] duration-150 ${
-        scrolled
-          ? 'bg-white/82 dark:bg-black/82 backdrop-blur-xl'
-          : 'bg-white/95 dark:bg-black/95 backdrop-blur-md'
-      }`}
+      className={cx(
+        'no-print sticky top-0 z-50 border-b border-[var(--border)] transition-colors duration-200',
+        scrolled ? 'bg-[var(--bg)]/85 backdrop-blur-xl' : 'bg-[var(--bg)]',
+      )}
     >
-      <div className="mx-auto flex h-14 md:h-16 max-w-[1200px] items-center justify-between gap-8 px-4 sm:px-6">
-        {/* Zone 1: Brand Wordmark */}
-        <AppLink
-          href="/"
-          aria-label="in.torma beranda"
-          className="inline-flex items-center whitespace-nowrap shrink-0"
-        >
-          <BrandLogo className="h-5 md:h-[22px] w-auto" />
-        </AppLink>
-
-        {/* Zone 2: Primary Navigation Links */}
-        <nav
-          aria-label="Navigasi utama"
-          className="hidden md:flex items-center gap-7 text-sm font-medium"
-        >
-          {NAV_LINKS.map((item) => {
-            const active =
-              location.pathname === item.href ||
-              location.pathname.startsWith(item.href + '/');
-            return (
-              <AppLink
-                key={item.href}
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={`whitespace-nowrap shrink-0 transition-colors duration-150 ${
-                  active
-                    ? 'text-[var(--text-primary)] underline underline-offset-8 decoration-[#0070f3] decoration-2'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {item.label}
-              </AppLink>
-            );
-          })}
-        </nav>
-
-        {/* Zone 3: Mobile Menu + Favorites + Cart + Single Primary Action */}
-        <div className="flex items-center gap-2 shrink-0">
+      <div className="shell flex h-16 items-center justify-between gap-3 lg:h-[var(--header-h)]">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -129,28 +128,74 @@ export function Header() {
             aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             aria-expanded={mobileOpen}
             aria-controls="navigasi-mobile"
-            className="comfort-target inline-flex size-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer md:hidden"
+            className="comfort-target -ml-2 inline-flex size-10 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer lg:hidden"
           >
             {mobileOpen ? (
-              <X aria-hidden="true" className="size-4" />
+              <X aria-hidden="true" className="size-5" />
             ) : (
-              <Menu aria-hidden="true" className="size-4" />
+              <Menu aria-hidden="true" className="size-5" />
+            )}
+          </button>
+
+          <AppLink
+            href="/"
+            aria-label="in.torma beranda"
+            className="inline-flex shrink-0 items-center whitespace-nowrap"
+          >
+            <BrandLogo className="h-5 w-auto md:h-[22px]" />
+          </AppLink>
+        </div>
+
+        <nav aria-label="Navigasi utama" className="hidden items-center gap-0.5 lg:flex">
+          {NAV_LINKS.map((item) => {
+            const active =
+              location.pathname === item.href || location.pathname.startsWith(item.href + '/');
+            return (
+              <AppLink
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'inline-flex h-9 items-center rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors',
+                  active
+                    ? 'bg-[var(--surface-hover)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]',
+                )}
+              >
+                {item.label}
+              </AppLink>
+            );
+          })}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
+            title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+            className="comfort-target hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer sm:inline-flex"
+          >
+            {theme === 'dark' ? (
+              <Sun aria-hidden="true" className="size-[18px]" />
+            ) : (
+              <Moon aria-hidden="true" className="size-[18px]" />
             )}
           </button>
 
           <AppLink
             href="/favorit"
-            aria-label={`Buka favorit, ${favorites.length} layanan`}
-            className="comfort-target relative hidden sm:inline-flex size-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+            aria-label={'Buka favorit, ' + favorites.length + ' layanan'}
+            className="comfort-target relative hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex"
           >
             <Heart
               aria-hidden="true"
-              className={`size-4 ${favorites.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`}
+              className={favorites.length > 0 ? 'size-[18px] fill-current' : 'size-[18px]'}
             />
             {favorites.length > 0 && (
               <span
                 key={favorites.length}
-                className="badge-pop absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 font-mono text-[10px] font-semibold leading-none text-white"
+                className="badge-pop absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--bg)]"
               >
                 {favorites.length > 99 ? '99+' : favorites.length}
               </span>
@@ -164,16 +209,16 @@ export function Header() {
                 setCartOpen((prev) => !prev);
                 setMobileOpen(false);
               }}
-              aria-label={`Buka keranjang, ${totalQty} item`}
+              aria-label={'Buka keranjang, ' + totalQty + ' item'}
               aria-expanded={cartOpen}
               aria-haspopup="dialog"
-              className="comfort-target relative inline-flex size-9 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="comfort-target relative inline-flex size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              <ShoppingBag aria-hidden="true" className="size-4" />
+              <ShoppingBag aria-hidden="true" className="size-[18px]" />
               {totalQty > 0 && (
                 <span
                   key={totalQty}
-                  className="badge-pop absolute -right-1.5 -top-1.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#0070f3] px-1 font-mono text-[10px] font-semibold leading-none text-white"
+                  className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--bg)]"
                 >
                   {badgeLabel}
                 </span>
@@ -184,12 +229,12 @@ export function Header() {
               <div
                 role="dialog"
                 aria-label="Keranjang belanja"
-                className="absolute right-0 z-50 mt-2 w-[min(21rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+                className="absolute right-0 z-50 mt-3 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] shadow-[var(--shadow-pop)]"
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-5 py-4">
                   <div>
                     <p className="font-display text-sm font-semibold">Keranjang</p>
-                    <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                    <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
                       {cartDetails.length} layanan · {totalQty} item
                     </p>
                   </div>
@@ -197,7 +242,7 @@ export function Header() {
                     <button
                       type="button"
                       onClick={clearCart}
-                      className="comfort-target inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                      className="comfort-target inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       <Trash2 aria-hidden="true" className="size-3" />
                       <span>Kosongkan</span>
@@ -206,17 +251,20 @@ export function Header() {
                 </div>
 
                 {cartDetails.length === 0 ? (
-                  <div className="space-y-3 px-4 py-8 text-center">
+                  <div className="space-y-3 px-5 py-10 text-center">
+                    <span className="mx-auto flex size-10 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
+                      <ShoppingBag aria-hidden="true" className="size-4" />
+                    </span>
                     <p className="text-sm font-medium text-[var(--text-primary)]">
                       Keranjang masih kosong
                     </p>
-                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <p className="mx-auto max-w-[15rem] text-xs leading-relaxed text-[var(--text-secondary)]">
                       Tambahkan layanan dari katalog untuk menyusun kebutuhan cetakmu.
                     </p>
                     <AppLink
                       href="/katalog"
                       onClick={() => setCartOpen(false)}
-                      className="comfort-target inline-flex items-center gap-1.5 rounded-md bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+                      className="btn btn-primary btn-sm"
                     >
                       <span>Jelajahi katalog</span>
                       <ArrowRight aria-hidden="true" className="size-3.5" />
@@ -224,33 +272,33 @@ export function Header() {
                   </div>
                 ) : (
                   <>
-                    <ul className="max-h-72 divide-y divide-[var(--border)] overflow-y-auto">
+                    <ul className="max-h-[min(22rem,55vh)] divide-y divide-[var(--border)] overflow-y-auto">
                       {cartDetails.map(({ item, service }) => (
-                        <li key={item.serviceId} className="space-y-2.5 px-4 py-3">
+                        <li key={item.serviceId} className="space-y-2.5 px-5 py-3.5">
                           <div className="flex items-start justify-between gap-2">
                             <AppLink
-                              href={`/order?layanan=${service.id}&qty=${item.qty}`}
+                              href={'/order?layanan=' + service.id + '&qty=' + item.qty}
                               onClick={() => setCartOpen(false)}
-                              className="text-sm font-medium text-[var(--text-primary)] transition-colors hover:text-[#0070f3]"
+                              className="text-sm font-medium text-[var(--text-primary)] transition-opacity hover:opacity-70"
                             >
                               {service.name}
                             </AppLink>
                             <button
                               type="button"
                               onClick={() => removeFromCart(service.id)}
-                              aria-label={`Hapus ${service.name} dari keranjang`}
-                              className="comfort-target inline-flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                              aria-label={'Hapus ' + service.name + ' dari keranjang'}
+                              className="comfort-target inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                             >
                               <Trash2 aria-hidden="true" className="size-3.5" />
                             </button>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <div className="inline-flex items-center rounded-md border border-[var(--border)]">
+                            <div className="inline-flex items-center rounded-full border border-[var(--border)]">
                               <button
                                 type="button"
                                 onClick={() => updateCartItemQty(service.id, item.qty - 1)}
-                                aria-label={`Kurangi jumlah ${service.name}`}
-                                className="comfort-target inline-flex size-7 items-center justify-center rounded-l-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                                aria-label={'Kurangi jumlah ' + service.name}
+                                className="comfort-target inline-flex size-7 items-center justify-center rounded-l-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                               >
                                 <Minus aria-hidden="true" className="size-3" />
                               </button>
@@ -264,8 +312,8 @@ export function Header() {
                                 type="button"
                                 onClick={() => updateCartItemQty(service.id, item.qty + 1)}
                                 disabled={item.qty >= CART_MAX_QTY}
-                                aria-label={`Tambah jumlah ${service.name}`}
-                                className="comfort-target inline-flex size-7 items-center justify-center rounded-r-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                aria-label={'Tambah jumlah ' + service.name}
+                                className="comfort-target inline-flex size-7 items-center justify-center rounded-r-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                               >
                                 <Plus aria-hidden="true" className="size-3" />
                               </button>
@@ -279,18 +327,22 @@ export function Header() {
                     </ul>
 
                     {firstItem && (
-                      <div className="space-y-2 border-t border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3">
+                      <div className="space-y-2.5 border-t border-[var(--border)] bg-[var(--bg-subtle)] px-5 py-4">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-[var(--text-secondary)]">Total item</span>
-                          <span className="font-mono tabular-nums font-medium">{totalQty} item</span>
+                          <span className="font-mono font-medium tabular-nums">
+                            {totalQty} item
+                          </span>
                         </div>
                         <AppLink
-                          href={`/order?layanan=${firstItem.service.id}&qty=${firstItem.item.qty}`}
+                          href={
+                            '/order?layanan=' + firstItem.service.id + '&qty=' + firstItem.item.qty
+                          }
                           onClick={() => setCartOpen(false)}
-                          className="comfort-target inline-flex w-full items-center justify-center gap-2 rounded-md bg-neutral-950 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+                          className="btn btn-primary w-full"
                         >
                           <span>Pesan {firstItem.service.name}</span>
-                          <ArrowRight aria-hidden="true" className="size-3.5" />
+                          <ArrowRight aria-hidden="true" className="size-4" />
                         </AppLink>
                         <p className="text-center text-[10px] leading-relaxed text-[var(--text-muted)]">
                           Harga final dihitung berdasarkan spesifikasi di halaman pesanan.
@@ -305,9 +357,10 @@ export function Header() {
 
           <AppLink
             href="/order"
-            className="comfort-target inline-flex h-9 items-center justify-center whitespace-nowrap shrink-0 rounded-md bg-neutral-950 px-4 text-xs font-medium text-white transition-colors duration-150 hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 max-[359px]:hidden"
+            className="btn btn-primary btn-sm ml-1 hidden h-10 px-4 sm:inline-flex"
           >
-            Mulai Pesan
+            Mulai pesan
+            <ArrowUpRight aria-hidden="true" className="size-3.5" />
           </AppLink>
         </div>
       </div>
@@ -315,11 +368,11 @@ export function Header() {
       {mobileOpen && (
         <div
           id="navigasi-mobile"
-          className="border-t border-[var(--border)] bg-[var(--bg)] md:hidden"
+          className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-[var(--bg)] lg:hidden"
         >
-          <div className="mx-auto max-w-[1200px] px-4 py-4 sm:px-6">
-            <nav aria-label="Navigasi seluler" className="grid grid-cols-2 gap-2">
-              {NAV_LINKS.map((item) => {
+          <div className="shell flex min-h-full flex-col py-6">
+            <nav aria-label="Navigasi seluler" className="flex flex-col">
+              {MOBILE_LINKS.map((item, index) => {
                 const active =
                   location.pathname === item.href ||
                   location.pathname.startsWith(item.href + '/');
@@ -329,30 +382,41 @@ export function Header() {
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
                     aria-current={active ? 'page' : undefined}
-                    className={`comfort-target flex items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                      active
-                        ? 'border-[#0070f3]/35 bg-[#0070f3]/[0.06] text-[#0070f3] dark:text-[#38bdf8]'
-                        : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
+                    className="group flex items-center justify-between gap-4 border-b border-[var(--border)] py-5"
                   >
-                    <span>{item.label}</span>
-                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                    <span className="flex min-w-0 items-baseline gap-4">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
+                          {item.label}
+                        </span>
+                        <span className="mt-1 block text-xs text-[var(--text-secondary)]">
+                          {item.hint}
+                        </span>
+                      </span>
+                    </span>
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="size-5 shrink-0 text-[var(--text-muted)] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
+                    />
                   </AppLink>
                 );
               })}
             </nav>
 
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="mt-6 grid grid-cols-2 gap-2">
               <AppLink
                 href="/favorit"
                 onClick={() => setMobileOpen(false)}
-                className="comfort-target inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                className="btn btn-outline justify-start"
               >
                 <Heart
                   aria-hidden="true"
-                  className={`size-4 ${favorites.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`}
+                  className={favorites.length > 0 ? 'size-4 fill-current' : 'size-4'}
                 />
-                <span>Favorit</span>
+                Favorit
                 {favorites.length > 0 && (
                   <span className="ml-auto font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                     {favorites.length > 99 ? '99+' : favorites.length}
@@ -362,36 +426,50 @@ export function Header() {
               <AppLink
                 href="/portal"
                 onClick={() => setMobileOpen(false)}
-                className="comfort-target inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                className="btn btn-outline justify-start"
               >
                 <ShoppingBag aria-hidden="true" className="size-4" />
-                <span>Portal Klien</span>
+                Portal klien
               </AppLink>
             </div>
 
             <AppLink
               href="/order"
               onClick={() => setMobileOpen(false)}
-              className="comfort-target mt-2 inline-flex w-full items-center justify-center gap-2 rounded-md bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+              className="btn btn-primary btn-lg mt-3 w-full"
             >
-              <span>Mulai Pesan</span>
+              Mulai pesan
               <ArrowRight aria-hidden="true" className="size-4" />
             </AppLink>
 
-            <p className="mt-3 text-center text-xs text-[var(--text-muted)]">
-              Butuh bantuan?{' '}
-              <a
-                href={waHref(
-                  bootstrap.settings.waNumber,
-                  'Halo in.torma, saya ingin bertanya tentang layanan desain dan cetak.',
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="comfort-target font-medium text-[#0070f3] underline underline-offset-4 dark:text-[#38bdf8]"
+            <div className="mt-auto flex flex-col gap-3 pt-8">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="btn btn-ghost justify-start px-0 text-[var(--text-secondary)]"
               >
-                WhatsApp {formatWaDisplay(bootstrap.settings.waNumber)}
-              </a>
-            </p>
+                {theme === 'dark' ? (
+                  <Sun aria-hidden="true" className="size-4" />
+                ) : (
+                  <Moon aria-hidden="true" className="size-4" />
+                )}
+                {theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+              </button>
+              <p className="text-xs text-[var(--text-muted)]">
+                Butuh bantuan?{' '}
+                <a
+                  href={waHref(
+                    bootstrap.settings.waNumber,
+                    'Halo in.torma, saya ingin bertanya tentang layanan desain dan cetak.',
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="link-underline font-medium text-[var(--text-primary)]"
+                >
+                  WhatsApp {formatWaDisplay(bootstrap.settings.waNumber)}
+                </a>
+              </p>
+            </div>
           </div>
         </div>
       )}

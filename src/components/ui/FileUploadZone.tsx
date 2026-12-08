@@ -256,7 +256,7 @@ export function FileUploadZone({
             onDrop={handleDrop}
             className={`space-y-2.5 rounded-lg border p-4 transition-colors ${
               isDragging
-                ? 'border-[#0070f3] bg-[#0070f3]/8'
+                ? 'border-[var(--accent)] bg-[var(--accent)]/8'
                 : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50'
             }`}
           >
@@ -269,7 +269,7 @@ export function FileUploadZone({
                     className="size-12 shrink-0 rounded-md border border-zinc-200 dark:border-zinc-800 object-cover bg-white"
                   />
                 ) : (
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-md border border-[#0070f3]/30 bg-[#0070f3]/10 text-[#0070f3]">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-md border border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]">
                     {uploadState === 'uploading' ? (
                       <Loader2 aria-hidden="true" className="size-5 animate-spin" />
                     ) : uploadState === 'done' ? (
@@ -316,7 +316,7 @@ export function FileUploadZone({
             {uploadState === 'uploading' && (
               <div className="h-1.5 w-full overflow-hidden rounded-xs bg-neutral-200 dark:bg-neutral-800">
                 <div
-                  className="h-full bg-[#0070f3] transition-all duration-200"
+                  className="h-full bg-[var(--accent)] transition-all duration-200"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
@@ -344,15 +344,15 @@ export function FileUploadZone({
             onDrop={handleDrop}
             className={`group flex flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed px-6 py-8 text-center transition-colors cursor-pointer ${
               isDragging
-                ? 'border-[#0070f3] bg-[#0070f3]/8'
-                : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:border-[#0070f3]/70 hover:bg-[var(--surface-hover)]'
+                ? 'border-[var(--accent)] bg-[var(--accent)]/8'
+                : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]/70 hover:bg-[var(--surface-hover)]'
             }`}
           >
             <div
               className={`flex size-10 items-center justify-center rounded-md border transition-colors ${
                 isDragging
-                  ? 'border-[#0070f3]/40 bg-[#0070f3]/12 text-[#0070f3]'
-                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] group-hover:border-[#0070f3]/50 group-hover:text-[#0070f3]'
+                  ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]'
+                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] group-hover:border-[var(--accent)]/50 group-hover:text-[var(--accent)]'
               }`}
             >
               <UploadCloud aria-hidden="true" className="size-5" />

@@ -1,6 +1,6 @@
 import { formatQty } from '../../lib/format';
 
-const MAX_W = 220;
+const MAX_W = 200;
 const MAX_H = 120;
 
 /** Pratinjau proporsional ukuran cetak (cm) sebagai persegi panjang berskala. */
@@ -25,7 +25,7 @@ export function AreaPreview({ widthCm, heightCm }: { widthCm: number; heightCm: 
         <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
           {widthCm} cm
         </span>
-        <span className="absolute top-1/2 -right-12 -translate-y-1/2 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+        <span className="absolute top-1/2 -right-5 -translate-y-1/2 whitespace-nowrap rounded-sm bg-[var(--bg-subtle)] px-1 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
           {heightCm} cm
         </span>
         <div
@@ -33,10 +33,11 @@ export function AreaPreview({ widthCm, heightCm }: { widthCm: number; heightCm: 
           style={{
             width: boxW,
             height: boxH,
-            background: 'linear-gradient(135deg, #0070f3, #7928ca)',
+            background: 'linear-gradient(135deg, var(--text-primary), var(--text-secondary))',
+            color: 'var(--bg)',
           }}
         >
-          <span className="font-mono text-xs font-semibold text-white tabular-nums">
+          <span className="font-mono text-xs font-semibold tabular-nums">
             {formatQty(areaM2)} m²
           </span>
         </div>

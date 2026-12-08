@@ -279,22 +279,24 @@ export function OrderPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <GeistSection>
-          <div className="px-6 py-10 sm:px-10">
-            <p className="font-mono text-xs text-[var(--text-muted)]">Buat Pesanan</p>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-              Atur spesifikasi &amp; kirim pesanan.
-            </h1>
+        <section className="border-b border-[var(--border)]">
+          <div className="shell py-10 md:py-14">
+            <p className="eyebrow">Buat pesanan</p>
+            <h1 className="display-2 mt-3 max-w-3xl">Atur spesifikasi &amp; kirim pesanan.</h1>
+            <p className="lede mt-4 max-w-xl">
+              Sesuaikan bahan, ukuran, dan jumlah. Total tagihan dihitung otomatis sebelum kamu
+              mengirim pesanan.
+            </p>
           </div>
-        </GeistSection>
+        </section>
 
-        <GeistSection subtle>
-          <form onSubmit={handleSubmit} className="p-6 sm:p-10" noValidate>
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <section className="bg-[var(--bg-subtle)]">
+          <form onSubmit={handleSubmit} className="shell py-8 md:py-10" noValidate>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Form Column */}
               <div className="lg:col-span-7 space-y-6">
                 {/* Step 1: Service & Specs */}
-                <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                <section className="card space-y-5 p-5 md:p-6">
                   <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                     <h2 className="font-display text-base font-semibold">
                       01. Layanan &amp; Spesifikasi
@@ -429,7 +431,7 @@ export function OrderPage() {
                                 key={opt.code}
                                 className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
                                   isChecked
-                                    ? 'border-[#0070f3] bg-[#0070f3]/8 text-[var(--text-primary)]'
+                                    ? 'border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]'
                                     : 'border-[var(--border)] hover:border-[var(--border-strong)]'
                                 }`}
                               >
@@ -443,7 +445,7 @@ export function OrderPage() {
                                         ? handleSingleSelect(group.code, opt.code)
                                         : handleMultiToggle(group.code, opt.code)
                                     }
-                                    className="shrink-0 accent-[#0070f3]"
+                                    className="shrink-0 accent-[var(--accent)]"
                                   />
                                   <span className="leading-snug">{opt.label}</span>
                                 </div>
@@ -459,13 +461,13 @@ export function OrderPage() {
                   })}
 
                   {service.category === 'design' && (
-                    <div className="rounded-md border border-[#0070f3]/30 bg-[#0070f3]/5 p-4">
+                    <div className="rounded-md border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-4">
                       <label className="flex items-start gap-3 text-sm cursor-pointer">
                         <input
                           type="checkbox"
                           checked={designAck}
                           onChange={(e) => setDesignAck(e.target.checked)}
-                          className="mt-1 size-4 accent-[#0070f3]"
+                          className="mt-1 size-4 accent-[var(--accent)]"
                         />
                         <span className="text-[var(--text-secondary)] leading-relaxed">
                           Saya memahami cakupan paket desain, kuota revisi, dan estimasi pengerjaan (
@@ -477,7 +479,7 @@ export function OrderPage() {
                 </section>
 
                 {/* Step 2: File Drag & Drop + Brief */}
-                <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                <section className="card space-y-5 p-5 md:p-6">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                     <h2 className="font-display text-base font-semibold">
                       02. Unggah File &amp; Brief Proyek
@@ -518,7 +520,7 @@ export function OrderPage() {
                 </section>
 
                 {/* Step 3: Contact & Deadline */}
-                <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                <section className="card space-y-5 p-5 md:p-6">
                   <h2 className="border-b border-[var(--border)] pb-3 font-display text-base font-semibold">
                     03. Kontak &amp; Jadwal Selesai
                   </h2>
@@ -566,9 +568,9 @@ export function OrderPage() {
 
               {/* Right Sticky Summary Column */}
               <div className="lg:col-span-5">
-                <div className="sticky top-24 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                <div className="card sticky top-[calc(var(--header-h)+1rem)] space-y-5 p-5 md:p-6">
                   <div className="border-b border-[var(--border)] pb-4">
-                    <p className="font-mono text-xs text-[var(--text-muted)]">Ringkasan Pesanan</p>
+                    <p className="eyebrow">Ringkasan pesanan</p>
                     <h2 className="mt-1 font-display text-lg font-semibold tracking-tight">
                       {service.name}
                     </h2>
@@ -616,7 +618,7 @@ export function OrderPage() {
                             value={promoInput}
                             onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                             placeholder="Masukkan kode"
-                            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 py-2 text-xs font-mono uppercase text-[var(--text-primary)] focus:border-[#0070f3] focus:outline-none"
+                            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 py-2 text-xs font-mono uppercase text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
                           />
                         </div>
                         <Button
@@ -634,7 +636,7 @@ export function OrderPage() {
                         </p>
                       )}
                       {appliedPromo && (
-                        <div className="flex items-center justify-between rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                        <div className="flex items-center justify-between rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
                           <div className="flex items-center gap-1.5">
                             <CheckCircle2 className="size-3.5 shrink-0" />
                             <span>
@@ -663,7 +665,7 @@ export function OrderPage() {
                       </div>
                     )}
                     {appliedPromo && (
-                      <div className="flex justify-between text-xs text-emerald-600 dark:text-emerald-400">
+                      <div className="flex justify-between text-xs text-[var(--text-secondary)]">
                         <span>Diskon ({appliedPromo.code})</span>
                         <span className="font-mono tabular-nums">
                           −{rupiah(appliedPromo.discount)}
@@ -702,7 +704,7 @@ export function OrderPage() {
               </div>
             </div>
           </form>
-        </GeistSection>
+        </section>
       </main>
 
       <Footer />

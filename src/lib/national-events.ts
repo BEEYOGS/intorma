@@ -25,11 +25,11 @@ export const EVENT_TYPE_META: Record<
   },
   'hari-nasional': {
     label: 'Hari nasional',
-    className: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+    className: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   },
   'hari-agama': {
     label: 'Hari besar agama',
-    className: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+    className: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   },
   'momen-komersial': {
     label: 'Momen kampanye',

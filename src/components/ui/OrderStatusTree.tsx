@@ -28,7 +28,7 @@ function markerCls(state: NodeState): string {
     case 'done':
       return 'border-emerald-500 bg-emerald-500 text-white';
     case 'active':
-      return 'border-[#0070f3] bg-white text-[#0070f3] dark:bg-zinc-950 dark:text-[#38bdf8]';
+      return 'border-[var(--accent)] bg-white text-[var(--accent)] dark:bg-zinc-950 dark:text-[var(--accent)]';
     case 'cancelled':
       return 'border-red-500 bg-red-500 text-white';
     default:
@@ -41,7 +41,7 @@ function stateTextCls(state: NodeState): string {
     case 'done':
       return 'text-emerald-600 dark:text-emerald-400';
     case 'active':
-      return 'text-[#0070f3] dark:text-[#38bdf8]';
+      return 'text-[var(--accent)] dark:text-[var(--accent)]';
     case 'cancelled':
       return 'text-red-600 dark:text-red-400';
     default:
@@ -92,7 +92,7 @@ function Step({
         className={`absolute left-0 top-0 inline-flex size-8 items-center justify-center rounded-full border-2 ${markerCls(state)}`}
       >
         {state === 'active' && (
-          <span className="absolute inset-0 rounded-full border-2 border-[#0070f3] opacity-40 motion-safe:animate-ping" />
+          <span className="absolute inset-0 rounded-full border-2 border-[var(--accent)] opacity-40 motion-safe:animate-ping" />
         )}
         {state === 'done' ? (
           <CheckCircle2 className="size-4" />
@@ -105,7 +105,7 @@ function Step({
       <div
         className={`rounded-lg border p-3 transition-colors ${
           state === 'active'
-            ? 'border-[#0070f3]/40 bg-[#0070f3]/[0.05] dark:bg-[#0070f3]/[0.1]'
+            ? 'border-[var(--accent)]/40 bg-[var(--accent)]/[0.05] dark:bg-[var(--accent)]/[0.1]'
             : state === 'cancelled'
               ? 'border-red-500/30 bg-red-500/[0.05]'
               : 'border-[var(--border)] bg-[var(--bg)]'
@@ -149,7 +149,7 @@ function Branch({
     <section className="bg-[var(--bg)] p-4 sm:p-5">
       <header className="mb-4 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[#0070f3]/10 text-[#0070f3] dark:text-[#38bdf8]">
+          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
             {icon}
           </span>
           <span className="truncate text-xs font-semibold text-[var(--text-primary)]">{title}</span>
@@ -256,7 +256,7 @@ export function OrderStatusTree({ order }: { order: Order }) {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-            <Workflow aria-hidden="true" className="size-4 text-[#0070f3]" />
+            <Workflow aria-hidden="true" className="size-4 text-[var(--accent)]" />
             Alur Pesanan
           </p>
           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">Produksi dan pembayaran berjalan bersamaan</p>

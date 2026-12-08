@@ -25,7 +25,7 @@ const CATEGORY_TABS: Array<{
   {
     key: 'design',
     label: 'Desain',
-    activeClass: 'bg-sky-500 text-white border-sky-500',
+    activeClass: 'bg-[var(--accent)] text-white border-[var(--accent)]',
   },
   {
     key: 'print',
@@ -35,7 +35,7 @@ const CATEGORY_TABS: Array<{
   {
     key: 'other',
     label: 'Konsultasi',
-    activeClass: 'bg-violet-500 text-white border-violet-500',
+    activeClass: 'bg-[var(--accent)] text-white border-[var(--accent)]',
   },
 ];
 
@@ -51,8 +51,8 @@ const CATEGORY_META: Record<
   design: {
     title: 'Desain & Kreatif',
     shortBadge: 'Desain',
-    badgeClass: 'border-sky-500/30 bg-sky-500/12 text-sky-600 dark:text-sky-300',
-    iconBoxClass: 'border-sky-500/25 bg-sky-500/8',
+    badgeClass: 'border-[var(--accent)]/30 bg-[var(--accent)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
+    iconBoxClass: 'border-[var(--accent)]/25 bg-[var(--accent)]/8',
   },
   print: {
     title: 'Cetak & Produksi',
@@ -63,8 +63,8 @@ const CATEGORY_META: Record<
   other: {
     title: 'Konsultasi',
     shortBadge: 'Konsultasi',
-    badgeClass: 'border-violet-500/30 bg-violet-500/12 text-violet-600 dark:text-violet-300',
-    iconBoxClass: 'border-violet-500/25 bg-violet-500/8',
+    badgeClass: 'border-[var(--accent)]/30 bg-[var(--accent)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
+    iconBoxClass: 'border-[var(--accent)]/25 bg-[var(--accent)]/8',
   },
 };
 
@@ -227,7 +227,7 @@ export function ServiceCombobox({
         onKeyDown={handleListKeyDown}
         className={`comfort-target flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
           open
-            ? 'border-[#0070f3] bg-[var(--bg)] ring-2 ring-[#0070f3]/20'
+            ? 'border-[var(--accent)] bg-[var(--bg)] ring-2 ring-[var(--accent)]/20'
             : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
         }`}
       >
@@ -277,7 +277,7 @@ export function ServiceCombobox({
             <div className="relative flex items-center">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 size-3.5 text-[#0070f3]"
+                className="pointer-events-none absolute left-3 size-3.5 text-[var(--accent)]"
               />
               <input
                 ref={searchRef}
@@ -287,7 +287,7 @@ export function ServiceCombobox({
                 onKeyDown={handleListKeyDown}
                 placeholder="Cari layanan desain, spanduk, stiker..."
                 aria-label="Cari layanan"
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-8 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[#0070f3] focus:outline-none"
+                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-8 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
               />
               {query && (
                 <button
@@ -337,7 +337,7 @@ export function ServiceCombobox({
                     setQuery('');
                     setCatFilter('all');
                   }}
-                  className="text-xs font-medium text-[#0070f3] hover:underline cursor-pointer"
+                  className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
                 >
                   Tampilkan semua layanan
                 </button>
@@ -371,7 +371,7 @@ export function ServiceCombobox({
                         onClick={() => handleSelect(svc.id)}
                         className={`flex w-full items-center justify-between gap-3 rounded-md border px-2.5 py-2 text-left transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-[#0070f3]/45 bg-[#0070f3]/10 text-[var(--text-primary)]'
+                            ? 'border-[var(--accent)]/45 bg-[var(--accent)]/10 text-[var(--text-primary)]'
                             : isHighlighted
                               ? 'border-[var(--border)] bg-[var(--surface-hover)] text-[var(--text-primary)]'
                               : 'border-transparent text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
@@ -403,7 +403,7 @@ export function ServiceCombobox({
                             {priceLabel(svc)}
                           </span>
                           {isSelected && (
-                            <Check aria-hidden="true" className="size-3.5 text-[#0070f3]" />
+                            <Check aria-hidden="true" className="size-3.5 text-[var(--accent)]" />
                           )}
                         </div>
                       </button>

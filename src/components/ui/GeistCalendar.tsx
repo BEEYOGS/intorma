@@ -190,13 +190,13 @@ export function GeistCalendar({
                 <span>Target selesai</span>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                  {value <= tomorrowIso && <Zap aria-hidden="true" className="size-3 text-[#0070f3]" />}
+                  {value <= tomorrowIso && <Zap aria-hidden="true" className="size-3 text-[var(--accent)]" />}
                   {scheduleTone.label}
                 </span>
               </div>
               <p
                 data-testid="geist-calendar-selected-label"
-                className="mt-0.5 truncate text-sm sm:text-base font-semibold text-[var(--text-primary)] tabular-nums"
+                className="mt-0.5 text-sm font-semibold leading-snug text-[var(--text-primary)] tabular-nums sm:text-base"
               >
                 {formatIndonesianDate(value)} ·{' '}
                 <span className="font-mono font-semibold">
@@ -233,23 +233,23 @@ export function GeistCalendar({
         {/* Left: Geist Calendar Month Grid */}
         <div className="md:col-span-7 p-4 space-y-3 bg-[var(--bg)]">
           {/* Month / Year Navigation Bar */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handlePrevMonth}
               aria-label="Bulan sebelumnya"
-              className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <ChevronLeft className="size-4" />
             </button>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
               <Select
                 size="sm"
                 aria-label="Pilih bulan"
                 value={String(viewMonth)}
                 onValueChange={(val) => setViewMonth(Number(val))}
-                className="w-[126px]"
+                className="w-[100px] sm:w-[126px]"
               >
                 {months.map((m, idx) => (
                   <option key={m} value={String(idx)}>
@@ -262,7 +262,7 @@ export function GeistCalendar({
                 aria-label="Pilih tahun"
                 value={String(viewYear)}
                 onValueChange={(val) => setViewYear(Number(val))}
-                className="w-[86px] font-mono"
+                className="w-[74px] font-mono sm:w-[86px]"
               >
                 {years.map((y) => (
                   <option key={y} value={String(y)}>
@@ -276,7 +276,7 @@ export function GeistCalendar({
               type="button"
               onClick={handleNextMonth}
               aria-label="Bulan berikutnya"
-              className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -325,7 +325,7 @@ export function GeistCalendar({
                     <span
                       aria-hidden="true"
                       className={`absolute bottom-1 h-[2px] w-3 ${
-                        isSelected ? 'bg-white dark:bg-black' : 'bg-[#0070f3]'
+                        isSelected ? 'bg-white dark:bg-black' : 'bg-[var(--accent)]'
                       }`}
                     />
                   )}
@@ -337,7 +337,7 @@ export function GeistCalendar({
           {/* Legend */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-[2px] w-3 bg-[#0070f3]" />
+              <span aria-hidden="true" className="h-[2px] w-3 bg-[var(--accent)]" />
               Hari ini
             </span>
             <span className="inline-flex items-center gap-1.5">

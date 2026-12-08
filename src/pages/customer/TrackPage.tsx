@@ -482,80 +482,107 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       <Header />
 
       <main id="konten" className="flex-1">
-        <GeistSection>
-          <div className="px-6 py-10 sm:px-10 sm:py-12">
-            <p className="font-mono text-xs text-[var(--text-muted)]">Pelacakan Pesanan</p>
-            <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-              Pantau progres &amp; status pembayaran.
-            </h1>
+        <section className="border-b border-[var(--border)]">
+          <div className="shell py-10 md:py-14">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
+              <div className="lg:col-span-7">
+                <p className="eyebrow">Pelacakan pesanan</p>
+                <h1 className="display-2 mt-3">Pantau progres &amp; status pembayaran.</h1>
 
- <form onSubmit={handleSearch} className="mt-6 flex flex-col gap-3 sm:flex-row max-w-2xl">
- <div className="relative flex-1">
- <label htmlFor="track-query" className="sr-only">
- Kode pesanan atau nomor WhatsApp
- </label>
- <Search
- aria-hidden="true"
- className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]"
- />
- <input
- id="track-query"
- type="text"
- value={lookupInput}
- onChange={(e) => setLookupInput(e.target.value)}
- placeholder="Kode INT-… atau nomor WhatsApp"
- className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
- />
- </div>
- <Button type="submit" size="lg" loading={lookupLoading}>
- <span>Lacak Pesanan</span>
- <ArrowRight className="size-4" />
- </Button>
- </form>
-
- <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)]">
- Bisa pakai kode <span className="font-mono">INT-…</span> atau nomor WhatsApp yang dipakai saat memesan. Pesanan hanya bisa dilihat oleh pemiliknya.
- </p>
-
- {knownCustomer && (
- <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
- <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[var(--text-secondary)]">
- <UserRound className="size-3.5 shrink-0 text-[#0070f3]" aria-hidden="true" />
- <span className="truncate">
- Lanjutkan sebagai
- <strong className="ml-1 font-semibold text-[var(--text-primary)]">{knownCustomer.name}</strong>
- </span>
- </span>
- <button
- type="button"
- onClick={handleKnownCustomer}
- className="comfort-target cursor-pointer rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 font-medium text-[#0070f3] transition-colors hover:bg-[var(--surface-hover)]"
- >
- Lacak pesanan saya
- </button>
- </div>
- )}
-
-            {recentCodes.length > 0 && (
-              <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[var(--text-muted)]">Terakhir dicek:</span>
-                {recentCodes.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => navigate(`/lacak/${c}`)}
-                    className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 font-mono text-[var(--text-secondary)] hover:border-[#0070f3] hover:text-[#0070f3] cursor-pointer transition-colors"
-                  >
-                    {c}
+                <form onSubmit={handleSearch} className="mt-7 flex flex-col gap-2 sm:flex-row">
+                  <div className="relative flex-1">
+                    <label htmlFor="track-query" className="sr-only">
+                      Kode pesanan atau nomor WhatsApp
+                    </label>
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                    />
+                    <input
+                      id="track-query"
+                      type="text"
+                      value={lookupInput}
+                      onChange={(e) => setLookupInput(e.target.value)}
+                      placeholder="Kode INT-… atau nomor WhatsApp"
+                      className="field pl-10 pr-4"
+                    />
+                  </div>
+                  <button type="submit" disabled={lookupLoading} className="btn btn-primary btn-lg">
+                    <span>{lookupLoading ? 'Mencari…' : 'Lacak pesanan'}</span>
+                    <ArrowRight aria-hidden="true" className="size-4" />
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </GeistSection>
+                </form>
 
-        <GeistSection subtle>
-          <div className="p-6 sm:p-10">
+                <p className="mt-3 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)]">
+                  Bisa pakai kode <span className="font-mono">INT-…</span> atau nomor WhatsApp yang
+                  dipakai saat memesan. Pesanan hanya bisa dilihat oleh pemiliknya.
+                </p>
+
+                {knownCustomer && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[var(--text-secondary)]">
+                      <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        Lanjutkan sebagai
+                        <strong className="ml-1 font-semibold text-[var(--text-primary)]">
+                          {knownCustomer.name}
+                        </strong>
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleKnownCustomer}
+                      className="btn btn-outline btn-sm"
+                    >
+                      Lacak pesanan saya
+                    </button>
+                  </div>
+                )}
+
+                {recentCodes.length > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      Terakhir dicek
+                    </span>
+                    {recentCodes.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => navigate('/lacak/' + c)}
+                        className="rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]"
+                      >
+                        {c}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="hidden lg:col-span-5 lg:block">
+                <div className="card p-5 md:p-6">
+                  <p className="eyebrow">Yang bisa kamu lihat</p>
+                  <ul className="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+                    {[
+                      'Status tiap tahap produksi',
+                      'Rincian biaya & status pembayaran',
+                      'Nota PDF siap diunduh',
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)]">
+                          <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />
+                        </span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="bg-[var(--bg-subtle)]">
+          <div className="shell py-8 md:py-10">
  {lookupLoading ? (
  <LoadingSkeleton rows={3} />
  ) : matches && matches.length > 0 ? (
@@ -589,12 +616,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  <AppLink
  key={m.code}
  href={`/lacak/${m.code}`}
- className="flex items-center justify-between gap-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 transition-colors hover:border-[#0070f3] hover:bg-[var(--surface-hover)]"
+ className="flex items-center justify-between gap-4 card p-4 transition-colors hover:border-[var(--accent)] hover:bg-[var(--surface-hover)]"
  >
  <div className="min-w-0">
  <div className="flex flex-wrap items-center gap-2">
  <span className="font-mono text-sm font-semibold tabular-nums">{m.code}</span>
- <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[#0070f3]/30 bg-[#0070f3]/10 px-2 py-0.5 text-[11px] font-medium text-[#0070f3]">
+ <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
  <UserRound className="size-3 shrink-0" aria-hidden="true" />
  <span className="truncate">{m.customer_name}</span>
  </span>
@@ -626,7 +653,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  onRetry={() => codeParam && fetchOrder(codeParam)}
  />
  {pendingCode && (
- <form onSubmit={handleWaProof} className="max-w-md space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
+ <form onSubmit={handleWaProof} className="max-w-md space-y-3 card p-5">
  <FormField
  id="track-proof-wa"
  label="Nomor WhatsApp pemesan"
@@ -649,16 +676,59 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  )}
  </div>
  ) : !order ? (
- <EmptyState
- title="Lacak pakai kode atau nomor WA"
- description="Masukkan kode berformat INT-DDMMYY001 atau nomor WhatsApp yang kamu pakai saat memesan. Pesanan hanya terbuka untuk pemiliknya."
- actionLabel="Buat Pesanan Baru"
- onAction={() => navigate('/order')}
- />
+              <div className="grid items-start gap-4 lg:grid-cols-2">
+                <div className="card p-6 md:p-8">
+                  <span className="inline-flex size-10 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
+                    <Search aria-hidden="true" className="size-4" />
+                  </span>
+                  <h2 className="mt-4 font-display text-xl font-semibold tracking-[-0.02em]">
+                    Belum ada pesanan yang dibuka.
+                  </h2>
+                  <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
+                    Setelah mencari, status pesanan akan tampil di sini. Kamu bisa kembali kapan
+                    saja dengan kode atau nomor WhatsApp yang sama.
+                  </p>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <AppLink href="/order" className="btn btn-primary btn-sm">
+                      Buat pesanan baru
+                    </AppLink>
+                    <a
+                      href={waHref(
+                        bootstrap.settings.waNumber,
+                        'Halo in.torma, saya ingin bertanya tentang status pesanan saya.',
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-outline btn-sm"
+                    >
+                      Tanya via WhatsApp
+                    </a>
+                  </div>
+                </div>
+                <div className="card bg-[var(--bg-subtle)] p-6 md:p-8">
+                  <p className="eyebrow">Cara melacak</p>
+                  <ol className="mt-4 space-y-4">
+                    {[
+                      'Salin kode pesanan dari WhatsApp atau halaman konfirmasi.',
+                      'Tempel di kolom pencarian, lalu tekan Lacak pesanan.',
+                      'Lihat status, rincian biaya, dan unduh nota PDF.',
+                    ].map((step, index) => (
+                      <li key={step} className="flex gap-3">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                          {String(index + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                          {step}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
  ) : (
               <div className="space-y-8">
                 {/* Top Order Banner */}
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6">
+                <div className="card p-6">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-3">
@@ -677,12 +747,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         <StatusBadge status={order.status} />
  <span
  title={`${customer?.name || order.name}${customer?.wa ? ` · ${formatWaDisplay(customer.wa)}` : ''}`}
- className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[#0070f3]/30 bg-[#0070f3]/10 px-2.5 py-1 text-xs font-medium text-[#0070f3]"
+ className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
  >
  <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
  <span className="truncate">{customer?.name || order.name}</span>
  {customer && customer.orders > 1 && (
- <span className="rounded-full bg-[#0070f3] px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-white">
+ <span className="rounded-full bg-[var(--accent)] px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-white">
  {customer.orders}×
  </span>
  )}
@@ -754,7 +824,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                 {/* Detail Grid */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                   {/* Left: Specs & Brief */}
-                  <div className="lg:col-span-7 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                  <div className="lg:col-span-7 card p-6 space-y-5">
                     <h3 className="font-display text-base font-semibold border-b border-[var(--border)] pb-3">
                       Rincian Biaya &amp; Spesifikasi
                     </h3>
@@ -823,7 +893,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               href={order.file_link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-1 inline-flex items-center gap-1.5 text-sm text-[#0070f3] hover:underline break-all"
+                              className="mt-1 inline-flex items-center gap-1.5 text-sm text-[var(--accent)] hover:underline break-all"
                             >
                               <span>{order.file_link}</span>
                               <ExternalLink className="size-3.5 shrink-0" />
@@ -836,10 +906,10 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
                   {/* Right: Payment Module & Confirmation */}
                   <div className="lg:col-span-5 space-y-6">
-                    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 space-y-5">
+                    <div className="card p-6 space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                         <div className="flex items-center gap-2">
-                          <CreditCard aria-hidden="true" className="size-4 text-[#0070f3]" />
+                          <CreditCard aria-hidden="true" className="size-4 text-[var(--accent)]" />
                           <h3 className="font-display text-base font-semibold">Modul Pembayaran</h3>
                         </div>
                         <div className="flex items-center gap-3">
@@ -1206,7 +1276,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
                     {/* Permintaan pembatalan: pelanggan mengirim alasan, admin meninjau. */}
                     {order.status !== 'selesai' && order.status !== 'batal' && (
-                      <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 space-y-3">
+                      <div className="card p-5 space-y-3">
                         <div className="flex items-start gap-2.5">
                           <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-amber-500/10 text-amber-600 dark:text-amber-400">
                             <AlertTriangle aria-hidden="true" className="size-4" />
@@ -1314,7 +1384,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
               </div>
             )}
           </div>
-        </GeistSection>
+        </section>
       </main>
 
       <Footer />

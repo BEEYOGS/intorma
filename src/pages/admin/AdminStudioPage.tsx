@@ -46,7 +46,7 @@ const NEXT_STAGE: Partial<Record<DesignStage, { to: DesignStage; label: string }
 function StageBadge({ stage }: { stage: DesignStage }) {
   const tone: Record<DesignStage, string> = {
     brief: 'border-zinc-300 bg-zinc-500/10 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
-    desain: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+    desain: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
     verifikasi: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
     revisi: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
     siap: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -291,7 +291,7 @@ export function AdminStudioPage() {
                   onClick={() => setDesignerFilter(name)}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-[10px] ${
                     designerFilter === name
-                      ? 'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300'
+                      ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]'
                       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -380,7 +380,7 @@ export function AdminStudioPage() {
                         Detail
                       </button>
                       {folder && (
-                        <a href={folder} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]" aria-label={`Buka folder ${order.code}`}>
+                        <a href={folder} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]" aria-label={`Buka folder ${order.code}`}>
                           <FolderOpen aria-hidden="true" className="size-3.5" />
                         </a>
                       )}
@@ -401,7 +401,7 @@ export function AdminStudioPage() {
         <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
           Alur: brief → desain → verifikasi → siap. Revisi bisa dibuka dari panel detail dengan alasan wajib.
           Pesanan tidak bisa ditutup sebelum desain siap dan QC lolos.{' '}
-          <AppLink href="/admin" className="text-[#0070f3] hover:underline">Buka daftar pesanan</AppLink>
+          <AppLink href="/admin" className="text-[var(--accent)] hover:underline">Buka daftar pesanan</AppLink>
         </p>
       </div>
 
@@ -433,7 +433,7 @@ export function AdminStudioPage() {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {selectedOrder.workflow.folder_url && (
-                    <a href={folderHref(selectedOrder.workflow.folder_url) ?? '#'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]">
+                    <a href={folderHref(selectedOrder.workflow.folder_url) ?? '#'} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">
                       <ExternalLink aria-hidden="true" className="size-3" />
                       Folder kerja
                     </a>

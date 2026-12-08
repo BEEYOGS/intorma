@@ -171,7 +171,7 @@ export function AdminOwnerPage() {
             <div className="border-b border-[var(--border)] bg-[radial-gradient(circle_at_top_left,rgba(0,112,243,0.10),transparent_55%)] p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0070f3]">
+                  <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                     <Sparkles aria-hidden="true" className="size-3.5" />
                     Owner console
                   </p>
@@ -219,7 +219,7 @@ export function AdminOwnerPage() {
                   {focus.map((item) => (
                     <li key={item.title + item.detail}>
                       <AppLink href={item.href} className="flex items-start gap-2.5 px-4 py-2.5 hover:bg-[var(--surface-hover)]">
-                        <span className={cx('mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md', item.tone === 'danger' ? 'bg-red-500/10 text-red-600 dark:text-red-400' : item.tone === 'warn' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-blue-500/10 text-blue-600 dark:text-blue-400')}>
+                        <span className={cx('mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md', item.tone === 'danger' ? 'bg-red-500/10 text-red-600 dark:text-red-400' : item.tone === 'warn' ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400' : 'bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]')}>
                           <AlertTriangle aria-hidden="true" className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -258,7 +258,7 @@ export function AdminOwnerPage() {
                 </ul>
               )}
               <div className="border-t border-[var(--border)] px-4 py-2.5">
-                <AppLink href="/admin/kalender" className="text-xs font-medium text-[#0070f3] hover:underline">Buka kalender kampanye →</AppLink>
+                <AppLink href="/admin/kalender" className="text-xs font-medium text-[var(--accent)] hover:underline">Buka kalender kampanye →</AppLink>
               </div>
             </section>
           </div>
@@ -297,7 +297,7 @@ export function AdminOwnerPage() {
 
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
               <div className="flex items-center gap-2">
-                <Sparkles aria-hidden="true" className="size-4 text-[#0070f3]" />
+                <Sparkles aria-hidden="true" className="size-4 text-[var(--accent)]" />
                 <h2 className="text-sm font-semibold">Aksi cepat</h2>
               </div>
               <div className="mt-3 grid gap-1.5">

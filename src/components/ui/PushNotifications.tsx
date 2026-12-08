@@ -174,7 +174,7 @@ export function PushNotifications({
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -right-10 -top-16 size-40 rounded-full blur-2xl ${
-          subscribed ? 'bg-emerald-500/10' : 'bg-[#0070f3]/10'
+          subscribed ? 'bg-emerald-500/10' : 'bg-[var(--accent)]/10'
         }`}
       />
       <div className="relative flex items-start gap-3">
@@ -185,7 +185,7 @@ export function PushNotifications({
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
               : status.state === 'denied'
                 ? 'border-amber-500/30 bg-amber-500/10 text-amber-500'
-                : 'border-[#0070f3]/25 bg-[#0070f3]/10 text-[#0070f3]'
+                : 'border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]'
           }`}
         >
           {subscribed ? <BellRing className="size-4" /> : <BellOff className="size-4" />}
@@ -299,7 +299,7 @@ function StatusHint({
     return (
       <div className="mt-2 rounded-lg border border-[var(--border)] bg-[var(--surface-hover)] px-3 py-2 text-[11px] leading-relaxed text-[var(--text-secondary)]">
         <p className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-          <Smartphone aria-hidden="true" className="size-3.5 text-[#0070f3]" />
+          <Smartphone aria-hidden="true" className="size-3.5 text-[var(--accent)]" />
           Pasang dulu di Layar Utama
         </p>
         <p className="mt-1">

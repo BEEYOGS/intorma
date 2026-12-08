@@ -96,7 +96,7 @@ export function AdminCalendarPage() {
         <section className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#0070f3]">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
                 <CalendarDays aria-hidden="true" className="size-3.5" />
                 Kalender nasional & komersial
               </p>
@@ -202,7 +202,7 @@ export function AdminCalendarPage() {
 
         <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
           <div className="flex items-center gap-2">
-            <Sparkles aria-hidden="true" className="size-4 text-[#0070f3]" />
+            <Sparkles aria-hidden="true" className="size-4 text-[var(--accent)]" />
             <h2 className="text-sm font-semibold">Cara pakai kalender ini</h2>
           </div>
           <ol className="mt-2 grid gap-1.5 text-xs leading-relaxed text-[var(--text-secondary)] sm:grid-cols-2">

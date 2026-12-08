@@ -419,7 +419,7 @@ export function AdminServicesPage() {
                         <button
                           type="button"
                           onClick={() => setInspectService(svc)}
-                          className="mt-0.5 text-[11px] font-medium text-[#0070f3] underline underline-offset-4 cursor-pointer"
+                          className="mt-0.5 text-[11px] font-medium text-[var(--accent)] underline underline-offset-4 cursor-pointer"
                         >
                           {svc.option_groups.length} grup opsi
                         </button>

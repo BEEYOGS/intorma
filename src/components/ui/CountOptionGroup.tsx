@@ -44,7 +44,7 @@ export function CountOptionGroup({ service, group, value, onChange, className }:
           value={value ?? String(free)}
           onChange={(e) => onChange(e.target.value)}
           aria-label={`Jumlah ${group.label}`}
-          className="w-24 shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-right font-mono text-sm tabular-nums focus:outline-none focus:border-[#0070f3]"
+          className="w-24 shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-right font-mono text-sm tabular-nums focus:outline-none focus:border-[var(--accent)]"
         />
       </label>
     </div>

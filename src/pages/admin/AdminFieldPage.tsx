@@ -29,8 +29,8 @@ type RangeFilter = 'semua' | 'hari-ini' | 'minggu-ini' | 'lewat';
 
 const STATUS_TONE: Record<FieldStatus, string> = {
   belum: 'border-zinc-300 bg-zinc-500/10 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
-  dijadwalkan: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  berangkat: 'border-violet-500/30 bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  dijadwalkan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+  berangkat: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   dikerjakan: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
   selesai: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   batal: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
@@ -331,13 +331,13 @@ export function AdminFieldPage() {
                               </Button>
                             )}
                             {field.contact_name && (
-                              <a href={waHref(order.wa, 'Halo ' + order.name + ', tim ' + (field.crew || 'instalasi') + ' menuju lokasi.')} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]">
+                              <a href={waHref(order.wa, 'Halo ' + order.name + ', tim ' + (field.crew || 'instalasi') + ' menuju lokasi.')} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">
                                 Chat klien
                               </a>
                             )}
                             {field.before_url && <a href={field.before_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">Foto awal</a>}
                             {field.after_url && <a href={field.after_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]">Foto akhir</a>}
-                            <AppLink href="/admin" className="ml-auto text-[11px] font-medium text-[#0070f3] hover:underline">Pesanan</AppLink>
+                            <AppLink href="/admin" className="ml-auto text-[11px] font-medium text-[var(--accent)] hover:underline">Pesanan</AppLink>
                           </div>
                         </article>
                       );

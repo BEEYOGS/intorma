@@ -158,7 +158,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
 function ProofOrderBadge({ status }: { status?: ProofStatus }) {
   if (status === 'revisi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-violet-600 dark:text-violet-400">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
         <FileCheck2 aria-hidden="true" className="size-3" />
         Minta revisi desain
       </p>
@@ -607,7 +607,7 @@ export function AdminOrdersPage() {
             </div>
             <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
               <p className="text-xs text-[var(--text-muted)]">Sedang Dikerjakan</p>
-              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[#0070f3]">
+              <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--accent)]">
                 <AnimatedNumber value={metrics.activeCount} />
               </p>
             </div>
@@ -667,7 +667,7 @@ export function AdminOrdersPage() {
             <div className="detail-rise rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]">
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
                     <ListChecks aria-hidden="true" className="size-4" />
                   </span>
                   <div>
@@ -699,7 +699,7 @@ export function AdminOrdersPage() {
               >
                 <div
                   className={`h-full rounded-full transition-[width] duration-500 ${
-                    checklistWatch.percent === 100 ? 'bg-emerald-500' : 'bg-[#0070f3]'
+                    checklistWatch.percent === 100 ? 'bg-emerald-500' : 'bg-[var(--accent)]'
                   }`}
                   style={{ width: `${checklistWatch.percent}%` }}
                 />
@@ -851,7 +851,7 @@ export function AdminOrdersPage() {
 
           {/* Bulk Selection Toolbar */}
           {selectedCodes.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#0070f3]/40 bg-[#0070f3]/10 px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-4 py-2.5 text-xs">
               <span className="font-medium font-mono tabular-nums">
                 {selectedCodes.length} pesanan dipilih
               </span>
@@ -923,7 +923,7 @@ export function AdminOrdersPage() {
                       key={o.code}
                       className={`rounded-lg border p-4 space-y-3 transition-colors ${
                         isSelected
-                          ? 'border-[#0070f3]/60 bg-[#0070f3]/5 dark:bg-[#0070f3]/10'
+                          ? 'border-[var(--accent)]/60 bg-[var(--accent)]/5 dark:bg-[var(--accent)]/10'
                           : 'border-[var(--border)] bg-[var(--bg)]'
                       }`}
                     >
@@ -940,7 +940,7 @@ export function AdminOrdersPage() {
                             <button
                               type="button"
                               onClick={() => openEditor(o)}
-                              className="font-mono text-xs font-semibold text-[#0070f3] hover:underline cursor-pointer"
+                              className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                             >
                               {o.code}
                             </button>
@@ -1075,7 +1075,7 @@ export function AdminOrdersPage() {
                             <button
                               type="button"
                               onClick={() => openEditor(o)}
-                              className="font-mono text-xs font-semibold text-[#0070f3] hover:underline cursor-pointer"
+                              className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                             >
                               {o.code}
                             </button>
@@ -1152,7 +1152,7 @@ export function AdminOrdersPage() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title="Buka File Google Drive Pelanggan"
-                                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)] transition-colors"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-colors"
                               >
                                 <ExternalLink className="size-3.5" />
                                 <span>Drive File</span>
@@ -1198,7 +1198,7 @@ export function AdminOrdersPage() {
                             <button
                               type="button"
                               onClick={() => openEditor(o)}
-                              className="font-mono text-xs font-semibold text-[#0070f3] hover:underline cursor-pointer"
+                              className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                             >
                               {o.code}
                             </button>
@@ -1291,7 +1291,7 @@ export function AdminOrdersPage() {
                   href={activeOrder.file_link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#0070f3]/40 bg-[#0070f3]/10 px-3 py-1.5 text-xs font-medium text-[#0070f3] dark:text-[#3291ff] hover:bg-[#0070f3] hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] dark:text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
                 >
                   <ExternalLink className="size-3.5" />
                   <span>Buka Google Drive File</span>
@@ -1537,7 +1537,7 @@ export function AdminOrdersPage() {
                     type="checkbox"
                     checked={editPaid}
                     onChange={(e) => setEditPaid(e.target.checked)}
-                    className="size-4 accent-[#0070f3]"
+                    className="size-4 accent-[var(--accent)]"
                   />
                 </label>
               </div>

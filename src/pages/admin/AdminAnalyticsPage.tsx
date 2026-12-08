@@ -149,7 +149,7 @@ export function AdminAnalyticsPage() {
                     <div
                       className={`w-full rounded-t-xs transition-colors ${
                         pt.revenue > 0
-                          ? 'bg-[#0070f3] group-hover:bg-[#3291ff]'
+                          ? 'bg-[var(--accent)] group-hover:bg-[var(--accent)]'
                           : 'bg-neutral-200 dark:bg-neutral-800'
                       }`}
                       style={{ height: `${pt.revenue > 0 ? pct : 4}%` }}

@@ -3,25 +3,28 @@ import type { Service } from '../../lib/types';
 
 type ArtPalette = { main: string; accent: string };
 
+const MONO_PALETTE: ArtPalette = { main: 'var(--art-main)', accent: 'var(--art-accent)' };
+
+// Semua ilustrasi memakai tinta monokrom yang mengikuti tema terang/gelap.
 const PALETTES: Record<string, ArtPalette> = {
-  logo: { main: '#0070f3', accent: '#d4af37' },
-  poster: { main: '#0070f3', accent: '#10b981' },
-  feed: { main: '#38bdf8', accent: '#0070f3' },
-  kemasan: { main: '#d4af37', accent: '#0070f3' },
-  thumbnail: { main: '#0070f3', accent: '#f97316' },
-  lain: { main: '#71717a', accent: '#0070f3' },
-  'spanduk-flexi': { main: '#10b981', accent: '#d4af37' },
-  'poster-a3': { main: '#10b981', accent: '#0070f3' },
-  'kartu-nama': { main: '#0ea5e9', accent: '#d4af37' },
-  'id-card': { main: '#6366f1', accent: '#d4af37' },
-  'stiker-vinyl': { main: '#0070f3', accent: '#10b981' },
-  'kaos-dtf': { main: '#38bdf8', accent: '#d4af37' },
-  'x-banner': { main: '#10b981', accent: '#0070f3' },
-  'poster-a2': { main: '#0070f3', accent: '#d4af37' },
-  'kartu-pos': { main: '#10b981', accent: '#f97316' },
-  'stiker-label': { main: '#10b981', accent: '#d4af37' },
-  'foto-produk': { main: '#d4af37', accent: '#0070f3' },
-  default: { main: '#0070f3', accent: '#d4af37' },
+  logo: MONO_PALETTE,
+  poster: MONO_PALETTE,
+  feed: MONO_PALETTE,
+  kemasan: MONO_PALETTE,
+  thumbnail: MONO_PALETTE,
+  lain: MONO_PALETTE,
+  'spanduk-flexi': MONO_PALETTE,
+  'poster-a3': MONO_PALETTE,
+  'kartu-nama': MONO_PALETTE,
+  'id-card': MONO_PALETTE,
+  'stiker-vinyl': MONO_PALETTE,
+  'kaos-dtf': MONO_PALETTE,
+  'x-banner': MONO_PALETTE,
+  'poster-a2': MONO_PALETTE,
+  'kartu-pos': MONO_PALETTE,
+  'stiker-label': MONO_PALETTE,
+  'foto-produk': MONO_PALETTE,
+  default: MONO_PALETTE,
 };
 
 function artwork(id: string, mainFill: string, accentFill: string): React.ReactNode {

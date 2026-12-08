@@ -1,149 +1,131 @@
 import React from 'react';
-import { Moon, Sun, Type } from 'lucide-react';
+import { ArrowUpRight, Moon, Sun, Type } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { waHref } from '../../lib/format';
 import { BrandLogo } from '../ui/BrandLogo';
+
+function cx(...values: Array<string | false | null | undefined>) {
+  return values.filter(Boolean).join(' ');
+}
+
+const SERVICE_LINKS = [
+  { href: '/katalog', label: 'Katalog lengkap' },
+  { href: '/kalkulator', label: 'Kalkulator cetak' },
+  { href: '/order', label: 'Buat pesanan' },
+  { href: '/lacak', label: 'Lacak pesanan' },
+] as const;
+
+const INFO_LINKS = [
+  { href: '/masuk', label: 'Portal klien' },
+  { href: '/download', label: 'Unduh aplikasi' },
+  { href: '/ulasan', label: 'Ulasan klien' },
+  { href: '/favorit', label: 'Favorit saya' },
+  { href: '/faq', label: 'Pertanyaan umum' },
+  { href: '/admin', label: 'Konsol admin' },
+] as const;
 
 export function Footer() {
   const { theme, toggleTheme, comfort, toggleComfort, bootstrap } = useApp();
   const { settings } = bootstrap;
 
   return (
-    <footer className="no-print border-t border-[var(--border)] bg-[var(--bg-subtle)]">
-      <div className="mx-auto max-w-[1200px] border-x border-[var(--border)] px-4 pt-12 pb-24 md:py-12 sm:px-6">
-        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
-          <div className="md:col-span-5 space-y-3">
+    <footer className="no-print border-t border-[var(--border)] bg-[var(--bg)]">
+      <div className="shell pb-28 pt-14 md:pb-16 md:pt-20">
+        <div className="grid grid-cols-2 gap-10 lg:grid-cols-12 lg:gap-8">
+          <div className="col-span-2 lg:col-span-5">
             <AppLink href="/" aria-label="in.torma beranda" className="inline-flex items-center">
-              <BrandLogo className="h-5 w-auto" />
+              <BrandLogo className="h-6 w-auto" />
             </AppLink>
-            <p className="max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+            <p className="mt-5 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
               Studio desain grafis dan produksi cetak di Indonesia. Spesifikasi jelas, kalkulasi
               harga terbuka sebelum memesan, dan pelacakan progres dalam satu alur.
             </p>
-            <div className="flex flex-wrap items-center gap-2 pt-2">
+            <div className="mt-6 flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === 'dark' ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
-                className="comfort-target inline-flex items-center gap-2 whitespace-nowrap rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                className="chip"
               >
                 {theme === 'dark' ? (
-                  <>
-                    <Sun aria-hidden="true" className="size-3.5" />
-                    <span>Tema Terang</span>
-                  </>
+                  <Sun aria-hidden="true" className="size-3.5" />
                 ) : (
-                  <>
-                    <Moon aria-hidden="true" className="size-3.5" />
-                    <span>Tema Gelap</span>
-                  </>
+                  <Moon aria-hidden="true" className="size-3.5" />
                 )}
+                <span>{theme === 'dark' ? 'Tema terang' : 'Tema gelap'}</span>
               </button>
               <button
                 type="button"
                 onClick={toggleComfort}
                 aria-pressed={comfort}
-                className={`comfort-target inline-flex items-center gap-2 whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  comfort
-                    ? 'border-[#0070f3] bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                }`}
+                className="chip"
+                data-active={comfort}
               >
                 <Type aria-hidden="true" className="size-3.5" />
-                <span>{comfort ? 'Teks Besar Aktif' : 'Teks Besar'}</span>
+                <span>{comfort ? 'Teks besar aktif' : 'Teks besar'}</span>
               </button>
             </div>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Layanan</h3>
-            <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
-              <li>
-                <AppLink href="/katalog" className="hover:text-[var(--text-primary)] transition-colors">
-                  Katalog Lengkap
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/kalkulator" className="hover:text-[var(--text-primary)] transition-colors">
-                  Kalkulator Cetak
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/order" className="hover:text-[var(--text-primary)] transition-colors">
-                  Buat Pesanan
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/lacak" className="hover:text-[var(--text-primary)] transition-colors">
-                  Lacak Pesanan
-                </AppLink>
-              </li>
+          <div className="lg:col-span-2">
+            <h3 className="eyebrow">Layanan</h3>
+            <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
+              {SERVICE_LINKS.map((link) => (
+                <li key={link.href}>
+                  <AppLink
+                    href={link.href}
+                    className="transition-colors hover:text-[var(--text-primary)]"
+                  >
+                    {link.label}
+                  </AppLink>
+                </li>
+              ))}
             </ul>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Akses &amp; Info</h3>
-            <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
-              <li>
-                <AppLink href="/masuk" className="hover:text-[var(--text-primary)] transition-colors">
-                  Portal Klien
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/download" className="hover:text-[var(--text-primary)] transition-colors">
-                  Unduh Aplikasi
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/ulasan" className="hover:text-[var(--text-primary)] transition-colors">
-                  Ulasan Klien
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/favorit" className="hover:text-[var(--text-primary)] transition-colors">
-                  Favorit Saya
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/faq" className="hover:text-[var(--text-primary)] transition-colors">
-                  Pertanyaan Umum
-                </AppLink>
-              </li>
-              <li>
-                <AppLink href="/admin" className="hover:text-[var(--text-primary)] transition-colors">
-                  Konsol Admin
-                </AppLink>
-              </li>
+          <div className="lg:col-span-2">
+            <h3 className="eyebrow">Akses &amp; info</h3>
+            <ul className="mt-4 space-y-2.5 text-sm text-[var(--text-secondary)]">
+              {INFO_LINKS.map((link) => (
+                <li key={link.href}>
+                  <AppLink
+                    href={link.href}
+                    className="transition-colors hover:text-[var(--text-primary)]"
+                  >
+                    {link.label}
+                  </AppLink>
+                </li>
+              ))}
             </ul>
           </div>
 
-          <div className="md:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold text-[var(--text-primary)]">Studio &amp; Pembayaran</h3>
-            <div className="space-y-2 text-sm text-[var(--text-secondary)]">
-              <p>
+          <div className="col-span-2 lg:col-span-3">
+            <h3 className="eyebrow">Studio &amp; pembayaran</h3>
+            <div className="mt-4 space-y-3 text-sm text-[var(--text-secondary)]">
+              <p className="leading-relaxed">
                 {settings.bankName}{' '}
                 <span className="font-mono tabular-nums text-[var(--text-primary)]">
                   {settings.bankAccount}
-                </span>{' '}
-                a.n. {settings.bankHolder}
+                </span>
+                <br />
+                <span className="text-xs text-[var(--text-muted)]">a.n. {settings.bankHolder}</span>
               </p>
-              <p>
-                <a
-                  href={waHref(
-                    settings.waNumber,
-                    'Halo in.torma, saya ingin berkonsultasi mengenai layanan desain dan cetak.',
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[var(--text-primary)] underline underline-offset-4 decoration-[var(--border-strong)]"
-                >
-                  WhatsApp {settings.waDisplay}
-                </a>
-              </p>
+              <a
+                href={waHref(
+                  settings.waNumber,
+                  'Halo in.torma, saya ingin berkonsultasi mengenai layanan desain dan cetak.',
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[var(--text-primary)] transition-opacity hover:opacity-70"
+              >
+                <span>WhatsApp {settings.waDisplay}</span>
+                <ArrowUpRight aria-hidden="true" className="size-3.5" />
+              </a>
               <p>
                 <a
                   href="mailto:lucky77ag@gmail.com"
-                  className="hover:text-[var(--text-primary)] transition-colors"
+                  className="transition-colors hover:text-[var(--text-primary)]"
                 >
                   lucky77ag@gmail.com
                 </a>
@@ -152,9 +134,22 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-2 border-t border-[var(--border)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} in.torma Studio. Seluruh hak cipta dilindungi.</p>
-          <p className="font-mono">Studio Desain &amp; Cetak · Indonesia</p>
+        <div className="mt-14 flex flex-col gap-3 border-t border-[var(--border)] pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+            © {new Date().getFullYear()} in.torma Studio
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-[var(--text-muted)]">
+            <span className="font-mono uppercase tracking-[0.12em]">Desain &amp; cetak · Indonesia</span>
+            <AppLink
+              href="/admin"
+              className={cx(
+                'inline-flex items-center gap-1 transition-colors hover:text-[var(--text-primary)]',
+              )}
+            >
+              Admin
+              <ArrowUpRight aria-hidden="true" className="size-3" />
+            </AppLink>
+          </div>
         </div>
       </div>
     </footer>

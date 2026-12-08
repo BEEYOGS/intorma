@@ -69,7 +69,7 @@ const CATEGORY_LABELS = Object.fromEntries(
 
 const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
   draft: 'border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
-  dipesan: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  dipesan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   diterima: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   dibatalkan: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
 };
@@ -569,7 +569,7 @@ function PurchaseOrderDetail({
               <p className="text-[var(--text-muted)]">Pemasok</p>
               <p className="mt-1 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
               {supplier?.contact_name && <p className="mt-0.5 text-[var(--text-muted)]">{supplier.contact_name}</p>}
-              {supplier?.wa && <a href={waHref(supplier.wa, `Halo ${supplier.name}, kami ingin menanyakan pesanan ${order.code}.`)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[#0070f3] hover:underline">{supplier.wa}</a>}
+              {supplier?.wa && <a href={waHref(supplier.wa, `Halo ${supplier.name}, kami ingin menanyakan pesanan ${order.code}.`)} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[var(--accent)] hover:underline">{supplier.wa}</a>}
             </div>
             <div>
               <p className="text-[var(--text-muted)]">Perkiraan tiba</p>
@@ -1261,8 +1261,8 @@ export function AdminProcurementPage() {
                       {supplier.address && <p className="mt-2 line-clamp-2 text-[11px] text-[var(--text-muted)]">{supplier.address}</p>}
                       <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
                         <div className="flex gap-1">
-                          {supplier.wa && <a href={waHref(supplier.wa, `Halo ${supplier.contact_name || supplier.name},`)} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]">Chat</a>}
-                          {supplier.shop_url && <a href={supplier.shop_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[#0070f3] hover:bg-[var(--surface-hover)]">Toko</a>}
+                          {supplier.wa && <a href={waHref(supplier.wa, `Halo ${supplier.contact_name || supplier.name},`)} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">Chat</a>}
+                          {supplier.shop_url && <a href={supplier.shop_url} target="_blank" rel="noreferrer" className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)]">Toko</a>}
                           <button type="button" onClick={() => openEditSupplier(supplier)} className="rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer">Ubah</button>
                         </div>
                         <button type="button" onClick={() => void toggleSupplierActive(supplier)} disabled={busy} className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer">

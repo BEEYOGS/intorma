@@ -51,7 +51,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 <AlertCircle aria-hidden="true" className="size-4 shrink-0 text-red-500" />
               )}
               {toast.tone === 'info' && (
-                <Info aria-hidden="true" className="size-4 shrink-0 text-[#0070f3]" />
+                <Info aria-hidden="true" className="size-4 shrink-0 text-[var(--accent)]" />
               )}
               <span className="truncate">{toast.message}</span>
             </div>

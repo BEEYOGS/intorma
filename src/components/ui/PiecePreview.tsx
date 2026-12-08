@@ -30,7 +30,7 @@ export function PiecePreview({ qty, unit, presets, onPick }: PiecePreviewProps) 
               onClick={() => onPick(n)}
               className={`comfort-target cursor-pointer rounded-md border px-2.5 py-1 text-left transition-colors ${
                 active
-                  ? 'border-[#0070f3] bg-[#0070f3]/10 text-[var(--text-primary)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]'
                   : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
               }`}
             >
@@ -52,7 +52,7 @@ export function PiecePreview({ qty, unit, presets, onPick }: PiecePreviewProps) 
         {Array.from({ length: shown }, (_, i) => (
           <span
             key={i}
-            className="size-3 rounded-[3px] bg-gradient-to-br from-[#0070f3] to-[#7928ca] transition-transform duration-300"
+            className="size-3 rounded-[3px] bg-gradient-to-br from-[var(--text-primary)] to-[var(--text-secondary)] transition-transform duration-300"
           />
         ))}
         {rest > 0 && (

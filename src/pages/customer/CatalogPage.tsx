@@ -117,62 +117,55 @@ export function CatalogPage() {
     { key: 'other', label: 'Lainnya', count: counts.other },
   ];
 
+
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
       <Header />
 
       <main id="konten" className="flex-1">
-        {/* Page Header */}
-        <GeistSection>
-          <div className="px-6 py-10 sm:px-10 sm:py-12">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+        <section className="border-b border-[var(--border)]">
+          <div className="shell py-10 md:py-14">
+            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl">
-                <p className="font-mono text-xs text-[var(--text-muted)]">Katalog Layanan</p>
-                <h1 className="mt-2 font-display text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-                  Semua yang bisa kami kerjakan untukmu.
-                </h1>
-                <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+                <p className="eyebrow">Katalog layanan</p>
+                <h1 className="display-2 mt-3">Semua yang bisa kami kerjakan.</h1>
+                <p className="lede mt-4">
                   Cari layanan desain atau cetak, bandingkan harga awal, lalu tinjau spesifikasi
                   dan opsi bahan sebelum membuat pesanan.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <ContextCard
                   triggerLabel="Estimasi & revisi"
                   align="end"
-                  eyebrow="Standar Studio"
+                  eyebrow="Standar studio"
                   title="Jadwal produksi & kuota revisi"
                   description="Setiap paket desain mencantumkan batas revisi di halaman rincian. Pesanan cetak diproses setelah file siap cetak dan konfirmasi pembayaran diterima."
                   meta={[
                     { label: 'Layanan cepat', value: '1–2 hari kerja' },
                     { label: 'Layanan paket', value: '3–7 hari kerja' },
                   ]}
-                  action={{ label: 'Mulai Pesan Sekarang', href: '/order' }}
+                  action={{ label: 'Mulai pesan sekarang', href: '/order' }}
                 />
-                <AppLink
-                  href="/kalkulator"
-                  className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
-                >
+                <AppLink href="/kalkulator" className="btn btn-outline">
                   <SlidersHorizontal aria-hidden="true" className="size-4" />
-                  <span>Simulasi di Kalkulator</span>
+                  <span>Simulasi kalkulator</span>
                 </AppLink>
               </div>
             </div>
           </div>
-        </GeistSection>
+        </section>
 
-        {/* Controls & Catalog Grid */}
-        <GeistSection subtle>
-          <div className="p-6 sm:p-10 space-y-6">
-            {/* Search + Budget + Sort */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-              <div className="md:col-span-6 relative">
+        <section className="bg-[var(--bg-subtle)]">
+          <div className="shell space-y-5 py-8 md:py-10">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-12">
+              <div className="relative md:col-span-6">
                 <label htmlFor="catalog-search" className="sr-only">
                   Cari layanan
                 </label>
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]"
+                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
                 />
                 <input
                   id="catalog-search"
@@ -180,7 +173,7 @@ export function CatalogPage() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Cari layanan (mis. spanduk, logo, kartu nama, kaos)..."
-                  className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-10 pr-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+                  className="field pl-10 pr-4"
                 />
               </div>
 
@@ -218,11 +211,10 @@ export function CatalogPage() {
               </div>
             </div>
 
-            {/* Segmented Filter Tabs */}
             <div
               role="group"
               aria-label="Filter kategori katalog"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1"
+              className="-mx-1 flex flex-wrap items-center gap-2 px-1 pb-1"
             >
               {tabs.map((tab) => {
                 const active = category === tab.key;
@@ -232,14 +224,11 @@ export function CatalogPage() {
                     type="button"
                     onClick={() => setCategory(tab.key)}
                     aria-pressed={active}
-                    className={`comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
-                        : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
-                    }`}
+                    data-active={active}
+                    className="chip comfort-target"
                   >
                     <span>{tab.label}</span>
-                    <span className="font-mono tabular-nums opacity-70">
+                    <span className="font-mono text-[10px] tabular-nums opacity-60">
                       {String(tab.count).padStart(2, '0')}
                     </span>
                   </button>
@@ -247,16 +236,26 @@ export function CatalogPage() {
               })}
             </div>
 
-            <p className="font-mono text-xs text-[var(--text-muted)]">
-              Menampilkan {filtered.length} dari {services.length} layanan
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono text-[11px] text-[var(--text-muted)]">
+                Menampilkan {filtered.length} dari {services.length} layanan
+              </p>
+              {(query !== '' || category !== 'all' || budget !== 'all') && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="link-underline text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  Reset filter
+                </button>
+              )}
+            </div>
 
-            {/* Results */}
             {filtered.length === 0 ? (
               <EmptyState
                 title="Tidak ada layanan yang cocok"
                 description="Coba ubah kata kunci pencarian, anggaran, atau reset filter kategori."
-                actionLabel="Reset Filter"
+                actionLabel="Reset filter"
                 onAction={resetFilters}
               />
             ) : (
@@ -264,131 +263,133 @@ export function CatalogPage() {
                 {filtered.map((svc) => {
                   const isFav = favorites.includes(svc.id);
                   const inCart = cart.some((item) => item.serviceId === svc.id);
+                  const categoryLabel =
+                    svc.category === 'design'
+                      ? 'Desain'
+                      : svc.category === 'print'
+                        ? 'Cetak'
+                        : 'Lainnya';
                   return (
                     <article
                       key={svc.id}
-                      className="flex flex-col justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 transition-colors hover:border-[var(--border-strong)]"
+                      className="group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--border-strong)]"
                     >
-                      <div>
-                        <div className="relative">
-                          <button
-                            type="button"
-                            onClick={() => setDetailService(svc)}
-                            className="block w-full text-left cursor-pointer"
-                            aria-label={`Lihat detail ${svc.name}`}
-                          >
-                            <ServiceIllustration service={svc} className="h-32 w-full" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleFavorite(svc.id)}
-                            aria-label={
-                              isFav
-                                ? `Hapus ${svc.name} dari favorit`
-                                : `Tambah ${svc.name} ke favorit`
-                            }
-                            aria-pressed={isFav}
-                            className="absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                          >
-                            <Heart
-                              className={`size-3.5 ${
-                                isFav ? 'fill-red-500 text-red-500' : ''
-                              }`}
-                            />
-                          </button>
-                        </div>
-
-                        {/* Unboxed metadata */}
-                        <div className="mt-4 flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                          <span>
-                            {svc.category === 'design'
-                              ? 'Desain'
-                              : svc.category === 'print'
-                                ? 'Cetak'
-                                : 'Konsultasi'}
-                          </span>
-                          <span aria-hidden="true">·</span>
-                          <span className="font-mono tabular-nums">± {svc.days} hari</span>
-                          {svc.option_groups.length > 0 && (
-                            <>
-                              <span aria-hidden="true">·</span>
-                              <span>{svc.option_groups.length} grup opsi</span>
-                            </>
+                      <div className="relative border-b border-[var(--border)] bg-[var(--bg-subtle)]">
+                        <button
+                          type="button"
+                          onClick={() => setDetailService(svc)}
+                          className="flex h-40 w-full items-center justify-center px-6"
+                          aria-label={'Lihat detail ' + svc.name}
+                        >
+                          <ServiceIllustration
+                            service={svc}
+                            framed={false}
+                            className="h-32 w-full text-[var(--text-primary)]"
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyLink(svc.id)}
+                          aria-label={'Salin tautan ' + svc.name}
+                          className="absolute left-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors hover:text-[var(--text-primary)]"
+                        >
+                          {copiedId === svc.id ? (
+                            <Check aria-hidden="true" className="size-3.5" />
+                          ) : (
+                            <Copy aria-hidden="true" className="size-3.5" />
                           )}
-                        </div>
-
-                        <h2 className="mt-1.5 font-display text-lg font-semibold tracking-tight text-[var(--text-primary)]">
-                          {svc.name}
-                        </h2>
-                        <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-                          {svc.blurb}
-                        </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorite(svc.id)}
+                          aria-label={
+                            isFav
+                              ? 'Hapus ' + svc.name + ' dari favorit'
+                              : 'Tambah ' + svc.name + ' ke favorit'
+                          }
+                          aria-pressed={isFav}
+                          className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors hover:text-[var(--text-primary)]"
+                        >
+                          <Heart
+                            aria-hidden="true"
+                            className={isFav ? 'size-3.5 fill-current text-[var(--text-primary)]' : 'size-3.5'}
+                          />
+                        </button>
                       </div>
 
-                      <div className="mt-5 border-t border-[var(--border)] pt-4 space-y-3">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="text-xs text-[var(--text-muted)]">Harga mulai</span>
-                          <span className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
-                            {priceLabel(svc)}
+                      <div className="flex flex-1 flex-col p-5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="eyebrow">{categoryLabel}</span>
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                            ± {svc.days} hari
                           </span>
                         </div>
-
-                        <div className="flex items-center gap-2">
-                          <AppLink
-                            href={`/order?layanan=${svc.id}`}
-                            className="comfort-target flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-neutral-950 dark:bg-white px-3 py-2 text-xs font-medium text-white dark:text-black hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
-                          >
-                            <span>Pesan</span>
-                            <ArrowRight aria-hidden="true" className="size-3.5" />
-                          </AppLink>
-                          <Button
-                            variant="secondary"
-                            size="sm"
+                        <h2 className="mt-3 font-display text-lg font-semibold tracking-[-0.02em]">
+                          <button
+                            type="button"
                             onClick={() => setDetailService(svc)}
+                            className="text-left"
                           >
-                            Spesifikasi
-                          </Button>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyLink(svc.id)}
-                            aria-label={`Salin tautan ${svc.name}`}
-                            className="comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
-                          >
-                            {copiedId === svc.id ? (
-                              <Check className="size-3.5 text-emerald-500" />
-                            ) : (
-                              <Copy className="size-3.5" />
-                            )}
+                            {svc.name}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              addToCart(svc.id);
-                              showToast(
+                        </h2>
+                        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                          {svc.blurb}
+                        </p>
+
+                        <div className="mt-auto pt-5">
+                          <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-4">
+                            <span className="text-[11px] text-[var(--text-muted)]">Mulai dari</span>
+                            <span className="font-mono text-sm font-semibold tabular-nums">
+                              {priceLabel(svc)}
+                            </span>
+                          </div>
+                          <div className="mt-3 flex items-center gap-2">
+                            <AppLink
+                              href={'/order?layanan=' + svc.id}
+                              className="btn btn-primary btn-sm flex-1"
+                            >
+                              <span>Pesan</span>
+                              <ArrowRight aria-hidden="true" className="size-3.5" />
+                            </AppLink>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                addToCart(svc.id);
+                                showToast(
+                                  inCart
+                                    ? 'Jumlah ' + svc.name + ' di keranjang ditambah.'
+                                    : svc.name + ' ditambahkan ke keranjang.',
+                                  'success',
+                                );
+                              }}
+                              aria-label={
                                 inCart
-                                  ? `Jumlah ${svc.name} di keranjang ditambah.`
-                                  : `${svc.name} ditambahkan ke keranjang.`,
-                                'success',
-                              );
-                            }}
-                            aria-label={
-                              inCart
-                                ? `Tambah jumlah ${svc.name} di keranjang`
-                                : `Tambah ${svc.name} ke keranjang`
-                            }
-                            aria-pressed={inCart}
-                            className={`comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md border cursor-pointer transition-colors ${
-                              inCart
-                                ? 'border-[#0070f3]/50 bg-[#0070f3]/10 text-[#0070f3] dark:text-[#3291ff]'
-                                : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
-                            }`}
-                          >
-                            {inCart ? (
-                              <Check aria-hidden="true" className="size-3.5" />
-                            ) : (
-                              <ShoppingBag aria-hidden="true" className="size-3.5" />
-                            )}
-                          </button>
+                                  ? 'Tambah jumlah ' + svc.name + ' di keranjang'
+                                  : 'Tambah ' + svc.name + ' ke keranjang'
+                              }
+                              aria-pressed={inCart}
+                              className={
+                                inCart
+                                  ? 'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                                  : 'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                              }
+                            >
+                              {inCart ? (
+                                <Check aria-hidden="true" className="size-3.5" />
+                              ) : (
+                                <ShoppingBag aria-hidden="true" className="size-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDetailService(svc)}
+                              aria-label={'Lihat spesifikasi ' + svc.name}
+                              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                            >
+                              <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </article>
@@ -397,27 +398,28 @@ export function CatalogPage() {
               </div>
             )}
 
-            {/* Custom brief banner */}
-            <div className="flex flex-col gap-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-2 flex flex-col gap-4 rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--bg)] p-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="font-display text-base font-semibold">
-                  Belum menemukan layanan yang pas?
+                <p className="eyebrow">Custom</p>
+                <h2 className="mt-2 font-display text-lg font-semibold tracking-[-0.02em]">
+                  Belum menemukan yang pas?
                 </h2>
                 <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  Pilih layanan konsultasi untuk menceritakan kebutuhan custom atau proyek gabungan.
+                  Ceritakan kebutuhan custom atau proyek gabungan, kami bantu susun estimasinya.
                 </p>
               </div>
               <AppLink
                 href="/order?layanan=lain"
-                className="comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+                className="btn btn-outline shrink-0"
               >
-                <span>Ceritakan Kebutuhan</span>
+                <span>Ceritakan kebutuhan</span>
                 <ArrowRight aria-hidden="true" className="size-4" />
               </AppLink>
             </div>
           </div>
-        </GeistSection>
+        </section>
       </main>
+
 
       {/* Service Detail Modal */}
       <StudioModal
