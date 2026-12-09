@@ -100,7 +100,7 @@ export function AdminCalendarPage() {
                 <CalendarDays aria-hidden="true" className="size-3.5" />
                 Kalender nasional & komersial
               </p>
-              <h1 className="mt-1.5 text-xl font-semibold tracking-tight">Siapkan kampanye sebelum orang lain ramai.</h1>
+              <h2 className="mt-1.5 text-xl font-semibold tracking-tight">Siapkan kampanye sebelum orang lain ramai.</h2>
               <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--text-secondary)]">
                 Hari nasional, hari besar agama, dan momen belanja Indonesia dalam satu tempat. Setiap acara punya
                 tenggat persiapan sendiri supaya desain, stok, dan produksi tidak bertabrakan.

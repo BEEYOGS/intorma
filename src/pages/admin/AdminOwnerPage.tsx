@@ -175,9 +175,9 @@ export function AdminOwnerPage() {
                     <Sparkles aria-hidden="true" className="size-3.5" />
                     Owner console
                   </p>
-                  <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+                  <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
                     {greeting(hour)}, Yogi.
-                  </h1>
+                  </h2>
                   <p className="mt-1 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
                     Ini ringkasan studio hari ini: uang masuk, antrean produksi, desain, QC, dan sinyal yang perlu keputusan Anda.
                   </p>

@@ -136,7 +136,7 @@ export function AdminVendorsPage() {
             </p>
             <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h1 className="text-xl font-semibold tracking-tight">Bahan, kontak, dan toko online dalam satu kartu.</h1>
+                <h2 className="text-xl font-semibold tracking-tight">Bahan, kontak, dan toko online dalam satu kartu.</h2>
                 <p className="mt-1 max-w-2xl text-sm text-[var(--text-secondary)]">
                   Cek siapa yang paling tepat time, bahan apa yang biasa dipasok, lalu kirim daftar restock lewat WhatsApp.
                 </p>
