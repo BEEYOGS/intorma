@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, Minus, Plus, Tag, X } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Minus, Plus, Tag, X } from 'lucide-react';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
@@ -9,11 +9,20 @@ import {
   clampCountInput,
   getDefaultSelection,
   optionPriceLabel,
+  parseBreakdown,
 } from '../../lib/pricing';
 import { CountOptionGroup } from '../../components/ui/CountOptionGroup';
 import { BreakdownOptionGroup } from '../../components/ui/BreakdownOptionGroup';
 import { addDaysIso } from '../../lib/calendar';
 import { formatQty, normalizeWA, rupiah } from '../../lib/format';
+import {
+  ORDER_ERROR_TARGET,
+  errorSummary,
+  firstErrorField,
+  hasOrderErrors,
+  validateOrder,
+  type OrderErrors,
+} from '../../lib/order-validation';
 import { FormField, Input, Textarea } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { ServiceCombobox } from '../../components/ui/ServiceCombobox';
@@ -22,12 +31,58 @@ import { GeistCalendar } from '../../components/ui/GeistCalendar';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
+import {
+  clearOrderDraft,
+  formatDraftAge,
+  isOrderDraftMeaningful,
+  loadOrderDraft,
+  saveOrderDraft,
+} from '../../lib/order-draft';
 import type { QuoteSelection } from '../../lib/types';
+
+const ERROR_ITEMS: { field: keyof OrderErrors; label: string; target: string }[] = [
+  { field: 'name', label: 'Nama pemesan', target: 'order-name' },
+  { field: 'wa', label: 'Nomor WhatsApp', target: 'order-wa' },
+  { field: 'quote', label: 'Spesifikasi & ukuran', target: 'order-spec' },
+  { field: 'fileLink', label: 'Tautan file', target: 'order-file-link' },
+  { field: 'deadline', label: 'Jadwal target selesai', target: 'order-deadline' },
+  { field: 'designAck', label: 'Konfirmasi paket desain', target: 'order-design-ack' },
+];
+
+const MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/** '2026-03-04' + '14:30' -> '04 Mar 2026 · 14.30'. */
+export function formatOrderDeadline(dateIso: string, time: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateIso);
+  if (!match) return 'Belum dipilih';
+  const [, year, month, day] = match;
+  const monthLabel = MONTHS_ID[Number(month) - 1] ?? month;
+  return `${day} ${monthLabel} ${year} · ${(time || '17:00').replace(':', '.')}`;
+}
 
 export function OrderPage() {
   const { location, bootstrap, navigate } = useApp();
   const { showToast } = useToast();
   const services = bootstrap.services;
+
+  // Draf dari sesi sebelumnya dibaca sekali saat mount. Kalau URL sudah
+  // menentukan layanan lain, URL menang; draf tetap ditawarkan lewat banner.
+  const [restoredDraft] = useState(() => loadOrderDraft());
+  const [draftNotice, setDraftNotice] = useState<'restored' | 'saved' | null>(null);
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
 
   const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const initialServiceId = useMemo(() => {
@@ -67,11 +122,11 @@ export function OrderPage() {
   const savedCustomer = useMemo(() => getSavedCustomer(), []);
   const [name, setName] = useState(savedCustomer?.name || '');
   const [wa, setWa] = useState(savedCustomer?.wa || '');
-  const [brief, setBrief] = useState('');
-  const [fileLink, setFileLink] = useState('');
-  const [fileName, setFileName] = useState('');
+  const [brief, setBrief] = useState(() => restoredDraft?.brief ?? '');
+  const [fileLink, setFileLink] = useState(() => restoredDraft?.fileLink ?? '');
+  const [fileName, setFileName] = useState(() => restoredDraft?.fileName ?? '');
   const [deadlineDate, setDeadlineDate] = useState(() => addDaysIso(initialServiceObj?.days || 3));
-  const [deadlineTime, setDeadlineTime] = useState('17:00');
+  const [deadlineTime, setDeadlineTime] = useState(() => restoredDraft?.deadlineTime || '17:00');
   const [designAck, setDesignAck] = useState(false);
 
   const [promoInput, setPromoInput] = useState('');
@@ -86,6 +141,61 @@ export function OrderPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [errors, setErrors] = useState<OrderErrors>({});
+
+  // Simpan draf otomatis (debounce 900 ms) hanya setelah ada isian berarti,
+  // supaya pengunjung yang sekadar melihat tidak meninggalkan data.
+  useEffect(() => {
+    const draft = {
+      serviceId: service?.id ?? '',
+      qty,
+      widthCm,
+      heightCm,
+      selected,
+      brief,
+      fileLink,
+      fileName,
+      name,
+      wa,
+      deadlineDate,
+      deadlineTime,
+      designAck,
+    };
+    if (!service || !isOrderDraftMeaningful(draft)) return;
+    const timer = window.setTimeout(() => {
+      if (saveOrderDraft(draft)) {
+        setDraftSavedAt(Date.now());
+        setDraftNotice('saved');
+      }
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [
+    service,
+    qty,
+    widthCm,
+    heightCm,
+    selected,
+    brief,
+    fileLink,
+    fileName,
+    name,
+    wa,
+    deadlineDate,
+    deadlineTime,
+    designAck,
+  ]);
+
+  // Banner draf hanya muncul bila draf memang memuat isian pengguna.
+  const showRestoreBanner = useMemo(
+    () => Boolean(restoredDraft && isOrderDraftMeaningful(restoredDraft)),
+    [restoredDraft],
+  );
+
+  const discardDraft = () => {
+    clearOrderDraft();
+    setDraftNotice(null);
+    setDraftSavedAt(null);
+  };
 
   const lastAppliedSearchRef = useRef<string>(location.search);
 
@@ -181,6 +291,52 @@ export function OrderPage() {
     };
   }, [quote?.price, appliedPromo]);
 
+  // Total unit pesanan: rincian ukuran (breakdown) menang atas input jumlah.
+  const orderQty = useMemo(() => {
+    if (breakdownGroup) {
+      const parsed = parseBreakdown(breakdownGroup, selected[breakdownGroup.code] as string[] | undefined);
+      if (typeof parsed === 'string') return 0;
+      return Object.values(parsed).reduce((sum, n) => sum + n, 0);
+    }
+    return Number(qty) || 0;
+  }, [breakdownGroup, selected, qty]);
+
+  const deadlineIso = useMemo(() => {
+    if (!deadlineDate) return '';
+    const parsed = new Date(`${deadlineDate}T${deadlineTime || '17:00'}:00+07:00`);
+    return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString();
+  }, [deadlineDate, deadlineTime]);
+
+  // Setelah percobaan kirim pertama, validasi ulang otomatis sehingga galat
+  // hilang begitu isian diperbaiki (tanpa menunggu klik "Kirim Pesanan" lagi).
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  useEffect(() => {
+    if (!submitAttempted || !service) return;
+    setErrors(
+      validateOrder({
+        name,
+        wa,
+        fileLink,
+        deadlineIso,
+        quoteError: quote?.error,
+        service,
+        designAck,
+      }),
+    );
+  }, [submitAttempted, name, wa, fileLink, deadlineIso, quote?.error, service, designAck]);
+
+  const errorCount = Object.keys(errors).length;
+
+  const clearError = (field: keyof OrderErrors) => {
+    setErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    setSubmitError('');
+  };
+
   const handleApplyPromo = async () => {
     if (!promoInput.trim()) return;
     if (!quote?.price) {
@@ -240,26 +396,25 @@ export function OrderPage() {
     if (!service) return;
     setSubmitError('');
 
-    if (name.trim().length < 2) {
-      setSubmitError('Isi nama lengkapmu terlebih dahulu.');
+    const formErrors = validateOrder({
+      name,
+      wa,
+      fileLink,
+      deadlineIso,
+      quoteError: quote?.error,
+      service,
+      designAck,
+    });
+    setErrors(formErrors);
+    setSubmitAttempted(true);
+    if (hasOrderErrors(formErrors)) {
+      setSubmitError(errorSummary(formErrors));
+      const target = firstErrorField(formErrors);
+      const element = target ? document.getElementById(ORDER_ERROR_TARGET[target]) : null;
+      element?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      element?.focus({ preventScroll: true });
       return;
     }
-    if (!normalizeWA(wa)) {
-      setSubmitError('Nomor WhatsApp tidak valid (contoh: 081234567890).');
-      return;
-    }
-    if (service.category === 'design' && !designAck) {
-      setSubmitError('Centang konfirmasi pemahaman cakupan paket desain sebelum mengirim.');
-      return;
-    }
-    if (service.price_from > 0 && quote?.error) {
-      setSubmitError(quote.error);
-      return;
-    }
-
-    const deadlineAt = deadlineDate
-      ? new Date(`${deadlineDate}T${deadlineTime || '17:00'}:00+07:00`).toISOString()
-      : null;
 
     setSubmitting(true);
     try {
@@ -275,9 +430,13 @@ export function OrderPage() {
         heightCm,
         selected,
         promoCode: appliedPromo?.code || '',
-        deadlineAt,
+        deadlineAt: deadlineIso || null,
         designAck,
       });
+
+      // Pesanan sudah tercatat di server: draf lokal tidak diperlukan lagi.
+      clearOrderDraft();
+      setDraftNotice(null);
 
       try {
         const prev = JSON.parse(localStorage.getItem('intorma-recent-orders') || '[]') as string[];
@@ -320,11 +479,31 @@ export function OrderPage() {
 
         <section className="bg-[var(--bg-subtle)]">
           <form onSubmit={handleSubmit} className="shell py-8 md:py-10" noValidate>
+            {showRestoreBanner && draftNotice !== null && (
+              <div
+                role="status"
+                className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3"
+              >
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <span className="font-medium text-[var(--text-primary)]">Draf dipulihkan.</span>{' '}
+                  Isian dari kunjungan sebelumnya ({restoredDraft ? formatDraftAge(restoredDraft.savedAt) : ''})
+                  sudah dimuat kembali di perangkat ini.
+                </p>
+                <button
+                  type="button"
+                  onClick={discardDraft}
+                  className="link-underline shrink-0 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  Hapus draf
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Form Column */}
               <div className="lg:col-span-7 space-y-6">
                 {/* Step 1: Service & Specs */}
-                <section className="card space-y-5 p-5 md:p-6">
+                <section id="order-spec" tabIndex={-1} className="card space-y-5 p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
                   <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
                     <h2 className="font-display text-base font-semibold">
                       01. Layanan &amp; Spesifikasi
@@ -492,9 +671,16 @@ export function OrderPage() {
                     <div className="rounded-md border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-4">
                       <label className="flex items-start gap-3 text-sm cursor-pointer">
                         <input
+                          id="order-design-ack"
                           type="checkbox"
+                          aria-label="Saya memahami cakupan paket desain, kuota revisi, dan estimasi pengerjaan"
                           checked={designAck}
-                          onChange={(e) => setDesignAck(e.target.checked)}
+                          aria-invalid={errors.designAck ? true : undefined}
+                          aria-describedby={errors.designAck ? 'order-design-ack-error' : undefined}
+                          onChange={(e) => {
+                            setDesignAck(e.target.checked);
+                            clearError('designAck');
+                          }}
                           className="mt-1 size-4 accent-[var(--accent)]"
                         />
                         <span className="text-[var(--text-secondary)] leading-relaxed">
@@ -502,6 +688,11 @@ export function OrderPage() {
                           {service.price_note})
                         </span>
                       </label>
+                      {errors.designAck && (
+                        <p id="order-design-ack-error" role="alert" className="mt-2 text-xs text-[var(--danger-fg)]">
+                          {errors.designAck}
+                        </p>
+                      )}
                     </div>
                   )}
                 </section>
@@ -554,11 +745,18 @@ export function OrderPage() {
                   </h2>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <FormField id="order-name" label="Nama Pemesan" required>
+                    <FormField id="order-name" label="Nama Pemesan" required error={errors.name}>
                       <Input
                         id="order-name"
                         value={name}
-                        onChange={(e) => setName(e.target.value)}
+                        hasError={Boolean(errors.name)}
+                        aria-invalid={errors.name ? true : undefined}
+                        aria-describedby={errors.name ? 'order-name-error' : undefined}
+                        autoComplete="name"
+                        onChange={(e) => {
+                          setName(e.target.value);
+                          clearError('name');
+                        }}
                         placeholder="Nama lengkap atau nama usaha"
                       />
                     </FormField>
@@ -571,17 +769,32 @@ export function OrderPage() {
                       <Input
                         id="order-wa"
                         type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
                         value={wa}
-                        onChange={(e) => setWa(e.target.value)}
+                        hasError={Boolean(errors.wa)}
+                        aria-invalid={errors.wa ? true : undefined}
+                        aria-describedby={errors.wa ? 'order-wa-error' : undefined}
+                        onChange={(e) => {
+                          setWa(e.target.value);
+                          clearError('wa');
+                        }}
                         placeholder="081234567890"
                       />
                     </FormField>
                   </div>
 
                   <div className="space-y-2 pt-1">
-                    <p className="block text-sm font-medium text-[var(--text-primary)]">
+                    <p id="order-deadline-label" className="block text-sm font-medium text-[var(--text-primary)]">
                       Jadwal Target Selesai
                     </p>
+                    <div
+                      id="order-deadline"
+                      tabIndex={-1}
+                      aria-labelledby="order-deadline-label"
+                      aria-describedby={errors.deadline ? 'order-deadline-error' : undefined}
+                      className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[var(--danger)]/30"
+                    >
                     <GeistCalendar
                       value={deadlineDate}
                       onChange={setDeadlineDate}
@@ -590,6 +803,12 @@ export function OrderPage() {
                       minDate={addDaysIso(0)}
                       recommendedDays={service.days}
                     />
+                    </div>
+                    {errors.deadline && (
+                      <p id="order-deadline-error" role="alert" className="text-xs text-[var(--danger-fg)]">
+                        {errors.deadline}
+                      </p>
+                    )}
                   </div>
                 </section>
               </div>
@@ -604,8 +823,32 @@ export function OrderPage() {
                     </h2>
                   </div>
 
+                  {/* Fakta pesanan tetap terlihat walau harga belum dihitung, supaya
+                      pengguna bisa memeriksa spesifikasi sebelum mengirim. */}
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 font-mono text-[11px]">
+                    <div>
+                      <dt className="text-[var(--text-muted)]">Jumlah</dt>
+                      <dd className="mt-0.5 text-sm tabular-nums text-[var(--text-primary)]">
+                        {formatQty(orderQty)}{' '}
+                        <span className="text-[var(--text-muted)]">{service.unit_label || 'unit'}</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-[var(--text-muted)]">Pengerjaan</dt>
+                      <dd className="mt-0.5 text-sm tabular-nums text-[var(--text-primary)]">
+                        ± {service.days} hari
+                      </dd>
+                    </div>
+                    <div className="col-span-2">
+                      <dt className="text-[var(--text-muted)]">Target selesai</dt>
+                      <dd className="mt-0.5 text-sm tabular-nums text-[var(--text-primary)]">
+                        {deadlineDate ? formatOrderDeadline(deadlineDate, deadlineTime) : 'Belum dipilih'}
+                      </dd>
+                    </div>
+                  </dl>
+
                   {service.price_from <= 0 ? (
-                    <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                    <p className="border-t border-[var(--border)] pt-4 text-sm leading-relaxed text-[var(--text-secondary)]">
                       Layanan ini menggunakan penawaran khusus berdasarkan brief. Total akhir akan
                       dikonfirmasi admin sebelum pembayaran dilakukan.
                     </p>
@@ -714,12 +957,48 @@ export function OrderPage() {
                     </div>
                   </div>
 
-                  {submitError && (
-                    <p
+                  {(errorCount > 0 || submitError) && (
+                    <div
                       role="alert"
-                      className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3 text-xs text-[var(--danger)]"
+                      aria-live="assertive"
+                      className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3 text-xs text-[var(--danger-fg)]"
                     >
-                      {submitError}
+                      {errorCount > 0 ? (
+                        <>
+                          <p className="font-medium">
+                            {errorCount} isian belum selesai
+                          </p>
+                          <ul className="mt-1.5 space-y-1">
+                            {ERROR_ITEMS.filter((item) => errors[item.field]).map((item) => (
+                              <li key={item.field}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const el = document.getElementById(item.target);
+                                    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                                    el?.focus({ preventScroll: true });
+                                  }}
+                                  className="text-left underline decoration-current/40 underline-offset-2 hover:decoration-current cursor-pointer"
+                                >
+                                  {item.label}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : (
+                        submitError
+                      )}
+                    </div>
+                  )}
+
+                  {draftSavedAt !== null && (
+                    <p
+                      aria-live="polite"
+                      className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]"
+                    >
+                      <Check aria-hidden="true" className="size-3 text-[var(--success)]" />
+                      Draf tersimpan di perangkat · {formatDraftAge(draftSavedAt)}
                     </p>
                   )}
 

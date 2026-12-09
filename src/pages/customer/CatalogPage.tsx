@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpDown,
@@ -7,6 +7,7 @@ import {
   Heart,
   Search,
   ShoppingBag,
+  X,
   SlidersHorizontal,
   Wallet,
 } from 'lucide-react';
@@ -23,10 +24,17 @@ import { Select } from '../../components/ui/Input';
 import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
 import type { Service } from '../../lib/types';
+import {
+  catalogFilterReducer,
+  parseCatalogSearch,
+  resultSummary,
+  serializeCatalogSearch,
+  type CatalogFilterState,
+} from '../../lib/catalog-filters';
 
-type CategoryFilter = 'all' | 'design' | 'print' | 'other' | 'favorites' | 'fast';
+type CategoryFilter = CatalogFilterState['category'];
 
-/** Warna tinta per kategori supaya katalog tidak lagi serba abu-abu. */
+/** Warna tinta per kategori supaya katalog tetap memiliki hierarki visual. */
 const CATEGORY_TONE: Record<string, { label: string; color: string; soft: string }> = {
   design: { label: 'Desain', color: 'var(--brand-1)', soft: 'var(--brand-1-soft)' },
   print: { label: 'Cetak', color: 'var(--brand-3)', soft: 'var(--brand-3-soft)' },
@@ -41,24 +49,103 @@ const TAB_DOT: Record<string, string> = {
   favorites: 'var(--brand-4)',
   other: 'var(--brand-5)',
 };
-type BudgetFilter = 'all' | 'under100' | '100to300' | 'over300';
-type SortKey = 'recommended' | 'cheapest' | 'fastest';
+type BudgetFilter = CatalogFilterState['budget'];
+type SortKey = CatalogFilterState['sort'];
 
 export function CatalogPage() {
   const { location, bootstrap, favorites, toggleFavorite, navigate, cart, addToCart } = useApp();
   const { showToast } = useToast();
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
-  const initialCat = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    const cat = params.get('kategori');
-    if (cat === 'design' || cat === 'print' || cat === 'other') return cat;
-    return 'all';
+  // Filter katalog hidup di satu reducer supaya state lokal, URL, dan tombol
+  // back/forward tidak saling menimpa. Query string adalah sumber kebenaran
+  // saat mount, jadi tautan ?q=... langsung membuka hasil yang sama.
+  const [filters, dispatchFilters] = useReducer(catalogFilterReducer, location.search, parseCatalogSearch);
+  const { query, category, budget, sort } = filters;
+
+  // Dua penanda untuk memutus pantulan tulis-baca:
+  // renderedSearchRef = URL terakhir yang dilaporkan router ke render ini,
+  // writtenSearchRef  = URL terakhir yang ditulis halaman ini sendiri.
+  const renderedSearchRef = useRef(location.search);
+  if (renderedSearchRef.current !== location.search) renderedSearchRef.current = location.search;
+  const writtenSearchRef = useRef(location.search);
+
+  const patchFilters = useCallback((patch: Partial<CatalogFilterState>) => {
+    dispatchFilters({ type: 'patch', patch });
+  }, []);
+
+  const commitUrl = useCallback((search: string) => {
+    writtenSearchRef.current = search;
+    window.history.replaceState(window.history.state, '', window.location.pathname + search + window.location.hash);
+  }, []);
+
+  // Arah 1: pengguna mengubah filter -> URL diperbarui (replaceState supaya
+  // riwayat tidak membanjir saat mengetik). Nilai yang ditulis disimpan di ref
+  // agar sinkronisasi Arah 2 tidak memantulkan tulisan kita sendiri.
+  const nextSearch = serializeCatalogSearch(filters);
+  useEffect(() => {
+    if (nextSearch === writtenSearchRef.current) return;
+    const timer = window.setTimeout(() => commitUrl(nextSearch), nextSearch ? 320 : 0);
+    return () => window.clearTimeout(timer);
+  }, [nextSearch, commitUrl]);
+
+  // Arah 2: URL berubah di luar reducer (back/forward, tautan) -> tarik balik.
+  useEffect(() => {
+    if (location.search === renderedSearchRef.current) return;
+    renderedSearchRef.current = location.search;
+    if (location.search === writtenSearchRef.current) return;
+    dispatchFilters({ type: 'sync', search: location.search });
   }, [location.search]);
 
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<CategoryFilter>(initialCat);
-  const [budget, setBudget] = useState<BudgetFilter>('all');
-  const [sort, setSort] = useState<SortKey>('recommended');
+  // Arah 3: jaring pengaman saat URL berubah tanpa lewat router (popstate
+  // tidak selalu berjalan, mis. history.pushState dari skrip lain) — kondisi
+  // disamakan lagi saat tab kembali aktif atau halaman dipulihkan dari bfcache.
+  useEffect(() => {
+    const reconcile = () => {
+      if (window.location.pathname !== '/katalog') return;
+      // Dibaca saat dipanggil, bukan dari state yang di-cache.
+      const actual = window.location.search;
+      if (actual === renderedSearchRef.current) return;
+      renderedSearchRef.current = actual;
+      if (actual === writtenSearchRef.current) return;
+      dispatchFilters({ type: 'sync', search: actual });
+    };
+    window.addEventListener('focus', reconcile);
+    window.addEventListener('pageshow', reconcile);
+    document.addEventListener('visibilitychange', reconcile);
+    return () => {
+      window.removeEventListener('focus', reconcile);
+      window.removeEventListener('pageshow', reconcile);
+      document.removeEventListener('visibilitychange', reconcile);
+    };
+  }, []);
+
+  // "/" fokus ke pencarian, Esc mengosongkan kata kunci.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (event.key === '/' && !typing) {
+        event.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    dispatchFilters({ type: 'reset' });
+    searchRef.current?.focus();
+  }, []);
+
   const [detailService, setDetailService] = useState<Service | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -77,7 +164,9 @@ export function CatalogPage() {
   );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    // Kata kunci dicocokkan per kata (AND), sama seperti perilaku pencarian
+    // katalog: "kaos hitam" harus memuat kedua kata tersebut.
+    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const items = services.filter((s) => {
       if (category === 'design' && s.category !== 'design') return false;
       if (category === 'print' && s.category !== 'print') return false;
@@ -89,9 +178,10 @@ export function CatalogPage() {
       if (budget === '100to300' && (s.price_from < 100_000 || s.price_from > 300_000)) return false;
       if (budget === 'over300' && s.price_from <= 300_000) return false;
 
-      if (q) {
-        const hay = `${s.name} ${s.blurb} ${s.id} ${s.price_note}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (terms.length > 0) {
+        // Kategori ikut dicari supaya "cetak" / "desain" tetap masuk akal.
+        const hay = `${s.name} ${s.blurb} ${s.id} ${s.price_note} ${s.category}`.toLowerCase();
+        if (!terms.every((term) => hay.includes(term))) return false;
       }
       return true;
     });
@@ -115,13 +205,6 @@ export function CatalogPage() {
     } catch {
       showToast('Gagal menyalin tautan.', 'error');
     }
-  };
-
-  const resetFilters = () => {
-    setQuery('');
-    setCategory('all');
-    setBudget('all');
-    setSort('recommended');
   };
 
   const tabs: Array<{ key: CategoryFilter; label: string; count: number }> = [
@@ -188,13 +271,44 @@ export function CatalogPage() {
                   className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
                 />
                 <input
+                  ref={searchRef}
                   id="catalog-search"
                   type="search"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => patchFilters({ query: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && query) {
+                      e.preventDefault();
+                      patchFilters({ query: '' });
+                    }
+                  }}
                   placeholder="Cari layanan (mis. spanduk, logo, kartu nama, kaos)..."
-                  className="field pl-10 pr-4"
+                  className="field pl-10 pr-9"
+                  aria-describedby="catalog-search-hint"
                 />
+                {query ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      patchFilters({ query: '' });
+                      searchRef.current?.focus();
+                    }}
+                    aria-label="Hapus kata kunci pencarian"
+                    className="absolute right-1 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <X aria-hidden="true" className="size-3.5" />
+                  </button>
+                ) : (
+                  <kbd
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--text-muted)] sm:block"
+                  >
+                    /
+                  </kbd>
+                )}
+                <span id="catalog-search-hint" className="sr-only">
+                  Tekan garis miring untuk fokus ke kolom pencarian, Escape untuk menghapus.
+                </span>
               </div>
 
               <div className="md:col-span-3">
@@ -205,7 +319,7 @@ export function CatalogPage() {
                   id="catalog-budget"
                   prefixIcon={<Wallet className="size-4" />}
                   value={budget}
-                  onChange={(e) => setBudget(e.target.value as BudgetFilter)}
+                  onChange={(e) => patchFilters({ budget: e.target.value as BudgetFilter })}
                 >
                   <option value="all">Semua anggaran</option>
                   <option value="under100">≤ Rp100.000</option>
@@ -222,7 +336,7 @@ export function CatalogPage() {
                   id="catalog-sort"
                   prefixIcon={<ArrowUpDown className="size-4" />}
                   value={sort}
-                  onChange={(e) => setSort(e.target.value as SortKey)}
+                  onChange={(e) => patchFilters({ sort: e.target.value as SortKey })}
                 >
                   <option value="recommended">Urutan rekomendasi</option>
                   <option value="cheapest">Harga awal terendah</option>
@@ -242,7 +356,7 @@ export function CatalogPage() {
                   <button
                     key={tab.key}
                     type="button"
-                    onClick={() => setCategory(tab.key)}
+                    onClick={() => patchFilters({ category: tab.key })}
                     aria-pressed={active}
                     data-active={active}
                     className="chip comfort-target"
@@ -262,8 +376,15 @@ export function CatalogPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                Menampilkan {filtered.length} dari {services.length} layanan
+              <p
+                className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]"
+                aria-hidden="true"
+              >
+                Menampilkan <span className="text-[var(--text-primary)]">{filtered.length}</span> dari{' '}
+                {services.length} layanan
+              </p>
+              <p role="status" aria-live="polite" className="sr-only">
+                {resultSummary(filtered.length, services.length, filters)}
               </p>
               {(query !== '' || category !== 'all' || budget !== 'all') && (
                 <button

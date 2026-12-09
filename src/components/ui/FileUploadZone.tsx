@@ -405,13 +405,17 @@ export function FileUploadZone({
           <Input
             id={linkInputId}
             type="url"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby="order-file-link-hint"
             value={fileLink}
             onChange={(e) => onFileLinkChange(e.target.value)}
             placeholder="https://drive.google.com/..."
             className="pl-9 text-xs sm:text-sm"
           />
         </div>
-        <p className="text-xs text-[var(--text-muted)]">
+        <p id="order-file-link-hint" className="text-xs text-[var(--text-muted)]">
           Isi hanya jika file berukuran besar atau sudah diunggah di cloud.
         </p>
       </div>
