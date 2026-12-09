@@ -161,27 +161,34 @@ function RouteSwitch() {
   if (path === '/admin/pengaturan') return <AdminSettingsPage />;
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex flex-col items-center justify-center px-6 text-center">
-      <p className="font-mono text-xs text-[var(--text-muted)]">404</p>
-      <h1 className="mt-2 font-display text-2xl font-semibold tracking-tight">
-        Halaman tidak ditemukan
-      </h1>
-      <p className="mt-2 max-w-sm text-sm text-[var(--text-secondary)]">
-        Alamat yang Anda buka tidak tersedia atau sudah dipindahkan.
-      </p>
-      <div className="mt-6 flex items-center gap-3">
-        <AppLink
-          href="/"
-          className="inline-flex h-9 items-center rounded-md bg-neutral-950 dark:bg-white px-4 text-sm font-medium text-white dark:text-black hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+    <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[var(--bg)] px-6 text-center text-[var(--text-primary)]">
+      <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+      <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+      <div className="relative flex flex-col items-center">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--text-muted)]">
+          Error 404
+        </p>
+        <p
+          aria-hidden="true"
+          className="text-gradient-brand mt-3 font-display text-[clamp(4rem,15vw,7rem)] font-bold leading-none tracking-[-0.06em]"
         >
-          Kembali ke Beranda
-        </AppLink>
-        <AppLink
-          href="/katalog"
-          className="inline-flex h-9 items-center rounded-md border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--surface-hover)] transition-colors"
-        >
-          Lihat Katalog
-        </AppLink>
+          404
+        </p>
+        <h1 className="mt-5 font-display text-2xl font-semibold tracking-tight">
+          Halaman tidak ditemukan
+        </h1>
+        <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+          Alamat yang Anda buka tidak tersedia atau sudah dipindahkan. Coba mulai dari beranda atau
+          telusuri katalog layanan kami.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <AppLink href="/" className="btn btn-primary">
+            Kembali ke beranda
+          </AppLink>
+          <AppLink href="/katalog" className="btn btn-outline">
+            Lihat katalog
+          </AppLink>
+        </div>
       </div>
     </div>
   );

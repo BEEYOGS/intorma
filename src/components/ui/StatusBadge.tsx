@@ -17,21 +17,36 @@ function StatusIcon({ name, className }: { name: StatusIconName; className?: str
   }
 }
 
+/**
+ * Status pesanan selalu tampil sebagai pil berwarna: kuning (menunggu),
+ * indigo (dikerjakan), magenta (revisi), hijau (selesai), merah (batal).
+ */
 export function StatusBadge({
   status,
   compact = false,
+  variant = 'pill',
 }: {
   status: string;
   compact?: boolean;
+  variant?: 'pill' | 'inline';
 }) {
   const safe = asStatus(status);
   const meta = STATUS_META[safe];
 
+  if (variant === 'inline') {
+    return (
+      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${meta.textClass}`}>
+        <StatusIcon name={meta.icon} className="size-3.5 shrink-0" />
+        <span>{compact ? meta.short : meta.label}</span>
+      </span>
+    );
+  }
+
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${meta.textClass}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none ${meta.bgClass} ${meta.textClass} ${meta.borderClass}`}
     >
-      <StatusIcon name={meta.icon} className="size-3.5 shrink-0" />
+      <StatusIcon name={meta.icon} className="size-3 shrink-0" />
       <span>{compact ? meta.short : meta.label}</span>
     </span>
   );

@@ -76,7 +76,7 @@ export function NotaPage({ code }: { code: string }) {
     ? 'text-[var(--success-fg)]'
     : order.payment_status === 'pending_review'
       ? 'text-[var(--warning-fg)]'
-      : 'text-neutral-600';
+      : 'text-[#4b4763]';
 
   return (
     <div className="min-h-dvh bg-[var(--bg-subtle)] py-8">
@@ -102,7 +102,12 @@ export function NotaPage({ code }: { code: string }) {
       {/* White A4 Paper Sheet */}
       <article className="nota-paper mx-auto rounded-lg shadow-xl">
         {/* Obsidian Studio Header Plaque */}
-        <header className="rounded-md bg-[#0a0a0a] text-white p-6 flex flex-wrap items-center justify-between gap-6">
+        <header className="relative overflow-hidden rounded-md bg-[#0b0918] text-white p-6 pt-7 flex flex-wrap items-center justify-between gap-6">
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 top-0 h-1"
+            style={{ backgroundImage: 'var(--gradient-brand)' }}
+          />
           <div className="space-y-3">
             <div className="flex items-center gap-3">
               <BrandLogo variant="dark" className="h-6 w-auto" />
@@ -135,26 +140,26 @@ export function NotaPage({ code }: { code: string }) {
         </header>
 
         {/* Customer, Deadline & Studio Stamp */}
-        <section className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-neutral-200 bg-neutral-200 my-6 sm:grid-cols-3 text-sm">
-          <div className="bg-neutral-50/90 p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">Pemesan</p>
-            <p className="mt-1 font-display font-semibold text-neutral-950">{order.name}</p>
-            <p className="font-mono text-xs text-neutral-600 mt-0.5">+{order.wa}</p>
+        <section className="grid grid-cols-1 gap-px overflow-hidden rounded-md border border-[#e7e4f3] bg-[#e7e4f3] my-6 sm:grid-cols-3 text-sm">
+          <div className="bg-[#faf9fe] p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f6a88]">Pemesan</p>
+            <p className="mt-1 font-display font-semibold text-[#100d24]">{order.name}</p>
+            <p className="font-mono text-xs text-[#4b4763] mt-0.5">+{order.wa}</p>
           </div>
 
-          <div className="bg-neutral-50/90 p-4">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+          <div className="bg-[#faf9fe] p-4">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f6a88]">
               Layanan &amp; Target
             </p>
-            <p className="mt-1 font-display font-semibold text-neutral-950">{order.service_label}</p>
-            <p className="font-mono text-xs text-neutral-600 mt-0.5">
+            <p className="mt-1 font-display font-semibold text-[#100d24]">{order.service_label}</p>
+            <p className="font-mono text-xs text-[#4b4763] mt-0.5">
               {order.deadline_at ? tanggalJam(order.deadline_at) : 'Jadwal Fleksibel'}
             </p>
           </div>
 
-          <div className="bg-neutral-50/90 p-4 flex flex-col justify-between">
+          <div className="bg-[#faf9fe] p-4 flex flex-col justify-between">
             <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-500">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-[#6f6a88]">
                 Status Produksi &amp; Bayar
               </p>
               <p className="mt-1 font-semibold" style={{ color: meta.printColor }}>
@@ -173,35 +178,35 @@ export function NotaPage({ code }: { code: string }) {
 
         {/* Itemized Table */}
         <section className="py-2">
-          <div className="overflow-hidden rounded-md border border-neutral-200">
+          <div className="overflow-hidden rounded-md border border-[#e7e4f3]">
             <table className="w-full text-left text-sm border-collapse">
               <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-100 text-[11px] font-mono uppercase text-neutral-600">
+                <tr className="border-b border-[#e7e4f3] bg-[#f4f2fd] text-[11px] font-mono uppercase text-[#4b4763]">
                   <th className="py-2.5 px-4">Item / Spesifikasi</th>
                   <th className="py-2.5 px-4">Keterangan</th>
                   <th className="py-2.5 px-4 text-right">Jumlah</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 bg-white">
+              <tbody className="divide-y divide-[#e7e4f3] bg-white">
                 {order.snapshot?.lines?.length ? (
                   order.snapshot.lines.map((line, i) => (
                     <tr key={i}>
-                      <td className="py-3 px-4 font-medium text-neutral-950">{line.label}</td>
-                      <td className="py-3 px-4 font-mono text-xs text-neutral-600">
+                      <td className="py-3 px-4 font-medium text-[#100d24]">{line.label}</td>
+                      <td className="py-3 px-4 font-mono text-xs text-[#4b4763]">
                         {line.detail || '-'}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-neutral-950">
+                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#100d24]">
                         {rupiah(line.amount)}
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td className="py-3 px-4 font-medium text-neutral-950">{order.service_label}</td>
-                    <td className="py-3 px-4 text-xs text-neutral-600">
+                    <td className="py-3 px-4 font-medium text-[#100d24]">{order.service_label}</td>
+                    <td className="py-3 px-4 text-xs text-[#4b4763]">
                       {order.brief || 'Sesuai kesepakatan'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-neutral-950">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-[#100d24]">
                       {order.price != null ? rupiah(order.price) : 'Menunggu harga'}
                     </td>
                   </tr>
@@ -211,8 +216,8 @@ export function NotaPage({ code }: { code: string }) {
           </div>
 
           {order.brief && order.snapshot?.lines?.length ? (
-            <div className="mt-4 rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-700">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-neutral-500 block mb-1">
+            <div className="mt-4 rounded-md border border-[#e7e4f3] bg-[#faf9fe] px-4 py-3 text-xs text-neutral-700">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#6f6a88] block mb-1">
                 Catatan Brief
               </span>
               {order.brief}
@@ -220,9 +225,9 @@ export function NotaPage({ code }: { code: string }) {
           ) : null}
 
           <div className="mt-6 flex flex-col items-end">
-            <div className="w-full sm:w-72 rounded-md border border-neutral-200 bg-neutral-50 p-4 space-y-2 text-sm">
+            <div className="w-full sm:w-72 rounded-md border border-[#e7e4f3] bg-[#faf9fe] p-4 space-y-2 text-sm shadow-[0_1px_0_#fff_inset]">
               {order.subtotal != null && order.discount_amount > 0 && (
-                <div className="flex justify-between text-neutral-600">
+                <div className="flex justify-between text-[#4b4763]">
                   <span>Subtotal</span>
                   <span className="font-mono tabular-nums">{rupiah(order.subtotal)}</span>
                 </div>
@@ -233,7 +238,7 @@ export function NotaPage({ code }: { code: string }) {
                   <span className="font-mono tabular-nums">−{rupiah(order.discount_amount)}</span>
                 </div>
               )}
-              <div className="flex justify-between border-t border-neutral-300 pt-2 text-base font-bold text-neutral-950">
+              <div className="flex justify-between border-t border-[#cac4e2] pt-2 text-base font-bold text-[#100d24]">
                 <span>Total Tagihan</span>
                 <span className="font-mono tabular-nums">
                   {order.price != null ? rupiah(order.price) : '-'}
@@ -244,7 +249,7 @@ export function NotaPage({ code }: { code: string }) {
         </section>
 
         {/* Payment Footer */}
-        <footer className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-neutral-200 pt-6 text-xs text-neutral-600">
+        <footer className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-[#e7e4f3] pt-6 text-xs text-[#4b4763]">
           <div className="rounded-md bg-[#0a0a0a] text-white p-4">
             <p className="font-mono text-[10px] uppercase tracking-wider text-[#f3d16c]">
               Rekening Resmi Pembayaran
@@ -257,14 +262,14 @@ export function NotaPage({ code }: { code: string }) {
 
           <div className="flex flex-col justify-between sm:text-right py-1">
             <div>
-              <p className="font-medium text-neutral-900">
+              <p className="font-medium text-[#100d24]">
                 Terima kasih telah mempercayakan produksi kepada in.torma.
               </p>
-              <p className="mt-1 text-neutral-500">
+              <p className="mt-1 text-[#6f6a88]">
                 Simpan nota ini sebagai bukti sah transaksi &amp; pengambilan pesanan.
               </p>
             </div>
-            <p className="font-mono text-[11px] text-neutral-500 mt-3">
+            <p className="font-mono text-[11px] text-[#6f6a88] mt-3">
               Pelacakan daring: /lacak/{order.code}
             </p>
           </div>

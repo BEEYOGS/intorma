@@ -45,12 +45,12 @@ const NEXT_STAGE: Partial<Record<DesignStage, { to: DesignStage; label: string }
 
 function StageBadge({ stage }: { stage: DesignStage }) {
   const tone: Record<DesignStage, string> = {
-    brief: 'border-zinc-300 bg-zinc-500/10 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
+    brief: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
     desain: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
     verifikasi: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
     revisi: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
     siap: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
-    tidak_wajib: 'border-zinc-300 bg-transparent text-zinc-500 dark:border-zinc-700',
+    tidak_wajib: 'border-[var(--border)] bg-transparent text-[var(--text-muted)]',
   };
   return (
     <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${tone[stage]}`}>

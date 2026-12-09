@@ -24,17 +24,17 @@ interface GeistCalendarProps {
 const TIME_GROUPS = [
   {
     label: 'Pagi',
-    badgeClass: 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300',
+    badgeClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
     slots: ['09:00', '10:00'],
   },
   {
     label: 'Siang',
-    badgeClass: 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300',
+    badgeClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
     slots: ['13:00', '15:00'],
   },
   {
     label: 'Sore · Malam',
-    badgeClass: 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300',
+    badgeClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
     slots: ['17:00', '20:00'],
   },
 ] as const;
@@ -131,26 +131,26 @@ export function GeistCalendar({
       {
         label: 'Kilat · Besok',
         days: 1,
-        activeClass: 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950 font-semibold',
-        idleClass: 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: `Estimasi (±${recommendedDays} hari)`,
         days: recommendedDays,
-        activeClass: 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950 font-semibold',
-        idleClass: 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: '7 Hari',
         days: 7,
-        activeClass: 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950 font-semibold',
-        idleClass: 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: '14 Hari',
         days: 14,
-        activeClass: 'border-zinc-950 bg-zinc-950 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950 font-semibold',
-        idleClass: 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
     ],
     [recommendedDays],
@@ -160,18 +160,18 @@ export function GeistCalendar({
     if (value <= tomorrowIso) {
       return {
         label: 'Prioritas Kilat',
-        className: 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200',
+        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
       };
     }
     if (value === recommendedIso) {
       return {
         label: 'Sesuai Estimasi',
-        className: 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200',
+        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
       };
     }
     return {
       label: 'Jadwal Terencana',
-      className: 'border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200',
+      className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
     };
   }, [value, tomorrowIso, recommendedIso]);
 
@@ -310,11 +310,11 @@ export function GeistCalendar({
                   data-date={cell.iso}
                   className={`relative flex h-9 w-full items-center justify-center rounded-md font-mono text-xs tabular-nums transition-all ${
                     cell.isDisabled
-                      ? 'cursor-not-allowed text-neutral-300 dark:text-neutral-700/60'
+                      ? 'cursor-not-allowed text-[var(--border-strong)]'
                       : isSelected
-                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-black font-semibold cursor-pointer'
+                        ? 'bg-[var(--accent)] text-white font-semibold cursor-pointer shadow-[var(--shadow-brand)]'
                         : isRecommended
-                          ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-neutral-200 dark:hover:bg-neutral-800 cursor-pointer'
+                          ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]0 cursor-pointer'
                           : cell.inMonth
                             ? 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer'
                             : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer'
@@ -348,7 +348,7 @@ export function GeistCalendar({
               Estimasi (±{recommendedDays} hari)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 rounded-xs bg-neutral-950 dark:bg-white" />
+              <span aria-hidden="true" className="size-2.5 rounded-xs bg-[image:var(--gradient-brand)]" />
               Dipilih
             </span>
           </div>
@@ -383,7 +383,7 @@ export function GeistCalendar({
                           onClick={() => onTimeChange(slot)}
                           className={`rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                             active
-                              ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black font-semibold'
+                              ? 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]'
                               : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                           }`}
                         >
@@ -397,8 +397,8 @@ export function GeistCalendar({
             </div>
 
             {/* Clean 24-Hour Custom WIB Selector */}
-            <div className="space-y-1.5 border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
-              <p className="font-mono text-[11px] text-zinc-500">Atur jam khusus (WIB)</p>
+            <div className="space-y-1.5 border-t border-[var(--border)] pt-2.5">
+              <p className="font-mono text-[11px] text-[var(--text-muted)]">Atur jam khusus (WIB)</p>
               <div className="flex items-center gap-1.5">
                 <Select
                   size="sm"
@@ -413,7 +413,7 @@ export function GeistCalendar({
                     </option>
                   ))}
                 </Select>
-                <span className="font-mono text-xs text-zinc-500">:</span>
+                <span className="font-mono text-xs text-[var(--text-muted)]">:</span>
                 <Select
                   size="sm"
                   aria-label="Menit WIB"
@@ -427,12 +427,12 @@ export function GeistCalendar({
                     </option>
                   ))}
                 </Select>
-                <span className="font-mono text-[11px] text-zinc-500 pl-1">WIB</span>
+                <span className="font-mono text-[11px] text-[var(--text-muted)] pl-1">WIB</span>
               </div>
             </div>
           </div>
 
-          <p className="text-[11px] leading-relaxed text-zinc-500">
+          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
             Studio buka Senin–Sabtu 09.00–20.00 WIB. Pesanan di luar jam operasional diproses awal hari kerja berikutnya.
           </p>
         </div>

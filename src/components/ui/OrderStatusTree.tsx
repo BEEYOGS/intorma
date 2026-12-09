@@ -28,11 +28,11 @@ function markerCls(state: NodeState): string {
     case 'done':
       return 'border-[var(--success)] bg-[var(--success)] text-[var(--on-status)]';
     case 'active':
-      return 'border-[var(--accent)] bg-white text-[var(--accent)] dark:bg-zinc-950 dark:text-[var(--accent)]';
+      return 'border-[var(--accent)] bg-[var(--bg)] text-[var(--accent)]';
     case 'cancelled':
       return 'border-[var(--danger)] bg-[var(--danger)] text-[var(--on-status)]';
     default:
-      return 'border-zinc-300 bg-white text-zinc-400 dark:border-zinc-700 dark:bg-zinc-950';
+      return 'border-[var(--border-strong)] bg-[var(--bg)] text-[var(--text-muted)]';
   }
 }
 
@@ -83,7 +83,7 @@ function Step({
         <span
           aria-hidden="true"
           className={`absolute left-[15px] top-8 bottom-0 w-0.5 rounded-full ${
-            state === 'done' ? 'bg-[var(--success)]' : 'bg-zinc-200 dark:bg-zinc-800'
+            state === 'done' ? 'bg-[var(--success)]' : 'bg-[var(--border)]'
           }`}
         />
       )}

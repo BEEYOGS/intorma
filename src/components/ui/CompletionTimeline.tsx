@@ -19,7 +19,7 @@ export function CompletionTimeline({ days, requiresFile }: CompletionTimelinePro
     <div className="space-y-2">
       <div className="relative h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-[var(--text-primary)] to-[var(--text-secondary)] transition-[width] duration-700 ease-out"
+          className="absolute inset-y-0 left-0 rounded-full bg-[image:var(--gradient-brand)] shadow-[var(--shadow-brand)] transition-[width] duration-700 ease-out"
           style={{ width: filled ? '100%' : '0%' }}
         />
       </div>

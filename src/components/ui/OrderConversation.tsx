@@ -254,7 +254,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
                   <div
                     className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                       mine
-                        ? 'rounded-br-md bg-neutral-950 text-white dark:bg-white dark:text-black'
+                        ? 'rounded-br-md bg-[var(--accent)] text-white'
                         : 'rounded-bl-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                     }`}
                   >
@@ -293,7 +293,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           <button
             type="button"
             onClick={() => scrollToBottom('smooth')}
-            className="detail-rise absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-neutral-950 px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 cursor-pointer"
+            className="detail-rise absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1.5 text-[11px] font-semibold text-white shadow-lg transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 cursor-pointer"
           >
             <ArrowDown aria-hidden="true" className="size-3.5" />
             <span>{newBelow} pesan baru</span>

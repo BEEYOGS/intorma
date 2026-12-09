@@ -95,7 +95,7 @@ export function ReviewForm({
                 className={`size-5 ${
                   star <= rating
                     ? 'fill-[var(--warning)] text-[var(--warning)]'
-                    : 'text-neutral-300 dark:text-neutral-700'
+                    : 'text-[var(--border-strong)]'
                 }`}
               />
             </button>

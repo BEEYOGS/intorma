@@ -11,15 +11,20 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
 }
 
+/**
+ * Tombol utama memakai gradien tinta (indigo -> magenta) supaya aksi penting
+ * selalu terbaca berwarna, bukan hitam-putih. Varian sekunder mengambil nada
+ * aksen saat hover agar konsisten dengan sistem warna.
+ */
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-neutral-950 text-white hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 border border-transparent',
+    'bg-[image:var(--gradient-brand)] text-white border border-transparent shadow-[var(--shadow-brand)] hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-14px_rgba(124,58,237,0.62)] active:translate-y-0 disabled:hover:translate-y-0',
   secondary:
-    'bg-[var(--bg)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-hover)] hover:border-[var(--border-strong)]',
+    'bg-[var(--bg)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
   ghost:
-    'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] border border-transparent',
+    'bg-transparent text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] border border-transparent',
   danger:
-    'bg-[var(--danger)] text-[var(--on-status)] hover:bg-[var(--danger)] dark:hover:bg-[var(--danger)] border border-transparent',
+    'bg-[var(--danger)] text-white hover:brightness-110 border border-transparent shadow-[0_10px_24px_-14px_var(--danger)]',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -42,7 +47,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md font-medium transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...rest}
     >
       {loading && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}

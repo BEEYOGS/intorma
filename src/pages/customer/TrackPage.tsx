@@ -89,10 +89,10 @@ function StudioQrisCard({
   const qrisPayload = `00020101021126660014ID.CO.QRIS.WWW01189360091400000000303UMI51440014ID.CO.QRIS.WWW0215ID202300000000303UMI0303UMI53033605802ID5913${holder.toUpperCase()}6007JAKARTA61051234063041234${numericAmount}`;
 
   return (
-    <div className="rounded-lg border border-neutral-800 bg-[#0a0a0a] text-white p-5 space-y-4">
+    <div className="rounded-lg border border-white/10 bg-[#0b0918] text-white p-5 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-white/60">
             QRIS Dinamis · Scan untuk bayar
           </p>
           <p className="mt-0.5 font-display text-sm font-semibold">{holder} · in.torma</p>
@@ -106,7 +106,7 @@ function StudioQrisCard({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center gap-4 border-t border-neutral-800 pt-4">
+      <div className="flex flex-col sm:flex-row items-center gap-4 border-t border-white/10 pt-4">
         <div className="shrink-0 rounded-md bg-white p-2.5">
           <QRCodeSVG
             value={qrisPayload}
@@ -118,11 +118,11 @@ function StudioQrisCard({
           />
         </div>
         <div className="space-y-1.5 text-center sm:text-left min-w-0">
-          <p className="font-mono text-xs text-neutral-400">Nominal Pembayaran</p>
+          <p className="font-mono text-xs text-white/60">Nominal Pembayaran</p>
           <p className="font-mono text-lg font-semibold tabular-nums text-white">
             {amount != null ? rupiah(amount) : 'Sesuai nota'}
           </p>
-          <p className="text-[11px] leading-relaxed text-neutral-400">
+          <p className="text-[11px] leading-relaxed text-white/60">
             Scan via BCA Mobile, GoPay, OVO, Dana, atau ShopeePay, lalu kirim nama pengirim di bawah.
           </p>
         </div>
@@ -482,12 +482,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
+        <section className="relative overflow-hidden border-b border-[var(--border)]">
+          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="shell relative py-10 md:py-14">
             <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-7">
                 <p className="eyebrow">Pelacakan pesanan</p>
-                <h1 className="display-2 mt-3">Pantau progres &amp; status pembayaran.</h1>
+                <h1 className="display-2 mt-3 text-balance">
+                  Pantau progres &amp; <span className="text-gradient-brand">status pembayaran.</span>
+                </h1>
 
                 <form onSubmit={handleSearch} className="mt-7 flex flex-col gap-2 sm:flex-row">
                   <div className="relative flex-1">
@@ -792,7 +795,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md bg-neutral-950 dark:bg-white px-3.5 py-2 text-xs font-medium text-white dark:text-black hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                        className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md bg-[image:var(--gradient-brand)] px-3.5 py-2 text-xs font-semibold text-white shadow-[var(--shadow-brand)] transition-all hover:-translate-y-0.5"
                       >
                         <span>Tanya via WhatsApp</span>
                         <ExternalLink className="size-3.5" />
@@ -980,7 +983,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                 onClick={() => setPayTab('gateway')}
                                 className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                                   payTab === 'gateway'
-                                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                                    ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
                                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
@@ -992,7 +995,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                 onClick={() => setPayTab('manual')}
                                 className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                                   payTab === 'manual'
-                                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                                    ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
                                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
@@ -1023,7 +1026,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                         title={m.label}
                                         className={`rounded-md border p-2 transition-colors cursor-pointer ${
                                           active
-                                            ? 'border-neutral-950 ring-2 ring-neutral-950 dark:border-white dark:ring-white'
+                                            ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]'
                                             : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
                                         }`}
                                       >
@@ -1052,7 +1055,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                         alt={`QRIS ${order.code}`}
                                         className="size-44 object-contain"
                                       />
-                                      <p className="font-mono text-xs text-neutral-800">
+                                      <p className="font-mono text-xs text-[var(--text-primary)]">
                                         Total: <strong>{rupiah(order.price)}</strong>
                                       </p>
                                     </div>
@@ -1132,7 +1135,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                         title={label}
                                         className={`flex items-center justify-center rounded-md border p-2 min-h-12 transition-colors cursor-pointer ${
                                           active
-                                            ? 'border-neutral-950 ring-2 ring-neutral-950 dark:border-white dark:ring-white'
+                                            ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]'
                                             : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
                                         }`}
                                       >

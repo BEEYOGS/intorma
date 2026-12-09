@@ -210,13 +210,13 @@ export function AdminVendorsPage() {
                 return (
                   <article key={supplier.id} className={cx('rounded-lg border bg-[var(--bg)] p-4', supplier.active ? 'border-[var(--border)]' : 'border-dashed border-[var(--border)] opacity-70')}>
                     <div className="flex items-start gap-3">
-                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-neutral-950 font-mono text-[11px] font-semibold text-white dark:bg-white dark:text-black">
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-cool)] font-mono text-[11px] font-semibold text-white">
                         {supplierInitials(supplier.name)}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <h2 className="truncate text-sm font-semibold">{supplier.name}</h2>
-                          {!supplier.active && <span className="rounded-full bg-zinc-500/10 px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-muted)]">NONAKTIF</span>}
+                          {!supplier.active && <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-muted)]">NONAKTIF</span>}
                         </div>
                         <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa kontak'} · lead {supplier.lead_days} hari</p>
                       </div>

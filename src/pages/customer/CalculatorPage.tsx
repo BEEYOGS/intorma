@@ -168,11 +168,14 @@ export function CalculatorPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
+        <section className="relative overflow-hidden border-b border-[var(--border)]">
+          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+          <div className="shell relative py-10 md:py-14">
             <p className="eyebrow">Kalkulator biaya</p>
-            <h1 className="display-2 mt-3 max-w-3xl">
-              Hitung estimasi cetak &amp; desain sebelum memesan.
+            <h1 className="display-2 mt-3 max-w-3xl text-balance">
+              Hitung estimasi cetak &amp; desain{' '}
+              <span className="text-gradient-brand">sebelum memesan.</span>
             </h1>
             <p className="lede mt-4 max-w-2xl">
               Pilih layanan, atur ukuran atau jumlah, lalu lihat rincian perhitungan harga secara
@@ -463,7 +466,7 @@ export function CalculatorPage() {
                       <span className="text-sm font-medium text-[var(--text-secondary)]">
                         Total Estimasi
                       </span>
-                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]">
                         <AnimatedRupiah value={quote?.price ?? null} />
                       </span>
                     </div>

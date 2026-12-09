@@ -21,7 +21,7 @@ const CATEGORY_TABS: Array<{
   {
     key: 'all',
     label: 'Semua',
-    activeClass: 'bg-zinc-950 text-white dark:bg-zinc-100 dark:text-zinc-950 border-zinc-950 dark:border-zinc-100',
+    activeClass: 'bg-[var(--accent)] text-white border-[var(--accent)]',
   },
   {
     key: 'design',
@@ -302,7 +302,7 @@ export function ServiceCombobox({
                     onClick={() => setCatFilter(tab.key)}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
                         : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                     }`}
                   >

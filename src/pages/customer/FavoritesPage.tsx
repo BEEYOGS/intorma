@@ -37,12 +37,15 @@ export function FavoritesPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
+        <section className="relative overflow-hidden border-b border-[var(--border)]">
+          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="shell relative py-10 md:py-14">
             <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
               <div className="max-w-2xl">
                 <p className="eyebrow">Favorit saya</p>
-                <h1 className="display-2 mt-3">Simpan yang menarik, pesan saat siap.</h1>
+                <h1 className="display-2 mt-3 text-balance">
+                  Simpan yang menarik, <span className="text-gradient-brand">pesan saat siap.</span>
+                </h1>
                 <p className="lede mt-4">
                   Layanan yang kamu tandai dengan hati dari katalog. Favorit tersimpan di perangkat
                   ini, jadi tetap ada saat kamu kembali.

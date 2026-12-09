@@ -100,7 +100,7 @@ export function StudioModal({
         <div className="mt-4">{children}</div>
 
         {footer && (
-          <div className="mt-6 flex items-center justify-end gap-2 border-t border-zinc-200 dark:border-zinc-800 pt-4">
+          <div className="mt-6 flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
             {footer}
           </div>
         )}

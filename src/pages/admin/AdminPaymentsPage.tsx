@@ -195,7 +195,7 @@ export function AdminPaymentsPage() {
               </button>
               <AppLink
                 href="/admin/pengaturan"
-                className="rounded-md border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:bg-neutral-900 transition-colors"
+                className="rounded-md border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] transition-colors"
               >
                 Ubah
               </AppLink>
@@ -240,7 +240,7 @@ export function AdminPaymentsPage() {
               onClick={() => setTab(item.id)}
               className={`whitespace-nowrap shrink-0 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 tab === item.id
-                  ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                  ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >

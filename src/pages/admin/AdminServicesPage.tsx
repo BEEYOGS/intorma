@@ -323,7 +323,7 @@ export function AdminServicesPage() {
                 onClick={() => setCatFilter(tab.id)}
                 className={`rounded-sm px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   catFilter === tab.id
-                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                    ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >

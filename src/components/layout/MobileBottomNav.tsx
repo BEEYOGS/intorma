@@ -56,19 +56,19 @@ export function MobileBottomNav() {
               key={tab.href}
               href={tab.href}
               aria-current={active ? 'page' : undefined}
-              className="relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
+              className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
             >
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 h-[2px] w-6 rounded-full bg-[var(--text-primary)]"
+                  className="absolute top-0 h-[2.5px] w-7 rounded-full bg-[image:var(--gradient-brand)]"
                 />
               )}
               <span
                 className={
                   active
-                    ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--surface-hover)] text-[var(--text-primary)]'
-                    : 'inline-flex size-7 items-center justify-center text-[var(--text-muted)]'
+                    ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'inline-flex size-7 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]'
                 }
               >
                 <Icon aria-hidden="true" className="size-[18px]" strokeWidth={active ? 2.1 : 1.7} />
@@ -76,7 +76,7 @@ export function MobileBottomNav() {
               <span
                 className={
                   active
-                    ? 'text-[10px] font-semibold leading-none tracking-tight text-[var(--text-primary)]'
+                    ? 'text-[10px] font-semibold leading-none tracking-tight text-[var(--accent)]'
                     : 'text-[10px] font-medium leading-none tracking-tight text-[var(--text-muted)]'
                 }
               >

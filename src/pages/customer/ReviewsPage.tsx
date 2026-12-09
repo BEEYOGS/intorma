@@ -47,7 +47,9 @@ function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }
           aria-hidden="true"
           className={
             (size === 'md' ? 'size-4 ' : 'size-3.5 ') +
-            (star <= rating ? 'fill-current text-[var(--text-primary)]' : 'text-[var(--border-strong)]')
+            (star <= rating
+              ? 'fill-current text-[var(--star)] drop-shadow-[0_1px_2px_rgba(217,119,6,0.28)]'
+              : 'text-[var(--border-strong)]')
           }
         />
       ))}
@@ -125,10 +127,13 @@ export function ReviewsPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
+        <section className="relative overflow-hidden border-b border-[var(--border)]">
+          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="shell relative py-10 md:py-14">
             <p className="eyebrow">Ulasan klien terverifikasi</p>
-            <h1 className="display-2 mt-3 max-w-3xl">Cerita dari klien yang sudah mencetak.</h1>
+            <h1 className="display-2 mt-3 max-w-3xl text-balance">
+              Cerita dari klien yang sudah <span className="text-gradient-brand">mencetak.</span>
+            </h1>
             <p className="lede mt-4 max-w-2xl">
               Semua ulasan berasal dari pesanan yang sudah selesai dan diperiksa admin. Rating,
               profesi, dan pengalaman ditampilkan apa adanya.
@@ -170,7 +175,7 @@ export function ReviewsPage() {
                     <div className="card p-5 md:p-6">
                       <p className="eyebrow">Rata-rata rating</p>
                       <div className="mt-3 flex items-end gap-3">
-                        <p className="font-display text-5xl font-semibold tracking-[-0.04em]">
+                        <p className="text-gradient-brand font-display text-5xl font-semibold tracking-[-0.04em]">
                           {stats.average.toFixed(1)}
                         </p>
                         <div className="pb-1.5">
@@ -198,12 +203,12 @@ export function ReviewsPage() {
                               </span>
                               <Star
                                 aria-hidden="true"
-                                className="size-3 fill-current text-[var(--text-primary)]"
+                                className="size-3 fill-current text-[var(--star)]"
                               />
                               <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
                                 <span
                                   aria-hidden="true"
-                                  className="block h-full rounded-full bg-[var(--text-primary)]"
+                                  className="block h-full rounded-full bg-[image:var(--gradient-warm)]"
                                   style={{ width: percent + '%' }}
                                 />
                               </span>

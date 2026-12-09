@@ -83,7 +83,9 @@ export function Header() {
       }),
     [cart, bootstrap.services],
   );
-  const totalQty = cart.reduce((sum, item) => sum + item.qty, 0);
+  // Hitung dari item yang layanannya masih ada; kalau layanan dihapus admin,
+  // badge jangan tetap menghitung sisa keranjang yang tak bisa dipesan.
+  const totalQty = cartDetails.reduce((sum, entry) => sum + entry.item.qty, 0);
   const firstItem = cartDetails[0];
   const badgeLabel = totalQty > 99 ? '99+' : String(totalQty);
 
@@ -138,8 +140,8 @@ export function Header() {
                 className={cx(
                   'inline-flex h-9 items-center rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors',
                   active
-                    ? 'bg-[var(--surface-hover)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]',
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
                 )}
               >
                 {item.label}
@@ -154,7 +156,7 @@ export function Header() {
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
             title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
-            className="comfort-target hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer sm:inline-flex"
+            className="comfort-target hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer sm:inline-flex"
           >
             {theme === 'dark' ? (
               <Sun aria-hidden="true" className="size-[18px]" />
@@ -166,16 +168,16 @@ export function Header() {
           <AppLink
             href="/favorit"
             aria-label={'Buka favorit, ' + favorites.length + ' layanan'}
-            className="comfort-target relative hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex"
+            className="comfort-target relative hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:inline-flex"
           >
             <Heart
               aria-hidden="true"
-              className={favorites.length > 0 ? 'size-[18px] fill-current' : 'size-[18px]'}
+              className={favorites.length > 0 ? 'size-[18px] fill-current text-[var(--brand-3)]' : 'size-[18px]'}
             />
             {favorites.length > 0 && (
               <span
                 key={favorites.length}
-                className="badge-pop absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--bg)]"
+                className="badge-pop absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-warm)] px-1 font-mono text-[9px] font-semibold leading-none text-white shadow-[0_2px_8px_-2px_rgba(219,39,119,0.7)]"
               >
                 {favorites.length > 99 ? '99+' : favorites.length}
               </span>
@@ -193,13 +195,13 @@ export function Header() {
               <button
                 type="button"
                 aria-label={'Buka keranjang, ' + totalQty + ' item'}
-                className="comfort-target relative inline-flex size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                className="comfort-target relative inline-flex size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer"
               >
                 <ShoppingBag aria-hidden="true" className="size-[18px]" />
                 {totalQty > 0 && (
                   <span
                     key={totalQty}
-                    className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--text-primary)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--bg)]"
+                    className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold leading-none text-white shadow-[0_2px_8px_-2px_rgba(79,70,229,0.8)]"
                   >
                     {badgeLabel}
                   </span>
@@ -262,7 +264,7 @@ export function Header() {
                             <AppLink
                               href={'/order?layanan=' + service.id + '&qty=' + item.qty}
                               onClick={() => setCartOpen(false)}
-                              className="text-sm font-medium text-[var(--text-primary)] transition-opacity hover:opacity-70"
+                              className="text-sm font-medium text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
                             >
                               {service.name}
                             </AppLink>
@@ -376,7 +378,7 @@ export function Header() {
                     className="group flex items-center justify-between gap-4 border-b border-[var(--border)] py-5"
                   >
                     <span className="flex min-w-0 items-baseline gap-4">
-                      <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--accent)]">
                         {String(index + 1).padStart(2, '0')}
                       </span>
                       <span className="min-w-0">
@@ -390,7 +392,7 @@ export function Header() {
                     </span>
                     <ArrowUpRight
                       aria-hidden="true"
-                      className="size-5 shrink-0 text-[var(--text-muted)] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
+                      className="size-5 shrink-0 text-[var(--text-muted)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
                     />
                   </AppLink>
                 );
@@ -405,7 +407,7 @@ export function Header() {
               >
                 <Heart
                   aria-hidden="true"
-                  className={favorites.length > 0 ? 'size-4 fill-current' : 'size-4'}
+                  className={favorites.length > 0 ? 'size-4 fill-current text-[var(--brand-3)]' : 'size-4'}
                 />
                 Favorit
                 {favorites.length > 0 && (

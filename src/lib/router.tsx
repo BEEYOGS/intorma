@@ -131,10 +131,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hash: url.hash,
     });
     if (url.hash) {
-      setTimeout(() => {
-        const el = document.getElementById(url.hash.slice(1));
-        if (el) el.scrollIntoView({ behavior: 'smooth' });
-      }, 40);
+      // Halaman tujuan bisa dimuat lazy, jadi elemen anchor belum tentu ada
+      // pada frame pertama. Cari elemennya sampai ±1,2 detik sebelum menyerah.
+      const id = decodeURIComponent(url.hash.slice(1));
+      let attempts = 0;
+      const reveal = () => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        if (attempts++ < 24) setTimeout(reveal, 50);
+      };
+      setTimeout(reveal, 40);
     } else {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
@@ -163,6 +172,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         document.documentElement.classList.add('dark');
       } else {
         document.documentElement.classList.remove('dark');
+      }
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor) {
+        themeColor.setAttribute('content', next === 'dark' ? '#08070f' : '#fbfaff');
       }
       try {
         window.localStorage.setItem('intorma-theme', next);

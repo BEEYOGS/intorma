@@ -132,7 +132,7 @@ export function AdminReviewsPage() {
                     {rev.order_code && (
                       <span className="font-mono text-xs text-[var(--text-muted)]">{rev.order_code}</span>
                     )}
-                    <span className="inline-flex items-center gap-0.5 text-[var(--warning)]">
+                    <span className="inline-flex items-center gap-0.5 text-[var(--star)]">
                       {Array.from({ length: rev.rating }).map((_, idx) => (
                         <Star key={idx} className="size-3 fill-current" />
                       ))}

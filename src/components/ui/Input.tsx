@@ -26,7 +26,7 @@ export function FormField({
     <div className={`space-y-1.5 ${className}`}>
       <label
         htmlFor={id}
-        className="flex items-center gap-1 text-xs font-medium text-zinc-700 dark:text-zinc-300"
+        className="flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]"
       >
         <span>{label}</span>
         {required && (
@@ -41,7 +41,7 @@ export function FormField({
           {error}
         </p>
       ) : hint ? (
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">{hint}</p>
+        <p className="text-xs text-[var(--text-muted)]">{hint}</p>
       ) : null}
     </div>
   );
@@ -265,7 +265,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
           {prefixIcon && (
-            <span aria-hidden="true" className="shrink-0 text-zinc-500 dark:text-zinc-400">
+            <span aria-hidden="true" className="shrink-0 text-[var(--text-muted)]">
               {prefixIcon}
             </span>
           )}
@@ -273,8 +273,8 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`size-4 shrink-0 text-zinc-400 transition-transform duration-150 ${
-            open ? 'rotate-180 text-zinc-700 dark:text-zinc-200' : ''
+          className={`size-4 shrink-0 text-[var(--text-muted)] transition-transform duration-150 ${
+            open ? 'rotate-180 text-[var(--accent)]' : ''
           }`}
         />
       </button>
@@ -312,7 +312,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
                   opt.disabled
                     ? 'opacity-40 cursor-not-allowed'
                     : isSelected
-                      ? 'bg-neutral-950 text-white dark:bg-white dark:text-black font-medium cursor-pointer'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold cursor-pointer'
                       : isHighlighted
                         ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] cursor-pointer'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer'

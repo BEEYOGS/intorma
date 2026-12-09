@@ -90,7 +90,7 @@ export function AdminShell({
                     aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                       isActive
-                        ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                        ? 'bg-[image:var(--gradient-brand)] text-white shadow-[var(--shadow-brand)]'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -135,7 +135,12 @@ export function AdminShell({
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-y-auto">
+      <aside className="relative hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-y-auto">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
+          style={{ backgroundImage: 'var(--gradient-brand)' }}
+        />
         {navContent}
       </aside>
 
@@ -162,7 +167,7 @@ export function AdminShell({
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-white/90 dark:bg-black/90 px-4 sm:px-6 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg)]/85 px-4 sm:px-6 backdrop-blur-md">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -205,7 +210,7 @@ export function AdminShell({
       <nav
         aria-label="Navigasi bawah admin seluler"
         data-testid="admin-mobile-bottom-nav"
-        className="no-print fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-[var(--border)] bg-white/92 dark:bg-black/92 backdrop-blur-xl [transform:translateZ(0)] will-change-transform"
+        className="no-print fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-[var(--border)] bg-[var(--bg)]/92 backdrop-blur-xl [transform:translateZ(0)] will-change-transform"
         style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">

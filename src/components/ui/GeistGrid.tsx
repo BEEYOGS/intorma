@@ -17,7 +17,7 @@ export function GeistCrosshair({
   return (
     <span
       aria-hidden="true"
-      className={`pointer-events-none hidden sm:flex size-[9px] items-center justify-center absolute z-10 text-neutral-400 dark:text-neutral-600 select-none ${posCls}`}
+      className={`pointer-events-none hidden sm:flex size-[9px] items-center justify-center absolute z-10 text-[var(--border-strong)] select-none ${posCls}`}
     >
       <svg viewBox="0 0 9 9" fill="none" className="size-full">
         <path d="M4.5 0V9M0 4.5H9" stroke="currentColor" strokeWidth="1" />

@@ -162,11 +162,11 @@ export function ContextCard({
           </p>
 
           {meta && meta.length > 0 && (
-            <dl className="mt-3 space-y-1.5 border-t border-zinc-200 dark:border-zinc-800 pt-2.5 text-xs">
+            <dl className="mt-3 space-y-1.5 border-t border-[var(--border)] pt-2.5 text-xs">
               {meta.map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-3">
-                  <dt className="text-zinc-500">{row.label}</dt>
-                  <dd className="font-mono text-[11px] font-medium text-zinc-900 dark:text-zinc-100">
+                  <dt className="text-[var(--text-muted)]">{row.label}</dt>
+                  <dd className="font-mono text-[11px] font-medium text-[var(--text-primary)]">
                     {row.value}
                   </dd>
                 </div>
@@ -175,7 +175,7 @@ export function ContextCard({
           )}
 
           {action && (
-            <div className="mt-3 border-t border-zinc-200 dark:border-zinc-800 pt-2.5">
+            <div className="mt-3 border-t border-[var(--border)] pt-2.5">
               {action.href ? (
                 <AppLink
                   href={action.href}

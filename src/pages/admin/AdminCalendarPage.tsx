@@ -123,7 +123,7 @@ export function AdminCalendarPage() {
                   className={cx(
                     'rounded-md border px-1.5 py-2 text-center transition-colors',
                     month === index
-                      ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
                       : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]',
                   )}
                 >
@@ -172,7 +172,7 @@ export function AdminCalendarPage() {
                         <h3 className="mt-1.5 text-sm font-semibold">{event.name}</h3>
                         <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">{formatEventDate(event)}</p>
                       </div>
-                      <span className={cx('shrink-0 rounded-md px-2 py-1 font-mono text-[10px] font-semibold', days < 0 ? 'bg-zinc-500/10 text-zinc-500' : close ? 'bg-[var(--warning)]/15 text-[var(--warning)]' : 'bg-[var(--bg)] text-[var(--text-muted)]')}>
+                      <span className={cx('shrink-0 rounded-md px-2 py-1 font-mono text-[10px] font-semibold', days < 0 ? 'bg-[var(--bg-subtle)] text-[var(--text-muted)]' : close ? 'bg-[var(--warning)]/15 text-[var(--warning)]' : 'bg-[var(--bg)] text-[var(--text-muted)]')}>
                         {days < 0 ? 'Lewat' : days === 0 ? 'Hari ini' : 'H-' + days}
                       </span>
                     </div>

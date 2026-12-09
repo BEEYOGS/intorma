@@ -28,7 +28,7 @@ import { useAdminData } from './useAdminData';
 type RangeFilter = 'semua' | 'hari-ini' | 'minggu-ini' | 'lewat';
 
 const STATUS_TONE: Record<FieldStatus, string> = {
-  belum: 'border-zinc-300 bg-zinc-500/10 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300',
+  belum: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
   dijadwalkan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   berangkat: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   dikerjakan: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
@@ -218,7 +218,7 @@ export function AdminFieldPage() {
                   className={cx(
                     'rounded-md border px-2 py-1.5 font-mono text-[10px] font-semibold',
                     statusFilter === value
-                      ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-black'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
                       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                   )}
                 >

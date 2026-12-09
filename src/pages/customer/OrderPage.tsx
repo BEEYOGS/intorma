@@ -82,6 +82,7 @@ export function OrderPage() {
   } | null>(null);
   const [promoError, setPromoError] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
+  const promoPriceRef = useRef<number | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -102,6 +103,7 @@ export function OrderPage() {
       }
       setDeadlineDate(addDaysIso(nextSvc.days));
       setDesignAck(false);
+      promoPriceRef.current = null;
       setAppliedPromo(null);
       setPromoError('');
     }
@@ -140,23 +142,44 @@ export function OrderPage() {
     return calculateQuote(service, { qty, widthCm, heightCm, selected });
   }, [service, qty, widthCm, heightCm, selected]);
 
+  // Harga bisa berubah setelah promo dipakai (ganti paket, ukuran, jumlah).
+  // Validasi ulang terhadap total terbaru, dan buang promo kalau ternyata tidak
+  // lagi memenuhi syarat — jangan sampai diskon lama menempel di total baru.
   useEffect(() => {
-    if (appliedPromo && quote?.price != null) {
-      api
-        .validatePromo(appliedPromo.code, quote.price)
-        .then((res) => {
-          setAppliedPromo({
-            code: res.promo.code,
-            description: res.promo.description,
-            discount: res.discount,
-          });
-          setPromoError('');
-        })
-        .catch(() => {
-          setAppliedPromo(null);
-        });
+    if (!appliedPromo) return;
+    if (quote?.price == null) {
+      setAppliedPromo(null);
+      setPromoError('Kode promo dilepas karena layanan ini belum punya harga otomatis.');
+      return;
     }
-  }, [quote?.price]);
+    if (promoPriceRef.current === quote.price) return;
+
+    let cancelled = false;
+    const price = quote.price;
+    api
+      .validatePromo(appliedPromo.code, price)
+      .then((res) => {
+        if (cancelled) return;
+        promoPriceRef.current = price;
+        setAppliedPromo({
+          code: res.promo.code,
+          description: res.promo.description,
+          discount: res.discount,
+        });
+        setPromoError('');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        promoPriceRef.current = null;
+        setAppliedPromo(null);
+        setPromoError(
+          err instanceof Error ? err.message : 'Kode promo tidak lagi berlaku untuk total ini.',
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [quote?.price, appliedPromo]);
 
   const handleApplyPromo = async () => {
     if (!promoInput.trim()) return;
@@ -168,6 +191,7 @@ export function OrderPage() {
     setPromoError('');
     try {
       const res = await api.validatePromo(promoInput.trim(), quote.price);
+      promoPriceRef.current = quote.price;
       setAppliedPromo({
         code: res.promo.code,
         description: res.promo.description,
@@ -279,10 +303,14 @@ export function OrderPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
+        <section className="relative overflow-hidden border-b border-[var(--border)]">
+          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+          <div className="shell relative py-10 md:py-14">
             <p className="eyebrow">Buat pesanan</p>
-            <h1 className="display-2 mt-3 max-w-3xl">Atur spesifikasi &amp; kirim pesanan.</h1>
+            <h1 className="display-2 mt-3 max-w-3xl text-balance">
+              Atur spesifikasi &amp; <span className="text-gradient-brand">kirim pesanan.</span>
+            </h1>
             <p className="lede mt-4 max-w-xl">
               Sesuaikan bahan, ukuran, dan jumlah. Total tagihan dihitung otomatis sebelum kamu
               mengirim pesanan.
@@ -638,14 +666,18 @@ export function OrderPage() {
                       {appliedPromo && (
                         <div className="flex items-center justify-between rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
                           <div className="flex items-center gap-1.5">
-                            <CheckCircle2 className="size-3.5 shrink-0" />
+                            <CheckCircle2 className="size-3.5 shrink-0 text-[var(--accent)]" />
                             <span>
                               <strong>{appliedPromo.code}</strong> (−{rupiah(appliedPromo.discount)})
                             </span>
                           </div>
                           <button
                             type="button"
-                            onClick={() => setAppliedPromo(null)}
+                            onClick={() => {
+                              promoPriceRef.current = null;
+                              setAppliedPromo(null);
+                              setPromoError('');
+                            }}
                             aria-label="Hapus promo"
                             className="p-0.5 hover:opacity-75 cursor-pointer"
                           >
@@ -676,7 +708,7 @@ export function OrderPage() {
                       <span className="text-sm font-medium text-[var(--text-secondary)]">
                         Total Tagihan
                       </span>
-                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]">
                         {finalTotal != null ? rupiah(finalTotal) : 'Sesuai brief'}
                       </span>
                     </div>

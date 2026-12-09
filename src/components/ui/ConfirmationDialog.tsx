@@ -54,11 +54,11 @@ export function ConfirmationDialog({
             <div>
               <h2
                 id="confirm-dialog-title"
-                className="text-base font-semibold text-zinc-900 dark:text-zinc-50"
+                className="text-base font-semibold text-[var(--text-primary)]"
               >
                 {title}
               </h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
                 {description}
               </p>
             </div>
@@ -67,7 +67,7 @@ export function ConfirmationDialog({
             type="button"
             onClick={onCancel}
             aria-label="Tutup dialog"
-            className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="size-4" />
           </button>

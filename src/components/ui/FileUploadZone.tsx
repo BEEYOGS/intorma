@@ -222,11 +222,11 @@ export function FileUploadZone({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor={inputId}
-            className="block text-sm font-medium text-zinc-900 dark:text-zinc-100"
+            className="block text-sm font-medium text-[var(--text-primary)]"
           >
             Unggah File Desain / Aset
           </label>
-          <span className="font-mono text-[11px] text-zinc-500">
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">
             {driveEnabled
               ? 'Google Drive Aktif · Maks 200 MB'
               : requiresFile
@@ -257,7 +257,7 @@ export function FileUploadZone({
             className={`space-y-2.5 rounded-lg border p-4 transition-colors ${
               isDragging
                 ? 'border-[var(--accent)] bg-[var(--accent)]/8'
-                : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50'
+                : 'border-[var(--border)] bg-[var(--bg-subtle)]'
             }`}
           >
             <div className="flex items-center justify-between gap-4">
@@ -266,7 +266,7 @@ export function FileUploadZone({
                   <img
                     src={previewUrl}
                     alt={fileName}
-                    className="size-12 shrink-0 rounded-md border border-zinc-200 dark:border-zinc-800 object-cover bg-white"
+                    className="size-12 shrink-0 rounded-md border border-[var(--border)] object-cover bg-white"
                   />
                 ) : (
                   <div className="flex size-11 shrink-0 items-center justify-center rounded-md border border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]">
@@ -280,10 +280,10 @@ export function FileUploadZone({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
+                  <p className="truncate text-sm font-medium text-[var(--text-primary)]">
                     {fileName}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-zinc-500">
+                  <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
                     {fileSize ? `${fileSize} · ` : ''}
                     {uploadState === 'uploading'
                       ? `Mengunggah ke Google Drive (${uploadProgress}%)...`
@@ -298,7 +298,7 @@ export function FileUploadZone({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-2.5 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-900 cursor-pointer"
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] cursor-pointer"
                 >
                   Ganti
                 </button>
@@ -306,7 +306,7 @@ export function FileUploadZone({
                   type="button"
                   onClick={clearFile}
                   aria-label="Hapus file"
-                  className="inline-flex size-8 items-center justify-center rounded-md border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-zinc-500 hover:text-[var(--danger)] hover:border-[var(--danger)]/40 cursor-pointer"
+                  className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)]/40 cursor-pointer"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -314,7 +314,7 @@ export function FileUploadZone({
             </div>
 
             {uploadState === 'uploading' && (
-              <div className="h-1.5 w-full overflow-hidden rounded-xs bg-neutral-200 dark:bg-neutral-800">
+              <div className="h-1.5 w-full overflow-hidden rounded-xs bg-[var(--border)]">
                 <div
                   className="h-full bg-[var(--accent)] transition-all duration-200"
                   style={{ width: `${uploadProgress}%` }}
@@ -391,16 +391,16 @@ export function FileUploadZone({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor={linkInputId}
-            className="block text-xs font-medium text-zinc-700 dark:text-zinc-300"
+            className="block text-xs font-medium text-[var(--text-secondary)]"
           >
             Tautan File Cloud (Opsional)
           </label>
-          <span className="font-mono text-[11px] text-zinc-500">Drive · Figma · Dropbox</span>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">Drive · Figma · Dropbox</span>
         </div>
         <div className="relative flex items-center">
           <Link2
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 size-3.5 text-zinc-400"
+            className="pointer-events-none absolute left-3 size-3.5 text-[var(--text-muted)]"
           />
           <Input
             id={linkInputId}
@@ -411,7 +411,7 @@ export function FileUploadZone({
             className="pl-9 text-xs sm:text-sm"
           />
         </div>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-[var(--text-muted)]">
           Isi hanya jika file berukuran besar atau sudah diunggah di cloud.
         </p>
       </div>

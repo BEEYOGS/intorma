@@ -29,13 +29,28 @@ export function Footer() {
   const { settings } = bootstrap;
 
   return (
-    <footer className="no-print border-t border-[var(--border)] bg-[var(--bg)]">
-      <div className="shell pb-28 pt-14 md:pb-16 md:pt-20">
+    <footer className="no-print relative overflow-hidden border-t border-[var(--border)] bg-[var(--bg-subtle)]">
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-[3px]"
+        style={{ backgroundImage: 'var(--gradient-brand)' }}
+      />
+      <div className="shell relative pb-28 pt-14 md:pb-16 md:pt-20">
         <div className="grid grid-cols-2 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="col-span-2 lg:col-span-5">
             <AppLink href="/" aria-label="in.torma beranda" className="inline-flex items-center">
               <BrandLogo className="h-6 w-auto" />
             </AppLink>
+            <div className="mt-4 flex items-center gap-1.5" aria-hidden="true">
+              {['var(--brand-1)', 'var(--brand-2)', 'var(--brand-3)', 'var(--brand-4)', 'var(--brand-5)'].map(
+                (ink) => (
+                  <span key={ink} className="size-2 rounded-full" style={{ background: ink }} />
+                ),
+              )}
+              <span className="ml-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                CMYK studio
+              </span>
+            </div>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
               Studio desain grafis dan produksi cetak di Indonesia. Spesifikasi jelas, kalkulasi
               harga terbuka sebelum memesan, dan pelacakan progres dalam satu alur.
@@ -74,7 +89,7 @@ export function Footer() {
                 <li key={link.href}>
                   <AppLink
                     href={link.href}
-                    className="transition-colors hover:text-[var(--text-primary)]"
+                    className="transition-colors hover:text-[var(--accent)]"
                   >
                     {link.label}
                   </AppLink>
@@ -90,7 +105,7 @@ export function Footer() {
                 <li key={link.href}>
                   <AppLink
                     href={link.href}
-                    className="transition-colors hover:text-[var(--text-primary)]"
+                    className="transition-colors hover:text-[var(--accent)]"
                   >
                     {link.label}
                   </AppLink>
@@ -117,7 +132,7 @@ export function Footer() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-[var(--text-primary)] transition-opacity hover:opacity-70"
+                className="inline-flex items-center gap-1.5 text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
               >
                 <span>WhatsApp {settings.waDisplay}</span>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -125,7 +140,7 @@ export function Footer() {
               <p>
                 <a
                   href="mailto:lucky77ag@gmail.com"
-                  className="transition-colors hover:text-[var(--text-primary)]"
+                  className="transition-colors hover:text-[var(--accent)]"
                 >
                   lucky77ag@gmail.com
                 </a>

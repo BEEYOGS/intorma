@@ -63,7 +63,7 @@ export function AdminAnalyticsPage() {
                 onClick={() => setRange(r)}
                 className={`rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                   range === r
-                    ? 'bg-neutral-950 text-white dark:bg-white dark:text-black'
+                    ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -150,7 +150,7 @@ export function AdminAnalyticsPage() {
                       className={`w-full rounded-t-xs transition-colors ${
                         pt.revenue > 0
                           ? 'bg-[var(--accent)] group-hover:bg-[var(--accent)]'
-                          : 'bg-neutral-200 dark:bg-neutral-800'
+                          : 'bg-[var(--accent-soft)]'
                       }`}
                       style={{ height: `${pt.revenue > 0 ? pct : 4}%` }}
                       title={`${pt.label}: ${rupiah(pt.revenue)} (${pt.orders} pesanan)`}
@@ -209,7 +209,7 @@ export function AdminAnalyticsPage() {
                           {count} ({pct}%)
                         </span>
                       </div>
-                      <div className="h-1.5 w-full rounded-xs bg-neutral-100 dark:bg-neutral-800 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-xs bg-[var(--border)] overflow-hidden">
                         <div
                           className="h-full rounded-xs"
                           style={{

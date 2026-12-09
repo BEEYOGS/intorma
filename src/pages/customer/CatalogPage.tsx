@@ -25,6 +25,22 @@ import { useToast } from '../../components/ui/Toast';
 import type { Service } from '../../lib/types';
 
 type CategoryFilter = 'all' | 'design' | 'print' | 'other' | 'favorites' | 'fast';
+
+/** Warna tinta per kategori supaya katalog tidak lagi serba abu-abu. */
+const CATEGORY_TONE: Record<string, { label: string; color: string; soft: string }> = {
+  design: { label: 'Desain', color: 'var(--brand-1)', soft: 'var(--brand-1-soft)' },
+  print: { label: 'Cetak', color: 'var(--brand-3)', soft: 'var(--brand-3-soft)' },
+  other: { label: 'Lainnya', color: 'var(--brand-4)', soft: 'var(--brand-4-soft)' },
+};
+
+const TAB_DOT: Record<string, string> = {
+  all: 'var(--gradient-brand)',
+  design: 'var(--brand-1)',
+  print: 'var(--brand-3)',
+  fast: 'var(--brand-2)',
+  favorites: 'var(--brand-4)',
+  other: 'var(--brand-5)',
+};
 type BudgetFilter = 'all' | 'under100' | '100to300' | 'over300';
 type SortKey = 'recommended' | 'cheapest' | 'fastest';
 
@@ -123,12 +139,16 @@ export function CatalogPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
+        <section className="relative overflow-hidden border-b border-[var(--border)]">
+          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
+          <div className="shell relative py-10 md:py-14">
             <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl">
                 <p className="eyebrow">Katalog layanan</p>
-                <h1 className="display-2 mt-3">Semua yang bisa kami kerjakan.</h1>
+                <h1 className="display-2 mt-3 text-balance">
+                  Semua yang bisa <span className="text-gradient-brand">kami kerjakan.</span>
+                </h1>
                 <p className="lede mt-4">
                   Cari layanan desain atau cetak, bandingkan harga awal, lalu tinjau spesifikasi
                   dan opsi bahan sebelum membuat pesanan.
@@ -227,6 +247,11 @@ export function CatalogPage() {
                     data-active={active}
                     className="chip comfort-target"
                   >
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-full"
+                      style={{ background: TAB_DOT[tab.key] }}
+                    />
                     <span>{tab.label}</span>
                     <span className="font-mono text-[10px] tabular-nums opacity-60">
                       {String(tab.count).padStart(2, '0')}
@@ -263,18 +288,19 @@ export function CatalogPage() {
                 {filtered.map((svc) => {
                   const isFav = favorites.includes(svc.id);
                   const inCart = cart.some((item) => item.serviceId === svc.id);
-                  const categoryLabel =
-                    svc.category === 'design'
-                      ? 'Desain'
-                      : svc.category === 'print'
-                        ? 'Cetak'
-                        : 'Lainnya';
+                  const tone = CATEGORY_TONE[svc.category] ?? CATEGORY_TONE.other;
                   return (
                     <article
                       key={svc.id}
-                      className="group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--border-strong)]"
+                      className="card-lift group flex h-full flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--accent)]"
                     >
-                      <div className="relative border-b border-[var(--border)] bg-[var(--bg-subtle)]">
+                      <div
+                        className="relative border-b border-[var(--border)]"
+                        style={{
+                          backgroundImage:
+                            'radial-gradient(110% 130% at 50% 0%, ' + tone.soft + ', transparent 72%)',
+                        }}
+                      >
                         <button
                           type="button"
                           onClick={() => setDetailService(svc)}
@@ -312,14 +338,24 @@ export function CatalogPage() {
                         >
                           <Heart
                             aria-hidden="true"
-                            className={isFav ? 'size-3.5 fill-current text-[var(--text-primary)]' : 'size-3.5'}
+                            className={isFav ? 'size-3.5 fill-current text-[var(--brand-3)]' : 'size-3.5'}
                           />
                         </button>
                       </div>
 
                       <div className="flex flex-1 flex-col p-5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="eyebrow">{categoryLabel}</span>
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]"
+                            style={{ background: tone.soft, color: tone.color }}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="size-1 rounded-full"
+                              style={{ background: tone.color }}
+                            />
+                            {tone.label}
+                          </span>
                           <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
                             ± {svc.days} hari
                           </span>
@@ -340,14 +376,14 @@ export function CatalogPage() {
                         <div className="mt-auto pt-5">
                           <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-4">
                             <span className="text-[11px] text-[var(--text-muted)]">Mulai dari</span>
-                            <span className="font-mono text-sm font-semibold tabular-nums">
-                              {priceLabel(svc)}
+                            <span className="font-mono text-sm font-semibold tabular-nums text-[var(--accent)]">
+                              {priceLabel(svc).replace(/^Mulai\s+/, '')}
                             </span>
                           </div>
                           <div className="mt-3 flex items-center gap-2">
                             <AppLink
                               href={'/order?layanan=' + svc.id}
-                              className="btn btn-primary btn-sm flex-1"
+                              className="btn btn-tint btn-sm flex-1"
                             >
                               <span>Pesan</span>
                               <ArrowRight aria-hidden="true" className="size-3.5" />

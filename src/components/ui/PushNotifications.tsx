@@ -277,7 +277,7 @@ export function PushNotifications({
             }`}
           >
             {(busy === 'enable' || busy === 'disable') && (
-              <Loader2 className="size-3 animate-spin text-zinc-500" />
+              <Loader2 className="size-3 animate-spin text-[var(--accent)]" />
             )}
           </span>
         </button>

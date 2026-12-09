@@ -133,11 +133,11 @@ var STATUS_META = {
 	menunggu: {
 		label: "Menunggu konfirmasi",
 		short: "Menunggu",
-		color: "#f59e0b",
-		printColor: "#92400e",
-		bgClass: "bg-amber-500/10",
-		textClass: "text-amber-600 dark:text-amber-400",
-		borderClass: "border-amber-500/30",
+		color: "var(--warning)",
+		printColor: "#96590a",
+		bgClass: "bg-[var(--warning)]/10",
+		textClass: "text-[var(--warning-fg)]",
+		borderClass: "border-[var(--warning)]/30",
 		icon: "clock",
 		wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal jadwal produksi.`
 	},
@@ -166,22 +166,22 @@ var STATUS_META = {
 	selesai: {
 		label: "Selesai",
 		short: "Selesai",
-		color: "#22c55e",
-		printColor: "#15803d",
-		bgClass: "bg-emerald-500/10",
-		textClass: "text-emerald-600 dark:text-emerald-400",
-		borderClass: "border-emerald-500/30",
+		color: "var(--success)",
+		printColor: "#08754a",
+		bgClass: "bg-[var(--success)]/10",
+		textClass: "text-[var(--success-fg)]",
+		borderClass: "border-[var(--success)]/30",
 		icon: "check",
 		wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final atau jadwal pengambilan siap dikirim.`
 	},
 	batal: {
 		label: "Dibatalkan",
 		short: "Batal",
-		color: "#ef4444",
-		printColor: "#b91c1c",
-		bgClass: "bg-red-500/10",
-		textClass: "text-red-600 dark:text-red-400",
-		borderClass: "border-red-500/30",
+		color: "var(--danger)",
+		printColor: "#a71f16",
+		bgClass: "bg-[var(--danger)]/10",
+		textClass: "text-[var(--danger-fg)]",
+		borderClass: "border-[var(--danger)]/30",
 		icon: "ban",
 		wa: (c, n) => `Halo ${n}, pesanan ${c} dibatalkan. Kalau ini keliru, balas chat ini.`
 	}
@@ -6340,8 +6340,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "4806f1e0",
-		builtAt: "2026-12-08T14:05:10.112Z",
+		commit: "e38c38a9",
+		builtAt: "2026-12-09T08:45:20.663Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

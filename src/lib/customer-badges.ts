@@ -26,7 +26,7 @@ export const PERHATIAN_MIN_ORDERS = 3;
 
 export const BADGE_TONE_CLASS: Record<CustomerBadgeTone, string> = {
   neutral:
-    'border-neutral-400/40 bg-neutral-500/10 text-neutral-700 dark:text-neutral-300',
+    'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
   emerald:
     'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
   amber: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',

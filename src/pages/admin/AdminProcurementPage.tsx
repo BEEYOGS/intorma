@@ -68,7 +68,7 @@ const CATEGORY_LABELS = Object.fromEntries(
 ) as Record<string, string>;
 
 const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
-  draft: 'border-zinc-300 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300',
+  draft: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
   dipesan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   diterima: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
   dibatalkan: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
@@ -645,7 +645,7 @@ function PurchaseOrderDetail({
               <p>Sebagian barang sudah masuk stok. Terima sisa barang saat sudah tiba; status PO berubah menjadi diterima setelah semua baris lengkap.</p>
             </div>
           ) : order.status === 'dibatalkan' && progress.received > 0 ? (
-            <div className="flex items-start gap-2.5 rounded-md border border-zinc-400/30 bg-zinc-500/5 p-3 text-xs text-[var(--text-secondary)]">
+            <div className="flex items-start gap-2.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3 text-xs text-[var(--text-secondary)]">
               <CircleAlert className="mt-0.5 size-4 shrink-0" />
               <p>PO dibatalkan, tetapi barang yang sudah tercatat diterima tetap masuk stok dan tidak dikurangi otomatis.</p>
             </div>

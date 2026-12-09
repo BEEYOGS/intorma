@@ -3,28 +3,35 @@ import type { Service } from '../../lib/types';
 
 type ArtPalette = { main: string; accent: string };
 
-const MONO_PALETTE: ArtPalette = { main: 'var(--art-main)', accent: 'var(--art-accent)' };
+const FALLBACK_PALETTE: ArtPalette = { main: 'var(--art-main)', accent: 'var(--art-accent)' };
 
-// Semua ilustrasi memakai tinta monokrom yang mengikuti tema terang/gelap.
+/**
+ * Setiap layanan memakai pasangan tinta dari palet cetak (indigo, cyan,
+ * magenta, amber, emerald) supaya ilustrasi tidak lagi hitam-putih dan tetap
+ * konsisten dengan aksen merek.
+ */
 const PALETTES: Record<string, ArtPalette> = {
-  logo: MONO_PALETTE,
-  poster: MONO_PALETTE,
-  feed: MONO_PALETTE,
-  kemasan: MONO_PALETTE,
-  thumbnail: MONO_PALETTE,
-  lain: MONO_PALETTE,
-  'spanduk-flexi': MONO_PALETTE,
-  'poster-a3': MONO_PALETTE,
-  'kartu-nama': MONO_PALETTE,
-  'id-card': MONO_PALETTE,
-  'stiker-vinyl': MONO_PALETTE,
-  'kaos-dtf': MONO_PALETTE,
-  'x-banner': MONO_PALETTE,
-  'poster-a2': MONO_PALETTE,
-  'kartu-pos': MONO_PALETTE,
-  'stiker-label': MONO_PALETTE,
-  'foto-produk': MONO_PALETTE,
-  default: MONO_PALETTE,
+  // Desain
+  logo: { main: 'var(--brand-1)', accent: 'var(--brand-2)' },
+  poster: { main: 'var(--brand-3)', accent: 'var(--brand-4)' },
+  feed: { main: 'var(--brand-2)', accent: 'var(--brand-1)' },
+  kemasan: { main: 'var(--brand-4)', accent: 'var(--brand-5)' },
+  thumbnail: { main: 'var(--brand-1)', accent: 'var(--brand-3)' },
+  'foto-produk': { main: 'var(--brand-5)', accent: 'var(--brand-4)' },
+  'design-lain': { main: 'var(--brand-5)', accent: 'var(--brand-2)' },
+  lain: { main: 'var(--brand-5)', accent: 'var(--brand-2)' },
+  // Cetak
+  'spanduk-flexi': { main: 'var(--brand-3)', accent: 'var(--brand-4)' },
+  'poster-a3': { main: 'var(--brand-1)', accent: 'var(--brand-3)' },
+  'poster-a2': { main: 'var(--brand-1)', accent: 'var(--brand-2)' },
+  'kartu-nama': { main: 'var(--brand-4)', accent: 'var(--brand-1)' },
+  'id-card': { main: 'var(--brand-2)', accent: 'var(--brand-1)' },
+  'stiker-vinyl': { main: 'var(--brand-3)', accent: 'var(--brand-2)' },
+  'stiker-label': { main: 'var(--brand-2)', accent: 'var(--brand-3)' },
+  'kaos-dtf': { main: 'var(--brand-5)', accent: 'var(--brand-3)' },
+  'x-banner': { main: 'var(--brand-3)', accent: 'var(--brand-1)' },
+  'kartu-pos': { main: 'var(--brand-4)', accent: 'var(--brand-5)' },
+  default: FALLBACK_PALETTE,
 };
 
 function artwork(id: string, mainFill: string, accentFill: string): React.ReactNode {
@@ -49,11 +56,11 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* Professional Event / Promo Poster */}
-          <rect x={22} y={12} width={42} height={66} rx={3} fill={mainFill} fillOpacity={0.18} stroke="currentColor" strokeOpacity={0.25} />
+          <rect x={22} y={12} width={42} height={66} rx={3} fill={mainFill} fillOpacity={0.42} stroke="currentColor" strokeOpacity={0.25} />
           <rect x={27} y={18} width={32} height={22} rx={2} fill={accentFill} fillOpacity={0.85} />
           <path d="M27 46 H59 M27 53 H52 M27 60 H55" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
           {/* Secondary smaller poster layout */}
-          <rect x={68} y={22} width={30} height={46} rx={3} fill={accentFill} fillOpacity={0.18} stroke="currentColor" strokeOpacity={0.25} />
+          <rect x={68} y={22} width={30} height={46} rx={3} fill={accentFill} fillOpacity={0.42} stroke="currentColor" strokeOpacity={0.25} />
           <rect x={73} y={28} width={20} height={14} rx={1.5} fill={mainFill} fillOpacity={0.85} />
           <path d="M73 48 H93 M73 54 H87" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
         </>
@@ -65,7 +72,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
           <rect x={18} y={8} width={84} height={76} rx={4} fill="currentColor" fillOpacity={0.03} stroke="currentColor" strokeOpacity={0.25} />
           {[0, 1, 2].flatMap((row) => [0, 1, 2].map((col) => [26 + col * 24, 14 + row * 24])).map(([x, y], i) => (
             <g key={i}>
-              <rect x={x} y={y} width={20} height={20} rx={2} fill={i % 2 === 0 ? mainFill : accentFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.2} />
+              <rect x={x} y={y} width={20} height={20} rx={2} fill={i % 2 === 0 ? mainFill : accentFill} fillOpacity={0.52} stroke="currentColor" strokeOpacity={0.2} />
               {i === 1 && <circle cx={x + 10} cy={y + 10} r={5} fill={accentFill} fillOpacity={0.9} />}
               {i === 4 && <rect x={x + 5} y={y + 5} width={10} height={10} rx={2} fill={mainFill} fillOpacity={0.8} />}
             </g>
@@ -76,7 +83,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* 3D Product Packaging Box & Die-Cut Label */}
-          <path d="M60 16 L94 33 V69 L60 86 L26 69 V33 Z" fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M60 16 L94 33 V69 L60 86 L26 69 V33 Z" fill={mainFill} fillOpacity={0.52} stroke="currentColor" strokeOpacity={0.3} />
           <path d="M26 33 L60 50 L94 33 M60 50 V86" stroke="currentColor" strokeOpacity={0.35} />
           <polygon points="34,46 54,56 54,74 34,64" fill={accentFill} fillOpacity={0.9} />
           <path d="M38 56 H50" stroke="#ffffff" strokeWidth={1.5} />
@@ -86,7 +93,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* YouTube / Podcast Cover Thumbnail */}
-          <rect x={16} y={20} width={88} height={50} rx={4} fill={mainFill} fillOpacity={0.22} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={16} y={20} width={88} height={50} rx={4} fill={mainFill} fillOpacity={0.46} stroke="currentColor" strokeOpacity={0.3} />
           <rect x={22} y={26} width={42} height={38} rx={2.5} fill={accentFill} fillOpacity={0.85} />
           <polygon points="38,40 52,45 38,50" fill="#ffffff" />
           <path d="M70 34 H96 M70 42 H88 M70 50 H93" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
@@ -97,7 +104,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* Custom Studio Creative Service Request */}
-          <path d="M28 22 H78 A6 6 0 0 1 84 28 V56 A6 6 0 0 1 78 62 H48 L34 74 V62 H28 A6 6 0 0 1 22 56 V28 A6 6 0 0 1 28 22 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M28 22 H78 A6 6 0 0 1 84 28 V56 A6 6 0 0 1 78 62 H48 L34 74 V62 H28 A6 6 0 0 1 22 56 V28 A6 6 0 0 1 28 22 Z" fill={mainFill} fillOpacity={0.5} stroke="currentColor" strokeOpacity={0.3} />
           <path d="M36 40 H70 M36 48 H58" stroke={accentFill} strokeWidth={2.2} strokeLinecap="round" />
           <circle cx={78} cy={28} r={4} fill={accentFill} />
         </>
@@ -106,7 +113,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* Wide Outdoor Banner with Grommets & Tension Ropes */}
-          <path d="M12 30 C30 24 50 38 70 30 C90 22 108 36 108 30 V60 C108 66 90 52 70 60 C50 68 30 54 12 60 Z" fill={mainFill} fillOpacity={0.35} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M12 30 C30 24 50 38 70 30 C90 22 108 36 108 30 V60 C108 66 90 52 70 60 C50 68 30 54 12 60 Z" fill={mainFill} fillOpacity={0.58} stroke="currentColor" strokeOpacity={0.3} />
           <path d="M8 20 V70 M112 20 V70" stroke="currentColor" strokeOpacity={0.5} strokeWidth={2} />
           <circle cx={16} cy={33} r={2.5} fill={accentFill} />
           <circle cx={104} cy={33} r={2.5} fill={accentFill} />
@@ -119,7 +126,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* Kertas portrait A3: foto di atas, teks di bawah */}
-          <path d="M34 10 H76 L88 22 V80 H34 Z" fill={mainFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M34 10 H76 L88 22 V80 H34 Z" fill={mainFill} fillOpacity={0.5} stroke="currentColor" strokeOpacity={0.3} />
           <path d="M76 10 V22 H88" stroke="currentColor" strokeOpacity={0.35} />
           <rect x={41} y={18} width={40} height={30} rx={2} fill={accentFill} fillOpacity={0.85} />
           <path d="M41 48 L53 36 L62 44 L68 38 L81 48 Z" fill={mainFill} fillOpacity={0.6} />
@@ -131,7 +138,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
         <>
           {/* ID card CR80: sudut membulat, slot tali atas, foto dan strip data */}
           <rect x={30} y={14} width={42} height={60} rx={5} fill={mainFill} fillOpacity={0.3} stroke="currentColor" strokeOpacity={0.3} />
-          <rect x={53} y={14} width={42} height={60} rx={5} fill={mainFill} fillOpacity={0.14} stroke="currentColor" strokeOpacity={0.22} />
+          <rect x={53} y={14} width={42} height={60} rx={5} fill={mainFill} fillOpacity={0.36} stroke="currentColor" strokeOpacity={0.22} />
           <rect x={59} y={25} width={30} height={34} rx={2.5} fill={accentFill} fillOpacity={0.8} />
           <circle cx={74} cy={37} r={5} fill="#ffffff" fillOpacity={0.9} />
           <path d="M65 53 C67 46 81 46 83 53" fill="none" stroke="#ffffff" strokeWidth={2.4} strokeLinecap="round" />
@@ -144,7 +151,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
     case 'kartu-nama':
       return (
         <>
-          <rect x={20} y={32} width={58} height={36} rx={3} fill={accentFill} fillOpacity={0.25} stroke="currentColor" strokeOpacity={0.28} />
+          <rect x={20} y={32} width={58} height={36} rx={3} fill={accentFill} fillOpacity={0.5} stroke="currentColor" strokeOpacity={0.28} />
           <rect x={42} y={22} width={58} height={36} rx={3} fill={mainFill} fillOpacity={0.45} stroke="currentColor" strokeOpacity={0.32} />
           <circle cx={54} cy={33} r={5} fill={accentFill} />
           <path d="M64 29 H92 M64 36 H86 M50 48 H92 M50 54 H78" stroke="currentColor" strokeOpacity={0.4} strokeWidth={1.5} />
@@ -175,7 +182,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* Poster besar: judul, gambar utama, dan baris informasi */}
-          <rect x={24} y={8} width={72} height={74} rx={2} fill={mainFill} fillOpacity={0.22} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={24} y={8} width={72} height={74} rx={2} fill={mainFill} fillOpacity={0.46} stroke="currentColor" strokeOpacity={0.3} />
           <rect x={30} y={14} width={60} height={8} rx={1.5} fill={accentFill} fillOpacity={0.9} />
           <circle cx={60} cy={44} r={15} fill={accentFill} fillOpacity={0.85} />
           <path d="M44 66 H76" stroke="currentColor" strokeOpacity={0.3} strokeWidth={1.5} />
@@ -196,7 +203,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
       return (
         <>
           {/* Die-cut product sticker with a peeled corner */}
-          <path d="M22 26 H98 V70 L86 82 H22 Z" fill={mainFill} fillOpacity={0.28} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M22 26 H98 V70 L86 82 H22 Z" fill={mainFill} fillOpacity={0.52} stroke="currentColor" strokeOpacity={0.3} />
           <path d="M86 82 V70 H98" fill="none" stroke="currentColor" strokeOpacity={0.35} />
           <rect x={30} y={34} width={22} height={34} rx={2} fill={accentFill} fillOpacity={0.9} />
           <path d="M58 40 H90 M58 48 H84 M58 56 H88" stroke="currentColor" strokeOpacity={0.45} strokeWidth={1.5} />
@@ -205,8 +212,8 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
     case 'foto-produk':
       return (
         <>
-          <rect x={20} y={28} width={74} height={46} rx={4} fill={mainFill} fillOpacity={0.32} stroke="currentColor" strokeOpacity={0.3} />
-          <path d="m36 28 5-8 H69 l5 8" fill={mainFill} fillOpacity={0.32} stroke="currentColor" strokeOpacity={0.3} />
+          <rect x={20} y={28} width={74} height={46} rx={4} fill={mainFill} fillOpacity={0.55} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="m36 28 5-8 H69 l5 8" fill={mainFill} fillOpacity={0.55} stroke="currentColor" strokeOpacity={0.3} />
           <circle cx={57} cy={51} r={12} fill={accentFill} fillOpacity={0.85} />
           <circle cx={57} cy={51} r={4} fill="#ffffff" />
         </>
@@ -214,7 +221,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
     case 'kaos-dtf':
       return (
         <>
-          <path d="M44 16 30 22 20 36 l10 6 6-6 v36 H84 V36 l6 6 10-6 -10-14 -14-6 -8 6 H52 Z" fill={mainFill} fillOpacity={0.35} stroke="currentColor" strokeOpacity={0.3} />
+          <path d="M44 16 30 22 20 36 l10 6 6-6 v36 H84 V36 l6 6 10-6 -10-14 -14-6 -8 6 H52 Z" fill={mainFill} fillOpacity={0.58} stroke="currentColor" strokeOpacity={0.3} />
           <rect x={46} y={40} width={28} height={24} rx={2} fill={accentFill} fillOpacity={0.82} strokeDasharray="3 3" />
           {/* Motif sablon berupa matahari, bukan ikon video */}
           <circle cx={60} cy={52} r={5} fill="#ffffff" />
@@ -224,7 +231,7 @@ function artwork(id: string, mainFill: string, accentFill: string): React.ReactN
     default:
       return (
         <>
-          <rect x={30} y={16} width={54} height={60} rx={3} fill={mainFill} fillOpacity={0.28} />
+          <rect x={30} y={16} width={54} height={60} rx={3} fill={mainFill} fillOpacity={0.52} />
           <path d="M42 32 H72 M42 42 H72 M42 52 H62" stroke={accentFill} strokeWidth={2} />
         </>
       );
@@ -251,7 +258,9 @@ export function ServiceIllustration({
       strokeWidth={1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={framed ? 'h-full w-full p-2.5 text-zinc-700 dark:text-zinc-200' : className}
+      className={
+        (framed ? 'h-full w-full p-2.5 text-[var(--text-primary)]' : className) + ' ink-art'
+      }
     >
       <g vectorEffect="non-scaling-stroke">{artwork(service.id, palette.main, palette.accent)}</g>
     </svg>
@@ -265,7 +274,7 @@ export function ServiceIllustration({
       aria-hidden="true"
     >
       <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-zinc-300/40 dark:text-zinc-800/60"
+        className="pointer-events-none absolute inset-0 h-full w-full text-[var(--border)] opacity-60"
         viewBox="0 0 240 120"
         fill="none"
       >

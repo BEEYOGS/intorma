@@ -459,7 +459,7 @@ export function BcaBankCard({
                   href="/lacak"
                   tabIndex={flipped ? 0 : -1}
                   onClick={(e) => e.stopPropagation()}
-                  className="rounded-md inline-flex items-center gap-1 border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[11px] font-medium text-zinc-200 hover:border-zinc-500 hover:text-white transition-colors"
+                  className="rounded-md inline-flex items-center gap-1 border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white/90 hover:border-zinc-500 hover:text-white transition-colors"
                 >
                   <span>Konfirmasi</span>
                   <ArrowUpRight className="size-3" />

@@ -23,12 +23,15 @@ export function FaqPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="border-b border-[var(--border)]">
-          <div className="shell py-10 md:py-14">
+        <section className="relative overflow-hidden border-b border-[var(--border)]">
+          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="shell relative py-10 md:py-14">
             <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-7">
                 <p className="eyebrow">Informasi &amp; bantuan</p>
-                <h1 className="display-2 mt-3 max-w-xl">Pertanyaan yang sering ditanyakan.</h1>
+                <h1 className="display-2 mt-3 max-w-xl text-balance">
+                  Pertanyaan yang <span className="text-gradient-brand">sering ditanyakan.</span>
+                </h1>
                 <p className="lede mt-4 max-w-xl">
                   Panduan soal kalkulasi harga, file siap cetak, pembayaran transfer, sampai
                   pelacakan produksi.
