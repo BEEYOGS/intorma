@@ -5,6 +5,7 @@ import {
   History,
   Layers3,
   MessageCircle,
+  MessagesSquare,
   Settings2,
   ShieldCheck,
   Star,
@@ -30,6 +31,7 @@ export const ADMIN_ICONS = {
   reviews: Star,
   promo: Tag,
   notifications: MessageCircle,
+  messages: MessagesSquare,
   accounts: ShieldCheck,
   settings: Settings2,
   dev: TerminalSquare,
@@ -74,6 +76,7 @@ export const adminTabs = [
   { href: "/admin/ulasan", label: "Ulasan", short: "Ulasan", key: "reviews", group: "pertumbuhan" },
   { href: "/admin/promo", label: "Promo", short: "Promo", key: "promo", group: "pertumbuhan" },
   { href: "/admin/notifikasi", label: "Notifikasi", short: "WA", key: "notifications", group: "pertumbuhan" },
+  { href: "/admin/pesan", label: "Pesan pelanggan", short: "Pesan", key: "messages", group: "operasional" },
   { href: "/admin/akun", label: "Akun admin", short: "Akun", key: "accounts", group: "pengelolaan" },
   { href: "/admin/pengaturan", label: "Pengaturan", short: "Setelan", key: "settings", group: "pengelolaan" },
   // Ditambahkan paling akhir: shortcut 1–5 memakai posisi array ini.
@@ -90,6 +93,9 @@ export const TAB_PERMISSIONS: Record<AdminTab, Permission> = {
   reviews: "reviews.moderate",
   promo: "promos.manage",
   notifications: "reminders.manage",
+  // Halaman /admin/pesan memakai izin yang sama; kalau tab dan guard berbeda,
+  // menu menampilkan tautan yang berujung redirect.
+  messages: "orders.update",
   accounts: "accounts.manage",
   settings: "settings.manage",
   dev: "dev.console",

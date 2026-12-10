@@ -6,6 +6,7 @@ import { ReorderButton } from "@/components/ReorderButton";
 import { SecurityForm } from "@/components/SecurityForm";
 import { SelectMenu } from "@/components/SelectMenu";
 import { TopBar } from "@/components/TopBar";
+import { StartConversationButton } from "@/components/StartConversationButton";
 import { StatusBadge } from "@/components/Chrome";
 import { EmptyState } from "@/components/StateView";
 import { getCustomer } from "@/lib/customer-auth";
@@ -79,6 +80,8 @@ export default async function PortalPage({
             <p className="mt-1 text-sm text-mute">Pantau dan kelola pesananmu dari sini.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <StartConversationButton />
+            <Link href="/akun/pesan" className="btn btn-ghost min-h-12 text-xs sm:min-h-10">Pesan</Link>
             <Link href="/portal/files" className="btn btn-ghost min-h-12 text-xs sm:min-h-10">File saya</Link>
             <Link href="/order" className="btn btn-primary min-h-12 text-xs sm:min-h-10">+ Pesan baru</Link>
             <form action={logoutCustomer}>

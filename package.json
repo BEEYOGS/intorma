@@ -47,7 +47,8 @@
     "db:backup:logical": "node --env-file=.env.local scripts/backup-logical.mjs",
     "desktop:assets": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-desktop-assets.ps1",
     "desktop:build": "tauri build --no-bundle",
-    "desktop:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1"
+    "desktop:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-installer.ps1",
+    "test:data-layer": "node scripts/test-data-layer.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -66,6 +67,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
+    "@electric-sql/pglite": "^0.6.3",
     "@tauri-apps/cli": "^2.12.6",
     "@types/node": "^22.15.3",
     "@types/pdfkit": "^0.17.7",

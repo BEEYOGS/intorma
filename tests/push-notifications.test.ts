@@ -77,11 +77,14 @@ test("subscription mutations are rate-limited and require admin order permission
   assert.match(subscriptionRoute, /parseBrowserPushSubscription\(body\)/);
 });
 
-test("background push notifications open only an in-app admin destination", () => {
+test("background push notifications open only an in-app destination", () => {
   assert.match(serviceWorker, /self\.addEventListener\("push"/);
   assert.match(serviceWorker, /self\.addEventListener\("notificationclick"/);
-  assert.match(
-    serviceWorker,
-    /candidate\.pathname === "\/admin" \|\| candidate\.pathname\.startsWith\("\/admin\/"\)/,
-  );
+  // Tujuan notifikasi tetap dibatasi ke path internal yang dikenal. Chat pelanggan
+  // ditambahkan karena notifikasi jawaban admin mengarah ke /akun/pesan/[id].
+  assert.match(serviceWorker, /candidate\.pathname === "\/admin" \|\|/);
+  assert.match(serviceWorker, /candidate\.pathname\.startsWith\("\/admin\/"\)/);
+  assert.match(serviceWorker, /candidate\.pathname\.startsWith\("\/akun\/pesan"\)/);
+  // Host lain tidak pernah boleh menjadi tujuan; klaim origin tetap ada.
+  assert.match(serviceWorker, /candidate\.origin === self\.location\.origin/);
 });

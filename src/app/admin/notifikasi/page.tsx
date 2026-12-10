@@ -1,10 +1,15 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
-import { OutboxTable } from "@/components/OutboxTable";
+import { NotificationPreferencesForm } from "@/components/NotificationPreferencesForm";
+import { PushNotificationControl } from "@/components/PushNotificationControl";
+import { UnreadNotificationList } from "@/components/UnreadNotificationList";
 import { requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
-import { sql } from "@/lib/db";
+import { currentAdmin } from "@/lib/auth";
+import { listNotifications, notificationPreferences, unreadNotificationCount } from "@/lib/notification-store";
 import { summarizeOutbox } from "@/lib/notification-health";
+import { sql } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Notifikasi", robots: { index: false } };
@@ -21,49 +26,81 @@ type OutboxRow = {
   preview: string;
 };
 
+/**
+ * Pusat notifikasi admin: pesan masuk, ringkasan antrean WhatsApp, dan preferensi.
+ * Antrean WhatsApp lengkap tetap di /admin/notifikasi/wa.
+ */
 export default async function NotifikasiPage() {
   const guard = await requireAdminPermission(TAB_PERMISSIONS.notifications);
   if ("error" in guard) redirect("/admin/login");
+  const admin = await currentAdmin();
+  if (!admin?.id) redirect("/admin/login");
 
-  const rows = (await sql`
-    select id::text as id,
-      to_number,
-      status,
-      attempts,
-      coalesce(last_error, '') as last_error,
-      next_attempt_at::text as next_attempt_at,
-      created_at::text as created_at,
-      sent_at::text as sent_at,
-      left(content, 160) as preview
-    from wa_outbox
-    order by case status when 'pending' then 0 when 'failed' then 1 else 2 end, id desc
-    limit 100
-  `) as unknown as OutboxRow[];
-  const summary = summarizeOutbox(rows, Date.now());
+  const adminId = Number(admin.id);
+  const [notifications, unread, preferences, outboxRows] = await Promise.all([
+    listNotifications("admin", adminId, 50),
+    unreadNotificationCount("admin", adminId),
+    notificationPreferences("admin", adminId),
+    sql`
+      select id::text as id, to_number, status, attempts,
+        coalesce(last_error, '') as last_error,
+        next_attempt_at::text as next_attempt_at,
+        created_at::text as created_at,
+        sent_at::text as sent_at,
+        left(content, 160) as preview
+      from wa_outbox
+      where status in ('pending', 'failed')
+      order by case status when 'pending' then 0 else 1 end, id desc
+      limit 100
+    ` as unknown as OutboxRow[],
+  ]);
+  const outbox = summarizeOutbox(outboxRows, Date.now());
 
   return (
     <AdminShell active="notifications">
       <div data-motion="reveal-left">
         <p className="eyebrow">Notifikasi</p>
-        <h1 className="display mt-4 text-4xl sm:text-5xl">Antrean WhatsApp</h1>
+        <h1 className="display mt-4 text-4xl sm:text-5xl">Pusat notifikasi</h1>
         <p className="mt-2 text-sm text-mute">
-          Pantau pesan yang menunggu, gagal, atau sudah terkirim. Nomor tujuan disamarkan.
+          {unread > 0
+            ? `${unread} notifikasi belum dibaca.`
+            : "Semua notifikasi sudah dibaca."}
         </p>
       </div>
 
       <div data-motion-stagger className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric label="Menunggu" value={summary.pending} hint="termasuk yang belum jatuh tempo" />
-        <Metric label="Jatuh tempo" value={summary.overdue} hint="siap diambil wa-agent" />
-        <Metric label="Gagal" value={summary.failed} hint="habis percobaan otomatis" />
-        <Metric label="Terkirim" value={summary.sent} hint="dari 100 entri terakhir" />
+        <Metric label="Belum dibaca" value={unread} hint="di panel ini" />
+        <Metric label="WA menunggu" value={outbox.pending} hint="termasuk yang belum jatuh tempo" />
+        <Metric label="WA jatuh tempo" value={outbox.overdue} hint="siap diambil wa-agent" />
+        <Metric label="WA gagal" value={outbox.failed} hint="habis percobaan otomatis" />
       </div>
 
-      <section data-motion="reveal" className="mt-8">
-        <h2 className="text-sm font-semibold">Riwayat antrean</h2>
-        <div data-motion="reveal" className="mt-4">
-          <OutboxTable rows={rows} />
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section data-motion="reveal" aria-labelledby="notif-list">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="notif-list" className="text-sm font-semibold">Terbaru</h2>
+            <Link href="/admin/notifikasi/wa" className="btn btn-ghost min-h-10 text-xs">
+              Antrean WhatsApp
+            </Link>
+          </div>
+          <div className="mt-4">
+            <UnreadNotificationList initial={notifications} />
+          </div>
+        </section>
+
+        <div className="space-y-6">
+          <NotificationPreferencesForm initial={preferences} />
+          <section className="card p-4 sm:p-5" aria-labelledby="notif-device">
+            <h2 id="notif-device" className="eyebrow">Perangkat ini</h2>
+            <p className="mt-2 text-xs leading-5 text-mute">
+              Notifikasi push dikirim hanya ke perangkat yang kamu aktifkan di bawah.
+            </p>
+            <div className="mt-3">
+              <PushNotificationControl publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? ""} />
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </AdminShell>
   );
 }

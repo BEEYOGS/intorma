@@ -16,6 +16,8 @@ import { AdminMenu } from "@/components/AdminMenu";
 import { CommandPaletteLazy } from "@/components/CommandPaletteLazy";
 import { AdminShortcuts } from "@/components/AdminShortcuts";
 import { PushNotificationControl } from "@/components/PushNotificationControl";
+import { NotificationBell } from "@/components/NotificationBell";
+import { unreadNotificationCount } from "@/lib/notification-store";
 
 const primaryKeys = new Set<string>(primaryAdminTabKeys);
 
@@ -24,6 +26,10 @@ export type { AdminTab } from "@/lib/admin-tabs";
 export async function AdminShell({ active, children }: { active: AdminTab; children: ReactNode }) {
   const actor = await currentAdmin();
   const tabs = visibleAdminTabs(actor?.role);
+  // Gagal membaca unread tidak boleh menjatuhkan seluruh panel admin.
+  const unreadNotifications = actor?.id
+    ? await unreadNotificationCount("admin", Number(actor.id)).catch(() => 0)
+    : 0;
   const current = tabs.find((tab) => tab.key === active) ?? tabs[0] ?? adminTabs[0];
 
   return (
@@ -63,6 +69,7 @@ export async function AdminShell({ active, children }: { active: AdminTab; child
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
+            <NotificationBell initialUnread={unreadNotifications} />
             <PushNotificationControl publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? ""} />
             <Link
               href="/"

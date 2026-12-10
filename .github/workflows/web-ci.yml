@@ -42,11 +42,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:unit
+      - run: npm run test:data-layer
       - run: npx tsc --noEmit --incremental false
       - run: npm run build
       - name: Apply CI schema and dummy data
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f db/schema.sql
+          # schema.sql adalah baseline; tabel yang lebih baru (web_push_subscriptions,
+          # chat, notifikasi) hanya ada di migrasi. Semuanya aditif dan idempoten,
+          # jadi dijalankan berurutan seperti di server sungguhan.
+          for f in db/migrations/*.sql; do
+            case "$f" in *.down.sql) continue ;; esac
+            echo "applying $f"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f scripts/a11y-seed.sql
       - name: Generate CI session cookies
         # Tanpa banner npm: $GITHUB_ENV hanya menerima baris NAME=value.

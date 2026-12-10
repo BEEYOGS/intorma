@@ -1211,3 +1211,192 @@ Next exact steps:
 18. Test the Fonnte OTP flow end-to-end only with an explicitly approved test recipient.
 19. Remaining master-prompt gaps: real-browser contrast/Lighthouse CI and server-only OpenCode env
     vars.
+
+---
+
+## Fase 3-4: Chat & pusat notifikasi (implementasi)
+
+Sumber: `INTORMA_MASTER_STACK_CHAT_NOTIFICATIONS.md`. Semua perubahan bersifat aditif;
+tidak ada URL, akun, data, izin, atau kontrak API lama yang diubah.
+
+### Keputusan arsitektur
+
+1. **Realtime tidak memakai Ably/WebSocket.** Aturan `§0.1.11` melarang memindahkan koneksi
+   realtime ke Home Server 8 GB, dan menambah layanan pihak ketiga berarti biaya + satu titik
+   gagal baru. Dipakai *polling adaptif* ke `/api/chat` (berhenti saat tab tidak terlihat,
+   melambat saat tanpa aktivitas) — cukup untuk chat layanan cetak, tanpa koneksi persisten
+   ke Neon HTTP.
+2. **Otorisasi, bukan id dari klien.** Identitas selalu dibaca dari cookie sesi lewat
+   `currentChatActor()`. Keanggotaan percakapan diperiksa **di dalam klausa `where`** setiap
+   statement, bukan sebagai langkah terpisah yang bisa terlewat.
+3. **Idempotensi kirim.** `client_request_id` (UUID) + unique index parsial membuat kirim ulang
+   saat jaringan putus tidak menghasilkan pesan ganda.
+
+### Berkas baru
+
+| Berkas | Isi |
+| --- | --- |
+| `db/migrations/2026-12-03-chat-notifications.sql` | `conversations`, `conversation_participants`, `messages`, `app_notifications`, `notification_preferences`; kolom `web_push_subscriptions.customer_id` + `last_seen_at` + check kepemilikan |
+| `db/migrations/2026-12-03-chat-notifications.down.sql` | Rollback lengkap berurutan terbalik |
+| `src/lib/chat.ts` | Aturan murni: validasi pesan, kunci percakapan, unread, presence, linkify aman |
+| `src/lib/notification-center.ts` | Kategori, preferensi push, href internal, dedupe, badge |
+| `src/lib/chat-store.ts` | Akses data chat (semua query memuat keanggotaan) |
+| `src/lib/notification-store.ts` | Akses data pusat notifikasi & preferensi |
+| `src/lib/chat-command.ts` | Orkestrasi: sesi nyata, kirim pesan, fan-out notifikasi + push |
+| `src/app/api/chat/route.ts` | Polling pesan/notifikasi + kirim pesan (rate limited) |
+| `src/app/api/push/subscription/route.ts` | Langganan push pelanggan |
+| `tests/chat.test.ts`, `tests/notification-center.test.ts` | 17 unit test aturan murni |
+| `scripts/test-data-layer.mjs` | 35 asersi terhadap Postgres sungguhan (PGlite) |
+
+### Bug nyata yang tertangkap uji basis data
+
+Uji lapisan data menemukan dua bug yang **tidak terdeteksi `tsc`**:
+
+1. **Cast parameter.** Kolom `conversation_id` bertipe `bigint` dan `participant_kind` bertipe
+   `text`. Tanpa cast eksplisit, Postgres menebak tipe parameter berbeda per posisi dan query
+   gagal dengan `bigint versus text`. Diperbaiki dengan `$n::bigint` / `$n::text` di semua
+   statement yang menyentuh tabel percakapan.
+2. **Visibilitas CTE.** Statement `WITH ... INSERT ... ` yang membaca ulang baris barunya dengan
+   `select ... from messages where id in (select id from inserted)` mengembalikan **0 baris** —
+   satu statement tidak melihat baris yang di-insert-nya sendiri. Sudah benar bahwa anggota
+   tidak bisa mengirim; yang salah adalah cara membaca baris hasil. Diperbaiki dengan membaca
+   langsung dari CTE `inserted`.
+
+Ditambah satu **celah akses** pada `partnerOf`: tanpa memeriksa keanggotaan, siapa pun yang
+mengetahui id percakapan dapat memperoleh identitas lawan bicara. Kini klausa keanggotaan ikut
+diperiksa dan hal ini diuji secara eksplisit.
+
+### Verifikasi Fase 3 (dijalankan lokal)
+
+- `npm run typecheck` → bersih.
+- `npm run test:unit` → 204 lulus, 0 gagal (187 lama + 17 baru).
+- `npm run test:data-layer` → 35 lulus, 0 gagal (skema + seluruh migrasi di Postgres nyata).
+- `npm run build` → sukses; `/api/chat` dan `/api/push/subscription` muncul sebagai route dinamis.
+- Audit migrasi: aditif murni, idempoten, dan punya pasangan `.down.sql`.
+
+### Batasan verifikasi (jujur)
+
+Belum dijalankan di mesin ini karena lingkungan tidak menyediakannya: `npm run test:a11y` dan
+`npm run test:smoke` (butuh `.env.local` + sesi admin) — keduanya berjalan di CI/`web-ci.yml`
+pada Postgres sementara. Migration **belum** diterapkan ke database Neon mana pun; itu menunggu
+persetujuan.
+
+---
+
+## Fase 4: UI chat (implementasi)
+
+Rute yang dipakai (dipilih setelah audit: `/akun/*` adalah namespace akun pelanggan yang
+sudah ada di navigasi, sedangkan `app/akun` belum punya halaman pesan):
+
+| Rute | Isi | Akses |
+| --- | --- | --- |
+| `/akun/pesan` | daftar percakapan pelanggan | sesi pelanggan |
+| `/akun/pesan/[id]` | utas percakapan pelanggan | sesi pelanggan + `isMember` |
+| `/akun/notifikasi` | pengaturan push + preferensi + daftar percakapan | sesi pelanggan |
+| `/admin/pesan` | daftar percakapan admin | `TAB_PERMISSIONS.messages` = `orders.update` |
+| `/admin/pesan/[id]` | utas percakapan admin | sama + `isMember` |
+
+Berkas baru:
+
+- `src/components/ChatThread.tsx`: utas + composer. Polling adaptif 4 detik saat aktif, 15 detik
+  setelah 60 detik diam, berhenti total saat `document.visibilityState !== "visible"`. Tidak ada
+  WebSocket atau koneksi persisten (lihat butir §0.1.11 di dokumen induk).
+- `src/components/ChatConversationList.tsx`: server component murni, nol JavaScript klien.
+- `src/components/NotificationBell.tsx`: lonceng + panel, memakai endpoint `/api/chat` yang sama
+  sehingga hanya ada satu jalur polling. Escape menutup panel dan mengembalikan fokus ke tombol.
+- `src/components/CustomerNotificationSettings.tsx`: toggle push perangkat dan preferensi kategori.
+- `src/components/StartConversationButton.tsx` + `src/app/chat-actions.ts`: server action untuk
+  membuka percakapan. Identitas selalu dari sesi; satu-satunya id dari klien adalah
+  `customerId` pada `startAdminConversation`, dan hanya setelah `requireAdminPermission`.
+- `tests/chat-pages.test.ts`: 6 test kontrak (guard sesi, verifikasi keanggotaan, tidak ada
+  identitas dari klien, izin tab = izin halaman, tidak ada `dangerouslySetInnerHTML`, polling
+  berhenti saat tab tersembunyi).
+
+Bug yang ditemukan dan diperbaiki pada fase ini:
+
+1. **Klik notifikasi pelanggan tidak pernah sampai.** `public/sw.js` menolak setiap path di luar
+   `/admin`, sehingga notifikasi balasan admin untuk pelanggan jatuh ke `/admin`. Diperbaiki
+   dengan allowlist eksplisit `/akun/pesan`. Test `push-notifications.test.ts` semula mengunci
+   perilaku lama; test tersebut diperbarui agar mengunci allowlist yang benar, bukan celahnya.
+2. **Halaman chat berpotensi tersimpan service worker.** `/akun/` belum ada di daftar
+   `no-cache` `sw.js`, padahal isinya data pribadi per pelanggan. Ditambahkan.
+3. **Ukuran font ad-hoc.** Lencana lonceng memakai `text-[10px]`, ditolak test design-system dan
+   aturan design-system. Diganti token `text-2xs`.
+4. **Izin tab dan izin halaman berbeda sumbernya.** Tab `messages` didefinisikan dengan literal
+   `"orders.update"` sementara guard halaman memakai string yang sama; keduanya kini membaca
+   `TAB_PERMISSIONS.messages` agar tidak bisa menyimpang.
+
+Verifikasi Fase 4 (dijalankan lokal):
+
+- `npm run typecheck` bersih.
+- `npm run test:unit` 210/210 lulus (sebelumnya 204; +6 test kontrak halaman chat).
+- `npm run test:data-layer` 35/35 lulus.
+- `npm run build` sukses; keempat rute chat terdaftar sebagai rute dinamis.
+- Render nyata komponen ke HTML: 12/12 cek lulus, termasuk escaping `<script>` menjadi
+  `&lt;script&gt;` dan `rel="noopener noreferrer nofollow"` pada tautan pesan.
+- Server produksi lokal (`next start`): `/admin/pesan` dan `/admin/pesan/7` mengalihkan 307 ke
+  `/admin/login`; `/api/chat` mengembalikan 401; `/akun/pesan`, `/akun/pesan/7`, dan
+  `/akun/notifikasi` mengirim `<meta http-equiv="refresh" content="1;url=/masuk">` karena
+  pengalihan halaman Next.js berjalan di klien.
+
+**Belum diverifikasi** (tidak bisa dilakukan di mesin ini, tidak ada `.env.local`, Docker, atau
+`psql`): alur kirim/terima pesan sungguhan terhadap Postgres, `npm run test:a11y`, dan
+`npm run test:smoke`. Ketiganya berjalan di CI terhadap `postgres:16` ephemeral.
+
+Catatan terbuka: `@electric-sql/pglite` dipakai `scripts/test-data-layer.mjs` tetapi masih
+terpasang dengan `--no-save`. Sebelum CI memakai `npm run test:data-layer`, paket ini harus
+dipindah ke `devDependencies` supaya `npm ci` menyediakannya.
+
+## Fase 5-6: Pusat notifikasi, aksesibilitas, dan CI
+
+Fase 5 - pusat notifikasi:
+
+- `/admin/notifikasi` kini **pusat notifikasi**: daftar notifikasi (kategori, waktu relatif,
+  tandai-dibaca), metrik antrean WhatsApp, preferensi admin, dan toggle push perangkat.
+- Antrean WhatsApp lengkap tidak dihapus, dipindah ke `/admin/notifikasi/wa` dengan tautan
+  dua arah. Tab nav `notifications` tetap menunjuk ke pusat notifikasi.
+- `src/app/notification-actions.ts`: `markNotificationsReadAction` dan
+  `saveAdminNotificationPreferences`. Penerima selalu `Number(admin.id)` dari sesi; tidak ada
+  jalur argumen yang bisa menetapkan penerima lain.
+- `src/components/NotificationPreferencesForm.tsx`, `src/components/UnreadNotificationList.tsx`.
+
+Fase 6 - aksesibilitas dan performa:
+
+- `scripts/a11y.mjs`: `/admin/notifikasi/wa`, `/admin/pesan`, `/akun/pesan`, dan
+  `/akun/notifikasi` ditambahkan ke target audit axe.
+- `ChatThread` menghormati `prefers-reduced-motion` secara eksplisit. Aturan CSS global sudah
+  mematikan animasi, tetapi `scrollTo({ behavior: "smooth" })` adalah nilai JavaScript yang
+  **tidak** tunduk pada CSS tersebut, sehingga preferensi dibaca lewat `matchMedia`.
+
+Bug yang ditemukan pada fase ini:
+
+1. **Utas pelanggan kosong saat dibuka.** Halaman `[id]` pelanggan mengirim
+   `initialMessages={[]}`, jadi riwayat baru muncul setelah polling pertama. Sekarang riwayat
+   dimuat di server dengan `loadMessages`.
+2. **Tinggi utas salah di sisi pelanggan.** `ChatThread` mengurangi `--topbar-offset` padahal
+   halaman pelanggan tidak merender TopBar, menyisakan ruang kosong. Ditambahkan prop
+   `hasTopBar`, dan halaman pelanggan memakai `100dvh`.
+3. **CI tidak pernah menjalankan migrasi apa pun.** `web-ci.yml` hanya menerapkan
+   `db/schema.sql`, sementara `web_push_subscriptions`, tabel chat, dan tabel notifikasi hanya
+   ada di migrasi. Halaman admin baru akan gagal di CI. CI kini menerapkan seluruh migrasi
+   berurutan setelah baseline; urutan itu diverifikasi di PGlite (schema + 10 migrasi, semua OK).
+4. **Test baru tidak ikut berjalan.** `test:unit` memakai glob `tests/*.test.ts`, sehingga berkas
+   `.test.tsx` diabaikan tanpa peringatan. Berkasnya diganti nama menjadi `.test.ts`.
+5. **`@electric-sql/pglite` tidak tercatat.** Kini masuk `devDependencies` (`^0.6.3`) dan
+   `npm run test:data-layer` ditambahkan ke CI setelah `npm ci`.
+
+Verifikasi Fase 5-6 (lokal):
+
+- `npm run typecheck` bersih; `npm run test:unit` **216/216** (naik dari 210);
+  `npm run test:data-layer` 35/35; `npm run build` sukses dengan
+  `/admin/notifikasi`, `/admin/notifikasi/wa`, `/admin/pesan`, `/admin/pesan/[id]`,
+  `/akun/pesan`, `/akun/pesan/[id]`, `/akun/notifikasi`.
+- Render nyata: 10/10 cek lulus, termasuk judul berisi `<img src=x onerror=...>` ter-escape
+  menjadi teks dan tidak ada `<b>` mentah.
+- `next start`: `/admin/notifikasi`, `/admin/notifikasi/wa`, `/admin/pesan` -> 307 `/admin/login`;
+  `/akun/pesan` dan `/akun/notifikasi` -> meta-refresh `/masuk`.
+- Rantai `schema.sql` + 10 migrasi dijalankan berurutan di PGlite: semuanya OK, 25 tabel final
+  termasuk `conversations`, `messages`, `app_notifications`, `notification_preferences`.
+
+**Belum diverifikasi**: alur kirim/terima sungguhan, `npm run test:a11y`, `npm run test:smoke`
+(butuh Postgres; berjalan di CI). Migrasi belum diterapkan ke database Neon mana pun.

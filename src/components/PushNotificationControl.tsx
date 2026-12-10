@@ -13,8 +13,12 @@ function applicationServerKey(value: string): ArrayBuffer {
   return bytes.buffer;
 }
 
-async function sendSubscription(method: "POST" | "DELETE", subscription: PushSubscription) {
-  const response = await fetch("/api/admin/push-subscriptions", {
+async function sendSubscription(
+  endpoint: string,
+  method: "POST" | "DELETE",
+  subscription: PushSubscription,
+) {
+  const response = await fetch(endpoint, {
     method,
     headers: { "content-type": "application/json" },
     body: JSON.stringify(subscription.toJSON()),
@@ -23,7 +27,16 @@ async function sendSubscription(method: "POST" | "DELETE", subscription: PushSub
   if (!response.ok) throw new Error(result?.error ?? "Pengaturan notifikasi gagal disimpan.");
 }
 
-export function PushNotificationControl({ publicKey }: { publicKey: string }) {
+export function PushNotificationControl({
+  publicKey,
+  endpoint = "/api/admin/push-subscriptions",
+  activeMessage = "Notifikasi pesanan dan pembayaran aktif di perangkat ini.",
+}: {
+  publicKey: string;
+  /** Admin dan pelanggan punya endpoint berbeda; id pemilik selalu dari sesi. */
+  endpoint?: string;
+  activeMessage?: string;
+}) {
   const [state, setState] = useState<PushState>("checking");
   const [message, setMessage] = useState("");
 
@@ -58,7 +71,7 @@ export function PushNotificationControl({ publicKey }: { publicKey: string }) {
       if (!registration) throw new Error("Buka in.torma lewat browser yang mendukung PWA, lalu coba lagi.");
       let subscription = await registration.pushManager.getSubscription();
       if (subscription) {
-        await sendSubscription("DELETE", subscription);
+        await sendSubscription(endpoint, "DELETE", subscription);
         await subscription.unsubscribe();
         setState("inactive");
         setMessage("Notifikasi perangkat dinonaktifkan.");
@@ -74,9 +87,9 @@ export function PushNotificationControl({ publicKey }: { publicKey: string }) {
         applicationServerKey: applicationServerKey(publicKey),
       });
       newlyCreated = subscription;
-      await sendSubscription("POST", subscription);
+      await sendSubscription(endpoint, "POST", subscription);
       setState("active");
-      setMessage("Notifikasi pesanan dan pembayaran aktif di perangkat ini.");
+      setMessage(activeMessage);
     } catch (error) {
       if (newlyCreated) {
         try {

@@ -14,11 +14,13 @@ const adminPaths = [
   "/admin?view=board",
   "/admin/analitik",
   "/admin/notifikasi",
+  "/admin/notifikasi/wa",
+  "/admin/pesan",
   "/admin/audit",
   "/admin/pembayaran",
   "/admin/dev",
 ];
-const customerPaths = ["/portal", "/portal/files", "/lacak/INT-290526001"];
+const customerPaths = ["/portal", "/portal/files", "/akun/pesan", "/akun/notifikasi", "/lacak/INT-290526001"];
 const adminCookie = process.env.A11Y_ADMIN_COOKIE || "";
 const customerCookie = process.env.A11Y_CUSTOMER_COOKIE || "";
 // Cookie hanya dikirim ke halaman yang memang terautentikasi. Memakainya pada

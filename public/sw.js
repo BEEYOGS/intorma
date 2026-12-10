@@ -1,5 +1,5 @@
 /* in.torma service worker — hanya aset publik dan halaman publik yang di-cache. */
-const CACHE = "intorma-v64";
+const CACHE = "intorma-v65";
 const SHELL = [
   "/",
   "/?source=installed_app",
@@ -91,9 +91,13 @@ self.addEventListener("notificationclick", (event) => {
     typeof event.notification.data?.url === "string" ? event.notification.data.url : "/admin",
     self.location.origin,
   );
-  const isAdminPath =
-    candidate.pathname === "/admin" || candidate.pathname.startsWith("/admin/");
-  const target = candidate.origin === self.location.origin && isAdminPath
+  // Chat pelanggan (/akun/pesan) juga tujuan notifikasi yang sah; sebelumnya
+  // semua path non-admin ditolak sehingga klik notifikasi pelanggan salah arah.
+  const isAllowedPath =
+    candidate.pathname === "/admin" ||
+    candidate.pathname.startsWith("/admin/") ||
+    candidate.pathname.startsWith("/akun/pesan");
+  const target = candidate.origin === self.location.origin && isAllowedPath
     ? candidate.href
     : `${self.location.origin}/admin`;
   event.waitUntil(
@@ -120,6 +124,7 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/admin") ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/portal") ||
+    url.pathname.startsWith("/akun/") ||
     url.pathname.startsWith("/bayar") ||
     url.pathname.startsWith("/nota") ||
     url.pathname.startsWith("/masuk") ||
