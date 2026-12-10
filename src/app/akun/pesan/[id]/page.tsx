@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ChatThread } from "@/components/ChatThread";
-import { isMember, listConversations, loadMessages } from "@/lib/chat-store";
+import { chatTablesReady, isMember, listConversations, loadMessages } from "@/lib/chat-store";
 import { getCustomer } from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,7 @@ export default async function CustomerThreadPage({ params }: { params: Promise<{
   const customer = await getCustomer();
   if (!customer) redirect("/masuk");
   if (!Number.isInteger(conversationId) || conversationId <= 0) redirect("/akun/pesan");
+  if (!(await chatTablesReady())) redirect("/akun/pesan");
 
   const actor = { kind: "customer" as const, id: customer.id };
   // Keanggotaan diverifikasi server; id di URL tidak pernah dipercaya.

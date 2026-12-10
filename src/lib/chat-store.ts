@@ -77,6 +77,19 @@ const MEMBERSHIP =
   "and cp.participant_kind::text = $2::text and cp.participant_id = $3::bigint)";
 
 /** Daftar percakapan pelaku, terurut aktivitas terakhir, dengan unread terhitung. */
+/**
+ * Cek sekali apakah tabel chat sudah ada, agar halaman tidak 500 ketika kode
+ * sudah terpasang tetapi migrasi belum dijalankan.
+ */
+export async function chatTablesReady(): Promise<boolean> {
+  try {
+    await sql.query("select 1 from conversations limit 0", []);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function listConversations(actor: ParticipantKey): Promise<ConversationSummary[]> {
   if (!isPositiveId(actor.id)) return [];
   const rows = (await sql.query(

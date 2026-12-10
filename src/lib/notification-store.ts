@@ -47,6 +47,19 @@ function toNotification(row: Record<string, unknown>): AppNotification {
   };
 }
 
+/**
+ * Cek sekali apakah tabel notifikasi sudah ada. Kode ini bisa dipasang sebelum
+ * migrasi dijalankan, jadi halaman tidak boleh gagal hanya karena tabel belum ada.
+ */
+export async function notificationTablesReady(): Promise<boolean> {
+  try {
+    await sql.query("select 1 from app_notifications limit 0", []);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function createNotification(input: NotificationInput): Promise<boolean> {
   if (!Number.isInteger(input.recipientId) || input.recipientId <= 0) return false;
   const title = clampNotificationText(input.title, 120);

@@ -1400,3 +1400,28 @@ Verifikasi Fase 5-6 (lokal):
 
 **Belum diverifikasi**: alur kirim/terima sungguhan, `npm run test:a11y`, `npm run test:smoke`
 (butuh Postgres; berjalan di CI). Migrasi belum diterapkan ke database Neon mana pun.
+
+## Fase 7: Urutan deploy yang aman
+
+Kode chat dan pusat notifikasi dipasang **sebelum** migrasi dijalankan ke Neon. Tanpa
+pengamanan, `/admin/notifikasi` akan menjadi halaman 500 bagi seluruh admin karena tabel
+`app_notifications` belum ada, padahal sebelumnya halaman itu berfungsi sebagai pemantau
+antrean WhatsApp. Deploy lebih dulu akan merusak alur kerja harian.
+
+Karena itu kode dibuat tahan terhadap skema yang belum termigrasi:
+
+- `notificationTablesReady()` dan `chatTablesReady()` menjalankan `select 1 from ... limit 0`
+  sekali per permintaan; hasil `false` memicu tampilan fallback, bukan 500.
+- `/admin/notifikasi` tetap menampilkan metrik dan tautan antrean WhatsApp saat pusat notifikasi
+  belum aktif, dengan penjelasan singkat.
+- `/admin/pesan` menampilkan daftar kosong dengan keterangan; kedua halaman utas mengalihkan
+  ke daftarnya; `/akun/pesan` menampilkan `ChatUnavailable`.
+
+Verifikasi (PGlite, tanpa Postgres sungguhan):
+
+- Tanpa migrasi: `notificationTablesReady()` = `false` (fallback aktif).
+- Sesudah seluruh migrasi: `true`, lalu buat + baca + hitung unread berhasil (1/1/1).
+- Isolasi penerima: notifikasi milik admin 1 tidak terlihat oleh id lain.
+
+Urutan deploy yang disarankan: jalankan `db:migrate:dry-run`, backup, `db:migrate:apply`, baru
+deploy. Karena kode sudah tahan skema lama, urutan sebaliknya pun tidak merusak halaman lama.

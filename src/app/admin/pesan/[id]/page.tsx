@@ -3,7 +3,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { ChatThread } from "@/components/ChatThread";
 import { currentAdmin, requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
-import { isMember, listConversations, loadMessages } from "@/lib/chat-store";
+import { chatTablesReady, isMember, listConversations, loadMessages } from "@/lib/chat-store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Percakapan", robots: { index: false } };
@@ -17,6 +17,7 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const conversationId = Number(id);
   if (!Number.isInteger(conversationId) || conversationId <= 0) redirect("/admin/pesan");
+  if (!(await chatTablesReady())) redirect("/admin/pesan");
 
   const key = { kind: "admin" as const, id: Number(actor.id) };
   if (!(await isMember(conversationId, key))) redirect("/admin/pesan");

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TopBar } from "@/components/TopBar";
 import { ChatConversationList } from "@/components/ChatConversationList";
+import { ChatUnavailable } from "@/components/ChatUnavailable";
 import { ensureCustomerChat } from "@/lib/chat-command";
-import { listConversations } from "@/lib/chat-store";
+import { chatTablesReady, listConversations } from "@/lib/chat-store";
 import { getCustomer } from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,15 @@ export const metadata = {
 export default async function CustomerMessagesPage() {
   const customer = await getCustomer();
   if (!customer) redirect("/masuk");
+
+  if (!(await chatTablesReady())) {
+    return (
+      <div className="min-h-dvh">
+        <TopBar />
+        <ChatUnavailable backHref="/portal" backLabel="Kembali ke portal" />
+      </div>
+    );
+  }
 
   // Percakapan dibuat saat pertama dibuka sehingga tidak ada panggilan DB ekstra
   // untuk pelanggan yang belum pernah memakai chat.

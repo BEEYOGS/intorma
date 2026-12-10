@@ -3,7 +3,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { ChatConversationList } from "@/components/ChatConversationList";
 import { currentAdmin, requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
-import { listConversations } from "@/lib/chat-store";
+import { chatTablesReady, listConversations } from "@/lib/chat-store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pesan pelanggan", robots: { index: false } };
@@ -15,8 +15,9 @@ export default async function AdminMessagesPage() {
   const actor = await currentAdmin();
   if (!actor?.id) redirect("/admin/login");
 
+  const ready = await chatTablesReady();
   const key = { kind: "admin" as const, id: Number(actor.id) };
-  const conversations = await listConversations(key);
+  const conversations = ready ? await listConversations(key) : [];
   const totalUnread = conversations.reduce((sum, item) => sum + item.unread, 0);
 
   return (
@@ -27,9 +28,11 @@ export default async function AdminMessagesPage() {
             <p className="eyebrow mb-1">Layanan pelanggan</p>
             <h1 className="display text-2xl sm:text-3xl">Pesan</h1>
             <p className="mt-1 text-sm text-mute">
-              {totalUnread > 0
-                ? `${totalUnread} pesan belum dibaca dari pelanggan.`
-                : "Semua pesan pelanggan sudah dibaca."}
+              {!ready
+                ? "Fitur pesan aktif setelah migrasi basis data diterapkan."
+                : totalUnread > 0
+                  ? `${totalUnread} pesan belum dibaca dari pelanggan.`
+                  : "Semua pesan pelanggan sudah dibaca."}
             </p>
           </div>
         </div>
