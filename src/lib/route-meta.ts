@@ -91,6 +91,16 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
 
 const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/pesan': {
+    title: `Pesan Pelanggan — Admin ${SITE_NAME}`,
+    description: 'Kotak masuk percakapan pelanggan in.torma.',
+    noindex: true,
+  },
+  '/pesan': {
+    title: `Pesan — ${SITE_NAME}`,
+    description: 'Percakapan pesanan Anda dengan studio in.torma.',
+    noindex: true,
+  },
   '/admin/login': { title: `Masuk Admin — ${SITE_NAME}`, description: 'Masuk ke konsol admin in.torma.', noindex: true },
   '/admin/tools': { title: `Studio Desain — Admin ${SITE_NAME}`, description: 'Kalkulator cetak, imposition, dan alat bantu desainer in.torma.', noindex: true },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },

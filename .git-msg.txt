@@ -1,0 +1,23 @@
+feat(pesan): kotak masuk lintas-pesanan untuk admin dan pelanggan
+
+Percakapan per pesanan sudah ada (OrderConversation + /api/orders/:code/messages),
+tapi belum ada satu tempat untuk melihat semua percakapan. Halaman ini hanya
+menambah daftar; tidak ada implementasi chat kedua.
+
+- server/store.ts: listInboxThreads() mengagregasi per pesanan (pesan terakhir,
+  waktu, dan jumlah belum dibaca) lewat satu query. Untuk pelanggan, filter
+  kepemilikan ada di dalam query (o.wa = $2), bukan di pemanggil.
+- server/routes/inbox.ts: GET /api/inbox. Identitas hanya dari bearer token admin
+  atau header x-customer-wa; body tidak pernah menentukan siapa pemanggilnya.
+- src/components/ui/InboxList.tsx: daftar + polling 20 detik yang berhenti saat
+  tab tidak terlihat. Membuka percakapan tetap lewat halaman lacak.
+- /admin/pesan (AdminInboxPage) dan /pesan (MessagesPage), plus entri nav
+  Operasional, metadata noindex, dan kode split per halaman.
+
+Tidak ada perubahan skema: tabel order_messages yang sudah ada dipakai apa
+adanya, jadi fitur ini bisa dirilis tanpa migrasi.
+
+Verifikasi: npx tsc --noEmit bersih; npm test 234/234 (4 test kontrak baru
+mengunci rute, sumber identitas, filter kepemilikan, dan noindex); npm run build
+sukses. Uji runtime di server lokal: tanpa identitas 403, header WA kosong 403,
+bearer palsu 403, header WA valid 200.

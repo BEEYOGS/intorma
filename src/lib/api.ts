@@ -12,6 +12,7 @@ import type {
   MidtransChargeResult,
   Order,
   OrderConversation,
+  InboxThread,
   OrderMessage,
   OrderProof,
   OrderProofResult,
@@ -270,6 +271,13 @@ export const api = {
         ? { ...(adminHeaders() as Record<string, string>), 'x-customer-wa': customerWa }
         : adminHeaders(),
     }),
+
+  /** Kotak masuk lintas-pesanan; pelanggan wajib menyertakan nomor WA pemilik. */
+  inbox: (customerWa?: string) =>
+    requestJson<{ viewer: 'studio' | 'customer'; threads: InboxThread[]; totalUnread: number }>(
+      '/api/inbox',
+      { headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders() },
+    ),
 
   /** Percakapan pesanan; pelanggan wajib menyertakan nomor WA pemilik. */
   getOrderMessages: (code: string, customerWa?: string) =>

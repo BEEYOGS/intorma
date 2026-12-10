@@ -34,6 +34,12 @@ const PortalPage = lazy(() =>
 const FaqPage = lazy(() =>
   import('./pages/customer/FaqPage').then((m) => ({ default: m.FaqPage })),
 );
+const MessagesPage = lazy(() =>
+  import('./pages/customer/MessagesPage').then((m) => ({ default: m.MessagesPage })),
+);
+const AdminInboxPage = lazy(() =>
+  import('./pages/admin/AdminInboxPage').then((m) => ({ default: m.AdminInboxPage })),
+);
 const ReviewsPage = lazy(() =>
   import('./pages/customer/ReviewsPage').then((m) => ({ default: m.ReviewsPage })),
 );
@@ -136,12 +142,14 @@ function RouteSwitch() {
   }
   if (path === '/masuk' || path === '/portal') return <PortalPage />;
   if (path === '/download' || path === '/aplikasi' || path === '/app') return <DownloadPage />;
+  if (path === '/pesan') return <MessagesPage />;
   if (path === '/faq') return <FaqPage />;
   if (path === '/ulasan') return <ReviewsPage />;
   if (path === '/favorit') return <FavoritesPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/admin' || path === '/admin/pesanan') return <AdminOrdersPage />;
+  if (path === '/admin/pesan') return <AdminInboxPage />;
   if (path === '/admin/pemilik') return <AdminOwnerPage />;
   if (path === '/admin/studio') return <AdminStudioPage />;
   if (path === '/admin/lapangan') return <AdminFieldPage />;

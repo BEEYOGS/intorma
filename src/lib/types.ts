@@ -354,6 +354,18 @@ export interface Order {
 }
 
 /** Satu pesan pada ruang kerja pesanan (percakapan pelanggan <-> studio). */
+/** Satu baris kotak masuk: pesanan yang punya percakapan, plus ringkasannya. */
+export interface InboxThread {
+  order_code: string;
+  customer_name: string;
+  service_label: string;
+  status: string;
+  last_body: string;
+  last_sender: 'customer' | 'studio';
+  last_at: string;
+  unread: number;
+}
+
 export interface OrderMessage {
   id: string;
   order_code: string;

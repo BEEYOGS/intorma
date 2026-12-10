@@ -10,6 +10,7 @@ import {
   Layers3,
   MapPinned,
   MessageSquareQuote,
+  MessagesSquare,
   PenTool,
   Settings2,
   ShoppingCart,
@@ -27,6 +28,7 @@ export type AdminNavKey =
   | 'tools'
   | 'physics'
   | 'orders'
+  | 'messages'
   | 'analytics'
   | 'calendar'
   | 'services'
@@ -100,6 +102,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Operasional',
     icon: ClipboardList,
     keywords: ['order', 'antrean', 'kanban'],
+  },
+  {
+    key: 'messages',
+    href: '/admin/pesan',
+    label: 'Pesan pelanggan',
+    group: 'Operasional',
+    icon: MessagesSquare,
+    keywords: ['chat', 'pesan', 'inbox', 'percakapan', 'balas'],
   },
   {
     key: 'payments',

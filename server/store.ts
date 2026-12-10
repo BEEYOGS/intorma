@@ -46,6 +46,7 @@ import type {
   PurchaseOrderLine,
   PurchaseOrderStatus,
   QuoteSnapshot,
+  InboxThread,
   Review,
   Service,
   ServiceOptionGroup,
@@ -2134,6 +2135,86 @@ export const storeRepo = {
     if (rows.length === 0) return null;
     const list = await this.getReviews(false);
     return list.find((review) => review.id === id) ?? null;
+  },
+
+  /**
+   * Kotak masuk gabungan: satu baris per pesanan yang punya pesan, urut aktivitas
+   * terbaru. `studio` melihat semua pesanan; `customer` hanya pesanan miliknya.
+   * Keanggotaan ditegakkan di dalam query, bukan di pemanggil.
+   */
+  async listInboxThreads(
+    viewer: 'studio' | 'customer',
+    options: { wa?: string; limit?: number } = {},
+  ): Promise<InboxThread[]> {
+    const max = Math.max(1, Math.min(200, Math.floor(options.limit ?? 60)));
+    const wa = viewer === 'customer' ? normalizeWA(String(options.wa ?? '')) : '';
+    if (viewer === 'customer' && !wa) return [];
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const byCode = new Map<string, InboxThread>();
+      for (const message of store.orderMessages ?? []) {
+        const order = (store.orders ?? []).find((o) => o.code === message.order_code);
+        if (!order) continue;
+        if (viewer === 'customer' && normalizeWA(order.wa) !== wa) continue;
+        const unread =
+          viewer === 'studio'
+            ? message.sender === 'customer' && !message.read_by_studio_at
+            : message.sender === 'studio' && !message.read_by_customer_at;
+        const prev = byCode.get(message.order_code);
+        const at = new Date(message.created_at).getTime();
+        if (!prev || at >= new Date(prev.last_at).getTime()) {
+          byCode.set(message.order_code, {
+            order_code: message.order_code,
+            customer_name: order.name,
+            service_label: order.service_label || order.service_id || '',
+            status: order.status,
+            last_body: message.body,
+            last_sender: message.sender,
+            last_at: message.created_at,
+            unread: (prev && at === new Date(prev.last_at).getTime() ? prev.unread : 0) + (unread ? 1 : 0),
+          });
+        } else if (unread && prev) {
+          byCode.set(message.order_code, { ...prev, unread: prev.unread + 1 });
+        }
+      }
+      return [...byCode.values()]
+        .sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime())
+        .slice(0, max);
+    }
+    const rows = (await sql.query(
+      `with last as (
+         select distinct on (order_code) order_code, sender, body, created_at
+         from order_messages
+         order by order_code, created_at desc
+       ), agg as (
+         select order_code,
+                count(*) filter (where sender = 'customer' and read_by_studio_at is null)::int as studio_unread,
+                count(*) filter (where sender = 'studio' and read_by_customer_at is null)::int as customer_unread
+         from order_messages group by order_code
+       )
+       select o.code as order_code, o.name as customer_name,
+              coalesce(o.service_label, o.service_id, '') as service_label, o.status,
+              l.sender as last_sender, l.body as last_body, l.created_at as last_at,
+              case when $1 = 'studio' then a.studio_unread else a.customer_unread end as unread
+       from last l
+       join agg a on a.order_code = l.order_code
+       join orders o on o.code = l.order_code
+       where ($1 = 'studio' or o.wa = $2)
+       order by l.created_at desc
+       limit $3`,
+      [viewer, wa, max],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      order_code: String(row.order_code),
+      customer_name: String(row.customer_name ?? ''),
+      service_label: String(row.service_label ?? ''),
+      status: String(row.status ?? ''),
+      last_body: String(row.last_body ?? ''),
+      last_sender: row.last_sender === 'studio' ? 'studio' : 'customer',
+      last_at: new Date(String(row.last_at)).toISOString(),
+      unread: Number(row.unread ?? 0),
+    }));
   },
 
   async getOrderMessages(rawCode: string, limit = 200): Promise<OrderMessage[]> {
