@@ -111,6 +111,46 @@ Setelah diperluas, 234 → 246 test.
 
 ---
 
+## Rilis
+
+| Commit | Isi |
+| --- | --- |
+| `e01e414` | Fase 1 (1a, 1b, 1d) — sumber, migrasi, runner, dokumentasi |
+| `973fe82` | Regenerasi `api/index.js` agar perbaikan benar-benar sampai ke produksi |
+
+`api/index.js` adalah server yang dilayani Vercel. Tanpa commit kedua, perbaikan hanya ada di
+sumber. Ditambahkan `server/api-bundle.test.ts` yang **memuat bundle persis seperti Vercel**:
+
+```
+✔ bundle produksi melayani permintaan
+✔ bundle memuat perbaikan F-3: portal tidak mengirim qc/workflow
+✔ bundle memuat perbaikan F-2: penjaga penyimpanan ada
+```
+
+Pemeriksaan produksi setelah push (`https://in-torma.vercel.app`, 2026-12-12):
+
+```
+GET  /                      -> 200
+GET  /api/admin/auth-status -> 200  (secretConfigured: true)
+POST /api/customer/auth     -> 200  (kunci orders ada, tanpa qc/workflow pada data contoh)
+```
+
+CI `verify` untuk `973fe82`: **success**.
+
+### F-4 terkonfirmasi sebagai masalah berulang
+
+Bundle yang baru di-commit menyematkan SHA `e01e414f`, bukan `973fe82` — karena build
+dijalankan sebelum commit dibuat. Ini persis cacat yang sama dengan baseline: **setiap**
+regenerasi manual akan menyematkan commit yang salah. Kodenya benar (dibuktikan smoke test),
+hanya penanda versinya menyesatkan saat insiden. Perbaikan struktural (CI yang membangun dan
+meng-commit bundle, atau `.gitignore` + build saat deploy) kini lebih mendesak.
+
+### Catatan operasional
+
+Perbaikan F-2 membuat API gagal keras bila `DATABASE_URL` kosong. Produksi terverifikasi
+`secretConfigured: true`, jadi variabel itu ter-set. Bila suatu saat API mengembalikan 500 massal
+setelah perubahan env, periksa `DATABASE_URL` lebih dulu.
+
 ## Keputusan yang menunggu pemilik produk
 
 1. **Sesi pelanggan (1c).** Saat ini siapa pun yang tahu nomor WA seseorang dapat membuka daftar
