@@ -1,0 +1,170 @@
+# AGENTS.md — protokol pengembangan otonom INTORMA
+
+Berkas ini adalah **instruksi tetap** untuk agen (manusia atau AI) yang melanjutkan pekerjaan di
+repo ini. Tujuannya satu: **memajukan aplikasi tanpa menghentikan pekerjaan untuk meminta
+konfirmasi**, sambil tetap tidak berbohong dan tidak merusak produksi.
+
+Baca ini lebih dulu, lalu `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` (catatan nyata), baru
+`docs/INTORMA_IMPLEMENTATION_PLAN.md` dan `docs/INTORMA_TECH_AUDIT.md`.
+
+---
+
+## 1. Tumpukan & perintah yang benar
+
+React 19 + TypeScript + Vite 8 + Tailwind 4 (SPA) · Express 5 · PostgreSQL/Neon via
+`@neondatabase/serverless`, dengan cadangan JSON di `.data/intorma-store.json` untuk lokal.
+Deploy: Vercel, auto-deploy dari push ke `main`. Cron harian `/api/cron/reminders`.
+
+```bash
+npm install
+npm run lint     # tsc --noEmit — WAJIB exit 0
+npm test         # WAJIB 0 gagal
+npm run build    # dist/ + api/index.js — WAJIB exit 0
+npm run dev      # http://localhost:3300 (butuh ADMIN_SECRET untuk uji admin)
+```
+
+Gerbang kebenaran = **lint + test + build**. Bukan "sepertinya jalan".
+
+Untuk uji manual yang butuh admin, set `ADMIN_SECRET` lokal lalu buat token HMAC sendiri; jangan
+pernah memakai secret produksi.
+
+---
+
+## 2. Definisi "selesai"
+
+Sebuah pekerjaan boleh di-commit hanya bila **semua** ini benar:
+
+1. `npm run lint` exit 0.
+2. `npm test` 0 gagal (jumlah tes tidak boleh turun).
+3. `npm run build` exit 0.
+4. Perubahan perilaku punya tes baru yang **gagal bila perbaikannya dibatalkan** (uji mutasi).
+   Tes yang lulus dengan atau tanpa perubahan tidak membuktikan apa pun.
+5. Fitur lama masih jalan: URL tidak berubah, alur pesanan/pembayaran tidak rusak.
+6. Klaim di commit message dan dokumen sesuai dengan yang benar-benar dijalankan.
+
+Kalau salah satu tidak terpenuhi: **jangan commit, jangan klaim selesai.** Tulis apa adanya di
+`docs/INTORMA_IMPLEMENTATION_PROGRESS.md` sebagai "belum terverifikasi".
+
+---
+
+## 3. Batas otonomi: boleh lanjut sendiri vs harus berhenti
+
+**Lanjut tanpa bertanya** (ini yang diminta pemilik produk):
+
+- Membaca seluruh repo, menjalankan tes, memperbaiki bug, menulis tes.
+- Implementasi fitur dari backlog §5.
+- Commit + push ke `main` + deploy, **hanya bila gerbang §2 hijau**.
+- Memperbarui dokumen progres/plan.
+- Regenerasi `api/index.js` lewat `npm run build` (jangan pernah mengeditnya tangan).
+- Refactor internal yang tidak mengubah URL, kontrak API, atau data.
+
+**Berhenti dan tulis laporan, jangan dipaksa:**
+
+- Butuh secret/kredensial yang hanya pemilik punya (VAPID, `ABLY_API_KEY`, `ADMIN_SECRET` produksi).
+  Jangan mengarang nilai, jangan menaruhnya di repo.
+- Migrasi DB yang destruktif (`drop`, `alter ... type`, hapus kolom, hapus data). Skema hanya boleh
+  **aditif**.
+- Mengubah URL publik, menghapus fitur, atau mengubah alur pesanan/pembayaran yang sedang dipakai.
+- Gerbang gagal dua kali berturut-turut pada hal yang sama → berhenti, jangan menambal asal-asalan.
+- Menyentuh data produksi selain `GET`.
+
+**Dilarang sama sekali:** `git push --force`, `git reset --hard` pada commit yang sudah di-push,
+menghapus tabel, menulis klaim "sudah diuji" untuk hal yang tidak dijalankan, menambal tes agar
+hijau, atau menonaktifkan penjaga keamanan agar build lewat.
+
+---
+
+## 4. Cara memilih pekerjaan berikutnya
+
+Urutkan: **(a)** yang memperbaiki kebenaran/keamanan, **(b)** yang menyelesaikan fitur setengah jadi,
+**(c)** yang meningkatkan UX terukur, **(d)** yang kosmetik. Ambil **satu** item, selesaikan sampai
+gerbang hijau, commit, baru ambil berikutnya. Jangan mengerjakan lima hal setengah jadi.
+
+Sebelum mulai: `git pull --ff-only origin main` — repo ini pernah tertinggal 8 commit dan
+auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull, **selalu** baca
+`git diff` hasil merge dan jalankan gerbang; konflik yang "selesai" belum tentu benar.
+
+---
+
+## 5. Backlog berprioritas (per `c90834a`)
+
+### P1 — kebenaran data
+
+- **Satukan model read-state.** `/api/inbox` menghitung `unread` lewat mekanisme pesanan, sedangkan
+  chat memakai `chat_conversation_members.last_read_at`. Akibatnya `/api/inbox` melaporkan
+  `totalUnread: 0` untuk pelanggan yang jelas punya pesan belum dibaca. Pilih satu sumber kebenaran,
+  tambahkan tes yang membuktikan kedua endpoint sepakat.
+- **`db/schema.sql` menyesatkan** — tidak dirujuk kode, dan sudah menyimpang. Tandai `DEPRECATED`
+  dengan pointer ke `db/migrations/`, atau hapus setelah pemilik setuju.
+
+### P2 — UX terukur
+
+- Target sentuh < 44px yang tersisa: tombol ikon header (`InboxButtons`, 36×36), tombol filter
+  bersegmen "Semua/Belum dibaca" (tinggi ~26px), toggle ringkas "Aktifkan notifikasi tembus"
+  (40×24). Ukur dengan `elementFromPoint`, jangan dikira-kira.
+- Uji layout di 320/390/768/1280 setelah setiap perubahan UI; `scrollWidth === clientWidth`.
+
+### P3 — fitur
+
+- **Phase 7 — lampiran chat.** Butuh desain dulu: Drive yang ada terikat per pesanan. Batas ukuran,
+  tipe yang diizinkan, pemindaian, dan kepemilikan harus jelas sebelum menulis kode.
+- **Quiet hours** untuk notifikasi (jam tenang) — belum ada.
+
+### Terblokir (jangan dikerjakan tanpa pemilik)
+
+- **Ably / realtime** — butuh `ABLY_API_KEY`. Polling 10 detik adalah baseline yang jujur.
+- **Web Push delivery** — kode ada, `/api/push/config` mengembalikan `configured:false`. Butuh
+  `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` di Vercel. Sampai itu ada, jangan klaim push berfungsi.
+- **Mencabut `x-customer-wa`** — perlu SPA mengirim sesi bertanda tangan lebih dulu.
+- **Mengeluarkan `api/index.js` dari git** — keputusan pemilik (lihat F-4 di dokumen progres).
+
+---
+
+## 6. Resep verifikasi (yang benar-benar dipakai)
+
+Jangan hanya percaya status HTTP. SPA bisa membalas 200 untuk halaman yang crash.
+
+```bash
+# 1. Gerbang
+npm run lint && npm test && npm run build
+
+# 2. API nyata (lokal)
+curl -s -o /dev/null -w "%{http_code}\n" -H "x-customer-wa: 6281200000011" \
+  http://localhost:3300/api/chat/conversations
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3300/api/inbox   # harus 403 tanpa identitas
+
+# 3. Produksi setelah push
+curl -s https://in-torma.vercel.app/api/health     # commit harus SHA yang baru
+```
+
+- **Cache browser menipu.** Setelah deploy, tab yang sudah terbuka bisa memuat `index.html` lama dan
+  menampilkan 404 padahal server sudah benar. Bandingkan hash aset di HTML produksi
+  (`curl ... | grep -o 'assets/index-[^"]*'`) dengan yang dimuat browser, lalu reload dengan
+  `?cb=<timestamp>`.
+- **Bukti UI = render, bukan 200.** Buka halaman, pastikan teks/komponen muncul dan console bersih.
+- **Verifikasi produksi hanya dengan `GET`.** Jangan membuat pesanan/pembayaran nyata untuk uji.
+
+---
+
+## 7. Konvensi repo
+
+- Commit message bahasa Indonesia, format `tipe(scope): ringkasan` (`feat`, `fix`, `refactor`,
+  `docs`, `build`, `test`). Jelaskan **apa yang diverifikasi**, bukan hanya apa yang diubah.
+- Jangan commit artefak: `dist/`, `dist-server/`, `browser/`, `.tools/`, `.data/` (sudah di
+  `.gitignore`).
+- Skema DB: hanya migrasi aditif di `db/migrations/`, dengan pasangan `.down.sql`. Jangan mengedit
+  `ensureNeonSchema()` tanpa migrasi.
+- Tema: **gelap adalah default**. `--accent` menjadi `#fafafa` di mode gelap, jadi teks di atas
+  aksen wajib memakai `text-[var(--on-accent)]`.
+- Target sentuh minimal 44px; kontrol kecil diperluas dengan `::before` agar tata letak tidak
+  berubah.
+- Identitas tidak pernah diambil dari body request: admin dari bearer token, pelanggan dari sesi
+  bertanda tangan. Kepemilikan dicek di server pada setiap operasi.
+
+---
+
+## 8. Laporan
+
+Setelah setiap putaran kerja, perbarui `docs/INTORMA_IMPLEMENTATION_PROGRESS.md`: apa yang berubah,
+perintah apa yang dijalankan beserta hasilnya, dan **apa yang masih belum terbukti**. Bagian
+"belum terbukti" wajib ada dan wajib jujur — itu bagian paling berguna dari dokumen ini.

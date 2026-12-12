@@ -1,23 +1,21 @@
-feat(pesan): kotak masuk lintas-pesanan untuk admin dan pelanggan
+docs(agent): protokol pengembangan otonom + koreksi status fase
 
-Percakapan per pesanan sudah ada (OrderConversation + /api/orders/:code/messages),
-tapi belum ada satu tempat untuk melihat semua percakapan. Halaman ini hanya
-menambah daftar; tidak ada implementasi chat kedua.
+Menambahkan AGENTS.md: instruksi tetap agar pekerjaan berlanjut tanpa meminta
+konfirmasi, dengan batas yang eksplisit.
 
-- server/store.ts: listInboxThreads() mengagregasi per pesanan (pesan terakhir,
-  waktu, dan jumlah belum dibaca) lewat satu query. Untuk pelanggan, filter
-  kepemilikan ada di dalam query (o.wa = $2), bukan di pemanggil.
-- server/routes/inbox.ts: GET /api/inbox. Identitas hanya dari bearer token admin
-  atau header x-customer-wa; body tidak pernah menentukan siapa pemanggilnya.
-- src/components/ui/InboxList.tsx: daftar + polling 20 detik yang berhenti saat
-  tab tidak terlihat. Membuka percakapan tetap lewat halaman lacak.
-- /admin/pesan (AdminInboxPage) dan /pesan (MessagesPage), plus entri nav
-  Operasional, metadata noindex, dan kode split per halaman.
+Isi:
+- Gerbang kebenaran (lint + test + build) dan definisi "selesai", termasuk
+  kewajiban uji mutasi agar tes baru benar-benar menjaga perilaku.
+- Batas otonomi: boleh commit/push/deploy sendiri saat gerbang hijau; wajib
+  berhenti untuk secret yang hanya pemilik punya, migrasi destruktif,
+  perubahan URL, atau kegagalan gerbang berulang.
+- Backlog berprioritas per c90834a, termasuk satu temuan jujur: /api/inbox
+  melaporkan totalUnread 0 karena model read-state-nya berbeda dari chat.
+- Resep verifikasi: jangan percaya status 200 untuk SPA, waspadai cache
+  browser setelah deploy, verifikasi produksi hanya dengan GET.
 
-Tidak ada perubahan skema: tabel order_messages yang sudah ada dipakai apa
-adanya, jadi fitur ini bisa dirilis tanpa migrasi.
+Juga mengoreksi tabel status fase di INTORMA_IMPLEMENTATION_PLAN.md yang masih
+menandai Fase 1-3 "Next/Not started" padahal sudah selesai. Tanpa koreksi ini,
+sesi berikutnya akan mengulang pekerjaan yang sudah ada.
 
-Verifikasi: npx tsc --noEmit bersih; npm test 234/234 (4 test kontrak baru
-mengunci rute, sumber identitas, filter kepemilikan, dan noindex); npm run build
-sukses. Uji runtime di server lokal: tanpa identitas 403, header WA kosong 403,
-bearer palsu 403, header WA valid 200.
+Gerbang: lint exit 0, 304/304 tes lulus.

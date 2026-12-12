@@ -28,14 +28,17 @@ pass `npm run lint`, `npm test`, `npm run build` before the next phase starts.
 | Phase | Name | Status | Why |
 | --- | --- | --- | --- |
 | 0 | Repository audit | **Complete** | `docs/INTORMA_TECH_AUDIT.md` |
-| 1 | Identity + migration foundations | **Next** | Chat cannot be built on unauthenticated identity |
-| 2 | Chat schema & secure APIs | Not started | Blocked on Phase 1 |
-| 3 | Chat UI (no realtime) | Not started | — |
-| 4 | Ably realtime | **Blocked** | `ABLY_API_KEY` not configured (R-01) |
-| 5 | Notification center | Not started | — |
-| 6 | Web Push for chat | Not started | VAPID + `web-push` already present; extend, don't duplicate |
+| 1 | Identity + migration foundations | **Complete** | `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` §PHASE 1 |
+| 2 | Chat schema & secure APIs | **Complete** | `server/routes/chat.ts`, `chat-schema*.test.ts` |
+| 3 | Chat UI (no realtime) | **Complete** | `ChatWorkspace`, `/chat`, `/admin/pesan` |
+| 4 | Ably realtime | **Blocked** | `ABLY_API_KEY` not configured (R-01); polling is the baseline |
+| 5 | Notification center | **Complete** | `NotificationCenter`, `/notifikasi`, `/admin/notifikasi` |
+| 6 | Web Push for chat | **Code complete, delivery unproven** | VAPID keys absent; `/api/push/config` → `configured:false` |
 | 7 | Attachments | Not started | Drive storage exists but is order-scoped; needs design |
-| 8 | Hardening & docs | Not started | — |
+| 8 | Hardening & docs | In progress | Hardening tests added; see open items in progress doc |
+
+> Status reflects the tree as of `c90834a`, not the original audit. When a phase's status changes,
+> update **this table** and the progress doc in the same commit.
 
 ---
 
