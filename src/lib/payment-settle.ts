@@ -7,7 +7,7 @@ import { isSettlement, orderCodeFromId } from "@/lib/payment";
 import { REVERSAL_REVIEW_REASON } from "@/lib/payment-conflict";
 import { PAYMENT_REVERSAL_REVIEW_ACTION } from "@/lib/payment-review";
 import { adminWhatsApp, sendWA, siteUrl, waTemplate } from "@/lib/wa";
-import { sendAdminPush } from "@/lib/push-notifications";
+import { dispatchAdminNotification } from "@/lib/push-notifications";
 
 export type MidtransSettlement = {
   orderId: string;
@@ -131,11 +131,14 @@ async function finalizePaid(
           waTemplate("admin", [`Pembayaran masuk ${order.code}`, adminMessage]),
         )
       : Promise.resolve(false),
-    sendAdminPush({
+    dispatchAdminNotification({
+      category: "payment",
       title: "Pembayaran terverifikasi",
-      body: "Pembayaran masuk. Buka admin untuk melihat pesanan.",
-      url: "/admin/pembayaran",
-      tag: "payment-received",
+      preview: `Pembayaran ${order.code} sebesar ${rupiah(amount)} sudah diterima.`,
+      genericBody: "Pembayaran masuk. Buka admin untuk melihat pesanan.",
+      href: "/admin/pembayaran",
+      // Webhook Midtrans bisa dikirim ulang; kunci ini menahan notifikasi ganda.
+      dedupeKey: `payment:${order.code}:${idempotency}`,
     }).catch((error) => console.error("payment push notification failed", error)),
   ]);
 

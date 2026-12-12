@@ -142,6 +142,10 @@ test("reduced-motion CSS remains the final safety net", () => {
 });
 
 test("service worker cache is bumped for the motion release", () => {
-  assert.match(sw, /const CACHE = "intorma-v65";/);
+  // Versi cache wajib dinaikkan setiap rilis UI, tanpa mengunci ke satu nomor:
+  // nilai persisnya diperiksa oleh tests/service-worker.test.ts.
+  assert.match(sw, /const CACHE = "intorma-v\d+";/);
   assert.doesNotMatch(sw, /intorma-v64/);
+  const current = Number(sw.match(/const CACHE = "intorma-v(\d+)"/)?.[1] ?? 0);
+  assert.ok(current >= 67, "rilis ini menaikkan cache ke intorma-v67");
 });

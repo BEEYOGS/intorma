@@ -40,6 +40,7 @@ for (const file of files) {
 // diganti binding global yang setara supaya SQL yang dieksekusi benar-benar SQL produksi.
 globalThis.sql = { query: async (text, params = []) => (await db.query(text, params)).rows };
 Object.assign(globalThis, {
+  MESSAGE_PAGE_SIZE: 40,
   TYPING_TTL_MS: 6000,
   directConversationKey: (customerId, adminId) =>
     Number.isInteger(customerId) && Number.isInteger(adminId) && customerId > 0 && adminId > 0
@@ -50,6 +51,13 @@ Object.assign(globalThis, {
     const at = state.typingUntil ? new Date(state.typingUntil).getTime() : Number.NaN;
     return Number.isFinite(at) && at > now.getTime();
   },
+  isOnline: (lastSeenAt, now = new Date()) => {
+    const seen = lastSeenAt ? new Date(lastSeenAt).getTime() : Number.NaN;
+    if (!Number.isFinite(seen)) return false;
+    const delta = now.getTime() - seen;
+    return delta >= 0 && delta <= 60_000;
+  },
+  chronological: (rows) => [...rows].sort((a, b) => a.id - b.id),
   participantLabel: (name, kind) =>
     typeof name === "string" && name.trim() ? name.trim() : kind === "admin" ? "Tim in.torma" : "Pelanggan",
   clampNotificationText: (value, max) => {
@@ -62,7 +70,30 @@ Object.assign(globalThis, {
     return text.startsWith("/") && !text.startsWith("//") ? text : fallback;
   },
   notificationDedupeKey: (category, entity, event) => `${category}:${entity}:${event}`,
-  DEFAULT_NOTIFICATION_PREFERENCES: { pushEnabled: true, chatPush: true, orderPush: true },
+  // Cermin dari src/lib/notification-center.ts. Harus identik dengan modul asli:
+  // uji ini memakai salinan supaya SQL yang dieksekusi tetap SQL produksi.
+  normalizeQuietHours: (input) => {
+    const source = input && typeof input === "object" && !Array.isArray(input) ? input : {};
+    const clock = (value, fallback) =>
+      typeof value === "string" && /^([01]\d|2[0-3]):([0-5]\d)$/.test(value) ? value : fallback;
+    const offset = source.offsetMinutes;
+    return {
+      enabled: source.enabled === true,
+      start: clock(source.start, "22:00"),
+      end: clock(source.end, "07:00"),
+      offsetMinutes:
+        typeof offset === "number" && Number.isInteger(offset) && Math.abs(offset) <= 840 ? offset : null,
+    };
+  },
+  DEFAULT_NOTIFICATION_PREFERENCES: {
+    pushEnabled: true,
+    chatPush: true,
+    orderPush: true,
+    showMessagePreview: false,
+    announcementPush: true,
+    securityPush: true,
+    quietHours: { enabled: false, start: "22:00", end: "07:00", offsetMinutes: null },
+  },
 });
 
 async function loadStore(relative) {
@@ -137,10 +168,165 @@ check("jenis penerima membedakan identitas", (await notifications.unreadNotifica
 check("tanda dibaca hanya milik sendiri", (await notifications.markNotificationsRead("admin", 1)) === 0);
 check("menandai semua dibaca", (await notifications.markNotificationsRead("customer", 1)) === 2);
 check("preferensi default", (await notifications.notificationPreferences("customer", 1)).chatPush === true);
-await notifications.saveNotificationPreferences("customer", 1, { pushEnabled: true, chatPush: false, orderPush: true });
-check("preferensi tersimpan", (await notifications.notificationPreferences("customer", 1)).chatPush === false);
-await notifications.saveNotificationPreferences("customer", 1, { pushEnabled: false, chatPush: true, orderPush: true });
+check(
+  "pratinjau pesan mati secara default",
+  (await notifications.notificationPreferences("customer", 1)).showMessagePreview === false,
+);
+const savedPrefs = {
+  pushEnabled: true,
+  chatPush: false,
+  orderPush: true,
+  showMessagePreview: true,
+  announcementPush: false,
+  securityPush: true,
+};
+await notifications.saveNotificationPreferences("customer", 1, savedPrefs);
+const afterSave = await notifications.notificationPreferences("customer", 1);
+check("preferensi tersimpan", afterSave.chatPush === false);
+check("pratinjau ikut tersimpan", afterSave.showMessagePreview === true);
+check("pengumuman ikut tersimpan", afterSave.announcementPush === false);
+check("preferensi diterapkan ke baris lain tanpa menimpa", afterSave.orderPush === true);
+await notifications.saveNotificationPreferences("customer", 1, {
+  ...savedPrefs,
+  pushEnabled: false,
+  chatPush: true,
+});
 check("preferensi di-upsert bukan digandakan", (await db.query("select count(*)::int n from notification_preferences")).rows[0].n === 1);
+check("upsert menimpa nilai lama", (await notifications.notificationPreferences("customer", 1)).pushEnabled === false);
+check(
+  "preferensi admin terpisah dari pelanggan",
+  (await notifications.notificationPreferences("admin", 1)).showMessagePreview === false,
+);
+
+console.log("paginasi riwayat (spesifikasi §6.3)");
+await store.ensureDirectConversation(2, 1);
+const conv2 = (await db.query("select id from conversations where direct_key = 'c2:a1'")).rows[0].id;
+for (let i = 0; i < 7; i += 1) {
+  await store.insertMessage({ conversationId: conv2, actor: customer2, body: `pesan ${i}`, clientRequestId: null });
+}
+const newest = await store.loadMessagePage(conv2, customer2, { limit: 3 });
+check("halaman terbaru berurutan kronologis", newest.messages.map((m) => m.body).join(",") === "pesan 4,pesan 5,pesan 6", newest.messages.map((m) => m.body).join(","));
+check("masih ada halaman lebih lama", newest.hasMore === true);
+check("kursor halaman berikutnya adalah pesan tertua", newest.nextCursor === newest.messages[0].id);
+const older = await store.loadMessagePage(conv2, customer2, { limit: 3, beforeId: newest.nextCursor });
+check("halaman lebih lama tidak tumpang tindih", older.messages.every((m) => m.id < newest.nextCursor));
+check("halaman lebih lama berurutan kronologis", older.messages.map((m) => m.body).join(",") === "pesan 1,pesan 2,pesan 3", older.messages.map((m) => m.body).join(","));
+const oldest = await store.loadMessagePage(conv2, customer2, { limit: 3, beforeId: older.messages[0].id });
+check("halaman terakhir menandai tidak ada lagi", oldest.hasMore === false && oldest.nextCursor === null);
+check("halaman terakhir memuat sisa pesan", oldest.messages.map((m) => m.body).join(",") === "pesan 0", oldest.messages.map((m) => m.body).join(","));
+const after = await store.loadMessagePage(conv2, customer2, { afterId: newest.messages[1].id });
+check("after hanya memuat pesan yang lebih baru", after.messages.map((m) => m.body).join(",") === "pesan 6", after.messages.map((m) => m.body).join(","));
+check("bukan anggota tidak mendapat halaman riwayat", (await store.loadMessagePage(conv2, customer1, {})).messages.length === 0);
+check("bukan anggota tidak dapat kursor walau id valid", (await store.loadMessagePage(conv2, customer1, { beforeId: newest.nextCursor })).hasMore === false);
+
+console.log("presence & mengetik lawan bicara");
+// Percakapan 1 berisi pelanggan Budi dan admin; "mengetik" dikirim oleh admin
+// lalu dibaca dari sisi pelanggan, persis seperti alur sebenarnya.
+await store.setTyping(1, admin1);
+const typed = await store.partnerPresence(1, customer1);
+check("status mengetik admin terlihat oleh pelanggan", typed !== null && typed.typing === true, JSON.stringify(typed));
+check("nama lawan bicara dari data partisipan", typed !== null && typed.name.length > 0, String(typed?.name));
+await store.setTyping(1, customer1);
+const typedByAdmin = await store.partnerPresence(1, admin1);
+check("status mengetik pelanggan terlihat oleh admin", typedByAdmin !== null && typedByAdmin.typing === true, JSON.stringify(typedByAdmin));
+check("bukan anggota tidak bisa membaca presence", (await store.partnerPresence(conv2, { kind: "customer", id: 99 })) === null);
+
+console.log("isolasi notifikasi antar penerima");
+await notifications.createNotification({ recipient: "customer", recipientId: 2, category: "chat", title: "Untuk Sari" });
+check("notifikasi milik penerima lain tidak terbaca", (await notifications.listNotifications("customer", 1)).every((n) => n.title !== "Untuk Sari"));
+check("menandai semua dibaca pelanggan 1 tidak menyentuh pelanggan 2", (await notifications.unreadNotificationCount("customer", 2)) === 1);
+
+console.log("baca per item, arsip, dan paginasi kotak masuk");
+await notifications.createNotification({ recipient: "customer", recipientId: 2, category: "order", title: "Pesanan Sari" });
+const sariList = await notifications.listNotifications("customer", 2);
+check("kotak masuk urut terbaru dulu", sariList[0].title === "Pesanan Sari", sariList.map((n) => n.title).join(","));
+const targetId = sariList[0].id;
+// IDOR: pelanggan 1 menebak id notifikasi pelanggan 2.
+check("tidak bisa menandai dibaca notifikasi orang lain", (await notifications.markNotificationsRead("customer", 1, [targetId])) === 0);
+check("notifikasi orang lain tetap belum dibaca", (await notifications.unreadNotificationCount("customer", 2)) === 2);
+check("tidak bisa mengarsipkan notifikasi orang lain", (await notifications.archiveNotification("customer", 1, targetId)) === false);
+check("arsip orang lain tidak mengurangi daftar korban", (await notifications.listNotifications("customer", 2)).length === 2);
+// Pemilik sah.
+check("pemilik menandai satu notifikasi dibaca", (await notifications.markNotificationsRead("customer", 2, [targetId])) === 1);
+check("tanda dibaca idempoten", (await notifications.markNotificationsRead("customer", 2, [targetId])) === 0);
+check("sisa satu belum dibaca", (await notifications.unreadNotificationCount("customer", 2)) === 1);
+check("pemilik mengarsipkan notifikasi", (await notifications.archiveNotification("customer", 2, targetId)) === true);
+check("arsip hilang dari daftar", (await notifications.listNotifications("customer", 2)).every((n) => n.id !== targetId));
+check("arsip tidak mengurangi unread yang sudah nol untuk item itu", (await notifications.unreadNotificationCount("customer", 2)) <= 1);
+check("arsip ganda ditolak", (await notifications.archiveNotification("customer", 2, targetId)) === false);
+check("baris tetap ada untuk audit", (await db.query("select count(*)::int n from app_notifications where id = $1", [targetId])).rows[0].n === 1);
+// Paginasi kotak masuk.
+for (let i = 0; i < 5; i += 1) {
+  await notifications.createNotification({ recipient: "customer", recipientId: 1, category: "order", title: `Paginasi ${i}` });
+}
+const page1 = await notifications.listNotifications("customer", 1, 2);
+check("halaman kotak masuk dibatasi", page1.length === 2);
+const cursor1 = notifications.nextNotificationCursor(page1, 2);
+check("kursor kotak masuk tersedia bila penuh", cursor1 === page1[1].id);
+const page2 = await notifications.listNotifications("customer", 1, 2, { beforeId: cursor1 });
+check("halaman berikutnya tidak tumpang tindih", page2.every((n) => n.id < cursor1));
+check("halaman pendek berarti habis", notifications.nextNotificationCursor([], 2) === null);
+
+console.log("notifikasi operasional admin (R-11)");
+await db.query("insert into admin_accounts (username,label,password_hash,role,active) values ($1,$2,$3,$4,true)", ["staf", "Staf", "s:h", "staff"]);
+await db.query("insert into admin_accounts (username,label,password_hash,role,active) values ($1,$2,$3,$4,false)", ["nonaktif", "Nonaktif", "s:h", "staff"]);
+const activeAdmins = await notifications.activeAdminIds();
+check("hanya admin aktif yang menjadi tujuan", activeAdmins.length === 2, JSON.stringify(activeAdmins));
+const nonaktifId = (await db.query("select id from admin_accounts where username = 'nonaktif'")).rows[0].id;
+check("admin nonaktif tidak ikut", !activeAdmins.includes(nonaktifId));
+const beforeOrder = await notifications.unreadNotificationCount("admin", 1);
+const madeOrder = await notifications.notifyAdmins({ category: "order", title: "Pesanan baru", body: "INT-001 masuk", href: "/admin", dedupeKey: "order:INT-001:created" });
+check("pesanan baru tercatat untuk setiap admin aktif", madeOrder === 2, String(madeOrder));
+check("kotak masuk admin bertambah", (await notifications.unreadNotificationCount("admin", 1)) === beforeOrder + 1);
+check("admin nonaktif tidak menerima notifikasi", (await notifications.unreadNotificationCount("admin", nonaktifId)) === 0);
+check("kunci dedupe sama per admin", (await db.query("select count(distinct dedupe_key)::int n from app_notifications where recipient_kind = 'admin' and dedupe_key is not null and title = 'Pesanan baru'")).rows[0].n === 1);
+const repeat = await notifications.notifyAdmins({ category: "order", title: "Pesanan baru", body: "INT-001 masuk", href: "/admin", dedupeKey: "order:INT-001:created" });
+check("webhook/form diulang tidak menggandakan", repeat === 0, String(repeat));
+const madePayment = await notifications.notifyAdmins({ category: "payment", title: "Pembayaran terverifikasi", body: "INT-001 lunas", href: "/admin/pembayaran", dedupeKey: "payment:INT-001:evt-1" });
+check("pembayaran tercatat untuk admin", madePayment === 2, String(madePayment));
+check("href pembayaran menuju halaman internal", (await notifications.listNotifications("admin", 1)).some((n) => n.href === "/admin/pembayaran"));
+
+console.log("jam tenang (R-13)");
+const quietPrefs = {
+  pushEnabled: true,
+  chatPush: true,
+  orderPush: true,
+  showMessagePreview: false,
+  announcementPush: true,
+  securityPush: true,
+  quietHours: { enabled: true, start: "21:30", end: "06:00", offsetMinutes: 420 },
+};
+await notifications.saveNotificationPreferences("customer", 1, quietPrefs);
+const quietSaved = (await notifications.notificationPreferences("customer", 1)).quietHours;
+check("jam tenang tersimpan", quietSaved.enabled === true);
+check("jam mulai tersimpan", quietSaved.start === "21:30", String(quietSaved.start));
+check("jam selesai tersimpan", quietSaved.end === "06:00", String(quietSaved.end));
+check("offset zona waktu tersimpan", quietSaved.offsetMinutes === 420, String(quietSaved.offsetMinutes));
+check("helper quietHoursFor sejalan", (await notifications.quietHoursFor("customer", 1)).enabled === true);
+// Nilai rusak dari klien tidak boleh melanggar constraint: dinormalisasi lebih dulu.
+await notifications.saveNotificationPreferences("customer", 1, {
+  ...quietPrefs,
+  quietHours: { enabled: true, start: "99:99", end: "abc", offsetMinutes: 99999 },
+});
+const repaired = (await notifications.notificationPreferences("customer", 1)).quietHours;
+check("jam rusak dinormalkan, bukan error", repaired.start === "22:00" && repaired.end === "07:00", JSON.stringify(repaired));
+check("offset di luar batas dibuang", repaired.offsetMinutes === null, String(repaired.offsetMinutes));
+// Constraint tetap menjaga jalur tulis lain (SQL langsung).
+let rejected = false;
+try {
+  await db.query("update notification_preferences set quiet_start = '25:00' where recipient_id = 1");
+} catch {
+  rejected = true;
+}
+check("constraint database menolak jam tidak sah", rejected === true);
+// Mematikan jam tenang menyimpan sakelar tanpa menghapus jadwalnya.
+await notifications.saveNotificationPreferences("customer", 1, quietPrefs);
+await notifications.saveNotificationPreferences("customer", 1, {
+  ...quietPrefs,
+  quietHours: { ...quietPrefs.quietHours, enabled: false },
+});
+const off = (await notifications.notificationPreferences("customer", 1)).quietHours;
+check("jam tenang bisa dimatikan tanpa kehilangan jadwal", off.enabled === false && off.start === "21:30");
 
 console.log(`\n== ${pass} lulus, ${fail} gagal ==`);
 if (fail > 0) process.exitCode = 1;

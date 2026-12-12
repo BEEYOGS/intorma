@@ -1,6 +1,12 @@
 import { currentAdmin } from "@/lib/auth";
 import { getCustomer } from "@/lib/customer-auth";
 import { messagePreview, validateMessage, type ParticipantKey } from "@/lib/chat";
+import { rateLimit } from "@/lib/rate-limit";
+import {
+  CHAT_RATE_LIMITS,
+  chatRateKey as sharedChatRateKey,
+  type ChatRateAction,
+} from "@/lib/chat-shared";
 import {
   conversationMuted,
   ensureDirectConversation,
@@ -37,6 +43,29 @@ export async function currentChatActor(): Promise<ChatActor | null> {
 
 export function oppositeHref(actor: ChatActor, conversationId: number): string {
   return `${actor.href}/${conversationId}`;
+}
+
+/**
+ * Batas per pelaku, bukan per IP atau per jenis akun. Semua pelanggan yang
+ * memakai satu IP kantor/Wi-Fi tidak boleh saling menghabiskan kuota, dan satu
+ * akun tidak boleh membanjiri ruang pesan. Store-nya tabel rate limit Neon
+ * sehingga tetap benar saat banyak instance serverless berjalan.
+ * Kebijakan angkanya ada di `chat-shared.ts` (murni, teruji unit).
+ */
+export function chatRateKey(action: ChatRateAction, actor: ParticipantKey): string {
+  return sharedChatRateKey(action, actor);
+}
+
+/** true bila permintaan melewati batas. Gagal-closed bila store bermasalah. */
+export async function chatRateLimited(action: ChatRateAction, actor: ParticipantKey): Promise<boolean> {
+  const config = CHAT_RATE_LIMITS[action];
+  try {
+    const result = await rateLimit(sharedChatRateKey(action, actor), config.limit, config.windowMs);
+    return !result.ok;
+  } catch (error) {
+    console.error(`chat rate limit failed for ${action}`, error);
+    return true;
+  }
 }
 
 export type SendResult =
@@ -87,13 +116,18 @@ async function notifyPartner(
   const href = partner.kind === "admin"
     ? `/admin/pesan/${conversationId}`
     : `/akun/pesan/${conversationId}`;
+  // Judul sudah menyebut pengirim, jadi pratinjau generik tetap informatif.
+  const generic = actor.key.kind === "customer"
+    ? "Ada pesan baru dari pelanggan. Buka in.torma untuk membaca."
+    : "Ada balasan baru dari tim in.torma. Buka untuk membaca.";
   const preview = messagePreview(message.body, 90);
+  const title = actor.key.kind === "customer" ? "Pesan baru dari pelanggan" : "Pesan baru dari in.torma";
 
   await createNotification({
     recipient: partner.kind,
     recipientId: partner.id,
     category: "chat",
-    title: actor.key.kind === "customer" ? "Pesan baru dari pelanggan" : "Pesan baru dari in.torma",
+    title,
     body: preview,
     href,
     dedupeKey: null,
@@ -108,21 +142,31 @@ async function notifyPartner(
     category: "chat",
     preferences,
     muted,
-    title: actor.key.kind === "customer" ? "Pesan baru dari pelanggan" : "Pesan baru dari in.torma",
-    body: preview,
+    title,
+    preview,
+    genericBody: generic,
     url: href,
+    quiet: preferences.quietHours ?? null,
   });
 }
 
-/** Membuka percakapan: menandai dibaca, memperbarui presence, mengembalikan pesan. */
-export async function openConversation(conversationId: number): Promise<{
+/**
+ * Menandai percakapan dibaca. Dipanggil hanya saat pengguna benar-benar
+ * membuka utas atau saat tab kembali terlihat — bukan dari setiap polling.
+ * Polling yang menulis setiap 4 detik dulu menjadi sumber write amplification
+ * ke database Neon.
+ */
+export async function openConversation(
+  conversationId: number,
+  actor?: ChatActor,
+): Promise<{
   ok: boolean;
   read: number;
 }> {
-  const actor = await currentChatActor();
-  if (!actor) return { ok: false, read: 0 };
-  if (!(await isMember(conversationId, actor.key))) return { ok: false, read: 0 };
-  const read = await markConversationRead(conversationId, actor.key);
+  const current = actor ?? (await currentChatActor());
+  if (!current) return { ok: false, read: 0 };
+  if (!(await isMember(conversationId, current.key))) return { ok: false, read: 0 };
+  const read = await markConversationRead(conversationId, current.key);
   return { ok: true, read };
 }
 
@@ -137,6 +181,9 @@ export async function chatHeartbeat(conversationId: number): Promise<boolean> {
 export async function chatTyping(conversationId: number): Promise<boolean> {
   const actor = await currentChatActor();
   if (!actor) return false;
+  // setTyping hanya menyentuh baris partisipan pelaku, jadi non-anggota otomatis
+  // tidak berpengaruh; keanggotaan tetap dicek agar respons konsisten.
+  if (!(await isMember(conversationId, actor.key))) return false;
   return setTyping(conversationId, actor.key);
 }
 

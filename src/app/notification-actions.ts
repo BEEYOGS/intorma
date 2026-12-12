@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { currentAdmin } from "@/lib/auth";
 import { markNotificationsRead, saveNotificationPreferences } from "@/lib/notification-store";
-import type { NotificationPreferences } from "@/lib/notification-center";
+import { normalizeNotificationPreferences } from "@/lib/notification-center";
 
 /** Tandai notifikasi admin sebagai dibaca. Penerima selalu dari sesi. */
 export async function markNotificationsReadAction(
@@ -24,12 +24,7 @@ export async function saveAdminNotificationPreferences(
   const admin = await currentAdmin();
   if (!admin?.id) return { ok: false, error: "Sesi admin berakhir. Masuk lagi." };
 
-  const input = (prefs ?? {}) as Record<string, unknown>;
-  const normalized: NotificationPreferences = {
-    pushEnabled: input.pushEnabled !== false,
-    chatPush: input.chatPush !== false,
-    orderPush: input.orderPush !== false,
-  };
+  const normalized = normalizeNotificationPreferences(prefs);
   await saveNotificationPreferences("admin", Number(admin.id), normalized);
   revalidatePath("/admin/notifikasi");
   return { ok: true };

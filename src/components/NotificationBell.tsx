@@ -22,7 +22,14 @@ type NotificationItem = {
 
 const POLL_MS = 30_000;
 
-export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number }) {
+export function NotificationBell({
+  initialUnread = 0,
+  inboxHref = "/admin/notifikasi",
+}: {
+  initialUnread?: number;
+  /** Halaman daftar lengkap; berbeda untuk admin dan pelanggan. */
+  inboxHref?: string;
+}) {
   const [unread, setUnread] = useState(initialUnread);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
@@ -44,8 +51,27 @@ export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(refresh, POLL_MS);
-    return () => clearInterval(timer);
+    // setTimeout berantai, bukan setInterval: polling benar-benar berhenti saat
+    // tab tersembunyi dan langsung menyegarkan saat tab kembali terlihat.
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        if (cancelled) return;
+        if (typeof document === "undefined" || document.visibilityState === "visible") await refresh();
+        if (!cancelled) schedule();
+      }, POLL_MS);
+    };
+    schedule();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refresh]);
 
   // Escape menutup panel; klik di luar juga menutup.
@@ -161,6 +187,15 @@ export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number
                 </li>
               ))}
             </ul>
+          </div>
+          <div className="border-t border-[var(--border)] px-3 py-2">
+            <Link
+              href={inboxHref}
+              onClick={() => setOpen(false)}
+              className="block text-center text-2xs text-[var(--accent-2)] underline underline-offset-2"
+            >
+              {inboxHref === "/akun/notifikasi" ? "Buka semua notifikasi" : "Buka pusat notifikasi"}
+            </Link>
           </div>
         </div>
       )}

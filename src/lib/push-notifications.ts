@@ -1,8 +1,16 @@
-import { randomUUID } from "node:crypto";
 import { sendNotification, setVapidDetails } from "web-push";
 import { sql } from "@/lib/db";
 import { validVapidConfiguration, type BrowserPushSubscription } from "@/lib/push-validation";
-import { shouldPush, type NotificationCategory, type NotificationPreferences, type RecipientKind } from "@/lib/notification-center";
+import { activeAdminIds, notificationPreferences, notifyAdmins } from "@/lib/notification-store";
+import {
+  notificationClickTarget,
+  pushPreview,
+  shouldPush,
+  type NotificationCategory,
+  type NotificationPreferences,
+  type QuietHours,
+  type RecipientKind,
+} from "@/lib/notification-center";
 
 type StoredSubscription = {
   id: number | string;
@@ -123,43 +131,81 @@ export async function pushToRecipient(input: {
   preferences: NotificationPreferences;
   muted: boolean;
   title: string;
-  body: string;
+  /** Isi pratinjau; hanya dipakai bila pengguna mengizinkan pratinjau. */
+  preview: string;
+  /** Pengganti aman bila pratinjau dimatikan. */
+  genericBody: string;
   url: string;
+  quiet?: QuietHours | null;
 }): Promise<void> {
   if (!webPushConfigured()) return;
-  if (!shouldPush(input.category, input.preferences, input.muted)) return;
+  if (!shouldPush(input.category, input.preferences, input.muted, input.quiet)) return;
   const subscriptions = await pushSubscriptionsFor(input.recipient);
+  if (!subscriptions.length) return;
+  const body = pushPreview(input.preferences, { preview: input.preview, generic: input.genericBody });
+  // Tag stabil per percakapan agar dua pesan beruntun tidak menumpuk di OS.
+  const tag = `${input.category}-${input.url.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}`;
   await deliverPush(subscriptions, {
     title: input.title,
-    body: input.body,
-    url: input.url,
-    tag: `${input.category}-${randomUUID()}`,
+    body,
+    url: notificationClickTarget(input.url),
+    tag,
   });
 }
 
-type AdminPush = {
+/**
+ * Catat ke kotak masuk semua admin aktif LALU kirim push sesuai preferensi
+ * masing-masing (sakelar global, kategori, jam tenang), menggantikan siaran
+ * `sendAdminPush` yang mengabaikan preferensi.
+ *
+ * Tidak pernah melempar error: dipanggil dari jalur pesanan dan pembayaran,
+ * yang keberhasilannya tidak boleh bergantung pada notifikasi.
+ */
+export async function dispatchAdminNotification(input: {
+  category: "order" | "payment";
   title: string;
-  body: string;
-  url: "/admin" | "/admin/pembayaran";
-  tag: "new-order" | "payment-received";
-};
-
-/** Notifikasi admin lama (pesanan & pembayaran): perilaku dipertahankan. */
-export async function sendAdminPush(notification: AdminPush): Promise<void> {
-  if (!webPushConfigured()) return;
-  const subscriptions = (await sql.query(
-    `select s.id, s.endpoint, s.p256dh, s.auth
-       from web_push_subscriptions s
-       left join admin_accounts a on a.id = s.admin_id
-      where s.customer_id is null and (s.admin_id is null or a.active = true)`,
-    [],
-  )) as StoredSubscription[];
-  await deliverPush(subscriptions, {
-    title: notification.title,
-    body: notification.body,
-    url: notification.url,
-    tag: `${notification.tag}-${randomUUID()}`,
-  });
+  /** Isi rinci untuk pratinjau (hanya dipakai bila admin mengizinkannya). */
+  preview: string;
+  /** Pengganti aman bila pratinjau dimatikan. */
+  genericBody: string;
+  href: "/admin" | "/admin/pembayaran" | "/admin/pesanan";
+  dedupeKey?: string | null;
+}): Promise<void> {
+  try {
+    const admins = await activeAdminIds();
+    if (!admins.length) return;
+    await notifyAdmins({
+      category: input.category,
+      title: input.title,
+      body: input.preview,
+      href: input.href,
+      dedupeKey: input.dedupeKey ?? null,
+    });
+    if (!webPushConfigured()) return;
+    // Isolasi per admin: kegagalan satu akun (mis. query langganan error) tidak
+    // boleh membuat admin sesudahnya tidak menerima push sama sekali.
+    for (const id of admins) {
+      try {
+        const preferences = await notificationPreferences("admin", id).catch(() => null);
+        if (!preferences) continue;
+        await pushToRecipient({
+          recipient: { kind: "admin", id },
+          category: input.category,
+          preferences,
+          muted: false,
+          title: input.title,
+          preview: input.preview,
+          genericBody: input.genericBody,
+          url: input.href,
+          quiet: preferences.quietHours ?? null,
+        });
+      } catch (error) {
+        console.error(`[dispatchAdminNotification] push admin ${id} gagal`, error);
+      }
+    }
+  } catch (error) {
+    console.error("[dispatchAdminNotification] gagal", error);
+  }
 }
 
 export async function saveAdminPushSubscription(

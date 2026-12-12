@@ -138,6 +138,53 @@ export function isMuted(mutedUntil: string | Date | null | undefined, now: Date)
   return Number.isFinite(until) && until > now.getTime();
 }
 
+/** Jumlah pesan per halaman riwayat (spesifikasi §6.3: 30–50). */
+export const MESSAGE_PAGE_SIZE = 40;
+
+export type MessageCursor = { id: number; direction: "older" | "newer" } | null;
+
+/**
+ * Kursor riwayat memakai id pesan (bigserial, monoton naik) supaya paginasi
+ * stabil walau ada pesan baru masuk di antara dua permintaan.
+ * - `before=<id>` memuat pesan yang lebih lama (gulir ke atas).
+ * - `after=<id>`  memuat pesan yang lebih baru (polling/reconnect).
+ * Bila keduanya dikirim, `after` menang agar polling tidak pernah melompat.
+ */
+export function parseMessageCursor(params: {
+  before?: unknown;
+  after?: unknown;
+}): MessageCursor {
+  const after = toCursorId(params.after);
+  if (after) return { id: after, direction: "newer" };
+  const before = toCursorId(params.before);
+  if (before) return { id: before, direction: "older" };
+  return null;
+}
+
+function toCursorId(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  let raw = value;
+  if (typeof raw === "string") {
+    raw = raw.trim();
+    if (!raw) return null;
+  }
+  // Hanya angka desimal: Number("0x10") atau Number("1e5") tidak boleh menjadi kursor.
+  if (typeof raw !== "string" && typeof raw !== "number") return null;
+  const text = String(raw);
+  if (!/^\d{1,15}$/.test(text)) return null;
+  return isPositiveId(Number(text)) ? Number(text) : null;
+}
+
+/** Halaman riwayat dari database diubah ke urutan kronologis untuk render. */
+export function chronological<T extends { id: number }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => a.id - b.id);
+}
+
+/** Ada lagi pesan lebih lama? Server mengirim `limit + 1` baris untuk mengetahuinya. */
+export function hasOlderPage(fetched: number, limit: number): boolean {
+  return Number.isFinite(fetched) && Number.isFinite(limit) && fetched > limit;
+}
+
 export type MessageStatus = "pending" | "sent" | "delivered" | "read" | "failed";
 
 /**

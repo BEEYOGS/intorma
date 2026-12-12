@@ -1,5 +1,5 @@
 /* in.torma service worker — hanya aset publik dan halaman publik yang di-cache. */
-const CACHE = "intorma-v65";
+const CACHE = "intorma-v67";
 const SHELL = [
   "/",
   "/?source=installed_app",
@@ -63,6 +63,31 @@ self.addEventListener("message", (event) => {
   }
 });
 
+/**
+ * Tujuan klik notifikasi harus lolos allowlist positif. Daftar ini sepadan
+ * dengan NOTIFICATION_PATH_PREFIXES di src/lib/notification-center.ts; jalur di
+ * luar daftar jatuh ke beranda, BUKAN ke /admin, karena pelanggan tidak punya
+ * akses ke panel admin.
+ */
+const NOTIFICATION_PATHS = ["/admin", "/akun/", "/portal", "/lacak/", "/nota/", "/bayar/"];
+
+function notificationTarget(raw) {
+  let candidate;
+  try {
+    candidate = new URL(typeof raw === "string" && raw ? raw : "/", self.location.origin);
+  } catch {
+    candidate = new URL("/", self.location.origin);
+  }
+  if (candidate.origin !== self.location.origin) return "/";
+  const path = candidate.pathname;
+  const allowed = NOTIFICATION_PATHS.some((prefix) =>
+    prefix === "/admin"
+      ? path === "/admin" || path.startsWith("/admin/")
+      : path === prefix || path.startsWith(prefix),
+  );
+  return allowed ? `${path}${candidate.search}${candidate.hash}` : "/";
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
@@ -80,26 +105,14 @@ self.addEventListener("push", (event) => {
       tag,
       icon: "/icons/icon-192.png?v=5",
       badge: "/icon.svg?v=5",
-      data: { url: typeof payload.url === "string" ? payload.url : "/admin" },
+      data: { url: notificationTarget(payload.url) },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const candidate = new URL(
-    typeof event.notification.data?.url === "string" ? event.notification.data.url : "/admin",
-    self.location.origin,
-  );
-  // Chat pelanggan (/akun/pesan) juga tujuan notifikasi yang sah; sebelumnya
-  // semua path non-admin ditolak sehingga klik notifikasi pelanggan salah arah.
-  const isAllowedPath =
-    candidate.pathname === "/admin" ||
-    candidate.pathname.startsWith("/admin/") ||
-    candidate.pathname.startsWith("/akun/pesan");
-  const target = candidate.origin === self.location.origin && isAllowedPath
-    ? candidate.href
-    : `${self.location.origin}/admin`;
+  const target = `${self.location.origin}${notificationTarget(event.notification.data?.url)}`;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {

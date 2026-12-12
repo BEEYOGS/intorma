@@ -80,11 +80,11 @@ test("subscription mutations are rate-limited and require admin order permission
 test("background push notifications open only an in-app destination", () => {
   assert.match(serviceWorker, /self\.addEventListener\("push"/);
   assert.match(serviceWorker, /self\.addEventListener\("notificationclick"/);
-  // Tujuan notifikasi tetap dibatasi ke path internal yang dikenal. Chat pelanggan
-  // ditambahkan karena notifikasi jawaban admin mengarah ke /akun/pesan/[id].
-  assert.match(serviceWorker, /candidate\.pathname === "\/admin" \|\|/);
-  assert.match(serviceWorker, /candidate\.pathname\.startsWith\("\/admin\/"\)/);
-  assert.match(serviceWorker, /candidate\.pathname\.startsWith\("\/akun\/pesan"\)/);
-  // Host lain tidak pernah boleh menjadi tujuan; klaim origin tetap ada.
-  assert.match(serviceWorker, /candidate\.origin === self\.location\.origin/);
+  // Perilaku allowlist (path pelanggan, lajur admin, host asing, fallback
+  // beranda) diuji dengan menjalankan helper aslinya di
+  // tests/service-worker.test.ts. Di sini cukup kontrak sumbernya.
+  assert.match(serviceWorker, /const NOTIFICATION_PATHS = \[[^\]]*"\/admin"[^\]]*"\/akun\/"/);
+  assert.match(serviceWorker, /candidate\.origin !== self\.location\.origin\) return "\/"/);
+  // Tujuan tak dikenal tidak boleh jatuh ke panel admin.
+  assert.doesNotMatch(serviceWorker, /typeof event\.notification\.data\?\.url === "string"[^\n]*: "\/admin"/);
 });

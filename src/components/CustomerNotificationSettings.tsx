@@ -5,6 +5,9 @@ import { PushNotificationControl } from "@/components/PushNotificationControl";
 import { saveChatPreferences } from "@/app/chat-actions";
 import type { NotificationPreferences } from "@/lib/notification-center";
 
+/** Khusus sakelar boolean; `quietHours` (objek) punya form sendiri. */
+type BoolPrefKey = "pushEnabled" | "chatPush" | "orderPush" | "showMessagePreview" | "announcementPush" | "securityPush";
+
 /** Pengaturan notifikasi pelanggan: push perangkat + preferensi per kategori. */
 export function CustomerNotificationSettings({
   publicKey,
@@ -17,7 +20,7 @@ export function CustomerNotificationSettings({
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
 
-  const update = (key: keyof NotificationPreferences, value: boolean) => {
+  const update = (key: BoolPrefKey, value: boolean) => {
     const next = { ...prefs, [key]: value };
     setPrefs(next);
     start(async () => {
@@ -26,7 +29,7 @@ export function CustomerNotificationSettings({
     });
   };
 
-  const rows: Array<{ key: keyof NotificationPreferences; label: string; hint: string }> = [
+  const rows: Array<{ key: BoolPrefKey; label: string; hint: string }> = [
     { key: "pushEnabled", label: "Notifikasi perangkat", hint: "Kirim ke notifikasi browser/HP." },
     { key: "chatPush", label: "Pesan baru dari tim", hint: "Balasan admin atas pertanyaanmu." },
     { key: "orderPush", label: "Status pesanan & pembayaran", hint: "Saat pesanan berubah status." },

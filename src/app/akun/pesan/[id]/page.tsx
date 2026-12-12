@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ChatThread } from "@/components/ChatThread";
-import { chatTablesReady, isMember, listConversations, loadMessages } from "@/lib/chat-store";
+import { chatTablesReady, isMember, listConversations, loadMessagePage, partnerPresence } from "@/lib/chat-store";
 import { getCustomer } from "@/lib/customer-auth";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +22,11 @@ export default async function CustomerThreadPage({ params }: { params: Promise<{
   if (!(await isMember(conversationId, actor))) redirect("/akun/pesan");
 
   // Riwayat diambil di server agar pelanggan langsung melihat pesan terakhir
-  // tanpa menunggu polling pertama.
-  const [conversations, initialMessages] = await Promise.all([
+  // tanpa menunggu polling pertama. Halaman lebih lama dimuat dari klien.
+  const [conversations, page, presence] = await Promise.all([
     listConversations(actor),
-    loadMessages(conversationId, actor, { limit: 60 }),
+    loadMessagePage(conversationId, actor, {}),
+    partnerPresence(conversationId, actor),
   ]);
   const current = conversations.find((item) => item.id === conversationId);
 
@@ -34,9 +35,11 @@ export default async function CustomerThreadPage({ params }: { params: Promise<{
       <ChatThread
         conversationId={conversationId}
         actor={actor}
-        partnerName={current?.otherName ?? "Tim in.torma"}
+        partnerName={presence?.name ?? current?.otherName ?? "Tim in.torma"}
         backHref="/akun/pesan"
-        initialMessages={initialMessages}
+        initialMessages={page.messages}
+        initialHasMore={page.hasMore}
+        initialCursor={page.nextCursor}
         hasTopBar={false}
       />
     </div>

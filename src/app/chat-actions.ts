@@ -7,8 +7,12 @@ import { currentChatActor, ensureCustomerChat, sendChatMessage } from "@/lib/cha
 import { ensureDirectConversation } from "@/lib/chat-store";
 import { getCustomer } from "@/lib/customer-auth";
 import { validateMessage } from "@/lib/chat";
-import type { NotificationPreferences } from "@/lib/notification-center";
-import { saveNotificationPreferences } from "@/lib/notification-store";
+import { normalizeNotificationPreferences } from "@/lib/notification-center";
+import {
+  archiveNotification,
+  markNotificationsRead,
+  saveNotificationPreferences,
+} from "@/lib/notification-store";
 
 /**
  * Server action pendek untuk navigasi chat. Semua identitas berasal dari sesi,
@@ -49,15 +53,35 @@ export async function saveChatPreferences(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const customer = await getCustomer().catch(() => null);
   if (!customer) return { ok: false, error: "Silakan masuk terlebih dahulu." };
-  const input = (prefs ?? {}) as Record<string, unknown>;
-  const normalized: NotificationPreferences = {
-    pushEnabled: input.pushEnabled !== false,
-    chatPush: input.chatPush !== false,
-    orderPush: input.orderPush !== false,
-  };
+  const normalized = normalizeNotificationPreferences(prefs);
   await saveNotificationPreferences("customer", customer.id, normalized);
   revalidatePath("/akun/notifikasi");
   return { ok: true };
+}
+
+/**
+ * Aksi pusat notifikasi pelanggan. Penerima SELALU dari sesi; id notifikasi dari
+ * klien hanya dipakai sebagai filter, sehingga id milik orang lain tidak
+ * berpengaruh apa pun (tidak ada IDOR).
+ */
+
+export async function markNotificationsReadAction(ids?: number[]): Promise<{ ok: boolean }> {
+  const customer = await getCustomer().catch(() => null);
+  if (!customer) return { ok: false };
+  const list = Array.isArray(ids) ? ids.filter((id) => Number.isInteger(id) && id > 0) : undefined;
+  await markNotificationsRead("customer", customer.id, list);
+  revalidatePath("/akun/notifikasi");
+  revalidatePath("/akun");
+  return { ok: true };
+}
+
+export async function archiveNotificationAction(notificationId: number): Promise<{ ok: boolean }> {
+  const customer = await getCustomer().catch(() => null);
+  if (!customer) return { ok: false };
+  const ok = await archiveNotification("customer", customer.id, Number(notificationId));
+  revalidatePath("/akun/notifikasi");
+  revalidatePath("/akun");
+  return { ok };
 }
 
 /** Kirim dari form biasa (tanpa JavaScript) sebagai fallback progresif. */

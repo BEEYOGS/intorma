@@ -1,8 +1,11 @@
 import { sql } from "@/lib/db";
 import {
+  MESSAGE_PAGE_SIZE,
   TYPING_TTL_MS,
+  chronological,
   directConversationKey,
   isPositiveId,
+  isOnline,
   isTypingActive,
   participantLabel,
   type ParticipantKey,
@@ -76,7 +79,6 @@ const MEMBERSHIP =
   "exists (select 1 from conversation_participants cp where cp.conversation_id = $1::bigint " +
   "and cp.participant_kind::text = $2::text and cp.participant_id = $3::bigint)";
 
-/** Daftar percakapan pelaku, terurut aktivitas terakhir, dengan unread terhitung. */
 /**
  * Cek sekali apakah tabel chat sudah ada, agar halaman tidak 500 ketika kode
  * sudah terpasang tetapi migrasi belum dijalankan.
@@ -90,6 +92,7 @@ export async function chatTablesReady(): Promise<boolean> {
   }
 }
 
+/** Daftar percakapan pelaku, terurut aktivitas terakhir, dengan unread terhitung. */
 export async function listConversations(actor: ParticipantKey): Promise<ConversationSummary[]> {
   if (!isPositiveId(actor.id)) return [];
   const rows = (await sql.query(
@@ -225,21 +228,57 @@ export async function insertMessage(params: {
   return { ok: true, duplicate: false, message: toMessage(rows[0]) };
 }
 
+export type MessagePage = {
+  messages: ChatMessage[];
+  /** Masih ada pesan lebih lama di atas halaman ini. */
+  hasMore: boolean;
+  /** Kursor untuk meminta halaman berikutnya ke atas (id pesan tertua). */
+  nextCursor: number | null;
+};
+
 export async function loadMessages(
   conversationId: number,
   actor: ParticipantKey,
-  options: { afterId?: number; limit?: number } = {},
+  options: { afterId?: number; beforeId?: number; limit?: number } = {},
 ): Promise<ChatMessage[]> {
-  if (!isPositiveId(conversationId) || !isPositiveId(actor.id)) return [];
-  const limit = Math.min(200, Math.max(1, options.limit ?? 100));
+  const page = await loadMessagePage(conversationId, actor, options);
+  return page.messages;
+}
+
+/**
+ * Riwayat pesan dengan kursor dua arah. `beforeId` memuat halaman lebih lama
+ * (gulir ke atas); `afterId` memuat pesan baru. Keanggotaan pelaku selalu ikut
+ * di klausa `where`, jadi id dari klien tidak pernah menjadi bukti akses.
+ */
+export async function loadMessagePage(
+  conversationId: number,
+  actor: ParticipantKey,
+  options: { afterId?: number; beforeId?: number; limit?: number } = {},
+): Promise<MessagePage> {
+  if (!isPositiveId(conversationId) || !isPositiveId(actor.id)) {
+    return { messages: [], hasMore: false, nextCursor: null };
+  }
+  const limit = Math.min(200, Math.max(1, options.limit ?? MESSAGE_PAGE_SIZE));
   const afterId = isPositiveId(options.afterId) ? options.afterId : 0;
+  const beforeId = isPositiveId(options.beforeId) ? options.beforeId : 0;
   const rows = (await sql.query(
     `select ${MESSAGE_COLUMNS} from messages m
-      where m.conversation_id = $1 and m.id > $4 and ${MEMBERSHIP}
+      where m.conversation_id = $1 and m.id > $4 and ($6::bigint = 0 or m.id < $6::bigint)
+        and ${MEMBERSHIP}
       order by m.id desc limit $5`,
-    [conversationId, actor.kind, actor.id, afterId, limit],
+    // +1 baris: cukup untuk mengetahui apakah masih ada halaman lebih lama,
+    // tanpa count(*) terpisah yang memindai seluruh percakapan.
+    [conversationId, actor.kind, actor.id, afterId, limit + 1, beforeId],
   )) as Array<Record<string, unknown>>;
-  return rows.map(toMessage).reverse();
+
+  const hasMore = rows.length > limit;
+  const page = rows.slice(0, limit).map(toMessage);
+  const messages = chronological(page);
+  return {
+    messages,
+    hasMore,
+    nextCursor: hasMore && messages.length ? messages[0].id : null,
+  };
 }
 
 /** Tanda terima dibaca hanya untuk pesan lawan bicara. */
@@ -340,6 +379,43 @@ export async function conversationMuted(conversationId: number, actor: Participa
   )) as Array<{ muted_until: unknown }>;
   const until = toIso(rows[0]?.muted_until);
   return Boolean(until) && new Date(String(until)).getTime() > Date.now();
+}
+
+export type PartnerPresence = {
+  name: string;
+  online: boolean;
+  typing: boolean;
+  lastSeenAt: string | null;
+};
+
+/**
+ * Presence & mengetik lawan bicara. Ephemeral dan best-effort: hanya dibaca
+ * dari kolom yang sudah ada, tidak pernah disimpan sebagai riwayat aktivitas.
+ */
+export async function partnerPresence(
+  conversationId: number,
+  actor: ParticipantKey,
+  now: Date = new Date(),
+): Promise<PartnerPresence | null> {
+  if (!isPositiveId(conversationId) || !isPositiveId(actor.id)) return null;
+  const rows = (await sql.query(
+    `select cp.participant_kind, cp.display_name, cp.last_seen_at, cp.typing_until
+       from conversation_participants cp
+      where cp.conversation_id = $1::bigint
+        and not (cp.participant_kind::text = $2::text and cp.participant_id = $3::bigint)
+        and ${MEMBERSHIP}
+      order by cp.joined_at limit 1`,
+    [conversationId, actor.kind, actor.id],
+  )) as Array<Record<string, unknown>>;
+  const row = rows[0];
+  if (!row) return null;
+  const lastSeenAt = toIso(row.last_seen_at);
+  return {
+    name: participantLabel(row.display_name, toKind(row.participant_kind)),
+    online: isOnline(lastSeenAt, now),
+    typing: isTypingActive({ typingUntil: (row.typing_until ?? null) as string | null }, now),
+    lastSeenAt,
+  };
 }
 
 /** Admin aktif pertama; dipakai untuk merutekan pelanggan baru. */

@@ -82,6 +82,7 @@ export default async function PortalPage({
           <div className="flex flex-wrap items-center gap-2">
             <StartConversationButton />
             <Link href="/akun/pesan" className="btn btn-ghost min-h-12 text-xs sm:min-h-10">Pesan</Link>
+            <Link href="/akun/notifikasi" className="btn btn-ghost min-h-12 text-xs sm:min-h-10">Notifikasi</Link>
             <Link href="/portal/files" className="btn btn-ghost min-h-12 text-xs sm:min-h-10">File saya</Link>
             <Link href="/order" className="btn btn-primary min-h-12 text-xs sm:min-h-10">+ Pesan baru</Link>
             <form action={logoutCustomer}>

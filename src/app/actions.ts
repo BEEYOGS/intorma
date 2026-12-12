@@ -59,7 +59,7 @@ import {
   MidtransChargeError,
   type PaymentMethod,
 } from "@/lib/payment";
-import { sendAdminPush } from "@/lib/push-notifications";
+import { dispatchAdminNotification } from "@/lib/push-notifications";
 import { sendWA, siteUrl } from "@/lib/wa";
 import {
   RESET_COOKIE,
@@ -549,11 +549,14 @@ export async function createOrder(_prev: OrderState, f: FormData): Promise<Order
   const discountAmount = order.discount_amount;
 
   await sql`insert into order_events (order_id, status, note) values (${order.id}, 'menunggu', 'Pesanan diterima')`;
-  await sendAdminPush({
+  await dispatchAdminNotification({
+    category: "order",
     title: "Pesanan baru",
-    body: "Ada pesanan baru yang perlu ditinjau.",
-    url: "/admin",
-    tag: "new-order",
+    preview: `Pesanan ${order.code} masuk dan perlu ditinjau.`,
+    genericBody: "Ada pesanan baru yang perlu ditinjau.",
+    href: "/admin",
+    // Satu pesanan = satu notifikasi, meski pengiriman form diulang.
+    dedupeKey: `order:${order.code}:created`,
   }).catch((error) => console.error("new order push notification failed", error));
   if (finalPrice != null) {
     await sql`

@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, CheckCheck, Clock, RotateCcw, Send } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, Clock, LoaderCircle, RotateCcw, Send } from "lucide-react";
 import { MESSAGE_MAX_LENGTH, linkifyMessage, messageStatus, type ParticipantKey } from "@/lib/chat";
 import type { ChatMessage } from "@/lib/chat-store";
 
 /**
  * Utas percakapan. Pesan diambil lewat polling yang berhenti saat tab tidak
  * terlihat, sehingga tidak ada koneksi persisten yang membebani database.
+ * Polling tidak pernah menulis ke database; penandaan "dibaca" dikirim terpisah
+ * saat utas dibuka dan saat tab kembali terlihat.
  */
 
 type PendingMessage = {
@@ -19,9 +21,20 @@ type PendingMessage = {
   error?: string;
 };
 
+type Presence = { name: string; online: boolean; typing: boolean } | null;
+
+type ChatPayload = {
+  messages?: ChatMessage[];
+  hasMore?: boolean;
+  nextCursor?: number | null;
+  presence?: Presence;
+  error?: string;
+};
+
 const POLL_ACTIVE_MS = 4000;
 const POLL_IDLE_MS = 15000;
 const IDLE_AFTER_MS = 60_000;
+const TYPING_SEND_MS = 3000;
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
@@ -44,6 +57,8 @@ export function ChatThread({
   partnerName,
   backHref,
   initialMessages,
+  initialHasMore = false,
+  initialCursor = null,
   hasTopBar = true,
 }: {
   conversationId: number;
@@ -51,6 +66,10 @@ export function ChatThread({
   partnerName: string;
   backHref: string;
   initialMessages: ChatMessage[];
+  /** Ada riwayat lebih lama di atas halaman pertama. */
+  initialHasMore?: boolean;
+  /** Kursor id pesan tertua untuk memuat halaman lebih lama. */
+  initialCursor?: number | null;
   /** Pelanggan membuka utas tanpa TopBar, jadi tinggi topbar tidak boleh dikurangi. */
   hasTopBar?: boolean;
 }) {
@@ -59,11 +78,17 @@ export function ChatThread({
   const [draft, setDraft] = useState("");
   const [offline, setOffline] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [presence, setPresence] = useState<Presence>(null);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [cursor, setCursor] = useState<number | null>(initialCursor);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState("");
   const lastIdRef = useRef(initialMessages.at(-1)?.id ?? 0);
   const lastActivityRef = useRef(Date.now());
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const pinnedRef = useRef(true);
+  const lastTypingSentRef = useRef(0);
 
   const scrollToBottom = useCallback((smooth = true) => {
     const node = scrollerRef.current;
@@ -98,6 +123,23 @@ export function ChatThread({
     if (fromPartner) setAnnounce("Pesan baru masuk");
   }, [actor.id, actor.kind]);
 
+  /** Tandai dibaca: dipanggil saat membuka utas dan saat tab kembali terlihat. */
+  const markRead = useCallback(async () => {
+    try {
+      await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "read", conversationId }),
+      });
+    } catch {
+      // Offline: tanda dibaca dikirim lagi saat tab kembali terlihat.
+    }
+  }, [conversationId]);
+
+  useEffect(() => {
+    void markRead();
+  }, [markRead]);
+
   // Polling adaptif: cepat saat aktif, melambat saat diam, berhenti saat tab
   // tidak terlihat atau browser offline.
   useEffect(() => {
@@ -127,10 +169,14 @@ export function ChatThread({
           return;
         }
         if (!response.ok) throw new Error("poll failed");
-        const payload = (await response.json()) as { messages?: ChatMessage[] };
+        const payload = (await response.json()) as ChatPayload;
         if (cancelled) return;
         setOffline(false);
+        setPresence(payload.presence ?? null);
         mergeMessages(payload.messages ?? []);
+        if ((payload.messages ?? []).some((message) => message.senderKind !== actor.kind || message.senderId !== actor.id)) {
+          void markRead();
+        }
       } catch {
         if (!cancelled) setOffline(true);
       } finally {
@@ -142,6 +188,7 @@ export function ChatThread({
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         lastActivityRef.current = Date.now();
+        void markRead();
       }
     };
     document.addEventListener("visibilitychange", onVisible);
@@ -150,11 +197,56 @@ export function ChatThread({
       if (timer) clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [conversationId, mergeMessages]);
+  }, [conversationId, mergeMessages, markRead, actor.id, actor.kind]);
 
   useEffect(() => {
     if (pinnedRef.current) scrollToBottom();
   }, [messages.length, pending.length, scrollToBottom]);
+
+  /** Halaman riwayat lebih lama; posisi gulir dipertahankan agar tidak melompat. */
+  const loadOlder = useCallback(async () => {
+    if (!cursor || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderError("");
+    const node = scrollerRef.current;
+    const previousHeight = node?.scrollHeight ?? 0;
+    try {
+      const response = await fetch(`/api/chat?conversation=${conversationId}&before=${cursor}`, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error("older failed");
+      const payload = (await response.json()) as ChatPayload;
+      setMessages((current) => {
+        const seen = new Set(current.map((message) => message.id));
+        const fresh = (payload.messages ?? []).filter((message) => !seen.has(message.id));
+        return fresh.length ? [...fresh, ...current].sort((a, b) => a.id - b.id) : current;
+      });
+      setHasMore(Boolean(payload.hasMore));
+      setCursor(payload.nextCursor ?? null);
+      // Pertahankan titik baca: selisih tinggi setelah render ditambahkan kembali.
+      requestAnimationFrame(() => {
+        if (!node) return;
+        node.scrollTop = node.scrollHeight - previousHeight;
+      });
+    } catch {
+      setOlderError("Riwayat lama gagal dimuat.");
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [conversationId, cursor, loadingOlder]);
+
+  const sendTyping = useCallback(() => {
+    const now = Date.now();
+    if (now - lastTypingSentRef.current < TYPING_SEND_MS) return;
+    lastTypingSentRef.current = now;
+    void fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "typing", conversationId }),
+      keepalive: true,
+    }).catch(() => undefined);
+  }, [conversationId]);
 
   const send = useCallback(async (body: string, clientRequestId: string) => {
     const trimmed = body.trim();
@@ -214,7 +306,19 @@ export function ChatThread({
     inputRef.current?.focus();
   }, [draft, send]);
 
+  const retry = useCallback((item: PendingMessage) => {
+    void send(item.body, item.clientRequestId);
+  }, [send]);
+
   const ordered = useMemo(() => messages, [messages]);
+
+  const statusLabel = offline
+    ? "Menghubungkan ulangâ€¦"
+    : presence?.typing
+      ? "sedang mengetikâ€¦"
+      : presence?.online
+        ? "online"
+        : "Percakapan langsung";
 
   return (
     <div
@@ -230,8 +334,15 @@ export function ChatThread({
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{partnerName}</p>
-          <p className="text-2xs text-[var(--text-3)]">
-            {offline ? "Menghubungkan ulang…" : "Percakapan langsung"}
+          <p className="text-2xs text-[var(--text-3)]" aria-live="polite">
+            {presence?.online && !offline ? (
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+                {statusLabel}
+              </span>
+            ) : (
+              statusLabel
+            )}
           </p>
         </div>
       </div>
@@ -251,6 +362,25 @@ export function ChatThread({
         aria-label={`Percakapan dengan ${partnerName}`}
         aria-live="polite"
       >
+        {hasMore && (
+          <div className="mb-3 flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={() => void loadOlder()}
+              disabled={loadingOlder}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-sharp)] border border-[var(--border)] px-3 text-xs text-[var(--text-2)] transition-colors hover:bg-[var(--panel-2)] disabled:opacity-60"
+            >
+              {loadingOlder ? <LoaderCircle aria-hidden className="h-3.5 w-3.5 animate-spin" /> : null}
+              {loadingOlder ? "Memuat riwayatâ€¦" : "Muat pesan sebelumnya"}
+            </button>
+            {olderError && (
+              <p role="alert" className="text-2xs text-danger">
+                {olderError}
+              </p>
+            )}
+          </div>
+        )}
+
         {ordered.length === 0 && pending.length === 0 && (
           <p className="mx-auto max-w-xs py-10 text-center text-xs leading-5 text-[var(--text-3)]">
             Belum ada pesan. Tulis pertanyaanmu tentang pesanan, bahan, atau waktu pengerjaan.
@@ -323,14 +453,14 @@ export function ChatThread({
               <div className="mt-1 flex items-center justify-end gap-2 text-2xs text-white/80">
                 {item.state === "pending" ? (
                   <span className="inline-flex items-center gap-1">
-                    <Clock aria-hidden className="h-3 w-3" /> Mengirim…
+                    <Clock aria-hidden className="h-3 w-3" /> Mengirimâ€¦
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1" role="alert">
                     <span>{item.error}</span>
                     <button
                       type="button"
-                      onClick={() => void send(item.body, item.clientRequestId)}
+                      onClick={() => retry(item)}
                       className="inline-flex min-h-6 items-center gap-1 rounded px-1 underline underline-offset-2"
                     >
                       <RotateCcw aria-hidden className="h-3 w-3" /> Coba lagi
@@ -341,6 +471,17 @@ export function ChatThread({
             </div>
           </div>
         ))}
+
+        {presence?.typing && !offline && (
+          <p className="mb-1.5 flex items-center gap-1 text-2xs text-[var(--text-3)]" aria-hidden>
+            <span className="inline-flex gap-0.5">
+              <span className="h-1 w-1 animate-bounce rounded-full bg-current [animation-delay:-0.2s]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-current [animation-delay:-0.1s]" />
+              <span className="h-1 w-1 animate-bounce rounded-full bg-current" />
+            </span>
+            {partnerName} sedang mengetikâ€¦
+          </p>
+        )}
       </div>
 
       <form
@@ -359,7 +500,10 @@ export function ChatThread({
             id="chat-draft"
             ref={inputRef}
             value={draft}
-            onChange={(event) => setDraft(event.target.value.slice(0, MESSAGE_MAX_LENGTH))}
+            onChange={(event) => {
+              setDraft(event.target.value.slice(0, MESSAGE_MAX_LENGTH));
+              if (event.target.value.trim()) sendTyping();
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -368,7 +512,7 @@ export function ChatThread({
             }}
             rows={1}
             maxLength={MESSAGE_MAX_LENGTH}
-            placeholder="Tulis pesan…"
+            placeholder="Tulis pesanâ€¦"
             aria-describedby="chat-counter"
             className="input max-h-32 min-h-11 flex-1 resize-none py-2.5 text-sm"
           />

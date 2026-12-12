@@ -48,7 +48,11 @@ test("animasi chat menghormati prefers-reduced-motion", () => {
 
 test("utas memuat riwayat di server dan tidak memotong tinggi topbar yang tidak ada", () => {
   const customer = read("src/app/akun/pesan/[id]/page.tsx");
-  assert.match(customer, /loadMessages\(conversationId, actor/);
-  assert.match(customer, /initialMessages=\{initialMessages\}/);
+  // Riwayat selalu diambil di server dengan keanggotaan pelaku (bukan id URL).
+  assert.match(customer, /loadMessagePage\(conversationId, actor/);
+  assert.match(customer, /initialMessages=\{page\.messages\}/);
+  // Paginasi riwayat lama diteruskan ke klien, bukan dipotong diam-diam.
+  assert.match(customer, /initialHasMore=\{page\.hasMore\}/);
+  assert.match(customer, /initialCursor=\{page\.nextCursor\}/);
   assert.match(customer, /hasTopBar=\{false\}/);
 });

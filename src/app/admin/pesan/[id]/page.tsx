@@ -3,7 +3,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { ChatThread } from "@/components/ChatThread";
 import { currentAdmin, requireAdminPermission } from "@/lib/auth";
 import { TAB_PERMISSIONS } from "@/lib/admin-tabs";
-import { chatTablesReady, isMember, listConversations, loadMessages } from "@/lib/chat-store";
+import { chatTablesReady, isMember, loadMessagePage, partnerPresence } from "@/lib/chat-store";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Percakapan", robots: { index: false } };
@@ -22,20 +22,21 @@ export default async function AdminThreadPage({ params }: { params: Promise<{ id
   const key = { kind: "admin" as const, id: Number(actor.id) };
   if (!(await isMember(conversationId, key))) redirect("/admin/pesan");
 
-  const [conversations, initialMessages] = await Promise.all([
-    listConversations(key),
-    loadMessages(conversationId, key, { limit: 60 }),
+  const [page, presence] = await Promise.all([
+    loadMessagePage(conversationId, key, {}),
+    partnerPresence(conversationId, key),
   ]);
-  const current = conversations.find((item) => item.id === conversationId);
 
   return (
     <AdminShell active="messages">
       <ChatThread
         conversationId={conversationId}
         actor={key}
-        partnerName={current?.otherName ?? "Pelanggan"}
+        partnerName={presence?.name ?? "Pelanggan"}
         backHref="/admin/pesan"
-        initialMessages={initialMessages}
+        initialMessages={page.messages}
+        initialHasMore={page.hasMore}
+        initialCursor={page.nextCursor}
       />
     </AdminShell>
   );
