@@ -218,7 +218,7 @@ export function AdminFieldPage() {
                   className={cx(
                     'rounded-md border px-2 py-1.5 font-mono text-[10px] font-semibold',
                     statusFilter === value
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                   )}
                 >

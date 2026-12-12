@@ -21,12 +21,12 @@ const CATEGORY_TABS: Array<{
   {
     key: 'all',
     label: 'Semua',
-    activeClass: 'bg-[var(--accent)] text-white border-[var(--accent)]',
+    activeClass: 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]',
   },
   {
     key: 'design',
     label: 'Desain',
-    activeClass: 'bg-[var(--accent)] text-white border-[var(--accent)]',
+    activeClass: 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]',
   },
   {
     key: 'print',
@@ -36,7 +36,7 @@ const CATEGORY_TABS: Array<{
   {
     key: 'other',
     label: 'Konsultasi',
-    activeClass: 'bg-[var(--accent)] text-white border-[var(--accent)]',
+    activeClass: 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]',
   },
 ];
 
@@ -302,7 +302,7 @@ export function ServiceCombobox({
                     onClick={() => setCatFilter(tab.key)}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
                         : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                     }`}
                   >

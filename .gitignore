@@ -12,3 +12,8 @@ coverage/
 *.zip
 .env*
 !.env.example
+
+# Artefak lokal (build server, browser headless, tooling preview)
+dist-server/
+browser/
+.tools/

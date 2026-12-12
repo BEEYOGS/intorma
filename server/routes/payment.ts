@@ -26,6 +26,7 @@ import { isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
 import { orderLookupLimiter, writeLimiter, webhookLimiter } from '../lib/rate-limit';
+import { midtransWebhookRequestSchema, paymentChargeRequestSchema } from '../lib/request-schemas';
 
 export function mountPaymentRoutes(app: express.Express): void {
   // Midtrans Payment Charge (QRIS / Virtual Account)
@@ -34,9 +35,13 @@ export function mountPaymentRoutes(app: express.Express): void {
     if (!env.midtrans.enabled) {
       return res.status(503).json({ error: 'Payment gateway Midtrans belum diaktifkan.' });
     }
-    const code = normalizeCode(String(req.body?.code ?? ''));
+    const parsedBody = paymentChargeRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? 'Permintaan pembayaran tidak valid.' });
+    }
+    const code = normalizeCode(parsedBody.data.code);
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
-    const method = String(req.body?.method ?? 'qris') as GatewayPaymentMethod;
+    const method: GatewayPaymentMethod = parsedBody.data.method;
     const order = await storeRepo.getOrderByCode(code);
     const isAdmin = verifyAdminHeader(req).ok;
     if (!order || (!isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa))) {
@@ -130,17 +135,19 @@ export function mountPaymentRoutes(app: express.Express): void {
       orderAmount: order.price,
     }));
     if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
-      const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
-      if (!updated) return res.status(409).json({ ok: false, error: 'Invoice tidak lagi cocok dengan pesanan.' });
-      await storeRepo.addAudit('midtrans', 'PAYMENT_SETTLED', order.code, pending.order_id_used);
-      await notifyCustomer(order.wa, {
-        title: `Pembayaran ${order.code} lunas`,
-        body: 'Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.',
-        url: `/lacak/${order.code}`,
-        tag: `paid-${order.code}`,
-        data: { kind: 'payment-settled', orderCode: order.code },
-      });
-      return res.json({ ok: true, paid: true, status: updated.status });
+      const settlement = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
+      if (!settlement) return res.status(409).json({ ok: false, error: 'Invoice tidak lagi cocok dengan pesanan.' });
+      if (settlement.newlySettled) {
+        await storeRepo.addAudit('midtrans', 'PAYMENT_SETTLED', order.code, pending.order_id_used);
+        await notifyCustomer(settlement.order.wa, {
+          title: `Pembayaran ${order.code} lunas`,
+          body: 'Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.',
+          url: `/lacak/${order.code}`,
+          tag: `paid-${order.code}`,
+          data: { kind: 'payment-settled', orderCode: order.code },
+        });
+      }
+      return res.json({ ok: true, paid: true, status: settlement.order.status });
     }
 
     res.json({
@@ -157,15 +164,11 @@ export function mountPaymentRoutes(app: express.Express): void {
   app.post('/api/payment/webhook', webhookLimiter(), async (req, res) => {
     const env = getEnv();
     if (!env.midtrans.enabled) return res.status(503).json({ ok: false });
-    const body = req.body ?? {};
-    const orderId = String(body.order_id ?? '');
-    const statusCode = String(body.status_code ?? '');
-    const grossAmount = String(body.gross_amount ?? '');
-    const signature = String(body.signature_key ?? '');
-
-    if (!orderId || !statusCode || !grossAmount || !signature) {
-      return res.status(400).json({ ok: false, error: 'Payload tidak lengkap.' });
+    const parsedBody = midtransWebhookRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ ok: false, error: parsedBody.error.issues[0]?.message ?? 'Payload tidak valid.' });
     }
+    const { order_id: orderId, status_code: statusCode, gross_amount: grossAmount, signature_key: signature } = parsedBody.data;
     if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) {
       return res.status(403).json({ ok: false, error: 'Signature tidak cocok.' });
     }
@@ -193,10 +196,10 @@ export function mountPaymentRoutes(app: express.Express): void {
       orderAmount: order.price,
     }));
     if (isMidtransSettled(txStatus) && invoiceMatches) {
-      const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
-      if (updated) {
+      const settlement = await storeRepo.settleMidtransOrder(orderCode, orderId);
+      if (settlement?.newlySettled) {
         await storeRepo.addAudit('midtrans', 'WEBHOOK_SETTLED', orderCode, orderId);
-        await notifyCustomer(updated.wa, {
+        await notifyCustomer(settlement.order.wa, {
           title: `Pembayaran ${orderCode} lunas`,
           body: 'Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.',
           url: `/lacak/${orderCode}`,

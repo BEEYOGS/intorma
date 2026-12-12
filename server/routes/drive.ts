@@ -17,6 +17,7 @@ import {
   verifyUploadToken,
 } from '../gateways/drive';
 import { trustedUploadOrigin } from '../../src/lib/gateway-config';
+import { driveUploadFinalizeRequestSchema, driveUploadInitRequestSchema } from '../lib/request-schemas';
 
 export function mountDriveRoutes(app: express.Express): void {
   // Google Drive Direct Upload Session & Endpoints
@@ -40,12 +41,11 @@ export function mountDriveRoutes(app: express.Express): void {
     if (!tokenData) {
       return res.status(401).json({ error: 'Token sesi upload kedaluwarsa.' });
     }
-    const fileName = String(req.body?.fileName ?? '').trim().slice(0, 200);
-    const mimeType = String(req.body?.mimeType ?? 'application/octet-stream').trim();
-    const fileSize = Number(req.body?.fileSize ?? 0);
-    if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 200 * 1024 * 1024) {
-      return res.status(400).json({ error: 'Nama atau ukuran file tidak valid (maks 200 MB).' });
+    const parsedBody = driveUploadInitRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? 'Nama atau ukuran file tidak valid (maks 200 MB).' });
     }
+    const { fileName, mimeType, fileSize } = parsedBody.data;
     try {
       const origin = trustedUploadOrigin(req.headers.origin, env.siteUrl, env.isProduction);
       const session = await initDriveResumableUpload({
@@ -71,10 +71,11 @@ export function mountDriveRoutes(app: express.Express): void {
     if (!tokenData) {
       return res.status(401).json({ error: 'Token sesi upload kedaluwarsa.' });
     }
-    const driveFileId = String(req.body?.driveFileId ?? '').trim();
-    if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) {
-      return res.status(400).json({ error: 'ID file Google Drive tidak valid.' });
+    const parsedBody = driveUploadFinalizeRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? 'ID file Google Drive tidak valid.' });
     }
+    const { driveFileId } = parsedBody.data;
     try {
       const meta = await getDriveFileMeta(driveFileId);
       const code = `u${tokenData.sessionId.slice(0, 6)}${Date.now().toString(36)}`;

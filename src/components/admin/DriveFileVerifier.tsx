@@ -130,7 +130,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
             type="button"
             onClick={() => runVerify()}
             disabled={!canVerify || state.kind === 'loading'}
-            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer dark:bg-white dark:text-black dark:hover:bg-neutral-200"
+            className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-md bg-[var(--accent)] px-3.5 py-2 text-xs font-semibold text-[var(--on-accent)] transition-colors hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer dark:bg-white dark:text-black dark:hover:bg-neutral-200"
           >
             {state.kind === 'loading' ? (
               <Loader2 className="size-3.5 animate-spin" />

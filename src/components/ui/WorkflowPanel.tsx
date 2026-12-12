@@ -223,7 +223,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               onClick={() => setStage(entry.value)}
               className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors disabled:opacity-50 ${
                 active
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >

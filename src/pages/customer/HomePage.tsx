@@ -23,8 +23,6 @@ import { BorderBeam } from '../../components/ui/magic/border-beam';
 import { NumberTicker } from '../../components/ui/magic/number-ticker';
 import { MagicCard } from '../../components/ui/magic/magic-card';
 import { BlurFade } from '../../components/ui/magic/blur-fade';
-import { AnimatedGradientText } from '../../components/ui/magic/animated-gradient-text';
-import { shimmerButtonClasses, ShimmerLayer } from '../../components/ui/magic/shimmer-button';
 import { GlowCard } from '../../components/ui/nyx/glow-card';
 import { ShiningCard } from '../../components/ui/nyx/shining-card';
 import { HaloRing } from '../../components/ui/nyx/halo-ring';
@@ -53,28 +51,28 @@ const WORKFLOW_STEPS = [
     num: '01',
     title: 'Pilih & atur spesifikasi',
     desc: 'Tentukan layanan, ukuran, bahan, dan finishing yang kamu butuhkan.',
-    color: '#a5b4fc',
+    color: '#fafafa',
     icon: Palette,
   },
   {
     num: '02',
     title: 'Lihat total otomatis',
     desc: 'Rincian biaya dan estimasi hari kerja muncul seketika, tanpa menebak.',
-    color: '#67e8f9',
+    color: '#d4d4d8',
     icon: Timer,
   },
   {
     num: '03',
     title: 'Bayar & konfirmasi',
     desc: 'Transfer sesuai tagihan, lalu konfirmasi lewat halaman lacak atau WhatsApp.',
-    color: '#fcd34d',
+    color: '#a1a1aa',
     icon: Wallet,
   },
   {
     num: '04',
     title: 'Produksi & pantau',
     desc: 'Ikuti progres tiap tahap sampai pesanan siap dikirim ke lokasimu.',
-    color: '#6ee7b7',
+    color: '#f4f4f5',
     icon: Printer,
   },
 ];
@@ -155,42 +153,10 @@ export function HomePage() {
   const categories = Array.from(new Set(services.map((service) => service.category)));
 
   const stats = [
-    {
-      label: 'Layanan',
-      value: services.length,
-      decimals: 0,
-      suffix: '',
-      color: 'var(--brand-1)',
-      soft: 'var(--brand-1-soft)',
-      icon: Palette,
-    },
-    {
-      label: 'Mulai dari',
-      value: minDays,
-      decimals: 0,
-      suffix: ' hari',
-      color: 'var(--brand-2)',
-      soft: 'var(--brand-2-soft)',
-      icon: Timer,
-    },
-    {
-      label: 'Ulasan',
-      value: approvedReviews.length,
-      decimals: 0,
-      suffix: '',
-      color: 'var(--brand-3)',
-      soft: 'var(--brand-3-soft)',
-      icon: Star,
-    },
-    {
-      label: 'Rating',
-      value: rating,
-      decimals: 1,
-      suffix: ' /5',
-      color: 'var(--brand-4)',
-      soft: 'var(--brand-4-soft)',
-      icon: Sparkles,
-    },
+    { label: 'Layanan aktif', value: services.length, decimals: 0, suffix: '' },
+    { label: 'Waktu tercepat', value: minDays, decimals: 0, suffix: ' hari' },
+    { label: 'Ulasan klien', value: approvedReviews.length, decimals: 0, suffix: '' },
+    { label: 'Rating rata-rata', value: rating, decimals: 1, suffix: ' / 5' },
   ];
 
   return (
@@ -199,179 +165,180 @@ export function HomePage() {
 
       <main id="konten" className="flex-1">
         {/* ---------------- Hero ---------------- */}
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="surface-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
-          <GrainyBackground opacity={0.12} />
+        <section className="relative isolate overflow-hidden border-b border-[var(--border)] bg-[var(--bg)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-40 dark:opacity-20"
+            style={{
+              backgroundImage:
+                'linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)',
+              backgroundSize: '56px 56px',
+              maskImage: 'linear-gradient(to bottom, black, transparent 72%)',
+            }}
+          />
+          <div className="shell relative py-3 sm:py-12 lg:py-16">
+            <div className="grid items-center gap-4 sm:gap-10 lg:grid-cols-12 lg:gap-12">
+              <div className="flex flex-col items-start lg:col-span-6">
+                <p className="inline-flex items-center gap-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--text-secondary)] sm:text-[11px]">
+                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--text-primary)]" />
+                  Studio desain &amp; cetak · Indonesia
+                </p>
 
-          <div className="shell relative grid gap-12 py-12 sm:py-16 lg:grid-cols-12 lg:gap-14 lg:py-24">
-            <div className="flex flex-col justify-center lg:col-span-7">
-              <p className="inline-flex w-fit items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)]/70 px-3 py-1.5 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-secondary)] backdrop-blur">
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-[var(--brand-5)] opacity-70" />
-                  <span className="relative inline-flex size-2 rounded-full bg-[var(--brand-5)]" />
-                </span>
-                Studio desain &amp; cetak · Indonesia
-              </p>
+                <h1 className="mt-3 max-w-[12ch] font-display text-[clamp(2.75rem,11vw,3rem)] font-semibold leading-[0.9] tracking-[-0.075em] text-balance sm:mt-6 sm:text-[clamp(3.35rem,8vw,6.5rem)] sm:leading-[0.91]">
+                  Ide kamu,<br />
+                  dibikin{' '}
+                  <span className="relative inline-block whitespace-nowrap">
+                    kelihatan<span aria-hidden="true">.</span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute -bottom-1 left-0 h-[5px] w-full bg-[var(--text-primary)]"
+                    />
+                  </span>
+                </h1>
 
-              <h1 className="display-1 mt-6 text-balance">
-                Ide kamu, dibikin{' '}
-                <AnimatedGradientText className="animate-gradient">
-                  kelihatan.
-                </AnimatedGradientText>
-              </h1>
+                <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--text-secondary)] sm:mt-6 sm:text-base sm:leading-7">
+                  Dari desain sampai cetak, spesifikasi dan harga selalu jelas.
+                </p>
 
-              <p className="lede mt-6 max-w-xl">
-                Desain identitas visual, materi kampanye, dan produksi cetak dalam satu alur
-                terstruktur. Atur spesifikasi, lihat total biaya secara langsung, dan pantau
-                progres produksi tanpa bolak-balik bertanya.
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <AppLink href="/order" className={shimmerButtonClasses('btn-lg')}>
-                  <ShimmerLayer />
-                  <span className="relative z-10 inline-flex items-center gap-2">
+                <div className="mt-4 flex flex-wrap items-center gap-3 sm:mt-7">
+                  <AppLink href="/order" className="btn btn-primary btn-lg">
                     Mulai pesan
                     <ArrowRight aria-hidden="true" className="size-4" />
-                  </span>
-                </AppLink>
-                <AppLink href="/katalog" className="btn btn-outline btn-lg">
-                  <span>Jelajahi katalog</span>
-                  <ArrowUpRight aria-hidden="true" className="size-4" />
-                </AppLink>
+                  </AppLink>
+                  <AppLink
+                    href="/katalog"
+                    className="inline-flex min-h-12 items-center gap-2 px-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                  >
+                    Lihat katalog
+                    <ArrowUpRight aria-hidden="true" className="size-4" />
+                  </AppLink>
+                </div>
               </div>
 
-              <dl className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {stats.map((stat) => {
-                  const Icon = stat.icon;
-                  return (
-                    <div
-                      key={stat.label}
-                      className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)]/80 p-3.5 backdrop-blur transition-colors hover:border-[var(--accent)]"
-                    >
-                      <dt className="flex items-center gap-1.5">
-                        <span
-                          className="inline-flex size-5 items-center justify-center rounded-full"
-                          style={{ background: stat.soft, color: stat.color }}
-                        >
-                          <Icon className="size-3" />
-                        </span>
-                        <span className="eyebrow">{stat.label}</span>
-                      </dt>
-                      <dd className="mt-2 font-display text-xl font-semibold tabular-nums">
-                        <NumberTicker
-                          value={stat.value}
-                          decimalPlaces={stat.decimals}
-                          suffix={stat.suffix}
-                        />
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </div>
-
-            <div className="lg:col-span-5">
-              {activeHeroService && (
-                <BlurFade delay={0.08}>
-                  <div className="relative rounded-[var(--radius-xl)]">
-                    <BorderBeam duration={9} borderWidth={1.5} />
-                    <div className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-pop)]">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
-                        <span className="eyebrow">Pratinjau</span>
-                        <div
-                          role="tablist"
-                          aria-label="Pilih pratinjau layanan"
-                          className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] p-1"
-                        >
-                          {showcaseServices.map((service, index) => {
-                            const selected = index === heroIdx;
-                            return (
-                              <button
-                                key={service.id}
-                                type="button"
-                                role="tab"
-                                aria-selected={selected}
-                                onClick={() => setHeroIdx(index)}
-                                className={
-                                  selected
-                                    ? 'shrink-0 cursor-pointer rounded-full bg-[var(--accent-soft)] px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--accent)] ring-1 ring-[var(--accent)]/40'
-                                    : 'shrink-0 cursor-pointer rounded-full px-3 py-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-secondary)] transition-colors hover:text-[var(--accent)]'
-                                }
-                              >
-                                {HERO_TAB_LABELS[service.id] ?? service.name.split(' ')[0]}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
+              <div className="lg:col-span-6">
+                {activeHeroService && (
+                  <BlurFade delay={0.06}>
+                    <article className="relative isolate overflow-hidden rounded-[var(--radius-xl)] bg-[var(--text-primary)] text-[var(--bg)] shadow-[var(--shadow-pop)]">
                       <div
-                        className="relative flex min-h-[240px] items-center justify-center overflow-hidden px-8 py-10"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 opacity-[0.12]"
                         style={{
                           backgroundImage:
-                            'radial-gradient(120% 110% at 50% 0%, ' +
-                            activeCategory.soft +
-                            ', transparent 68%)',
+                            'linear-gradient(to right, var(--bg) 1px, transparent 1px), linear-gradient(to bottom, var(--bg) 1px, transparent 1px)',
+                          backgroundSize: '32px 32px',
+                          maskImage: 'radial-gradient(ellipse at 50% 45%, black 15%, transparent 78%)',
                         }}
-                      >
-                        <HaloRing
-                          className="absolute size-[220px]"
-                          ringClassName="opacity-60"
-                          duration={18}
-                        />
-                        <span className="absolute left-4 top-3 font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
-                          {String(heroIdx + 1).padStart(2, '0')} /{' '}
-                          {String(showcaseServices.length).padStart(2, '0')}
-                        </span>
-                        <ServiceIllustration
-                          service={activeHeroService}
-                          framed={false}
-                          className="relative h-[210px] w-full max-w-[300px] text-[var(--text-primary)]"
-                        />
-                      </div>
-
-                      <div className="border-t border-[var(--border)] p-5">
-                        <div className="flex items-start justify-between gap-4">
-                          <div className="min-w-0">
-                            <p
-                              className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em]"
-                              style={{ background: activeCategory.soft, color: activeCategory.color }}
-                            >
-                              <activeCategory.icon className="size-3" />
-                              {activeCategory.label}
+                      />
+                      <div className="relative flex min-h-[230px] flex-col p-3 sm:min-h-[380px] sm:p-7 lg:min-h-[430px]">
+                        <div className="flex items-center justify-between gap-4">
+                          <div>
+                            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--bg)]/70 sm:text-[10px]">
+                              Pilihan studio
                             </p>
-                            <h2 className="mt-2 truncate font-display text-lg font-semibold tracking-[-0.02em]">
+                          </div>
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--bg)]/55">
+                            {String(heroIdx + 1).padStart(2, '0')} / {String(showcaseServices.length).padStart(2, '0')}
+                          </span>
+                        </div>
+
+                        <div className="relative flex flex-1 items-center justify-center py-1 sm:py-5">
+                          <div
+                            aria-hidden="true"
+                            className="absolute h-[72%] w-[68%] rotate-[-5deg] rounded-sm bg-[var(--bg)] shadow-[0_24px_70px_rgba(0,0,0,0.22)] transition-transform duration-500"
+                          />
+                          <div className="relative flex h-[112px] w-[76%] max-w-[360px] items-center justify-center border border-[var(--bg)]/15 bg-[var(--bg)] px-5 shadow-[0_16px_44px_rgba(0,0,0,0.14)] sm:h-[270px] sm:px-6 lg:h-[300px]">
+                            <span className="absolute left-2.5 top-2.5 font-mono text-[7px] uppercase tracking-[0.14em] text-[var(--text-muted)] sm:left-3 sm:top-3 sm:text-[8px] sm:tracking-[0.16em]">
+                              in.torma / studi {String(heroIdx + 1).padStart(2, '0')}
+                            </span>
+                            <ServiceIllustration
+                              service={activeHeroService}
+                              framed={false}
+                              className="relative h-[72%] w-full max-w-[310px] text-[var(--text-primary)]"
+                            />
+                            <span className="absolute bottom-2.5 right-2.5 font-mono text-[7px] uppercase tracking-[0.12em] text-[var(--text-muted)] sm:bottom-3 sm:right-3 sm:text-[8px] sm:tracking-[0.14em]">
+                              {activeHeroService.category} / karya
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--bg)]/20 pt-2 sm:items-end sm:pt-4">
+                          <div className="min-w-0">
+                            <div
+                              className="mb-1 inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--bg)]/60 sm:mb-1.5 sm:text-[9px] sm:tracking-[0.16em]"
+                            >
+                              <activeCategory.icon aria-hidden="true" className="size-3" />
+                              {activeCategory.label} · ± {activeHeroService.days} hari
+                            </div>
+                            <h2 className="truncate font-display text-base font-semibold tracking-[-0.035em] sm:text-xl">
                               {activeHeroService.name}
                             </h2>
                           </div>
-                          <p className="shrink-0 font-mono text-xs font-semibold tabular-nums text-[var(--accent)]">
-                            {priceLabel(activeHeroService)}
-                          </p>
-                        </div>
-                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                          {activeHeroService.blurb}
-                        </p>
-                        <div className="mt-4 flex items-center justify-between gap-3">
-                          <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                            ± {activeHeroService.days} hari kerja
-                          </span>
-                          <AppLink
-                            href={'/order?layanan=' + activeHeroService.id}
-                            className="btn btn-primary btn-sm"
-                          >
-                            Pesan
-                            <ArrowRight aria-hidden="true" className="size-3.5" />
-                          </AppLink>
+                          <div className="flex shrink-0 items-center gap-3">
+                            <p className="font-mono text-[11px] font-medium tabular-nums text-[var(--bg)]/80 sm:text-xs">
+                              {priceLabel(activeHeroService)}
+                            </p>
+                            <div
+                              role="tablist"
+                              aria-label="Pilih pratinjau layanan"
+                              className="flex min-h-11 items-center gap-2 border-l border-[var(--bg)]/20 pl-3"
+                            >
+                              {showcaseServices.map((service, index) => (
+                                <button
+                                  key={service.id}
+                                  type="button"
+                                  role="tab"
+                                  aria-label={'Pratinjau ' + (HERO_TAB_LABELS[service.id] ?? service.name)}
+                                  aria-selected={index === heroIdx}
+                                  onClick={() => setHeroIdx(index)}
+                                  className="group inline-flex size-11 cursor-pointer items-center justify-center rounded-full"
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className={
+                                      index === heroIdx
+                                        ? 'size-2.5 rounded-full bg-[var(--bg)]'
+                                        : 'size-2.5 rounded-full border border-[var(--bg)]/50 transition-colors group-hover:bg-[var(--bg)]/60'
+                                    }
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </div>
-                </BlurFade>
-              )}
+                    </article>
+                  </BlurFade>
+                )}
+              </div>
             </div>
+
           </div>
         </section>
+
+        <dl className="shell grid grid-cols-2 border-b border-[var(--border)] sm:grid-cols-4">
+          {stats.map((stat, index) => (
+            <div
+              key={stat.label}
+              className={
+                'flex items-center justify-between gap-3 py-3.5 sm:py-4 ' +
+                (index % 2 === 1 ? 'pl-4 sm:pl-6 ' : 'pr-4 sm:pr-6 ') +
+                (index > 0 ? 'border-l border-[var(--border)] ' : '') +
+                (index > 1 ? 'max-sm:border-t ' : '')
+              }
+            >
+              <dt className="font-mono text-[9px] uppercase leading-tight tracking-[0.1em] text-[var(--text-muted)] sm:text-[10px]">
+                {stat.label}
+              </dt>
+              <dd className="shrink-0 font-display text-base font-semibold tabular-nums tracking-tight sm:text-lg">
+                <NumberTicker
+                  value={stat.value}
+                  decimalPlaces={stat.decimals}
+                  suffix={stat.suffix}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
 
         {/* ---------------- Marquee kategori (Magic UI) ---------------- */}
         <div className="border-b border-[var(--border)] bg-[var(--bg-subtle)]">
@@ -493,7 +460,7 @@ export function HomePage() {
         </section>
 
         {/* ---------------- Alur kerja ---------------- */}
-        <section className="relative overflow-hidden bg-[#0b0918] text-white">
+        <section className="relative overflow-hidden bg-[var(--text-primary)] text-[var(--bg)]">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-70"
@@ -506,12 +473,12 @@ export function HomePage() {
           <div className="shell relative py-16 md:py-24">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#a5b4fc]">
+                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--bg)]/75">
                   Alur kerja
                 </p>
                 <h2 className="display-2 mt-3 text-balance">Empat langkah, tanpa drama.</h2>
               </div>
-              <p className="max-w-sm text-sm leading-relaxed text-white/65">
+              <p className="max-w-sm text-sm leading-relaxed text-[var(--bg)]/65">
                 Setiap pesanan punya spesifikasi tertulis dan status yang bisa kamu pantau sendiri.
               </p>
             </div>
@@ -521,7 +488,7 @@ export function HomePage() {
                 const Icon = step.icon;
                 return (
                   <BlurFade key={step.num} delay={index * 0.05}>
-                    <li className="group relative border-t border-white/15 pt-5">
+                    <li className="group relative border-t border-[var(--bg)]/15 pt-5">
                       <span
                         aria-hidden="true"
                         className="absolute -top-px left-0 h-px w-12 transition-all duration-500 group-hover:w-24"
@@ -529,19 +496,19 @@ export function HomePage() {
                       />
                       <div className="flex items-center gap-2.5">
                         <span
-                          className="inline-flex size-8 items-center justify-center rounded-lg bg-white/10"
+                          className="inline-flex size-8 items-center justify-center rounded-lg bg-[var(--bg)]/10"
                           style={{ color: step.color }}
                         >
                           <Icon className="size-4" />
                         </span>
-                        <span className="font-mono text-[11px] tabular-nums text-white/50">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--bg)]/50">
                           {step.num}
                         </span>
                       </div>
                       <h3 className="mt-4 font-display text-lg font-semibold tracking-[-0.02em]">
                         {step.title}
                       </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-white/65">{step.desc}</p>
+                      <p className="mt-2 text-sm leading-relaxed text-[var(--bg)]/65">{step.desc}</p>
                     </li>
                   </BlurFade>
                 );
@@ -770,15 +737,14 @@ export function HomePage() {
             <p className="eyebrow">Siap mulai</p>
             <h2 className="display-2 mx-auto mt-4 max-w-3xl text-balance">
               Punya ide? Kami bantu{' '}
-              <AnimatedGradientText variant="warm">wujudkan.</AnimatedGradientText>
+              <span className="font-semibold text-[var(--text-primary)] underline decoration-[var(--border-strong)] decoration-2 underline-offset-4">wujudkan.</span>
             </h2>
             <p className="lede mx-auto mt-4 max-w-xl">
               Pilih layanan, atur spesifikasi, dan lihat estimasi biaya dalam hitungan menit.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <AppLink href="/order" className={shimmerButtonClasses('btn-lg')}>
-                <ShimmerLayer />
-                <span className="relative z-10 inline-flex items-center gap-2">
+              <AppLink href="/order" className="btn btn-primary btn-lg">
+                <span className="inline-flex items-center gap-2">
                   Mulai pesan
                   <ArrowRight aria-hidden="true" className="size-4" />
                 </span>

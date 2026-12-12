@@ -562,7 +562,7 @@ export function AdminOrdersPage() {
             onClick={() => setViewMode('table')}
             className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
               viewMode === 'table'
-                ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
+                ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -574,7 +574,7 @@ export function AdminOrdersPage() {
             onClick={() => setViewMode('board')}
             className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
               viewMode === 'board'
-                ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
+                ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -757,7 +757,7 @@ export function AdminOrdersPage() {
                   onClick={() => setFilter(t.key)}
                   className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     filter === t.key
-                      ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
+                      ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                       : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                   }`}
                 >
@@ -1291,7 +1291,7 @@ export function AdminOrdersPage() {
                   href={activeOrder.file_link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] dark:text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] dark:text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-colors"
                 >
                   <ExternalLink className="size-3.5" />
                   <span>Buka Google Drive File</span>

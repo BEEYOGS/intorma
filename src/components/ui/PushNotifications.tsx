@@ -177,10 +177,14 @@ export function PushNotifications({
           subscribed ? 'bg-[var(--success)]/10' : 'bg-[var(--accent)]/10'
         }`}
       />
-      <div className="relative flex items-start gap-3">
+      <div
+        className={`relative grid items-start ${
+          compact ? 'gap-x-3 gap-y-2.5 grid-cols-[auto_minmax(0,1fr)]' : 'flex gap-3'
+        }`}
+      >
         <span
           aria-hidden="true"
-          className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border ${
+          className={`mt-0.5 grid shrink-0 place-items-center rounded-full border ${compact ? 'size-7' : 'size-9'} ${
             subscribed
               ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]'
               : status.state === 'denied'
@@ -188,31 +192,37 @@ export function PushNotifications({
                 : 'border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]'
           }`}
         >
-          {subscribed ? <BellRing className="size-4" /> : <BellOff className="size-4" />}
+          {subscribed ? <BellRing className="size-4" /> : <BellOff className={compact ? 'size-3.5' : 'size-4'} />}
         </span>
 
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <h3 className="text-sm font-semibold leading-tight text-[var(--text-primary)]">
-              Notifikasi tembus
-            </h3>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
-                subscribed
-                  ? 'bg-[var(--success)]/10 text-[var(--success-fg)]'
-                  : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
-              }`}
-            >
-              {subscribed ? 'Aktif' : 'Belum aktif'}
-            </span>
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-sm font-semibold leading-tight text-[var(--text-primary)]">
+                  Notifikasi tembus
+                </h3>
+                {compact && <Toggle />}
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
+                    subscribed
+                      ? 'bg-[var(--success)]/10 text-[var(--success-fg)]'
+                      : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {subscribed ? 'Aktif' : 'Belum aktif'}
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
+                {subscribed
+                  ? 'Kabar pesanan tetap masuk ke perangkat ini walau aplikasi sedang ditutup.'
+                  : context === 'admin'
+                    ? 'Pesanan baru, pesan pelanggan, dan proof langsung masuk ke perangkat ini.'
+                    : status.message}
+              </p>
+            </div>
+            {!compact && <Toggle />}
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">
-            {subscribed
-              ? 'Kabar pesanan tetap masuk ke perangkat ini walau aplikasi sedang ditutup.'
-              : context === 'admin'
-                ? 'Pesanan baru, pesan pelanggan, dan proof langsung masuk ke perangkat ini.'
-                : status.message}
-          </p>
 
           {!subscribed && status.state !== 'default' && (
             <StatusHint state={status.state} message={status.message} admin={context === 'admin'} />
@@ -256,34 +266,40 @@ export function PushNotifications({
             </p>
           )}
         </div>
-
-        <button
-          type="button"
-          role="switch"
-          aria-checked={subscribed}
-          aria-label={subscribed ? 'Matikan notifikasi tembus' : 'Aktifkan notifikasi tembus'}
-          onClick={subscribed ? handleDisable : handleEnable}
-          disabled={!canToggle}
-          className={`relative mt-0.5 h-7 w-12 shrink-0 rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-            subscribed
-              ? 'border-[var(--success)]/40 bg-[var(--success)]'
-              : 'border-[var(--border-strong)] bg-[var(--surface-hover)]'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`absolute top-0.5 grid size-5.5 place-items-center rounded-full bg-white shadow-sm transition-transform ${
-              subscribed ? 'translate-x-5.5' : 'translate-x-0.5'
-            }`}
-          >
-            {(busy === 'enable' || busy === 'disable') && (
-              <Loader2 className="size-3 animate-spin text-[var(--accent)]" />
-            )}
-          </span>
-        </button>
       </div>
     </section>
   );
+
+  function Toggle() {
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={subscribed}
+        aria-label={subscribed ? 'Matikan notifikasi tembus' : 'Aktifkan notifikasi tembus'}
+        onClick={subscribed ? handleDisable : handleEnable}
+        disabled={!canToggle}
+        className={`relative shrink-0 rounded-full border transition-colors before:absolute before:-inset-2 before:content-[''] disabled:cursor-not-allowed disabled:opacity-60 ${
+          compact ? 'mt-0 h-6 w-10' : 'mt-0.5 h-7 w-12'
+        } ${
+          subscribed
+            ? 'border-[var(--success)]/40 bg-[var(--success)]'
+            : 'border-[var(--border-strong)] bg-[var(--surface-hover)]'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`absolute grid place-items-center rounded-full bg-white shadow-sm transition-transform ${
+            compact ? 'top-0.5 size-5' : 'top-0.5 size-5.5'
+          } ${subscribed ? (compact ? 'translate-x-4.5' : 'translate-x-5.5') : 'translate-x-0.5'}`}
+        >
+          {(busy === 'enable' || busy === 'disable') && (
+            <Loader2 className="size-3 animate-spin text-[var(--accent)]" />
+          )}
+        </span>
+      </button>
+    );
+  }
 }
 
 function StatusHint({

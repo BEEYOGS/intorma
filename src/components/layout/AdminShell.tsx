@@ -1,17 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  BarChart3,
   Boxes,
   ClipboardList,
   ExternalLink,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
   Search,
   Sun,
   Wallet,
   X,
 } from 'lucide-react';
+import { InboxButtons } from './InboxButtons';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
 import { BrandLogo } from '../ui/BrandLogo';
@@ -185,6 +186,12 @@ export function AdminShell({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
+            <InboxButtons
+              mode="admin"
+              chatHref="/admin/pesan"
+              notificationsHref="/admin/notifikasi"
+              className="-mr-1"
+            />
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
@@ -219,7 +226,7 @@ export function AdminShell({
               { key: 'orders', href: '/admin', label: 'Pesanan', icon: ClipboardList },
               { key: 'payments', href: '/admin/pembayaran', label: 'Bayar', icon: Wallet },
               { key: 'inventory', href: '/admin/inventaris', label: 'Stok', icon: Boxes },
-              { key: 'analytics', href: '/admin/analitik', label: 'Analitik', icon: BarChart3 },
+              { key: 'messages', href: '/admin/pesan', label: 'Pesan', icon: MessageSquare },
             ] as const
           ).map((item) => {
             const Icon = item.icon;

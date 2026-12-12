@@ -259,7 +259,7 @@ function ArtFace({
               aria-hidden="true"
               className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[var(--accent)]/25"
             />
-            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-[var(--accent)]/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-white">
+            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-[var(--accent)]/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-[var(--on-accent)]">
               Area aman
             </span>
           </>

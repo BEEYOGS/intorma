@@ -1,6 +1,9 @@
 import type {
   AdminIntegrationsStatus,
   AuditEntry,
+  ChatConversation,
+  ChatMessage,
+  ChatMessagePage,
   CustomerLookupResult,
   CustomerProfile,
   CustomerSummary,
@@ -10,6 +13,8 @@ import type {
   InventoryMovement,
   InventoryMovementType,
   MidtransChargeResult,
+  NotificationPage,
+  NotificationPreferences,
   Order,
   OrderConversation,
   InboxThread,
@@ -743,5 +748,114 @@ export const api = {
     requestJson<{ ok: boolean; sent: number; failed: number }>('/api/push/test', {
       method: 'POST',
       headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  chatConversations: (customerWa?: string) =>
+    requestJson<{ conversations: ChatConversation[] }>('/api/chat/conversations', {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  chatUnread: (customerWa?: string) =>
+    requestJson<{ total: number }>('/api/chat/unread', {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  chatOpen: (options: { customerWa?: string; adminTargetWa?: string; subject?: string } = {}) =>
+    requestJson<{ conversation: ChatConversation }>('/api/chat/conversations', {
+      method: 'POST',
+      headers: options.customerWa ? { 'x-customer-wa': options.customerWa } : adminHeaders(),
+      body: JSON.stringify({
+        customerWa: options.adminTargetWa,
+        subject: options.subject,
+      }),
+    }),
+
+  chatMessages: (
+    id: string,
+    options: { customerWa?: string; before?: string | null; limit?: number } = {},
+  ) => {
+    const query = new URLSearchParams();
+    if (options.before) query.set('before', options.before);
+    if (options.limit) query.set('limit', String(options.limit));
+    const suffix = query.size > 0 ? `?${query.toString()}` : '';
+    return requestJson<
+      ChatMessagePage & { viewer: { role: 'admin' | 'customer'; name: string } }
+    >(`/api/chat/conversations/${encodeURIComponent(id)}/messages${suffix}`, {
+      headers: options.customerWa ? { 'x-customer-wa': options.customerWa } : adminHeaders(),
+    });
+  },
+
+  chatUpdates: (id: string, customerWa?: string) =>
+    requestJson<{ conversation: ChatConversation; messages: ChatMessage[] }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/updates`,
+      {
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    ),
+
+  chatSend: (
+    id: string,
+    body: string,
+    clientMessageId: string,
+    customerWa?: string,
+  ) =>
+    requestJson<{ message: ChatMessage; created: boolean }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/messages`,
+      {
+        method: 'POST',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+        body: JSON.stringify({ body, clientMessageId }),
+      },
+    ),
+
+  chatMarkRead: (id: string, customerWa?: string) =>
+    requestJson<{ ok: boolean; marked: number }>(
+      `/api/chat/conversations/${encodeURIComponent(id)}/read`,
+      {
+        method: 'POST',
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    ),
+
+  notifications: (customerWa?: string, before?: string | null) => {
+    const query = before ? `?before=${encodeURIComponent(before)}` : '';
+    return requestJson<NotificationPage & { preferences: NotificationPreferences }>(
+      `/api/notifications${query}`,
+      {
+        headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      },
+    );
+  },
+
+  notificationUnread: (customerWa?: string) =>
+    requestJson<{ total: number }>('/api/notifications/unread-count', {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  notificationRead: (id: string, customerWa?: string) =>
+    requestJson<{ ok: boolean }>(`/api/notifications/${encodeURIComponent(id)}/read`, {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  notificationsReadAll: (customerWa?: string) =>
+    requestJson<{ ok: boolean; marked: number }>('/api/notifications/read-all', {
+      method: 'POST',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  notificationPreferences: (customerWa?: string) =>
+    requestJson<{ preferences: NotificationPreferences }>('/api/notifications/preferences', {
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+    }),
+
+  saveNotificationPreferences: (
+    preferences: Partial<NotificationPreferences>,
+    customerWa?: string,
+  ) =>
+    requestJson<{ preferences: NotificationPreferences }>('/api/notifications/preferences', {
+      method: 'PATCH',
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
+      body: JSON.stringify(preferences),
     }),
 };

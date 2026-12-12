@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import {
   Activity,
   BarChart3,
+  Bell,
   Boxes,
   CalendarDays,
   ClipboardList,
@@ -9,6 +10,7 @@ import {
   FlaskConical,
   Layers3,
   MapPinned,
+  MessageSquare,
   MessageSquareQuote,
   MessagesSquare,
   PenTool,
@@ -29,6 +31,7 @@ export type AdminNavKey =
   | 'physics'
   | 'orders'
   | 'messages'
+  | 'notifications'
   | 'analytics'
   | 'calendar'
   | 'services'
@@ -150,6 +153,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Operasional',
     icon: UsersRound,
     keywords: ['customer', 'klien', 'wa'],
+  },
+  {
+    key: 'notifications',
+    href: '/admin/notifikasi',
+    label: 'Notifikasi',
+    group: 'Operasional',
+    icon: Bell,
+    keywords: ['notifikasi', 'lonceng', 'pemberitahuan', 'inbox', 'unread'],
   },
   {
     key: 'analytics',

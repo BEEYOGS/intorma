@@ -87,15 +87,20 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
     description: 'Layanan in.torma yang Anda simpan untuk dipesan atau dibandingkan nanti.',
     noindex: true,
   },
+  '/chat': {
+    title: `Pesan — ${SITE_NAME}`,
+    description: 'Percakapan langsung dengan tim studio in.torma.',
+    noindex: true,
+  },
+  '/notifikasi': {
+    title: `Notifikasi — ${SITE_NAME}`,
+    description: 'Kabar pesanan dan balasan studio in.torma.',
+    noindex: true,
+  },
 };
 
 const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
-  '/admin/pesan': {
-    title: `Pesan Pelanggan — Admin ${SITE_NAME}`,
-    description: 'Kotak masuk percakapan pelanggan in.torma.',
-    noindex: true,
-  },
   '/pesan': {
     title: `Pesan — ${SITE_NAME}`,
     description: 'Percakapan pesanan Anda dengan studio in.torma.',
@@ -114,6 +119,8 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/promo': { title: `Promo — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/ulasan': { title: `Ulasan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/pengaturan': { title: `Pengaturan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/pesan': { title: `Pesan Pelanggan — Admin ${SITE_NAME}`, description: 'Kotak masuk dan percakapan pelanggan in.torma.', noindex: true },
+  '/admin/notifikasi': { title: `Notifikasi — Admin ${SITE_NAME}`, description: 'Notifikasi operasional in.torma.', noindex: true },
 };
 
 const ADMIN_FALLBACK: RouteMeta = {
@@ -151,6 +158,14 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: `Lacak ${code || 'Pesanan'} — ${SITE_NAME}`,
       description: 'Pantau progres produksi pesanan in.torma Anda.',
+      noindex: true,
+    };
+  }
+
+  if (path.startsWith('/chat/')) {
+    return {
+      title: `Percakapan — ${SITE_NAME}`,
+      description: 'Percakapan langsung dengan tim studio in.torma.',
       noindex: true,
     };
   }

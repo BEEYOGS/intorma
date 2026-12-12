@@ -35,28 +35,30 @@ import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
 import { orderLookupLimiter, writeLimiter } from '../lib/rate-limit';
+import { createOrderRequestSchema } from '../lib/request-schemas';
 
 export function mountOrderRoutes(app: express.Express): void {
   // Create new order
   app.post('/api/orders', writeLimiter(), async (req, res) => {
-    const body = req.body ?? {};
+    const parsedBody = createOrderRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? 'Data pesanan tidak valid.' });
+    }
+    const body = parsedBody.data;
     const services = await storeRepo.getServices(false);
     const service = services.find((s) => s.id === body.serviceId && s.active);
     if (!service) {
       return res.status(400).json({ error: 'Layanan tidak ditemukan atau sedang nonaktif.' });
     }
 
-    const name = String(body.name ?? '').trim();
-    const wa = normalizeWA(String(body.wa ?? ''));
-    const brief = String(body.brief ?? '').trim();
-    const fileLink = String(body.fileLink ?? '').trim();
-    const fileName = String(body.fileName ?? '').trim();
-    const promoInput = String(body.promoCode ?? '').trim().toUpperCase();
-    const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
+    const name = body.name;
+    const wa = normalizeWA(body.wa);
+    const brief = body.brief;
+    const fileLink = body.fileLink;
+    const fileName = body.fileName;
+    const promoInput = body.promoCode.toUpperCase();
+    const deadlineAt = body.deadlineAt || null;
 
-    if (name.length < 2) {
-      return res.status(400).json({ error: 'Nama lengkap minimal 2 karakter.' });
-    }
     if (!wa) {
       return res.status(400).json({ error: 'Nomor WhatsApp tidak valid (contoh: 081234567890).' });
     }

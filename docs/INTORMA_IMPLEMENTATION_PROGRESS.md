@@ -278,3 +278,50 @@ setelah perubahan env, periksa `DATABASE_URL` lebih dulu.
 3. **`ABLY_API_KEY`** belum ada — Fase 4 tetap diblokir.
 4. **`db/schema.sql`** menyimpang dari kenyataan. Disarankan menandainya `DEPRECATED` dan
    merujuk `db/migrations/`, atau menghapusnya. Belum saya ubah agar tidak mengagetkan.
+
+---
+
+## Merge `origin/main` (2026-12-12): dua sistem kotak masuk
+
+`origin/main` sudah memuat implementasi kotak masuk sendiri (`server/routes/inbox.ts`,
+`InboxList`, `MessagesPage`, `AdminInboxPage`) yang berevolusi paralel dengan pekerjaan lokal
+(`server/routes/chat.ts`, `ChatWorkspace`, `ChatPage`, `AdminChatPage`). Keduanya **melengkapi**:
+
+| Jalur | Sumber data | Sifat |
+| --- | --- | --- |
+| `/api/inbox` → `?view=inbox` | pesan per pesanan (`listInboxThreads`) | daftar lintas-pesanan, read-only, tautan ke `/lacak/:kode` |
+| `/api/chat` → default | tabel `chat_conversations`/`chat_messages` | percakapan penuh, balas langsung, notifikasi + push |
+
+**Konflik yang ditemukan dan dibereskan** (bukan sekadar `git checkout`):
+
+1. `src/App.tsx` — auto-merge menghasilkan **dua** case `/admin/pesan`; case kedua tak terjangkau.
+   Kini satu rute dengan pemilih `?view=inbox`, keduanya tetap bisa diakses.
+2. `src/lib/route-meta.ts` — auto-merge menghasilkan **key duplikat** `/admin/pesan`
+   (`tsc` gagal, TS1117). Digabung menjadi satu entri.
+3. `src/components/layout/admin-nav.ts` — konflik label/ikon + entri `Notifikasi` hilang.
+   Disatukan; entri `notifications` (`/admin/notifikasi`, ikon `Bell`) ditambahkan.
+4. `server/app.ts` — kedua kelompok route dipertahankan (`mountInboxRoutes`, `mountChatRoutes`,
+   `mountNotificationRoutes`).
+5. `package.json` — pola tes digabung, kini mencakup `server/gateways/*.test.ts`.
+6. `api/index.js` — diambil dari upstream lalu **diregenerasi** lewat `npm run build`.
+
+Verifikasi setelah merge:
+
+```
+npm run lint                      -> exit 0
+npm test                          -> 304/304 lulus
+npm run build                     -> exit 0 (api/index.js 398.29 kB)
+GET /api/inbox            (admin) -> 200
+GET /api/inbox       (pelanggan)  -> 200  {"viewer":"customer","threads":[],"totalUnread":0}
+GET /api/inbox           (anonim) -> 403
+GET /api/chat/conversations       -> 200  (percakapan 937d96ec… ada)
+GET /api/notifications/unread-count -> 200
+/chat, /pesan, /notifikasi, /admin/pesan, /admin/pesan?view=inbox, /admin/notifikasi -> 200
+```
+
+**Catatan jujur:** `totalUnread` pada `/api/inbox` bernilai 0 untuk pelanggan meski ada pesan
+dari studio, karena `listInboxThreads` menghitung unread dari mekanisme pesanan, sedangkan
+read-state chat memakai `chat_conversation_members.last_read_at`. Dua model read-state ini
+belum disatukan — perlu keputusan pemilik produk, bukan ditambal diam-diam.
+
+`.gitignore` diperluas: `dist-server/`, `browser/`, `.tools/` (artefak lokal, `browser/` saja 1 GB).

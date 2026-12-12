@@ -381,6 +381,65 @@ export interface OrderConversation {
   unread: { customer: number; studio: number };
 }
 
+/** Percakapan umum pelanggan <-> studio, tidak terikat satu pesanan. */
+export type ChatSender = 'customer' | 'studio';
+
+export interface ChatConversation {
+  id: string;
+  customer_wa: string;
+  customer_name: string;
+  subject: string;
+  status: 'open' | 'closed';
+  last_message_at: string;
+  created_at: string;
+  updated_at: string;
+  unread_count: number;
+  last_message: string;
+  last_sender: ChatSender | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  sender: ChatSender;
+  sender_name: string;
+  body: string;
+  client_message_id: string | null;
+  created_at: string;
+}
+
+export interface ChatMessagePage {
+  conversation: ChatConversation;
+  messages: ChatMessage[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
+export type NotificationKind = 'chat' | 'order' | 'payment' | 'system';
+
+export interface NotificationItem {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationPage {
+  items: NotificationItem[];
+  next_cursor: string | null;
+  has_more: boolean;
+  unread: number;
+}
+
+export interface NotificationPreferences {
+  in_app_enabled: boolean;
+  push_enabled: boolean;
+}
+
 /** Status persetujuan satu versi proof desain. */
 export type ProofStatus = 'menunggu' | 'disetujui' | 'revisi';
 

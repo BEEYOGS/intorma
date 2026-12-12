@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { Pool } from "pg";
 import rateLimit from "express-rate-limit";
 import * as webpush from "web-push";
+import { z } from "zod";
 import QRCode from "qrcode";
 // server/logger.ts
 /**
@@ -3475,6 +3476,67 @@ async function ensureNeonSchema(sql, databaseUrl) {
     on order_proofs (order_code, version)`);
 			await sql.query(`create index if not exists order_proofs_status_idx
     on order_proofs (status, created_at)`);
+			await sql.query(`create table if not exists chat_conversations (
+    id uuid primary key,
+    customer_wa text not null unique,
+    customer_name text not null default '',
+    subject text not null default '',
+    status text not null default 'open' check (status in ('open', 'closed')),
+    last_message_at timestamptz not null default now(),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+			await sql.query(`create index if not exists chat_conversations_recent_idx
+    on chat_conversations (last_message_at desc)`);
+			await sql.query(`create table if not exists chat_conversation_members (
+    conversation_id uuid not null references chat_conversations(id) on delete cascade,
+    member_type text not null check (member_type in ('customer', 'studio')),
+    member_ref text not null,
+    last_read_at timestamptz not null default now(),
+    joined_at timestamptz not null default now(),
+    primary key (conversation_id, member_type, member_ref)
+  )`);
+			await sql.query(`create table if not exists chat_messages (
+    id bigserial primary key,
+    conversation_id uuid not null references chat_conversations(id) on delete cascade,
+    sender text not null check (sender in ('customer', 'studio')),
+    sender_name text not null default '',
+    body text not null,
+    client_message_id text,
+    created_at timestamptz not null default now()
+  )`);
+			await sql.query(`create index if not exists chat_messages_conversation_idx
+    on chat_messages (conversation_id, id desc)`);
+			await sql.query(`create unique index if not exists chat_messages_client_key
+    on chat_messages (conversation_id, client_message_id)
+    where client_message_id is not null`);
+			await sql.query(`create table if not exists notifications (
+    id bigserial primary key,
+    recipient_type text not null check (recipient_type in ('admin', 'customer')),
+    recipient_ref text not null,
+    kind text not null default 'system',
+    title text not null,
+    body text not null default '',
+    resource_type text,
+    resource_id text,
+    dedupe_key text,
+    read_at timestamptz,
+    created_at timestamptz not null default now()
+  )`);
+			await sql.query(`create index if not exists notifications_recipient_idx
+    on notifications (recipient_type, recipient_ref, id desc)`);
+			await sql.query(`create index if not exists notifications_unread_idx
+    on notifications (recipient_type, recipient_ref, id) where read_at is null`);
+			await sql.query(`create unique index if not exists notifications_dedupe_idx
+    on notifications (dedupe_key) where dedupe_key is not null`);
+			await sql.query(`create table if not exists notification_preferences (
+    recipient_type text not null check (recipient_type in ('admin', 'customer')),
+    recipient_ref text not null,
+    in_app_enabled boolean not null default true,
+    push_enabled boolean not null default true,
+    updated_at timestamptz not null default now(),
+    primary key (recipient_type, recipient_ref)
+  )`);
 			if ((await sql.query(`insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
     on conflict (key) do nothing returning key`)).length > 0) {
 				await sql.query(`update services set active = false where id in ('desain-web', 'copywriting')`);
@@ -3524,12 +3586,61 @@ async function ensureNeonSchema(sql, databaseUrl) {
 					await seedOptionGroups(sql, idCard.id, idCard.option_groups);
 				}
 			}
+			await ensureChatSchema(sql);
 			schemaReadyForUrl = databaseUrl;
 		} finally {
 			schemaInitPromise = null;
 		}
 	})();
 	return schemaInitPromise;
+}
+/**
+* DDL tabel chat. Sengaja identik dengan db/migrations/0002-chat.sql; berkas
+* migrasi adalah sumber yang diuji (server/chat-schema.test.ts), dan blok ini
+* menjalankan skema yang sama saat aplikasi start agar lingkungan baru tidak
+* perlu langkah manual. Semua pernyataan aditif dan idempoten.
+*/
+async function ensureChatSchema(sql) {
+	await sql.query(`create table if not exists conversations (
+    id text primary key,
+    kind text not null default 'direct',
+    subject text not null default '',
+    order_code text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    last_message_at timestamptz,
+    archived_at timestamptz
+  )`);
+	await sql.query("create index if not exists conversations_order_idx on conversations (order_code)");
+	await sql.query("create index if not exists conversations_recent_idx on conversations (last_message_at desc nulls last)");
+	await sql.query(`create table if not exists conversation_members (
+    conversation_id text not null references conversations (id) on delete cascade,
+    role text not null,
+    member_key text not null default '',
+    display_name text not null default '',
+    joined_at timestamptz not null default now(),
+    last_read_at timestamptz,
+    primary key (conversation_id, role, member_key)
+  )`);
+	await sql.query("create index if not exists conversation_members_member_idx on conversation_members (role, member_key)");
+	await sql.query(`create table if not exists chat_messages (
+    id bigserial primary key,
+    conversation_id text not null references conversations (id) on delete cascade,
+    sender_role text not null,
+    sender_key text not null default '',
+    body text not null,
+    client_message_id text,
+    created_at timestamptz not null default now(),
+    edited_at timestamptz,
+    deleted_at timestamptz
+  )`);
+	await sql.query("create index if not exists chat_messages_conversation_created_idx on chat_messages (conversation_id, created_at desc, id desc)");
+	await sql.query(`create unique index if not exists chat_messages_client_id_idx
+    on chat_messages (conversation_id, sender_role, sender_key, client_message_id)
+    where client_message_id is not null`);
+	await sql.query(`create index if not exists chat_messages_unread_idx
+    on chat_messages (conversation_id, created_at)
+    where deleted_at is null`);
 }
 async function getReadySql() {
 	const { databaseUrl } = getEnv();
@@ -3591,7 +3702,12 @@ function createInitialLocalState() {
 		inventoryMovements: [],
 		suppliers: [],
 		purchaseOrders: [],
-		pushSubscriptions: []
+		pushSubscriptions: [],
+		chatConversations: [],
+		chatMembers: [],
+		chatMessages: [],
+		notifications: [],
+		notificationPreferences: []
 	};
 }
 function readLocalStore() {
@@ -3636,7 +3752,12 @@ function readLocalStore() {
 				...order,
 				lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status))
 			})),
-			pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : []
+			pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [],
+			chatConversations: Array.isArray(parsed.chatConversations) ? parsed.chatConversations : [],
+			chatMembers: Array.isArray(parsed.chatMembers) ? parsed.chatMembers : [],
+			chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
+			notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+			notificationPreferences: Array.isArray(parsed.notificationPreferences) ? parsed.notificationPreferences : []
 		};
 	} catch {
 		return createInitialLocalState();
@@ -3707,6 +3828,48 @@ function mapPgOrderMessage(row) {
 		read_by_studio_at: isoOrNull(row.read_by_studio_at),
 		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
 	};
+}
+function mapChatConversationRow(row) {
+	return {
+		id: String(row.id),
+		customer_wa: String(row.customer_wa ?? ""),
+		customer_name: String(row.customer_name ?? ""),
+		subject: String(row.subject ?? ""),
+		status: row.status === "closed" ? "closed" : "open",
+		last_message_at: new Date(String(row.last_message_at ?? Date.now())).toISOString(),
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+		updated_at: new Date(String(row.updated_at ?? Date.now()).replace(" ", "T")).toISOString()
+	};
+}
+function mapChatMessageRow(row) {
+	return {
+		id: String(row.id),
+		conversation_id: String(row.conversation_id),
+		sender: row.sender === "studio" ? "studio" : "customer",
+		sender_name: String(row.sender_name ?? ""),
+		body: String(row.body ?? ""),
+		client_message_id: row.client_message_id ? String(row.client_message_id) : null,
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
+	};
+}
+function mapNotificationRow(row) {
+	const kind = String(row.kind ?? "system");
+	return {
+		id: String(row.id),
+		recipient_type: row.recipient_type === "customer" ? "customer" : "admin",
+		recipient_ref: String(row.recipient_ref ?? ""),
+		kind: kind === "chat" || kind === "order" || kind === "payment" ? kind : "system",
+		title: String(row.title ?? ""),
+		body: String(row.body ?? ""),
+		resource_type: row.resource_type ? String(row.resource_type) : null,
+		resource_id: row.resource_id ? String(row.resource_id) : null,
+		dedupe_key: row.dedupe_key ? String(row.dedupe_key) : null,
+		read_at: isoOrNull(row.read_at),
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
+	};
+}
+function chatSenderFor(viewer) {
+	return viewer.role === "admin" ? "studio" : "customer";
 }
 function mapPgOrderProof(row) {
 	const status = String(row.status ?? "");
@@ -5763,23 +5926,564 @@ var storeRepo = {
 		if (!sql) {
 			const store = readLocalStore();
 			const order = store.orders.find((o) => o.code === clean);
-			if (!order) return null;
-			order.paid = true;
-			order.payment_status = "approved";
-			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			const p = store.payments.find((x) => x.order_id_used === orderIdUsed);
-			if (p) p.status = "paid";
+			const payment = order && store.payments.find((candidate) => candidate.order_code === clean && candidate.provider === "midtrans" && candidate.order_id_used === orderIdUsed);
+			if (!order || !payment || payment.amount !== order.price || payment.status !== "pending" && payment.status !== "paid") return null;
+			const newlySettled = !order.paid;
+			if (newlySettled) {
+				order.paid = true;
+				order.payment_status = "approved";
+				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			}
+			payment.status = "paid";
 			writeLocalStore(store);
-			return order;
+			return {
+				order,
+				newlySettled
+			};
 		}
+		const settled = await sql.transaction(async (tx) => {
+			const payments = await tx.query(`update payments p set status = 'paid', paid_at = coalesce(paid_at, now())
+         from orders o
+         where p.order_id = o.id and o.code = $1
+           and p.provider = 'midtrans' and p.status = 'pending' and p.amount = o.price
+           and (p.reference = $2 or p.raw->>'order_id_used' = $2)
+         returning p.order_id`, [clean, orderIdUsed]);
+			if (payments.length) {
+				if ((await tx.query(`update orders set paid = true, paid_at = coalesce(paid_at, now()),
+             payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
+           where id = $1 and paid = false returning id`, [payments[0].order_id])).length) return "new";
+			}
+			return (await tx.query(`select o.id from orders o
+         join payments p on p.order_id = o.id
+         where o.code = $1 and o.paid = true and p.provider = 'midtrans' and p.status = 'paid'
+           and p.amount = o.price and (p.reference = $2 or p.raw->>'order_id_used' = $2)
+         limit 1`, [clean, orderIdUsed])).length ? "already" : null;
+		});
+		if (!settled) return null;
 		const order = await this.getOrderByCode(clean);
-		if (!order) return null;
-		await sql.query(`update orders set paid = true, paid_at = coalesce(paid_at, now()),
-              payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
-       where id = $1`, [order.id]);
-		await sql.query(`update payments set status = 'paid', paid_at = now()
-       where order_id = $1 and provider = 'midtrans' and (reference = $2 or raw->>'order_id_used' = $2)`, [order.id, orderIdUsed]);
-		return this.getOrderByCode(clean);
+		return order ? {
+			order,
+			newlySettled: settled === "new"
+		} : null;
+	},
+	async getOrCreateChatConversation(input) {
+		const wa = normalizeWA(input.customerWa);
+		if (!wa) throw new Error("Nomor WhatsApp tidak valid.");
+		const name = String(input.customerName ?? "").trim().slice(0, 80);
+		const subject = String(input.subject ?? "").trim().slice(0, 120);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			let conversation = store.chatConversations.find((item) => item.customer_wa === wa);
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			if (!conversation) {
+				conversation = {
+					id: crypto.randomUUID(),
+					customer_wa: wa,
+					customer_name: name,
+					subject,
+					status: "open",
+					last_message_at: now,
+					created_at: now,
+					updated_at: now
+				};
+				store.chatConversations.push(conversation);
+			} else if (name) {
+				conversation.customer_name = name;
+				conversation.updated_at = now;
+			}
+			for (const member of [{
+				member_type: "customer",
+				member_ref: wa
+			}, {
+				member_type: "studio",
+				member_ref: "studio"
+			}]) if (!store.chatMembers.some((row) => row.conversation_id === conversation.id && row.member_type === member.member_type && row.member_ref === member.member_ref)) store.chatMembers.push({
+				conversation_id: conversation.id,
+				...member,
+				last_read_at: now,
+				joined_at: now
+			});
+			writeLocalStore(store);
+			return conversation;
+		}
+		const conversation = mapChatConversationRow((await sql.query(`insert into chat_conversations (id, customer_wa, customer_name, subject)
+       values ($1, $2, $3, $4)
+       on conflict (customer_wa) do update set
+         customer_name = case when excluded.customer_name <> '' then excluded.customer_name else chat_conversations.customer_name end,
+         subject = case when excluded.subject <> '' then excluded.subject else chat_conversations.subject end,
+         updated_at = now()
+       returning *`, [
+			crypto.randomUUID(),
+			wa,
+			name,
+			subject
+		]))[0] ?? {});
+		await sql.query(`insert into chat_conversation_members (conversation_id, member_type, member_ref)
+       values ($1, 'customer', $2), ($1, 'studio', 'studio')
+       on conflict (conversation_id, member_type, member_ref) do nothing`, [conversation.id, wa]);
+		return conversation;
+	},
+	async getChatConversation(id) {
+		const clean = String(id ?? "").trim();
+		if (!clean) return null;
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().chatConversations.find((row) => row.id === clean) ?? null;
+		const rows = await sql.query("select * from chat_conversations where id = $1", [clean]);
+		return rows[0] ? mapChatConversationRow(rows[0]) : null;
+	},
+	async getChatUnreadCount(conversationId, viewer) {
+		const memberType = viewer.role === "admin" ? "studio" : "customer";
+		const sender = chatSenderFor(viewer);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const member = store.chatMembers.find((row) => row.conversation_id === conversationId && row.member_type === memberType && row.member_ref === viewer.ref);
+			const conversation = store.chatConversations.find((row) => row.id === conversationId);
+			const since = member?.last_read_at ?? conversation?.created_at ?? "";
+			return store.chatMessages.filter((message) => message.conversation_id === conversationId && message.sender !== sender && message.created_at > since).length;
+		}
+		const rows = await sql.query(`select count(*)::int as total
+       from chat_messages m
+       where m.conversation_id = $1
+         and m.sender <> $2
+         and m.created_at > coalesce(
+           (select last_read_at from chat_conversation_members
+            where conversation_id = $1 and member_type = $3 and member_ref = $4),
+           (select created_at from chat_conversations where id = $1)
+         )`, [
+			conversationId,
+			sender,
+			memberType,
+			viewer.ref
+		]);
+		return Number(rows[0]?.total ?? 0);
+	},
+	async getChatConversationSummary(id, viewer) {
+		const conversation = await this.getChatConversation(id);
+		if (!conversation) return null;
+		const sql = await getReadySql();
+		let lastMessage = "";
+		let lastSender = null;
+		if (!sql) {
+			const messages = readLocalStore().chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+			const last = messages[messages.length - 1];
+			lastMessage = last?.body ?? "";
+			lastSender = last?.sender ?? null;
+		} else {
+			const rows = await sql.query(`select body, sender from chat_messages
+         where conversation_id = $1 order by id desc limit 1`, [conversation.id]);
+			lastMessage = String(rows[0]?.body ?? "");
+			lastSender = rows[0]?.sender === "studio" ? "studio" : rows[0] ? "customer" : null;
+		}
+		return {
+			...conversation,
+			unread_count: await this.getChatUnreadCount(conversation.id, viewer),
+			last_message: lastMessage,
+			last_sender: lastSender
+		};
+	},
+	async listChatConversations(viewer, limit = 100) {
+		const max = Math.max(1, Math.min(200, Math.floor(limit)));
+		const memberType = viewer.role === "admin" ? "studio" : "customer";
+		const sender = chatSenderFor(viewer);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			return store.chatConversations.filter((conversation) => viewer.role === "admin" || conversation.customer_wa === viewer.ref).sort((a, b) => b.last_message_at.localeCompare(a.last_message_at)).slice(0, max).map((conversation) => {
+				const messages = store.chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+				const last = messages[messages.length - 1];
+				const since = store.chatMembers.find((row) => row.conversation_id === conversation.id && row.member_type === memberType && row.member_ref === viewer.ref)?.last_read_at ?? conversation.created_at;
+				return {
+					...conversation,
+					unread_count: messages.filter((message) => message.sender !== sender && message.created_at > since).length,
+					last_message: last?.body ?? "",
+					last_sender: last?.sender ?? null
+				};
+			});
+		}
+		return (await sql.query(`select c.*,
+         coalesce((
+           select count(*) from chat_messages m
+           where m.conversation_id = c.id
+             and m.sender <> $1
+             and m.created_at > coalesce((
+               select mem.last_read_at from chat_conversation_members mem
+               where mem.conversation_id = c.id and mem.member_type = $2 and mem.member_ref = $3
+             ), c.created_at)
+         ), 0)::int as unread_count,
+         coalesce(lm.body, '') as last_message,
+         lm.sender as last_sender
+       from chat_conversations c
+       left join lateral (
+         select body, sender from chat_messages
+         where conversation_id = c.id order by id desc limit 1
+       ) lm on true
+       where ($4 = '' or c.customer_wa = $4)
+       order by c.last_message_at desc
+       limit $5`, [
+			sender,
+			memberType,
+			viewer.ref,
+			viewer.role === "customer" ? viewer.ref : "",
+			max
+		])).map((row) => ({
+			...mapChatConversationRow(row),
+			unread_count: Number(row.unread_count ?? 0),
+			last_message: String(row.last_message ?? ""),
+			last_sender: row.last_sender === "studio" ? "studio" : row.last_sender ? "customer" : null
+		}));
+	},
+	async listChatMessages(conversationId, viewer, options = {}) {
+		const conversation = await this.getChatConversationSummary(conversationId, viewer);
+		if (!conversation) return null;
+		const max = Math.max(1, Math.min(60, Math.floor(options.limit ?? 30)));
+		const before = String(options.beforeId ?? "").trim();
+		const sql = await getReadySql();
+		if (!sql) {
+			const ordered = readLocalStore().chatMessages.filter((message) => message.conversation_id === conversationId).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+			const endIndex = before ? ordered.findIndex((message) => message.id === before) : ordered.length;
+			const cutoff = endIndex < 0 ? ordered.length : endIndex;
+			const start = Math.max(0, cutoff - max);
+			const messages = ordered.slice(start, cutoff);
+			return {
+				conversation,
+				messages,
+				next_cursor: start > 0 ? messages[0]?.id ?? null : null,
+				has_more: start > 0
+			};
+		}
+		const beforeNumeric = /^\d+$/.test(before) ? before : null;
+		const rows = await sql.query(`select * from chat_messages
+       where conversation_id = $1 and ($2::bigint is null or id < $2::bigint)
+       order by id desc limit $3`, [
+			conversationId,
+			beforeNumeric,
+			max + 1
+		]);
+		const hasMore = rows.length > max;
+		const messages = rows.slice(0, max).reverse().map((row) => mapChatMessageRow(row));
+		return {
+			conversation,
+			messages,
+			next_cursor: hasMore ? messages[0]?.id ?? null : null,
+			has_more: hasMore
+		};
+	},
+	async createChatMessage(input) {
+		const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+		const clientMessageId = String(input.clientMessageId ?? "").trim().slice(0, 80) || null;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			if (clientMessageId) {
+				const existing = store.chatMessages.find((message) => message.conversation_id === input.conversationId && message.client_message_id === clientMessageId);
+				if (existing) return {
+					message: existing,
+					created: false
+				};
+			}
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const message = {
+				id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+				conversation_id: input.conversationId,
+				sender: input.sender,
+				sender_name: String(input.senderName ?? "").trim().slice(0, 80),
+				body,
+				client_message_id: clientMessageId,
+				created_at: now
+			};
+			store.chatMessages = [...store.chatMessages, message].slice(-2e4);
+			const conversation = store.chatConversations.find((row) => row.id === input.conversationId);
+			if (conversation) {
+				conversation.last_message_at = now;
+				conversation.updated_at = now;
+			}
+			writeLocalStore(store);
+			return {
+				message,
+				created: true
+			};
+		}
+		return sql.transaction(async (tx) => {
+			const rows = await tx.query(`insert into chat_messages
+           (conversation_id, sender, sender_name, body, client_message_id)
+         values ($1, $2, $3, $4, $5)
+         on conflict (conversation_id, client_message_id)
+           where client_message_id is not null do nothing
+         returning *`, [
+				input.conversationId,
+				input.sender,
+				String(input.senderName ?? "").trim().slice(0, 80),
+				body,
+				clientMessageId
+			]);
+			if (!rows[0]) return {
+				message: mapChatMessageRow((await tx.query(`select * from chat_messages
+           where conversation_id = $1 and client_message_id = $2 limit 1`, [input.conversationId, clientMessageId]))[0] ?? {}),
+				created: false
+			};
+			await tx.query(`update chat_conversations
+         set last_message_at = now(), updated_at = now()
+         where id = $1`, [input.conversationId]);
+			return {
+				message: mapChatMessageRow(rows[0]),
+				created: true
+			};
+		});
+	},
+	async markChatConversationRead(conversationId, viewer) {
+		const memberType = viewer.role === "admin" ? "studio" : "customer";
+		const before = await this.getChatUnreadCount(conversationId, viewer);
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const member = store.chatMembers.find((row) => row.conversation_id === conversationId && row.member_type === memberType && row.member_ref === viewer.ref);
+			if (member) member.last_read_at = now;
+			else store.chatMembers.push({
+				conversation_id: conversationId,
+				member_type: memberType,
+				member_ref: viewer.ref,
+				last_read_at: now,
+				joined_at: now
+			});
+			writeLocalStore(store);
+			return before;
+		}
+		await sql.query(`insert into chat_conversation_members
+         (conversation_id, member_type, member_ref, last_read_at)
+       values ($1, $2, $3, now())
+       on conflict (conversation_id, member_type, member_ref)
+       do update set last_read_at = now()`, [
+			conversationId,
+			memberType,
+			viewer.ref
+		]);
+		return before;
+	},
+	async createNotification(input) {
+		const recipientRef = input.recipientType === "customer" ? normalizeWA(input.recipientRef) : input.recipientRef;
+		const title = String(input.title ?? "").trim().slice(0, 160);
+		const body = String(input.body ?? "").trim().slice(0, 500);
+		const dedupeKey = String(input.dedupeKey ?? "").trim().slice(0, 200) || null;
+		if (!recipientRef || !title) throw new Error("Notifikasi membutuhkan penerima dan judul.");
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			if (dedupeKey) {
+				const existing = store.notifications.find((row) => row.dedupe_key === dedupeKey);
+				if (existing) return {
+					notification: existing,
+					created: false
+				};
+			}
+			const notification = {
+				id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+				recipient_type: input.recipientType,
+				recipient_ref: recipientRef,
+				kind: input.kind,
+				title,
+				body,
+				resource_type: input.resourceType ?? null,
+				resource_id: input.resourceId ?? null,
+				dedupe_key: dedupeKey,
+				read_at: null,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			store.notifications = [notification, ...store.notifications].slice(0, 2e4);
+			writeLocalStore(store);
+			return {
+				notification,
+				created: true
+			};
+		}
+		const rows = await sql.query(`insert into notifications
+         (recipient_type, recipient_ref, kind, title, body, resource_type, resource_id, dedupe_key)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict (dedupe_key) where dedupe_key is not null do nothing
+       returning *`, [
+			input.recipientType,
+			recipientRef,
+			input.kind,
+			title,
+			body,
+			input.resourceType ?? null,
+			input.resourceId ?? null,
+			dedupeKey
+		]);
+		if (rows[0]) return {
+			notification: mapNotificationRow(rows[0]),
+			created: true
+		};
+		return {
+			notification: mapNotificationRow((await sql.query("select * from notifications where dedupe_key = $1 limit 1", [dedupeKey]))[0] ?? {}),
+			created: false
+		};
+	},
+	async listNotifications(recipientType, recipientRef, options = {}) {
+		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const max = Math.max(1, Math.min(50, Math.floor(options.limit ?? 20)));
+		const before = String(options.beforeId ?? "").trim();
+		const sql = await getReadySql();
+		if (!sql) {
+			const ordered = readLocalStore().notifications.filter((row) => row.recipient_type === recipientType && row.recipient_ref === ref).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+			const start = before ? (() => {
+				const index = ordered.findIndex((row) => row.id === before);
+				return index < 0 ? ordered.length : index + 1;
+			})() : 0;
+			const items = ordered.slice(start, start + max);
+			return {
+				items,
+				next_cursor: start + max < ordered.length ? items[items.length - 1]?.id ?? null : null,
+				has_more: start + max < ordered.length,
+				unread: ordered.filter((row) => !row.read_at).length
+			};
+		}
+		const beforeNumeric = /^\d+$/.test(before) ? before : null;
+		const rows = await sql.query(`select * from notifications
+       where recipient_type = $1 and recipient_ref = $2
+         and ($3::bigint is null or id < $3::bigint)
+       order by id desc limit $4`, [
+			recipientType,
+			ref,
+			beforeNumeric,
+			max + 1
+		]);
+		const unreadRows = await sql.query(`select count(*)::int as total from notifications
+       where recipient_type = $1 and recipient_ref = $2 and read_at is null`, [recipientType, ref]);
+		const hasMore = rows.length > max;
+		const items = rows.slice(0, max).map((row) => mapNotificationRow(row));
+		return {
+			items,
+			next_cursor: hasMore ? items[items.length - 1]?.id ?? null : null,
+			has_more: hasMore,
+			unread: Number(unreadRows[0]?.total ?? 0)
+		};
+	},
+	async getUnreadNotificationCount(recipientType, recipientRef) {
+		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const sql = await getReadySql();
+		if (!sql) return readLocalStore().notifications.filter((row) => row.recipient_type === recipientType && row.recipient_ref === ref && !row.read_at).length;
+		const rows = await sql.query(`select count(*)::int as total from notifications
+       where recipient_type = $1 and recipient_ref = $2 and read_at is null`, [recipientType, ref]);
+		return Number(rows[0]?.total ?? 0);
+	},
+	async markNotificationRead(id, recipientType, recipientRef) {
+		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const found = store.notifications.find((row) => row.id === id && row.recipient_type === recipientType && row.recipient_ref === ref);
+			if (!found) return false;
+			if (!found.read_at) {
+				found.read_at = (/* @__PURE__ */ new Date()).toISOString();
+				writeLocalStore(store);
+			}
+			return true;
+		}
+		return (await sql.query(`update notifications set read_at = coalesce(read_at, now())
+       where id = $1 and recipient_type = $2 and recipient_ref = $3
+       returning id`, [
+			id,
+			recipientType,
+			ref
+		])).length > 0;
+	},
+	async markAllNotificationsRead(recipientType, recipientRef) {
+		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			let updated = 0;
+			for (const row of store.notifications) if (row.recipient_type === recipientType && row.recipient_ref === ref && !row.read_at) {
+				row.read_at = now;
+				updated += 1;
+			}
+			if (updated > 0) writeLocalStore(store);
+			return updated;
+		}
+		return (await sql.query(`update notifications set read_at = now()
+       where recipient_type = $1 and recipient_ref = $2 and read_at is null
+       returning id`, [recipientType, ref])).length;
+	},
+	async markChatNotificationsRead(conversationId, recipientType, recipientRef) {
+		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			let updated = 0;
+			for (const row of store.notifications) if (row.recipient_type === recipientType && row.recipient_ref === ref && row.resource_type === "chat" && row.resource_id === conversationId && !row.read_at) {
+				row.read_at = now;
+				updated += 1;
+			}
+			if (updated > 0) writeLocalStore(store);
+			return updated;
+		}
+		return (await sql.query(`update notifications set read_at = now()
+       where recipient_type = $1 and recipient_ref = $2
+         and resource_type = 'chat' and resource_id = $3 and read_at is null
+       returning id`, [
+			recipientType,
+			ref,
+			conversationId
+		])).length;
+	},
+	async getNotificationPreferences(recipientType, recipientRef) {
+		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const sql = await getReadySql();
+		if (!sql) {
+			const found = readLocalStore().notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
+			return {
+				in_app_enabled: found?.in_app_enabled ?? true,
+				push_enabled: found?.push_enabled ?? true
+			};
+		}
+		const rows = await sql.query(`select in_app_enabled, push_enabled from notification_preferences
+       where recipient_type = $1 and recipient_ref = $2`, [recipientType, ref]);
+		return {
+			in_app_enabled: rows[0]?.in_app_enabled ?? true,
+			push_enabled: rows[0]?.push_enabled ?? true
+		};
+	},
+	async saveNotificationPreferences(recipientType, recipientRef, preferences) {
+		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const next = {
+			in_app_enabled: Boolean(preferences.in_app_enabled),
+			push_enabled: Boolean(preferences.push_enabled)
+		};
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const existing = store.notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
+			if (existing) {
+				existing.in_app_enabled = next.in_app_enabled;
+				existing.push_enabled = next.push_enabled;
+				existing.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+			} else store.notificationPreferences.push({
+				recipient_type: recipientType,
+				recipient_ref: ref,
+				...next,
+				updated_at: (/* @__PURE__ */ new Date()).toISOString()
+			});
+			writeLocalStore(store);
+			return next;
+		}
+		await sql.query(`insert into notification_preferences
+         (recipient_type, recipient_ref, in_app_enabled, push_enabled, updated_at)
+       values ($1, $2, $3, $4, now())
+       on conflict (recipient_type, recipient_ref) do update set
+         in_app_enabled = excluded.in_app_enabled,
+         push_enabled = excluded.push_enabled,
+         updated_at = now()`, [
+			recipientType,
+			ref,
+			next.in_app_enabled,
+			next.push_enabled
+		]);
+		return next;
 	},
 	async savePushSubscription(input) {
 		const now = (/* @__PURE__ */ new Date()).toISOString();
@@ -6424,8 +7128,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "39b212f3",
-		builtAt: "2026-12-12T03:52:48.200Z",
+		commit: "0b4fcb48",
+		builtAt: "2026-12-12T14:21:10.270Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -7079,18 +7783,163 @@ function unauthorized(res, error = "Tidak terautentikasi.") {
 		error
 	});
 }
+function forbidden(res, error = "Akses ditolak.") {
+	return res.status(403).json({
+		ok: false,
+		error
+	});
+}
 function notFound(res, error = "Sumber tidak ditemukan.") {
 	return res.status(404).json({
 		ok: false,
 		error
 	});
 }
+// server/lib/customer-session.ts
+/**
+* Sesi pelanggan bertanda tangan (HMAC-SHA256).
+*
+* LATAR BELAKANG (audit F-3 / R-05):
+* Selama ini identitas pelanggan adalah header `x-customer-wa` yang dikirim
+* klien tanpa bukti apa pun. Artinya siapa pun yang tahu nomor WhatsApp
+* seseorang dapat membuka pesanan orang itu. Token ini membuat identitas
+* tersebut dapat DIBUKTIKAN oleh server, kedaluwarsa, dan dicabut.
+*
+* MIGRASI BERTAHAP (penting):
+* Header `x-customer-wa` BELUM dicabut. Parameter `allowLegacyHeader` default
+* `true` supaya SPA yang sudah beredar tetap jalan. Jalur sesi diperiksa lebih
+* dulu, jadi begitu klien mengirim token, token itu yang berlaku — header
+* tidak bisa menimpanya. Setelah klien diperbarui, default dapat diubah
+* menjadi `false` di satu tempat.
+*
+* Token TIDAK memuat data pribadi: yang ditandatangani adalah hash nomor,
+* bukan nomor itu sendiri.
+*/
+/** Umur sesi pelanggan. Cukup panjang untuk satu kunjungan, cukup pendek untuk dicabut. */
+var CUSTOMER_SESSION_TTL_MS = 432e5;
+var CUSTOMER_SESSION_COOKIE = "intorma_customer";
+/** Hash nomor: yang ditandatangani token, bukan nomornya. */
+function subjectOf(wa) {
+	return crypto.createHash("sha256").update(`wa:${phoneOf(wa)}`).digest("hex").slice(0, 32);
+}
+function sign(payload) {
+	const env = getEnv();
+	return crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("base64url");
+}
+function timingSafeEqualStr$1(a, b) {
+	const ab = Buffer.from(a);
+	const bb = Buffer.from(b);
+	if (ab.length !== bb.length) return false;
+	return crypto.timingSafeEqual(ab, bb);
+}
+/**
+* Terbitkan sesi untuk nomor yang SUDAH dipastikan memiliki pesanan.
+* Pemanggil wajib memeriksa kepemilikan lebih dulu: fungsi ini tidak
+* memverifikasi apa pun tentang pelanggan.
+*/
+function issueCustomerSession(wa) {
+	const phone = phoneOf(wa);
+	if (phone.length < 8) throw new Error("Nomor WhatsApp tidak valid untuk sesi pelanggan.");
+	const exp = Date.now() + CUSTOMER_SESSION_TTL_MS;
+	const payload = `${subjectOf(phone)}.${exp}`;
+	return {
+		token: `${payload}.${sign(payload)}`,
+		expiresAt: exp
+	};
+}
+/** Verifikasi token tanpa menyentuh database. */
+function verifyCustomerSession(token, now = Date.now()) {
+	const parts = String(token ?? "").trim().split(".");
+	if (parts.length !== 3) return {
+		ok: false,
+		wa: ""
+	};
+	const [subject, expStr, sig] = parts;
+	const exp = Number(expStr);
+	if (!subject || !Number.isFinite(exp) || exp < now) return {
+		ok: false,
+		wa: ""
+	};
+	if (!timingSafeEqualStr$1(sig, sign(`${subject}.${expStr}`))) return {
+		ok: false,
+		wa: ""
+	};
+	return {
+		ok: true,
+		wa: subject
+	};
+}
+/** Cocokkan klaim nomor klien dengan subjek token. */
+function sessionMatchesWa(session, wa) {
+	if (!session.ok) return false;
+	const phone = phoneOf(wa);
+	if (phone.length < 8) return false;
+	return timingSafeEqualStr$1(subjectOf(phone), session.wa);
+}
+/**
+* Tentukan identitas pelanggan dari request.
+*
+* `allowLegacyHeader` sengaja default `true` selama migrasi. Setelah SPA
+* mengirim token, ubah default menjadi `false` agar header tidak lagi diterima.
+*/
+function resolveCustomerCaller(req, options = {}) {
+	const allowLegacy = options.allowLegacyHeader ?? true;
+	const candidate = extractSessionToken(req);
+	if (candidate) {
+		const session = verifyCustomerSession(candidate);
+		if (session.ok) {
+			const claimed = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+			if (claimed && sessionMatchesWa(session, claimed)) return {
+				wa: claimed,
+				via: "session"
+			};
+			return {
+				wa: "",
+				via: "none"
+			};
+		}
+		return {
+			wa: "",
+			via: "none"
+		};
+	}
+	if (!allowLegacy) return {
+		wa: "",
+		via: "none"
+	};
+	const legacy = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+	return legacy ? {
+		wa: legacy,
+		via: "legacy"
+	} : {
+		wa: "",
+		via: "none"
+	};
+}
+function extractSessionToken(req) {
+	const header = String(req.get("x-customer-session") ?? "").trim();
+	if (header) return header;
+	const auth = req.headers.authorization;
+	if (auth?.startsWith("Bearer ")) return auth.slice(7).trim();
+	const cookie = req.headers.cookie;
+	if (cookie) for (const part of cookie.split(";")) {
+		const [name, ...rest] = part.trim().split("=");
+		if (name === "intorma_customer") return decodeURIComponent(rest.join("="));
+	}
+	return "";
+}
+/** Atribut kuki sesi: HttpOnly agar tidak bisa dicuri JavaScript. */
+function customerSessionCookie(token) {
+	const maxAge = Math.floor(CUSTOMER_SESSION_TTL_MS / 1e3);
+	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+	return `${CUSTOMER_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
 // server/lib/middleware.ts
 /**
 * Express middleware bersama: admin auth check, customer ownership check,
 * request body shape validation.
 */
-function timingSafeEqualStr$1(a, b) {
+function timingSafeEqualStr(a, b) {
 	const ab = Buffer.from(a);
 	const bb = Buffer.from(b);
 	if (ab.length !== bb.length) return false;
@@ -7122,7 +7971,7 @@ function verifyAdminHeader(req) {
 	};
 	const env = getEnv();
 	const payload = `${actorB64}.${expStr}.${nonce}`;
-	if (!timingSafeEqualStr$1(sig, crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex"))) return {
+	if (!timingSafeEqualStr(sig, crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex"))) return {
 		ok: false,
 		actor: "admin"
 	};
@@ -7138,20 +7987,91 @@ function verifyAdminHeader(req) {
 		};
 	}
 }
+// server/lib/request-schemas.ts
+var quoteValue = z.union([z.number().finite(), z.string().trim().max(32)]);
+var selectionValue = z.union([z.string().max(120), z.array(z.string().max(120)).max(500)]);
+var createOrderRequestSchema = z.object({
+	serviceId: z.string().trim().min(1, "Layanan tidak ditemukan atau sedang nonaktif.").max(100),
+	name: z.string().trim().min(2, "Nama lengkap minimal 2 karakter.").max(160),
+	wa: z.string().trim().min(5, "Nomor WhatsApp tidak valid (contoh: 081234567890).").max(40),
+	brief: z.string().trim().max(1e4, "Brief pesanan terlalu panjang."),
+	fileLink: z.string().trim().max(2048, "Tautan file terlalu panjang.").optional().default(""),
+	fileName: z.string().trim().max(200, "Nama file terlalu panjang.").optional().default(""),
+	promoCode: z.string().trim().max(80, "Kode promo tidak valid.").optional().default(""),
+	deadlineAt: z.union([z.string().trim().max(80), z.null()]).optional(),
+	qty: quoteValue.optional(),
+	widthCm: quoteValue.optional(),
+	heightCm: quoteValue.optional(),
+	selected: z.record(z.string(), selectionValue).optional(),
+	designAck: z.boolean().optional()
+}).superRefine((value, ctx) => {
+	if (value.fileLink) try {
+		const url = new URL(value.fileLink);
+		if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("protocol");
+	} catch {
+		ctx.addIssue({
+			code: "custom",
+			path: ["fileLink"],
+			message: "Tautan file harus URL http(s) yang valid."
+		});
+	}
+	if (typeof value.deadlineAt === "string") {
+		const timestamp = Date.parse(value.deadlineAt);
+		if (!Number.isFinite(timestamp)) ctx.addIssue({
+			code: "custom",
+			path: ["deadlineAt"],
+			message: "Jadwal target selesai tidak valid."
+		});
+		else if (timestamp < Date.now() - 6e4) ctx.addIssue({
+			code: "custom",
+			path: ["deadlineAt"],
+			message: "Jadwal target selesai sudah lewat."
+		});
+	}
+	if (value.selected && Object.keys(value.selected).length > 50) ctx.addIssue({
+		code: "custom",
+		path: ["selected"],
+		message: "Terlalu banyak pilihan spesifikasi."
+	});
+});
+var paymentChargeRequestSchema = z.object({
+	code: z.string().trim().min(1, "Kode pesanan tidak valid.").max(32),
+	method: z.enum([
+		"qris",
+		"bca_va",
+		"bni_va",
+		"bri_va",
+		"permata_va"
+	]).optional().default("qris")
+});
+var providerScalar = z.union([z.string(), z.number().finite()]).transform(String);
+var midtransWebhookRequestSchema = z.object({
+	order_id: z.string().trim().min(1).max(64),
+	status_code: providerScalar.pipe(z.string().regex(/^\d{3}$/, "Kode status Midtrans tidak valid.")),
+	gross_amount: providerScalar.pipe(z.string().regex(/^\d+(?:\.\d{1,2})?$/, "Nominal Midtrans tidak valid.")),
+	signature_key: z.string().regex(/^[0-9a-f]{128}$/i, "Signature Midtrans tidak valid.")
+}).passthrough();
+var driveUploadInitRequestSchema = z.object({
+	fileName: z.string().trim().min(1, "Nama file wajib diisi.").max(200),
+	mimeType: z.string().trim().max(150).optional().default("application/octet-stream"),
+	fileSize: z.coerce.number().finite().int().positive().max(0xc800000)
+});
+var driveUploadFinalizeRequestSchema = z.object({ driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "ID file Google Drive tidak valid.") });
 // server/routes/orders.ts
 function mountOrderRoutes(app) {
 	app.post("/api/orders", writeLimiter(), async (req, res) => {
-		const body = req.body ?? {};
+		const parsedBody = createOrderRequestSchema.safeParse(req.body);
+		if (!parsedBody.success) return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? "Data pesanan tidak valid." });
+		const body = parsedBody.data;
 		const service = (await storeRepo.getServices(false)).find((s) => s.id === body.serviceId && s.active);
 		if (!service) return res.status(400).json({ error: "Layanan tidak ditemukan atau sedang nonaktif." });
-		const name = String(body.name ?? "").trim();
-		const wa = normalizeWA(String(body.wa ?? ""));
-		const brief = String(body.brief ?? "").trim();
-		const fileLink = String(body.fileLink ?? "").trim();
-		const fileName = String(body.fileName ?? "").trim();
-		const promoInput = String(body.promoCode ?? "").trim().toUpperCase();
-		const deadlineAt = body.deadlineAt ? String(body.deadlineAt) : null;
-		if (name.length < 2) return res.status(400).json({ error: "Nama lengkap minimal 2 karakter." });
+		const name = body.name;
+		const wa = normalizeWA(body.wa);
+		const brief = body.brief;
+		const fileLink = body.fileLink;
+		const fileName = body.fileName;
+		const promoInput = body.promoCode.toUpperCase();
+		const deadlineAt = body.deadlineAt || null;
 		if (!wa) return res.status(400).json({ error: "Nomor WhatsApp tidak valid (contoh: 081234567890)." });
 		if (service.category === "design" && !body.designAck) return res.status(400).json({ error: "Centang persetujuan spesifikasi paket desain sebelum mengirim." });
 		if (service.requires_file && !fileLink && !fileName && brief.length < 10) return res.status(400).json({ error: "Layanan cetak memerlukan link file siap cetak atau catatan spesifikasi di brief." });
@@ -7250,7 +8170,7 @@ function mountOrderRoutes(app) {
 		const code = normalizeCode(String(req.params.code ?? ""));
 		if (!isValidCode(code)) return res.status(400).json({ error: "Format kode pesanan tidak valid (contoh: INT-011226001)." });
 		const isAdmin = verifyAdminHeader(req).ok;
-		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const claimedWa = resolveCustomerCaller(req).wa;
 		if (!isAdmin && !normalizeWA(claimedWa)) return res.status(401).json({
 			error: "Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.",
 			needsWa: true
@@ -7282,7 +8202,7 @@ function mountOrderRoutes(app) {
 		const code = normalizeCode(String(req.params.code ?? ""));
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 		const isAdmin = verifyAdminHeader(req).ok;
-		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const claimedWa = resolveCustomerCaller(req).wa;
 		if (!isAdmin && !normalizeWA(claimedWa)) return res.status(401).json({
 			error: "Masukkan nomor WhatsApp pemesan untuk membuka percakapan.",
 			needsWa: true
@@ -7301,7 +8221,7 @@ function mountOrderRoutes(app) {
 		const code = normalizeCode(String(req.params.code ?? ""));
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 		const isAdmin = verifyAdminHeader(req).ok;
-		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const claimedWa = resolveCustomerCaller(req).wa;
 		const existing = await storeRepo.getOrderByCode(code);
 		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
 		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
@@ -7356,7 +8276,7 @@ function mountOrderRoutes(app) {
 		const code = normalizeCode(String(req.params.code ?? ""));
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 		const isAdmin = verifyAdminHeader(req).ok;
-		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const claimedWa = resolveCustomerCaller(req).wa;
 		const existing = await storeRepo.getOrderByCode(code);
 		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
 		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
@@ -7370,7 +8290,7 @@ function mountOrderRoutes(app) {
 		const code = normalizeCode(String(req.params.code ?? ""));
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 		const isAdmin = verifyAdminHeader(req).ok;
-		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const claimedWa = resolveCustomerCaller(req).wa;
 		if (!isAdmin && !normalizeWA(claimedWa)) return res.status(401).json({
 			error: "Masukkan nomor WhatsApp pemesan untuk membuka proof desain.",
 			needsWa: true
@@ -7440,7 +8360,7 @@ function mountOrderRoutes(app) {
 		const code = normalizeCode(String(req.params.code ?? ""));
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 		if (verifyAdminHeader(req).ok) return res.status(403).json({ error: "Keputusan proof hanya dapat dilakukan oleh pelanggan pemesan." });
-		const claimedWa = String(req.get("x-customer-wa") ?? "");
+		const claimedWa = resolveCustomerCaller(req).wa;
 		const existing = await storeRepo.getOrderByCode(code);
 		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
 		if (!existing || !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
@@ -7499,7 +8419,7 @@ function mountOrderRoutes(app) {
 		if (note.length < 4) return res.status(400).json({ error: "Tulis nama pengirim atau nomor referensi transfer." });
 		const existing = await storeRepo.getOrderByCode(code);
 		const isAdmin = verifyAdminHeader(req).ok;
-		const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, resolveCustomerCaller(req).wa));
 		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
 		if (existing.paid) return res.status(409).json({ error: "Pesanan ini sudah lunas." });
 		if (existing.payment_status === "pending_review") return res.status(409).json({ error: "Bukti pembayaran pesanan ini sedang menunggu pemeriksaan admin." });
@@ -7526,7 +8446,7 @@ function mountOrderRoutes(app) {
 		if (reasonError) return res.status(400).json({ error: reasonError });
 		const existing = await storeRepo.getOrderByCode(code);
 		const isAdmin = verifyAdminHeader(req).ok;
-		const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get("x-customer-wa") ?? "")));
+		const isOwner = Boolean(existing && isOrderOwnedBy(existing, resolveCustomerCaller(req).wa));
 		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
 		const blocker = cancelRequestBlocker(existing);
 		if (blocker) return res.status(409).json({ error: blocker });
@@ -7679,12 +8599,14 @@ function isMidtransSettled(status) {
 function mountPaymentRoutes(app) {
 	app.post("/api/payment/charge", writeLimiter(), async (req, res) => {
 		if (!getEnv().midtrans.enabled) return res.status(503).json({ error: "Payment gateway Midtrans belum diaktifkan." });
-		const code = normalizeCode(String(req.body?.code ?? ""));
+		const parsedBody = paymentChargeRequestSchema.safeParse(req.body);
+		if (!parsedBody.success) return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? "Permintaan pembayaran tidak valid." });
+		const code = normalizeCode(parsedBody.data.code);
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
-		const method = String(req.body?.method ?? "qris");
+		const method = parsedBody.data.method;
 		const order = await storeRepo.getOrderByCode(code);
 		const isAdmin = verifyAdminHeader(req).ok;
-		if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+		if (!order || !isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa)) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
 		if (order.paid) return res.status(400).json({ error: "Pesanan ini sudah lunas." });
 		if (!order.price || order.price < 1e3) return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
 		try {
@@ -7733,7 +8655,7 @@ function mountPaymentRoutes(app) {
 		});
 		const order = await storeRepo.getOrderByCode(code);
 		const isAdmin = verifyAdminHeader(req).ok;
-		if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) return res.status(404).json({
+		if (!order || !isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa)) return res.status(404).json({
 			ok: false,
 			error: "Pesanan tidak ditemukan atau akses tidak sesuai."
 		});
@@ -7763,26 +8685,28 @@ function mountPaymentRoutes(app) {
 			orderAmount: order.price
 		}));
 		if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
-			const updated = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
-			if (!updated) return res.status(409).json({
+			const settlement = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
+			if (!settlement) return res.status(409).json({
 				ok: false,
 				error: "Invoice tidak lagi cocok dengan pesanan."
 			});
-			await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
-			await notifyCustomer(order.wa, {
-				title: `Pembayaran ${order.code} lunas`,
-				body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
-				url: `/lacak/${order.code}`,
-				tag: `paid-${order.code}`,
-				data: {
-					kind: "payment-settled",
-					orderCode: order.code
-				}
-			});
+			if (settlement.newlySettled) {
+				await storeRepo.addAudit("midtrans", "PAYMENT_SETTLED", order.code, pending.order_id_used);
+				await notifyCustomer(settlement.order.wa, {
+					title: `Pembayaran ${order.code} lunas`,
+					body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
+					url: `/lacak/${order.code}`,
+					tag: `paid-${order.code}`,
+					data: {
+						kind: "payment-settled",
+						orderCode: order.code
+					}
+				});
+			}
 			return res.json({
 				ok: true,
 				paid: true,
-				status: updated.status
+				status: settlement.order.status
 			});
 		}
 		res.json({
@@ -7796,15 +8720,12 @@ function mountPaymentRoutes(app) {
 	});
 	app.post("/api/payment/webhook", webhookLimiter(), async (req, res) => {
 		if (!getEnv().midtrans.enabled) return res.status(503).json({ ok: false });
-		const body = req.body ?? {};
-		const orderId = String(body.order_id ?? "");
-		const statusCode = String(body.status_code ?? "");
-		const grossAmount = String(body.gross_amount ?? "");
-		const signature = String(body.signature_key ?? "");
-		if (!orderId || !statusCode || !grossAmount || !signature) return res.status(400).json({
+		const parsedBody = midtransWebhookRequestSchema.safeParse(req.body);
+		if (!parsedBody.success) return res.status(400).json({
 			ok: false,
-			error: "Payload tidak lengkap."
+			error: parsedBody.error.issues[0]?.message ?? "Payload tidak valid."
 		});
+		const { order_id: orderId, status_code: statusCode, gross_amount: grossAmount, signature_key: signature } = parsedBody.data;
 		if (!verifyMidtransSignature(orderId, statusCode, grossAmount, signature)) return res.status(403).json({
 			ok: false,
 			error: "Signature tidak cocok."
@@ -7840,10 +8761,10 @@ function mountPaymentRoutes(app) {
 			orderAmount: order.price
 		}));
 		if (isMidtransSettled(txStatus) && invoiceMatches) {
-			const updated = await storeRepo.settleMidtransOrder(orderCode, orderId);
-			if (updated) {
+			const settlement = await storeRepo.settleMidtransOrder(orderCode, orderId);
+			if (settlement?.newlySettled) {
 				await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
-				await notifyCustomer(updated.wa, {
+				await notifyCustomer(settlement.order.wa, {
 					title: `Pembayaran ${orderCode} lunas`,
 					body: "Pembayaran terverifikasi. Pesanan siap dilanjutkan ke produksi.",
 					url: `/lacak/${orderCode}`,
@@ -8165,10 +9086,9 @@ function mountDriveRoutes(app) {
 			drive: false
 		});
 		if (!verifyUploadToken(req.headers["x-upload-token"])) return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
-		const fileName = String(req.body?.fileName ?? "").trim().slice(0, 200);
-		const mimeType = String(req.body?.mimeType ?? "application/octet-stream").trim();
-		const fileSize = Number(req.body?.fileSize ?? 0);
-		if (!fileName || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 0xc800000) return res.status(400).json({ error: "Nama atau ukuran file tidak valid (maks 200 MB)." });
+		const parsedBody = driveUploadInitRequestSchema.safeParse(req.body);
+		if (!parsedBody.success) return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? "Nama atau ukuran file tidak valid (maks 200 MB)." });
+		const { fileName, mimeType, fileSize } = parsedBody.data;
 		try {
 			const origin = trustedUploadOrigin(req.headers.origin, env.siteUrl, env.isProduction);
 			const session = await initDriveResumableUpload({
@@ -8189,8 +9109,9 @@ function mountDriveRoutes(app) {
 		if (!getEnv().driveEnabled) return res.status(503).json({ error: "Google Drive belum dikonfigurasi." });
 		const tokenData = verifyUploadToken(req.headers["x-upload-token"]);
 		if (!tokenData) return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
-		const driveFileId = String(req.body?.driveFileId ?? "").trim();
-		if (!/^[A-Za-z0-9_-]{10,200}$/.test(driveFileId)) return res.status(400).json({ error: "ID file Google Drive tidak valid." });
+		const parsedBody = driveUploadFinalizeRequestSchema.safeParse(req.body);
+		if (!parsedBody.success) return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? "ID file Google Drive tidak valid." });
+		const { driveFileId } = parsedBody.data;
 		try {
 			const meta = await getDriveFileMeta(driveFileId);
 			const code = `u${tokenData.sessionId.slice(0, 6)}${Date.now().toString(36)}`;
@@ -8314,145 +9235,6 @@ function mountWaRoutes(app) {
 	app.get("/api/cron/reminders", handleCronReminders);
 	app.post("/api/cron/reminders", handleCronReminders);
 }
-// server/lib/customer-session.ts
-/**
-* Sesi pelanggan bertanda tangan (HMAC-SHA256).
-*
-* LATAR BELAKANG (audit F-3 / R-05):
-* Selama ini identitas pelanggan adalah header `x-customer-wa` yang dikirim
-* klien tanpa bukti apa pun. Artinya siapa pun yang tahu nomor WhatsApp
-* seseorang dapat membuka pesanan orang itu. Token ini membuat identitas
-* tersebut dapat DIBUKTIKAN oleh server, kedaluwarsa, dan dicabut.
-*
-* MIGRASI BERTAHAP (penting):
-* Header `x-customer-wa` BELUM dicabut. Parameter `allowLegacyHeader` default
-* `true` supaya SPA yang sudah beredar tetap jalan. Jalur sesi diperiksa lebih
-* dulu, jadi begitu klien mengirim token, token itu yang berlaku — header
-* tidak bisa menimpanya. Setelah klien diperbarui, default dapat diubah
-* menjadi `false` di satu tempat.
-*
-* Token TIDAK memuat data pribadi: yang ditandatangani adalah hash nomor,
-* bukan nomor itu sendiri.
-*/
-/** Umur sesi pelanggan. Cukup panjang untuk satu kunjungan, cukup pendek untuk dicabut. */
-var CUSTOMER_SESSION_TTL_MS = 432e5;
-var CUSTOMER_SESSION_COOKIE = "intorma_customer";
-/** Hash nomor: yang ditandatangani token, bukan nomornya. */
-function subjectOf(wa) {
-	return crypto.createHash("sha256").update(`wa:${phoneOf(wa)}`).digest("hex").slice(0, 32);
-}
-function sign(payload) {
-	const env = getEnv();
-	return crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("base64url");
-}
-function timingSafeEqualStr(a, b) {
-	const ab = Buffer.from(a);
-	const bb = Buffer.from(b);
-	if (ab.length !== bb.length) return false;
-	return crypto.timingSafeEqual(ab, bb);
-}
-/**
-* Terbitkan sesi untuk nomor yang SUDAH dipastikan memiliki pesanan.
-* Pemanggil wajib memeriksa kepemilikan lebih dulu: fungsi ini tidak
-* memverifikasi apa pun tentang pelanggan.
-*/
-function issueCustomerSession(wa) {
-	const phone = phoneOf(wa);
-	if (phone.length < 8) throw new Error("Nomor WhatsApp tidak valid untuk sesi pelanggan.");
-	const exp = Date.now() + CUSTOMER_SESSION_TTL_MS;
-	const payload = `${subjectOf(phone)}.${exp}`;
-	return {
-		token: `${payload}.${sign(payload)}`,
-		expiresAt: exp
-	};
-}
-/** Verifikasi token tanpa menyentuh database. */
-function verifyCustomerSession(token, now = Date.now()) {
-	const parts = String(token ?? "").trim().split(".");
-	if (parts.length !== 3) return {
-		ok: false,
-		wa: ""
-	};
-	const [subject, expStr, sig] = parts;
-	const exp = Number(expStr);
-	if (!subject || !Number.isFinite(exp) || exp < now) return {
-		ok: false,
-		wa: ""
-	};
-	if (!timingSafeEqualStr(sig, sign(`${subject}.${expStr}`))) return {
-		ok: false,
-		wa: ""
-	};
-	return {
-		ok: true,
-		wa: subject
-	};
-}
-/** Cocokkan klaim nomor klien dengan subjek token. */
-function sessionMatchesWa(session, wa) {
-	if (!session.ok) return false;
-	const phone = phoneOf(wa);
-	if (phone.length < 8) return false;
-	return timingSafeEqualStr(subjectOf(phone), session.wa);
-}
-/**
-* Tentukan identitas pelanggan dari request.
-*
-* `allowLegacyHeader` sengaja default `true` selama migrasi. Setelah SPA
-* mengirim token, ubah default menjadi `false` agar header tidak lagi diterima.
-*/
-function resolveCustomerCaller(req, options = {}) {
-	const allowLegacy = options.allowLegacyHeader ?? true;
-	const candidate = extractSessionToken(req);
-	if (candidate) {
-		const session = verifyCustomerSession(candidate);
-		if (session.ok) {
-			const claimed = normalizeWA(String(req.get("x-customer-wa") ?? ""));
-			if (claimed && sessionMatchesWa(session, claimed)) return {
-				wa: claimed,
-				via: "session"
-			};
-			return {
-				wa: "",
-				via: "none"
-			};
-		}
-		return {
-			wa: "",
-			via: "none"
-		};
-	}
-	if (!allowLegacy) return {
-		wa: "",
-		via: "none"
-	};
-	const legacy = normalizeWA(String(req.get("x-customer-wa") ?? ""));
-	return legacy ? {
-		wa: legacy,
-		via: "legacy"
-	} : {
-		wa: "",
-		via: "none"
-	};
-}
-function extractSessionToken(req) {
-	const header = String(req.get("x-customer-session") ?? "").trim();
-	if (header) return header;
-	const auth = req.headers.authorization;
-	if (auth?.startsWith("Bearer ")) return auth.slice(7).trim();
-	const cookie = req.headers.cookie;
-	if (cookie) for (const part of cookie.split(";")) {
-		const [name, ...rest] = part.trim().split("=");
-		if (name === "intorma_customer") return decodeURIComponent(rest.join("="));
-	}
-	return "";
-}
-/** Atribut kuki sesi: HttpOnly agar tidak bisa dicuri JavaScript. */
-function customerSessionCookie(token) {
-	const maxAge = Math.floor(CUSTOMER_SESSION_TTL_MS / 1e3);
-	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
-	return `${CUSTOMER_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
-}
 // server/routes/customers.ts
 function mountCustomerRoutes(app) {
 	app.post("/api/customers/lookup", customerLookupLimiter(), async (req, res) => {
@@ -8535,7 +9317,7 @@ function mountReviewRoutes(app) {
 			if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 			const order = await storeRepo.getOrderByCode(code);
 			const isAdmin = verifyAdminHeader(req).ok;
-			if (!order || !isAdmin && !isOrderOwnedBy(order, String(req.get("x-customer-wa") ?? ""))) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
+			if (!order || !isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa)) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
 			if (order.status !== "selesai") return res.status(409).json({ error: "Ulasan hanya dapat dikirim setelah pesanan selesai." });
 		}
 		const review = await storeRepo.createReview({
@@ -9470,15 +10252,14 @@ function parseSubscription(raw) {
 		auth
 	};
 }
-/** Admin lewat bearer token; pelanggan lewat header x-customer-wa tervalidasi. */
+/** Admin lewat bearer token; pelanggan lewat sesi bertanda tangan (lalu jalur lama). */
 function resolveCaller(req) {
-	const isAdmin = verifyAdminHeader(req).ok;
-	const wa = normalizeWA(String(req.get("x-customer-wa") ?? ""));
-	if (isAdmin) return {
+	if (verifyAdminHeader(req).ok) return {
 		role: "admin",
 		wa: "",
 		isAdmin: true
 	};
+	const wa = resolveCustomerCaller(req).wa;
 	if (wa) return {
 		role: "customer",
 		wa,
@@ -9608,6 +10389,298 @@ function mountInboxRoutes(app) {
 		});
 	});
 }
+// server/lib/chat-auth.ts
+function resolveChatCaller(req) {
+	const admin = verifyAdminHeader(req);
+	if (admin.ok) return {
+		role: "admin",
+		ref: "studio",
+		actor: admin.actor,
+		isAdmin: true
+	};
+	const wa = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+	if (!wa) return null;
+	return {
+		role: "customer",
+		ref: wa,
+		actor: wa,
+		isAdmin: false
+	};
+}
+function isConversationId(value) {
+	return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? ""));
+}
+// server/routes/chat.ts
+var MAX_CLIENT_MESSAGE_ID = 80;
+function parseLimit$1(raw, fallback) {
+	const value = Number(raw);
+	return Number.isFinite(value) ? Math.max(1, Math.min(60, Math.floor(value))) : fallback;
+}
+async function ownedConversation(caller, id) {
+	if (!isConversationId(id)) return null;
+	const conversation = await storeRepo.getChatConversation(id);
+	if (!conversation) return null;
+	if (caller.role === "customer" && conversation.customer_wa !== caller.ref) return null;
+	return conversation;
+}
+async function displayNameFor(caller) {
+	if (caller.role === "admin") return caller.actor ? `Studio Â· ${caller.actor}` : "Studio in.torma";
+	return (await storeRepo.getCustomerProfile(caller.ref).catch(() => null))?.name || "Pelanggan";
+}
+async function sendChatPush(conversation, recipient, senderName, body) {
+	if (!(await storeRepo.getNotificationPreferences(recipient.role, recipient.ref)).push_enabled) return;
+	const records = await storeRepo.getPushSubscriptions(recipient.role, recipient.role === "customer" ? recipient.ref : null).catch(logger.swallow([], { msg: "getPushSubscriptions failed (chat)" }));
+	if (records.length === 0) return;
+	const isAdminRecipient = recipient.role === "admin";
+	const result = await deliverPush(records, {
+		title: isAdminRecipient ? `Pesan baru dari ${senderName}` : "Pesan baru dari in.torma",
+		body: messageSnippet(body, 140),
+		url: isAdminRecipient ? `/admin/pesan?chat=${conversation.id}` : `/chat/${conversation.id}`,
+		tag: `chat-${conversation.id}`,
+		data: {
+			kind: "chat",
+			conversationId: conversation.id
+		}
+	});
+	if (result.deadEndpoints?.length) await Promise.all(result.deadEndpoints.map((endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)));
+}
+function mountChatRoutes(app) {
+	app.get("/api/chat/conversations", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const conversations = await storeRepo.listChatConversations({
+			role: caller.role,
+			ref: caller.ref
+		});
+		res.set("cache-control", "no-store");
+		res.json({ conversations });
+	});
+	app.get("/api/chat/unread", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const conversations = await storeRepo.listChatConversations({
+			role: caller.role,
+			ref: caller.ref
+		});
+		res.set("cache-control", "no-store");
+		res.json({ total: conversations.reduce((sum, conversation) => sum + conversation.unread_count, 0) });
+	});
+	app.post("/api/chat/conversations", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const requestedWa = caller.role === "admin" ? normalizeWA(String(req.body?.customerWa ?? "")) : caller.ref;
+		if (!requestedWa) return badRequest(res, "Nomor WhatsApp pelanggan tidak valid.");
+		if (caller.role === "customer" && requestedWa !== caller.ref) return forbidden(res, "Tidak dapat membuka percakapan pelanggan lain.");
+		const profile = await storeRepo.getCustomerProfile(requestedWa).catch(() => null);
+		if (!profile) return notFound(res, "Pelanggan dengan nomor ini belum memiliki pesanan.");
+		const conversation = await storeRepo.getOrCreateChatConversation({
+			customerWa: requestedWa,
+			customerName: profile.name || "Pelanggan",
+			subject: String(req.body?.subject ?? "").slice(0, 120)
+		});
+		res.status(201).json({ conversation });
+	});
+	app.get("/api/chat/conversations/:id", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		const summary = await storeRepo.getChatConversationSummary(conversation.id, {
+			role: caller.role,
+			ref: caller.ref
+		});
+		res.set("cache-control", "no-store");
+		res.json({ conversation: summary });
+	});
+	app.get("/api/chat/conversations/:id/messages", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		const page = await storeRepo.listChatMessages(conversation.id, {
+			role: caller.role,
+			ref: caller.ref
+		}, {
+			beforeId: typeof req.query.before === "string" ? req.query.before : null,
+			limit: parseLimit$1(req.query.limit, 30)
+		});
+		if (!page) return notFound(res, "Percakapan tidak ditemukan.");
+		res.set("cache-control", "no-store");
+		res.json({
+			...page,
+			viewer: {
+				role: caller.role,
+				name: await displayNameFor(caller)
+			}
+		});
+	});
+	app.post("/api/chat/conversations/:id/messages", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		if (conversation.status === "closed") return badRequest(res, "Percakapan ini sudah ditutup. Hubungi studio lewat WhatsApp.");
+		const body = normalizeMessageBody(req.body?.body);
+		const bodyError = messageBodyError(body);
+		if (bodyError) return badRequest(res, bodyError);
+		const rawClientId = String(req.body?.clientMessageId ?? "").trim();
+		if (rawClientId && !/^[A-Za-z0-9_-]{8,80}$/.test(rawClientId)) return badRequest(res, "ID pesan klien tidak valid.");
+		const clientMessageId = rawClientId.slice(0, MAX_CLIENT_MESSAGE_ID) || null;
+		const senderName = await displayNameFor(caller);
+		const result = await storeRepo.createChatMessage({
+			conversationId: conversation.id,
+			sender: caller.role === "admin" ? "studio" : "customer",
+			senderName,
+			body,
+			clientMessageId
+		});
+		if (result.created) {
+			const recipient = caller.role === "admin" ? {
+				role: "customer",
+				ref: conversation.customer_wa,
+				actor: conversation.customer_wa,
+				isAdmin: false
+			} : {
+				role: "admin",
+				ref: "studio",
+				actor: "studio",
+				isAdmin: true
+			};
+			if ((await storeRepo.getNotificationPreferences(recipient.role, recipient.ref).catch(() => ({
+				in_app_enabled: true,
+				push_enabled: true
+			}))).in_app_enabled) await storeRepo.createNotification({
+				recipientType: recipient.role,
+				recipientRef: recipient.ref,
+				kind: "chat",
+				title: caller.role === "admin" ? "Pesan baru dari in.torma" : `Pesan baru dari ${conversation.customer_name || "pelanggan"}`,
+				body: messageSnippet(body, 180),
+				resourceType: "chat",
+				resourceId: conversation.id,
+				dedupeKey: `chat:${result.message.id}:${recipient.role}:${recipient.ref}`
+			}).catch(logger.swallow(null, { msg: "createNotification failed (chat)" }));
+			await sendChatPush(conversation, recipient, senderName, body).catch(logger.swallow(void 0, { msg: "sendChatPush failed" }));
+		}
+		res.status(201).json({
+			message: result.message,
+			created: result.created
+		});
+	});
+	app.post("/api/chat/conversations/:id/read", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		const marked = await storeRepo.markChatConversationRead(conversation.id, {
+			role: caller.role,
+			ref: caller.ref
+		});
+		await storeRepo.markChatNotificationsRead(conversation.id, caller.role, caller.ref).catch(logger.swallow(0, { msg: "markChatNotificationsRead failed" }));
+		res.json({
+			ok: true,
+			marked
+		});
+	});
+	app.get("/api/chat/conversations/:id/updates", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const conversation = await ownedConversation(caller, String(req.params.id));
+		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
+		const page = await storeRepo.listChatMessages(conversation.id, {
+			role: caller.role,
+			ref: caller.ref
+		}, { limit: 30 });
+		res.set("cache-control", "no-store");
+		res.json({
+			conversation: page?.conversation ?? {
+				...conversation,
+				unread_count: 0,
+				last_message: "",
+				last_sender: null
+			},
+			messages: page?.messages ?? []
+		});
+	});
+}
+// server/routes/notifications.ts
+function parseLimit(raw, fallback) {
+	const value = Number(raw);
+	return Number.isFinite(value) ? Math.max(1, Math.min(50, Math.floor(value))) : fallback;
+}
+function isNotificationId(value) {
+	return /^[A-Za-z0-9_-]{3,80}$/.test(String(value ?? ""));
+}
+function mountNotificationRoutes(app) {
+	app.get("/api/notifications", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const prefs = await storeRepo.getNotificationPreferences(caller.role, caller.ref);
+		if (!prefs.in_app_enabled) {
+			res.set("cache-control", "no-store");
+			return res.json({
+				items: [],
+				next_cursor: null,
+				has_more: false,
+				unread: 0,
+				preferences: prefs
+			});
+		}
+		const page = await storeRepo.listNotifications(caller.role, caller.ref, {
+			beforeId: typeof req.query.before === "string" ? req.query.before : null,
+			limit: parseLimit(req.query.limit, 20)
+		});
+		res.set("cache-control", "no-store");
+		res.json({
+			...page,
+			preferences: prefs
+		});
+	});
+	app.get("/api/notifications/unread-count", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const total = (await storeRepo.getNotificationPreferences(caller.role, caller.ref)).in_app_enabled ? await storeRepo.getUnreadNotificationCount(caller.role, caller.ref) : 0;
+		res.set("cache-control", "no-store");
+		res.json({ total });
+	});
+	app.post("/api/notifications/read-all", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const marked = await storeRepo.markAllNotificationsRead(caller.role, caller.ref);
+		res.json({
+			ok: true,
+			marked
+		});
+	});
+	app.post("/api/notifications/:id/read", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		if (!isNotificationId(String(req.params.id))) return badRequest(res, "ID notifikasi tidak valid.");
+		if (!await storeRepo.markNotificationRead(String(req.params.id), caller.role, caller.ref)) return notFound(res, "Notifikasi tidak ditemukan.");
+		res.json({ ok: true });
+	});
+	app.get("/api/notifications/preferences", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const preferences = await storeRepo.getNotificationPreferences(caller.role, caller.ref);
+		res.set("cache-control", "no-store");
+		res.json({ preferences });
+	});
+	app.patch("/api/notifications/preferences", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
+		const body = req.body;
+		if (!body || typeof body !== "object" || Array.isArray(body)) return badRequest(res, "Preferensi notifikasi tidak valid.");
+		const current = await storeRepo.getNotificationPreferences(caller.role, caller.ref);
+		const inApp = typeof body.in_app_enabled === "boolean" ? body.in_app_enabled : current.in_app_enabled;
+		const push = typeof body.push_enabled === "boolean" ? body.push_enabled : current.push_enabled;
+		if (!inApp && !push) return forbidden(res, "Minimal satu kanal notifikasi harus aktif. Anda tetap dapat mematikan push dari perangkat.");
+		const preferences = await storeRepo.saveNotificationPreferences(caller.role, caller.ref, {
+			in_app_enabled: inApp,
+			push_enabled: push
+		});
+		res.json({ preferences });
+	});
+}
 // server/app.ts
 /**
 * Orkestrator aplikasi Express.
@@ -9657,6 +10730,8 @@ function createApiApp() {
 	mountAdminRoutes(app);
 	mountInboxRoutes(app);
 	pushRoutes(app);
+	mountChatRoutes(app);
+	mountNotificationRoutes(app);
 	return app;
 }
 // server/api-entry.ts

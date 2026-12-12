@@ -11,14 +11,10 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
 }
 
-/**
- * Tombol utama memakai gradien tinta (indigo -> magenta) supaya aksi penting
- * selalu terbaca berwarna, bukan hitam-putih. Varian sekunder mengambil nada
- * aksen saat hover agar konsisten dengan sistem warna.
- */
+/** Tombol aksi utama memakai tinta monokrom dan token tema bersama. */
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[image:var(--gradient-brand)] text-white border border-transparent shadow-[var(--shadow-brand)] hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-14px_rgba(124,58,237,0.62)] active:translate-y-0 disabled:hover:translate-y-0',
+    'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] border border-transparent shadow-[var(--shadow-brand)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-brand-soft)] active:translate-y-0 disabled:hover:translate-y-0',
   secondary:
     'bg-[var(--bg)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
   ghost:

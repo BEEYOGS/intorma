@@ -3,46 +3,46 @@
 
 :root {
   color-scheme: light;
-  /* --- Kertas & tinta netral --- */
-  --bg: #fbfaff;
-  --bg-subtle: #f4f2fd;
+  /* --- Swiss pre-press: kertas, tinta, dan garis ukur --- */
+  --bg: #fafafa;
+  --bg-subtle: #f4f4f5;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-hover: #f1effc;
-  --text-primary: #100d24;
-  --text-secondary: #4b4763;
-  --text-muted: #6f6a88;
-  --border: #e7e4f3;
-  --border-strong: #cac4e2;
+  --surface-hover: #f4f4f5;
+  --text-primary: #09090b;
+  --text-secondary: #3f3f46;
+  --text-muted: #71717a;
+  --border: #e4e4e7;
+  --border-strong: #a1a1aa;
 
-  /* --- Palet tinta cetak (CMYK-inspired) --- */
-  --brand-1: #4f46e5; /* indigo ink */
-  --brand-1-strong: #4338ca;
-  --brand-1-soft: rgba(79, 70, 229, 0.1);
-  --brand-2: #0891b2; /* cyan */
-  --brand-2-soft: rgba(8, 145, 178, 0.1);
-  --brand-3: #db2777; /* magenta */
-  --brand-3-soft: rgba(219, 39, 119, 0.1);
-  --brand-4: #d97706; /* amber */
-  --brand-4-soft: rgba(217, 119, 6, 0.12);
-  --star: #e08a10; /* bintang ulasan, lebih pekat dari amber agar terbaca di latar putih */
-  --brand-5: #059669; /* emerald */
-  --brand-5-soft: rgba(5, 150, 105, 0.1);
+  /* --- Skala tinta monokrom; warna semantik tetap terpisah --- */
+  --brand-1: #18181b;
+  --brand-1-strong: #09090b;
+  --brand-1-soft: rgba(24, 24, 27, 0.08);
+  --brand-2: #3f3f46;
+  --brand-2-soft: rgba(63, 63, 70, 0.08);
+  --brand-3: #52525b;
+  --brand-3-soft: rgba(82, 82, 91, 0.08);
+  --brand-4: #71717a;
+  --brand-4-soft: rgba(113, 113, 122, 0.1);
+  --star: #52525b;
+  --brand-5: #27272a;
+  --brand-5-soft: rgba(39, 39, 42, 0.08);
 
-  --gradient-brand: linear-gradient(100deg, #4f46e5 0%, #7c3aed 46%, #db2777 100%);
-  --gradient-cool: linear-gradient(100deg, #0891b2 0%, #4f46e5 100%);
-  --gradient-warm: linear-gradient(100deg, #d97706 0%, #db2777 100%);
+  --gradient-brand: linear-gradient(100deg, #27272a 0%, #09090b 100%);
+  --gradient-cool: linear-gradient(100deg, #52525b 0%, #18181b 100%);
+  --gradient-warm: linear-gradient(100deg, #71717a 0%, #27272a 100%);
   --gradient-mesh:
-    radial-gradient(58% 62% at 8% 6%, rgba(79, 70, 229, 0.16) 0%, transparent 62%),
-    radial-gradient(52% 56% at 96% 0%, rgba(8, 145, 178, 0.14) 0%, transparent 60%),
-    radial-gradient(60% 60% at 82% 96%, rgba(219, 39, 119, 0.12) 0%, transparent 62%);
+    radial-gradient(58% 62% at 8% 6%, rgba(24, 24, 27, 0.055) 0%, transparent 62%),
+    radial-gradient(52% 56% at 96% 0%, rgba(82, 82, 91, 0.045) 0%, transparent 60%),
+    radial-gradient(60% 60% at 82% 96%, rgba(39, 39, 42, 0.035) 0%, transparent 62%);
 
-  /* --- Aksen utama --- */
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-soft: rgba(79, 70, 229, 0.1);
+  /* --- Aksen aksi/fokus: tinta hitam; status memakai token semantik --- */
+  --accent: #09090b;
+  --accent-hover: #27272a;
+  --accent-soft: rgba(9, 9, 11, 0.08);
   --on-accent: #ffffff;
-  --accent-plus: #0891b2;
+  --accent-plus: #52525b;
   --on-status: #ffffff;
 
   /* --- Aksen semantik --- */
@@ -56,9 +56,9 @@
   --info-fg: #1d4ed8;
 
   /* --- Ilustrasi --- */
-  --art-main: #4f46e5;
-  --art-accent: #db2777;
-  --art-soft: #c7d2fe;
+  --art-main: #18181b;
+  --art-accent: #52525b;
+  --art-soft: #d4d4d8;
 
   --font-display: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -67,10 +67,10 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-xl: 24px;
-  --shadow-soft: 0 1px 2px rgba(16, 13, 36, 0.05), 0 18px 40px -32px rgba(16, 13, 36, 0.24);
-  --shadow-pop: 0 2px 6px rgba(16, 13, 36, 0.07), 0 32px 64px -32px rgba(16, 13, 36, 0.38);
-  --shadow-brand: 0 10px 26px -12px rgba(79, 70, 229, 0.55);
-  --shadow-brand-soft: 0 22px 48px -28px rgba(79, 70, 229, 0.42);
+  --shadow-soft: 0 1px 2px rgba(9, 9, 11, 0.05), 0 18px 40px -32px rgba(9, 9, 11, 0.24);
+  --shadow-pop: 0 2px 6px rgba(9, 9, 11, 0.07), 0 32px 64px -32px rgba(9, 9, 11, 0.38);
+  --shadow-brand: 0 8px 20px -14px rgba(9, 9, 11, 0.38);
+  --shadow-brand-soft: 0 18px 40px -28px rgba(9, 9, 11, 0.28);
   --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --header-h: 4rem;
   --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -78,43 +78,43 @@
 
 html.dark {
   color-scheme: dark;
-  --bg: #08070f;
-  --bg-subtle: #0d0b19;
-  --surface: #0c0a17;
-  --surface-elevated: #131024;
-  --surface-hover: #1a1633;
-  --text-primary: #f5f3ff;
-  --text-secondary: #b3aecb;
-  --text-muted: #8b86a6;
-  --border: #241f3c;
-  --border-strong: #3b3459;
+  --bg: #09090b;
+  --bg-subtle: #111113;
+  --surface: #111113;
+  --surface-elevated: #18181b;
+  --surface-hover: #27272a;
+  --text-primary: #fafafa;
+  --text-secondary: #d4d4d8;
+  --text-muted: #a1a1aa;
+  --border: #27272a;
+  --border-strong: #52525b;
 
-  --brand-1: #818cf8;
-  --brand-1-strong: #a5b4fc;
-  --brand-1-soft: rgba(129, 140, 248, 0.14);
-  --brand-2: #22d3ee;
-  --brand-2-soft: rgba(34, 211, 238, 0.14);
-  --brand-3: #f472b6;
-  --brand-3-soft: rgba(244, 114, 182, 0.14);
-  --brand-4: #fbbf24;
-  --brand-4-soft: rgba(251, 191, 36, 0.14);
-  --star: #fbbf24;
-  --brand-5: #34d399;
-  --brand-5-soft: rgba(52, 211, 153, 0.14);
+  --brand-1: #e4e4e7;
+  --brand-1-strong: #fafafa;
+  --brand-1-soft: rgba(228, 228, 231, 0.12);
+  --brand-2: #d4d4d8;
+  --brand-2-soft: rgba(212, 212, 216, 0.12);
+  --brand-3: #a1a1aa;
+  --brand-3-soft: rgba(161, 161, 170, 0.12);
+  --brand-4: #71717a;
+  --brand-4-soft: rgba(113, 113, 122, 0.14);
+  --star: #d4d4d8;
+  --brand-5: #f4f4f5;
+  --brand-5-soft: rgba(244, 244, 245, 0.12);
 
-  --gradient-brand: linear-gradient(100deg, #6366f1 0%, #8b5cf6 46%, #ec4899 100%);
-  --gradient-cool: linear-gradient(100deg, #22d3ee 0%, #6366f1 100%);
-  --gradient-warm: linear-gradient(100deg, #fbbf24 0%, #ec4899 100%);
+  --gradient-brand: linear-gradient(100deg, #fafafa 0%, #d4d4d8 100%);
+  --gradient-cool: linear-gradient(100deg, #52525b 0%, #d4d4d8 100%);
+  --gradient-warm: linear-gradient(100deg, #71717a 0%, #e4e4e7 100%);
   --gradient-mesh:
-    radial-gradient(58% 62% at 8% 6%, rgba(99, 102, 241, 0.26) 0%, transparent 62%),
-    radial-gradient(52% 56% at 96% 0%, rgba(34, 211, 238, 0.18) 0%, transparent 60%),
-    radial-gradient(60% 60% at 82% 96%, rgba(236, 72, 153, 0.2) 0%, transparent 62%);
+    radial-gradient(58% 62% at 8% 6%, rgba(228, 228, 231, 0.08) 0%, transparent 62%),
+    radial-gradient(52% 56% at 96% 0%, rgba(161, 161, 170, 0.06) 0%, transparent 60%),
+    radial-gradient(60% 60% at 82% 96%, rgba(244, 244, 245, 0.045) 0%, transparent 62%);
 
-  --accent: #818cf8;
-  --accent-hover: #a5b4fc;
-  --accent-soft: rgba(129, 140, 248, 0.14);
-  --on-accent: #0a0818;
-  --accent-plus: #22d3ee;
+  --accent: #fafafa;
+  --accent-hover: #d4d4d8;
+  --accent-soft: rgba(250, 250, 250, 0.12);
+  --on-accent: #09090b;
+  --accent-plus: #d4d4d8;
   --on-status: #0b0b0b;
 
   --danger: #f87171;
@@ -126,15 +126,15 @@ html.dark {
   --info: #60a5fa;
   --info-fg: #93c5fd;
 
-  --art-main: #a5b4fc;
-  --art-accent: #f472b6;
-  --art-soft: #312e81;
+  --art-main: #e4e4e7;
+  --art-accent: #a1a1aa;
+  --art-soft: #27272a;
 
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.55), 0 18px 40px -32px rgba(0, 0, 0, 0.9);
   --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.6), 0 32px 64px -32px rgba(0, 0, 0, 0.95);
-  --shadow-brand: 0 10px 30px -12px rgba(99, 102, 241, 0.6);
-  --shadow-brand-soft: 0 22px 50px -26px rgba(99, 102, 241, 0.5);
-  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%230a0818' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --shadow-brand: 0 10px 28px -14px rgba(0, 0, 0, 0.72);
+  --shadow-brand-soft: 0 22px 48px -28px rgba(0, 0, 0, 0.62);
+  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%2309090b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 
@@ -376,25 +376,23 @@ html.dark {
   }
 
   .btn-primary {
-    background-image: var(--gradient-brand);
-    background-size: 160% 100%;
-    background-position: 0% 50%;
-    color: #ffffff;
+    background: var(--text-primary);
+    color: var(--bg);
     border-color: transparent;
     box-shadow: var(--shadow-brand);
     transition:
-      background-position 420ms var(--motion-ease),
-      box-shadow 200ms ease,
-      transform 160ms ease;
+      background-color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      transform 160ms ease-out;
   }
 
   .btn-primary:hover {
-    background-position: 100% 50%;
-    box-shadow: 0 14px 32px -12px rgba(124, 58, 237, 0.62);
+    background: var(--text-secondary);
+    box-shadow: var(--shadow-brand-soft);
   }
 
   .btn-primary:active {
-    transform: translateY(1px) scale(0.995);
+    transform: scale(0.98);
   }
 
   .btn-outline {

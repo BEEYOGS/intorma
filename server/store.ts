@@ -27,7 +27,15 @@ import {
 } from '../src/lib/procurement';
 import type {
   AuditEntry,
+  ChatConversation,
+  ChatMessage,
+  ChatMessagePage,
+  ChatSender,
   CustomerProfile,
+  NotificationItem,
+  NotificationKind,
+  NotificationPage,
+  NotificationPreferences,
   InventoryCategory,
   InventoryItem,
   InventoryMovement,
@@ -101,6 +109,55 @@ export interface PushSubscriptionInput {
   userAgent?: string;
 }
 
+export interface ChatConversationRecord {
+  id: string;
+  customer_wa: string;
+  customer_name: string;
+  subject: string;
+  status: 'open' | 'closed';
+  last_message_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ChatMemberRecord {
+  conversation_id: string;
+  member_type: 'customer' | 'studio';
+  member_ref: string;
+  last_read_at: string;
+  joined_at: string;
+}
+
+export interface ChatMessageRecord {
+  id: string;
+  conversation_id: string;
+  sender: ChatSender;
+  sender_name: string;
+  body: string;
+  client_message_id: string | null;
+  created_at: string;
+}
+
+export interface ChatViewer {
+  role: 'admin' | 'customer';
+  /** Nomor WA untuk pelanggan; 'studio' untuk admin. */
+  ref: string;
+}
+
+export interface NotificationRecord {
+  id: string;
+  recipient_type: 'admin' | 'customer';
+  recipient_ref: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  resource_type: string | null;
+  resource_id: string | null;
+  dedupe_key: string | null;
+  read_at: string | null;
+  created_at: string;
+}
+
 interface LocalStoreState {
   services: Service[];
   orders: Order[];
@@ -120,6 +177,17 @@ interface LocalStoreState {
   suppliers: Supplier[];
   purchaseOrders: PurchaseOrder[];
   pushSubscriptions: PushSubscriptionRecord[];
+  chatConversations: ChatConversationRecord[];
+  chatMembers: ChatMemberRecord[];
+  chatMessages: ChatMessageRecord[];
+  notifications: NotificationRecord[];
+  notificationPreferences: Array<
+    NotificationPreferences & {
+      recipient_type: 'admin' | 'customer';
+      recipient_ref: string;
+      updated_at: string;
+    }
+  >;
   adminPasswordHash?: string;
 }
 
@@ -601,6 +669,74 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
   await sql.query(`create index if not exists order_proofs_status_idx
     on order_proofs (status, created_at)`);
 
+  // Percakapan umum pelanggan <-> studio. Satu percakapan per pelanggan;
+  // percakapan per pesanan yang lama tetap hidup di order_messages.
+  await sql.query(`create table if not exists chat_conversations (
+    id uuid primary key,
+    customer_wa text not null unique,
+    customer_name text not null default '',
+    subject text not null default '',
+    status text not null default 'open' check (status in ('open', 'closed')),
+    last_message_at timestamptz not null default now(),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+  await sql.query(`create index if not exists chat_conversations_recent_idx
+    on chat_conversations (last_message_at desc)`);
+
+  await sql.query(`create table if not exists chat_conversation_members (
+    conversation_id uuid not null references chat_conversations(id) on delete cascade,
+    member_type text not null check (member_type in ('customer', 'studio')),
+    member_ref text not null,
+    last_read_at timestamptz not null default now(),
+    joined_at timestamptz not null default now(),
+    primary key (conversation_id, member_type, member_ref)
+  )`);
+
+  await sql.query(`create table if not exists chat_messages (
+    id bigserial primary key,
+    conversation_id uuid not null references chat_conversations(id) on delete cascade,
+    sender text not null check (sender in ('customer', 'studio')),
+    sender_name text not null default '',
+    body text not null,
+    client_message_id text,
+    created_at timestamptz not null default now()
+  )`);
+  await sql.query(`create index if not exists chat_messages_conversation_idx
+    on chat_messages (conversation_id, id desc)`);
+  await sql.query(`create unique index if not exists chat_messages_client_key
+    on chat_messages (conversation_id, client_message_id)
+    where client_message_id is not null`);
+
+  await sql.query(`create table if not exists notifications (
+    id bigserial primary key,
+    recipient_type text not null check (recipient_type in ('admin', 'customer')),
+    recipient_ref text not null,
+    kind text not null default 'system',
+    title text not null,
+    body text not null default '',
+    resource_type text,
+    resource_id text,
+    dedupe_key text,
+    read_at timestamptz,
+    created_at timestamptz not null default now()
+  )`);
+  await sql.query(`create index if not exists notifications_recipient_idx
+    on notifications (recipient_type, recipient_ref, id desc)`);
+  await sql.query(`create index if not exists notifications_unread_idx
+    on notifications (recipient_type, recipient_ref, id) where read_at is null`);
+  await sql.query(`create unique index if not exists notifications_dedupe_idx
+    on notifications (dedupe_key) where dedupe_key is not null`);
+
+  await sql.query(`create table if not exists notification_preferences (
+    recipient_type text not null check (recipient_type in ('admin', 'customer')),
+    recipient_ref text not null,
+    in_app_enabled boolean not null default true,
+    push_enabled boolean not null default true,
+    updated_at timestamptz not null default now(),
+    primary key (recipient_type, recipient_ref)
+  )`);
+
  // Migrasi katalog sekali jalan (aman diulang): Desain Web & Copywriting dinonaktifkan
  // (riwayat pesanan tetap utuh), mata ayam Flexi menjadi grup hitung dengan 4 pcs gratis.
  const catalogMigration = (await sql.query(
@@ -816,6 +952,11 @@ function createInitialLocalState(): LocalStoreState {
     suppliers: [],
     purchaseOrders: [],
     pushSubscriptions: [],
+    chatConversations: [],
+    chatMembers: [],
+    chatMessages: [],
+    notifications: [],
+    notificationPreferences: [],
   };
 }
 
@@ -868,6 +1009,13 @@ function readLocalStore(): LocalStoreState {
         lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status)),
       })),
       pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [],
+      chatConversations: Array.isArray(parsed.chatConversations) ? parsed.chatConversations : [],
+      chatMembers: Array.isArray(parsed.chatMembers) ? parsed.chatMembers : [],
+      chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      notificationPreferences: Array.isArray(parsed.notificationPreferences)
+        ? parsed.notificationPreferences
+        : [],
     };
   } catch {
     return createInitialLocalState();
@@ -951,6 +1099,52 @@ function mapPgOrderMessage(row: Record<string, unknown>): OrderMessage {
     read_by_studio_at: isoOrNull(row.read_by_studio_at),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
   };
+}
+
+function mapChatConversationRow(row: Record<string, unknown>): ChatConversationRecord {
+  return {
+    id: String(row.id),
+    customer_wa: String(row.customer_wa ?? ''),
+    customer_name: String(row.customer_name ?? ''),
+    subject: String(row.subject ?? ''),
+    status: row.status === 'closed' ? 'closed' : 'open',
+    last_message_at: new Date(String(row.last_message_at ?? Date.now())).toISOString(),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    updated_at: new Date(String(row.updated_at ?? Date.now()).replace(' ', 'T')).toISOString(),
+  };
+}
+
+function mapChatMessageRow(row: Record<string, unknown>): ChatMessageRecord {
+  return {
+    id: String(row.id),
+    conversation_id: String(row.conversation_id),
+    sender: row.sender === 'studio' ? 'studio' : 'customer',
+    sender_name: String(row.sender_name ?? ''),
+    body: String(row.body ?? ''),
+    client_message_id: row.client_message_id ? String(row.client_message_id) : null,
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+  };
+}
+
+function mapNotificationRow(row: Record<string, unknown>): NotificationRecord {
+  const kind = String(row.kind ?? 'system');
+  return {
+    id: String(row.id),
+    recipient_type: row.recipient_type === 'customer' ? 'customer' : 'admin',
+    recipient_ref: String(row.recipient_ref ?? ''),
+    kind: kind === 'chat' || kind === 'order' || kind === 'payment' ? kind : 'system',
+    title: String(row.title ?? ''),
+    body: String(row.body ?? ''),
+    resource_type: row.resource_type ? String(row.resource_type) : null,
+    resource_id: row.resource_id ? String(row.resource_id) : null,
+    dedupe_key: row.dedupe_key ? String(row.dedupe_key) : null,
+    read_at: isoOrNull(row.read_at),
+    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+  };
+}
+
+function chatSenderFor(viewer: ChatViewer): ChatSender {
+  return viewer.role === 'admin' ? 'studio' : 'customer';
 }
 
 function mapPgOrderProof(row: Record<string, unknown>): OrderProof {
@@ -3351,36 +3545,768 @@ export const storeRepo = {
     };
   },
 
-  async settleMidtransOrder(orderCode: string, orderIdUsed: string): Promise<Order | null> {
+  async settleMidtransOrder(
+    orderCode: string,
+    orderIdUsed: string,
+  ): Promise<{ order: Order; newlySettled: boolean } | null> {
     const clean = normalizeCode(orderCode);
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
       const order = store.orders.find((o) => o.code === clean);
-      if (!order) return null;
-      order.paid = true;
-      order.payment_status = 'approved';
-      order.updated_at = new Date().toISOString();
-      const p = store.payments.find((x) => x.order_id_used === orderIdUsed);
-      if (p) p.status = 'paid';
+      const payment = order && store.payments.find(
+        (candidate) => candidate.order_code === clean && candidate.provider === 'midtrans' && candidate.order_id_used === orderIdUsed,
+      );
+      if (!order || !payment || payment.amount !== order.price || (payment.status !== 'pending' && payment.status !== 'paid')) return null;
+      const newlySettled = !order.paid;
+      if (newlySettled) {
+        order.paid = true;
+        order.payment_status = 'approved';
+        order.updated_at = new Date().toISOString();
+      }
+      payment.status = 'paid';
       writeLocalStore(store);
-      return order;
+      return { order, newlySettled };
     }
 
+    const settled = await sql.transaction(async (tx) => {
+      const payments = (await tx.query(
+        `update payments p set status = 'paid', paid_at = coalesce(paid_at, now())
+         from orders o
+         where p.order_id = o.id and o.code = $1
+           and p.provider = 'midtrans' and p.status = 'pending' and p.amount = o.price
+           and (p.reference = $2 or p.raw->>'order_id_used' = $2)
+         returning p.order_id`,
+        [clean, orderIdUsed],
+      )) as Array<{ order_id: number }>;
+
+      if (payments.length) {
+        const rows = await tx.query(
+          `update orders set paid = true, paid_at = coalesce(paid_at, now()),
+             payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
+           where id = $1 and paid = false returning id`,
+          [payments[0].order_id],
+        );
+        if (rows.length) return 'new' as const;
+      }
+
+      const existing = await tx.query(
+        `select o.id from orders o
+         join payments p on p.order_id = o.id
+         where o.code = $1 and o.paid = true and p.provider = 'midtrans' and p.status = 'paid'
+           and p.amount = o.price and (p.reference = $2 or p.raw->>'order_id_used' = $2)
+         limit 1`,
+        [clean, orderIdUsed],
+      );
+      return existing.length ? 'already' as const : null;
+    });
+
+    if (!settled) return null;
     const order = await this.getOrderByCode(clean);
-    if (!order) return null;
+    return order ? { order, newlySettled: settled === 'new' } : null;
+  },
+
+  async getOrCreateChatConversation(input: {
+    customerWa: string;
+    customerName: string;
+    subject?: string;
+  }): Promise<ChatConversationRecord> {
+    const wa = normalizeWA(input.customerWa);
+    if (!wa) throw new Error('Nomor WhatsApp tidak valid.');
+    const name = String(input.customerName ?? '').trim().slice(0, 80);
+    const subject = String(input.subject ?? '').trim().slice(0, 120);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      let conversation = store.chatConversations.find((item) => item.customer_wa === wa);
+      const now = new Date().toISOString();
+      if (!conversation) {
+        conversation = {
+          id: crypto.randomUUID(),
+          customer_wa: wa,
+          customer_name: name,
+          subject,
+          status: 'open',
+          last_message_at: now,
+          created_at: now,
+          updated_at: now,
+        };
+        store.chatConversations.push(conversation);
+      } else if (name) {
+        conversation.customer_name = name;
+        conversation.updated_at = now;
+      }
+      for (const member of [
+        { member_type: 'customer' as const, member_ref: wa },
+        { member_type: 'studio' as const, member_ref: 'studio' },
+      ]) {
+        if (
+          !store.chatMembers.some(
+            (row) =>
+              row.conversation_id === conversation!.id &&
+              row.member_type === member.member_type &&
+              row.member_ref === member.member_ref,
+          )
+        ) {
+          store.chatMembers.push({
+            conversation_id: conversation.id,
+            ...member,
+            last_read_at: now,
+            joined_at: now,
+          });
+        }
+      }
+      writeLocalStore(store);
+      return conversation;
+    }
+
+    const rows = (await sql.query(
+      `insert into chat_conversations (id, customer_wa, customer_name, subject)
+       values ($1, $2, $3, $4)
+       on conflict (customer_wa) do update set
+         customer_name = case when excluded.customer_name <> '' then excluded.customer_name else chat_conversations.customer_name end,
+         subject = case when excluded.subject <> '' then excluded.subject else chat_conversations.subject end,
+         updated_at = now()
+       returning *`,
+      [crypto.randomUUID(), wa, name, subject],
+    )) as Array<Record<string, unknown>>;
+    const conversation = mapChatConversationRow(rows[0] ?? {});
     await sql.query(
-      `update orders set paid = true, paid_at = coalesce(paid_at, now()),
-              payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
-       where id = $1`,
-      [order.id],
+      `insert into chat_conversation_members (conversation_id, member_type, member_ref)
+       values ($1, 'customer', $2), ($1, 'studio', 'studio')
+       on conflict (conversation_id, member_type, member_ref) do nothing`,
+      [conversation.id, wa],
     );
+    return conversation;
+  },
+
+  async getChatConversation(id: string): Promise<ChatConversationRecord | null> {
+    const clean = String(id ?? '').trim();
+    if (!clean) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().chatConversations.find((row) => row.id === clean) ?? null;
+    }
+    const rows = (await sql.query('select * from chat_conversations where id = $1', [clean])) as Array<
+      Record<string, unknown>
+    >;
+    return rows[0] ? mapChatConversationRow(rows[0]) : null;
+  },
+
+  async getChatUnreadCount(
+    conversationId: string,
+    viewer: ChatViewer,
+  ): Promise<number> {
+    const memberType = viewer.role === 'admin' ? 'studio' : 'customer';
+    const sender = chatSenderFor(viewer);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const member = store.chatMembers.find(
+        (row) =>
+          row.conversation_id === conversationId &&
+          row.member_type === memberType &&
+          row.member_ref === viewer.ref,
+      );
+      const conversation = store.chatConversations.find((row) => row.id === conversationId);
+      const since = member?.last_read_at ?? conversation?.created_at ?? '';
+      return store.chatMessages.filter(
+        (message) =>
+          message.conversation_id === conversationId &&
+          message.sender !== sender &&
+          message.created_at > since,
+      ).length;
+    }
+    const rows = (await sql.query(
+      `select count(*)::int as total
+       from chat_messages m
+       where m.conversation_id = $1
+         and m.sender <> $2
+         and m.created_at > coalesce(
+           (select last_read_at from chat_conversation_members
+            where conversation_id = $1 and member_type = $3 and member_ref = $4),
+           (select created_at from chat_conversations where id = $1)
+         )`,
+      [conversationId, sender, memberType, viewer.ref],
+    )) as Array<{ total: number }>;
+    return Number(rows[0]?.total ?? 0);
+  },
+
+  async getChatConversationSummary(
+    id: string,
+    viewer: ChatViewer,
+  ): Promise<ChatConversation | null> {
+    const conversation = await this.getChatConversation(id);
+    if (!conversation) return null;
+    const sql = await getReadySql();
+    let lastMessage = '';
+    let lastSender: ChatSender | null = null;
+    if (!sql) {
+      const messages = readLocalStore()
+        .chatMessages.filter((message) => message.conversation_id === conversation.id)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+      const last = messages[messages.length - 1];
+      lastMessage = last?.body ?? '';
+      lastSender = last?.sender ?? null;
+    } else {
+      const rows = (await sql.query(
+        `select body, sender from chat_messages
+         where conversation_id = $1 order by id desc limit 1`,
+        [conversation.id],
+      )) as Array<{ body: string; sender: string }>;
+      lastMessage = String(rows[0]?.body ?? '');
+      lastSender = rows[0]?.sender === 'studio' ? 'studio' : rows[0] ? 'customer' : null;
+    }
+    return {
+      ...conversation,
+      unread_count: await this.getChatUnreadCount(conversation.id, viewer),
+      last_message: lastMessage,
+      last_sender: lastSender,
+    };
+  },
+
+  async listChatConversations(viewer: ChatViewer, limit = 100): Promise<ChatConversation[]> {
+    const max = Math.max(1, Math.min(200, Math.floor(limit)));
+    const memberType = viewer.role === 'admin' ? 'studio' : 'customer';
+    const sender = chatSenderFor(viewer);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const visible = store.chatConversations
+        .filter((conversation) => viewer.role === 'admin' || conversation.customer_wa === viewer.ref)
+        .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))
+        .slice(0, max);
+      return visible.map((conversation) => {
+        const messages = store.chatMessages
+          .filter((message) => message.conversation_id === conversation.id)
+          .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+        const last = messages[messages.length - 1];
+        const member = store.chatMembers.find(
+          (row) =>
+            row.conversation_id === conversation.id &&
+            row.member_type === memberType &&
+            row.member_ref === viewer.ref,
+        );
+        const since = member?.last_read_at ?? conversation.created_at;
+        return {
+          ...conversation,
+          unread_count: messages.filter(
+            (message) => message.sender !== sender && message.created_at > since,
+          ).length,
+          last_message: last?.body ?? '',
+          last_sender: last?.sender ?? null,
+        };
+      });
+    }
+
+    const rows = (await sql.query(
+      `select c.*,
+         coalesce((
+           select count(*) from chat_messages m
+           where m.conversation_id = c.id
+             and m.sender <> $1
+             and m.created_at > coalesce((
+               select mem.last_read_at from chat_conversation_members mem
+               where mem.conversation_id = c.id and mem.member_type = $2 and mem.member_ref = $3
+             ), c.created_at)
+         ), 0)::int as unread_count,
+         coalesce(lm.body, '') as last_message,
+         lm.sender as last_sender
+       from chat_conversations c
+       left join lateral (
+         select body, sender from chat_messages
+         where conversation_id = c.id order by id desc limit 1
+       ) lm on true
+       where ($4 = '' or c.customer_wa = $4)
+       order by c.last_message_at desc
+       limit $5`,
+      [sender, memberType, viewer.ref, viewer.role === 'customer' ? viewer.ref : '', max],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      ...mapChatConversationRow(row),
+      unread_count: Number(row.unread_count ?? 0),
+      last_message: String(row.last_message ?? ''),
+      last_sender: row.last_sender === 'studio' ? 'studio' : row.last_sender ? 'customer' : null,
+    }));
+  },
+
+  async listChatMessages(
+    conversationId: string,
+    viewer: ChatViewer,
+    options: { beforeId?: string | null; limit?: number } = {},
+  ): Promise<ChatMessagePage | null> {
+    const conversation = await this.getChatConversationSummary(conversationId, viewer);
+    if (!conversation) return null;
+    const max = Math.max(1, Math.min(60, Math.floor(options.limit ?? 30)));
+    const before = String(options.beforeId ?? '').trim();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const ordered = store.chatMessages
+        .filter((message) => message.conversation_id === conversationId)
+        .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+      const endIndex = before ? ordered.findIndex((message) => message.id === before) : ordered.length;
+      const cutoff = endIndex < 0 ? ordered.length : endIndex;
+      const start = Math.max(0, cutoff - max);
+      const messages = ordered.slice(start, cutoff);
+      return {
+        conversation,
+        messages,
+        next_cursor: start > 0 ? messages[0]?.id ?? null : null,
+        has_more: start > 0,
+      };
+    }
+
+    const beforeNumeric = /^\d+$/.test(before) ? before : null;
+    const rows = (await sql.query(
+      `select * from chat_messages
+       where conversation_id = $1 and ($2::bigint is null or id < $2::bigint)
+       order by id desc limit $3`,
+      [conversationId, beforeNumeric, max + 1],
+    )) as Array<Record<string, unknown>>;
+    const hasMore = rows.length > max;
+    const selected = rows.slice(0, max).reverse();
+    const messages = selected.map((row) => mapChatMessageRow(row));
+    return {
+      conversation,
+      messages,
+      next_cursor: hasMore ? messages[0]?.id ?? null : null,
+      has_more: hasMore,
+    };
+  },
+
+  async createChatMessage(input: {
+    conversationId: string;
+    sender: ChatSender;
+    senderName: string;
+    body: string;
+    clientMessageId?: string | null;
+  }): Promise<{ message: ChatMessageRecord; created: boolean }> {
+    const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+    const clientMessageId = String(input.clientMessageId ?? '').trim().slice(0, 80) || null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      if (clientMessageId) {
+        const existing = store.chatMessages.find(
+          (message) =>
+            message.conversation_id === input.conversationId &&
+            message.client_message_id === clientMessageId,
+        );
+        if (existing) return { message: existing, created: false };
+      }
+      const now = new Date().toISOString();
+      const message: ChatMessageRecord = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        conversation_id: input.conversationId,
+        sender: input.sender,
+        sender_name: String(input.senderName ?? '').trim().slice(0, 80),
+        body,
+        client_message_id: clientMessageId,
+        created_at: now,
+      };
+      store.chatMessages = [...store.chatMessages, message].slice(-20_000);
+      const conversation = store.chatConversations.find(
+        (row) => row.id === input.conversationId,
+      );
+      if (conversation) {
+        conversation.last_message_at = now;
+        conversation.updated_at = now;
+      }
+      writeLocalStore(store);
+      return { message, created: true };
+    }
+
+    return sql.transaction(async (tx) => {
+      const rows = (await tx.query(
+        `insert into chat_messages
+           (conversation_id, sender, sender_name, body, client_message_id)
+         values ($1, $2, $3, $4, $5)
+         on conflict (conversation_id, client_message_id)
+           where client_message_id is not null do nothing
+         returning *`,
+        [
+          input.conversationId,
+          input.sender,
+          String(input.senderName ?? '').trim().slice(0, 80),
+          body,
+          clientMessageId,
+        ],
+      )) as Array<Record<string, unknown>>;
+      if (!rows[0]) {
+        const existing = (await tx.query(
+          `select * from chat_messages
+           where conversation_id = $1 and client_message_id = $2 limit 1`,
+          [input.conversationId, clientMessageId],
+        )) as Array<Record<string, unknown>>;
+        return {
+          message: mapChatMessageRow(existing[0] ?? {}),
+          created: false,
+        };
+      }
+      await tx.query(
+        `update chat_conversations
+         set last_message_at = now(), updated_at = now()
+         where id = $1`,
+        [input.conversationId],
+      );
+      return { message: mapChatMessageRow(rows[0]), created: true };
+    });
+  },
+
+  async markChatConversationRead(
+    conversationId: string,
+    viewer: ChatViewer,
+  ): Promise<number> {
+    const memberType = viewer.role === 'admin' ? 'studio' : 'customer';
+    const before = await this.getChatUnreadCount(conversationId, viewer);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = new Date().toISOString();
+      const member = store.chatMembers.find(
+        (row) =>
+          row.conversation_id === conversationId &&
+          row.member_type === memberType &&
+          row.member_ref === viewer.ref,
+      );
+      if (member) member.last_read_at = now;
+      else {
+        store.chatMembers.push({
+          conversation_id: conversationId,
+          member_type: memberType,
+          member_ref: viewer.ref,
+          last_read_at: now,
+          joined_at: now,
+        });
+      }
+      writeLocalStore(store);
+      return before;
+    }
     await sql.query(
-      `update payments set status = 'paid', paid_at = now()
-       where order_id = $1 and provider = 'midtrans' and (reference = $2 or raw->>'order_id_used' = $2)`,
-      [order.id, orderIdUsed],
+      `insert into chat_conversation_members
+         (conversation_id, member_type, member_ref, last_read_at)
+       values ($1, $2, $3, now())
+       on conflict (conversation_id, member_type, member_ref)
+       do update set last_read_at = now()`,
+      [conversationId, memberType, viewer.ref],
     );
-    return this.getOrderByCode(clean);
+    return before;
+  },
+
+  async createNotification(input: {
+    recipientType: 'admin' | 'customer';
+    recipientRef: string;
+    kind: NotificationKind;
+    title: string;
+    body: string;
+    resourceType?: string | null;
+    resourceId?: string | null;
+    dedupeKey?: string | null;
+  }): Promise<{ notification: NotificationRecord; created: boolean }> {
+    const recipientRef =
+      input.recipientType === 'customer' ? normalizeWA(input.recipientRef) : input.recipientRef;
+    const title = String(input.title ?? '').trim().slice(0, 160);
+    const body = String(input.body ?? '').trim().slice(0, 500);
+    const dedupeKey = String(input.dedupeKey ?? '').trim().slice(0, 200) || null;
+    if (!recipientRef || !title) throw new Error('Notifikasi membutuhkan penerima dan judul.');
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      if (dedupeKey) {
+        const existing = store.notifications.find((row) => row.dedupe_key === dedupeKey);
+        if (existing) return { notification: existing, created: false };
+      }
+      const notification: NotificationRecord = {
+        id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+        recipient_type: input.recipientType,
+        recipient_ref: recipientRef,
+        kind: input.kind,
+        title,
+        body,
+        resource_type: input.resourceType ?? null,
+        resource_id: input.resourceId ?? null,
+        dedupe_key: dedupeKey,
+        read_at: null,
+        created_at: new Date().toISOString(),
+      };
+      store.notifications = [notification, ...store.notifications].slice(0, 20_000);
+      writeLocalStore(store);
+      return { notification, created: true };
+    }
+
+    const rows = (await sql.query(
+      `insert into notifications
+         (recipient_type, recipient_ref, kind, title, body, resource_type, resource_id, dedupe_key)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
+       on conflict (dedupe_key) where dedupe_key is not null do nothing
+       returning *`,
+      [
+        input.recipientType,
+        recipientRef,
+        input.kind,
+        title,
+        body,
+        input.resourceType ?? null,
+        input.resourceId ?? null,
+        dedupeKey,
+      ],
+    )) as Array<Record<string, unknown>>;
+    if (rows[0]) {
+      return { notification: mapNotificationRow(rows[0]), created: true };
+    }
+    const existing = (await sql.query(
+      'select * from notifications where dedupe_key = $1 limit 1',
+      [dedupeKey],
+    )) as Array<Record<string, unknown>>;
+    return {
+      notification: mapNotificationRow(existing[0] ?? {}),
+      created: false,
+    };
+  },
+
+  async listNotifications(
+    recipientType: 'admin' | 'customer',
+    recipientRef: string,
+    options: { beforeId?: string | null; limit?: number } = {},
+  ): Promise<NotificationPage> {
+    const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const max = Math.max(1, Math.min(50, Math.floor(options.limit ?? 20)));
+    const before = String(options.beforeId ?? '').trim();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const ordered = store.notifications
+        .filter(
+          (row) => row.recipient_type === recipientType && row.recipient_ref === ref,
+        )
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+      const start = before
+        ? (() => {
+            const index = ordered.findIndex((row) => row.id === before);
+            return index < 0 ? ordered.length : index + 1;
+          })()
+        : 0;
+      const items = ordered.slice(start, start + max);
+      return {
+        items,
+        next_cursor: start + max < ordered.length ? items[items.length - 1]?.id ?? null : null,
+        has_more: start + max < ordered.length,
+        unread: ordered.filter((row) => !row.read_at).length,
+      };
+    }
+    const beforeNumeric = /^\d+$/.test(before) ? before : null;
+    const rows = (await sql.query(
+      `select * from notifications
+       where recipient_type = $1 and recipient_ref = $2
+         and ($3::bigint is null or id < $3::bigint)
+       order by id desc limit $4`,
+      [recipientType, ref, beforeNumeric, max + 1],
+    )) as Array<Record<string, unknown>>;
+    const unreadRows = (await sql.query(
+      `select count(*)::int as total from notifications
+       where recipient_type = $1 and recipient_ref = $2 and read_at is null`,
+      [recipientType, ref],
+    )) as Array<{ total: number }>;
+    const hasMore = rows.length > max;
+    const items = rows.slice(0, max).map((row) => mapNotificationRow(row));
+    return {
+      items,
+      next_cursor: hasMore ? items[items.length - 1]?.id ?? null : null,
+      has_more: hasMore,
+      unread: Number(unreadRows[0]?.total ?? 0),
+    };
+  },
+
+  async getUnreadNotificationCount(
+    recipientType: 'admin' | 'customer',
+    recipientRef: string,
+  ): Promise<number> {
+    const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const sql = await getReadySql();
+    if (!sql) {
+      return readLocalStore().notifications.filter(
+        (row) =>
+          row.recipient_type === recipientType &&
+          row.recipient_ref === ref &&
+          !row.read_at,
+      ).length;
+    }
+    const rows = (await sql.query(
+      `select count(*)::int as total from notifications
+       where recipient_type = $1 and recipient_ref = $2 and read_at is null`,
+      [recipientType, ref],
+    )) as Array<{ total: number }>;
+    return Number(rows[0]?.total ?? 0);
+  },
+
+  async markNotificationRead(
+    id: string,
+    recipientType: 'admin' | 'customer',
+    recipientRef: string,
+  ): Promise<boolean> {
+    const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const found = store.notifications.find(
+        (row) =>
+          row.id === id &&
+          row.recipient_type === recipientType &&
+          row.recipient_ref === ref,
+      );
+      if (!found) return false;
+      if (!found.read_at) {
+        found.read_at = new Date().toISOString();
+        writeLocalStore(store);
+      }
+      return true;
+    }
+    const rows = (await sql.query(
+      `update notifications set read_at = coalesce(read_at, now())
+       where id = $1 and recipient_type = $2 and recipient_ref = $3
+       returning id`,
+      [id, recipientType, ref],
+    )) as Array<{ id: number }>;
+    return rows.length > 0;
+  },
+
+  async markAllNotificationsRead(
+    recipientType: 'admin' | 'customer',
+    recipientRef: string,
+  ): Promise<number> {
+    const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = new Date().toISOString();
+      let updated = 0;
+      for (const row of store.notifications) {
+        if (
+          row.recipient_type === recipientType &&
+          row.recipient_ref === ref &&
+          !row.read_at
+        ) {
+          row.read_at = now;
+          updated += 1;
+        }
+      }
+      if (updated > 0) writeLocalStore(store);
+      return updated;
+    }
+    const rows = (await sql.query(
+      `update notifications set read_at = now()
+       where recipient_type = $1 and recipient_ref = $2 and read_at is null
+       returning id`,
+      [recipientType, ref],
+    )) as Array<{ id: number }>;
+    return rows.length;
+  },
+
+  async markChatNotificationsRead(
+    conversationId: string,
+    recipientType: 'admin' | 'customer',
+    recipientRef: string,
+  ): Promise<number> {
+    const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const now = new Date().toISOString();
+      let updated = 0;
+      for (const row of store.notifications) {
+        if (
+          row.recipient_type === recipientType &&
+          row.recipient_ref === ref &&
+          row.resource_type === 'chat' &&
+          row.resource_id === conversationId &&
+          !row.read_at
+        ) {
+          row.read_at = now;
+          updated += 1;
+        }
+      }
+      if (updated > 0) writeLocalStore(store);
+      return updated;
+    }
+    const rows = (await sql.query(
+      `update notifications set read_at = now()
+       where recipient_type = $1 and recipient_ref = $2
+         and resource_type = 'chat' and resource_id = $3 and read_at is null
+       returning id`,
+      [recipientType, ref, conversationId],
+    )) as Array<{ id: number }>;
+    return rows.length;
+  },
+
+  async getNotificationPreferences(
+    recipientType: 'admin' | 'customer',
+    recipientRef: string,
+  ): Promise<NotificationPreferences> {
+    const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const sql = await getReadySql();
+    if (!sql) {
+      const found = readLocalStore().notificationPreferences.find(
+        (row) => row.recipient_type === recipientType && row.recipient_ref === ref,
+      );
+      return {
+        in_app_enabled: found?.in_app_enabled ?? true,
+        push_enabled: found?.push_enabled ?? true,
+      };
+    }
+    const rows = (await sql.query(
+      `select in_app_enabled, push_enabled from notification_preferences
+       where recipient_type = $1 and recipient_ref = $2`,
+      [recipientType, ref],
+    )) as Array<{ in_app_enabled: boolean; push_enabled: boolean }>;
+    return {
+      in_app_enabled: rows[0]?.in_app_enabled ?? true,
+      push_enabled: rows[0]?.push_enabled ?? true,
+    };
+  },
+
+  async saveNotificationPreferences(
+    recipientType: 'admin' | 'customer',
+    recipientRef: string,
+    preferences: NotificationPreferences,
+  ): Promise<NotificationPreferences> {
+    const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const next = {
+      in_app_enabled: Boolean(preferences.in_app_enabled),
+      push_enabled: Boolean(preferences.push_enabled),
+    };
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const existing = store.notificationPreferences.find(
+        (row) => row.recipient_type === recipientType && row.recipient_ref === ref,
+      );
+      if (existing) {
+        existing.in_app_enabled = next.in_app_enabled;
+        existing.push_enabled = next.push_enabled;
+        existing.updated_at = new Date().toISOString();
+      } else {
+        store.notificationPreferences.push({
+          recipient_type: recipientType,
+          recipient_ref: ref,
+          ...next,
+          updated_at: new Date().toISOString(),
+        });
+      }
+      writeLocalStore(store);
+      return next;
+    }
+    await sql.query(
+      `insert into notification_preferences
+         (recipient_type, recipient_ref, in_app_enabled, push_enabled, updated_at)
+       values ($1, $2, $3, $4, now())
+       on conflict (recipient_type, recipient_ref) do update set
+         in_app_enabled = excluded.in_app_enabled,
+         push_enabled = excluded.push_enabled,
+         updated_at = now()`,
+      [recipientType, ref, next.in_app_enabled, next.push_enabled],
+    );
+    return next;
   },
 
   async savePushSubscription(input: PushSubscriptionInput): Promise<PushSubscriptionRecord> {

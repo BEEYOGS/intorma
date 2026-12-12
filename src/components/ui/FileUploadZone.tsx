@@ -102,6 +102,8 @@ export function FileUploadZone({
   const inputId = useId();
   const linkInputId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const selectedFileRef = useRef<File | null>(null);
+  const uploadInProgressRef = useRef(false);
 
   const [isDragging, setIsDragging] = useState(false);
   const [fileSize, setFileSize] = useState<string>('');
@@ -117,16 +119,22 @@ export function FileUploadZone({
     };
   }, [previewUrl]);
 
-  const applyFile = async (file: File) => {
-    if (previewUrl) {
+  const applyFile = async (file: File, retry = false) => {
+    if (uploadInProgressRef.current || uploadState === 'uploading') return;
+    if (!retry) selectedFileRef.current = file;
+    if (previewUrl && !retry) {
       URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
     }
-    onFileNameChange(file.name);
-    setFileSize(formatFileSize(file.size));
-    setUploadNotice('');
-    if (file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024) {
-      setPreviewUrl(URL.createObjectURL(file));
+    if (!retry) {
+      onFileNameChange(file.name);
+      setFileSize(formatFileSize(file.size));
+      setUploadNotice('');
+      if (generatedLink && fileLink === generatedLink) onFileLinkChange('');
+      setGeneratedLink(null);
+      if (file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024) {
+        setPreviewUrl(URL.createObjectURL(file));
+      }
     }
 
     if (!driveEnabled) {
@@ -135,6 +143,7 @@ export function FileUploadZone({
       return;
     }
 
+    uploadInProgressRef.current = true;
     setUploadState('uploading');
     setUploadProgress(5);
     try {
@@ -166,6 +175,8 @@ export function FileUploadZone({
           ? `${err.message} File tetap terlampir atau tempel tautan Drive di bawah.`
           : 'Unggah Drive terlewat; file tetap terlampir.',
       );
+    } finally {
+      uploadInProgressRef.current = false;
     }
   };
 
@@ -174,6 +185,7 @@ export function FileUploadZone({
       URL.revokeObjectURL(previewUrl);
       setPreviewUrl(null);
     }
+    selectedFileRef.current = null;
     onFileNameChange('');
     setFileSize('');
     setUploadState('idle');
@@ -239,7 +251,7 @@ export function FileUploadZone({
           ref={fileInputRef}
           id={inputId}
           type="file"
-          accept=".pdf,.ai,.cdr,.psd,.eps,.svg,.png,.jpg,.jpeg,.webp,.zip,.rar"
+          accept=".pdf,.ai,.cdr,.psd,.eps,.svg,.png,.jpg,.jpeg,.tif,.tiff,.webp,.zip,.rar"
           className="sr-only"
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -298,7 +310,8 @@ export function FileUploadZone({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] cursor-pointer"
+                  disabled={uploadState === 'uploading'}
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
                   Ganti
                 </button>
@@ -306,7 +319,8 @@ export function FileUploadZone({
                   type="button"
                   onClick={clearFile}
                   aria-label="Hapus file"
-                  className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)]/40 cursor-pointer"
+                  disabled={uploadState === 'uploading'}
+                  className="inline-flex size-8 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--danger)] hover:border-[var(--danger)]/40 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                 >
                   <X className="size-3.5" />
                 </button>
@@ -323,7 +337,18 @@ export function FileUploadZone({
             )}
 
             {uploadNotice && (
-              <p className="text-xs text-[var(--warning-fg)]">{uploadNotice}</p>
+              <div className="flex flex-wrap items-center justify-between gap-3" role="alert">
+                <p className="min-w-0 flex-1 text-xs text-[var(--warning-fg)]">{uploadNotice}</p>
+                {uploadState === 'error' && selectedFileRef.current && driveEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => void applyFile(selectedFileRef.current!, true)}
+                    className="inline-flex min-h-9 shrink-0 items-center rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  >
+                    Coba unggah lagi
+                  </button>
+                )}
+              </div>
             )}
           </div>
         ) : (
@@ -365,7 +390,7 @@ export function FileUploadZone({
                   : 'Seret & lepas file desain di sini, atau klik untuk memilih'}
               </p>
               <p className="text-xs text-[var(--text-secondary)]">
-                Mendukung PDF (CMYK), AI, CDR, PSD, SVG, PNG resolusi tinggi, atau ZIP
+                Mendukung PDF (CMYK), AI, CDR, PSD, TIFF, SVG, PNG resolusi tinggi, atau ZIP
               </p>
             </div>
           </div>

@@ -131,25 +131,25 @@ export function GeistCalendar({
       {
         label: 'Kilat · Besok',
         days: 1,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: `Estimasi (±${recommendedDays} hari)`,
         days: recommendedDays,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: '7 Hari',
         days: 7,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: '14 Hari',
         days: 14,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
     ],
@@ -312,7 +312,7 @@ export function GeistCalendar({
                     cell.isDisabled
                       ? 'cursor-not-allowed text-[var(--border-strong)]'
                       : isSelected
-                        ? 'bg-[var(--accent)] text-white font-semibold cursor-pointer shadow-[var(--shadow-brand)]'
+                        ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold cursor-pointer shadow-[var(--shadow-brand)]'
                         : isRecommended
                           ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]0 cursor-pointer'
                           : cell.inMonth
@@ -383,7 +383,7 @@ export function GeistCalendar({
                           onClick={() => onTimeChange(slot)}
                           className={`rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                             active
-                              ? 'border-[var(--accent)] bg-[var(--accent)] text-white font-semibold shadow-[var(--shadow-brand)]'
+                              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]'
                               : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                           }`}
                         >

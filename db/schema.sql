@@ -408,3 +408,67 @@ create table if not exists push_subscriptions (
 );
 
 create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa);
+
+-- Percakapan umum pelanggan <-> studio. Satu percakapan per pelanggan;
+-- percakapan per pesanan tetap tersimpan di order_messages.
+create table if not exists chat_conversations (
+  id uuid primary key,
+  customer_wa text not null unique,
+  customer_name text not null default '',
+  subject text not null default '',
+  status text not null default 'open' check (status in ('open', 'closed')),
+  last_message_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists chat_conversations_recent_idx on chat_conversations (last_message_at desc);
+
+create table if not exists chat_conversation_members (
+  conversation_id uuid not null references chat_conversations(id) on delete cascade,
+  member_type text not null check (member_type in ('customer', 'studio')),
+  member_ref text not null,
+  last_read_at timestamptz not null default now(),
+  joined_at timestamptz not null default now(),
+  primary key (conversation_id, member_type, member_ref)
+);
+
+create table if not exists chat_messages (
+  id bigserial primary key,
+  conversation_id uuid not null references chat_conversations(id) on delete cascade,
+  sender text not null check (sender in ('customer', 'studio')),
+  sender_name text not null default '',
+  body text not null,
+  client_message_id text,
+  created_at timestamptz not null default now()
+);
+create index if not exists chat_messages_conversation_idx on chat_messages (conversation_id, id desc);
+create unique index if not exists chat_messages_client_key
+  on chat_messages (conversation_id, client_message_id) where client_message_id is not null;
+
+create table if not exists notifications (
+  id bigserial primary key,
+  recipient_type text not null check (recipient_type in ('admin', 'customer')),
+  recipient_ref text not null,
+  kind text not null default 'system',
+  title text not null,
+  body text not null default '',
+  resource_type text,
+  resource_id text,
+  dedupe_key text,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists notifications_recipient_idx on notifications (recipient_type, recipient_ref, id desc);
+create index if not exists notifications_unread_idx
+  on notifications (recipient_type, recipient_ref, id) where read_at is null;
+create unique index if not exists notifications_dedupe_idx
+  on notifications (dedupe_key) where dedupe_key is not null;
+
+create table if not exists notification_preferences (
+  recipient_type text not null check (recipient_type in ('admin', 'customer')),
+  recipient_ref text not null,
+  in_app_enabled boolean not null default true,
+  push_enabled boolean not null default true,
+  updated_at timestamptz not null default now(),
+  primary key (recipient_type, recipient_ref)
+);

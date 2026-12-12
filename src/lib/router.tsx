@@ -175,7 +175,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       const themeColor = document.querySelector('meta[name="theme-color"]');
       if (themeColor) {
-        themeColor.setAttribute('content', next === 'dark' ? '#08070f' : '#fbfaff');
+        themeColor.setAttribute('content', next === 'dark' ? '#09090b' : '#fafafa');
       }
       try {
         window.localStorage.setItem('intorma-theme', next);

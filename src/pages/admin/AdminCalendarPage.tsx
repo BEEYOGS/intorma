@@ -123,7 +123,7 @@ export function AdminCalendarPage() {
                   className={cx(
                     'rounded-md border px-1.5 py-2 text-center transition-colors',
                     month === index
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--shadow-brand)]'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                       : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]',
                   )}
                 >

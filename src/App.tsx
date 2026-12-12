@@ -49,6 +49,12 @@ const FavoritesPage = lazy(() =>
 const DownloadPage = lazy(() =>
   import('./pages/customer/DownloadPage').then((m) => ({ default: m.DownloadPage })),
 );
+const ChatPage = lazy(() =>
+  import('./pages/customer/ChatPage').then((m) => ({ default: m.ChatPage })),
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/customer/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
+);
 const AdminLoginPage = lazy(() =>
   import('./pages/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
 );
@@ -106,6 +112,12 @@ const AdminReviewsPage = lazy(() =>
 const AdminSettingsPage = lazy(() =>
   import('./pages/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
 );
+const AdminChatPage = lazy(() =>
+  import('./pages/admin/AdminChatPage').then((m) => ({ default: m.AdminChatPage })),
+);
+const AdminNotificationsPage = lazy(() =>
+  import('./pages/admin/AdminNotificationsPage').then((m) => ({ default: m.AdminNotificationsPage })),
+);
 
 function RouteFallback() {
   return (
@@ -126,6 +138,7 @@ function RouteSwitch() {
   const { location } = useApp();
   const rawPath = location.pathname || '/';
   const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
+  const view = location.search ? new URLSearchParams(location.search).get('view') : null;
 
   if (path === '/') return <HomePage />;
   if (path === '/katalog') return <CatalogPage />;
@@ -141,6 +154,12 @@ function RouteSwitch() {
     return <NotaPage code={code} />;
   }
   if (path === '/masuk' || path === '/portal') return <PortalPage />;
+  if (path === '/chat') return <ChatPage />;
+  if (path.startsWith('/chat/')) {
+    const conversationId = decodeURIComponent(path.slice('/chat/'.length));
+    return <ChatPage conversationId={conversationId} />;
+  }
+  if (path === '/notifikasi') return <NotificationsPage />;
   if (path === '/download' || path === '/aplikasi' || path === '/app') return <DownloadPage />;
   if (path === '/pesan') return <MessagesPage />;
   if (path === '/faq') return <FaqPage />;
@@ -149,7 +168,11 @@ function RouteSwitch() {
 
   if (path === '/admin/login') return <AdminLoginPage />;
   if (path === '/admin' || path === '/admin/pesanan') return <AdminOrdersPage />;
-  if (path === '/admin/pesan') return <AdminInboxPage />;
+  // Satu URL untuk dua tampilan kotak masuk: daftar lintas-pesanan (/api/inbox)
+  // dan percakapan penuh (/api/chat). `?view=inbox` memilih yang pertama.
+  if (path === '/admin/pesan') {
+    return view === 'inbox' ? <AdminInboxPage /> : <AdminChatPage />;
+  }
   if (path === '/admin/pemilik') return <AdminOwnerPage />;
   if (path === '/admin/studio') return <AdminStudioPage />;
   if (path === '/admin/lapangan') return <AdminFieldPage />;
@@ -167,6 +190,7 @@ function RouteSwitch() {
   if (path === '/admin/promo') return <AdminPromosPage />;
   if (path === '/admin/ulasan') return <AdminReviewsPage />;
   if (path === '/admin/pengaturan') return <AdminSettingsPage />;
+  if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-[var(--bg)] px-6 text-center text-[var(--text-primary)]">
@@ -218,8 +242,12 @@ function OfflineBanner() {
 function AppShell() {
   const { location } = useApp();
   const rawPath = location.pathname || '/';
+  // Halaman percakapan memakai composer menempel di bawah; navigasi bawah
+  // disembunyikan agar tidak menutupi kolom tulis dan tombol kirim.
   const showMobileBottomNav =
-    !rawPath.startsWith('/admin') && !rawPath.startsWith('/nota/');
+    !rawPath.startsWith('/admin') &&
+    !rawPath.startsWith('/nota/') &&
+    !rawPath.startsWith('/chat');
 
   useRouteMeta(location.pathname || '/');
 

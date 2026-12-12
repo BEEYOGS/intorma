@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Download, LogOut, RotateCw, Search } from 'lucide-react';
+import { ArrowRight, Bell, Download, LogOut, MessageSquare, RotateCw, Search } from 'lucide-react';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
@@ -33,6 +33,31 @@ export function PortalPage() {
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [chatUnread, setChatUnread] = useState(0);
+
+  useEffect(() => {
+    if (!customer?.wa) {
+      setChatUnread(0);
+      return;
+    }
+    let active = true;
+    const load = async () => {
+      try {
+        const result = await api.chatUnread(customer.wa);
+        if (active) setChatUnread(result.total);
+      } catch {
+        // Badge bersifat informatif; kegagalan tidak menghalangi portal.
+      }
+    };
+    void load();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load();
+    }, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [customer?.wa]);
 
   const loadCustomerOrders = async (wa: string) => {
     setLoadingOrders(true);
@@ -211,6 +236,19 @@ export function PortalPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <AppLink href="/chat" className="btn btn-outline btn-sm">
+                      <MessageSquare className="size-3.5" />
+                      <span>Pesan studio</span>
+                      {chatUnread > 0 && (
+                        <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
+                          {chatUnread > 99 ? '99+' : chatUnread}
+                        </span>
+                      )}
+                    </AppLink>
+                    <AppLink href="/notifikasi" className="btn btn-outline btn-sm">
+                      <Bell className="size-3.5" />
+                      <span>Notifikasi</span>
+                    </AppLink>
                     <AppLink href="/download" className="btn btn-outline btn-sm">
                       <Download className="size-3.5" />
                       <span>Unduh app</span>

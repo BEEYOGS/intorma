@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
+  Bell,
   Heart,
   Menu,
+  MessageSquare,
   Minus,
   Moon,
   Plus,
@@ -13,6 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
+import { getSavedCustomer } from '../../lib/api';
+import { InboxButtons } from './InboxButtons';
 import { BrandLogo } from '../ui/BrandLogo';
 import { formatWaDisplay, rupiah, waHref } from '../../lib/format';
 import { CART_MAX_QTY } from '../../lib/cart';
@@ -88,6 +92,7 @@ export function Header() {
   const totalQty = cartDetails.reduce((sum, entry) => sum + entry.item.qty, 0);
   const firstItem = cartDetails[0];
   const badgeLabel = totalQty > 99 ? '99+' : String(totalQty);
+  const customer = getSavedCustomer();
 
   return (
     <Dialog
@@ -165,6 +170,16 @@ export function Header() {
             )}
           </button>
 
+          {customer?.wa && (
+            <InboxButtons
+              mode="customer"
+              customerWa={customer.wa}
+              chatHref="/chat"
+              notificationsHref="/notifikasi"
+              className="flex"
+            />
+          )}
+
           <AppLink
             href="/favorit"
             aria-label={'Buka favorit, ' + favorites.length + ' layanan'}
@@ -201,7 +216,7 @@ export function Header() {
                 {totalQty > 0 && (
                   <span
                     key={totalQty}
-                    className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold leading-none text-white shadow-[0_2px_8px_-2px_rgba(79,70,229,0.8)]"
+                    className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold leading-none text-white shadow-[var(--shadow-brand)]"
                   >
                     {badgeLabel}
                   </span>
@@ -424,6 +439,16 @@ export function Header() {
                 <ShoppingBag aria-hidden="true" className="size-4" />
                 Portal klien
               </AppLink>
+              {customer?.wa && (
+                <AppLink
+                  href="/chat"
+                  onClick={() => setMobileOpen(false)}
+                  className="btn btn-outline justify-start"
+                >
+                  <MessageSquare aria-hidden="true" className="size-4" />
+                  Pesan studio
+                </AppLink>
+              )}
             </div>
 
             <AppLink
