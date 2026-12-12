@@ -1,3 +1,14 @@
+-- ============================================================================
+-- DEPRECATED — JANGAN DIPAKAI SEBAGAI SUMBER KEBENARAN.
+--
+-- Berkas ini tidak dirujuk kode mana pun. Skema produksi dibuat oleh
+-- `ensureNeonSchema()` di `server/store.ts`, dan perubahan skema wajib lewat
+-- `db/migrations/NNNN-*.sql` + `scripts/db-migrate.mjs`.
+--
+-- Berkas ini sudah menyimpang dari kenyataan (tabel yang dibuat kode tapi tidak
+-- ada di sini, dan sebaliknya). Disimpan hanya sebagai arsip sejarah.
+-- ============================================================================
+
 -- Catatan versi migrasi versioned runner (lihat scripts/db-migrate.mjs).
 create table if not exists schema_migrations (
   version text primary key,

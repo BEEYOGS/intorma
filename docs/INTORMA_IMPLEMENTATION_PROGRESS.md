@@ -324,4 +324,75 @@ dari studio, karena `listInboxThreads` menghitung unread dari mekanisme pesanan,
 read-state chat memakai `chat_conversation_members.last_read_at`. Dua model read-state ini
 belum disatukan — perlu keputusan pemilik produk, bukan ditambal diam-diam.
 
+> **KOREKSI (2026-12-12, setelah diperiksa ulang):** kalimat di atas **salah**. Datanya
+> menunjukkan `orderMessages` kosong (0 baris) sementara `chatMessages` berisi 3 baris. Jadi
+> `/api/inbox` melaporkan 0 bukan karena model read-state berbeda, melainkan karena memang belum
+> ada pesan per-pesanan. Kedua sistem memakai dataset berbeda, dan badge header sudah memakai
+> unread chat (`api.chatUnread`) sehingga tidak menyesatkan.
+>
+> Masalah nyatanya lain: `/pesan` (pelanggan) adalah rute **yatim** — tidak ditautkan dari mana
+> pun, dan menampilkan "Belum ada percakapan" padahal chat pelanggan berisi. Rute itu kini
+> menampilkan percakapan chat yang sebenarnya (`/pesan` → `ChatPage`), dan `MessagesPage` yang
+> menyesatkan dihapus. Kotak masuk per-pesanan tetap hidup untuk admin lewat `?view=inbox`.
+>
+> Pelajaran: sebelum "memperbaiki" temuan, periksa datanya dulu. Klaim yang salah di dokumen ini
+> lebih berbahaya daripada tidak ada catatan.
+
 `.gitignore` diperluas: `dist-server/`, `browser/`, `.tools/` (artefak lokal, `browser/` saja 1 GB).
+
+---
+
+## Putaran otonom (2026-12-12): Web Push hidup tanpa env, artefak dibersihkan
+
+### VAPID: kunci dibuat sendiri dan disimpan di server
+
+Sebelumnya Web Push hanya aktif bila `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` disetel di Vercel.
+Sekarang ada tiga lapis sumber (`server/lib/vapid.ts`):
+
+1. Env `VAPID_*` bila ada — tetap menang, jadi rotasi kunci tetap mungkin.
+2. Rahasia tersimpan di `app_settings.vapid_keys` (Postgres) / `secrets` (store JSON).
+3. Dibuat baru **sekali** lalu disimpan.
+
+Kunci wajib stabil: langganan browser terikat pada kunci publik saat pendaftaran, jadi kunci yang
+dibuat ulang tiap proses akan membuat semua langganan lama ditolak 403. Karena itu
+`getOrCreateSecret` memakai `insert ... on conflict do nothing` lalu membaca ulang — dua instance
+serverless yang start bersamaan tetap sepakat pada satu nilai.
+
+Bukti runtime (server dijalankan `NODE_ENV=production` **tanpa** env VAPID):
+
+```
+GET /api/push/config -> {"configured":true,"publicKey":"BK5Fthy0…","subjectHost":"localhost"}
+panggilan kedua      -> publicKey identik (stabil)
+store                -> secrets.vapid_keys tersimpan
+POST /api/push/subscribe -> {"ok":true,"configured":true,"total":1}
+POST /api/push/test      -> gagal di DNS untuk endpoint sintetis (bukan di konfigurasi)
+```
+
+Test: `server/lib/vapid.test.ts` (4 test). **Uji mutasi dijalankan**: mematikan persistensi
+membuat 2 test gagal, dipulihkan kembali hijau.
+
+**Belum terbukti:** pengiriman ke perangkat nyata (butuh browser yang benar-benar berlangganan dan
+mengizinkan notifikasi). Yang terbukti adalah konfigurasi, penandatanganan, dan jalur kirim.
+
+### Artefak build keluar dari git
+
+`api/index.js` (402 kB, berubah setiap build) tidak lagi dilacak; dibangun ulang oleh
+`npm run build` dan oleh Vercel. Karena `server/api-bundle.test.ts` memuat hasil build, urutan CI
+diubah: **build sebelum test**. Diverifikasi lokal dengan menghapus berkas lalu
+`npm run build` — bundel muncul kembali dan tes bundle lulus.
+
+### Lain-lain
+
+- `db/schema.sql` ditandai **DEPRECATED** di kepala berkas (tidak dirujuk kode; sumber kebenaran
+  ada di `ensureNeonSchema()` + `db/migrations/`).
+- Tombol ikon header (pesan & notifikasi) diperluas ke 44px lewat `::before` tanpa mengubah
+  ukuran visual; tombol filter "Semua/Belum dibaca" dinaikkan ke ~46px.
+- `/pesan` kini menampilkan percakapan chat; `MessagesPage` dihapus (lihat koreksi di atas).
+
+### Gerbang
+
+```
+npm run lint -> exit 0
+npm test     -> 308/308 lulus
+npm run build-> exit 0
+```

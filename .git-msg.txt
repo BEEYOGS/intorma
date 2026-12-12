@@ -1,21 +1,36 @@
-docs(agent): protokol pengembangan otonom + koreksi status fase
+feat(push): kunci VAPID dibuat sendiri & disimpan di server, artefak keluar dari git
 
-Menambahkan AGENTS.md: instruksi tetap agar pekerjaan berlanjut tanpa meminta
-konfirmasi, dengan batas yang eksplisit.
+Web Push sebelumnya hanya hidup bila VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY disetel
+di Vercel. Sekarang kunci disiapkan aplikasi sendiri, jadi tidak perlu menyentuh
+dasbor hosting.
 
-Isi:
-- Gerbang kebenaran (lint + test + build) dan definisi "selesai", termasuk
-  kewajiban uji mutasi agar tes baru benar-benar menjaga perilaku.
-- Batas otonomi: boleh commit/push/deploy sendiri saat gerbang hijau; wajib
-  berhenti untuk secret yang hanya pemilik punya, migrasi destruktif,
-  perubahan URL, atau kegagalan gerbang berulang.
-- Backlog berprioritas per c90834a, termasuk satu temuan jujur: /api/inbox
-  melaporkan totalUnread 0 karena model read-state-nya berbeda dari chat.
-- Resep verifikasi: jangan percaya status 200 untuk SPA, waspadai cache
-  browser setelah deploy, verifikasi produksi hanya dengan GET.
+Kunci VAPID (server/lib/vapid.ts):
+- Tiga lapis sumber: env VAPID (menang, untuk rotasi) -> rahasia di database ->
+  dibuat sekali lalu disimpan.
+- Wajib stabil: langganan browser terikat pada kunci publik saat pendaftaran.
+  getOrCreateSecret memakai insert ... on conflict do nothing lalu membaca ulang,
+  jadi dua instance serverless yang start bersamaan tetap sepakat satu nilai.
+- Kunci privat tidak pernah keluar dari server.
 
-Juga mengoreksi tabel status fase di INTORMA_IMPLEMENTATION_PLAN.md yang masih
-menandai Fase 1-3 "Next/Not started" padahal sudah selesai. Tanpa koreksi ini,
-sesi berikutnya akan mengulang pekerjaan yang sudah ada.
+Bukti runtime (NODE_ENV=production tanpa env VAPID): /api/push/config menjawab
+configured:true dengan kunci 87 char, stabil pada panggilan kedua, tersimpan di
+store, dan /api/push/subscribe menerima langganan. Tes: server/lib/vapid.test.ts
+(4 test) dengan uji mutasi (mematikan persistensi -> 2 test gagal).
 
-Gerbang: lint exit 0, 304/304 tes lulus.
+Artefak:
+- api/index.js tidak lagi dilacak git (402 kB, berubah tiap build, dibangun ulang
+  oleh npm run build dan oleh Vercel).
+- Karena server/api-bundle.test.ts memuat hasil build, urutan CI diubah: build
+  sebelum test.
+
+Kebersihan & UX:
+- db/schema.sql ditandai DEPRECATED (tidak dirujuk kode).
+- Tombol ikon header diperluas ke 44px lewat ::before tanpa mengubah tampilan.
+- /pesan kini menampilkan percakapan chat; MessagesPage dihapus.
+
+Koreksi: catatan sebelumnya menyebut /api/inbox salah menghitung unread. Setelah
+diperiksa, orderMessages memang kosong — klaim itu keliru dan sudah dikoreksi di
+dokumen progres. Masalah nyatanya /pesan adalah rute yatim yang menampilkan
+"Belum ada percakapan" padahal chat berisi.
+
+Gerbang: lint exit 0, 308/308 tes lulus, build exit 0.

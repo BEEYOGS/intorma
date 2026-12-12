@@ -8,6 +8,7 @@
 import express from 'express';
 import { getEnv } from '../env';
 import { logger } from '../logger';
+import { getPushConfigState } from '../gateways/push';
 import { storeRepo } from '../store';
 import { studioCapacity } from '../../src/lib/capacity';
 import { calculatePromoDiscount } from '../../src/lib/pricing';
@@ -92,7 +93,7 @@ export function mountPublicRoutes(app: express.Express): void {
         waProvider: env.waProvider,
         waConfigured: env.waConfigured,
         siteUrl: env.siteUrl,
-        vapidPublicKey: env.vapidPublicKey,
+        vapidPublicKey: (await getPushConfigState()).publicKey,
       },
     });
   });

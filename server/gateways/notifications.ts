@@ -37,13 +37,13 @@ async function sendTo(
       msg: 'notification send failed',
       fields: { error: err instanceof Error ? err.message.slice(0, 200) : 'unknown' },
     });
-    return { ...EMPTY, configured: isPushConfigured() };
+    return { ...EMPTY, configured: await isPushConfigured() };
   }
 }
 
 /** Kabari seluruh perangkat studio (admin) yang sudah mengaktifkan notifikasi. */
 export async function notifyAdmins(payload: PushNotificationPayload): Promise<NotifyResult> {
-  if (!isPushConfigured()) return EMPTY;
+  if (!(await isPushConfigured())) return EMPTY;
   try {
     const records = await storeRepo.getPushSubscriptions('admin');
     if (records.length === 0) return { configured: true, sent: 0, failed: 0 };
@@ -62,7 +62,7 @@ export async function notifyCustomer(
   wa: string,
   payload: PushNotificationPayload,
 ): Promise<NotifyResult> {
-  if (!isPushConfigured()) return EMPTY;
+  if (!(await isPushConfigured())) return EMPTY;
   try {
     const records = await storeRepo.getPushSubscriptions('customer', wa);
     if (records.length === 0) return { configured: true, sent: 0, failed: 0 };

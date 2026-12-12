@@ -103,7 +103,7 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/pesan': {
     title: `Pesan — ${SITE_NAME}`,
-    description: 'Percakapan pesanan Anda dengan studio in.torma.',
+    description: 'Percakapan langsung Anda dengan studio in.torma.',
     noindex: true,
   },
   '/admin/login': { title: `Masuk Admin — ${SITE_NAME}`, description: 'Masuk ke konsol admin in.torma.', noindex: true },

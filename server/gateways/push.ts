@@ -3,8 +3,8 @@
  * Kunci privat hanya hidup di server; browser hanya menerima kunci publik.
  */
 import * as webpush from 'web-push';
-import { getEnv } from '../env';
 import { logger } from '../logger';
+import { resolveVapidKeys, type VapidKeys } from '../lib/vapid';
 import type { PushSubscriptionRecord } from '../store';
 
 export interface PushNotificationPayload {
@@ -28,18 +28,24 @@ export interface PushDeliveryResult {
   error?: string;
 }
 
-let configuration: { ok: boolean; error?: string } | null = null;
+interface ConfigurationState {
+  ok: boolean;
+  keys?: VapidKeys;
+  error?: string;
+}
 
-function ensureConfiguration(): { ok: boolean; error?: string } {
+let configuration: ConfigurationState | null = null;
+
+async function ensureConfiguration(): Promise<ConfigurationState> {
   if (configuration) return configuration;
-  const env = getEnv();
-  if (!env.vapidConfigured) {
-    configuration = { ok: false, error: 'Kunci VAPID belum diatur di server.' };
+  const keys = await resolveVapidKeys();
+  if (!keys) {
+    configuration = { ok: false, error: 'Kunci VAPID belum bisa disiapkan di server.' };
     return configuration;
   }
   try {
-    webpush.setVapidDetails(env.vapidSubject, env.vapidPublicKey, env.vapidPrivateKey);
-    configuration = { ok: true };
+    webpush.setVapidDetails(keys.subject, keys.publicKey, keys.privateKey);
+    configuration = { ok: true, keys };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Konfigurasi VAPID tidak valid.';
     logger.warn('push', { msg: 'vapid configuration failed', fields: { error: message.slice(0, 200) } });
@@ -48,16 +54,31 @@ function ensureConfiguration(): { ok: boolean; error?: string } {
   return configuration;
 }
 
-export function isPushConfigured(): boolean {
-  return ensureConfiguration().ok;
+export async function isPushConfigured(): Promise<boolean> {
+  return (await ensureConfiguration()).ok;
 }
 
-export function pushConfigurationError(): string {
-  return ensureConfiguration().error ?? '';
+export async function pushConfigurationError(): Promise<string> {
+  return (await ensureConfiguration()).error ?? '';
 }
 
-export function getPushPublicKey(): string {
-  return ensureConfiguration().ok ? getEnv().vapidPublicKey : '';
+export async function getPushPublicKey(): Promise<string> {
+  const config = await ensureConfiguration();
+  return config.ok ? (config.keys?.publicKey ?? '') : '';
+}
+
+/** Kunci publik + status, dipakai endpoint status agar tidak memanggil dua kali. */
+export async function getPushConfigState(): Promise<{
+  configured: boolean;
+  publicKey: string;
+  error?: string;
+}> {
+  const config = await ensureConfiguration();
+  return {
+    configured: config.ok,
+    publicKey: config.ok ? (config.keys?.publicKey ?? '') : '',
+    error: config.error,
+  };
 }
 
 function subscriptionFor(record: PushSubscriptionRecord): webpush.PushSubscription {
@@ -87,7 +108,7 @@ export async function deliverPush(
   records: readonly PushSubscriptionRecord[],
   payload: PushNotificationPayload,
 ): Promise<PushDeliveryResult> {
-  const config = ensureConfiguration();
+  const config = await ensureConfiguration();
   if (!config.ok) {
     return { configured: false, sent: 0, removed: 0, failed: 0, error: config.error };
   }

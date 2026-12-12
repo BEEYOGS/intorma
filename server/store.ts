@@ -189,6 +189,11 @@ interface LocalStoreState {
     }
   >;
   adminPasswordHash?: string;
+  /**
+   * Rahasia server yang harus stabil lintas restart/deploy (mis. kunci VAPID).
+   * Tidak pernah dikirim ke klien.
+   */
+  secrets?: Record<string, string>;
 }
 
 let schemaReadyForUrl: string | null = null;
@@ -1512,6 +1517,40 @@ export const storeRepo = {
         waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
       };
     }
+  },
+
+  /**
+   * Ambil rahasia server; buat sekali lewat `factory` bila belum ada.
+   *
+   * Nilai yang dikembalikan selalu yang *tersimpan*, bukan yang baru dibuat.
+   * Di Postgres dipakai `on conflict do nothing` lalu dibaca ulang supaya dua
+   * instance serverless yang start bersamaan tetap sepakat pada satu nilai —
+   * kalau tidak, kunci VAPID bisa berbeda antar instance dan langganan push
+   * yang dibuat dengan kunci lama akan ditolak.
+   */
+  async getOrCreateSecret(key: string, factory: () => string): Promise<string> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const existing = store.secrets?.[key];
+      if (existing) return existing;
+      const value = factory();
+      store.secrets = { ...(store.secrets ?? {}), [key]: value };
+      writeLocalStore(store);
+      return value;
+    }
+
+    const candidate = factory();
+    await sql.query(
+      `insert into app_settings (key, value, updated_at)
+       values ($1, $2, now())
+       on conflict (key) do nothing`,
+      [key, candidate],
+    );
+    const rows = (await sql.query('select value from app_settings where key = $1', [
+      key,
+    ])) as Array<{ value: string }>;
+    return String(rows[0]?.value ?? candidate);
   },
 
   async updateSettings(patch: Partial<PaymentSettings>): Promise<PaymentSettings> {

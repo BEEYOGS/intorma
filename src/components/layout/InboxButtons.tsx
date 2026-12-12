@@ -81,7 +81,7 @@ export function InboxButtons({
         href={chatHref}
         aria-label={`Buka pesan${chatUnread > 0 ? `, ${chatUnread} belum dibaca` : ''}`}
         title="Pesan"
-        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:size-10"
+        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:size-10"
       >
         <MessageSquare aria-hidden="true" className="size-[18px]" />
         <Badge count={chatUnread} />
@@ -90,7 +90,7 @@ export function InboxButtons({
         href={notificationsHref}
         aria-label={`Buka notifikasi${notificationUnread > 0 ? `, ${notificationUnread} belum dibaca` : ''}`}
         title="Notifikasi"
-        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:size-10"
+        className="comfort-target relative inline-flex size-9 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:size-10"
       >
         <Bell aria-hidden="true" className="size-[18px]" />
         <Badge count={notificationUnread} />

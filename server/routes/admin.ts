@@ -9,6 +9,7 @@ import { logger } from '../logger';
 import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
 import { lookupWhatsAppStatus, sendWhatsAppMessage } from '../gateways/whatsapp';
 import { notifyCustomer } from '../gateways/notifications';
+import { isPushConfigured } from '../gateways/push';
 import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
 import { asStatus, canTransition, STATUS_META } from '../../src/lib/status';
@@ -122,12 +123,13 @@ export function mountAdminRoutes(app: express.Express): void {
       return res.status(401).json({ error: 'Unauthorized' });
     }
     const env = getEnv();
-    const [dbHealth, waStatus, pushSubscriptions] = await Promise.all([
+    const [dbHealth, waStatus, pushSubscriptions, pushConfigured] = await Promise.all([
       storeRepo.checkHealth(),
       lookupWhatsAppStatus(),
       storeRepo.countPushSubscriptions('admin').catch(
         logger.swallow(0, { msg: 'countPushSubscriptions failed (integrations)' }),
       ),
+      isPushConfigured(),
     ]);
     res.json({
       siteUrl: env.siteUrl,
@@ -148,7 +150,7 @@ export function mountAdminRoutes(app: express.Express): void {
       security: {
         adminSecretConfigured: !env.adminSecretEphemeral,
         cronConfigured: Boolean(env.cronSecret),
-        vapidConfigured: env.vapidConfigured,
+        vapidConfigured: pushConfigured,
         pushSubscriptions,
         adminPasswordEnabled: env.adminPasswordEnabled,
         waWebhookSecretConfigured: Boolean(env.waWebhookSecret),

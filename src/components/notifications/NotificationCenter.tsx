@@ -236,7 +236,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                   type="button"
                   onClick={() => setFilter(item.key)}
                   aria-pressed={filter === item.key}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`relative rounded-full px-3 py-2 text-[11px] font-medium transition-colors before:absolute before:-inset-1.5 before:content-[''] ${
                     filter === item.key
                       ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

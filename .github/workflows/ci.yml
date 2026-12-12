@@ -30,8 +30,10 @@ jobs:
       - name: Type check
         run: npm run lint
 
-      - name: Unit tests
-        run: npm test
-
+      # Build dulu: `server/api-bundle.test.ts` memuat api/index.js hasil build,
+      # dan berkas itu tidak lagi disimpan di git (dibangun ulang setiap deploy).
       - name: Build
         run: npm run build
+
+      - name: Unit tests
+        run: npm test

@@ -34,9 +34,6 @@ const PortalPage = lazy(() =>
 const FaqPage = lazy(() =>
   import('./pages/customer/FaqPage').then((m) => ({ default: m.FaqPage })),
 );
-const MessagesPage = lazy(() =>
-  import('./pages/customer/MessagesPage').then((m) => ({ default: m.MessagesPage })),
-);
 const AdminInboxPage = lazy(() =>
   import('./pages/admin/AdminInboxPage').then((m) => ({ default: m.AdminInboxPage })),
 );
@@ -161,7 +158,7 @@ function RouteSwitch() {
   }
   if (path === '/notifikasi') return <NotificationsPage />;
   if (path === '/download' || path === '/aplikasi' || path === '/app') return <DownloadPage />;
-  if (path === '/pesan') return <MessagesPage />;
+  if (path === '/pesan') return <ChatPage />;
   if (path === '/faq') return <FaqPage />;
   if (path === '/ulasan') return <ReviewsPage />;
   if (path === '/favorit') return <FavoritesPage />;

@@ -17,3 +17,6 @@ coverage/
 dist-server/
 browser/
 .tools/
+
+# Dibangun ulang oleh `npm run build` (Vercel juga membangunnya sendiri).
+/api/index.js

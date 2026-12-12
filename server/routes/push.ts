@@ -13,9 +13,8 @@ import { writeLimiter } from '../lib/rate-limit';
 import { logger } from '../logger';
 import {
   deliverPush,
-  getPushPublicKey,
+  getPushConfigState,
   isPushConfigured,
-  pushConfigurationError,
   type PushNotificationPayload,
 } from '../gateways/push';
 import { isValidCode } from '../../src/lib/format';
@@ -84,13 +83,13 @@ function testPayload(title: string, body: string, url: string): PushNotification
 }
 
 export function pushRoutes(app: express.Express): void {
-  app.get('/api/push/config', (req, res) => {
+  app.get('/api/push/config', async (req, res) => {
     const env = getEnv();
-    const configured = isPushConfigured();
+    const state = await getPushConfigState();
     res.set('cache-control', 'no-store');
     res.json({
-      configured,
-      publicKey: configured ? getPushPublicKey() : '',
+      configured: state.configured,
+      publicKey: state.publicKey,
       subjectHost: (() => {
         try {
           return new URL(env.siteUrl).hostname;
@@ -98,7 +97,7 @@ export function pushRoutes(app: express.Express): void {
           return '';
         }
       })(),
-      error: configured ? undefined : pushConfigurationError(),
+      error: state.configured ? undefined : state.error,
     });
   });
 
@@ -106,7 +105,7 @@ export function pushRoutes(app: express.Express): void {
   app.post('/api/push/subscribe', writeLimiter(), async (req, res) => {
     const caller = resolveCaller(req);
     if (!caller.role) return unauthorized(res, 'Aktifkan sesi pelanggan atau admin terlebih dahulu.');
-    if (!isPushConfigured()) {
+    if (!(await isPushConfigured())) {
       return res.status(503).json({ error: 'Notifikasi tembus belum dikonfigurasi di server.' });
     }
 
@@ -154,7 +153,7 @@ export function pushRoutes(app: express.Express): void {
   app.post('/api/push/test', writeLimiter(), async (req, res) => {
     const caller = resolveCaller(req);
     if (!caller.role) return unauthorized(res, 'Aktifkan sesi pelanggan atau admin terlebih dahulu.');
-    if (!isPushConfigured()) {
+    if (!(await isPushConfigured())) {
       return res.status(503).json({ error: 'Notifikasi tembus belum dikonfigurasi di server.' });
     }
 
