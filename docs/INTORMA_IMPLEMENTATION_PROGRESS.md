@@ -374,12 +374,26 @@ membuat 2 test gagal, dipulihkan kembali hijau.
 **Belum terbukti:** pengiriman ke perangkat nyata (butuh browser yang benar-benar berlangganan dan
 mengizinkan notifikasi). Yang terbukti adalah konfigurasi, penandatanganan, dan jalur kirim.
 
-### Artefak build keluar dari git
+### Artefak build — DIBATALKAN setelah menyebabkan outage
 
-`api/index.js` (402 kB, berubah setiap build) tidak lagi dilacak; dibangun ulang oleh
-`npm run build` dan oleh Vercel. Karena `server/api-bundle.test.ts` memuat hasil build, urutan CI
-diubah: **build sebelum test**. Diverifikasi lokal dengan menghapus berkas lalu
-`npm run build` — bundel muncul kembali dan tes bundle lulus.
+Percobaan mengeluarkan `api/index.js` dari git **gagal dan sudah dipulihkan**. Bukti:
+
+```
+setelah deploy aa648f4 (tanpa api/index.js di git):
+GET /api/health -> content-type: text/html   (yang disajikan index.html SPA, bukan JSON)
+```
+
+Artinya Vercel **tidak** mendaftarkan fungsi serverless dari berkas yang dihasilkan saat build;
+fungsi `api/index.js` harus ada di repo agar rute `/api/(.*)` punya tujuan. Ini **membantah
+koreksi F-4** di atas yang menyatakan artefak itu tidak menentukan isi produksi. Kesimpulan yang
+benar: berkas harus tetap di-commit, dan `npm run build` lokal perlu dijalankan sebelum commit
+agar isinya tidak tertinggal dari sumber.
+
+Pelajaran: status 200 pada SPA tidak membuktikan API hidup — periksa `content-type`. Pada
+percobaan ini 200 sempat menipu; yang membongkarnya adalah header tersebut.
+
+Urutan CI tetap **build sebelum test** (agar tes bundel menguji hasil build terkini), tetapi
+berkasnya kembali dilacak git.
 
 ### Lain-lain
 

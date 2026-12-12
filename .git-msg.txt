@@ -1,36 +1,22 @@
-feat(push): kunci VAPID dibuat sendiri & disimpan di server, artefak keluar dari git
+fix(api): pulihkan api/index.js — menghapusnya dari git mematikan API produksi
 
-Web Push sebelumnya hanya hidup bila VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY disetel
-di Vercel. Sekarang kunci disiapkan aplikasi sendiri, jadi tidak perlu menyentuh
-dasbor hosting.
+Deploy aa648f4 mengeluarkan api/index.js dari git. Hasilnya rute /api/(.*)
+jatuh ke rewrite SPA dan mengembalikan index.html, bukan JSON:
 
-Kunci VAPID (server/lib/vapid.ts):
-- Tiga lapis sumber: env VAPID (menang, untuk rotasi) -> rahasia di database ->
-  dibuat sekali lalu disimpan.
-- Wajib stabil: langganan browser terikat pada kunci publik saat pendaftaran.
-  getOrCreateSecret memakai insert ... on conflict do nothing lalu membaca ulang,
-  jadi dua instance serverless yang start bersamaan tetap sepakat satu nilai.
-- Kunci privat tidak pernah keluar dari server.
+  GET /api/health -> 200, content-type: text/html
 
-Bukti runtime (NODE_ENV=production tanpa env VAPID): /api/push/config menjawab
-configured:true dengan kunci 87 char, stabil pada panggilan kedua, tersimpan di
-store, dan /api/push/subscribe menerima langganan. Tes: server/lib/vapid.test.ts
-(4 test) dengan uji mutasi (mematikan persistensi -> 2 test gagal).
+Jadi Vercel tidak mendaftarkan fungsi serverless dari berkas hasil build;
+api/index.js harus ada di repo agar rute /api punya tujuan. Klaim F-4 di
+dokumen progres ("artefak tidak menentukan isi produksi") terbukti keliru dan
+sudah dikoreksi.
 
-Artefak:
-- api/index.js tidak lagi dilacak git (402 kB, berubah tiap build, dibangun ulang
-  oleh npm run build dan oleh Vercel).
-- Karena server/api-bundle.test.ts memuat hasil build, urutan CI diubah: build
-  sebelum test.
+Yang dilakukan:
+- api/index.js dikembalikan ke git, dibangun ulang dengan kode terbaru (VAPID).
+- Baris ignore dihapus.
+- Urutan CI tetap build sebelum test, dengan komentar yang benar: agar tes
+  bundel menguji hasil build terkini, bukan karena berkasnya tidak dilacak.
 
-Kebersihan & UX:
-- db/schema.sql ditandai DEPRECATED (tidak dirujuk kode).
-- Tombol ikon header diperluas ke 44px lewat ::before tanpa mengubah tampilan.
-- /pesan kini menampilkan percakapan chat; MessagesPage dihapus.
-
-Koreksi: catatan sebelumnya menyebut /api/inbox salah menghitung unread. Setelah
-diperiksa, orderMessages memang kosong — klaim itu keliru dan sudah dikoreksi di
-dokumen progres. Masalah nyatanya /pesan adalah rute yatim yang menampilkan
-"Belum ada percakapan" padahal chat berisi.
+Catatan: status 200 pada SPA tidak membuktikan API hidup. Pada percobaan ini
+200 sempat menipu; yang membongkarnya adalah header content-type.
 
 Gerbang: lint exit 0, 308/308 tes lulus, build exit 0.

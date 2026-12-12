@@ -30,8 +30,8 @@ jobs:
       - name: Type check
         run: npm run lint
 
-      # Build dulu: `server/api-bundle.test.ts` memuat api/index.js hasil build,
-      # dan berkas itu tidak lagi disimpan di git (dibangun ulang setiap deploy).
+      # Build dulu supaya `server/api-bundle.test.ts` menguji bundel hasil build
+      # saat ini, bukan bundel lama yang tersimpan di git.
       - name: Build
         run: npm run build
 
