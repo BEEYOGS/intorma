@@ -1,0 +1,124 @@
+# INTORMA — Implementation Progress
+
+Dokumen acuan: `INTORMA_TECH_AUDIT.md`, `INTORMA_IMPLEMENTATION_PLAN.md`.
+
+Status per fase. Setiap baris hanya ditandai selesai bila **lint + test + build**
+benar-benar dijalankan dan hasilnya tercatat di sini.
+
+---
+
+## Baseline (sebelum pekerjaan)
+
+| Gate | Hasil |
+| --- | --- |
+| `npm run lint` | exit 0 |
+| `npm test` | 234/234 |
+| `npm run build` | OK |
+
+## Sekarang
+
+| Gate | Hasil |
+| --- | --- |
+| `npm run lint` | exit 0 |
+| `npm test` | **246/246** (12 test baru) |
+| `npm run build` | OK |
+
+---
+
+## PHASE 1 — Identity and migration foundations
+
+### 1a. Fail-fast penyimpanan (F-2) — SELESAI
+
+`server/store.ts`: `assertDatabaseConfiguredOutsideProduction()`. Di `NODE_ENV=production`
+dengan `DATABASE_URL` kosong, aplikasi kini **melempar error** alih-alih diam-diam menulis ke
+`/tmp`. Opt-out eksplisit tersedia lewat `INTORMA_ALLOW_EPHEMERAL_STORE=1`.
+
+- Test: `server/store-f2.test.ts` (3 test).
+- **Uji mutasi dilakukan**: mematikan penjaga membuat test gagal (`fail 1`), memulihkannya
+  kembali hijau. Jadi test ini benar-benar menjaga perilaku, bukan lulus kebetulan.
+- Efek samping ditemukan dan dibereskan: `server/routes/admin-secret.test.ts` meniru
+  `NODE_ENV=production` dengan store JSON. Test itu sekarang menyatakan niatnya secara eksplisit
+  (`INTORMA_ALLOW_EPHEMERAL_STORE=1`), bukan bergantung pada kebocoran konfigurasi.
+
+### 1b. Migration runner + baseline (F-1) — SELESAI dengan caveat
+
+Temuan audit yang diperdalam: `db/schema.sql` **tidak dirujuk kode sama sekali**. Skema produksi
+sebenarnya dibuat `ensureNeonSchema()` di `server/store.ts` (43 statement DDL idempoten).
+`schema.sql` sudah menyimpang: 6 tabel dibuat kode tapi tak ada di berkas
+(`inventory_items`, `inventory_movements`, `order_messages`, `order_proofs`, `purchase_orders`,
+`suppliers`), dan 4 tabel ada di berkas tapi tak dibuat kode (`auth_rate_limits`, `order_events`,
+`order_files`, `schema_migrations`).
+
+Yang ditambahkan:
+
+- `scripts/db-migrate.mjs` — `plan` (baca-saja, tanpa DB), `status`, `apply --confirm-backup`,
+  `rollback-plan --version`. Menolak pola destruktif; mewajibkan berkas `.down.sql`; mencatat
+  checksum ke `schema_migrations` dan menolak bila checksum tercatat berbeda.
+- `db/migrations/0001-baseline-skema.sql` + `.down.sql` — baseline aditif (21 tabel, 13 index),
+  semua `if not exists`, **tidak menghapus/menimpa apa pun**. Rollback hanya melepas catatan versi.
+- `server/migrations.test.ts` (5 test statis).
+
+Diverifikasi pada mesin ini:
+
+| Perintah | Exit | Catatan |
+| --- | --- | --- |
+| `plan` | 0 | tanpa DB, 1 migrasi, 37 statement, pola destruktif tidak ada |
+| `rollback-plan --version 0001` | 0 | mencetak isi rollback |
+| `status` (tanpa `DATABASE_URL`) | 2 | pesan jelas, bukan crash |
+| `apply` (tanpa `--confirm-backup`) | 2 | **ditolak** |
+
+**CAVEAT YANG TIDAK BOLEH DISEMBUNYIKAN:** mesin ini tidak punya Postgres, Docker, maupun
+PGlite. SQL baseline **belum pernah dieksekusi** oleh server sungguhan — hanya invarian statis
+(aditif, idempoten secara sintaks, ada rollback, tanpa pola destruktif) yang terbukti. Eksekusi
+nyata wajib diuji di database staging sebelum produksi.
+
+### 1d. Proyeksi respons pelanggan (F-3) — SELESAI
+
+Temuan audit diperdalam sebelum memperbaiki. Kebijakan privasi yang **sudah** ada dan diuji:
+
+- `internal_note` tidak pernah dikirim ke pelanggan (`api.integration.test.ts:196`);
+- `admin_note` **sengaja** dikirim sebagai "Catatan Studio" (`TrackPage.tsx:819`);
+- `qc` dan `workflow` adalah catatan kerja internal studio (desainer, SPK, folder kerja).
+
+Masalahnya bukan field tertentu, tetapi `/api/customer/auth` mengirim **dokumen Order utuh**.
+Diperbaiki dengan allowlist eksplisit `toCustomerPortalOrder()` (`src/lib/customer.ts`) bertipe
+`Omit<Order, 'qc' | 'workflow' | 'production_tasks'>` — penambahan field baru pada `Order` tidak
+lagi otomatis bocor.
+
+Bukti:
+
+- `src/lib/customer-projection.test.ts` (3 test) — dua arah: field internal hilang, data yang
+  dipakai UI tetap ada.
+- `server/routes/customers.projection.test.ts` — probe ke **endpoint nyata**.
+- **Uji mutasi**: mengembalikan `orders` mentah membuat probe gagal; memulihkannya hijau.
+- Diperiksa juga: tidak ada satu pun berkas di `src/pages/customer/` yang memakai `.qc`/`.workflow`,
+  jadi UI pelanggan tidak kehilangan data.
+
+### 1c. Sesi pelanggan bertanda tangan — BELUM DIKERJAKAN
+
+Sengaja belum menyentuh `POST /api/customer/auth`. Lihat catatan di bawah.
+
+---
+
+## Perubahan cakupan test (penting)
+
+`package.json` `test`: `src/lib/*.test.ts server/routes/*.test.ts`
+→ `src/lib/*.test.ts server/*.test.ts server/routes/*.test.ts`
+
+Alasan: `server/store.ts` adalah modul paling kritis (3.470 baris, seluruh alur pesanan dan
+pembayaran) dan test-type di akar `server/` **tidak pernah dijalankan** oleh `npm test` maupun CI.
+Setelah diperluas, 234 → 246 test.
+
+---
+
+## Keputusan yang menunggu pemilik produk
+
+1. **Sesi pelanggan (1c).** Saat ini siapa pun yang tahu nomor WA seseorang dapat membuka daftar
+   pesanannya. Menutup ini berarti pengalaman portal pelanggan berubah (perlu sesi/OTP), jadi
+   saya tidak melakukannya sepihak. Tidak ada penyedia OTP di repo ini; satu-satunya jalur
+   verifikasi yang tersedia adalah gateway WhatsApp yang sudah ada.
+2. **`api/index.js`** adalah server produksi yang di-commit. Setiap `npm run build` mengubah
+   2 baris (SHA + timestamp). Perlu keputusan apakah artifact dibangun di CI atau di-ignore.
+3. **`ABLY_API_KEY`** belum ada — Fase 4 tetap diblokir.
+4. **`db/schema.sql`** menyimpang dari kenyataan. Disarankan menandainya `DEPRECATED` dan
+   merujuk `db/migrations/`, atau menghapusnya. Belum saya ubah agar tidak mengagetkan.

@@ -692,7 +692,25 @@ async function getReadySql(): Promise<PgCompatSql | null> {
   return sql;
 }
 
+/**
+ * Penyimpanan JSON hanya untuk pengembangan dan uji. Di produksi,
+ * `DATABASE_URL` yang kosong/salah ketik tidak boleh diam-diam menyimpan ke
+ * `/tmp` (hilang saat instance didaur ulang) — lebih baik gagal keras.
+ * Lihat docs/INTORMA_TECH_AUDIT.md F-2.
+ */
+function assertDatabaseConfiguredOutsideProduction(): void {
+  const env = process.env.NODE_ENV;
+  if (env !== 'production') return;
+  if ((process.env.DATABASE_URL || '').trim()) return;
+  if (process.env.INTORMA_ALLOW_EPHEMERAL_STORE === '1') return;
+  throw new Error(
+    'DATABASE_URL wajib diisi di produksi. Penyimpanan JSON lokal hanya untuk pengembangan/uji; ' +
+      'set INTORMA_ALLOW_EPHEMERAL_STORE=1 hanya bila penyimpanan sementara memang diinginkan.',
+  );
+}
+
 function resolveStorePath(): string {
+  assertDatabaseConfiguredOutsideProduction();
   // INTORMA_DATA_DIR memisahkan data uji/staging dari data pengembangan lokal.
   const overrideDir = (process.env.INTORMA_DATA_DIR || '').trim();
   const preferredDir = overrideDir

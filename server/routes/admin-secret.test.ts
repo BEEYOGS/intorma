@@ -14,6 +14,9 @@ import type { AddressInfo } from 'node:net';
 const dataDir = await mkdtemp(join(tmpdir(), 'intorma-admin-test-'));
 process.env.INTORMA_DATA_DIR = dataDir;
 process.env.DATABASE_URL = '';
+// Test ini meniru NODE_ENV=production hanya untuk menguji gerbang login admin;
+// penyimpanan JSON sementara dipilih secara sadar (lihat store.ts F-2).
+process.env.INTORMA_ALLOW_EPHEMERAL_STORE = '1';
 process.env.LOG_LEVEL = 'error';
 process.env.NODE_ENV = 'production';
 delete process.env.ADMIN_SECRET;

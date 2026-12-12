@@ -10,6 +10,7 @@ import {
   isOrderOwnedBy,
   parseCustomerQuery,
   toCustomerOrderMatch,
+  toCustomerPortalOrder,
 } from '../../src/lib/customer';
 import { normalizeWA } from '../../src/lib/format';
 import { authLimiter, customerLookupLimiter } from '../lib/rate-limit';
@@ -73,7 +74,8 @@ export function mountCustomerRoutes(app: express.Express): void {
  }
  res.json({
  customer: { name: resolvedName, wa },
- orders,
+ // Proyeksi eksplisit: jangan pernah mengirim dokumen Order mentah ke pelanggan.
+ orders: orders.map(toCustomerPortalOrder),
  notice: orders.length ? undefined : 'Belum ada pesanan tercatat untuk nomor ini.',
  });
  });
