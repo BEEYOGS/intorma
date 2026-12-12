@@ -6424,8 +6424,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "e01e414f",
-		builtAt: "2026-12-12T02:14:21.443Z",
+		commit: "39b212f3",
+		builtAt: "2026-12-12T03:52:48.200Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -7090,7 +7090,7 @@ function notFound(res, error = "Sumber tidak ditemukan.") {
 * Express middleware bersama: admin auth check, customer ownership check,
 * request body shape validation.
 */
-function timingSafeEqualStr(a, b) {
+function timingSafeEqualStr$1(a, b) {
 	const ab = Buffer.from(a);
 	const bb = Buffer.from(b);
 	if (ab.length !== bb.length) return false;
@@ -7122,7 +7122,7 @@ function verifyAdminHeader(req) {
 	};
 	const env = getEnv();
 	const payload = `${actorB64}.${expStr}.${nonce}`;
-	if (!timingSafeEqualStr(sig, crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex"))) return {
+	if (!timingSafeEqualStr$1(sig, crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex"))) return {
 		ok: false,
 		actor: "admin"
 	};
@@ -8314,6 +8314,145 @@ function mountWaRoutes(app) {
 	app.get("/api/cron/reminders", handleCronReminders);
 	app.post("/api/cron/reminders", handleCronReminders);
 }
+// server/lib/customer-session.ts
+/**
+* Sesi pelanggan bertanda tangan (HMAC-SHA256).
+*
+* LATAR BELAKANG (audit F-3 / R-05):
+* Selama ini identitas pelanggan adalah header `x-customer-wa` yang dikirim
+* klien tanpa bukti apa pun. Artinya siapa pun yang tahu nomor WhatsApp
+* seseorang dapat membuka pesanan orang itu. Token ini membuat identitas
+* tersebut dapat DIBUKTIKAN oleh server, kedaluwarsa, dan dicabut.
+*
+* MIGRASI BERTAHAP (penting):
+* Header `x-customer-wa` BELUM dicabut. Parameter `allowLegacyHeader` default
+* `true` supaya SPA yang sudah beredar tetap jalan. Jalur sesi diperiksa lebih
+* dulu, jadi begitu klien mengirim token, token itu yang berlaku — header
+* tidak bisa menimpanya. Setelah klien diperbarui, default dapat diubah
+* menjadi `false` di satu tempat.
+*
+* Token TIDAK memuat data pribadi: yang ditandatangani adalah hash nomor,
+* bukan nomor itu sendiri.
+*/
+/** Umur sesi pelanggan. Cukup panjang untuk satu kunjungan, cukup pendek untuk dicabut. */
+var CUSTOMER_SESSION_TTL_MS = 432e5;
+var CUSTOMER_SESSION_COOKIE = "intorma_customer";
+/** Hash nomor: yang ditandatangani token, bukan nomornya. */
+function subjectOf(wa) {
+	return crypto.createHash("sha256").update(`wa:${phoneOf(wa)}`).digest("hex").slice(0, 32);
+}
+function sign(payload) {
+	const env = getEnv();
+	return crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("base64url");
+}
+function timingSafeEqualStr(a, b) {
+	const ab = Buffer.from(a);
+	const bb = Buffer.from(b);
+	if (ab.length !== bb.length) return false;
+	return crypto.timingSafeEqual(ab, bb);
+}
+/**
+* Terbitkan sesi untuk nomor yang SUDAH dipastikan memiliki pesanan.
+* Pemanggil wajib memeriksa kepemilikan lebih dulu: fungsi ini tidak
+* memverifikasi apa pun tentang pelanggan.
+*/
+function issueCustomerSession(wa) {
+	const phone = phoneOf(wa);
+	if (phone.length < 8) throw new Error("Nomor WhatsApp tidak valid untuk sesi pelanggan.");
+	const exp = Date.now() + CUSTOMER_SESSION_TTL_MS;
+	const payload = `${subjectOf(phone)}.${exp}`;
+	return {
+		token: `${payload}.${sign(payload)}`,
+		expiresAt: exp
+	};
+}
+/** Verifikasi token tanpa menyentuh database. */
+function verifyCustomerSession(token, now = Date.now()) {
+	const parts = String(token ?? "").trim().split(".");
+	if (parts.length !== 3) return {
+		ok: false,
+		wa: ""
+	};
+	const [subject, expStr, sig] = parts;
+	const exp = Number(expStr);
+	if (!subject || !Number.isFinite(exp) || exp < now) return {
+		ok: false,
+		wa: ""
+	};
+	if (!timingSafeEqualStr(sig, sign(`${subject}.${expStr}`))) return {
+		ok: false,
+		wa: ""
+	};
+	return {
+		ok: true,
+		wa: subject
+	};
+}
+/** Cocokkan klaim nomor klien dengan subjek token. */
+function sessionMatchesWa(session, wa) {
+	if (!session.ok) return false;
+	const phone = phoneOf(wa);
+	if (phone.length < 8) return false;
+	return timingSafeEqualStr(subjectOf(phone), session.wa);
+}
+/**
+* Tentukan identitas pelanggan dari request.
+*
+* `allowLegacyHeader` sengaja default `true` selama migrasi. Setelah SPA
+* mengirim token, ubah default menjadi `false` agar header tidak lagi diterima.
+*/
+function resolveCustomerCaller(req, options = {}) {
+	const allowLegacy = options.allowLegacyHeader ?? true;
+	const candidate = extractSessionToken(req);
+	if (candidate) {
+		const session = verifyCustomerSession(candidate);
+		if (session.ok) {
+			const claimed = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+			if (claimed && sessionMatchesWa(session, claimed)) return {
+				wa: claimed,
+				via: "session"
+			};
+			return {
+				wa: "",
+				via: "none"
+			};
+		}
+		return {
+			wa: "",
+			via: "none"
+		};
+	}
+	if (!allowLegacy) return {
+		wa: "",
+		via: "none"
+	};
+	const legacy = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+	return legacy ? {
+		wa: legacy,
+		via: "legacy"
+	} : {
+		wa: "",
+		via: "none"
+	};
+}
+function extractSessionToken(req) {
+	const header = String(req.get("x-customer-session") ?? "").trim();
+	if (header) return header;
+	const auth = req.headers.authorization;
+	if (auth?.startsWith("Bearer ")) return auth.slice(7).trim();
+	const cookie = req.headers.cookie;
+	if (cookie) for (const part of cookie.split(";")) {
+		const [name, ...rest] = part.trim().split("=");
+		if (name === "intorma_customer") return decodeURIComponent(rest.join("="));
+	}
+	return "";
+}
+/** Atribut kuki sesi: HttpOnly agar tidak bisa dicuri JavaScript. */
+function customerSessionCookie(token) {
+	const maxAge = Math.floor(CUSTOMER_SESSION_TTL_MS / 1e3);
+	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+	return `${CUSTOMER_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
 // server/routes/customers.ts
 function mountCustomerRoutes(app) {
 	app.post("/api/customers/lookup", customerLookupLimiter(), async (req, res) => {
@@ -8362,13 +8501,22 @@ function mountCustomerRoutes(app) {
 			msg: "upsert customer failed (customer auth)",
 			fields: { wa }
 		}));
+		const session = orders.length ? issueCustomerSession(wa) : null;
+		if (session) {
+			res.set("Set-Cookie", customerSessionCookie(session.token));
+			res.set("Cache-Control", "no-store");
+		}
 		res.json({
 			customer: {
 				name: resolvedName,
 				wa
 			},
 			orders: orders.map(toCustomerPortalOrder),
-			notice: orders.length ? void 0 : "Belum ada pesanan tercatat untuk nomor ini."
+			notice: orders.length ? void 0 : "Belum ada pesanan tercatat untuk nomor ini.",
+			session: session ? {
+				token: session.token,
+				expiresAt: session.expiresAt
+			} : null
 		});
 	});
 }
@@ -9441,7 +9589,10 @@ function pushRoutes(app) {
 function mountInboxRoutes(app) {
 	app.get("/api/inbox", customerLookupLimiter(), async (req, res) => {
 		const isAdmin = verifyAdminHeader(req).ok;
-		const wa = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+		const wa = (isAdmin ? {
+			wa: "",
+			via: "session"
+		} : resolveCustomerCaller(req)).wa;
 		if (!isAdmin && !wa) return res.status(403).json({ error: "Akses ditolak: tanpa identitas customer atau admin." });
 		const viewer = isAdmin ? "studio" : "customer";
 		const threads = await storeRepo.listInboxThreads(viewer, { wa: isAdmin ? void 0 : wa }).catch(logger.swallow([], {

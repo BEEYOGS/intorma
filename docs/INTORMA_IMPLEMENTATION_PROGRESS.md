@@ -100,6 +100,48 @@ Sengaja belum menyentuh `POST /api/customer/auth`. Lihat catatan di bawah.
 
 ---
 
+### 1c. Sesi pelanggan bertanda tangan — SELESAI (aditif)
+
+`server/lib/customer-session.ts`: token HMAC-SHA256 dengan masa berlaku 12 jam, diset sebagai
+kuki `HttpOnly; SameSite=Lax; Secure` (di produksi) dan juga dapat dikirim lewat
+`x-customer-session` / `Authorization: Bearer`.
+
+Desain yang dipilih, dan alasannya:
+
+- **Yang ditandatangani adalah hash nomor, bukan nomornya.** Token tidak membawa data pribadi,
+  sehingga bocor lewat log tidak membuka identitas siapa pun.
+- **Hanya terbit bila nomor punya pesanan.** Nomor acak tidak mendapat token.
+- **Token tidak bisa dipakai sebagai orang lain.** Klien tetap menyebut nomornya; server
+  memeriksa nomor itu cocok dengan subjek token.
+- **Token rusak tidak "dibantu" header lama.** Bila token ada tapi tidak sah, permintaan
+  berakhir tanpa identitas — tidak jatuh ke `x-customer-wa`.
+- **Migrasi bertahap.** `resolveCustomerCaller()` punya `allowLegacyHeader` (default `true`)
+  sehingga SPA yang beredar tetap jalan. Setelah klien diperbarui, ubah default menjadi `false`
+  di satu tempat untuk mencabut header lama sepenuhnya.
+
+Sudah diterapkan pada endpoint: `POST /api/customer/auth` (menerbitkan) dan `GET /api/inbox`
+(memverifikasi). Rute lain (`orders`, `payment`, `reviews`, `push`) masih memakai jalur lama dan
+dapat dipindahkan ke `resolveCustomerCaller()` dengan pola yang sama.
+
+Bukti:
+
+- `server/lib/customer-session.test.ts` (10 test) — tanda tangan dipalsukan, masa berlaku
+  diperpanjang, subjek diganti, token kedaluwarsa, token dipasangkan nomor lain, token rusak.
+- `server/lib/customer-session.e2e.test.ts` (2 test) — lewat HTTP: sesi terbit, kuki `HttpOnly`
+  diset, `Cache-Control: no-store`, nomor tanpa pesanan tidak mendapat sesi.
+- `server/routes/inbox.session.test.ts` (4 test) — inbox menolak tanpa identitas, menerima sesi,
+  menolak token palsu meski header WA dikirim, menolak token sah dengan nomor lain.
+- **Uji mutasi**: melumpuhkan pemeriksaan tanda tangan membuat **10 dari 10** test sesi gagal.
+
+**Yang BELUM ditutup:** jalur lama masih aktif. Siapa pun yang mengirim `x-customer-wa` tanpa
+token masih dilayani. Ini disengaja agar portal tidak putus, tetapi berarti risiko R-05
+**berkurang, belum hilang**. Untuk menutupnya perlu klien mengirim token (perubahan SPA) lalu
+membalik default `allowLegacyHeader`.
+
+### Cakupan test (lanjutan)
+
+`package.json` `test` kembali diperluas agar `server/lib/**/*.test.ts` ikut: 249 → **261 test**.
+
 ## Perubahan cakupan test (penting)
 
 `package.json` `test`: `src/lib/*.test.ts server/routes/*.test.ts`

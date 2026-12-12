@@ -14,6 +14,7 @@ import {
 } from '../../src/lib/customer';
 import { normalizeWA } from '../../src/lib/format';
 import { authLimiter, customerLookupLimiter } from '../lib/rate-limit';
+import { customerSessionCookie, issueCustomerSession } from '../lib/customer-session';
 import type { Order } from '../../src/lib/types';
 
 export function mountCustomerRoutes(app: express.Express): void {
@@ -72,11 +73,19 @@ export function mountCustomerRoutes(app: express.Express): void {
    logger.swallow(null, { msg: 'upsert customer failed (customer auth)', fields: { wa } }),
  );
  }
+ // Sesi hanya diterbitkan bila nomor ini benar-benar memiliki pesanan, sehingga
+ // nomor acak tidak mendapat token yang bisa dipakai menebak.
+ const session = orders.length ? issueCustomerSession(wa) : null;
+ if (session) {
+ res.set('Set-Cookie', customerSessionCookie(session.token));
+ res.set('Cache-Control', 'no-store');
+ }
  res.json({
  customer: { name: resolvedName, wa },
  // Proyeksi eksplisit: jangan pernah mengirim dokumen Order mentah ke pelanggan.
  orders: orders.map(toCustomerPortalOrder),
  notice: orders.length ? undefined : 'Belum ada pesanan tercatat untuk nomor ini.',
+ session: session ? { token: session.token, expiresAt: session.expiresAt } : null,
  });
  });
 }

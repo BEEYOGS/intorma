@@ -12,14 +12,17 @@
 import express from 'express';
 import { logger } from '../logger';
 import { verifyAdminHeader } from '../lib/middleware';
+import { resolveCustomerCaller } from '../lib/customer-session';
 import { customerLookupLimiter } from '../lib/rate-limit';
-import { normalizeWA } from '../../src/lib/format';
 import { storeRepo } from '../store';
 
 export function mountInboxRoutes(app: express.Express): void {
   app.get('/api/inbox', customerLookupLimiter(), async (req, res) => {
     const isAdmin = verifyAdminHeader(req).ok;
-    const wa = normalizeWA(String(req.get('x-customer-wa') ?? ''));
+    // Sesi bertanda tangan diperiksa lebih dulu; header lama tetap jalan
+    // selama masa migrasi (lihat server/lib/customer-session.ts).
+    const caller = isAdmin ? { wa: '', via: 'session' as const } : resolveCustomerCaller(req);
+    const wa = caller.wa;
     if (!isAdmin && !wa) {
       return res.status(403).json({ error: 'Akses ditolak: tanpa identitas customer atau admin.' });
     }
