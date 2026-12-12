@@ -190,31 +190,35 @@ drive, push, WhatsApp webhook, cron reminder, admin).
 rewrites `/api/*` → the Express function, everything else → `/index.html` (SPA). Security headers
 present (HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy).
 
-### Finding F-4 — committed build artifact with misleading build metadata (Medium)
+### Finding F-4 — committed build artifact (Medium) — DIKOREKSI
 
-`api/index.js` (337 KB) is tracked by git and is the **actual server** served by Vercel
-(`vercel.json` rewrites `/api/*` to it).
+**Koreksi penting.** Bagian ini semula menyimpulkan bahwa `api/index.js` yang di-commit adalah
+server yang dilayani Vercel, dan bahwa tanpa mem-commit ulang artifact itu perbaikan tidak akan
+sampai ke produksi. **Itu keliru.** Bukti dari produksi:
 
-Measured behaviour:
+```
+GET https://in-torma.vercel.app/api/health
+{"build":{"commit":"0227e8b5","builtAt":"2026-12-12T03:53:21.632Z","node":"v26.15.0"}}
+```
 
-- Rebuilding from `server/` produces a file whose **logic is identical** (9,466 lines, route count
-  unchanged: 73 registrations). The earlier apparent "9.5 KB drift" was **line endings**
-  (CRLF vs LF) — this audit initially over-reported it and corrects itself here.
-- A fresh `npm run build` changes exactly **2 lines**: the embedded commit SHA and build timestamp.
-  The committed bundle embeds `46a6f8c4` (the parent of HEAD `6df1394`), because the artifact was
-  built *before* that commit was amended into existence.
-- Commit `6df1394` itself **did** update `api/index.js` (+96 lines for `/api/inbox`), so the
-  deployed feature set is **not** stale. The stale value is only the printed build metadata.
+`commit` sama dengan HEAD saat itu dan `builtAt` baru, sementara `api/index.js` yang di-commit
+menyematkan SHA sebelumnya. Jadi **Vercel menjalankan `npm run build` sendiri** (sesuai
+`buildCommand` di `vercel.json`, dan `build:api` menulis ke `api/`), dan artifact yang di-commit
+tidak menentukan isi produksi.
 
-Why it still matters:
+Yang tetap benar:
 
-- `GET`-ing the version marker would report the wrong commit — misleading during incident response.
-- Every developer's `npm run build` dirties a tracked 337 KB file (2-line diff churn, merge conflicts).
-- Reviewing server changes means reviewing a bundle unless it is regenerated.
+- Artifact 337 KB tetap di-commit dan **dirty setiap build lokal** (2 baris: SHA + timestamp),
+  sehingga menimbulkan diff/konflik tanpa manfaat.
+- Artifact itu **menyesatkan**: ia menyematkan SHA yang berbeda dari kode yang dilayani, jadi
+  orang tidak bisa memakainya untuk memastikan versi produksi.
 
-**Recommendation (needs owner confirmation):** build the API in CI and let CI commit/upload the
-artifact, or exclude it from source and build at deploy time. Do **not** change the deployment
-mechanics without confirming how Vercel produces `api/index.js` today (D-8).
+**Rekomendasi (dikoreksi):** keluarkan `api/index.js` dari git (`gitignore`) — bukan mem-build di
+CI untuk di-commit, karena Vercel sudah membangunnya. Ini menghilangkan kebisingan diff dan
+sumber kebingungan, tanpa mengubah perilaku deploy.
+
+Yang benar-benar perlu dipastikan hanya: `vercel.json` tetap punya `buildCommand` yang menjalankan
+`build:api`. Itu sudah terpenuhi.
 
 ---
 

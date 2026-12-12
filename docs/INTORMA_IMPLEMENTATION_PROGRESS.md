@@ -179,13 +179,23 @@ POST /api/customer/auth     -> 200  (kunci orders ada, tanpa qc/workflow pada da
 
 CI `verify` untuk `973fe82`: **success**.
 
-### F-4 terkonfirmasi sebagai masalah berulang
+### F-4 DIKOREKSI: `api/index.js` tidak menentukan isi produksi
 
-Bundle yang baru di-commit menyematkan SHA `e01e414f`, bukan `973fe82` — karena build
-dijalankan sebelum commit dibuat. Ini persis cacat yang sama dengan baseline: **setiap**
-regenerasi manual akan menyematkan commit yang salah. Kodenya benar (dibuktikan smoke test),
-hanya penanda versinya menyesatkan saat insiden. Perbaikan struktural (CI yang membangun dan
-meng-commit bundle, atau `.gitignore` + build saat deploy) kini lebih mendesak.
+Laporan saya sebelumnya menyatakan bahwa mem-commit ulang `api/index.js` **wajib** agar
+perbaikan sampai ke produksi. **Itu keliru.** Bukti dari produksi:
+
+```
+GET https://in-torma.vercel.app/api/health
+{"build":{"commit":"0227e8b5","builtAt":"2026-12-12T03:53:21.632Z","node":"v26.15.0"}}
+```
+
+`commit` sama dengan HEAD dan `builtAt` baru, sedangkan `api/index.js` yang di-commit
+menyematkan SHA sebelumnya. Artinya **Vercel menjalankan `npm run build` sendiri** dan
+artifact yang di-commit tidak menentukan isi produksi. Deploy tetap berupa push ke `main`.
+
+Yang tetap benar: artifact 337 KB itu dirty setiap build lokal (2 baris SHA + timestamp) dan
+SHA-nya menyesatkan. Rekomendasi yang dikoreksi: **keluarkan dari git**, bukan mem-build di CI
+untuk di-commit.
 
 ### Catatan operasional
 
@@ -195,12 +205,12 @@ setelah perubahan env, periksa `DATABASE_URL` lebih dulu.
 
 ## Keputusan yang menunggu pemilik produk
 
-1. **Sesi pelanggan (1c).** Saat ini siapa pun yang tahu nomor WA seseorang dapat membuka daftar
-   pesanannya. Menutup ini berarti pengalaman portal pelanggan berubah (perlu sesi/OTP), jadi
-   saya tidak melakukannya sepihak. Tidak ada penyedia OTP di repo ini; satu-satunya jalur
-   verifikasi yang tersedia adalah gateway WhatsApp yang sudah ada.
-2. **`api/index.js`** adalah server produksi yang di-commit. Setiap `npm run build` mengubah
-   2 baris (SHA + timestamp). Perlu keputusan apakah artifact dibangun di CI atau di-ignore.
+1. **Mencabut jalur lama `x-customer-wa`.** Sesi bertanda tangan sudah terbit dan memverifikasi,
+   tetapi jalur lama masih aktif agar portal tidak putus. Untuk mencabutnya, klien (SPA) harus
+   mengirim token lebih dulu, lalu `allowLegacyHeader` dibalik menjadi `false`. Sampai itu
+   dilakukan, risiko R-05 berkurang tetapi belum hilang.
+2. **`api/index.js`** cukup dikeluarkan dari git (lihat koreksi F-4). Tidak memblokir apa pun,
+   tetapi menghilangkan sumber kebingungan versi.
 3. **`ABLY_API_KEY`** belum ada — Fase 4 tetap diblokir.
 4. **`db/schema.sql`** menyimpang dari kenyataan. Disarankan menandainya `DEPRECATED` dan
    merujuk `db/migrations/`, atau menghapusnya. Belum saya ubah agar tidak mengagetkan.
