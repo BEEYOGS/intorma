@@ -3538,7 +3538,20 @@ async function getReadySql() {
 	await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
 	return sql;
 }
+/**
+* Penyimpanan JSON hanya untuk pengembangan dan uji. Di produksi,
+* `DATABASE_URL` yang kosong/salah ketik tidak boleh diam-diam menyimpan ke
+* `/tmp` (hilang saat instance didaur ulang) — lebih baik gagal keras.
+* Lihat docs/INTORMA_TECH_AUDIT.md F-2.
+*/
+function assertDatabaseConfiguredOutsideProduction() {
+	if (process.env.NODE_ENV !== "production") return;
+	if ((process.env.DATABASE_URL || "").trim()) return;
+	if (process.env.INTORMA_ALLOW_EPHEMERAL_STORE === "1") return;
+	throw new Error("DATABASE_URL wajib diisi di produksi. Penyimpanan JSON lokal hanya untuk pengembangan/uji; set INTORMA_ALLOW_EPHEMERAL_STORE=1 hanya bila penyimpanan sementara memang diinginkan.");
+}
 function resolveStorePath() {
+	assertDatabaseConfiguredOutsideProduction();
 	const overrideDir = (process.env.INTORMA_DATA_DIR || "").trim();
 	const preferredDir = overrideDir ? path.resolve(overrideDir) : path.resolve(process.cwd(), ".data");
 	try {
@@ -6411,8 +6424,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "46a6f8c4",
-		builtAt: "2026-12-10T10:12:58.913Z",
+		commit: "e01e414f",
+		builtAt: "2026-12-12T02:14:21.443Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -7016,6 +7029,41 @@ function toCustomerOrderMatch(order) {
 		price: order.price,
 		paid: order.paid,
 		created_at: order.created_at
+	};
+}
+function toCustomerPortalOrder(order) {
+	return {
+		id: order.id,
+		code: order.code,
+		service_id: order.service_id,
+		service_label: order.service_label,
+		category: order.category,
+		name: order.name,
+		wa: order.wa,
+		brief: order.brief,
+		file_link: order.file_link,
+		file_name: order.file_name,
+		qty: order.qty,
+		width_cm: order.width_cm,
+		height_cm: order.height_cm,
+		unit_label: order.unit_label,
+		unit_rate: order.unit_rate,
+		subtotal: order.subtotal,
+		discount_amount: order.discount_amount,
+		promo_code: order.promo_code,
+		price: order.price,
+		paid: order.paid,
+		payment_status: order.payment_status,
+		payment_proof_note: order.payment_proof_note,
+		payment_proof_at: order.payment_proof_at,
+		status: order.status,
+		deadline_at: order.deadline_at,
+		admin_note: order.admin_note,
+		cancel_requested_at: order.cancel_requested_at,
+		cancel_reason: order.cancel_reason,
+		snapshot: order.snapshot,
+		created_at: order.created_at,
+		updated_at: order.updated_at
 	};
 }
 // server/lib/responses.ts
@@ -8319,7 +8367,7 @@ function mountCustomerRoutes(app) {
 				name: resolvedName,
 				wa
 			},
-			orders,
+			orders: orders.map(toCustomerPortalOrder),
 			notice: orders.length ? void 0 : "Belum ada pesanan tercatat untuk nomor ini."
 		});
 	});
