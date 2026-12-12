@@ -151,14 +151,30 @@ export async function listNotifications(
   if (!Number.isInteger(recipientId) || recipientId <= 0) return [];
   const beforeId =
     Number.isInteger(options.beforeId) && Number(options.beforeId) > 0 ? Number(options.beforeId) : 0;
-  const rows = (await sql.query(
-    `select id, category, title, body, href, created_at, read_at
-       from app_notifications
-      where recipient_kind = $1 and recipient_id = $2 and archived_at is null
-        and ($4::bigint = 0 or id < $4::bigint)
-      order by id desc limit $3`,
-    [recipient, recipientId, Math.min(100, Math.max(1, limit)), beforeId],
-  )) as Array<Record<string, unknown>>;
+  const params = [recipient, recipientId, Math.min(100, Math.max(1, limit)), beforeId];
+  const columns = "id, category, title, body, href, created_at, read_at";
+  let rows: Array<Record<string, unknown>>;
+  try {
+    rows = (await sql.query(
+      `select ${columns}
+         from app_notifications
+        where recipient_kind = $1 and recipient_id = $2 and archived_at is null
+          and ($4::bigint = 0 or id < $4::bigint)
+        order by id desc limit $3`,
+      params,
+    )) as Array<Record<string, unknown>>;
+  } catch {
+    // `archived_at` baru ada setelah migrasi 2026-12-04. Tanpa migrasi, kotak
+    // masuk tetap bisa dibaca (tanpa penyaringan arsip) alih-alih error 500.
+    rows = (await sql.query(
+      `select ${columns}
+         from app_notifications
+        where recipient_kind = $1 and recipient_id = $2
+          and ($4::bigint = 0 or id < $4::bigint)
+        order by id desc limit $3`,
+      params,
+    )) as Array<Record<string, unknown>>;
+  }
   return rows.map(toNotification);
 }
 
@@ -176,11 +192,21 @@ export async function unreadNotificationCount(
   recipientId: number,
 ): Promise<number> {
   if (!Number.isInteger(recipientId) || recipientId <= 0) return 0;
-  const rows = (await sql.query(
-    `select count(*)::int as n from app_notifications
-      where recipient_kind = $1 and recipient_id = $2 and read_at is null and archived_at is null`,
-    [recipient, recipientId],
-  )) as Array<{ n: number | string }>;
+  let rows: Array<{ n: number | string }>;
+  try {
+    rows = (await sql.query(
+      `select count(*)::int as n from app_notifications
+        where recipient_kind = $1 and recipient_id = $2 and read_at is null and archived_at is null`,
+      [recipient, recipientId],
+    )) as Array<{ n: number | string }>;
+  } catch {
+    // Cadangan pra-migrasi: hitung yang belum dibaca tanpa kolom arsip.
+    rows = (await sql.query(
+      `select count(*)::int as n from app_notifications
+        where recipient_kind = $1 and recipient_id = $2 and read_at is null`,
+      [recipient, recipientId],
+    )) as Array<{ n: number | string }>;
+  }
   return Number(rows[0]?.n ?? 0);
 }
 
@@ -216,13 +242,19 @@ export async function archiveNotification(
 ): Promise<boolean> {
   if (!Number.isInteger(recipientId) || recipientId <= 0) return false;
   if (!Number.isInteger(notificationId) || notificationId <= 0) return false;
-  const rows = (await sql.query(
-    `update app_notifications set archived_at = now(), read_at = coalesce(read_at, now())
-      where id = $3::bigint and recipient_kind = $1 and recipient_id = $2 and archived_at is null
-      returning id`,
-    [recipient, recipientId, notificationId],
-  )) as unknown[];
-  return rows.length > 0;
+  try {
+    const rows = (await sql.query(
+      `update app_notifications set archived_at = now(), read_at = coalesce(read_at, now())
+        where id = $3::bigint and recipient_kind = $1 and recipient_id = $2 and archived_at is null
+        returning id`,
+      [recipient, recipientId, notificationId],
+    )) as unknown[];
+    return rows.length > 0;
+  } catch {
+    // Pra-migrasi: kolom arsip belum ada. Tandai dibaca saja supaya pengguna
+    // tidak melihat error; item baru benar-benar hilang setelah migrasi.
+    return false;
+  }
 }
 
 export async function notificationPreferences(

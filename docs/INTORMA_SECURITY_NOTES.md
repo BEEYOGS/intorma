@@ -130,7 +130,7 @@ tersimpan di kotak masuk dan tidak pernah menahan kategori `security`
 ```bash
 npx tsc --noEmit --incremental false      # 0 error
 npm run test:unit                          # 255 test lulus
-npm run test:data-layer                    # 92 cek lulus (Postgres/PGlite)
+npm run test:data-layer                    # 99 cek lulus (Postgres/PGlite)
 npm run build                              # sukses
 npm run start & npm run test:a11y          # 8 halaman, 0 pelanggaran
 BASE_URL=http://127.0.0.1:3000 node scripts/smoke.mjs

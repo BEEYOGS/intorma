@@ -23,7 +23,7 @@ dijalankan pada 2026-12-11 di checkout ini (Node v24.18.0, npm 11.16.0).
 ```
 npx tsc --noEmit --incremental false     → exit 0
 npm run test:unit                         → tests 255, pass 255, fail 0
-npm run test:data-layer                   → == 92 lulus, 0 gagal ==
+npm run test:data-layer                   → == 99 lulus, 0 gagal ==
 npm run build                             → ✓ Compiled successfully
 npm run test:a11y                         → 8 halaman, 0 pelanggaran
 node scripts/smoke.mjs (tanpa DB)         → 10 PASS / 0 FAIL / 5 SKIP, exit 2
@@ -132,6 +132,13 @@ sedangkan admin yang mengizinkannya menerimanya — dan hanya dia.
   `db-migrate.mjs` dijalankan hanya dalam mode baca (`plan`, `rollback-plan`).
 - Deploy pertama yang memakai kolom baru memerlukan migrasi terlebih dahulu;
   kode lama tetap aman terhadap skema baru (kolom memberi nilai default).
+- **Jendela deploy (kode baru + skema lama)** sudah disimulasikan di
+  `test:data-layer` bagian "skema pra-migrasi": `listNotifications`,
+  `unreadNotificationCount`, `archiveNotification`, `notificationPreferences`,
+  dan `notifyAdmins` semuanya tetap berjalan tanpa kolom baru. Tanpa cadangan
+  ini, jalur polling lintas-pesanan dan kotak masuk akan error 500 sampai
+  migrasi dijalankan. Uji ini dibuktikan lewat mutasi (merusak query cadangan
+  membuat cek "kotak masuk tetap terbaca tanpa migrasi" gagal).
 - Setiap perubahan UI berikutnya wajib menaikkan `CACHE` di `public/sw.js`
   (sekarang `intorma-v67`).
 - Smoke test kini jujur soal cakupan: tanpa database ia berhenti dengan exit `2`

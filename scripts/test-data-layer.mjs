@@ -328,5 +328,48 @@ await notifications.saveNotificationPreferences("customer", 1, {
 const off = (await notifications.notificationPreferences("customer", 1)).quietHours;
 check("jam tenang bisa dimatikan tanpa kehilangan jadwal", off.enabled === false && off.start === "21:30");
 
+// Jendela deploy: kode baru lebih dulu aktif sebelum migrasi dijalankan.
+// Simulasi ini memastikan halaman tidak error 500 pada skema lama.
+console.log("skema pra-migrasi (jendela deploy)");
+{
+  const oldDb = await PGlite.create();
+  await oldDb.exec(readFileSync(path.join(root, "db/schema.sql"), "utf8"));
+  // Skema "sebelum rilis ini": migrasi <= 2026-12-03 saja. `app_notifications`
+  // baru ada sejak migrasi 2026-12-03, jadi tanpa itu tabelnya tidak ada.
+  for (const name of readdirSync(path.join(root, "db/migrations")).sort()) {
+    if (!name.endsWith(".sql") || name.endsWith(".down.sql")) continue;
+    // Bandingkan tanggal saja: "2026-12-03-x.sql" > "2026-12-03" bernilai true
+    // bila dibandingkan utuh, sehingga migrasi 2026-12-03 ikut terlewat.
+    if (name.slice(0, 10) > "2026-12-03") continue;
+    await oldDb.exec(readFileSync(path.join(root, "db/migrations", name), "utf8"));
+  }
+  const previousSql = globalThis.sql;
+  globalThis.sql = { query: async (text, params = []) => (await oldDb.query(text, params)).rows };
+  const oldNotifications = await loadStore("src/lib/notification-store.ts");
+  try {
+    await oldDb.query(
+      "insert into admin_accounts (username,label,password_hash,role,active) values ($1,$2,$3,$4,true)",
+      ["owner", "Owner", "salt:hash", "owner"],
+    );
+    const missing = await oldDb.query(
+      "select count(*)::int n from information_schema.columns where table_name = 'app_notifications' and column_name = 'archived_at'",
+    );
+    check("skema lama memang tanpa kolom arsip", missing.rows[0].n === 0);
+    await oldDb.query(
+      "insert into app_notifications (recipient_kind,recipient_id,category,title,body) values ('admin',1,'order','Lama','isi')",
+    );
+    check("kotak masuk tetap terbaca tanpa migrasi", (await oldNotifications.listNotifications("admin", 1, 10)).length === 1);
+    check("hitungan unread tetap jalan tanpa migrasi", (await oldNotifications.unreadNotificationCount("admin", 1)) === 1);
+    check("menandai dibaca tetap jalan", (await oldNotifications.markNotificationsRead("admin", 1)) === 1);
+    check("arsip tidak melempar error, hanya tidak tersedia", (await oldNotifications.archiveNotification("admin", 1, 1)) === false);
+    check("preferensi jatuh ke default aman", (await oldNotifications.notificationPreferences("admin", 1)).showMessagePreview === false);
+    const made = await oldNotifications.notifyAdmins({ category: "order", title: "Baru", body: "b", href: "/admin" });
+    check("notifikasi admin tetap tercatat tanpa migrasi", made === 1, String(made));
+  } finally {
+    globalThis.sql = previousSql;
+    await oldDb.close();
+  }
+}
+
 console.log(`\n== ${pass} lulus, ${fail} gagal ==`);
 if (fail > 0) process.exitCode = 1;
