@@ -164,6 +164,48 @@ tidak bisa membuka / membayar / mengulas pesanan nomor B, sementara pemilik sah 
 
 Total test: **270**.
 
+## PHASE 2 — Chat
+
+### 2a. Skema chat (migrasi 0002) — SELESAI
+
+Prasyarat yang sebelumnya menjadi caveat saya sudah ditutup: **SQL benar-benar dieksekusi
+Postgres** lewat PGlite (devDependency, tidak ikut produksi). `server/migrations-sql.test.ts`
+menjalankan seluruh berkas migrasi; **uji mutasi**: menyisipkan kolom yang tidak ada membuat
+5 dari 5 test gagal.
+
+Tabel baru (`db/migrations/0002-chat.sql`):
+
+| Tabel | Catatan |
+| --- | --- |
+| `conversations` | `kind`, `order_code` opsional, `last_message_at`, `archived_at` |
+| `conversation_members` | PK `(conversation_id, role, member_key)` — otorisasi per anggota |
+| `chat_messages` | `sender_role`/`sender_key` ditentukan server, bukan klien |
+
+Keputusan yang diuji langsung di Postgres (`server/chat-schema.test.ts`, 7 test):
+
+- **Pesan ganda ditolak** — indeks unik parsial `(conversation_id, sender_role, sender_key,
+  client_message_id)`, sehingga menekan kirim dua kali atau jaringan putus tidak menggandakan pesan.
+- **Pengirim berbeda boleh memakai id klien yang sama** — indeks mencakup `sender_key`.
+- **Pesan tanpa id klien tetap boleh berulang** — indeks parsial `where client_message_id is not null`.
+- **Cascade** — menghapus percakapan membersihkan anggota dan pesan.
+- **Rollback 0002 hanya menghapus tabel chat**, tidak menyentuh `orders`.
+
+### 2a-bis. Penjaga paritas skema — SELESAI
+
+Repo ini punya kebiasaan buruk: `db/schema.sql` menyimpang dari `ensureNeonSchema()` (F-1). Skema
+chat sengaja punya dua salinan — berkas migrasi (sumber yang diuji) dan blok start di
+`server/store.ts` (agar lingkungan baru tidak perlu langkah manual). `server/chat-schema-parity.test.ts`
+membandingkan `information_schema` dari kedua sisi; **uji mutasi** menyisipkan kolom di satu sisi
+saja dan test langsung gagal dengan pesan yang menyebut berkasnya.
+
+### 2a-tris. Galat skema tidak lagi ditelan — SELESAI
+
+`getReadySql()` dulu memanggil `ensureNeonSchema(...).catch(() => undefined)`: bila DDL gagal,
+setiap query berikutnya gagal dengan pesan yang jauh dari penyebabnya. Sekarang galat dibiarkan
+naik.
+
+Total test: **284**.
+
 ## Perubahan cakupan test (penting)
 
 `package.json` `test`: `src/lib/*.test.ts server/routes/*.test.ts`

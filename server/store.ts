@@ -675,6 +675,10 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
    }
  }
 
+ // Tabel chat dibuat lewat migrasi db/migrations/0002-chat.sql. Jalankan DDL
+ // yang sama di sini supaya lingkungan baru tidak perlu langkah manual.
+ await ensureChatSchema(sql as unknown as PgCompatSql);
+
  schemaReadyForUrl = databaseUrl;
     } finally {
       schemaInitPromise = null;
@@ -682,6 +686,61 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
   })();
 
   return schemaInitPromise;
+}
+
+/**
+ * DDL tabel chat. Sengaja identik dengan db/migrations/0002-chat.sql; berkas
+ * migrasi adalah sumber yang diuji (server/chat-schema.test.ts), dan blok ini
+ * menjalankan skema yang sama saat aplikasi start agar lingkungan baru tidak
+ * perlu langkah manual. Semua pernyataan aditif dan idempoten.
+ */
+async function ensureChatSchema(sql: PgCompatSql): Promise<void> {
+  await sql.query(`create table if not exists conversations (
+    id text primary key,
+    kind text not null default 'direct',
+    subject text not null default '',
+    order_code text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    last_message_at timestamptz,
+    archived_at timestamptz
+  )`);
+  await sql.query('create index if not exists conversations_order_idx on conversations (order_code)');
+  await sql.query(
+    'create index if not exists conversations_recent_idx on conversations (last_message_at desc nulls last)',
+  );
+  await sql.query(`create table if not exists conversation_members (
+    conversation_id text not null references conversations (id) on delete cascade,
+    role text not null,
+    member_key text not null default '',
+    display_name text not null default '',
+    joined_at timestamptz not null default now(),
+    last_read_at timestamptz,
+    primary key (conversation_id, role, member_key)
+  )`);
+  await sql.query(
+    'create index if not exists conversation_members_member_idx on conversation_members (role, member_key)',
+  );
+  await sql.query(`create table if not exists chat_messages (
+    id bigserial primary key,
+    conversation_id text not null references conversations (id) on delete cascade,
+    sender_role text not null,
+    sender_key text not null default '',
+    body text not null,
+    client_message_id text,
+    created_at timestamptz not null default now(),
+    edited_at timestamptz,
+    deleted_at timestamptz
+  )`);
+  await sql.query(
+    'create index if not exists chat_messages_conversation_created_idx on chat_messages (conversation_id, created_at desc, id desc)',
+  );
+  await sql.query(`create unique index if not exists chat_messages_client_id_idx
+    on chat_messages (conversation_id, sender_role, sender_key, client_message_id)
+    where client_message_id is not null`);
+  await sql.query(`create index if not exists chat_messages_unread_idx
+    on chat_messages (conversation_id, created_at)
+    where deleted_at is null`);
 }
 
 async function getReadySql(): Promise<PgCompatSql | null> {
