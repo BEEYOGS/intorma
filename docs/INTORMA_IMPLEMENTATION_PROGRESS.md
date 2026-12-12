@@ -142,6 +142,28 @@ membalik default `allowLegacyHeader`.
 
 `package.json` `test` kembali diperluas agar `server/lib/**/*.test.ts` ikut: 249 → **261 test**.
 
+### 1c-lanjutan: seluruh rute memakai satu resolusi identitas — SELESAI
+
+Sesi tidak berguna bila hanya satu rute memakainya. Semua pembacaan `x-customer-wa` dipusatkan:
+
+| Berkas | Sebelum | Sesudah |
+| --- | --- | --- |
+| `routes/orders.ts` | 8 pembacaan header mentah | `resolveCustomerCaller(req).wa` |
+| `routes/payment.ts` | 2 | idem |
+| `routes/reviews.ts` | 1 | idem |
+| `routes/push.ts` | 1 (komentar keliru: "tervalidasi") | idem |
+| `routes/inbox.ts` | 1 | idem |
+| `lib/middleware.ts` | `customerOrAdmin` menerima header kosong | memakai resolver (middleware ini tidak dipakai rute mana pun) |
+
+Diverifikasi: `req.get('x-customer-wa')` kini **hanya** muncul di `lib/customer-session.ts`.
+Artinya satu tempat mengatur kebijakan identitas — mencabut jalur lama cukup mengubah satu default.
+
+Test baru `server/routes/customer-session.routes.test.ts` (5 test) membuktikan token nomor A
+tidak bisa membuka / membayar / mengulas pesanan nomor B, sementara pemilik sah tetap dilayani.
+**Uji mutasi**: mengembalikan `orders.ts` ke header mentah membuat test gagal lagi.
+
+Total test: **270**.
+
 ## Perubahan cakupan test (penting)
 
 `package.json` `test`: `src/lib/*.test.ts server/routes/*.test.ts`

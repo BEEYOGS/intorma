@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Payment route handlers — integrasi Midtrans:
  * - POST /api/payment/charge — buat tagihan baru (atau pakai ulang yang pending)
  * - GET  /api/payment/status — polling status tagihan
@@ -24,6 +24,7 @@ import {
 import { isValidCode, normalizeCode } from '../../src/lib/format';
 import { isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
+import { resolveCustomerCaller } from '../lib/customer-session';
 import { orderLookupLimiter, writeLimiter, webhookLimiter } from '../lib/rate-limit';
 
 export function mountPaymentRoutes(app: express.Express): void {
@@ -38,7 +39,7 @@ export function mountPaymentRoutes(app: express.Express): void {
     const method = String(req.body?.method ?? 'qris') as GatewayPaymentMethod;
     const order = await storeRepo.getOrderByCode(code);
     const isAdmin = verifyAdminHeader(req).ok;
-    if (!order || (!isAdmin && !isOrderOwnedBy(order, String(req.get('x-customer-wa') ?? '')))) {
+    if (!order || (!isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa))) {
       return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
     }
     if (order.paid) return res.status(400).json({ error: 'Pesanan ini sudah lunas.' });
@@ -106,7 +107,7 @@ export function mountPaymentRoutes(app: express.Express): void {
     }
     const order = await storeRepo.getOrderByCode(code);
     const isAdmin = verifyAdminHeader(req).ok;
-    if (!order || (!isAdmin && !isOrderOwnedBy(order, String(req.get('x-customer-wa') ?? '')))) {
+    if (!order || (!isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa))) {
       return res.status(404).json({ ok: false, error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
     }
     res.set('Cache-Control', 'no-store');

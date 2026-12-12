@@ -8,6 +8,7 @@ import express from 'express';
 import { getEnv } from '../env';
 import { badRequest, unauthorized } from '../lib/responses';
 import { verifyAdminHeader } from '../lib/middleware';
+import { resolveCustomerCaller } from '../lib/customer-session';
 import { writeLimiter } from '../lib/rate-limit';
 import { logger } from '../logger';
 import {
@@ -17,7 +18,7 @@ import {
   pushConfigurationError,
   type PushNotificationPayload,
 } from '../gateways/push';
-import { isValidCode, normalizeWA } from '../../src/lib/format';
+import { isValidCode } from '../../src/lib/format';
 import { storeRepo, type PushRole, type PushSubscriptionInput } from '../store';
 
 interface ParsedSubscription {
@@ -50,11 +51,11 @@ interface Caller {
   isAdmin: boolean;
 }
 
-/** Admin lewat bearer token; pelanggan lewat header x-customer-wa tervalidasi. */
+/** Admin lewat bearer token; pelanggan lewat sesi bertanda tangan (lalu jalur lama). */
 function resolveCaller(req: express.Request): Caller {
   const isAdmin = verifyAdminHeader(req).ok;
-  const wa = normalizeWA(String(req.get('x-customer-wa') ?? ''));
   if (isAdmin) return { role: 'admin', wa: '', isAdmin: true };
+  const wa = resolveCustomerCaller(req).wa;
   if (wa) return { role: 'customer', wa, isAdmin: false };
   return { role: null, wa: '', isAdmin: false };
 }

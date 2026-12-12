@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { getEnv } from '../env';
 import { badRequest, forbidden, unauthorized } from './responses';
+import { resolveCustomerCaller } from './customer-session';
 
 export interface AdminVerifyResult {
   ok: boolean;
@@ -77,8 +78,11 @@ export function requireJsonBody(req: express.Request, res: express.Response, nex
 }
 
 /**
- * Tolak request tanpa header `x-customer-wa` valid atau jika header
- * Authorization admin tidak ada. Untuk endpoint customer-owned.
+ * Tolak request tanpa identitas pelanggan yang dapat dibuktikan maupun admin.
+ *
+ * CATATAN: middleware ini tidak dipakai rute mana pun saat ini. Ia diperbaiki
+ * agar bila kelak dipakai tidak lagi menerima header `x-customer-wa` kosong
+ * sebagai bukti identitas (audit F-3 / R-05).
  */
 export function customerOrAdmin(req: express.Request, res: express.Response, next: express.NextFunction): void {
   const isAdmin = verifyAdminHeader(req).ok;
@@ -86,8 +90,7 @@ export function customerOrAdmin(req: express.Request, res: express.Response, nex
     next();
     return;
   }
-  const wa = String(req.get('x-customer-wa') ?? '').trim();
-  if (!wa) {
+  if (!resolveCustomerCaller(req).wa) {
     forbidden(res, 'Akses ditolak: tanpa identitas customer atau admin.');
     return;
   }

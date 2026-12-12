@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Order route handlers (customer-facing):
  * - POST /api/orders — buat pesanan baru
  * - GET  /api/orders/:code — lacak pesanan berdasarkan kode
@@ -33,6 +33,7 @@ import {
 import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
+import { resolveCustomerCaller } from '../lib/customer-session';
 import { orderLookupLimiter, writeLimiter } from '../lib/rate-limit';
 
 export function mountOrderRoutes(app: express.Express): void {
@@ -173,7 +174,8 @@ export function mountOrderRoutes(app: express.Express): void {
     // admin dengan token boleh melihat semua pesanan. Pesan error dibuat seragam
     // agar kode pesanan yang ada tidak bisa dibedakan dari kode yang tidak ada.
     const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    // Identitas pelanggan: sesi bertanda tangan lebih dulu, lalu jalur lama.
+    const claimedWa = resolveCustomerCaller(req).wa;
     if (!isAdmin && !normalizeWA(claimedWa)) {
       return res.status(401).json({
         error: 'Masukkan nomor WhatsApp yang dipakai saat memesan untuk membuka pesanan ini.',
@@ -212,7 +214,8 @@ export function mountOrderRoutes(app: express.Express): void {
     const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    // Identitas pelanggan: sesi bertanda tangan lebih dulu, lalu jalur lama.
+    const claimedWa = resolveCustomerCaller(req).wa;
     if (!isAdmin && !normalizeWA(claimedWa)) {
       return res.status(401).json({ error: 'Masukkan nomor WhatsApp pemesan untuk membuka percakapan.', needsWa: true });
     }
@@ -234,7 +237,8 @@ export function mountOrderRoutes(app: express.Express): void {
     const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    // Identitas pelanggan: sesi bertanda tangan lebih dulu, lalu jalur lama.
+    const claimedWa = resolveCustomerCaller(req).wa;
     const existing = await storeRepo.getOrderByCode(code);
     const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
     if (!existing || (!isAdmin && !isOwner)) {
@@ -311,7 +315,8 @@ export function mountOrderRoutes(app: express.Express): void {
     const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    // Identitas pelanggan: sesi bertanda tangan lebih dulu, lalu jalur lama.
+    const claimedWa = resolveCustomerCaller(req).wa;
     const existing = await storeRepo.getOrderByCode(code);
     const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
     if (!existing || (!isAdmin && !isOwner)) {
@@ -326,7 +331,8 @@ export function mountOrderRoutes(app: express.Express): void {
     const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const isAdmin = verifyAdminHeader(req).ok;
-    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    // Identitas pelanggan: sesi bertanda tangan lebih dulu, lalu jalur lama.
+    const claimedWa = resolveCustomerCaller(req).wa;
     if (!isAdmin && !normalizeWA(claimedWa)) {
       return res.status(401).json({ error: 'Masukkan nomor WhatsApp pemesan untuk membuka proof desain.', needsWa: true });
     }
@@ -410,7 +416,8 @@ export function mountOrderRoutes(app: express.Express): void {
     if (verifyAdminHeader(req).ok) {
       return res.status(403).json({ error: 'Keputusan proof hanya dapat dilakukan oleh pelanggan pemesan.' });
     }
-    const claimedWa = String(req.get('x-customer-wa') ?? '');
+    // Identitas pelanggan: sesi bertanda tangan lebih dulu, lalu jalur lama.
+    const claimedWa = resolveCustomerCaller(req).wa;
     const existing = await storeRepo.getOrderByCode(code);
     const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
     if (!existing || !isOwner) {
@@ -503,7 +510,7 @@ export function mountOrderRoutes(app: express.Express): void {
     }
     const existing = await storeRepo.getOrderByCode(code);
     const isAdmin = verifyAdminHeader(req).ok;
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get('x-customer-wa') ?? '')));
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, resolveCustomerCaller(req).wa));
     if (!existing || (!isAdmin && !isOwner)) {
       return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
     }
@@ -536,7 +543,7 @@ export function mountOrderRoutes(app: express.Express): void {
 
     const existing = await storeRepo.getOrderByCode(code);
     const isAdmin = verifyAdminHeader(req).ok;
-    const isOwner = Boolean(existing && isOrderOwnedBy(existing, String(req.get('x-customer-wa') ?? '')));
+    const isOwner = Boolean(existing && isOrderOwnedBy(existing, resolveCustomerCaller(req).wa));
     if (!existing || (!isAdmin && !isOwner)) {
       return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
     }

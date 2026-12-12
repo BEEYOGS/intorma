@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Public review submission endpoint.
  * - POST /api/reviews — submit ulasan; jika orderCode ada, harus cocok & order.selesai.
  */
@@ -7,6 +7,7 @@ import { storeRepo } from '../store';
 import { isValidCode, normalizeCode } from '../../src/lib/format';
 import { isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
+import { resolveCustomerCaller } from '../lib/customer-session';
 import { writeLimiter } from '../lib/rate-limit';
 
 export function mountReviewRoutes(app: express.Express): void {
@@ -28,7 +29,7 @@ export function mountReviewRoutes(app: express.Express): void {
       if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
       const order = await storeRepo.getOrderByCode(code);
       const isAdmin = verifyAdminHeader(req).ok;
-      if (!order || (!isAdmin && !isOrderOwnedBy(order, String(req.get('x-customer-wa') ?? '')))) {
+      if (!order || (!isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa))) {
         return res.status(404).json({ error: 'Pesanan tidak ditemukan atau akses tidak sesuai.' });
       }
       if (order.status !== 'selesai') {
