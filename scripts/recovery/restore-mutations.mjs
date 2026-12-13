@@ -21,6 +21,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 // polanya sendiri (dan dengan skrip pengawas yang menyebutnya).
 const WORD = 'MU' + 'TASI';
 const MARKER = new RegExp(`//\\s*${WORD}-\\d+`);
+const MARKER_LINE = new RegExp(`^[ \\t]*//\\s*${WORD}-\\d+:[^\\n]*\\r?\\n?`, 'gm');
+const MARKER_GENERIC = new RegExp(`^[ \\t]*//\\s*${WORD}-\\d+:`, 'm');
 
 /** Lokasi yang boleh dipulihkan, beserta teks penggantinya. */
 const KNOWN = [
@@ -58,14 +60,21 @@ for (const dir of dirs) {
       console.log(`SISA ${WORD}: ${short}`);
       continue;
     }
-    if (!known || !text.includes(known.marker)) {
-      console.log(`PERLU TANGAN MANUSIA: penanda mutasi di ${short} tidak dikenali`);
+    if (known && text.includes(known.marker)) {
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      fs.writeFileSync(rel, text.replace(known.marker, known.restore.join(eol)));
+      console.log(`dipulihkan (blok dikenal): ${short}`);
+      restored += 1;
       continue;
     }
-    const eol = text.includes('\r\n') ? '\r\n' : '\n';
-    fs.writeFileSync(rel, text.replace(known.marker, known.restore.join(eol)));
-    console.log(`dipulihkan: ${short}`);
-    restored += 1;
+    // Penanda generik `MUTASI-N: ...` dari scripts/recovery/mutate.mjs: baris
+    // penanda ditulis TEPAT SEBELUM baris hasil mutasi, jadi membuang baris
+    // penanda saja tidak memulihkan apa pun — kodenya masih tersabotase.
+    if (MARKER_GENERIC.test(text)) {
+      console.log(`PERLU TANGAN MANUSIA: ${short} memuat penanda generik; pulihkan baris di bawahnya`);
+      continue;
+    }
+    console.log(`PERLU TANGAN MANUSIA: penanda mutasi di ${short} tidak dikenali`);
   }
 }
 
