@@ -114,10 +114,11 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
 
 ### P3 — fitur
 
-- **Phase 7 — lampiran chat.** Prasyarat keamanan upload **sudah beres** (`21bebe8`, `35032d7`):
-  sesi upload butuh identitas, berkas butuh tanda tangan/kepemilikan, dan berkas unggahan pelanggan
-  bisa dipakai sekali pada pesanan baru. **Belum boleh dibuka luas** sebelum ada kuota unggahan per
-  nomor: nomor valid mana pun masih bisa mengunggah dalam jendela 1 jam.
+- **Phase 7 — lampiran chat.** Prasyarat keamanan upload **sudah beres** (`21bebe8`, `35032d7`,
+  `1ca6fe7`): sesi upload butuh identitas, berkas butuh tanda tangan/kepemilikan, berkas unggahan
+  pelanggan bisa dipakai sekali pada pesanan baru, dan ada kuota 10 berkas / 300 MB per nomor per
+  jam. Lampiran chat masih butuh desain: lampiran melekat pada PESAN, bukan pesanan, jadi aturan
+  kepemilikan harus mengikuti percakapan (`conversation_members`), bukan kolom tautan pesanan.
 - ~~**Quiet hours** untuk notifikasi~~ — selesai (`src/lib/quiet-hours.ts`). Antrean kirim ulang
   sudah ada (`server/gateways/quiet-queue.ts`, `quiet_push_queue`), **tetapi belum terbukti
   berjalan di produksi**: `/api/cron/reminders` menolak penjadwal Vercel dengan 401 kecuali

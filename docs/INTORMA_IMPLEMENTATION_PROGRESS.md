@@ -848,11 +848,43 @@ skrip `.cjs` dan **memverifikasi bahwa penyisipan berhasil** sebelum menyimpulka
 
 #### Belum terbukti (koreksi ini)
 
-- Batas kuota unggahan per nomor belum ada. Nomor valid mana pun (tanpa pesanan) masih bisa
-  mengunggah berkas dalam jendela 1 jam. Berkasnya tidak bisa dibaca orang lain dan tidak bisa
-  dipakai pesanan milik orang lain, tetapi kuota Drive studio tetap bisa dipakai. Butuh kuota
-  per nomor / per IP sebelum fitur lampiran chat dibuka luas.
+- ~~Batas kuota unggahan per nomor belum ada~~ — **ditambahkan di `1ca6fe7`.**
 - Pengunggahan nyata ke Google Drive masih belum diuji.
+
+### Kuota unggahan per nomor (`1ca6fe7`)
+
+Tanpa batas, nomor WA mana pun (termasuk pelanggan baru tanpa pesanan) bisa memakai folder Drive
+studio sebagai penyimpanan gratis. Sekarang dibatasi **jendela bergulir 1 jam**:
+
+| Batas | Nilai |
+|---|---|
+| Berkas per nomor per jam | 10 |
+| Total byte per nomor per jam | 300 MB |
+| Admin | tidak dibatasi |
+
+Melewati batas → `429` beserta ringkasan pemakaian. Nomor pemilik ikut ditandatangani di dalam
+token sesi upload, sehingga kuota **tidak bisa dilewati** dengan memakai token nomor lain; token
+berbentuk lama (5 bagian, tanpa nomor) ditolak.
+
+Angka 10 berkas / 300 MB adalah **pilihan saya**, bukan hasil pengamatan perilaku pelanggan nyata.
+Bila pelanggan sering mengganti berkas karena salah pilih, batas ini bisa terasa sempit.
+
+#### Bug yang ditimbulkan oleh tes kuota
+
+Jalur penyimpanan JSON tidak mengisi `created_at` pada record unggahan. Karena kuota menyaring
+berdasarkan waktu, **semua** unggahan lokal dianggap di luar jendela dan `count` selalu `0` —
+kuota tidak akan pernah berlaku di lingkungan lokal. Hanya terlihat karena tes membandingkan dua
+nomor. Diperbaiki di `recordUpload`.
+
+#### Bukti
+
+```
+lint 0 · 369/369 lulus (dari 366) · build 0
+```
+
+Uji mutasi: kuota abaikan jendela waktu → 1 gagal · kuota tidak membedakan nomor → 2 gagal ·
+`created_at` lokal tidak diisi → berkas tes runtuh (terdeteksi) · validasi nomor pemilik dihapus →
+berkas tes runtuh (terdeteksi).
 
 
 
