@@ -99,9 +99,11 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
 
 ### P2 — UX terukur
 
-- Target sentuh < 44px yang tersisa: tombol ikon header (`InboxButtons`, 36×36), tombol filter
-  bersegmen "Semua/Belum dibaca" (tinggi ~26px), toggle ringkas "Aktifkan notifikasi tembus"
-  (40×24). Ukur dengan `elementFromPoint`, jangan dikira-kira.
+- ~~**Target sentuh < 44px**~~ — **selesai** (`4f63590`). `InboxButtons` sudah benar sejak dulu;
+  yang benar-benar < 44px adalah tautan footer (16px), `.chip` (34px), dan toggle push (24px).
+  Diperluas lewat `::before`, bukan visual. Diukur 320/390/768/1280px: 0 dari ~34 elemen gagal.
+  Jebakan pengukuran ada di dokumen progres §P2 — `elementFromPoint` mengembalikan `null` di luar
+  viewport, jadi **gulir dulu** elemennya ke tampilan sebelum mengukur.
 - Uji layout di 320/390/768/1280 setelah setiap perubahan UI; `scrollWidth === clientWidth`.
 
 ### P3 — fitur

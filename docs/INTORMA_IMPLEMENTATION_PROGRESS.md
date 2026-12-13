@@ -553,3 +553,59 @@ perbaiki setelah membaca respons aslinya.
   lingkungan uji). Yang diuji: pesan pesanan, yang persis kasus bug-nya.
 - Belum ada penanda "dibaca" di level chat untuk pesan pesanan dari sisi UI; hitungan konsisten,
   tetapi pesan baru berhenti dihitung setelah pesanan dibuka lewat `PATCH .../messages/read`.
+
+## P2 — target sentuh 44px (2026-12-13)
+
+### Angka lama di AGENTS.md salah, dan perbaikan "selesai" ternyata belum
+
+Backlog §5 P2 menulis: ikon header 36×36, filter bersegmen ~26px, toggle ringkas 40×24.
+Pengukuran nyata pada viewport 390px (lebar DOM + `elementFromPoint`) memberi angka berbeda:
+
+```
+header "Buka pesan"/"Buka notifikasi": 36x36  (bukan 36x36 di semua lebar: 40x40 pada 1280)
+tombol menu mobile:                    40x40
+logo header:                           93x20
+tautan footer (.footer-link):          69-145 x 16
+.chip (tema/teks besar):              115x34
+toggle push (compact):                 40x24
+--- 18 dari 34 elemen interaktif < 44px
+```
+
+`InboxButtons` **sudah** memakai `before:-inset-1` sebelum putaran ini, jadi klaim "belum
+diperbaiki" di backlog sudah basi. Yang benar-benar belum: footer, `.chip`, dan toggle push.
+
+### Perbaikan: perluas area tangkap, jangan visual
+
+`:before` transparan yang dipusatkan (`top:50%; translateY(-50%)`) menambah tinggi area sentuh
+tanpa memindahkan satu piksel pun elemen visual — tata letak yang sudah disetujui tidak berubah.
+`@media (pointer: coarse)` menambah `min-height:44px` untuk `.footer-link`/`.chip` hanya di
+perangkat sentuh, karena di sana ruang ekstra itu tidak merusak estetika desktop.
+
+### Dua kesalahan pengukuran yang harus dicatat
+
+1. `preview_resize` **tidak langsung berlaku**; panggilan pertama masih melaporkan
+   `viewport: 1280x800` walau `setting: 390x844`. Pengukuran awal saya jadi tidak sah.
+2. `elementFromPoint` mengembalikan `null` untuk koordinat di luar viewport. Tautan footer ada di
+   `top: 1455px` pada viewport 844px, sehingga probe melaporkan 16px padahal CSS sudah 44px.
+   Perbaikan: `scrollIntoView({block:'center'})` per elemen sebelum mengukur.
+
+Tanpa menemukan dua hal ini, saya akan salah menyimpulkan bahwa CSS footer gagal.
+
+### Verifikasi
+
+```
+320px:  34 elemen diukur, 0 < 44px, overflow 0
+390px:  34 elemen diukur, 0 < 44px, overflow 0
+768px:  32 elemen diukur, 0 < 44px, overflow 0
+1280px: 36 elemen diukur, 0 < 44px, overflow 0
+/lacak 390px: 30 elemen diukur, 0 < 44px (halaman dengan toggle push)
+```
+
+Gerbang: lint 0, 326/326 lulus, build 0.
+
+### Belum terbukti
+
+- Belum diuji di perangkat sentuh sungguhan; `pointer: coarse` hanya disimulasikan lewat lebar
+  viewport, jadi `min-height:44px` versi sentuh belum pernah aktif.
+- Halaman yang butuh login admin belum diukur (tombol aksi tabel pesanan).
+
