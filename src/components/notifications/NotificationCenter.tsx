@@ -11,6 +11,13 @@ import {
   Settings2,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import {
+  DEFAULT_QUIET_END,
+  DEFAULT_QUIET_START,
+  DEFAULT_TIMEZONE,
+  isWithinQuietHours,
+  quietHoursLabel,
+} from '../../lib/quiet-hours';
 import { relativeTimeLabel } from '../../lib/live-time';
 import { announceNotificationsChanged, NOTIFICATIONS_CHANGED_EVENT } from '../../lib/notifications';
 import { AppLink } from '../../lib/router';
@@ -55,15 +62,22 @@ function PreferenceSwitch({
   label,
   description,
   disabled,
+  flush = false,
 }: {
   checked: boolean;
   onChange: (next: boolean) => void;
   label: string;
   description: string;
   disabled: boolean;
+  /** True saat dipakai di dalam blok yang menyediakan border sendiri. */
+  flush?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] py-3.5 last:border-b-0">
+    <div
+      className={`flex items-start justify-between gap-4 py-3.5 ${
+        flush ? '' : 'border-b border-[var(--border)] last:border-b-0'
+      }`}
+    >
       <div className="min-w-0">
         <p className="text-[13px] font-medium">{label}</p>
         <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">{description}</p>
@@ -83,8 +97,8 @@ function PreferenceSwitch({
       >
         <span
           aria-hidden="true"
-          className={`absolute top-0.5 size-4.5 rounded-full bg-white shadow-sm transition-transform ${
-            checked ? 'translate-x-5.5' : 'translate-x-0.5'
+          className={`absolute top-1/2 size-4 -translate-y-1/2 rounded-full bg-white shadow-sm transition-[left] duration-150 ${
+            checked ? 'left-6' : 'left-0.5'
           }`}
         />
       </button>
@@ -102,6 +116,10 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
   const [preferences, setPreferences] = useState<NotificationPreferences>({
     in_app_enabled: true,
     push_enabled: true,
+    quiet_hours_enabled: false,
+    quiet_start: DEFAULT_QUIET_START,
+    quiet_end: DEFAULT_QUIET_END,
+    timezone: DEFAULT_TIMEZONE,
   });
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [loading, setLoading] = useState(true);
@@ -396,6 +414,58 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
           description="Kirim ke perangkat yang sudah mengizinkan notifikasi. Perangkat tetap bisa dimatikan sendiri."
           disabled={savingPrefs}
         />
+
+        <div className="border-b border-[var(--border)] py-3.5">
+          <PreferenceSwitch
+            checked={preferences.quiet_hours_enabled}
+            onChange={(next) => void savePreferences({ quiet_hours_enabled: next })}
+            label="Jam tenang"
+            description={
+              preferences.quiet_hours_enabled
+                ? `Push ditahan ${quietHoursLabel(preferences.quiet_start, preferences.quiet_end)} ${preferences.timezone}. Notifikasi tetap tercatat di aplikasi.`
+                : 'Tahan notifikasi tembus pada jam tertentu, mis. malam hari.'
+            }
+            disabled={savingPrefs || !preferences.push_enabled}
+            flush
+          />
+          {preferences.quiet_hours_enabled && preferences.push_enabled && (
+            <div className="mt-3 grid grid-cols-2 gap-2 pl-0">
+              <label className="min-w-0">
+                <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  Mulai
+                </span>
+                <input
+                  type="time"
+                  value={preferences.quiet_start}
+                  disabled={savingPrefs}
+                  onChange={(e) => void savePreferences({ quiet_start: e.target.value })}
+                  className="h-11 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm tabular-nums text-[var(--text-primary)] disabled:opacity-50"
+                />
+              </label>
+              <label className="min-w-0">
+                <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  Selesai
+                </span>
+                <input
+                  type="time"
+                  value={preferences.quiet_end}
+                  disabled={savingPrefs}
+                  onChange={(e) => void savePreferences({ quiet_end: e.target.value })}
+                  className="h-11 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm tabular-nums text-[var(--text-primary)] disabled:opacity-50"
+                />
+              </label>
+              <p className="col-span-2 text-[10px] leading-relaxed text-[var(--text-muted)]">
+                Zona waktu {preferences.timezone}. Berlaku juga bila melewati tengah malam
+                (mis. 21.00–07.00).
+                {isWithinQuietHours(new Date(), preferences) && (
+                  <span className="ml-1 font-medium text-[var(--text-secondary)]">
+                    Saat ini sedang jam tenang.
+                  </span>
+                )}
+              </p>
+            </div>
+          )}
+        </div>
         <p className="mt-3 border-t border-[var(--border)] pt-3 text-[10px] leading-relaxed text-[var(--text-muted)]">
           Izin browser dan langganan perangkat diatur terpisah. Mematikan preferensi ini tidak
           menghapus langganan yang sudah ada.

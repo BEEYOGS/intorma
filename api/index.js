@@ -2745,6 +2745,87 @@ var INITIAL_ORDERS = [
 		updated_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString()
 	}
 ];
+// src/lib/quiet-hours.ts
+/**
+* Jam tenang (quiet hours) untuk notifikasi push.
+*
+* Aturannya sederhana tetapi mudah salah: rentang jam tenang boleh melewati
+* tengah malam (mis. 21:00 → 07:00), dan zona waktunya harus zona pengguna,
+* bukan zona server. Vercel berjalan di UTC, jadi memakai jam server akan
+* membuat "jam tenang" meleset 7 jam untuk pelanggan di WIB.
+*/
+var DEFAULT_TIMEZONE = "Asia/Jakarta";
+var HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+/** `HH:MM` 24 jam yang valid, atau `null`. */
+function parseClock(value) {
+	if (typeof value !== "string") return null;
+	const match = value.trim().match(HHMM);
+	if (!match) return null;
+	return {
+		hour: Number(match[1]),
+		minute: Number(match[2])
+	};
+}
+function isValidTimezone(value) {
+	if (typeof value !== "string" || !value.trim()) return false;
+	try {
+		new Intl.DateTimeFormat("en-GB", { timeZone: value.trim() });
+		return true;
+	} catch {
+		return false;
+	}
+}
+/** Jam dan menit lokal pada zona tertentu. */
+function localClock(now, timeZone) {
+	try {
+		const parts = new Intl.DateTimeFormat("en-GB", {
+			timeZone,
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false
+		}).formatToParts(now);
+		const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0");
+		const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+		return {
+			hour: hour % 24,
+			minute
+		};
+	} catch {
+		return {
+			hour: now.getUTCHours(),
+			minute: now.getUTCMinutes()
+		};
+	}
+}
+/**
+* Apakah `now` berada di dalam jam tenang.
+*
+* - Rentang biasa (07:00 → 21:00) memakai 07:00 ≤ t < 21:00.
+* - Rentang melewati tengah malam (21:00 → 07:00) memakai t ≥ 21:00 atau t < 07:00.
+* - Jam mulai sama dengan jam selesai berarti **tidak ada** jam tenang, bukan
+*   "sepanjang hari" — itu jebakan yang membuat push mati diam-diam.
+*/
+function isWithinQuietHours(now, prefs) {
+	if (!prefs.quiet_hours_enabled) return false;
+	const start = parseClock(prefs.quiet_start ?? "21:00");
+	const end = parseClock(prefs.quiet_end ?? "07:00");
+	if (!start || !end) return false;
+	const startMin = start.hour * 60 + start.minute;
+	const endMin = end.hour * 60 + end.minute;
+	if (startMin === endMin) return false;
+	const { hour, minute } = localClock(now, isValidTimezone(prefs.timezone) ? prefs.timezone.trim() : DEFAULT_TIMEZONE);
+	const nowMin = hour * 60 + minute;
+	return startMin < endMin ? nowMin >= startMin && nowMin < endMin : nowMin >= startMin || nowMin < endMin;
+}
+/** Normalisasi masukan klien menjadi preferensi jam tenang yang aman. */
+function sanitizeQuietHours(patch) {
+	const next = {};
+	if (typeof patch.quiet_hours_enabled === "boolean") next.quiet_hours_enabled = patch.quiet_hours_enabled;
+	if (parseClock(patch.quiet_start)) next.quiet_start = String(patch.quiet_start).trim();
+	if (parseClock(patch.quiet_end)) next.quiet_end = String(patch.quiet_end).trim();
+	if (isValidTimezone(patch.timezone)) next.timezone = String(patch.timezone).trim();
+	return next;
+}
 var MESSAGE_BODY_MAX = 2e3;
 /** Bersihkan input: normalisasi baris baru, buang karakter kontrol, rapikan spasi berlebih. */
 function normalizeMessageBody(value) {
@@ -3534,9 +3615,19 @@ async function ensureNeonSchema(sql, databaseUrl) {
     recipient_ref text not null,
     in_app_enabled boolean not null default true,
     push_enabled boolean not null default true,
+    quiet_hours_enabled boolean not null default false,
+    quiet_start text not null default '21:00',
+    quiet_end text not null default '07:00',
+    timezone text not null default 'Asia/Jakarta',
     updated_at timestamptz not null default now(),
     primary key (recipient_type, recipient_ref)
   )`);
+			for (const [column, ddl] of [
+				["quiet_hours_enabled", "boolean not null default false"],
+				["quiet_start", "text not null default '21:00'"],
+				["quiet_end", "text not null default '07:00'"],
+				["timezone", "text not null default 'Asia/Jakarta'"]
+			]) await sql.query(`alter table notification_preferences add column if not exists ${column} ${ddl}`);
 			if ((await sql.query(`insert into app_settings (key, value) values ('catalog_migration', 'flexi_mata_ayam_free4')
     on conflict (key) do nothing returning key`)).length > 0) {
 				await sql.query(`update services set active = false where id in ('desain-web', 'copywriting')`);
@@ -6463,36 +6554,56 @@ var storeRepo = {
 	},
 	async getNotificationPreferences(recipientType, recipientRef) {
 		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const defaults = {
+			in_app_enabled: true,
+			push_enabled: true,
+			quiet_hours_enabled: false,
+			quiet_start: "21:00",
+			quiet_end: "07:00",
+			timezone: "Asia/Jakarta"
+		};
 		const sql = await getReadySql();
 		if (!sql) {
 			const found = readLocalStore().notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
 			return {
-				in_app_enabled: found?.in_app_enabled ?? true,
-				push_enabled: found?.push_enabled ?? true
+				in_app_enabled: found?.in_app_enabled ?? defaults.in_app_enabled,
+				push_enabled: found?.push_enabled ?? defaults.push_enabled,
+				quiet_hours_enabled: found?.quiet_hours_enabled ?? defaults.quiet_hours_enabled,
+				quiet_start: found?.quiet_start ?? defaults.quiet_start,
+				quiet_end: found?.quiet_end ?? defaults.quiet_end,
+				timezone: found?.timezone ?? defaults.timezone
 			};
 		}
-		const rows = await sql.query(`select in_app_enabled, push_enabled from notification_preferences
-       where recipient_type = $1 and recipient_ref = $2`, [recipientType, ref]);
+		const row = (await sql.query(`select in_app_enabled, push_enabled,
+              quiet_hours_enabled, quiet_start, quiet_end, timezone
+       from notification_preferences
+       where recipient_type = $1 and recipient_ref = $2`, [recipientType, ref]))[0];
 		return {
-			in_app_enabled: rows[0]?.in_app_enabled ?? true,
-			push_enabled: rows[0]?.push_enabled ?? true
+			in_app_enabled: row?.in_app_enabled ?? defaults.in_app_enabled,
+			push_enabled: row?.push_enabled ?? defaults.push_enabled,
+			quiet_hours_enabled: row?.quiet_hours_enabled ?? defaults.quiet_hours_enabled,
+			quiet_start: String(row?.quiet_start ?? defaults.quiet_start),
+			quiet_end: String(row?.quiet_end ?? defaults.quiet_end),
+			timezone: String(row?.timezone ?? defaults.timezone)
 		};
 	},
 	async saveNotificationPreferences(recipientType, recipientRef, preferences) {
 		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+		const previous = await this.getNotificationPreferences(recipientType, recipientRef);
 		const next = {
 			in_app_enabled: Boolean(preferences.in_app_enabled),
-			push_enabled: Boolean(preferences.push_enabled)
+			push_enabled: Boolean(preferences.push_enabled),
+			quiet_hours_enabled: Boolean(preferences.quiet_hours_enabled),
+			quiet_start: parseClock(preferences.quiet_start) ? preferences.quiet_start : previous.quiet_start,
+			quiet_end: parseClock(preferences.quiet_end) ? preferences.quiet_end : previous.quiet_end,
+			timezone: isValidTimezone(preferences.timezone) ? preferences.timezone : previous.timezone
 		};
 		const sql = await getReadySql();
 		if (!sql) {
 			const store = readLocalStore();
 			const existing = store.notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
-			if (existing) {
-				existing.in_app_enabled = next.in_app_enabled;
-				existing.push_enabled = next.push_enabled;
-				existing.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			} else store.notificationPreferences.push({
+			if (existing) Object.assign(existing, next, { updated_at: (/* @__PURE__ */ new Date()).toISOString() });
+			else store.notificationPreferences.push({
 				recipient_type: recipientType,
 				recipient_ref: ref,
 				...next,
@@ -6502,16 +6613,25 @@ var storeRepo = {
 			return next;
 		}
 		await sql.query(`insert into notification_preferences
-         (recipient_type, recipient_ref, in_app_enabled, push_enabled, updated_at)
-       values ($1, $2, $3, $4, now())
+         (recipient_type, recipient_ref, in_app_enabled, push_enabled,
+          quiet_hours_enabled, quiet_start, quiet_end, timezone, updated_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, now())
        on conflict (recipient_type, recipient_ref) do update set
          in_app_enabled = excluded.in_app_enabled,
          push_enabled = excluded.push_enabled,
+         quiet_hours_enabled = excluded.quiet_hours_enabled,
+         quiet_start = excluded.quiet_start,
+         quiet_end = excluded.quiet_end,
+         timezone = excluded.timezone,
          updated_at = now()`, [
 			recipientType,
 			ref,
 			next.in_app_enabled,
-			next.push_enabled
+			next.push_enabled,
+			next.quiet_hours_enabled,
+			next.quiet_start,
+			next.quiet_end,
+			next.timezone
 		]);
 		return next;
 	},
@@ -7375,8 +7495,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "aa648f47",
-		builtAt: "2026-12-12T15:00:38.034Z",
+		commit: "b1fb1105",
+		builtAt: "2026-12-13T04:54:31.502Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -7718,6 +7838,23 @@ var EMPTY = {
 	sent: 0,
 	failed: 0
 };
+/**
+* Apakah penerima sedang dalam jam tenang. Notifikasi uji sengaja **tidak**
+* memakai ini: pengguna menekan tombolnya sendiri, jadi menahannya hanya
+* membingungkan ("kenapa tombol uji tidak mengirim apa pun?").
+*/
+async function inQuietHours(recipientType, ref) {
+	try {
+		const prefs = await storeRepo.getNotificationPreferences(recipientType, ref);
+		return isWithinQuietHours(/* @__PURE__ */ new Date(), prefs);
+	} catch (err) {
+		logger.warn("push", {
+			msg: "read quiet hours failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+		return false;
+	}
+}
 async function sendTo(records, payload) {
 	try {
 		const result = await deliverPush(records, payload);
@@ -7741,6 +7878,12 @@ async function sendTo(records, payload) {
 /** Kabari seluruh perangkat studio (admin) yang sudah mengaktifkan notifikasi. */
 async function notifyAdmins(payload) {
 	if (!await isPushConfigured()) return EMPTY;
+	if (await inQuietHours("admin", "studio")) return {
+		configured: true,
+		sent: 0,
+		failed: 0,
+		quiet: true
+	};
 	try {
 		const records = await storeRepo.getPushSubscriptions("admin");
 		if (records.length === 0) return {
@@ -7760,6 +7903,12 @@ async function notifyAdmins(payload) {
 /** Kabari pelanggan tertentu, hanya ke perangkat yang terhubung dengan nomor WA-nya. */
 async function notifyCustomer(wa, payload) {
 	if (!await isPushConfigured()) return EMPTY;
+	if (await inQuietHours("customer", wa)) return {
+		configured: true,
+		sent: 0,
+		failed: 0,
+		quiet: true
+	};
 	try {
 		const records = await storeRepo.getPushSubscriptions("customer", wa);
 		if (records.length === 0) return {
@@ -10801,9 +10950,14 @@ function mountNotificationRoutes(app) {
 		const inApp = typeof body.in_app_enabled === "boolean" ? body.in_app_enabled : current.in_app_enabled;
 		const push = typeof body.push_enabled === "boolean" ? body.push_enabled : current.push_enabled;
 		if (!inApp && !push) return forbidden(res, "Minimal satu kanal notifikasi harus aktif. Anda tetap dapat mematikan push dari perangkat.");
+		const quiet = sanitizeQuietHours(body);
 		const preferences = await storeRepo.saveNotificationPreferences(caller.role, caller.ref, {
 			in_app_enabled: inApp,
-			push_enabled: push
+			push_enabled: push,
+			quiet_hours_enabled: quiet.quiet_hours_enabled ?? current.quiet_hours_enabled,
+			quiet_start: quiet.quiet_start ?? current.quiet_start,
+			quiet_end: quiet.quiet_end ?? current.quiet_end,
+			timezone: quiet.timezone ?? current.timezone
 		});
 		res.json({ preferences });
 	});

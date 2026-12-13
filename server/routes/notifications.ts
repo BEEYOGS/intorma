@@ -1,8 +1,9 @@
-﻿/**
+/**
  * Notification center persisten. Penerima admin bersifat bersama untuk studio
  * (recipient_ref = 'studio'); penerima pelanggan diikat ke nomor WA.
  */
 import express from 'express';
+import { sanitizeQuietHours } from '../../src/lib/quiet-hours';
 import { resolveChatCaller } from '../lib/chat-auth';
 import { badRequest, forbidden, notFound, unauthorized } from '../lib/responses';
 import { writeLimiter } from '../lib/rate-limit';
@@ -97,9 +98,15 @@ export function mountNotificationRoutes(app: express.Express): void {
         'Minimal satu kanal notifikasi harus aktif. Anda tetap dapat mematikan push dari perangkat.',
       );
     }
+    const quiet = sanitizeQuietHours(body);
     const preferences = await storeRepo.saveNotificationPreferences(caller.role, caller.ref, {
       in_app_enabled: inApp,
       push_enabled: push,
+      quiet_hours_enabled:
+        quiet.quiet_hours_enabled ?? current.quiet_hours_enabled,
+      quiet_start: quiet.quiet_start ?? current.quiet_start,
+      quiet_end: quiet.quiet_end ?? current.quiet_end,
+      timezone: quiet.timezone ?? current.timezone,
     });
     res.json({ preferences });
   });

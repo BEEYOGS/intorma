@@ -13,6 +13,7 @@ import {
   INITIAL_SERVICES,
 } from '../src/lib/catalog-data';
 import { normalizeCode, normalizeWA } from '../src/lib/format';
+import { isValidTimezone, parseClock } from '../src/lib/quiet-hours';
 import { MESSAGE_BODY_MAX, normalizeMessageBody } from '../src/lib/messages';
 import { asStatus } from '../src/lib/status';
 import { normalizeProofFeedback, normalizeProofLink, normalizeProofNote, nextProofVersion } from '../src/lib/proofs';
@@ -738,9 +739,24 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
     recipient_ref text not null,
     in_app_enabled boolean not null default true,
     push_enabled boolean not null default true,
+    quiet_hours_enabled boolean not null default false,
+    quiet_start text not null default '21:00',
+    quiet_end text not null default '07:00',
+    timezone text not null default 'Asia/Jakarta',
     updated_at timestamptz not null default now(),
     primary key (recipient_type, recipient_ref)
   )`);
+  // Aditif: pemasangan lama belum punya kolom jam tenang.
+  for (const [column, ddl] of [
+    ['quiet_hours_enabled', 'boolean not null default false'],
+    ['quiet_start', "text not null default '21:00'"],
+    ['quiet_end', "text not null default '07:00'"],
+    ['timezone', "text not null default 'Asia/Jakarta'"],
+  ] as const) {
+    await sql.query(
+      `alter table notification_preferences add column if not exists ${column} ${ddl}`,
+    );
+  }
 
  // Migrasi katalog sekali jalan (aman diulang): Desain Web & Copywriting dinonaktifkan
  // (riwayat pesanan tetap utuh), mata ayam Flexi menjadi grup hitung dengan 4 pcs gratis.
@@ -4283,24 +4299,44 @@ export const storeRepo = {
     recipientRef: string,
   ): Promise<NotificationPreferences> {
     const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
+    const defaults: NotificationPreferences = {
+      in_app_enabled: true,
+      push_enabled: true,
+      quiet_hours_enabled: false,
+      quiet_start: '21:00',
+      quiet_end: '07:00',
+      timezone: 'Asia/Jakarta',
+    };
     const sql = await getReadySql();
     if (!sql) {
       const found = readLocalStore().notificationPreferences.find(
         (row) => row.recipient_type === recipientType && row.recipient_ref === ref,
       );
       return {
-        in_app_enabled: found?.in_app_enabled ?? true,
-        push_enabled: found?.push_enabled ?? true,
+        in_app_enabled: found?.in_app_enabled ?? defaults.in_app_enabled,
+        push_enabled: found?.push_enabled ?? defaults.push_enabled,
+        quiet_hours_enabled: found?.quiet_hours_enabled ?? defaults.quiet_hours_enabled,
+        quiet_start: found?.quiet_start ?? defaults.quiet_start,
+        quiet_end: found?.quiet_end ?? defaults.quiet_end,
+        timezone: found?.timezone ?? defaults.timezone,
       };
     }
     const rows = (await sql.query(
-      `select in_app_enabled, push_enabled from notification_preferences
+      `select in_app_enabled, push_enabled,
+              quiet_hours_enabled, quiet_start, quiet_end, timezone
+       from notification_preferences
        where recipient_type = $1 and recipient_ref = $2`,
       [recipientType, ref],
-    )) as Array<{ in_app_enabled: boolean; push_enabled: boolean }>;
+    )) as Array<Record<string, unknown>>;
+    const row = rows[0];
     return {
-      in_app_enabled: rows[0]?.in_app_enabled ?? true,
-      push_enabled: rows[0]?.push_enabled ?? true,
+      in_app_enabled: (row?.in_app_enabled as boolean | undefined) ?? defaults.in_app_enabled,
+      push_enabled: (row?.push_enabled as boolean | undefined) ?? defaults.push_enabled,
+      quiet_hours_enabled:
+        (row?.quiet_hours_enabled as boolean | undefined) ?? defaults.quiet_hours_enabled,
+      quiet_start: String(row?.quiet_start ?? defaults.quiet_start),
+      quiet_end: String(row?.quiet_end ?? defaults.quiet_end),
+      timezone: String(row?.timezone ?? defaults.timezone),
     };
   },
 
@@ -4310,9 +4346,15 @@ export const storeRepo = {
     preferences: NotificationPreferences,
   ): Promise<NotificationPreferences> {
     const ref = recipientType === 'customer' ? normalizeWA(recipientRef) : recipientRef;
-    const next = {
+    const previous = await this.getNotificationPreferences(recipientType, recipientRef);
+    // Nilai jam/zona yang tidak dikirim dipertahankan, bukan diam-diam direset.
+    const next: NotificationPreferences = {
       in_app_enabled: Boolean(preferences.in_app_enabled),
       push_enabled: Boolean(preferences.push_enabled),
+      quiet_hours_enabled: Boolean(preferences.quiet_hours_enabled),
+      quiet_start: parseClock(preferences.quiet_start) ? preferences.quiet_start : previous.quiet_start,
+      quiet_end: parseClock(preferences.quiet_end) ? preferences.quiet_end : previous.quiet_end,
+      timezone: isValidTimezone(preferences.timezone) ? preferences.timezone : previous.timezone,
     };
     const sql = await getReadySql();
     if (!sql) {
@@ -4321,29 +4363,41 @@ export const storeRepo = {
         (row) => row.recipient_type === recipientType && row.recipient_ref === ref,
       );
       if (existing) {
-        existing.in_app_enabled = next.in_app_enabled;
-        existing.push_enabled = next.push_enabled;
-        existing.updated_at = new Date().toISOString();
+        Object.assign(existing, next, { updated_at: new Date().toISOString() });
       } else {
         store.notificationPreferences.push({
           recipient_type: recipientType,
           recipient_ref: ref,
           ...next,
           updated_at: new Date().toISOString(),
-        });
+        } as (typeof store.notificationPreferences)[number]);
       }
       writeLocalStore(store);
       return next;
     }
     await sql.query(
       `insert into notification_preferences
-         (recipient_type, recipient_ref, in_app_enabled, push_enabled, updated_at)
-       values ($1, $2, $3, $4, now())
+         (recipient_type, recipient_ref, in_app_enabled, push_enabled,
+          quiet_hours_enabled, quiet_start, quiet_end, timezone, updated_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, now())
        on conflict (recipient_type, recipient_ref) do update set
          in_app_enabled = excluded.in_app_enabled,
          push_enabled = excluded.push_enabled,
+         quiet_hours_enabled = excluded.quiet_hours_enabled,
+         quiet_start = excluded.quiet_start,
+         quiet_end = excluded.quiet_end,
+         timezone = excluded.timezone,
          updated_at = now()`,
-      [recipientType, ref, next.in_app_enabled, next.push_enabled],
+      [
+        recipientType,
+        ref,
+        next.in_app_enabled,
+        next.push_enabled,
+        next.quiet_hours_enabled,
+        next.quiet_start,
+        next.quiet_end,
+        next.timezone,
+      ],
     );
     return next;
   },

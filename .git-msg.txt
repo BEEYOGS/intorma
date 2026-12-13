@@ -1,22 +1,36 @@
-fix(api): pulihkan api/index.js — menghapusnya dari git mematikan API produksi
+feat(notifikasi): jam tenang untuk notifikasi push + perbaikan toggle meluber
 
-Deploy aa648f4 mengeluarkan api/index.js dari git. Hasilnya rute /api/(.*)
-jatuh ke rewrite SPA dan mengembalikan index.html, bukan JSON:
+Fitur P3 backlog: penerima bisa menahan notifikasi push pada jam tertentu
+(mis. 21.00–07.00). Notifikasi tetap tercatat di aplikasi; hanya push yang
+ditahan.
 
-  GET /api/health -> 200, content-type: text/html
+Rancangan:
+- Logika murni di src/lib/quiet-hours.ts; rentang boleh melewati tengah malam.
+- Zona waktu per penerima (default Asia/Jakarta). Vercel jalan di UTC; memakai
+  jam server membuat jam tenang meleset 7 jam untuk pelanggan WIB.
+- Gerbang di jalur kirim nyata (notifyAdmins/notifyCustomer), bukan di
+  pembuatan notifikasi.
+- Skema: 4 kolom aditif + db/migrations/0003-quiet-hours.sql dan .down.sql.
 
-Jadi Vercel tidak mendaftarkan fungsi serverless dari berkas hasil build;
-api/index.js harus ada di repo agar rute /api punya tujuan. Klaim F-4 di
-dokumen progres ("artefak tidak menentukan isi produksi") terbukti keliru dan
-sudah dikoreksi.
+Dua kesalahan yang saya buat dan koreksi:
+1. Awalnya menguji lewat /api/push/test lalu menyimpulkan gerbangnya rusak.
+   Endpoint itu memang sengaja melewati jam tenang. Yang benar adalah menguji
+   jalur notify*; server/quiet-hours-gate.test.ts menguji jalur itu.
+2. Migrasi versi pertama hanya `alter table` dan gagal karena tabel
+   notification_preferences selama ini hanya dibuat saat runtime. Migrasi
+   ditulis ulang dengan create table if not exists.
 
-Yang dilakukan:
-- api/index.js dikembalikan ke git, dibangun ulang dengan kode terbaru (VAPID).
-- Baris ignore dihapus.
-- Urutan CI tetap build sebelum test, dengan komentar yang benar: agar tes
-  bundel menguji hasil build terkini, bukan karena berkasnya tidak dilacak.
+Bug lama ditemukan saat verifikasi UI: knob toggle preference meluber keluar
+panel (panel 1238px, knob 1239px) karena translate-x-5.5 + left absolut
+terhadap padding-box. Diganti left-6/left-0.5; kini gap simetris 2px.
 
-Catatan: status 200 pada SPA tidak membuktikan API hidup. Pada percobaan ini
-200 sempat menipu; yang membongkarnya adalah header content-type.
+Diverifikasi:
+- lint exit 0; test 323/323 (dari 308); build exit 0.
+- Uji mutasi: (a) pakai jam UTC + perlakukan mulai==selesai sebagai sepanjang
+  hari -> 6 tes gagal; (b) cabut gerbang di notifyAdmins/notifyCustomer ->
+  2 tes gagal. Keduanya kembali hijau saat dipulihkan.
+- UI dirender di 1280px dan 390px: kontrol muncul, input waktu berfungsi,
+  tersimpan ke server dan dibaca ulang; scrollWidth === clientWidth.
 
-Gerbang: lint exit 0, 308/308 tes lulus, build exit 0.
+Belum terbukti: pengiriman push ke perangkat nyata end-to-end. Push yang
+ditahan saat jam tenang TIDAK dikirim ulang setelahnya (belum ada antrean).

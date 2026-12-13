@@ -4,6 +4,7 @@
  */
 import { logger } from '../logger';
 import { storeRepo } from '../store';
+import { isWithinQuietHours } from '../../src/lib/quiet-hours';
 import {
   deliverPush,
   isPushConfigured,
@@ -14,9 +15,32 @@ export type NotifyResult = {
   configured: boolean;
   sent: number;
   failed: number;
+  /** Notifikasi ditahan karena jam tenang penerima. */
+  quiet?: boolean;
 };
 
 const EMPTY: NotifyResult = { configured: false, sent: 0, failed: 0 };
+
+/**
+ * Apakah penerima sedang dalam jam tenang. Notifikasi uji sengaja **tidak**
+ * memakai ini: pengguna menekan tombolnya sendiri, jadi menahannya hanya
+ * membingungkan ("kenapa tombol uji tidak mengirim apa pun?").
+ */
+async function inQuietHours(
+  recipientType: 'admin' | 'customer',
+  ref: string,
+): Promise<boolean> {
+  try {
+    const prefs = await storeRepo.getNotificationPreferences(recipientType, ref);
+    return isWithinQuietHours(new Date(), prefs);
+  } catch (err) {
+    logger.warn('push', {
+      msg: 'read quiet hours failed',
+      fields: { error: err instanceof Error ? err.message.slice(0, 200) : 'unknown' },
+    });
+    return false;
+  }
+}
 
 async function sendTo(
   records: Awaited<ReturnType<typeof storeRepo.getPushSubscriptions>>,
@@ -44,6 +68,9 @@ async function sendTo(
 /** Kabari seluruh perangkat studio (admin) yang sudah mengaktifkan notifikasi. */
 export async function notifyAdmins(payload: PushNotificationPayload): Promise<NotifyResult> {
   if (!(await isPushConfigured())) return EMPTY;
+  if (await inQuietHours('admin', 'studio')) {
+    return { configured: true, sent: 0, failed: 0, quiet: true };
+  }
   try {
     const records = await storeRepo.getPushSubscriptions('admin');
     if (records.length === 0) return { configured: true, sent: 0, failed: 0 };
@@ -63,6 +90,9 @@ export async function notifyCustomer(
   payload: PushNotificationPayload,
 ): Promise<NotifyResult> {
   if (!(await isPushConfigured())) return EMPTY;
+  if (await inQuietHours('customer', wa)) {
+    return { configured: true, sent: 0, failed: 0, quiet: true };
+  }
   try {
     const records = await storeRepo.getPushSubscriptions('customer', wa);
     if (records.length === 0) return { configured: true, sent: 0, failed: 0 };

@@ -410,3 +410,70 @@ npm run lint -> exit 0
 npm test     -> 308/308 lulus
 npm run build-> exit 0
 ```
+
+---
+
+## Jam tenang notifikasi (2026-12-12, setelah pemulihan API)
+
+Fitur P3 dari backlog: penerima dapat menahan notifikasi **push** pada jam tertentu.
+
+### Yang berubah
+
+- `src/lib/quiet-hours.ts` — logika murni `isWithinQuietHours`, `parseClock`,
+  `isValidTimezone`, `sanitizeQuietHours`. Rentang boleh melewati tengah malam
+  (21.00–07.00). Zona waktu **per penerima** (`Asia/Jakarta` default), karena Vercel berjalan
+  di UTC — memakai jam server akan membuat jam tenang meleset 7 jam.
+- Jalur kirim (`notifyAdmins`/`notifyCustomer`) menahan push dan mengembalikan `quiet: true`.
+  Notifikasi **tetap tercatat** di aplikasi; yang ditahan hanya push-nya.
+- UI: blok "Jam tenang" + input `time` mulai/selesai di panel Preferensi.
+- Skema: 4 kolom aditif di `notification_preferences` + `db/migrations/0003-quiet-hours.sql`
+  (dengan pasangan `.down.sql`).
+
+### Kesalahan yang sempat terjadi dan dikoreksi
+
+1. **Uji manual menipu.** Saya menguji lewat `/api/push/test` dan menyimpulkan gerbang gagal.
+   Endpoint itu memang **sengaja** melewati jam tenang (pengguna menekan tombolnya sendiri).
+   Kesimpulan "bug" itu salah; yang benar adalah jalur `notifyAdmins`/`notifyCustomer` yang
+   harus diuji. `server/quiet-hours-gate.test.ts` menguji jalur itu.
+2. **Migrasi tidak mandiri.** Versi pertama hanya `alter table` dan gagal
+   (`relation "notification_preferences" does not exist`) karena tabel itu selama ini hanya
+   dibuat runtime. Migrasi ditulis ulang dengan `create table if not exists`.
+
+### Uji mutasi (bukti tes benar-benar menjaga)
+
+| Mutasi | Akibat |
+| --- | --- |
+| Pakai jam UTC, bukan zona penerima + anggap mulai==selesai sebagai sepanjang hari | 6 tes gagal |
+| Cabut gerbang di `notifyAdmins` dan `notifyCustomer` | 2 tes gagal |
+
+Keduanya kembali hijau setelah dipulihkan.
+
+### UI diverifikasi dengan render, bukan 200
+
+Dicek di 1280px dan 390px: blok jam tenang muncul, input waktu berfungsi, tersimpan ke server
+(dibaca ulang dari `/api/notifications/preferences` dan dari berkas toko). Tidak ada overflow
+horizontal (`scrollWidth === clientWidth` = 380 di 390px).
+
+**Bug lama ditemukan saat verifikasi:** knob toggle preference meluber keluar panel — panel
+berakhir di 1238px, knob mencapai 1239px. Penyebabnya `translate-x-5.5` + `left` absolut
+terhadap padding-box. Diperbaiki menjadi `left-6`/`left-0.5`; sekarang gap simetris 2px di
+dalam track. Berkeley di semua toggle preference, bukan hanya jam tenang.
+
+### Gerbang
+
+```
+npm run lint -> exit 0
+npm test     -> 323/323 lulus (dari 308)
+npm run build-> exit 0
+```
+
+### Belum terbukti
+
+- **Pengiriman push ke perangkat nyata** masih belum terbukti end-to-end. Yang terbukti: gerbang
+  jam tenang menahan/meloloskan panggilan kirim (endpoint palsu gagal di DNS, artinya kirim
+  benar-benar dicoba), dan VAPID produksi `configured:true`.
+- **Belum ada pengiriman tertunda.** Push yang ditahan saat jam tenang **tidak** dikirim ulang
+  setelah jam tenang selesai; push itu hilang (notifikasi in-app tetap ada). Kalau pemilik ingin
+  antrean "kirim setelah jam tenang", itu pekerjaan terpisah yang butuh kolom status + cron.
+- Zona waktu belum bisa dipilih dari UI (memakai default `Asia/Jakarta`). API sudah menerima
+  nilai lain bila dikirim.

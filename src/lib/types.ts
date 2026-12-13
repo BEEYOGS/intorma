@@ -438,6 +438,15 @@ export interface NotificationPage {
 export interface NotificationPreferences {
   in_app_enabled: boolean;
   push_enabled: boolean;
+  /**
+   * Jam tenang: selama rentang ini notifikasi push ditahan (tidak dikirim ke
+   * perangkat), tetapi tetap tercatat di aplikasi. Format `HH:MM` 24 jam.
+   */
+  quiet_hours_enabled: boolean;
+  quiet_start: string;
+  quiet_end: string;
+  /** Zona waktu IANA, mis. "Asia/Jakarta". Kosong = pakai default server. */
+  timezone: string;
 }
 
 /** Status persetujuan satu versi proof desain. */

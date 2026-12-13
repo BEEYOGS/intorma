@@ -108,15 +108,23 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
 
 - **Phase 7 — lampiran chat.** Butuh desain dulu: Drive yang ada terikat per pesanan. Batas ukuran,
   tipe yang diizinkan, pemindaian, dan kepemilikan harus jelas sebelum menulis kode.
-- **Quiet hours** untuk notifikasi (jam tenang) — belum ada.
+- ~~**Quiet hours** untuk notifikasi~~ — selesai (`src/lib/quiet-hours.ts`). Belum ada antrean
+  kirim ulang setelah jam tenang selesai.
 
 ### Terblokir (jangan dikerjakan tanpa pemilik)
 
 - **Ably / realtime** — butuh `ABLY_API_KEY`. Polling 10 detik adalah baseline yang jujur.
-- **Web Push delivery** — kode ada, `/api/push/config` mengembalikan `configured:false`. Butuh
-  `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` di Vercel. Sampai itu ada, jangan klaim push berfungsi.
+- **Kunci VAPID** — **sudah beres, tidak perlu env.** `/api/push/config` di produksi
+  mengembalikan `configured:true`; kunci dibuat sendiri dan disimpan di `app_settings`
+  (`server/lib/vapid.ts`). Env `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` hanya jalur luapan.
+- **Web Push delivery** — konfigurasi & jalur kirim terbukti; **pengiriman ke perangkat nyata
+  belum pernah diverifikasi**. Jangan klaim "push sudah jalan di HP pelanggan" sebelum ada bukti
+  dari perangkat sungguhan.
 - **Mencabut `x-customer-wa`** — perlu SPA mengirim sesi bertanda tangan lebih dulu.
-- **Mengeluarkan `api/index.js` dari git** — keputusan pemilik (lihat F-4 di dokumen progres).
+- ~~**Mengeluarkan `api/index.js` dari git**~~ — **DILARANG. Sudah dicoba dan mematikan API
+  produksi** (`/api/health` membalas HTML SPA, bukan JSON). Vercel tidak mendaftarkan fungsi
+  serverless dari berkas hasil build; berkas itu wajib ada di repo. Lihat koreksi di dokumen
+  progres.
 
 ---
 
