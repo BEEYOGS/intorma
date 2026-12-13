@@ -7,6 +7,56 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## INSIDEN: putaran mati di tengah uji mutasi (`c3f434f`)
+
+Putaran otonom sebelumnya berhenti karena kuota model habis (`403 theos_insufficient`) **tepat
+setelah** menyabotase `server/routes/chat.ts` untuk uji mutasi M1 (menghapus penjaga kepemilikan
+lampiran chat). Penjaga itu tertinggal terhapus di working tree.
+
+Yang membuat ini berbahaya, bukan putaran yang berhenti:
+
+- `npm test` **lulus** dengan penjaga terhapus. Tes yang seharusnya menangkapnya (`lampiran chat:
+  kepemilikan berkas…`) gagal saat dijalankan sendiri, tetapi putaran penuh sebelumnya dilaporkan
+  hijau; urutan eksekusi membuat kegagalan itu tidak tercatat sebagai gerbang merah.
+- Tidak ada mekanisme pemulihan otomatis. Tanpa pemeriksaan manual, penjaga yang terhapus bisa
+  ter-commit dan ter-deploy.
+
+### Perbaikan
+
+| Perubahan | Berkas |
+| --- | --- |
+| Penjaga kepemilikan lampiran dipulihkan, verifikasi ulang `npm test` 373/373 | `server/routes/chat.ts` |
+| Skrip pemulihan sisa mutasi berbasis penanda, tanpa `git reset` | `scripts/recovery/restore-mutations.mjs` |
+| Aturan §5b "commit dulu, mutasi kemudian" + pemeriksaan sisa mutasi tiap putaran | `AGENTS.md` |
+
+### Pembuktian skrip pemulihan
+
+Bukan sekadar laporan "bersih". Diuji dengan menyabotase berkas sungguhan:
+
+```
+disabotase → --check exit 1 ("SISA MUTASI: server\routes\chat.ts")
+pulihkan   → "dipulihkan: server\routes\chat.ts"
+--check    → exit 0 ("tidak ada sisa MUTASI")
+npm run lint → 0 · npm test → 373/373 · npm run build → 0
+```
+
+Catatan mutu: pemulihan pertama menghasilkan indentasi `if (` yang menjorok 18 spasi (spasi
+tambahan tertinggal dari pola penggantian). Dilihat langsung di berkas, bukan disimpulkan dari hasil
+tes — tes tetap lulus karena spasi tidak mengubah perilaku.
+
+### Batas yang jujur
+
+- **Agen tidak bisa menjadwalkan dirinya sendiri.** `schedule_task` menolak panggilan rekursif
+  (`Recursive tool calls are unavailable`) baik lewat pencarian tool maupun pemanggilan langsung.
+  Kelangsunganan berasal dari jadwal yang dibuat pemilik.
+- **Pindah model tidak melanjutkan giliran.** `deepai_thread_configure` berhasil mengganti model di
+  tengah thread, tetapi giliran berikutnya mati `403 theos_insufficient` — model tujuan tidak
+  punya kuota. "Auto pindah model" hanya realistis bila model tujuan benar-benar tersedia.
+- Skrip pemulihan hanya mengenali penanda yang sudah ia ketahui. Mutasi baru yang belum didaftarkan
+  akan dilaporkan **"PERLU TANGAN MANUSIA"**, bukan ditebak.
+
+---
+
 ## Baseline (sebelum pekerjaan)
 
 | Gate | Hasil |

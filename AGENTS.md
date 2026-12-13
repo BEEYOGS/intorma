@@ -124,7 +124,47 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
   berjalan di produksi**: `/api/cron/reminders` menolak penjadwal Vercel dengan 401 kecuali
   `CRON_SECRET` diisi. Perlu keputusan pemilik — lihat dokumen progres §"TEMUAN: drain".
 
-### Jebakan keamanan yang sudah dibuktikan (jangan diulang)
+### 5b. Bertahan saat model mati di tengah jalan (WAJIB)
+
+Kuota model bisa habis **kapan saja, termasuk di tengah langkah**. Ini sudah terjadi dua kali dan
+keduanya meninggalkan kerusakan yang tidak kelihatan:
+
+1. Model dipindah saat thread berjalan → giliran mati `403 theos_insufficient`, pekerjaan berhenti
+   tanpa pernah dipulihkan.
+2. Putaran mati tepat setelah **sabotase uji mutasi** → penjaga kepemilikan lampiran chat terhapus
+   dari working tree dan sempat tidak terdeteksi. `npm test` **lulus** dengan penjaga terhapus,
+   karena tes yang membuktikannya juga memakai penanda yang sama.
+
+Aturan yang mengikat setiap putaran:
+
+- **Commit dulu, mutasi kemudian.** Jangan pernah memulai uji mutasi selama masih ada pekerjaan
+  hijau yang belum ter-commit. Commit `wip(test): ...` boleh dan lebih baik daripada kehilangan
+  kerja.
+- **Setiap mutasi dipasangkan dengan pemulihannya di blok perintah yang sama**: `Copy-Item`
+  sebelum, `Move-Item` sesudah. Jangan menaruh mutasi di satu panggilan dan pemulihan di panggilan
+  berikutnya.
+- **Setiap penanda mutasi harus berawalan komentar `MUTASI-N`** agar dapat ditemukan tanpa git.
+- **Mulai setiap putaran dengan memeriksa sisa mutasi:**
+
+  ```bash
+  node scripts/recovery/restore-mutations.mjs --check   # exit 1 = ada sisa
+  node scripts/recovery/restore-mutations.mjs           # pulihkan yang dikenali
+  ```
+
+  Skrip ini hanya memulihkan sabotase yang kita tulis sendiri (dikenali dari penandanya), tidak
+  memakai `git reset`, dan tidak menyentuh perubahan lain.
+- **Mutasi tidak boleh ikut menghapus penanda mutasi lain.** Jaga agar setiap blok yang disabotase
+  tetap bisa dikenali.
+- **Setelah pulih, jalankan gerbang penuh** — jangan percaya hasil tes yang dijalankan saat repo
+  masih dalam keadaan sabotase.
+
+Batas yang nyata, jangan dijanjikan lebih: agen **tidak bisa** menjadwalkan ulang dirinya sendiri
+dari dalam thread (tool penjadwal menolak panggilan rekursif). Kelangsunganan berasal dari jadwal
+yang dibuat pemilik, ditambah disiplin commit di atas.
+
+---
+
+## Jebakan keamanan yang sudah dibuktikan (jangan diulang)
 
 - **Header HTTP dari klien tidak bisa dipercaya**, termasuk `x-vercel-cron`, `x-vercel-id`, dan
   `user-agent`. Diuji di produksi: `X-Vercel-Id` palsu **bertahan** sampai ke aplikasi. Jangan
