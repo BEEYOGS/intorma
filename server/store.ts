@@ -110,6 +110,26 @@ export interface PushSubscriptionInput {
   userAgent?: string;
 }
 
+/**
+ * Satu notifikasi yang ditahan jam tenang, menunggu dikirim ulang.
+ * Kuncinya (recipient, tag): entri baru dengan tag sama menggantikan yang lama.
+ */
+export interface QuietPushQueueRecord {
+  recipient_type: PushRole;
+  /** `studio` untuk admin, nomor WA ternormalisasi untuk pelanggan. */
+  recipient_ref: string;
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  /** Berapa kali notifikasi untuk tag ini ditahan; ditampilkan sebagai ringkasan. */
+  suppressed_count: number;
+  /** Berapa kali pengiriman ulang sudah dicoba dan gagal. */
+  attempts?: number;
+  /** ISO-8601 — kapan jam tenang penerima berakhir. */
+  next_attempt_at: string;
+}
+
 export interface ChatConversationRecord {
   id: string;
   customer_wa: string;
@@ -189,6 +209,11 @@ interface LocalStoreState {
       updated_at: string;
     }
   >;
+  /**
+   * Push yang ditahan jam tenang, menunggu dikirim ulang saat jam tenang berakhir.
+   * Lihat `server/gateways/quiet-queue.ts`.
+   */
+  quietPushQueue: QuietPushQueueRecord[];
   adminPasswordHash?: string;
   /**
    * Rahasia server yang harus stabil lintas restart/deploy (mis. kunci VAPID).
@@ -548,6 +573,34 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         updated_at timestamptz not null default now()
       )`);
       await sql.query(`create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa)`);
+
+      // Antrean push yang ditahan jam tenang (migrasi 0004).
+      //
+      // FAKTA PENTING: `ensureNeonSchema()` inilah yang benar-benar membuat
+      // skema di produksi — runner `db/migrations/` tidak dijalankan otomatis
+      // saat deploy. Tanpa statement ini, kueri `quiet_push_queue` di produksi
+      // gagal "relation does not exist" dan notifikasi tertahan hilang tanpa
+      // pesan apa pun. Migrasi 0004 tetap wajib ada agar riwayatnya tercatat.
+      await sql.query(`create table if not exists quiet_push_queue (
+        id bigserial primary key,
+        recipient_type text not null check (recipient_type in ('admin', 'customer')),
+        recipient_ref text not null,
+        title text not null,
+        body text not null,
+        url text not null default '/',
+        tag text not null default 'in-torma',
+        suppressed_count int not null default 1,
+        attempts int not null default 0,
+        next_attempt_at timestamptz not null,
+        created_at timestamptz not null default now()
+      )`);
+      await sql.query(
+        `create unique index if not exists quiet_push_queue_key_idx
+           on quiet_push_queue (recipient_type, recipient_ref, tag)`,
+      );
+      await sql.query(
+        `create index if not exists quiet_push_queue_due_idx on quiet_push_queue (next_attempt_at)`,
+      );
 
       const svcCountRows = (await sql.query(
         'select count(*)::int as total from services',
@@ -978,6 +1031,7 @@ function createInitialLocalState(): LocalStoreState {
     chatMessages: [],
     notifications: [],
     notificationPreferences: [],
+    quietPushQueue: [],
   };
 }
 
@@ -1037,6 +1091,7 @@ function readLocalStore(): LocalStoreState {
       notificationPreferences: Array.isArray(parsed.notificationPreferences)
         ? parsed.notificationPreferences
         : [],
+      quietPushQueue: Array.isArray(parsed.quietPushQueue) ? parsed.quietPushQueue : [],
     };
   } catch {
     return createInitialLocalState();
@@ -4599,5 +4654,213 @@ export const storeRepo = {
         ],
       )
       .catch(() => undefined);
+  },
+
+  // ---------------------------------------------------------------------------
+  // Antrean push yang ditahan jam tenang.
+  //
+  // Disimpan ringkas (bukan payload penuh) supaya antrean tidak jadi tempat
+  // menyimpan data pribadi yang tidak perlu: hanya penerima, teks yang memang
+  // akan ditampilkan, dan tautan.
+  // ---------------------------------------------------------------------------
+
+  async enqueueQuietPush(record: QuietPushQueueRecord): Promise<void> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const queue = store.quietPushQueue ?? [];
+      // Satu entri per (penerima, tag): pembaruan terakhir menggantikan yang lama,
+      // supaya 20 perubahan status tidak berubah menjadi 20 notifikasi sekaligus.
+      // `suppressed_count` WAJIB diakumulasi. Tanpa itu, bukti bahwa tiga
+      // perubahan status tertahan hilang dan penerima hanya melihat satu.
+      const previous = queue.find(
+        (r) =>
+          r.recipient_type === record.recipient_type &&
+          r.recipient_ref === record.recipient_ref &&
+          r.tag === record.tag,
+      );
+      store.quietPushQueue = [
+        ...queue.filter(
+          (r) =>
+            !(
+              r.recipient_type === record.recipient_type &&
+              r.recipient_ref === record.recipient_ref &&
+              r.tag === record.tag
+            ),
+        ),
+        {
+          ...record,
+          suppressed_count: (previous?.suppressed_count ?? 0) + record.suppressed_count,
+        },
+      ].slice(-500);
+      writeLocalStore(store);
+      return;
+    }
+    await sql
+      .query(
+        `insert into quiet_push_queue
+           (recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at)
+         values ($1, $2, $3, $4, $5, $6, 1, $7)
+         on conflict (recipient_type, recipient_ref, tag) do update set
+           title = excluded.title,
+           body = excluded.body,
+           url = excluded.url,
+           suppressed_count = quiet_push_queue.suppressed_count + 1,
+           next_attempt_at = excluded.next_attempt_at`,
+        [
+          record.recipient_type,
+          record.recipient_ref,
+          record.title.slice(0, 120),
+          record.body.slice(0, 500),
+          record.url.slice(0, 300),
+          record.tag,
+          record.next_attempt_at,
+        ],
+      )
+      .catch(() => undefined);
+  },
+
+  /**
+   * Tunda entri yang sudah ada tanpa mengubah isi atau `suppressed_count`.
+   * Dipakai saat jam tenang ternyata belum berakhir.
+   */
+  async deferQuietPush(
+    entries: readonly QuietPushQueueRecord[],
+    nextAttemptAt: string,
+  ): Promise<number> {
+    if (entries.length === 0) return 0;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      let changed = 0;
+      store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
+        const match = entries.some(
+          (e) =>
+            e.recipient_type === r.recipient_type &&
+            e.recipient_ref === r.recipient_ref &&
+            e.tag === r.tag,
+        );
+        if (!match) return r;
+        changed += 1;
+        return { ...r, next_attempt_at: nextAttemptAt };
+      });
+      if (changed > 0) writeLocalStore(store);
+      return changed;
+    }
+    let changed = 0;
+    for (const entry of entries) {
+      const rows = (await sql.query(
+        `update quiet_push_queue
+            set next_attempt_at = $4
+          where recipient_type = $1 and recipient_ref = $2 and tag = $3
+          returning id`,
+        [entry.recipient_type, entry.recipient_ref, entry.tag, nextAttemptAt],
+      )) as Array<{ id: number }>;
+      changed += rows.length;
+    }
+    return changed;
+  },
+
+  async listDueQuietPush(now: Date, limit = 50): Promise<QuietPushQueueRecord[]> {
+    const sql = await getReadySql();
+    if (!sql) {
+      return (readLocalStore().quietPushQueue ?? [])
+        .filter((r) => new Date(r.next_attempt_at).getTime() <= now.getTime())
+        .sort((a, b) => a.next_attempt_at.localeCompare(b.next_attempt_at))
+        .slice(0, limit);
+    }
+    const rows = (await sql.query(
+      `select recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at
+         from quiet_push_queue
+        where next_attempt_at <= $1
+        order by next_attempt_at asc
+        limit $2`,
+      [now.toISOString(), limit],
+    )) as Array<Record<string, unknown>>;
+    return rows.map((row) => ({
+      recipient_type: row.recipient_type === 'admin' ? 'admin' : 'customer',
+      recipient_ref: String(row.recipient_ref),
+      title: String(row.title),
+      body: String(row.body),
+      url: String(row.url),
+      tag: String(row.tag),
+      suppressed_count: Number(row.suppressed_count ?? 1),
+      attempts: Number(row.attempts ?? 0),
+      next_attempt_at: new Date(String(row.next_attempt_at)).toISOString(),
+    }));
+  },
+
+  /**
+   * Catat percobaan kirim yang gagal. Entri tetap disimpan supaya bisa dicoba
+   * lagi, tetapi `attempts` dinaikkan agar antrean tidak berputar tanpa akhir
+   * ketika endpoint-nya memang mati permanen (`drainQuietQueue` membuangnya
+   * setelah beberapa percobaan).
+   */
+  async markQuietPushFailed(
+    entries: readonly QuietPushQueueRecord[],
+    retryAt: string,
+  ): Promise<number> {
+    if (entries.length === 0) return 0;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      let changed = 0;
+      store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
+        const match = entries.some(
+          (e) =>
+            e.recipient_type === r.recipient_type &&
+            e.recipient_ref === r.recipient_ref &&
+            e.tag === r.tag,
+        );
+        if (!match) return r;
+        changed += 1;
+        return { ...r, attempts: (r.attempts ?? 0) + 1, next_attempt_at: retryAt };
+      });
+      if (changed > 0) writeLocalStore(store);
+      return changed;
+    }
+    let changed = 0;
+    for (const entry of entries) {
+      const rows = (await sql.query(
+        `update quiet_push_queue
+            set attempts = attempts + 1, next_attempt_at = $4
+          where recipient_type = $1 and recipient_ref = $2 and tag = $3
+          returning id`,
+        [entry.recipient_type, entry.recipient_ref, entry.tag, retryAt],
+      )) as Array<{ id: number }>;
+      changed += rows.length;
+    }
+    return changed;
+  },
+
+  async deleteQuietPush(entries: readonly QuietPushQueueRecord[]): Promise<number> {    if (entries.length === 0) return 0;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = (store.quietPushQueue ?? []).length;
+      store.quietPushQueue = (store.quietPushQueue ?? []).filter(
+        (r) =>
+          !entries.some(
+            (e) =>
+              e.recipient_type === r.recipient_type &&
+              e.recipient_ref === r.recipient_ref &&
+              e.tag === r.tag,
+          ),
+      );
+      const removed = before - store.quietPushQueue.length;
+      if (removed > 0) writeLocalStore(store);
+      return removed;
+    }
+    let removed = 0;
+    for (const entry of entries) {
+      const rows = (await sql.query(
+        `delete from quiet_push_queue
+          where recipient_type = $1 and recipient_ref = $2 and tag = $3
+          returning tag`,
+        [entry.recipient_type, entry.recipient_ref, entry.tag],
+      )) as Array<{ tag: string }>;
+      removed += rows.length;
+    }
+    return removed;
   },
 };

@@ -1,0 +1,16 @@
+-- Rollback 0004 — antrean push jam tenang.
+--
+-- Runner migrasi menolak DROP, dan tabel ini sengaja dibiarkan di disk.
+--
+-- Kehilangan bila benar-benar dihapus: notifikasi yang sedang menunggu dikirim
+-- ulang ikut hilang. Isinya bersifat sementara (paling lama satu siklus jam
+-- tenang), jadi mengosongkan tabel juga tidak menghilangkan data bisnis.
+--
+-- Cara aman menghentikan fitur tanpa menghapus apa pun: kosongkan tabel.
+--
+--   delete from quiet_push_queue;
+--
+-- Setelah itu `drainQuietQueue()` tidak menemukan apa pun dan tidak melakukan
+-- apa-apa; `notifyAdmins`/`notifyCustomer` hanya menulis entri baru yang akan
+-- diabaikan. Untuk benar-benar berhenti menulis, kembalikan perubahan di
+-- `server/gateways/notifications.ts`.

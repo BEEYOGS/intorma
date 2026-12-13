@@ -18,6 +18,7 @@ import {
   isWithinQuietHours,
   quietHoursLabel,
 } from '../../lib/quiet-hours';
+import { quietHoursEnd, quietHoursEndLabel } from '../../lib/quiet-hours-window';
 import { relativeTimeLabel } from '../../lib/live-time';
 import { announceNotificationsChanged, NOTIFICATIONS_CHANGED_EVENT } from '../../lib/notifications';
 import { AppLink } from '../../lib/router';
@@ -457,10 +458,18 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
               <p className="col-span-2 text-[10px] leading-relaxed text-[var(--text-muted)]">
                 Zona waktu {preferences.timezone}. Berlaku juga bila melewati tengah malam
                 (mis. 21.00–07.00).
-                {isWithinQuietHours(new Date(), preferences) && (
+                {isWithinQuietHours(new Date(), preferences) ? (
                   <span className="ml-1 font-medium text-[var(--text-secondary)]">
-                    Saat ini sedang jam tenang.
+                    Saat ini sedang jam tenang —{' '}
+                    {(() => {
+                      const end = quietHoursEnd(new Date(), preferences, isWithinQuietHours);
+                      return end
+                        ? `push ditahan, lalu dikirim pukul ${quietHoursEndLabel(new Date(), end, preferences.timezone)}.`
+                        : 'push ditahan.';
+                    })()}
                   </span>
+                ) : (
+                  <span className="ml-1">Push yang tertahan dikirim begitu jam tenang berakhir.</span>
                 )}
               </p>
             </div>

@@ -7,6 +7,7 @@ import express from 'express';
 import { getEnv } from '../env';
 import { storeRepo } from '../store';
 import { logger } from '../logger';
+import { drainQuietQueue } from '../gateways/quiet-queue';
 import { formatStudioWhatsAppStatusUpdate } from '../../src/lib/gateway-config';
 import {
   lookupWhatsAppStatus,
@@ -136,7 +137,12 @@ export function mountWaRoutes(app: express.Express): void {
     }
 
     await storeRepo.addAudit('cron', 'CRON_REMINDERS', 'scheduler', `Diproses ${reminded} pengingat WA.`);
-    res.json({ ok: true, reminded, waConfigured: env.waConfigured });
+
+    // Push yang tertahan jam tenang dikirim ulang di sini: cron berjalan tiap
+    // hari, dan itu satu-satunya jadwal yang dijamin ada di produksi.
+    const quiet = await drainQuietQueue();
+
+    res.json({ ok: true, reminded, waConfigured: env.waConfigured, quiet });
   };
 
   app.get('/api/cron/reminders', handleCronReminders);

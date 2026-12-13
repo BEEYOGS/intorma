@@ -3459,6 +3459,22 @@ async function ensureNeonSchema(sql, databaseUrl) {
         updated_at timestamptz not null default now()
       )`);
 			await sql.query(`create index if not exists push_subscriptions_role_idx on push_subscriptions (role, customer_wa)`);
+			await sql.query(`create table if not exists quiet_push_queue (
+        id bigserial primary key,
+        recipient_type text not null check (recipient_type in ('admin', 'customer')),
+        recipient_ref text not null,
+        title text not null,
+        body text not null,
+        url text not null default '/',
+        tag text not null default 'in-torma',
+        suppressed_count int not null default 1,
+        attempts int not null default 0,
+        next_attempt_at timestamptz not null,
+        created_at timestamptz not null default now()
+      )`);
+			await sql.query(`create unique index if not exists quiet_push_queue_key_idx
+           on quiet_push_queue (recipient_type, recipient_ref, tag)`);
+			await sql.query(`create index if not exists quiet_push_queue_due_idx on quiet_push_queue (next_attempt_at)`);
 			const svcCountRows = await sql.query("select count(*)::int as total from services");
 			if (!(Number(svcCountRows[0]?.total ?? 0) > 0)) {
 				const { waNumber } = getEnv();
@@ -3798,7 +3814,8 @@ function createInitialLocalState() {
 		chatMembers: [],
 		chatMessages: [],
 		notifications: [],
-		notificationPreferences: []
+		notificationPreferences: [],
+		quietPushQueue: []
 	};
 }
 function readLocalStore() {
@@ -3848,7 +3865,8 @@ function readLocalStore() {
 			chatMembers: Array.isArray(parsed.chatMembers) ? parsed.chatMembers : [],
 			chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
 			notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
-			notificationPreferences: Array.isArray(parsed.notificationPreferences) ? parsed.notificationPreferences : []
+			notificationPreferences: Array.isArray(parsed.notificationPreferences) ? parsed.notificationPreferences : [],
+			quietPushQueue: Array.isArray(parsed.quietPushQueue) ? parsed.quietPushQueue : []
 		};
 	} catch {
 		return createInitialLocalState();
@@ -6782,6 +6800,155 @@ var storeRepo = {
 			idempotencyKey,
 			ok ? (/* @__PURE__ */ new Date()).toISOString() : null
 		]).catch(() => void 0);
+	},
+	async enqueueQuietPush(record) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const queue = store.quietPushQueue ?? [];
+			const previous = queue.find((r) => r.recipient_type === record.recipient_type && r.recipient_ref === record.recipient_ref && r.tag === record.tag);
+			store.quietPushQueue = [...queue.filter((r) => !(r.recipient_type === record.recipient_type && r.recipient_ref === record.recipient_ref && r.tag === record.tag)), {
+				...record,
+				suppressed_count: (previous?.suppressed_count ?? 0) + record.suppressed_count
+			}].slice(-500);
+			writeLocalStore(store);
+			return;
+		}
+		await sql.query(`insert into quiet_push_queue
+           (recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at)
+         values ($1, $2, $3, $4, $5, $6, 1, $7)
+         on conflict (recipient_type, recipient_ref, tag) do update set
+           title = excluded.title,
+           body = excluded.body,
+           url = excluded.url,
+           suppressed_count = quiet_push_queue.suppressed_count + 1,
+           next_attempt_at = excluded.next_attempt_at`, [
+			record.recipient_type,
+			record.recipient_ref,
+			record.title.slice(0, 120),
+			record.body.slice(0, 500),
+			record.url.slice(0, 300),
+			record.tag,
+			record.next_attempt_at
+		]).catch(() => void 0);
+	},
+	/**
+	* Tunda entri yang sudah ada tanpa mengubah isi atau `suppressed_count`.
+	* Dipakai saat jam tenang ternyata belum berakhir.
+	*/
+	async deferQuietPush(entries, nextAttemptAt) {
+		if (entries.length === 0) return 0;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			let changed = 0;
+			store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
+				if (!entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag)) return r;
+				changed += 1;
+				return {
+					...r,
+					next_attempt_at: nextAttemptAt
+				};
+			});
+			if (changed > 0) writeLocalStore(store);
+			return changed;
+		}
+		let changed = 0;
+		for (const entry of entries) {
+			const rows = await sql.query(`update quiet_push_queue
+            set next_attempt_at = $4
+          where recipient_type = $1 and recipient_ref = $2 and tag = $3
+          returning id`, [
+				entry.recipient_type,
+				entry.recipient_ref,
+				entry.tag,
+				nextAttemptAt
+			]);
+			changed += rows.length;
+		}
+		return changed;
+	},
+	async listDueQuietPush(now, limit = 50) {
+		const sql = await getReadySql();
+		if (!sql) return (readLocalStore().quietPushQueue ?? []).filter((r) => new Date(r.next_attempt_at).getTime() <= now.getTime()).sort((a, b) => a.next_attempt_at.localeCompare(b.next_attempt_at)).slice(0, limit);
+		return (await sql.query(`select recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at
+         from quiet_push_queue
+        where next_attempt_at <= $1
+        order by next_attempt_at asc
+        limit $2`, [now.toISOString(), limit])).map((row) => ({
+			recipient_type: row.recipient_type === "admin" ? "admin" : "customer",
+			recipient_ref: String(row.recipient_ref),
+			title: String(row.title),
+			body: String(row.body),
+			url: String(row.url),
+			tag: String(row.tag),
+			suppressed_count: Number(row.suppressed_count ?? 1),
+			attempts: Number(row.attempts ?? 0),
+			next_attempt_at: new Date(String(row.next_attempt_at)).toISOString()
+		}));
+	},
+	/**
+	* Catat percobaan kirim yang gagal. Entri tetap disimpan supaya bisa dicoba
+	* lagi, tetapi `attempts` dinaikkan agar antrean tidak berputar tanpa akhir
+	* ketika endpoint-nya memang mati permanen (`drainQuietQueue` membuangnya
+	* setelah beberapa percobaan).
+	*/
+	async markQuietPushFailed(entries, retryAt) {
+		if (entries.length === 0) return 0;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			let changed = 0;
+			store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
+				if (!entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag)) return r;
+				changed += 1;
+				return {
+					...r,
+					attempts: (r.attempts ?? 0) + 1,
+					next_attempt_at: retryAt
+				};
+			});
+			if (changed > 0) writeLocalStore(store);
+			return changed;
+		}
+		let changed = 0;
+		for (const entry of entries) {
+			const rows = await sql.query(`update quiet_push_queue
+            set attempts = attempts + 1, next_attempt_at = $4
+          where recipient_type = $1 and recipient_ref = $2 and tag = $3
+          returning id`, [
+				entry.recipient_type,
+				entry.recipient_ref,
+				entry.tag,
+				retryAt
+			]);
+			changed += rows.length;
+		}
+		return changed;
+	},
+	async deleteQuietPush(entries) {
+		if (entries.length === 0) return 0;
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const before = (store.quietPushQueue ?? []).length;
+			store.quietPushQueue = (store.quietPushQueue ?? []).filter((r) => !entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag));
+			const removed = before - store.quietPushQueue.length;
+			if (removed > 0) writeLocalStore(store);
+			return removed;
+		}
+		let removed = 0;
+		for (const entry of entries) {
+			const rows = await sql.query(`delete from quiet_push_queue
+          where recipient_type = $1 and recipient_ref = $2 and tag = $3
+          returning tag`, [
+				entry.recipient_type,
+				entry.recipient_ref,
+				entry.tag
+			]);
+			removed += rows.length;
+		}
+		return removed;
 	}
 };
 // server/lib/vapid.ts
@@ -7525,8 +7692,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "149eb451",
-		builtAt: "2026-12-13T06:32:03.366Z",
+		commit: "56960547",
+		builtAt: "2026-12-13T11:45:03.238Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -7858,16 +8025,118 @@ function verifyMetaSignature(rawBody, signatureHeader) {
 	const b = Buffer.from(expected);
 	return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+// src/lib/quiet-hours-window.ts
+/**
+* Kapan jam tenang *berakhir* — dipakai UI dan antrean kirim ulang.
+*
+* `isWithinQuietHours` hanya menjawab "sekarang di dalam atau di luar". UI perlu
+* kalimat yang lebih manusiawi ("Push ditahan sampai 07.00"), dan antrean perlu
+* tahu kapan harus mengirim ulang. Keduanya butuh perhitungan yang sama, jadi
+* ditaruh di satu tempat alih-alih diduplikasi dan menyimpang.
+*
+* Zona waktu adalah zona penerima, bukan zona server (lihat catatan di
+* `quiet-hours.ts`). Vercel berjalan di UTC.
+*/
+/** Bagian tanggal/jam pada zona tertentu. */
+function partsInZone(now, timeZone) {
+	try {
+		const parts = new Intl.DateTimeFormat("en-GB", {
+			timeZone,
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			hour12: false
+		}).formatToParts(now);
+		const pick = (type) => Number(parts.find((p) => p.type === type)?.value ?? "0");
+		return {
+			year: pick("year"),
+			month: pick("month"),
+			day: pick("day"),
+			hour: pick("hour") % 24,
+			minute: pick("minute")
+		};
+	} catch {
+		return {
+			year: now.getUTCFullYear(),
+			month: now.getUTCMonth() + 1,
+			day: now.getUTCDate(),
+			hour: now.getUTCHours(),
+			minute: now.getUTCMinutes()
+		};
+	}
+}
+/** Selisih offset zona terhadap UTC pada saat tertentu, dalam menit. */
+function zoneOffsetMinutes(now, timeZone) {
+	const p = partsInZone(now, timeZone);
+	const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+	const utc = Math.floor(now.getTime() / 6e4) * 6e4;
+	return Math.round((asUtc - utc) / 6e4);
+}
+/**
+* Waktu (UTC) ketika jam tenang penerima berakhir, bila `now` sedang di dalamnya.
+*
+* Mengembalikan `null` bila jam tenang mati, konfigurasinya tidak valid, atau
+* `now` sudah di luar rentang. Jam mulai sama dengan jam selesai berarti tidak
+* ada jam tenang (konsisten dengan `isWithinQuietHours`).
+*/
+function quietHoursEnd(now, prefs, isInside) {
+	if (!prefs.quiet_hours_enabled) return null;
+	const end = parseClock(prefs.quiet_end);
+	if (!end) return null;
+	if (!isInside(now, prefs)) return null;
+	const timeZone = isValidTimezone(prefs.timezone) ? prefs.timezone.trim() : DEFAULT_TIMEZONE;
+	const p = partsInZone(now, timeZone);
+	const dayOffset = p.hour * 60 + p.minute < end.hour * 60 + end.minute ? 0 : 1;
+	const naiveUtc = Date.UTC(p.year, p.month - 1, p.day + dayOffset, end.hour, end.minute);
+	const offsetAtTarget = zoneOffsetMinutes(new Date(naiveUtc), timeZone);
+	let result = naiveUtc - offsetAtTarget * 6e4;
+	const secondOffset = zoneOffsetMinutes(new Date(result), timeZone);
+	if (secondOffset !== offsetAtTarget) result = naiveUtc - secondOffset * 6e4;
+	return new Date(result);
+}
 // server/gateways/notifications.ts
 /**
 * Jembatan event pesanan -> Web Push. Semua kegagalan notifikasi ditelan
 * agar alur utama pesanan/pembayaran tidak pernah ikut gagal.
 */
-var EMPTY = {
+var EMPTY$1 = {
 	configured: false,
 	sent: 0,
 	failed: 0
 };
+/**
+* Kunci entri antrean ketika penerima sedang jam tenang.
+*
+* Mengembalikan `true` bila notifikasi tercatat untuk dikirim ulang. Tanpa ini
+* notifikasi yang jatuh di jam tenang hilang selamanya — penerima tidak pernah
+* tahu, karena tidak ada yang memberitahunya setelah jam tenang berakhir.
+*/
+async function queueForLater(recipientType, ref, payload) {
+	try {
+		const prefs = await storeRepo.getNotificationPreferences(recipientType, ref);
+		const end = quietHoursEnd(/* @__PURE__ */ new Date(), prefs, isWithinQuietHours);
+		if (!end) return false;
+		await storeRepo.enqueueQuietPush({
+			recipient_type: recipientType,
+			recipient_ref: ref,
+			title: payload.title,
+			body: payload.body,
+			url: payload.url ?? "/",
+			tag: payload.tag?.slice(0, 80) || "in-torma",
+			suppressed_count: 1,
+			next_attempt_at: end.toISOString()
+		});
+		return true;
+	} catch (err) {
+		logger.warn("push", {
+			msg: "queue quiet push failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+		return false;
+	}
+}
 /**
 * Apakah penerima sedang dalam jam tenang. Notifikasi uji sengaja **tidak**
 * memakai ini: pengguna menekan tombolnya sendiri, jadi menahannya hanya
@@ -7900,19 +8169,20 @@ async function sendTo(records, payload) {
 			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
 		});
 		return {
-			...EMPTY,
+			...EMPTY$1,
 			configured: await isPushConfigured()
 		};
 	}
 }
 /** Kabari seluruh perangkat studio (admin) yang sudah mengaktifkan notifikasi. */
 async function notifyAdmins(payload) {
-	if (!await isPushConfigured()) return EMPTY;
+	if (!await isPushConfigured()) return EMPTY$1;
 	if (await inQuietHours("admin", "studio")) return {
 		configured: true,
 		sent: 0,
 		failed: 0,
-		quiet: true
+		quiet: true,
+		queued: await queueForLater("admin", "studio", payload)
 	};
 	try {
 		const records = await storeRepo.getPushSubscriptions("admin");
@@ -7927,17 +8197,18 @@ async function notifyAdmins(payload) {
 			msg: "load admin subscriptions failed",
 			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
 		});
-		return EMPTY;
+		return EMPTY$1;
 	}
 }
 /** Kabari pelanggan tertentu, hanya ke perangkat yang terhubung dengan nomor WA-nya. */
 async function notifyCustomer(wa, payload) {
-	if (!await isPushConfigured()) return EMPTY;
+	if (!await isPushConfigured()) return EMPTY$1;
 	if (await inQuietHours("customer", wa)) return {
 		configured: true,
 		sent: 0,
 		failed: 0,
-		quiet: true
+		quiet: true,
+		queued: await queueForLater("customer", wa, payload)
 	};
 	try {
 		const records = await storeRepo.getPushSubscriptions("customer", wa);
@@ -7952,7 +8223,7 @@ async function notifyCustomer(wa, payload) {
 			msg: "load customer subscriptions failed",
 			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
 		});
-		return EMPTY;
+		return EMPTY$1;
 	}
 }
 function normalizeCancelReason(value) {
@@ -9457,6 +9728,134 @@ function mountDriveRoutes(app) {
 		}
 	});
 }
+// server/gateways/quiet-queue.ts
+/**
+* Mengirim ulang notifikasi yang tertahan jam tenang.
+*
+* Kenapa ini ada: `notifyAdmins`/`notifyCustomer` menahan push ketika penerima
+* sedang jam tenang, dan tanpa antrean notifikasi itu **hilang selamanya** —
+* tidak ada yang memberi tahu penerima setelah jam tenang berakhir.
+*
+* Aturan yang dipakai:
+* - Hanya entri yang `next_attempt_at`-nya sudah lewat (jam tenang sudah selesai).
+* - Penerima yang **kembali** masuk jam tenang (mis. mengubah jam tenang, atau
+*   zona waktunya bergeser) tidak dikirimi; `next_attempt_at` dimajukan ke jam
+*   selesai berikutnya alih-alih memaksa kirim.
+* - Kegagalan kirim tidak membuang entri: entri dibiarkan supaya dicoba lagi.
+* - `push_enabled` yang dimatikan penerima membuang entri — ia sudah memilih
+*   untuk tidak menerima push.
+*/
+var EMPTY = {
+	configured: false,
+	due: 0,
+	sent: 0,
+	rescheduled: 0,
+	dropped: 0,
+	failed: 0
+};
+/** Teks untuk notifikasi gabungan ketika beberapa perubahan tertahan. */
+function bodyFor(entry) {
+	if (entry.suppressed_count <= 1) return entry.body;
+	return `${entry.body} (+${entry.suppressed_count - 1} pembaruan lain tertahan)`;
+}
+/**
+* Batas percobaan kirim ulang. Setelah ini entri dibuang: endpoint yang
+* benar-benar mati tidak boleh membuat antrean tumbuh tanpa akhir.
+*/
+var MAX_ATTEMPTS = 3;
+/** Percobaan berikutnya sehari kemudian — cukup lama untuk melewati gangguan sesaat. */
+function nextRetryFrom(now) {
+	return new Date(now.getTime() + 864e5).toISOString();
+}
+/**
+* Kirim semua notifikasi tertahan yang sudah jatuh tempo.
+*
+* `now` bisa diberikan supaya tes tidak bergantung pada jam dinding.
+*/
+async function drainQuietQueue(now = /* @__PURE__ */ new Date()) {
+	if (!await isPushConfigured()) return EMPTY;
+	let due;
+	try {
+		due = await storeRepo.listDueQuietPush(now);
+	} catch (err) {
+		logger.warn("push", {
+			msg: "load quiet queue failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+		return {
+			...EMPTY,
+			configured: true
+		};
+	}
+	if (due.length === 0) return {
+		...EMPTY,
+		configured: true
+	};
+	const result = {
+		...EMPTY,
+		configured: true,
+		due: due.length
+	};
+	const done = [];
+	for (const entry of due) try {
+		const prefs = await storeRepo.getNotificationPreferences(entry.recipient_type, entry.recipient_ref);
+		if (!prefs.push_enabled) {
+			done.push(entry);
+			result.dropped += 1;
+			continue;
+		}
+		if (isWithinQuietHours(now, prefs)) {
+			const end = quietHoursEnd(now, prefs, isWithinQuietHours);
+			if (end) {
+				await storeRepo.deferQuietPush([entry], end.toISOString());
+				result.rescheduled += 1;
+				continue;
+			}
+		}
+		const records = await storeRepo.getPushSubscriptions(entry.recipient_type, entry.recipient_ref);
+		if (records.length === 0) {
+			done.push(entry);
+			result.dropped += 1;
+			continue;
+		}
+		const delivery = await deliverPush(records, {
+			title: entry.title,
+			body: bodyFor(entry),
+			url: entry.url,
+			tag: entry.tag,
+			data: {
+				queued: true,
+				suppressed: entry.suppressed_count
+			}
+		});
+		if (delivery.deadEndpoints?.length) await Promise.all(delivery.deadEndpoints.map((endpoint) => storeRepo.deletePushSubscription(endpoint).catch(() => 0)));
+		if (delivery.failed > 0 && delivery.sent === 0) {
+			if ((entry.attempts ?? 0) + 1 >= MAX_ATTEMPTS) {
+				done.push(entry);
+				result.dropped += 1;
+			} else await storeRepo.markQuietPushFailed([entry], nextRetryFrom(now));
+			result.failed += 1;
+			continue;
+		}
+		done.push(entry);
+		result.sent += delivery.sent;
+	} catch (err) {
+		result.failed += 1;
+		logger.warn("push", {
+			msg: "quiet queue send failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+	}
+	try {
+		await storeRepo.deleteQuietPush(done);
+	} catch (err) {
+		logger.warn("push", {
+			msg: "clear quiet queue failed",
+			fields: { error: err instanceof Error ? err.message.slice(0, 200) : "unknown" }
+		});
+	}
+	return result;
+}
 // server/routes/wa.ts
 function mountWaRoutes(app) {
 	const handleWaWebhookGet = (req, res) => {
@@ -9531,10 +9930,12 @@ function mountWaRoutes(app) {
 			}
 		}
 		await storeRepo.addAudit("cron", "CRON_REMINDERS", "scheduler", `Diproses ${reminded} pengingat WA.`);
+		const quiet = await drainQuietQueue();
 		res.json({
 			ok: true,
 			reminded,
-			waConfigured: env.waConfigured
+			waConfigured: env.waConfigured,
+			quiet
 		});
 	};
 	app.get("/api/cron/reminders", handleCronReminders);

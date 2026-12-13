@@ -141,3 +141,74 @@ test('setiap berkas migrasi dapat dieksekusi berurutan', async () => {
     await db.close();
   }
 });
+
+/**
+ * 0004 harus menjalankan kueri yang benar-benar dipakai `storeRepo`.
+ *
+ * Membuat tabel saja tidak cukup: `enqueueQuietPush` memakai `on conflict
+ * (recipient_type, recipient_ref, tag)` yang **butuh unique index persis** pada
+ * kolom itu. Tanpa uji ini, kegagalannya baru terlihat di produksi saat
+ * pelanggan pertama kena jam tenang.
+ */
+test('0004 quiet_push_queue: upsert, unggah, dan hapus seperti yang dipakai store', async () => {
+  const db = await freshDb();
+  try {
+    await db.exec(readFileSync(path.join(dir, '0004-quiet-push-queue.sql'), 'utf8'));
+    // Idempoten: dijalankan ulang tidak boleh melempar.
+    await db.exec(readFileSync(path.join(dir, '0004-quiet-push-queue.sql'), 'utf8'));
+
+    const insert = `insert into quiet_push_queue
+        (recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at)
+      values ($1, $2, $3, $4, $5, $6, 1, $7)
+      on conflict (recipient_type, recipient_ref, tag) do update set
+        title = excluded.title,
+        body = excluded.body,
+        url = excluded.url,
+        suppressed_count = quiet_push_queue.suppressed_count + 1,
+        next_attempt_at = excluded.next_attempt_at`;
+    const due = new Date(Date.now() - 1000).toISOString();
+
+    await db.query(insert, ['customer', '6281200000011', 't', 'Pesanan diproses', '/', 'order-x', due]);
+    await db.query(insert, ['customer', '6281200000011', 't', 'Pesanan dicetak', '/', 'order-x', due]);
+
+    const { rows } = await db.query<{ n: number; body: string; suppressed_count: number }>(
+      'select count(*)::int as n, max(body) as body, max(suppressed_count)::int as suppressed_count from quiet_push_queue',
+    );
+    assert.equal(rows[0].n, 1, 'kunci (penerima, tag) harus menggabungkan, bukan menggandakan');
+    assert.equal(rows[0].suppressed_count, 2, 'hitungan tertahan harus terakumulasi');
+    assert.equal(rows[0].body, 'Pesanan dicetak', 'teks terbaru yang menang');
+
+    const { rows: listing } = await db.query<{ tag: string }>(
+      'select tag from quiet_push_queue where next_attempt_at <= $1 order by next_attempt_at asc limit $2',
+      [new Date().toISOString(), 50],
+    );
+    assert.equal(listing.length, 1, 'entri yang sudah jatuh tempo harus muncul');
+
+    const { rows: deferred } = await db.query<{ id: number }>(
+      'update quiet_push_queue set next_attempt_at = $4 where recipient_type = $1 and recipient_ref = $2 and tag = $3 returning id',
+      ['customer', '6281200000011', 'order-x', new Date(Date.now() + 86_400_000).toISOString()],
+    );
+    assert.equal(deferred.length, 1, 'penjadwalan ulang harus mengenai tepat satu baris');
+
+    const { rows: failed } = await db.query<{ attempts: number }>(
+      'update quiet_push_queue set attempts = attempts + 1, next_attempt_at = $4 where recipient_type = $1 and recipient_ref = $2 and tag = $3 returning attempts',
+      ['customer', '6281200000011', 'order-x', due],
+    );
+    assert.equal(failed[0].attempts, 1, 'kolom attempts harus ada dan bertambah');
+
+    const { rows: deleted } = await db.query<{ tag: string }>(
+      'delete from quiet_push_queue where recipient_type = $1 and recipient_ref = $2 and tag = $3 returning tag',
+      ['customer', '6281200000011', 'order-x'],
+    );
+    assert.equal(deleted.length, 1, 'hapus harus berhasil');
+
+    // Penerima yang tidak dikenal harus ditolak oleh check constraint.
+    await assert.rejects(
+      db.query(insert, ['robot', 'x', 't', 'b', '/', 'z', due]),
+      /check constraint|violates/i,
+      'recipient_type selain admin/customer harus ditolak',
+    );
+  } finally {
+    await db.close();
+  }
+});

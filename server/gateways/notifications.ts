@@ -5,6 +5,7 @@
 import { logger } from '../logger';
 import { storeRepo } from '../store';
 import { isWithinQuietHours } from '../../src/lib/quiet-hours';
+import { quietHoursEnd } from '../../src/lib/quiet-hours-window';
 import {
   deliverPush,
   isPushConfigured,
@@ -17,9 +18,47 @@ export type NotifyResult = {
   failed: number;
   /** Notifikasi ditahan karena jam tenang penerima. */
   quiet?: boolean;
+  /** Notifikasi ditahan DAN dicatat untuk dikirim ulang (false bila antrean gagal). */
+  queued?: boolean;
 };
 
 const EMPTY: NotifyResult = { configured: false, sent: 0, failed: 0 };
+
+/**
+ * Kunci entri antrean ketika penerima sedang jam tenang.
+ *
+ * Mengembalikan `true` bila notifikasi tercatat untuk dikirim ulang. Tanpa ini
+ * notifikasi yang jatuh di jam tenang hilang selamanya — penerima tidak pernah
+ * tahu, karena tidak ada yang memberitahunya setelah jam tenang berakhir.
+ */
+async function queueForLater(
+  recipientType: 'admin' | 'customer',
+  ref: string,
+  payload: PushNotificationPayload,
+): Promise<boolean> {
+  try {
+    const prefs = await storeRepo.getNotificationPreferences(recipientType, ref);
+    const end = quietHoursEnd(new Date(), prefs, isWithinQuietHours);
+    if (!end) return false;
+    await storeRepo.enqueueQuietPush({
+      recipient_type: recipientType,
+      recipient_ref: ref,
+      title: payload.title,
+      body: payload.body,
+      url: payload.url ?? '/',
+      tag: payload.tag?.slice(0, 80) || 'in-torma',
+      suppressed_count: 1,
+      next_attempt_at: end.toISOString(),
+    });
+    return true;
+  } catch (err) {
+    logger.warn('push', {
+      msg: 'queue quiet push failed',
+      fields: { error: err instanceof Error ? err.message.slice(0, 200) : 'unknown' },
+    });
+    return false;
+  }
+}
 
 /**
  * Apakah penerima sedang dalam jam tenang. Notifikasi uji sengaja **tidak**
@@ -69,7 +108,8 @@ async function sendTo(
 export async function notifyAdmins(payload: PushNotificationPayload): Promise<NotifyResult> {
   if (!(await isPushConfigured())) return EMPTY;
   if (await inQuietHours('admin', 'studio')) {
-    return { configured: true, sent: 0, failed: 0, quiet: true };
+    const queued = await queueForLater('admin', 'studio', payload);
+    return { configured: true, sent: 0, failed: 0, quiet: true, queued };
   }
   try {
     const records = await storeRepo.getPushSubscriptions('admin');
@@ -91,7 +131,8 @@ export async function notifyCustomer(
 ): Promise<NotifyResult> {
   if (!(await isPushConfigured())) return EMPTY;
   if (await inQuietHours('customer', wa)) {
-    return { configured: true, sent: 0, failed: 0, quiet: true };
+    const queued = await queueForLater('customer', wa, payload);
+    return { configured: true, sent: 0, failed: 0, quiet: true, queued };
   }
   try {
     const records = await storeRepo.getPushSubscriptions('customer', wa);
