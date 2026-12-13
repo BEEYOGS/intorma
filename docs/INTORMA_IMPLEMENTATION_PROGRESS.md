@@ -625,6 +625,10 @@ notify*()  →  jam tenang?  →  quiet_push_queue (next_attempt_at = jam selesa
 /api/cron/reminders  →  drainQuietQueue()  →  kirim, tunda, atau buang
 ```
 
+> ⚠️ Baris kedua **belum terbukti berjalan di produksi** — lihat bagian
+> "TEMUAN: drain kemungkinan belum pernah berjalan di produksi" di bawah. Kode dan tesnya
+> benar; yang belum pasti adalah apakah penjadwal Vercel berhasil melewati autentikasi cron.
+
 - `src/lib/quiet-hours-window.ts` — menghitung kapan jam tenang berakhir **di zona penerima**.
   Zona ber-DST dikoreksi dua putaran karena offset pada waktu target bisa berbeda dari `now`.
 - `server/gateways/quiet-queue.ts` — `drainQuietQueue()`: kirim yang jatuh tempo; **tunda** bila
@@ -684,5 +688,48 @@ Produksi `84c84874`: `/api/health` JSON `db:postgres`, `/api/push/config` `confi
 - `drainQuietQueue()` hanya berjalan lewat `/api/cron/reminders` (harian). Bila penerima memakai
   jam tenang pendek, kirim ulang bisa terlambat sampai ~24 jam. Diperlukan cron lebih sering
   (mis. tiap jam) — belum diubah karena `vercel.json` mengatur jadwalnya.
+
+### TEMUAN: drain kemungkinan belum pernah berjalan di produksi
+
+Ditemukan pada putaran berikutnya, **setelah** `84c8487` di-merge. Ini mengoreksi kesan bahwa
+fitur antrean sudah bekerja ujung-ke-ujung.
+
+`/api/cron/reminders` hanya menerima `Authorization: Bearer <CRON_SECRET>`
+(`server/routes/wa.ts`). Vercel menjadwalkan cron **tanpa** header tersebut. Bukti:
+
+```
+curl https://in-torma.vercel.app/api/cron/reminders
+  → 401 {"ok":false,"error":"Unauthorized cron trigger."}
+```
+
+Jadi kecuali `CRON_SECRET` sudah diisi di environment Vercel **dan** penjadwal mengirim header
+itu, setiap pemanggilan terjadwal berakhir 401 — `drainQuietQueue()` tidak pernah tercapai dan
+notifikasi tertahan tetap tidak terkirim. Saya tidak bisa memastikan isi environment Vercel dari
+sini, jadi ini ditulis sebagai **belum terbukti**, bukan sebagai bug yang sudah diperbaiki.
+
+#### Rancangan yang saya coba dan BATALKAN
+
+Saya sempat menulis `server/lib/cron-auth.ts` yang menerima header `x-vercel-cron: 1` sebagai
+bukti sah. Rancangan itu **dibatalkan karena tidak aman**: header HTTP dari klien tidak bisa
+dipercaya. Saya membuktikannya sendiri di produksi:
+
+```
+curl -H "X-Vercel-Id: fake::fake::spoof" https://in-torma.vercel.app/api/health
+  → respons memuat  X-Vercel-Id: fake::fake:sin1::iad1::…   (nilai palsu BERTAHAN)
+```
+
+Artinya `x-vercel-id`, `x-vercel-cron`, dan `user-agent` semuanya dapat dipalsukan. Menerimanya
+sebagai bukti akan membuka endpoint cron (yang menyentuh data pesanan) untuk siapa pun.
+
+#### Yang harus dilakukan (butuh pemilik)
+
+1. Isi `CRON_SECRET` di environment Vercel (Production), lalu
+2. pastikan penjadwal mengirim `Authorization: Bearer $CRON_SECRET`, **atau**
+3. putuskan skema lain yang disetujui pemilik (mis. endpoint cron terpisah dengan rahasia di URL).
+
+Tanpa salah satu di atas, antrean jam tenang tidak akan pernah terkuras di produksi. Kode belum
+diubah ke arah mana pun karena tiap pilihan mengubah permukaan keamanan endpoint yang memicu
+pengiriman WhatsApp — keputusan itu milik pemilik, bukan agen.
+
 
 

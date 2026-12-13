@@ -110,8 +110,18 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
 
 - **Phase 7 — lampiran chat.** Butuh desain dulu: Drive yang ada terikat per pesanan. Batas ukuran,
   tipe yang diizinkan, pemindaian, dan kepemilikan harus jelas sebelum menulis kode.
-- ~~**Quiet hours** untuk notifikasi~~ — selesai (`src/lib/quiet-hours.ts`). Belum ada antrean
-  kirim ulang setelah jam tenang selesai.
+- ~~**Quiet hours** untuk notifikasi~~ — selesai (`src/lib/quiet-hours.ts`). Antrean kirim ulang
+  sudah ada (`server/gateways/quiet-queue.ts`, `quiet_push_queue`), **tetapi belum terbukti
+  berjalan di produksi**: `/api/cron/reminders` menolak penjadwal Vercel dengan 401 kecuali
+  `CRON_SECRET` diisi. Perlu keputusan pemilik — lihat dokumen progres §"TEMUAN: drain".
+
+### Jebakan keamanan yang sudah dibuktikan (jangan diulang)
+
+- **Header HTTP dari klien tidak bisa dipercaya**, termasuk `x-vercel-cron`, `x-vercel-id`, dan
+  `user-agent`. Diuji di produksi: `X-Vercel-Id` palsu **bertahan** sampai ke aplikasi. Jangan
+  pernah memakai header sebagai bukti "permintaan ini dari Vercel". Autentikasi harus berbasis
+  rahasia (`CRON_SECRET`), bukan pola header.
+
 
 ### Terblokir (jangan dikerjakan tanpa pemilik)
 
