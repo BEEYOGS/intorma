@@ -609,3 +609,80 @@ Gerbang: lint 0, 326/326 lulus, build 0.
   viewport, jadi `min-height:44px` versi sentuh belum pernah aktif.
 - Halaman yang butuh login admin belum diukur (tombol aksi tabel pesanan).
 
+## Antrean kirim ulang setelah jam tenang (2026-12-13, `84c8487`)
+
+### Bug: notifikasi yang jatuh di jam tenang hilang selamanya
+
+Jam tenang (`0003`) menahan push dengan benar, tetapi setelah jam tenang berakhir **tidak ada
+apa pun yang mengirimnya**. Penerima yang memesan pukul 22.00 tidak pernah tahu pesanannya masuk.
+Ini bukan bug tampilan: datanya memang tidak pernah dikirim.
+
+### Perbaikan
+
+```
+notify*()  →  jam tenang?  →  quiet_push_queue (next_attempt_at = jam selesai)
+                                    ↓
+/api/cron/reminders  →  drainQuietQueue()  →  kirim, tunda, atau buang
+```
+
+- `src/lib/quiet-hours-window.ts` — menghitung kapan jam tenang berakhir **di zona penerima**.
+  Zona ber-DST dikoreksi dua putaran karena offset pada waktu target bisa berbeda dari `now`.
+- `server/gateways/quiet-queue.ts` — `drainQuietQueue()`: kirim yang jatuh tempo; **tunda** bila
+  penerima kembali masuk jam tenang (memakai `deferQuietPush`, bukan `enqueueQuietPush`, agar
+  hitungan tidak ikut naik); **buang** bila push dimatikan atau tidak ada perangkat; berhenti
+  setelah 3 percobaan gagal agar endpoint mati tidak membuat antrean tumbuh selamanya.
+- Kunci `(recipient_type, recipient_ref, tag)`: 20 perubahan status jadi **satu** notifikasi
+  dengan `suppressed_count`, bukan 20 notifikasi berturut-turut.
+
+### Dua bug yang ditemukan saat menulis tes (bukan saat menulis kode)
+
+1. Jalur lokal `enqueueQuietPush` **tidak** mengakumulasi `suppressed_count` — tes menangkap
+   `1 !== 3`. Jalur SQL benar, jalur JSON salah; hanya terlihat karena tes memakai store lokal.
+2. `setPrefs` di tes menaruh `...current` **sesudah** `...patch`, sehingga perubahan preferensi
+   diam-diam terabaikan dan tes menguji keadaan yang salah. TypeScript menangkapnya lewat
+   `TS2783`; saya perbaiki urutannya.
+
+### Temuan penting: migrasi tidak dijalankan saat deploy
+
+`api/index.js` memuat kueri `quiet_push_queue`, tetapi **tidak ada** langkah migrasi saat
+startup, dan `ensureNeonSchema()` tidak membuat tabelnya. Artinya fitur ini akan gagal senyap di
+produksi. DDL ditambahkan ke `ensureNeonSchema()` (yang memang sumber skema produksi), dan
+`server/quiet-queue-schema-parity.test.ts` mengunci kedua sisi agar identik.
+
+### Verifikasi
+
+```
+lint 0 · 344/344 tes lulus (dari 326) · build 0
+```
+
+Uji mutasi (semua terbukti menggigit):
+
+| Mutasi | Akibat |
+|---|---|
+| Zona waktu di `quiet-hours-window` diganti `UTC` | 5 tes gagal |
+| Antrean dicabut dari `notifyAdmins`/`notifyCustomer` | 5 tes gagal |
+| `deferQuietPush` dihapus | 1 tes gagal |
+| Unique index dihapus dari migrasi 0004 | 1 tes gagal (PGlite) |
+| Kolom `attempts` dihapus dari DDL runtime | 1 tes gagal (kesetaraan skema) |
+
+Migrasi 0004 dijalankan di **Postgres asli** (PGlite): upsert menggabungkan, `suppressed_count`
+terakumulasi, `attempts` bertambah, hapus berhasil, dan `check` menolak `recipient_type` asing.
+
+Produksi `84c84874`: `/api/health` JSON `db:postgres`, `/api/push/config` `configured:true`,
+`/api/chat/unread` 401, `/api/inbox` 403, `/api/cron/reminders` 401 tanpa secret.
+
+### Belum terbukti
+
+- **Tabel `quiet_push_queue` di database produksi belum diperiksa langsung.** Tidak ada
+  `DATABASE_URL` lokal dan tidak ada endpoint baca untuk tabel ini, jadi saya tidak bisa
+  memastikan `ensureNeonSchema()` berhasil membuatnya. `ensureNeonSchema()` menelan galat per
+  statement, sehingga kegagalan pun tidak akan muncul di `/api/health`. Cara memeriksa:
+  `select column_name from information_schema.columns where table_name='quiet_push_queue';`
+  di konsol Neon.
+- Pengiriman ulang ke **perangkat sungguhan** belum diuji; semua tes memakai endpoint palsu
+  (`example.invalid`) yang memang gagal.
+- `drainQuietQueue()` hanya berjalan lewat `/api/cron/reminders` (harian). Bila penerima memakai
+  jam tenang pendek, kirim ulang bisa terlambat sampai ~24 jam. Diperlukan cron lebih sering
+  (mis. tiap jam) — belum diubah karena `vercel.json` mengatur jadwalnya.
+
+
