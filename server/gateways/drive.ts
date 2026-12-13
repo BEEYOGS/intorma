@@ -12,34 +12,45 @@ let cachedToken: { value: string; expiresAt: number } | null = null;
  * 2 jam. Dengan tanda tangan ini, identitas tidak bisa diubah tanpa memecah
  * `uploadSecret`.
  */
-export function createUploadToken(sessionId: string, caller: UploadTokenCaller = 'customer'): string {
+export function createUploadToken(
+  sessionId: string,
+  caller: UploadTokenCaller = 'customer',
+  ownerWa = '',
+): string {
   const env = getEnv();
   const expiresAt = Date.now() + 2 * 60 * 60 * 1000;
   const nonce = crypto.randomBytes(8).toString('hex');
-  const payload = `${sessionId}.${expiresAt}.${nonce}.${caller}`;
+  const owner = ownerWa.replace(/[^0-9]/g, '').slice(0, 20);
+  const payload = `${sessionId}.${expiresAt}.${nonce}.${caller}.${owner}`;
   const sig = crypto.createHmac('sha256', env.uploadSecret).update(payload).digest('hex');
   return `${payload}.${sig}`;
 }
 
 export type UploadTokenCaller = 'admin' | 'customer';
 
-export function verifyUploadToken(
-  token: string | undefined,
-): { sessionId: string; caller: UploadTokenCaller } | null {
+export interface UploadTokenData {
+  sessionId: string;
+  caller: UploadTokenCaller;
+  /** Nomor WA pemilik (kosong untuk admin). */
+  ownerWa: string;
+}
+
+export function verifyUploadToken(token: string | undefined): UploadTokenData | null {
   if (!token) return null;
   const parts = token.split('.');
-  if (parts.length !== 5) return null;
-  const [sessionId, expStr, nonce, callerRaw, sig] = parts;
+  if (parts.length !== 6) return null;
+  const [sessionId, expStr, nonce, callerRaw, ownerRaw, sig] = parts;
   const expiresAt = Number(expStr);
   if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
   if (callerRaw !== 'admin' && callerRaw !== 'customer') return null;
+  if (ownerRaw && !/^\d{6,20}$/.test(ownerRaw)) return null;
   const env = getEnv();
-  const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}`;
+  const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}.${ownerRaw}`;
   const expected = crypto.createHmac('sha256', env.uploadSecret).update(payload).digest('hex');
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  return { sessionId, caller: callerRaw };
+  return { sessionId, caller: callerRaw, ownerWa: ownerRaw };
 }
 
 /**

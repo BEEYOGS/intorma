@@ -31,10 +31,16 @@ import { trustedUploadOrigin } from '../../src/lib/gateway-config';
 import { normalizeWA } from '../../src/lib/format';
 import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
+import { driveUploadFinalizeRequestSchema, driveUploadInitRequestSchema } from '../lib/request-schemas';
 
 /** Jendela di mana berkas unggahan pelanggan boleh dipakai pada pesanan baru. */
 export const UPLOAD_CLAIM_WINDOW_MS = 60 * 60 * 1000;
-import { driveUploadFinalizeRequestSchema, driveUploadInitRequestSchema } from '../lib/request-schemas';
+
+/** Batas jumlah unggahan per nomor per jam (mencegah Drive studio dipakai sebagai penyimpanan). */
+export const UPLOAD_QUOTA_PER_HOUR = 10;
+
+/** Batas total byte per nomor per jam. */
+export const UPLOAD_BYTES_PER_HOUR = 300 * 1024 * 1024;
 
 /**
  * Siapa yang boleh membuat sesi upload?
@@ -84,7 +90,7 @@ export function mountDriveRoutes(app: express.Express): void {
     const sessionId = crypto.randomBytes(8).toString('hex');
     // `intent` memberi tahu finalize apakah berkas boleh langsung dipakai
     // sebagai lampiran pesanan baru (pesanan yang belum dibuat).
-    const token = createUploadToken(sessionId, caller);
+    const token = createUploadToken(sessionId, caller, resolveUploadCallerWa(req) ?? '');
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ token, drive: true });
   });
@@ -103,6 +109,23 @@ export function mountDriveRoutes(app: express.Express): void {
       return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? 'Nama atau ukuran file tidak valid (maks 200 MB).' });
     }
     const { fileName, mimeType, fileSize } = parsedBody.data;
+
+    // Kuota per nomor. Tanpa batas, nomor valid mana pun bisa memakai folder
+    // Drive studio sebagai tempat penyimpanan gratis. Admin tidak dibatasi.
+    if (tokenData.caller === 'customer') {
+      const owner = tokenData.ownerWa || 'tanpa-nomor';
+      const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+      const usage = await storeRepo
+        .getUploadUsage(owner, since)
+        .catch(() => ({ count: 0, bytes: 0 }));
+      if (usage.count >= UPLOAD_QUOTA_PER_HOUR || usage.bytes + fileSize > UPLOAD_BYTES_PER_HOUR) {
+        return res.status(429).json({
+          error: 'Batas unggahan per jam tercapai. Coba lagi nanti atau hubungi studio lewat WhatsApp.',
+          quota: { maxFiles: UPLOAD_QUOTA_PER_HOUR, maxBytes: UPLOAD_BYTES_PER_HOUR, used: usage },
+        });
+      }
+    }
+
     try {
       const origin = trustedUploadOrigin(req.headers.origin, env.siteUrl, env.isProduction);
       const session = await initDriveResumableUpload({
@@ -143,6 +166,11 @@ export function mountDriveRoutes(app: express.Express): void {
         size: meta.size,
         drive_file_id: meta.id,
         drive_web_link: meta.webViewLink,
+        owner_wa: tokenData.caller === 'admin' ? 'admin' : tokenData.ownerWa || 'tanpa-nomor',
+        claimable_until:
+          tokenData.caller === 'customer'
+            ? new Date(Date.now() + UPLOAD_CLAIM_WINDOW_MS).toISOString()
+            : null,
       });
       const signed = `/api/upload/${saved.code}?t=${uploadFileAccessToken(saved.code)}`;
       // Berkas unggahan pelanggan ditandai "belum terpakai" selama

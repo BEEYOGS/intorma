@@ -52,6 +52,14 @@ end $$;
 alter table uploads add column if not exists claimable_until timestamptz;
 alter table uploads add column if not exists claimed_by_order text;
 
+-- Pemilik unggahan (nomor WA ternormalisasi, atau 'admin'). Dipakai untuk
+-- KUOTA per nomor: tanpa ini, nomor valid mana pun bisa memakai Drive studio
+-- sebagai penyimpanan gratis.
+alter table uploads add column if not exists owner_wa text;
+
+create index if not exists uploads_owner_created_idx
+  on uploads (owner_wa, created_at);
+
 create index if not exists uploads_claimable_idx
   on uploads (claimable_until)
   where claimed_by_order is null;

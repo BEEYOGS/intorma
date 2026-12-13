@@ -3354,6 +3354,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
         )`);
 				await sql.query(`alter table uploads add column if not exists claimable_until timestamptz`);
 				await sql.query(`alter table uploads add column if not exists claimed_by_order text`);
+				await sql.query(`alter table uploads add column if not exists owner_wa text`);
+				await sql.query(`create index if not exists uploads_owner_created_idx on uploads (owner_wa, created_at)`);
 				await sql.query(`create index if not exists uploads_claimable_idx on uploads (claimable_until) where claimed_by_order is null`);
 				await sql.query(`create table if not exists audit_log (
           id bigserial primary key,
@@ -6006,20 +6008,23 @@ var storeRepo = {
 			const store = readLocalStore();
 			const created = {
 				...rec,
+				created_at: rec.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),
 				id: store.uploads.length + 1
 			};
 			store.uploads.unshift(created);
 			writeLocalStore(store);
 			return created;
 		}
-		const rows = await sql.query(`insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link)
-       values ($1,$2,$3,$4,'drive',$5,$6) returning id`, [
+		const rows = await sql.query(`insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link, owner_wa, claimable_until)
+       values ($1,$2,$3,$4,'drive',$5,$6,$7,$8) returning id`, [
 			rec.code,
 			rec.file_name,
 			rec.mime,
 			rec.size,
 			rec.drive_file_id,
-			rec.drive_web_link
+			rec.drive_web_link,
+			rec.owner_wa ?? null,
+			rec.claimable_until ?? null
 		]);
 		return {
 			...rec,
@@ -6075,6 +6080,27 @@ var storeRepo = {
 			orderCode,
 			now.toISOString()
 		])).length > 0;
+	},
+	/**
+	* Hitung pemakaian kuota unggahan satu pemilik sejak `since` (ISO).
+	* Mengembalikan jumlah berkas dan total byte. Dipakai untuk membatasi
+	* penyalahgunaan Drive studio sebagai tempat penyimpanan gratis.
+	*/
+	async getUploadUsage(ownerWa, since) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const rows = readLocalStore().uploads.filter((u) => u.owner_wa === ownerWa && String(u.created_at ?? "") >= since);
+			return {
+				count: rows.length,
+				bytes: rows.reduce((sum, u) => sum + Number(u.size ?? 0), 0)
+			};
+		}
+		const rows = await sql.query(`select count(*)::int as count, coalesce(sum(size), 0)::bigint as bytes
+         from uploads where owner_wa = $1 and created_at >= $2`, [ownerWa, since]);
+		return {
+			count: Number(rows[0]?.count ?? 0),
+			bytes: Number(rows[0]?.bytes ?? 0)
+		};
 	},
 	async getUploadByCode(code) {
 		const sql = await getReadySql();
@@ -7745,8 +7771,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "21bebe87",
-		builtAt: "2026-12-13T12:59:27.366Z",
+		commit: "e943dc59",
+		builtAt: "2026-12-13T13:04:59.062Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -9514,28 +9540,30 @@ var cachedToken = null;
 * 2 jam. Dengan tanda tangan ini, identitas tidak bisa diubah tanpa memecah
 * `uploadSecret`.
 */
-function createUploadToken(sessionId, caller = "customer") {
+function createUploadToken(sessionId, caller = "customer", ownerWa = "") {
 	const env = getEnv();
-	const payload = `${sessionId}.${Date.now() + 72e5}.${crypto.randomBytes(8).toString("hex")}.${caller}`;
+	const payload = `${sessionId}.${Date.now() + 72e5}.${crypto.randomBytes(8).toString("hex")}.${caller}.${ownerWa.replace(/[^0-9]/g, "").slice(0, 20)}`;
 	return `${payload}.${crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex")}`;
 }
 function verifyUploadToken(token) {
 	if (!token) return null;
 	const parts = token.split(".");
-	if (parts.length !== 5) return null;
-	const [sessionId, expStr, nonce, callerRaw, sig] = parts;
+	if (parts.length !== 6) return null;
+	const [sessionId, expStr, nonce, callerRaw, ownerRaw, sig] = parts;
 	const expiresAt = Number(expStr);
 	if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
 	if (callerRaw !== "admin" && callerRaw !== "customer") return null;
+	if (ownerRaw && !/^\d{6,20}$/.test(ownerRaw)) return null;
 	const env = getEnv();
-	const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}`;
+	const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}.${ownerRaw}`;
 	const expected = crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
 	const a = Buffer.from(sig);
 	const b = Buffer.from(expected);
 	if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
 	return {
 		sessionId,
-		caller: callerRaw
+		caller: callerRaw,
+		ownerWa: ownerRaw
 	};
 }
 /**
@@ -9752,6 +9780,8 @@ async function streamDriveFile(fileId, range) {
 */
 /** Jendela di mana berkas unggahan pelanggan boleh dipakai pada pesanan baru. */
 var UPLOAD_CLAIM_WINDOW_MS = 36e5;
+/** Batas total byte per nomor per jam. */
+var UPLOAD_BYTES_PER_HOUR = 314572800;
 /**
 * Siapa yang boleh membuat sesi upload?
 * - admin (bearer sah), atau
@@ -9789,7 +9819,7 @@ function mountDriveRoutes(app) {
 			error: "Google Drive belum aktif di server.",
 			drive: false
 		});
-		const token = createUploadToken(crypto.randomBytes(8).toString("hex"), caller);
+		const token = createUploadToken(crypto.randomBytes(8).toString("hex"), caller, resolveUploadCallerWa(req) ?? "");
 		res.setHeader("Cache-Control", "private, no-store");
 		res.json({
 			token,
@@ -9802,10 +9832,27 @@ function mountDriveRoutes(app) {
 			error: "Google Drive belum dikonfigurasi.",
 			drive: false
 		});
-		if (!verifyUploadToken(req.headers["x-upload-token"])) return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
+		const tokenData = verifyUploadToken(req.headers["x-upload-token"]);
+		if (!tokenData) return res.status(401).json({ error: "Token sesi upload kedaluwarsa." });
 		const parsedBody = driveUploadInitRequestSchema.safeParse(req.body);
 		if (!parsedBody.success) return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? "Nama atau ukuran file tidak valid (maks 200 MB)." });
 		const { fileName, mimeType, fileSize } = parsedBody.data;
+		if (tokenData.caller === "customer") {
+			const owner = tokenData.ownerWa || "tanpa-nomor";
+			const since = (/* @__PURE__ */ new Date(Date.now() - 36e5)).toISOString();
+			const usage = await storeRepo.getUploadUsage(owner, since).catch(() => ({
+				count: 0,
+				bytes: 0
+			}));
+			if (usage.count >= 10 || usage.bytes + fileSize > 314572800) return res.status(429).json({
+				error: "Batas unggahan per jam tercapai. Coba lagi nanti atau hubungi studio lewat WhatsApp.",
+				quota: {
+					maxFiles: 10,
+					maxBytes: UPLOAD_BYTES_PER_HOUR,
+					used: usage
+				}
+			});
+		}
 		try {
 			const origin = trustedUploadOrigin(req.headers.origin, env.siteUrl, env.isProduction);
 			const session = await initDriveResumableUpload({
@@ -9838,7 +9885,9 @@ function mountDriveRoutes(app) {
 				mime: meta.mimeType,
 				size: meta.size,
 				drive_file_id: meta.id,
-				drive_web_link: meta.webViewLink
+				drive_web_link: meta.webViewLink,
+				owner_wa: tokenData.caller === "admin" ? "admin" : tokenData.ownerWa || "tanpa-nomor",
+				claimable_until: tokenData.caller === "customer" ? new Date(Date.now() + UPLOAD_CLAIM_WINDOW_MS).toISOString() : null
 			});
 			const signed = `/api/upload/${saved.code}?t=${uploadFileAccessToken(saved.code)}`;
 			const claimable = tokenData.caller === "customer";

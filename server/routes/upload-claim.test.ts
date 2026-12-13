@@ -127,3 +127,55 @@ test('setelah diklaim pesanan, pemilik pesanan bisa membacanya', async () => {
   });
   assert.notEqual(owner.status, 403, 'pemilik pesanan harus lolos pemeriksaan akses');
 });
+
+test('kuota unggahan dihitung per nomor, bukan global', async () => {
+  const { storeRepo: repo } = await import('../store');
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const mk = (code: string, owner: string, size = 1000) =>
+    repo.recordUpload({
+      code,
+      file_name: 'a.png',
+      mime: 'image/png',
+      size,
+      drive_file_id: 'd0123456789',
+      drive_web_link: null,
+      owner_wa: owner,
+    });
+  await mk('q-a-1', '6281200000001', 2000);
+  await mk('q-a-2', '6281200000001', 3000);
+  await mk('q-b-1', '6281200000002', 100);
+  const a = await repo.getUploadUsage('6281200000001', since);
+  const b = await repo.getUploadUsage('6281200000002', since);
+  assert.equal(a.count, 2);
+  assert.equal(a.bytes, 5000);
+  assert.equal(b.count, 1, 'nomor lain tidak boleh terpengaruh');
+  assert.equal(b.bytes, 100);
+});
+
+test('kuota mengabaikan unggahan lebih lama dari jendela', async () => {
+  const { storeRepo: repo } = await import('../store');
+  // Unggahan dibuat "sekarang" oleh recordUpload, jadi untuk menguji jendela
+  // kita geser BATASNYA ke masa depan: tidak ada unggahan yang lebih baru
+  // dari itu, sehingga hitungannya harus nol.
+  const future = new Date(Date.now() + 60 * 1000).toISOString();
+  const old = await repo.getUploadUsage('6281200000001', future);
+  assert.equal(old.count, 0, 'unggahan di luar jendela tidak dihitung');
+
+  // Pembanding: jendela normal tetap menghitungnya.
+  const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const counted = await repo.getUploadUsage('6281200000001', recent);
+  assert.equal(counted.count, 2, 'jendela 1 jam harus menghitung unggahan tadi');
+});
+
+test('token upload lama (tanpa nomor pemilik) ditolak', async () => {
+  const { createUploadToken, verifyUploadToken } = await import('../gateways/drive');
+  const fresh = createUploadToken('abc123', 'customer', '6281200000001');
+  const data = verifyUploadToken(fresh);
+  assert.equal(data?.caller, 'customer');
+  assert.equal(data?.ownerWa, '6281200000001');
+
+  // Bentuk token versi lama: 5 bagian, tanpa nomor pemilik.
+  const parts = fresh.split('.');
+  const legacy = [parts[0], parts[1], parts[2], parts[3], parts[5]].join('.');
+  assert.equal(verifyUploadToken(legacy), null, 'token tanpa nomor pemilik tidak boleh diterima');
+});

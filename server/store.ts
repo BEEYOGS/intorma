@@ -80,6 +80,9 @@ export interface UploadRecord {
   claimable_until?: string | null;
   /** Kode pesanan yang sudah mengklaim berkas ini; `null` bila belum. */
   claimed_by_order?: string | null;
+  /** Pemilik unggahan: nomor WA ternormalisasi, atau `admin`. */
+  owner_wa?: string | null;
+  created_at?: string | null;
 }
 
 export interface PaymentRecord {
@@ -469,6 +472,10 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         // pesanan baru selama jendela singkat, lalu diklaim sekali pakai.
         await sql.query(`alter table uploads add column if not exists claimable_until timestamptz`);
         await sql.query(`alter table uploads add column if not exists claimed_by_order text`);
+        await sql.query(`alter table uploads add column if not exists owner_wa text`);
+        await sql.query(
+          `create index if not exists uploads_owner_created_idx on uploads (owner_wa, created_at)`,
+        );
         await sql.query(
           `create index if not exists uploads_claimable_idx on uploads (claimable_until) where claimed_by_order is null`,
         );
@@ -3596,15 +3603,31 @@ export const storeRepo = {
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
-      const created: UploadRecord = { ...rec, id: store.uploads.length + 1 };
+      const created: UploadRecord = {
+        ...rec,
+        // `created_at` wajib diisi di jalur lokal: kuota per nomor menyaring
+        // berdasarkan waktu, dan tanpa cap waktu semua unggahan akan dianggap
+        // "di luar jendela" sehingga kuota tidak pernah terhitung.
+        created_at: rec.created_at ?? new Date().toISOString(),
+        id: store.uploads.length + 1,
+      };
       store.uploads.unshift(created);
       writeLocalStore(store);
       return created;
     }
     const rows = (await sql.query(
-      `insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link)
-       values ($1,$2,$3,$4,'drive',$5,$6) returning id`,
-      [rec.code, rec.file_name, rec.mime, rec.size, rec.drive_file_id, rec.drive_web_link],
+      `insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link, owner_wa, claimable_until)
+       values ($1,$2,$3,$4,'drive',$5,$6,$7,$8) returning id`,
+      [
+        rec.code,
+        rec.file_name,
+        rec.mime,
+        rec.size,
+        rec.drive_file_id,
+        rec.drive_web_link,
+        rec.owner_wa ?? null,
+        rec.claimable_until ?? null,
+      ],
     )) as Array<{ id: number }>;
     return { ...rec, id: Number(rows[0]?.id ?? 0) };
   },
@@ -3659,6 +3682,27 @@ export const storeRepo = {
       [code, orderCode, now.toISOString()],
     )) as Array<{ code: string }>;
     return rows.length > 0;
+  },
+
+  /**
+   * Hitung pemakaian kuota unggahan satu pemilik sejak `since` (ISO).
+   * Mengembalikan jumlah berkas dan total byte. Dipakai untuk membatasi
+   * penyalahgunaan Drive studio sebagai tempat penyimpanan gratis.
+   */
+  async getUploadUsage(ownerWa: string, since: string): Promise<{ count: number; bytes: number }> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const rows = readLocalStore().uploads.filter(
+        (u) => u.owner_wa === ownerWa && String(u.created_at ?? '') >= since,
+      );
+      return { count: rows.length, bytes: rows.reduce((sum, u) => sum + Number(u.size ?? 0), 0) };
+    }
+    const rows = (await sql.query(
+      `select count(*)::int as count, coalesce(sum(size), 0)::bigint as bytes
+         from uploads where owner_wa = $1 and created_at >= $2`,
+      [ownerWa, since],
+    )) as Array<{ count: number; bytes: string | number }>;
+    return { count: Number(rows[0]?.count ?? 0), bytes: Number(rows[0]?.bytes ?? 0) };
   },
 
   async getUploadByCode(code: string): Promise<UploadRecord | null> {
