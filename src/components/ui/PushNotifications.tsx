@@ -279,7 +279,7 @@ export function PushNotifications({
         aria-label={subscribed ? 'Matikan notifikasi tembus' : 'Aktifkan notifikasi tembus'}
         onClick={subscribed ? handleDisable : handleEnable}
         disabled={!canToggle}
-        className={`relative shrink-0 rounded-full border transition-colors before:absolute before:-inset-2 before:content-[''] disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`relative shrink-0 rounded-full border transition-colors before:absolute before:-inset-x-1 before:-inset-y-2.5 before:content-[''] disabled:cursor-not-allowed disabled:opacity-60 ${
           compact ? 'mt-0 h-6 w-10' : 'mt-0.5 h-7 w-12'
         } ${
           subscribed

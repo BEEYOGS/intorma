@@ -89,7 +89,7 @@ export function Footer() {
                 <li key={link.href}>
                   <AppLink
                     href={link.href}
-                    className="transition-colors hover:text-[var(--accent)]"
+                    className="footer-link transition-colors hover:text-[var(--accent)]"
                   >
                     {link.label}
                   </AppLink>
@@ -105,7 +105,7 @@ export function Footer() {
                 <li key={link.href}>
                   <AppLink
                     href={link.href}
-                    className="transition-colors hover:text-[var(--accent)]"
+                    className="footer-link transition-colors hover:text-[var(--accent)]"
                   >
                     {link.label}
                   </AppLink>
@@ -132,7 +132,7 @@ export function Footer() {
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
+                className="footer-link inline-flex items-center gap-1.5 text-[var(--text-primary)] transition-colors hover:text-[var(--accent)]"
               >
                 <span>WhatsApp {settings.waDisplay}</span>
                 <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -140,7 +140,7 @@ export function Footer() {
               <p>
                 <a
                   href="mailto:lucky77ag@gmail.com"
-                  className="transition-colors hover:text-[var(--accent)]"
+                  className="footer-link transition-colors hover:text-[var(--accent)]"
                 >
                   lucky77ag@gmail.com
                 </a>
@@ -158,7 +158,7 @@ export function Footer() {
             <AppLink
               href="/admin"
               className={cx(
-                'inline-flex items-center gap-1 transition-colors hover:text-[var(--text-primary)]',
+                'footer-link inline-flex items-center gap-1 transition-colors hover:text-[var(--text-primary)]',
               )}
             >
               Admin

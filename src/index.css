@@ -485,6 +485,43 @@ html.dark {
     font-weight: 600;
   }
 
+  /*
+   * Target sentuh minimal 44px (pedoman aksesibilitas sentuh).
+   *
+   * Diukur pada viewport 390px: `.chip` 36px, tautan footer 16–22px, tombol ikon
+   * 36–40px. Semua di bawah 44px, sehingga di layar sentuh mudah salah tekan.
+   *
+   * Pilihannya bukan memperbesar visual (itu merusak tata letak yang sudah
+   * disetujui), tetapi memperluas area tangkap lewat `::before` transparan yang
+   * dipusatkan pada kontrol — tata letak tidak berubah sama sekali.
+   *
+   * `min-height` + `::before` ber-`inset` negatif: perluasan hanya sebesar yang
+   * dibutuhkan agar mencapai 44px, dan `::before` tidak menangkap klik jika
+   * kontrolnya `position: static` (pseudo-element butuh induk berposisi).
+   */
+  .chip,
+  .footer-link {
+    position: relative;
+  }
+
+  .chip::before,
+  .footer-link::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+
+  @media (pointer: coarse) {
+    .chip,
+    .footer-link {
+      min-height: 44px;
+    }
+  }
+
   .card {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);

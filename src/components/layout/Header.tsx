@@ -114,7 +114,7 @@ export function Header() {
             <button
               type="button"
               aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
-              className="comfort-target -ml-2 inline-flex size-10 items-center justify-center rounded-full text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer lg:hidden"
+              className="comfort-target -ml-2 inline-flex size-10 items-center justify-center rounded-full before:absolute before:-inset-1 before:content-[''] relative text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer lg:hidden"
             >
               {mobileOpen ? (
                 <X aria-hidden="true" className="size-5" />
@@ -127,7 +127,7 @@ export function Header() {
           <AppLink
             href="/"
             aria-label="in.torma beranda"
-            className="inline-flex shrink-0 items-center whitespace-nowrap"
+            className="relative inline-flex shrink-0 items-center whitespace-nowrap before:absolute before:-inset-y-3 before:inset-x-0 before:content-['']"
           >
             <BrandLogo className="h-5 w-auto md:h-[22px]" />
           </AppLink>
