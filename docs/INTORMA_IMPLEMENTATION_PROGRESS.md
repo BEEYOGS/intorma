@@ -7,7 +7,33 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
-## INSIDEN: putaran mati di tengah uji mutasi (`c3f434f`)
+## TEMUAN: tiga cacat yang lolos 373 tes, ketemu saat UI dibuka di browser (`86b0055`)
+
+Verifikasi UI lampiran Phase 7 dilakukan dengan membuka `/pesan` sungguhan di viewport 390px
+(server lokal, data disemai lewat API). Yang ditemukan **bukan** hal kosmetik:
+
+| # | Cacat | Bukti | Dampak |
+| --- | --- | --- | --- |
+| 1 | Navigasi bawah menutupi composer di `/pesan` | `getBoundingClientRect`: tombol kirim `y=804..848`, nav `y=783..844`; `elementFromPoint` mengembalikan nav | Pelanggan tidak bisa menekan **kirim** di halaman percakapan versi `/pesan` |
+| 2 | Gambar pratinjau rusak + teks alt bergaris aksen | Screenshot 390px: "Pratinjau mockup-final.png" tampil sebagai teks rusak | Terlihat seperti aplikasi rusak setiap kali berkas tak bisa diambil |
+| 3 | `/api/upload/:code` → 502 "gagal mengambil dari Drive" | Drive belum dikonfigurasi menghasilkan 502, bukan 503 | Debug produksi menyesatkan: menyalahkan Google, padahal konfigurasi |
+
+**Akar masalah #1** adalah daftar penjaga yang harus disinkronkan manual: `RouteSwitch` merender
+`ChatPage` untuk dua URL (`/chat*` **dan** `/pesan`), tetapi `showMobileBottomNav` hanya memeriksa
+`/chat`. Ini kelas bug yang sama dengan tab "Pesan" yang link ke `/order` — dua konsep bernama sama.
+
+**Pelajaran yang dicatat untuk putaran berikutnya:** tes unit di jalur HTTP **tidak bisa**
+menemukan bug tata letak. `npm test` hijau 373/373 dengan tombol kirim yang tidak bisa diklik.
+Setiap perubahan UI wajib diikuti bukti render + pengukuran `elementFromPoint` di 390px, dan
+setiap halaman baru yang memakai composer menempel wajib menambah path-nya ke penjaga nav.
+
+**Uji mutasi tes baru (lewat `scripts/recovery/mutate.mjs`):**
+
+- Penjaga nav dikembalikan ke `/chat` saja → `navigation-guards.test.ts` **1 gagal** ✔
+- Penjaga 503 Drive dihapus → **1 gagal** ✔
+
+---
+
 
 Putaran otonom sebelumnya berhenti karena kuota model habis (`403 theos_insufficient`) **tepat
 setelah** menyabotase `server/routes/chat.ts` untuk uji mutasi M1 (menghapus penjaga kepemilikan
