@@ -789,6 +789,71 @@ rahasia (perilaku lama) → 3 tes gagal.
   yang diuji adalah keputusan akses di depan jalur Drive.
 - Penagihan kuota/monitoring penyalahgunaan Drive belum ada.
 
+### Koreksi putaran berikutnya (`35032d7`): pelanggan baru boleh unggah lagi
+
+Keputusan "hanya pemesan terdaftar" di atas **membuat regresi nyata**: pelanggan baru tidak bisa
+mengunggah berkas cetak, padahal berkas dipilih SEBELUM pesanan dikirim. Regresi ini ditutup
+tanpa membuka kembali lubang lama, dengan tiga lapis:
+
+1. **Sesi upload**: nomor WA valid (lama maupun baru) boleh; anonim tetap 403.
+2. **Klaim sekali pakai**: berkas pelanggan ditandai `claimable_until` (1 jam) dan dipakai untuk
+   SATU pesanan baru. Klaim atomik di Postgres:
+   ```sql
+   update uploads set claimed_by_order = $2
+    where code = $1 and claimed_by_order is null
+      and claimable_until is not null and claimable_until >= $3
+   returning code
+   ```
+3. **Bisa diklaim ≠ bisa dibaca**: `GET /api/upload/:code` tetap menolak tanpa tautan bertanda
+   tangan, admin, atau pesanan pemiliknya. Dikunci oleh tes `upload-claim.test.ts`.
+
+Token sesi kini ikut menandatangani identitas pemohon (`admin`/`customer`), jadi token yang bocor
+tidak bisa dipakai dengan peran lain.
+
+#### Dua bug yang ditemukan tes baru (bukan bagian dari desain klaim)
+
+**Bug A — unggahan Drive tidak pernah bisa dipakai memesan.** Validasi `fileLink` hanya menerima
+URL `http(s)` absolut, sedangkan `/api/drive/finalize-upload` menghasilkan tautan **relatif**
+`/api/upload/<kode>?t=...`. Akibatnya setiap berkas hasil unggah ditolak `400`. Dibuktikan di
+server lokal: sebelum perbaikan `400`, sesudah `201`. Tautan berbahaya (`javascript:`, `file:`,
+path traversal, `/api/admin/...`) tetap ditolak dan dikunci tes.
+
+**Bug B — `uploads` di riwayat migrasi berbeda bentuk dari kenyataan.** Migrasi `0001` membuat
+`uploads (id, order_code, file_id, file_name, created_at)`, sedangkan kode memakai
+`(code, mime, size, storage, drive_file_id, drive_web_link, ...)`. Di produksi ini tidak terlihat
+karena `ensureNeonSchema()` yang membuat tabelnya — tetapi artinya **membangun database dari
+migrasi menghasilkan aplikasi yang rusak**. Migrasi `0005` menambahkan kolom yang hilang secara
+aditif, mengisi `code` untuk baris lama (`legacy-<id>`) tanpa menghapus data, dan membuat indeks
+unik dengan blok `exception` agar data lama yang berkonflik tidak menghentikan migrasi.
+
+#### Verifikasi
+
+```
+lint 0 · 366/366 lulus (dari 355) · build 0
+```
+
+Uji mutasi (semua menggigit): klaim tanpa cek kedaluwarsa (jalur lokal) → 2 gagal · klaim berulang
+→ 2 gagal · SQL tanpa cek kedaluwarsa → 1 gagal · SQL tanpa cek sekali-pakai → 1 gagal · tolak
+tautan relatif → 2 gagal.
+
+End-to-end di server lokal: pelanggan baru minta sesi upload → `503` (lolos auth, Drive mati) ·
+pesanan dengan `fileLink` relatif → `201` (dulu `400`) · anonim baca berkas → `403`.
+
+#### Jebakan proses yang saya alami (jangan diulang)
+
+Uji mutasi pertama **tidak pernah benar-benar diterapkan**: `node -e` dengan string bersarang
+gagal sintaks, skrip berjalan sebagai ESM (`require is not defined`), dan `Out-File` lama menulis
+CRLF/BOM. Hasilnya "22/22 lulus" padahal tidak ada yang diubah. Mutasi HARUS memakai berkas
+skrip `.cjs` dan **memverifikasi bahwa penyisipan berhasil** sebelum menyimpulkan apa pun.
+
+#### Belum terbukti (koreksi ini)
+
+- Batas kuota unggahan per nomor belum ada. Nomor valid mana pun (tanpa pesanan) masih bisa
+  mengunggah berkas dalam jendela 1 jam. Berkasnya tidak bisa dibaca orang lain dan tidak bisa
+  dipakai pesanan milik orang lain, tetapi kuota Drive studio tetap bisa dipakai. Butuh kuota
+  per nomor / per IP sebelum fitur lampiran chat dibuka luas.
+- Pengunggahan nyata ke Google Drive masih belum diuji.
+
 
 
 

@@ -96,6 +96,12 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
   lonceng pelanggan menampilkan 0 walau ada balasan studio.
 - **`db/schema.sql` menyesatkan** — tidak dirujuk kode, dan sudah menyimpang. Tandai `DEPRECATED`
   dengan pointer ke `db/migrations/`, atau hapus setelah pemilik setuju.
+- ~~**`uploads` menyimpang dari migrasi**~~ — **selesai (`35032d7`).** Migrasi `0001` membuat
+  `uploads (order_code, file_id)` sementara kode memakai `(code, mime, size, storage,
+  drive_file_id)`. Akibatnya database yang dibangun HANYA dari migrasi akan patah di
+  `/api/drive/finalize-upload`. Migrasi `0005` menyelaraskannya secara aditif.
+  **Pelajaran umum:** `ensureNeonSchema()` menutupi penyimpangan migrasi di produksi. Setiap kali
+  menambah tabel/kolom, jalankan `server/migrations-sql.test.ts` agar bentuk dari migrasi diuji.
 
 ### P2 — UX terukur
 
@@ -108,8 +114,10 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
 
 ### P3 — fitur
 
-- **Phase 7 — lampiran chat.** Butuh desain dulu: Drive yang ada terikat per pesanan. Batas ukuran,
-  tipe yang diizinkan, pemindaian, dan kepemilikan harus jelas sebelum menulis kode.
+- **Phase 7 — lampiran chat.** Prasyarat keamanan upload **sudah beres** (`21bebe8`, `35032d7`):
+  sesi upload butuh identitas, berkas butuh tanda tangan/kepemilikan, dan berkas unggahan pelanggan
+  bisa dipakai sekali pada pesanan baru. **Belum boleh dibuka luas** sebelum ada kuota unggahan per
+  nomor: nomor valid mana pun masih bisa mengunggah dalam jendela 1 jam.
 - ~~**Quiet hours** untuk notifikasi~~ — selesai (`src/lib/quiet-hours.ts`). Antrean kirim ulang
   sudah ada (`server/gateways/quiet-queue.ts`, `quiet_push_queue`), **tetapi belum terbukti
   berjalan di produksi**: `/api/cron/reminders` menolak penjadwal Vercel dengan 401 kecuali
@@ -121,6 +129,13 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
   `user-agent`. Diuji di produksi: `X-Vercel-Id` palsu **bertahan** sampai ke aplikasi. Jangan
   pernah memakai header sebagai bukti "permintaan ini dari Vercel". Autentikasi harus berbasis
   rahasia (`CRON_SECRET`), bukan pola header.
+- **Kode upload Drive bukan rahasia.** Dibuat dari sebagian sesi + timestamp. Jangan pernah memakai
+  `/api/upload/:code` sebagai satu-satunya kunci akses; wajib ada tanda tangan, admin, atau
+  kepemilikan pesanan.
+- **Uji mutasi wajib diverifikasi benar-benar diterapkan.** Saya sempat melaporkan "mutasi tidak
+  menggigit" padahal mutasinya gagal diterapkan (sintaks `node -e` bersarang, `require` di ESM,
+  CRLF). Pakai berkas skrip `.cjs`, dan pastikan teks target benar-benar berubah sebelum
+  menyimpulkan apa pun dari hasil tes.
 
 
 ### Terblokir (jangan dikerjakan tanpa pemilik)
