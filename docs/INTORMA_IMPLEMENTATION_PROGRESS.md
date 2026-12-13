@@ -7,6 +7,41 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## TEMUAN: perbaikan yang belum terkunci tes (`f161f81`)
+
+Uji mutasi menemukan bahwa perbaikan cacat #2 di atas **tidak dijaga tes apa pun**: menghapus
+`onError` dari `<img>` pratinjau tidak membuat satu tes pun gagal. Artinya perbaikan itu bisa
+hilang kapan saja tanpa terdeteksi — kelas kegagalan yang sama dengan insiden penjaga kepemilikan
+terhapus.
+
+Ditambahkan tes yang memeriksa `onError` terpasang, pratinjau disembunyikan saat gagal
+(`!previewBroken`), dan ada pesan pengganti "Pratinjau tidak tersedia". Dibuktikan menggigit:
+
+| Mutasi | Hasil |
+| --- | --- |
+| `onError` dihapus | 1 gagal ✔ |
+| pesan pengganti diganti `"Gagal."` | 1 gagal ✔ |
+
+**Koreksi dokumen arsitektur.** `docs/architecture/current-state.md` menyebut `db/schema.sql`
+sebagai "Skema Postgres (migrasi idempoten, dijalankan otomatis)" dan mendaftar tabel "di
+`db/schema.sql`". Dua-duanya keliru. Diselaraskan dengan sumber: `ensureNeonSchema()` membuat
+**29 tabel** (dihitung dari `server/store.ts`), tabel chat/notifikasi yang selama ini tidak
+tercantum sudah masuk, dan `order_events`/`order_files` diganti `order_messages`/`order_proofs`.
+
+Satu temuan tambahan dari koreksi itu: `auth_rate_limits` disebut di `db/schema.sql` tetapi
+**tidak dibuat kode mana pun**. Pembatas login (`server/lib/rate-limit.ts`) memakai `MemoryStore`
+bawaan `express-rate-limit`, sehingga hitungannya **hilang setiap instance serverless dimulai
+ulang**. Ini keterbatasan yang tercatat, belum diperbaiki.
+
+**Kesalahan proses yang tercatat:** perubahan dokumen tersebut ikut masuk ke commit `f161f81` yang
+pesannya hanya menyebut tes, karena `git add -A` dijalankan sebelum keputusan akhir. Commit itu
+sudah di-push sehingga tidak ditulis ulang; isinya diverifikasi lewat `git show --stat` dan dicatat
+di sini. Pelajaran: `git add -A` menyeret perubahan yang tidak disebut di pesan commit — periksa
+`git status --short` dan `git diff --cached --stat` sebelum commit.
+
+---
+
+
 ## TEMUAN: tiga cacat yang lolos 373 tes, ketemu saat UI dibuka di browser (`86b0055`)
 
 Verifikasi UI lampiran Phase 7 dilakukan dengan membuka `/pesan` sungguhan di viewport 390px
