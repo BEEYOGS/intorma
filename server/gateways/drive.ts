@@ -3,13 +3,43 @@ import { getEnv } from '../env';
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
-export function createUploadToken(sessionId: string): string {
+/**
+ * Token sesi upload.
+ *
+ * Token ini SENGAJA membawa identitas pemohon yang sudah diverifikasi
+ * (`caller`, di bawah tanda tangan HMAC). Tanpa itu, token yang bocor bisa
+ * dipakai siapa pun untuk mengunggah ke folder Drive studio dalam jendela
+ * 2 jam. Dengan tanda tangan ini, identitas tidak bisa diubah tanpa memecah
+ * `uploadSecret`.
+ */
+export function createUploadToken(sessionId: string, caller: UploadTokenCaller = 'customer'): string {
   const env = getEnv();
   const expiresAt = Date.now() + 2 * 60 * 60 * 1000;
   const nonce = crypto.randomBytes(8).toString('hex');
-  const payload = `${sessionId}.${expiresAt}.${nonce}`;
+  const payload = `${sessionId}.${expiresAt}.${nonce}.${caller}`;
   const sig = crypto.createHmac('sha256', env.uploadSecret).update(payload).digest('hex');
   return `${payload}.${sig}`;
+}
+
+export type UploadTokenCaller = 'admin' | 'customer';
+
+export function verifyUploadToken(
+  token: string | undefined,
+): { sessionId: string; caller: UploadTokenCaller } | null {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 5) return null;
+  const [sessionId, expStr, nonce, callerRaw, sig] = parts;
+  const expiresAt = Number(expStr);
+  if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
+  if (callerRaw !== 'admin' && callerRaw !== 'customer') return null;
+  const env = getEnv();
+  const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}`;
+  const expected = crypto.createHmac('sha256', env.uploadSecret).update(payload).digest('hex');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  return { sessionId, caller: callerRaw };
 }
 
 /**
@@ -34,22 +64,6 @@ export function verifyFileAccessToken(code: string, token: unknown): boolean {
   const b = Buffer.from(expected);
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
-}
-
-export function verifyUploadToken(token: string | undefined): { sessionId: string } | null {
-  if (!token) return null;
-  const parts = token.split('.');
-  if (parts.length !== 4) return null;
-  const [sessionId, expStr, nonce, sig] = parts;
-  const expiresAt = Number(expStr);
-  if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
-  const env = getEnv();
-  const payload = `${sessionId}.${expStr}.${nonce}`;
-  const expected = crypto.createHmac('sha256', env.uploadSecret).update(payload).digest('hex');
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-  return { sessionId };
 }
 
 function parseServiceAccountCredentials(raw: string): { client_email: string; private_key: string } {

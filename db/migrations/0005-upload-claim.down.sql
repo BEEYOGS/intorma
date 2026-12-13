@@ -1,0 +1,6 @@
+-- Kembalikan skema ke kondisi 0004.
+--
+-- CATATAN: runner migrasi menolak pernyataan yang menghapus apa pun.
+-- Berhenti aman tanpa `drop`:
+--   update uploads set claimable_until = null, claimed_by_order = null;
+-- (kode lama mengabaikan kolom ini, jadi membiarkannya tidak berbahaya)

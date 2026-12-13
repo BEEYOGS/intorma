@@ -212,3 +212,51 @@ test('0004 quiet_push_queue: upsert, unggah, dan hapus seperti yang dipakai stor
     await db.close();
   }
 });
+
+test('0005 uploads: klaim sekali pakai dan batas kedaluwarsa (SQL nyata)', async () => {
+  const db = await freshDb();
+  try {
+    for (const name of readdirSync(dir)
+      .filter((n) => n.endsWith('.sql') && !n.endsWith('.down.sql'))
+      .sort()) {
+      await db.exec(readFileSync(path.join(dir, name), 'utf8'));
+    }
+
+    const insert = `insert into uploads (code, file_name, mime, size, claimable_until)
+                    values ($1, 'x.png', 'image/png', 10, $2)`;
+    const claim = `update uploads
+                      set claimed_by_order = $2
+                    where code = $1
+                      and claimed_by_order is null
+                      and claimable_until is not null
+                      and claimable_until >= $3
+                    returning code`;
+
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000).toISOString();
+    const future = new Date(now.getTime() + 60 * 60_000).toISOString();
+    await db.query(insert, ['fresh01', future]);
+    await db.query(insert, ['old0001', past]);
+    await db.query(insert, ['admin001', null]);
+
+    const ok = await db.query(claim, ['fresh01', 'INT-A', now.toISOString()]);
+    assert.equal(ok.rows.length, 1, 'berkas dalam jendela harus bisa diklaim');
+
+    const again = await db.query(claim, ['fresh01', 'INT-B', now.toISOString()]);
+    assert.equal(again.rows.length, 0, 'berkas yang sudah diklaim tidak boleh dipakai lagi');
+
+    const expired = await db.query(claim, ['old0001', 'INT-C', now.toISOString()]);
+    assert.equal(expired.rows.length, 0, 'berkas kedaluwarsa tidak boleh diklaim');
+
+    const noWindow = await db.query(claim, ['admin001', 'INT-D', now.toISOString()]);
+    assert.equal(noWindow.rows.length, 0, 'berkas tanpa tanda claimable tidak boleh diklaim');
+
+    // Pemilik pertama tidak boleh berubah.
+    const owner = await db.query<{ claimed_by_order: string }>(
+      `select claimed_by_order from uploads where code = 'fresh01'`,
+    );
+    assert.equal(owner.rows[0].claimed_by_order, 'INT-A');
+  } finally {
+    await db.close();
+  }
+});

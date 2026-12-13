@@ -3352,6 +3352,9 @@ async function ensureNeonSchema(sql, databaseUrl) {
           drive_web_link text,
           created_at timestamptz not null default now()
         )`);
+				await sql.query(`alter table uploads add column if not exists claimable_until timestamptz`);
+				await sql.query(`alter table uploads add column if not exists claimed_by_order text`);
+				await sql.query(`create index if not exists uploads_claimable_idx on uploads (claimable_until) where claimed_by_order is null`);
 				await sql.query(`create table if not exists audit_log (
           id bigserial primary key,
           actor text not null default 'admin',
@@ -6023,10 +6026,60 @@ var storeRepo = {
 			id: Number(rows[0]?.id ?? 0)
 		};
 	},
+	/**
+	* Tandai berkas boleh dipakai pada pesanan BARU sampai `until` (ISO).
+	* Dipakai untuk menutup jeda antara "pelanggan memilih berkas" dan
+	* "pelanggan menekan Kirim Pesanan" — pada pesanan pertama, pesanan belum
+	* ada saat berkas diunggah, jadi tidak ada baris pesanan yang bisa
+	* dijadikan bukti kepemilikan.
+	*/
+	async markUploadClaimable(code, until) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const target = store.uploads.find((u) => u.code === code);
+			if (!target) return;
+			target.claimable_until = until;
+			writeLocalStore(store);
+			return;
+		}
+		await sql.query("update uploads set claimable_until = $2 where code = $1", [code, until]);
+	},
+	/**
+	* Pakai (claim) berkas untuk sebuah pesanan. Atomik: hanya berhasil bila
+	* berkas ada, belum kedaluwarsa, dan BELUM pernah diklaim. Mengembalikan
+	* true bila berhasil. Pengklaiman ganda ditolak agar satu berkas tidak bisa
+	* dipakai berulang untuk banyak pesanan oleh orang luar.
+	*/
+	async claimUpload(code, orderCode, now = /* @__PURE__ */ new Date()) {
+		const sql = await getReadySql();
+		if (!sql) {
+			const store = readLocalStore();
+			const target = store.uploads.find((u) => u.code === code);
+			if (!target) return false;
+			if (target.claimed_by_order) return false;
+			if (!target.claimable_until) return false;
+			if (new Date(target.claimable_until).getTime() < now.getTime()) return false;
+			target.claimed_by_order = orderCode;
+			writeLocalStore(store);
+			return true;
+		}
+		return (await sql.query(`update uploads
+          set claimed_by_order = $2
+        where code = $1
+          and claimed_by_order is null
+          and claimable_until is not null
+          and claimable_until >= $3
+        returning code`, [
+			code,
+			orderCode,
+			now.toISOString()
+		])).length > 0;
+	},
 	async getUploadByCode(code) {
 		const sql = await getReadySql();
 		if (!sql) return readLocalStore().uploads.find((u) => u.code === code) ?? null;
-		const r = (await sql.query("select id, code, file_name, mime, size, drive_file_id, drive_web_link from uploads where code = $1 limit 1", [code]))[0];
+		const r = (await sql.query("select id, code, file_name, mime, size, drive_file_id, drive_web_link, claimable_until, claimed_by_order from uploads where code = $1 limit 1", [code]))[0];
 		if (!r) return null;
 		return {
 			id: Number(r.id),
@@ -7692,8 +7745,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "850de608",
-		builtAt: "2026-12-13T12:37:44.798Z",
+		commit: "21bebe87",
+		builtAt: "2026-12-13T12:59:27.366Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -8581,15 +8634,17 @@ var createOrderRequestSchema = z.object({
 	selected: z.record(z.string(), selectionValue).optional(),
 	designAck: z.boolean().optional()
 }).superRefine((value, ctx) => {
-	if (value.fileLink) try {
-		const url = new URL(value.fileLink);
-		if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("protocol");
-	} catch {
-		ctx.addIssue({
-			code: "custom",
-			path: ["fileLink"],
-			message: "Tautan file harus URL http(s) yang valid."
-		});
+	if (value.fileLink) {
+		if (!/^\/api\/upload\/[A-Za-z0-9_-]{4,40}(\?[^\s]*)?$/.test(value.fileLink)) try {
+			const url = new URL(value.fileLink);
+			if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("protocol");
+		} catch {
+			ctx.addIssue({
+				code: "custom",
+				path: ["fileLink"],
+				message: "Tautan file harus URL http(s) yang valid atau tautan unggahan studio."
+			});
+		}
 	}
 	if (typeof value.deadlineAt === "string") {
 		const timestamp = Date.parse(value.deadlineAt);
@@ -8710,6 +8765,16 @@ function mountOrderRoutes(app) {
 			msg: "upsert customer failed (create order)",
 			fields: { orderCode: newOrder.code }
 		}));
+		if (fileLink) {
+			const uploadCode = /\/api\/upload\/([A-Za-z0-9_-]{4,40})/.exec(String(fileLink))?.[1];
+			if (uploadCode) await storeRepo.claimUpload(uploadCode, newOrder.code).catch(logger.swallow(false, {
+				msg: "claim upload failed",
+				fields: {
+					orderCode: newOrder.code,
+					uploadCode
+				}
+			}));
+		}
 		await storeRepo.addAudit("pelanggan", "ORDER_CREATED", newOrder.code, `${name} memesan ${service.name}`);
 		const env = getEnv();
 		if (env.waConfigured) {
@@ -9440,10 +9505,38 @@ function mountQuoteRoutes(app) {
 }
 // server/gateways/drive.ts
 var cachedToken = null;
-function createUploadToken(sessionId) {
+/**
+* Token sesi upload.
+*
+* Token ini SENGAJA membawa identitas pemohon yang sudah diverifikasi
+* (`caller`, di bawah tanda tangan HMAC). Tanpa itu, token yang bocor bisa
+* dipakai siapa pun untuk mengunggah ke folder Drive studio dalam jendela
+* 2 jam. Dengan tanda tangan ini, identitas tidak bisa diubah tanpa memecah
+* `uploadSecret`.
+*/
+function createUploadToken(sessionId, caller = "customer") {
 	const env = getEnv();
-	const payload = `${sessionId}.${Date.now() + 72e5}.${crypto.randomBytes(8).toString("hex")}`;
+	const payload = `${sessionId}.${Date.now() + 72e5}.${crypto.randomBytes(8).toString("hex")}.${caller}`;
 	return `${payload}.${crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex")}`;
+}
+function verifyUploadToken(token) {
+	if (!token) return null;
+	const parts = token.split(".");
+	if (parts.length !== 5) return null;
+	const [sessionId, expStr, nonce, callerRaw, sig] = parts;
+	const expiresAt = Number(expStr);
+	if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
+	if (callerRaw !== "admin" && callerRaw !== "customer") return null;
+	const env = getEnv();
+	const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}`;
+	const expected = crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
+	const a = Buffer.from(sig);
+	const b = Buffer.from(expected);
+	if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+	return {
+		sessionId,
+		caller: callerRaw
+	};
 }
 /**
 * Tautan bertanda tangan untuk membaca satu file upload.
@@ -9466,21 +9559,6 @@ function verifyFileAccessToken(code, token) {
 	const b = Buffer.from(expected);
 	if (a.length !== b.length) return false;
 	return crypto.timingSafeEqual(a, b);
-}
-function verifyUploadToken(token) {
-	if (!token) return null;
-	const parts = token.split(".");
-	if (parts.length !== 4) return null;
-	const [sessionId, expStr, nonce, sig] = parts;
-	const expiresAt = Number(expStr);
-	if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
-	const env = getEnv();
-	const payload = `${sessionId}.${expStr}.${nonce}`;
-	const expected = crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
-	const a = Buffer.from(sig);
-	const b = Buffer.from(expected);
-	if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-	return { sessionId };
 }
 function parseServiceAccountCredentials(raw) {
 	const trimmed = raw.trim();
@@ -9672,33 +9750,46 @@ async function streamDriveFile(fileId, range) {
 *   pesanan terkait, atau memegang tautan bertanda tangan (`t=`). Kode upload
 *   sengaja TIDAK dianggap rahasia: dibuat dari bagian sesi + timestamp.
 */
+/** Jendela di mana berkas unggahan pelanggan boleh dipakai pada pesanan baru. */
+var UPLOAD_CLAIM_WINDOW_MS = 36e5;
 /**
 * Siapa yang boleh membuat sesi upload?
 * - admin (bearer sah), atau
-* - pelanggan yang nomornya terdaftar pada minimal satu pesanan lama/baru.
+* - **nomor WA yang valid** (pelanggan lama atau baru).
 *
-* Nomor diambil lewat `resolveCustomerCaller` supaya sesi bertanda tangan
-* dipakai bila tersedia; header `x-customer-wa` tetap diterima selama masa
-* migrasi (sama seperti rute lain). Kepemilikan tetap diverifikasi ke pesanan
-* di server — header saja tidak pernah cukup.
+* Riwayat keputusan:
+*  - v1: anonim. Siapa pun bisa menitipkan file ke Drive studio. (lubang)
+*  - v2: hanya pelanggan yang sudah punya pesanan. Menutup lubang, tetapi
+*    membuat PELANGGAN BARU tidak bisa mengunggah berkas saat memesan
+*    pertama kali — regresi nyata, karena berkas cetak dipilih sebelum kirim.
+*  - v3 (sekarang): nomor valid boleh unggah. Risiko ditahan dengan dua cara:
+*    (a) berkas pelanggan ditandai "bisa diklaim" hanya selama jendela
+*        singkat dan hanya bisa dipakai pada pesanan BARU (lihat
+*        `markUploadClaimable`), dan
+*    (b) berkas yang tidak pernah diklaim tidak bisa dibaca orang lain —
+*        `GET /api/upload/:code` tetap menolak akses tanpa tautan bertanda
+*        tangan, admin, atau pesanan pemiliknya.
+*    Batas kuota per nomor belum ada; lihat catatan "belum terbukti".
 */
+function resolveUploadCallerWa(req) {
+	return normalizeWA(resolveCustomerCaller(req).wa) || null;
+}
 async function resolveUploadCaller(req) {
 	if (verifyAdminHeader(req).ok) return "admin";
-	const wa = normalizeWA(resolveCustomerCaller(req).wa);
-	if (!wa) return null;
-	return (await storeRepo.getOrders()).some((o) => normalizeWA(String(o.wa ?? "")) === wa) ? "customer" : null;
+	return resolveUploadCallerWa(req) ? "customer" : null;
 }
 function mountDriveRoutes(app) {
 	app.get("/api/upload/session", async (req, res) => {
-		if (!await resolveUploadCaller(req)) return res.status(403).json({
-			error: "Sesi upload hanya untuk pemesan terdaftar.",
-			hint: "Pesan dulu tanpa berkas, lalu unggah berkas dari halaman pesanan Anda."
+		const caller = await resolveUploadCaller(req);
+		if (!caller) return res.status(403).json({
+			error: "Nomor WhatsApp wajib diisi sebelum mengunggah berkas.",
+			hint: "Isi nomor WhatsApp pada formulir, lalu unggah berkas."
 		});
 		if (!getEnv().driveEnabled) return res.status(503).json({
 			error: "Google Drive belum aktif di server.",
 			drive: false
 		});
-		const token = createUploadToken(crypto.randomBytes(8).toString("hex"));
+		const token = createUploadToken(crypto.randomBytes(8).toString("hex"), caller);
 		res.setHeader("Cache-Control", "private, no-store");
 		res.json({
 			token,
@@ -9750,6 +9841,8 @@ function mountDriveRoutes(app) {
 				drive_web_link: meta.webViewLink
 			});
 			const signed = `/api/upload/${saved.code}?t=${uploadFileAccessToken(saved.code)}`;
+			const claimable = tokenData.caller === "customer";
+			if (claimable) await storeRepo.markUploadClaimable(saved.code, new Date(Date.now() + UPLOAD_CLAIM_WINDOW_MS).toISOString()).catch(() => void 0);
 			res.json({
 				id: saved.id,
 				code: saved.code,
@@ -9758,7 +9851,9 @@ function mountDriveRoutes(app) {
 				name: saved.file_name,
 				size: saved.size,
 				mime: saved.mime,
-				storage: "drive"
+				storage: "drive",
+				claimable,
+				claimExpiresInMs: claimable ? UPLOAD_CLAIM_WINDOW_MS : 0
 			});
 		} catch (err) {
 			res.status(502).json({ error: err instanceof Error ? err.message : "Gagal memverifikasi file di Google Drive." });

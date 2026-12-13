@@ -25,30 +25,43 @@ import {
   uploadFileAccessToken,
   verifyFileAccessToken,
   verifyUploadToken,
+  type UploadTokenCaller,
 } from '../gateways/drive';
 import { trustedUploadOrigin } from '../../src/lib/gateway-config';
 import { normalizeWA } from '../../src/lib/format';
 import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
+
+/** Jendela di mana berkas unggahan pelanggan boleh dipakai pada pesanan baru. */
+export const UPLOAD_CLAIM_WINDOW_MS = 60 * 60 * 1000;
 import { driveUploadFinalizeRequestSchema, driveUploadInitRequestSchema } from '../lib/request-schemas';
 
 /**
  * Siapa yang boleh membuat sesi upload?
  * - admin (bearer sah), atau
- * - pelanggan yang nomornya terdaftar pada minimal satu pesanan lama/baru.
+ * - **nomor WA yang valid** (pelanggan lama atau baru).
  *
- * Nomor diambil lewat `resolveCustomerCaller` supaya sesi bertanda tangan
- * dipakai bila tersedia; header `x-customer-wa` tetap diterima selama masa
- * migrasi (sama seperti rute lain). Kepemilikan tetap diverifikasi ke pesanan
- * di server — header saja tidak pernah cukup.
+ * Riwayat keputusan:
+ *  - v1: anonim. Siapa pun bisa menitipkan file ke Drive studio. (lubang)
+ *  - v2: hanya pelanggan yang sudah punya pesanan. Menutup lubang, tetapi
+ *    membuat PELANGGAN BARU tidak bisa mengunggah berkas saat memesan
+ *    pertama kali — regresi nyata, karena berkas cetak dipilih sebelum kirim.
+ *  - v3 (sekarang): nomor valid boleh unggah. Risiko ditahan dengan dua cara:
+ *    (a) berkas pelanggan ditandai "bisa diklaim" hanya selama jendela
+ *        singkat dan hanya bisa dipakai pada pesanan BARU (lihat
+ *        `markUploadClaimable`), dan
+ *    (b) berkas yang tidak pernah diklaim tidak bisa dibaca orang lain —
+ *        `GET /api/upload/:code` tetap menolak akses tanpa tautan bertanda
+ *        tangan, admin, atau pesanan pemiliknya.
+ *    Batas kuota per nomor belum ada; lihat catatan "belum terbukti".
  */
-async function resolveUploadCaller(req: express.Request): Promise<'admin' | 'customer' | null> {
+function resolveUploadCallerWa(req: express.Request): string | null {
+  return normalizeWA(resolveCustomerCaller(req).wa) || null;
+}
+
+async function resolveUploadCaller(req: express.Request): Promise<UploadTokenCaller | null> {
   if (verifyAdminHeader(req).ok) return 'admin';
-  const wa = normalizeWA(resolveCustomerCaller(req).wa);
-  if (!wa) return null;
-  const orders = await storeRepo.getOrders();
-  const owns = orders.some((o) => normalizeWA(String(o.wa ?? '')) === wa);
-  return owns ? 'customer' : null;
+  return resolveUploadCallerWa(req) ? 'customer' : null;
 }
 
 export function mountDriveRoutes(app: express.Express): void {
@@ -60,10 +73,8 @@ export function mountDriveRoutes(app: express.Express): void {
     const caller = await resolveUploadCaller(req);
     if (!caller) {
       return res.status(403).json({
-        error: 'Sesi upload hanya untuk pemesan terdaftar.',
-        // Pelanggan baru belum punya pesanan, jadi tidak bisa unggah berkas
-        // sebelum memesan. Pesan ini memberi jalan keluar yang jelas.
-        hint: 'Pesan dulu tanpa berkas, lalu unggah berkas dari halaman pesanan Anda.',
+        error: 'Nomor WhatsApp wajib diisi sebelum mengunggah berkas.',
+        hint: 'Isi nomor WhatsApp pada formulir, lalu unggah berkas.',
       });
     }
     const env = getEnv();
@@ -71,7 +82,9 @@ export function mountDriveRoutes(app: express.Express): void {
       return res.status(503).json({ error: 'Google Drive belum aktif di server.', drive: false });
     }
     const sessionId = crypto.randomBytes(8).toString('hex');
-    const token = createUploadToken(sessionId);
+    // `intent` memberi tahu finalize apakah berkas boleh langsung dipakai
+    // sebagai lampiran pesanan baru (pesanan yang belum dibuat).
+    const token = createUploadToken(sessionId, caller);
     res.setHeader('Cache-Control', 'private, no-store');
     res.json({ token, drive: true });
   });
@@ -132,6 +145,18 @@ export function mountDriveRoutes(app: express.Express): void {
         drive_web_link: meta.webViewLink,
       });
       const signed = `/api/upload/${saved.code}?t=${uploadFileAccessToken(saved.code)}`;
+      // Berkas unggahan pelanggan ditandai "belum terpakai" selama
+      // UPLOAD_CLAIM_WINDOW_MS. Selama jendela itu ia boleh dipakai pada
+      // pesanan BARU (pesanan yang belum ada saat berkas diunggah). Setelah
+      // jendela habis, berkas tidak bisa diklaim lagi — jadi penanda ini
+      // bukan jalan bagi orang luar untuk menitipkan file selamanya; ia hanya
+      // menutup jeda nyata antara "pilih berkas" dan "kirim pesanan".
+      const claimable = tokenData.caller === 'customer';
+      if (claimable) {
+        await storeRepo
+          .markUploadClaimable(saved.code, new Date(Date.now() + UPLOAD_CLAIM_WINDOW_MS).toISOString())
+          .catch(() => undefined);
+      }
       res.json({
         id: saved.id,
         code: saved.code,
@@ -141,6 +166,8 @@ export function mountDriveRoutes(app: express.Express): void {
         size: saved.size,
         mime: saved.mime,
         storage: 'drive',
+        claimable,
+        claimExpiresInMs: claimable ? UPLOAD_CLAIM_WINDOW_MS : 0,
       });
     } catch (err) {
       res.status(502).json({

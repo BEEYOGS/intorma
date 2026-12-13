@@ -19,6 +19,32 @@ const validOrder = {
   designAck: true,
 };
 
+test('order request schema menerima tautan unggahan studio yang relatif', () => {
+  // Regresi: unggahan Google Drive menghasilkan `/api/upload/<kode>?t=...`.
+  // Sebelum diperbaiki, tautan itu DITOLAK sebagai "bukan URL http(s)",
+  // sehingga berkas hasil unggah tidak pernah bisa dipakai memesan.
+  for (const link of [
+    '/api/upload/userahs123',
+    '/api/upload/userahs123?t=abc123def456abc123def456abc123de',
+  ]) {
+    const parsed = createOrderRequestSchema.safeParse({ ...validOrder, fileLink: link });
+    assert.equal(parsed.success, true, `tautan unggahan harus diterima: ${link}`);
+  }
+});
+
+test('tautan unggahan palsu dan protokol berbahaya tetap ditolak', () => {
+  for (const bad of [
+    '/api/upload/',
+    '/api/admin/orders',
+    'javascript:alert(1)',
+    'file:///etc/passwd',
+    '/api/upload/../../etc',
+  ]) {
+    const parsed = createOrderRequestSchema.safeParse({ ...validOrder, fileLink: bad });
+    assert.equal(parsed.success, false, `harus ditolak: ${bad}`);
+  }
+});
+
 test('order request schema accepts a valid quote request and defaults optional fields', () => {
   const parsed = createOrderRequestSchema.safeParse(validOrder);
   assert.equal(parsed.success, true);

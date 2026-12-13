@@ -24,11 +24,23 @@ export const createOrderRequestSchema = z
   })
   .superRefine((value, ctx) => {
     if (value.fileLink) {
-      try {
-        const url = new URL(value.fileLink);
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('protocol');
-      } catch {
-        ctx.addIssue({ code: 'custom', path: ['fileLink'], message: 'Tautan file harus URL http(s) yang valid.' });
+      // Unggahan lewat Google Drive menghasilkan tautan RELATIF
+      // `/api/upload/<kode>?t=...` (lihat server/routes/drive.ts). Sebelumnya
+      // hanya URL http(s) absolut yang diterima, sehingga SETIAP berkas hasil
+      // unggah ditolak dengan "Tautan file harus URL http(s) yang valid" dan
+      // fitur unggah praktis tidak pernah bisa dipakai memesan.
+      const isInternalUpload = /^\/api\/upload\/[A-Za-z0-9_-]{4,40}(\?[^\s]*)?$/.test(value.fileLink);
+      if (!isInternalUpload) {
+        try {
+          const url = new URL(value.fileLink);
+          if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('protocol');
+        } catch {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['fileLink'],
+            message: 'Tautan file harus URL http(s) yang valid atau tautan unggahan studio.',
+          });
+        }
       }
     }
     if (typeof value.deadlineAt === 'string') {

@@ -73,6 +73,13 @@ export interface UploadRecord {
   size: number;
   drive_file_id: string | null;
   drive_web_link: string | null;
+  /**
+   * Batas waktu berkas boleh dipakai pada pesanan baru (ISO). `null` = tidak
+   * bisa diklaim (mis. unggahan admin atau berkas lama).
+   */
+  claimable_until?: string | null;
+  /** Kode pesanan yang sudah mengklaim berkas ini; `null` bila belum. */
+  claimed_by_order?: string | null;
 }
 
 export interface PaymentRecord {
@@ -458,6 +465,13 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
           drive_web_link text,
           created_at timestamptz not null default now()
         )`);
+        // Migrasi aditif (migrasi 0005): berkas pelanggan boleh dipakai pada
+        // pesanan baru selama jendela singkat, lalu diklaim sekali pakai.
+        await sql.query(`alter table uploads add column if not exists claimable_until timestamptz`);
+        await sql.query(`alter table uploads add column if not exists claimed_by_order text`);
+        await sql.query(
+          `create index if not exists uploads_claimable_idx on uploads (claimable_until) where claimed_by_order is null`,
+        );
 
         await sql.query(`create table if not exists audit_log (
           id bigserial primary key,
@@ -3595,13 +3609,65 @@ export const storeRepo = {
     return { ...rec, id: Number(rows[0]?.id ?? 0) };
   },
 
+  /**
+   * Tandai berkas boleh dipakai pada pesanan BARU sampai `until` (ISO).
+   * Dipakai untuk menutup jeda antara "pelanggan memilih berkas" dan
+   * "pelanggan menekan Kirim Pesanan" — pada pesanan pertama, pesanan belum
+   * ada saat berkas diunggah, jadi tidak ada baris pesanan yang bisa
+   * dijadikan bukti kepemilikan.
+   */
+  async markUploadClaimable(code: string, until: string): Promise<void> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const target = store.uploads.find((u) => u.code === code);
+      if (!target) return;
+      target.claimable_until = until;
+      writeLocalStore(store);
+      return;
+    }
+    await sql.query('update uploads set claimable_until = $2 where code = $1', [code, until]);
+  },
+
+  /**
+   * Pakai (claim) berkas untuk sebuah pesanan. Atomik: hanya berhasil bila
+   * berkas ada, belum kedaluwarsa, dan BELUM pernah diklaim. Mengembalikan
+   * true bila berhasil. Pengklaiman ganda ditolak agar satu berkas tidak bisa
+   * dipakai berulang untuk banyak pesanan oleh orang luar.
+   */
+  async claimUpload(code: string, orderCode: string, now: Date = new Date()): Promise<boolean> {
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const target = store.uploads.find((u) => u.code === code);
+      if (!target) return false;
+      if (target.claimed_by_order) return false;
+      if (!target.claimable_until) return false;
+      if (new Date(target.claimable_until).getTime() < now.getTime()) return false;
+      target.claimed_by_order = orderCode;
+      writeLocalStore(store);
+      return true;
+    }
+    const rows = (await sql.query(
+      `update uploads
+          set claimed_by_order = $2
+        where code = $1
+          and claimed_by_order is null
+          and claimable_until is not null
+          and claimable_until >= $3
+        returning code`,
+      [code, orderCode, now.toISOString()],
+    )) as Array<{ code: string }>;
+    return rows.length > 0;
+  },
+
   async getUploadByCode(code: string): Promise<UploadRecord | null> {
     const sql = await getReadySql();
     if (!sql) {
       return readLocalStore().uploads.find((u) => u.code === code) ?? null;
     }
     const rows = (await sql.query(
-      'select id, code, file_name, mime, size, drive_file_id, drive_web_link from uploads where code = $1 limit 1',
+      'select id, code, file_name, mime, size, drive_file_id, drive_web_link, claimable_until, claimed_by_order from uploads where code = $1 limit 1',
       [code],
     )) as Array<Record<string, unknown>>;
     const r = rows[0];

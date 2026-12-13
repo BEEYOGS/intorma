@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Order route handlers (customer-facing):
  * - POST /api/orders — buat pesanan baru
  * - GET  /api/orders/:code — lacak pesanan berdasarkan kode
@@ -132,6 +132,25 @@ export function mountOrderRoutes(app: express.Express): void {
     await storeRepo.upsertCustomer({ wa: newOrder.wa, name: newOrder.name }).catch(
       logger.swallow(null, { msg: 'upsert customer failed (create order)', fields: { orderCode: newOrder.code } }),
     );
+
+    // Klaim berkas unggahan untuk pesanan ini.
+    //
+    // Pada pesanan PERTAMA, pelanggan memilih berkas sebelum pesanan ada,
+    // jadi tidak ada baris pesanan yang bisa dijadikan bukti kepemilikan.
+    // Server menandai berkas itu `claimable` selama satu jam saat diunggah;
+    // di sini berkas tersebut dipakai SEKALI untuk pesanan ini. Klaim hanya
+    // berhasil bila: berkas ada, belum kedaluwarsa, dan belum pernah diklaim.
+    // Bila gagal (mis. tautan Drive luar atau berkas sudah dipakai), pesanan
+    // TETAP dibuat — berkas tetap tersimpan di kolom tautan, tidak hilang.
+    if (fileLink) {
+      const uploadCode = /\/api\/upload\/([A-Za-z0-9_-]{4,40})/.exec(String(fileLink))?.[1];
+      if (uploadCode) {
+        await storeRepo.claimUpload(uploadCode, newOrder.code).catch(
+          logger.swallow(false, { msg: 'claim upload failed', fields: { orderCode: newOrder.code, uploadCode } }),
+        );
+      }
+    }
+
  await storeRepo.addAudit('pelanggan', 'ORDER_CREATED', newOrder.code, `${name} memesan ${service.name}`);
 
     const env = getEnv();

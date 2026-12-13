@@ -91,11 +91,20 @@ test('pelanggan berpesan boleh meminta sesi upload', async () => {
   );
 });
 
-test('nomor WA asing (tanpa pesanan) tidak mendapat sesi upload', async () => {
+test('nomor WA valid (termasuk pelanggan BARU tanpa pesanan) boleh unggah berkas pertama', async () => {
+  // Regresi yang diperbaiki: pelanggan pertama kali memilih berkas cetak
+  // SEBELUM pesanan dibuat, jadi melarangnya berarti mematahkan alur nyata.
   const res = await fetch(`${baseUrl}/api/upload/session`, {
     headers: { 'x-customer-wa': '6281299999999' },
   });
-  assert.equal(res.status, 403, `nomor tanpa pesanan harus ditolak, dapat ${res.status}`);
+  assert.ok([200, 503].includes(res.status), `nomor valid harus lolos auth, dapat ${res.status}`);
+});
+
+test('nomor WA kosong tetap ditolak', async () => {
+  const res = await fetch(`${baseUrl}/api/upload/session`, {
+    headers: { 'x-customer-wa': '' },
+  });
+  assert.equal(res.status, 403);
 });
 
 test('file upload atasan tidak bisa diambil anonim lewat kodenya', async () => {
