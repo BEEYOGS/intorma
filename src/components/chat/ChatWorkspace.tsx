@@ -117,16 +117,29 @@ function putFileToDrive(
 
 /** Kartu lampiran pada bubble pesan: pratinjau gambar + tautan unduh. */
 function MessageAttachmentCard({ attachment }: { attachment: ChatMessageAttachment }) {
+  // Pratinjau bisa gagal: berkasnya belum ada di Drive (Drive belum
+  // dikonfigurasi), sesinya kedaluwarsa, atau Drive membalas 5xx. Dulu <img>
+  // tetap dirender sehingga alt "Pratinjau <nama>" muncul sebagai teks rusak
+  // dengan garis cookie berwarna aksen — sudah terlihat di render 390px.
+  // Sekarang pratinjau disembunyikan dan hanya tautan unduh yang tampil.
+  const [previewBroken, setPreviewBroken] = useState(false);
+  useEffect(() => setPreviewBroken(false), [attachment.url]);
   const isImage = Boolean(attachment.url) && attachment.mime.startsWith('image/');
   return (
     <div className="mt-1.5 first:mt-0">
-      {isImage && (
+      {isImage && !previewBroken && (
         <img
           src={attachment.url}
           alt={`Pratinjau ${attachment.name}`}
           loading="lazy"
+          onError={() => setPreviewBroken(true)}
           className="max-h-48 w-auto max-w-full rounded-[var(--radius-md)] border border-[var(--border)] object-contain"
         />
+      )}
+      {isImage && previewBroken && (
+        <p className="mb-1 text-[11px] text-[var(--text-muted)]">
+          Pratinjau tidak tersedia — buka berkasnya untuk melihat.
+        </p>
       )}
       <a
         href={attachment.url || undefined}

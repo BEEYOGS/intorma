@@ -241,10 +241,18 @@ function AppShell() {
   const rawPath = location.pathname || '/';
   // Halaman percakapan memakai composer menempel di bawah; navigasi bawah
   // disembunyikan agar tidak menutupi kolom tulis dan tombol kirim.
+  //
+  // `/pesan` adalah URL KEDUA halaman percakapan pelanggan (lihat RouteSwitch:
+  // `path === '/pesan'` juga me-render ChatPage). Sebelumnya hanya `/chat` yang
+  // diperiksa, sehingga di `/pesan` navigasi bawah tetap tampil dan menutupi
+  // composer + tombol kirim — sudah dibuktikan lewat render 390px: tombol kirim
+  // (y=804..848) tertimpa nav (y=783..844). Daftar path di sini harus mengikuti
+  // setiap halaman yang memakai composer menempel.
   const showMobileBottomNav =
     !rawPath.startsWith('/admin') &&
     !rawPath.startsWith('/nota/') &&
-    !rawPath.startsWith('/chat');
+    !rawPath.startsWith('/chat') &&
+    !(rawPath === '/pesan' || rawPath.startsWith('/pesan/'));
 
   useRouteMeta(location.pathname || '/');
 

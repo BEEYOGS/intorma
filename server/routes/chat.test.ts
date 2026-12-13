@@ -322,10 +322,14 @@ test('lampiran chat: kepemilikan berkas, pesan lampiran-saja, dan URL bertanda t
   const summary = list.body.conversations?.find((c) => c.id === conversationId);
   assert.equal(summary?.last_message, 'Lampiran: desain-final.png');
 
-  // Tautan bertanda tangan diterima (bukan 403); berkas tanpa Drive membalas
-  // 404 karena memang tidak bisa dialirkan. Tanpa tanda tangan → 403.
+  // Tautan bertanda tangan diterima (bukan 403). Berkas ini tidak punya
+  // drive_file_id dan lingkungan uji tidak punya Drive, jadi jalurnya berhenti
+  // di 503 "penyimpanan belum dikonfigurasi" — bukan 404 "file tidak ada",
+  // dan bukan 502 "gagal mengambil dari Drive" (keduanya menyesatkan saat
+  // debug: yang rusak adalah konfigurasi, bukan berkasnya). Tanpa tanda tangan
+  // tetap 403, karena pemeriksaan tanda tangan berjalan lebih dulu.
   const signed = await fetch(`${baseUrl}${sent.body.message?.attachment?.url}`);
-  assert.equal(signed.status, 404);
+  assert.equal(signed.status, 503);
   const unsigned = await fetch(`${baseUrl}/api/upload/uOWN0001`);
   assert.equal(unsigned.status, 403);
 

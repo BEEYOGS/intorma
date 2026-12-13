@@ -7831,8 +7831,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "e2353392",
-		builtAt: "2026-12-13T14:59:12.970Z",
+		commit: "999948ad",
+		builtAt: "2026-12-13T15:12:31.582Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -9978,6 +9978,7 @@ function mountDriveRoutes(app) {
 		}
 		if (!allowed) return res.status(403).send("Tautan berkas tidak sah atau sudah tidak berlaku.");
 		const upload = await storeRepo.getUploadByCode(code);
+		if (!getEnv().driveEnabled) return res.status(503).send("Penyimpanan berkas belum dikonfigurasi.");
 		if (!upload || !upload.drive_file_id) return res.status(404).send("File tidak ditemukan.");
 		try {
 			const upstream = await streamDriveFile(upload.drive_file_id, req.headers.range);
@@ -9987,7 +9988,8 @@ function mountDriveRoutes(app) {
 			res.setHeader("Cache-Control", "private, no-store");
 			const buf = Buffer.from(await upstream.arrayBuffer());
 			res.send(buf);
-		} catch {
+		} catch (err) {
+			console.error(`[upload] gagal streaming ${code} (drive_file_id=${upload.drive_file_id}):`, err instanceof Error ? err.message : err);
 			res.status(502).send("Gagal mengambil file dari Google Drive.");
 		}
 	});

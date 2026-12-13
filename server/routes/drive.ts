@@ -229,6 +229,13 @@ export function mountDriveRoutes(app: express.Express): void {
     }
 
     const upload = await storeRepo.getUploadByCode(code);
+    // 503 (bukan 404) bila Drive tidak dikonfigurasi: ini kondisi server, bukan
+    // "berkas hilang". Sebelumnya kondisi ini jatuh ke 502 "gagal mengambil dari
+    // Drive" dan dikira gangguan Google. Diuji di lokal: env Drive kosong ->
+    // /api/upload/:code bertanda tangan dijawab 502, menyesatkan saat debug.
+    if (!getEnv().driveEnabled) {
+      return res.status(503).send('Penyimpanan berkas belum dikonfigurasi.');
+    }
     if (!upload || !upload.drive_file_id) {
       return res.status(404).send('File tidak ditemukan.');
     }
@@ -243,7 +250,13 @@ export function mountDriveRoutes(app: express.Express): void {
       res.setHeader('Cache-Control', 'private, no-store');
       const buf = Buffer.from(await upstream.arrayBuffer());
       res.send(buf);
-    } catch {
+    } catch (err) {
+      // Jangan telan alasannya: tanpa log ini, 502 di produksi tidak bisa
+      // dibedakan antara Drive mati, file dicabut izinnya, atau konfigurasi salah.
+      console.error(
+        `[upload] gagal streaming ${code} (drive_file_id=${upload.drive_file_id}):`,
+        err instanceof Error ? err.message : err,
+      );
       res.status(502).send('Gagal mengambil file dari Google Drive.');
     }
   });

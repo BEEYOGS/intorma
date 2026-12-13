@@ -1,8 +1,20 @@
 import React from 'react';
-import { Calculator, Home, LayoutGrid, PackageSearch, PlusSquare } from 'lucide-react';
+import { Calculator, Home, LayoutGrid, PackageSearch, PlusSquare, type LucideIcon } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 
-const MOBILE_TABS = [
+interface MobileTab {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  match: (path: string) => boolean;
+  /** Opsional: dipakai bila label visualnya ambigu bagi pembaca layar. */
+  ariaLabel?: string;
+}
+
+// Dianotasi eksplisit (bukan `as const`) agar `ariaLabel` opsional benar-benar
+// terlihat oleh tipe: dengan `as const`, tipe union tiap entri tidak memuat
+// kunci yang memang tidak ada di entri tersebut, dan tsc menolaknya.
+const MOBILE_TABS: MobileTab[] = [
   {
     href: '/',
     label: 'Beranda',
@@ -19,6 +31,9 @@ const MOBILE_TABS = [
     href: '/order',
     label: 'Pesan',
     icon: PlusSquare,
+    // Label "Pesan" ambigu dengan halaman percakapan `/pesan`. Ikon PlusSquare
+    // membuat maksudnya "buat pesanan baru", jadi nama aksesibelnya diperjelas.
+    ariaLabel: 'Buat pesanan baru',
     match: (path: string) => path === '/order' || path.startsWith('/order/'),
   },
   {
@@ -33,7 +48,7 @@ const MOBILE_TABS = [
     icon: PackageSearch,
     match: (path: string) => path === '/lacak' || path.startsWith('/lacak/'),
   },
-] as const;
+];
 
 export function MobileBottomNav() {
   const { location } = useApp();
@@ -56,6 +71,7 @@ export function MobileBottomNav() {
               key={tab.href}
               href={tab.href}
               aria-current={active ? 'page' : undefined}
+              aria-label={tab.ariaLabel}
               className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
             >
               {active && (
