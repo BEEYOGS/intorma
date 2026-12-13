@@ -477,3 +477,29 @@ npm run build-> exit 0
   antrean "kirim setelah jam tenang", itu pekerjaan terpisah yang butuh kolom status + cron.
 - Zona waktu belum bisa dipilih dari UI (memakai default `Asia/Jakarta`). API sudah menerima
   nilai lain bila dikirim.
+
+### Verifikasi produksi (setelah deploy e30f29c)
+
+```
+/api/health              -> JSON, commit e30f29c8, db postgres
+/api/push/config         -> configured:true, publicKey BAav2P2p... (stabil)
+/api/inbox    (anonim)   -> 403
+/api/notifications/preferences (anonim) -> 401
+/api/chat/conversations (anonim) -> 401
+```
+
+Kode jam tenang **benar-benar ada di produksi**: dimuat dari
+`/assets/NotificationCenter-DR5TnCS0.js` (200, `application/javascript`, 13.399 byte) yang
+memuat `Jam tenang`, `quiet_hours_enabled`, `quiet_start`, default `Asia/Jakarta`.
+
+**Kesalahan verifikasi yang saya buat di putaran ini.** Saya mencari string "Jam tenang" di
+`dist/assets/index-*.js` dan di `index-DlCBA6wa.js` produksi, tidak menemukannya, dan sempat
+menyimpulkan kode tidak ter-deploy. Dua sebabnya: (a) `NotificationCenter` adalah chunk
+*terpisah* yang di-lazy-load, bukan bagian bundel utama; (b) nama berkas yang saya tebak dari
+tab lama sudah tidak ada di build baru — server membalas `index.html` (200, `text/html`) untuk
+aset yang tidak ada, sehingga halaman tampak kosong. Nama chunk harus dibaca dari bundel utama
+produksi, bukan ditebak.
+
+**Belum terverifikasi di produksi:** render blok "Jam tenang" di halaman admin produksi. Saya
+tidak punya kredensial admin produksi dan tidak akan mencoba menebaknya. Yang terbukti di
+produksi: berkas kode terkirim utuh + API produksi sehat.
