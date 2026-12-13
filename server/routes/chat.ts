@@ -7,14 +7,36 @@
 import express from 'express';
 import { normalizeWA } from '../../src/lib/format';
 import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
+import { uploadFileAccessToken } from '../gateways/drive';
 import { deliverPush } from '../gateways/push';
 import { isConversationId, resolveChatCaller, type ChatCaller } from '../lib/chat-auth';
 import { badRequest, forbidden, notFound, unauthorized } from '../lib/responses';
 import { writeLimiter } from '../lib/rate-limit';
 import { logger } from '../logger';
-import { storeRepo, type ChatConversationRecord } from '../store';
+import { storeRepo, type ChatConversationRecord, type ChatMessageRecord } from '../store';
 
 const MAX_CLIENT_MESSAGE_ID = 80;
+
+/** Pola kode upload (lihat routes/drive.ts: `u` + sesi + timestamp base36). */
+const ATTACHMENT_CODE_PATTERN = /^[A-Za-z0-9_-]{2,64}$/;
+
+/**
+ * Tambahkan URL bertanda tangan pada metadata lampiran.
+ *
+ * Kode upload bukan rahasia (mudah ditebak), jadi unduhan harus lewat
+ * `?t=<HMAC>`; identitas pemanggil tidak dipakai untuk menyusun tautan ini
+ * karena penerima cukup menjadi anggota percakapan untuk membacanya.
+ */
+function withAttachmentUrl<T extends ChatMessageRecord>(message: T): T {
+  if (!message.attachment) return message;
+  return {
+    ...message,
+    attachment: {
+      ...message.attachment,
+      url: `/api/upload/${message.attachment.code}?t=${uploadFileAccessToken(message.attachment.code)}`,
+    },
+  };
+}
 
 function parseLimit(raw: unknown, fallback: number): number {
   const value = Number(raw);
@@ -145,6 +167,7 @@ export function mountChatRoutes(app: express.Express): void {
     res.set('cache-control', 'no-store');
     res.json({
       ...page,
+      messages: page.messages.map(withAttachmentUrl),
       viewer: { role: caller.role, name: await displayNameFor(caller) },
     });
   });
@@ -158,13 +181,43 @@ export function mountChatRoutes(app: express.Express): void {
       return badRequest(res, 'Percakapan ini sudah ditutup. Hubungi studio lewat WhatsApp.');
     }
     const body = normalizeMessageBody(req.body?.body);
-    const bodyError = messageBodyError(body);
+    const attachmentCode = String(req.body?.attachmentCode ?? '').trim();
+    if (attachmentCode && !ATTACHMENT_CODE_PATTERN.test(attachmentCode)) {
+      return badRequest(res, 'Kode lampiran tidak valid.');
+    }
+    // Pesan boleh hanya berisi lampiran — body kosong hanya ditolak bila
+    // tidak ada lampiran sama sekali.
+    const bodyError = attachmentCode ? null : messageBodyError(body);
     if (bodyError) return badRequest(res, bodyError);
     const rawClientId = String(req.body?.clientMessageId ?? '').trim();
     if (rawClientId && !/^[A-Za-z0-9_-]{8,80}$/.test(rawClientId)) {
       return badRequest(res, 'ID pesan klien tidak valid.');
     }
     const clientMessageId = rawClientId.slice(0, MAX_CLIENT_MESSAGE_ID) || null;
+
+    // KEPEMILIKAN LAMPIRAN: pesan melekat pada percakapan, jadi kewenangan
+    // mengirim sudah dicek lewat ownedConversation. Yang tersisa: berkasnya
+    // milik pemanggil. Pelanggan hanya boleh melampirkan berkas milik
+    // nomornya sendiri; admin dipercaya untuk berkas apa pun (upload admin
+    // maupun berkas pelanggan yang sudah dikirim ke percakapan).
+    let attachment: { code: string; name: string; mime: string; size: number } | null = null;
+    if (attachmentCode) {
+      const upload = await storeRepo.getUploadByCode(attachmentCode);
+      if (!upload) return notFound(res, 'Berkas lampiran tidak ditemukan.');
+      if (
+        caller.role === 'customer' &&
+        normalizeWA(String(upload.owner_wa ?? '')) !== caller.ref
+      ) {
+        return forbidden(res, 'Lampiran hanya boleh berkas milik nomor WhatsApp Anda.');
+      }
+      attachment = {
+        code: upload.code,
+        name: upload.file_name,
+        mime: upload.mime,
+        size: upload.size,
+      };
+    }
+
     const senderName = await displayNameFor(caller);
     const result = await storeRepo.createChatMessage({
       conversationId: conversation.id,
@@ -172,9 +225,12 @@ export function mountChatRoutes(app: express.Express): void {
       senderName,
       body,
       clientMessageId,
+      attachment,
     });
 
     if (result.created) {
+      const messageText =
+        body || (attachment ? `Lampiran: ${attachment.name}` : '');
       const recipient: ChatCaller =
         caller.role === 'admin'
           ? {
@@ -197,20 +253,20 @@ export function mountChatRoutes(app: express.Express): void {
               caller.role === 'admin'
                 ? 'Pesan baru dari in.torma'
                 : `Pesan baru dari ${conversation.customer_name || 'pelanggan'}`,
-            body: messageSnippet(body, 180),
+            body: messageSnippet(messageText, 180),
             resourceType: 'chat',
             resourceId: conversation.id,
             dedupeKey: `chat:${result.message.id}:${recipient.role}:${recipient.ref}`,
           })
           .catch(logger.swallow(null, { msg: 'createNotification failed (chat)' }));
       }
-      await sendChatPush(conversation, recipient, senderName, body).catch(
+      await sendChatPush(conversation, recipient, senderName, messageText).catch(
         logger.swallow(undefined, { msg: 'sendChatPush failed' }),
       );
     }
 
     res.status(201).json({
-      message: result.message,
+      message: withAttachmentUrl(result.message),
       created: result.created,
     });
   });
@@ -245,7 +301,7 @@ export function mountChatRoutes(app: express.Express): void {
     res.set('cache-control', 'no-store');
     res.json({
       conversation: page?.conversation ?? { ...conversation, unread_count: 0, last_message: '', last_sender: null },
-      messages: page?.messages ?? [],
+      messages: (page?.messages ?? []).map(withAttachmentUrl),
     });
   });
 }

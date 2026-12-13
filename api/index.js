@@ -3578,40 +3578,6 @@ async function ensureNeonSchema(sql, databaseUrl) {
     on order_proofs (order_code, version)`);
 			await sql.query(`create index if not exists order_proofs_status_idx
     on order_proofs (status, created_at)`);
-			await sql.query(`create table if not exists chat_conversations (
-    id uuid primary key,
-    customer_wa text not null unique,
-    customer_name text not null default '',
-    subject text not null default '',
-    status text not null default 'open' check (status in ('open', 'closed')),
-    last_message_at timestamptz not null default now(),
-    created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now()
-  )`);
-			await sql.query(`create index if not exists chat_conversations_recent_idx
-    on chat_conversations (last_message_at desc)`);
-			await sql.query(`create table if not exists chat_conversation_members (
-    conversation_id uuid not null references chat_conversations(id) on delete cascade,
-    member_type text not null check (member_type in ('customer', 'studio')),
-    member_ref text not null,
-    last_read_at timestamptz not null default now(),
-    joined_at timestamptz not null default now(),
-    primary key (conversation_id, member_type, member_ref)
-  )`);
-			await sql.query(`create table if not exists chat_messages (
-    id bigserial primary key,
-    conversation_id uuid not null references chat_conversations(id) on delete cascade,
-    sender text not null check (sender in ('customer', 'studio')),
-    sender_name text not null default '',
-    body text not null,
-    client_message_id text,
-    created_at timestamptz not null default now()
-  )`);
-			await sql.query(`create index if not exists chat_messages_conversation_idx
-    on chat_messages (conversation_id, id desc)`);
-			await sql.query(`create unique index if not exists chat_messages_client_key
-    on chat_messages (conversation_id, client_message_id)
-    where client_message_id is not null`);
 			await sql.query(`create table if not exists notifications (
     id bigserial primary key,
     recipient_type text not null check (recipient_type in ('admin', 'customer')),
@@ -3707,10 +3673,18 @@ async function ensureNeonSchema(sql, databaseUrl) {
 	return schemaInitPromise;
 }
 /**
-* DDL tabel chat. Sengaja identik dengan db/migrations/0002-chat.sql; berkas
-* migrasi adalah sumber yang diuji (server/chat-schema.test.ts), dan blok ini
-* menjalankan skema yang sama saat aplikasi start agar lingkungan baru tidak
-* perlu langkah manual. Semua pernyataan aditif dan idempoten.
+* DDL tabel chat — sumber tunggal saat start. Konvergen dengan rangkaian
+* migrasi db/migrations/0002-chat.sql + 0006-chat-attachments.sql
+* (dijaga server/chat-schema-parity.test.ts).
+*
+* SEJARAH PENYIMPANGAN (jangan diulang): 0002 membuat `chat_messages` ber-id
+* percakapan TEXT dengan kolom sender_role/sender_key, sedangkan kode sejak
+* c90834a memakai `chat_conversations` (uuid) + kolom sender/sender_name.
+* Pemasangan lama bisa memegang salah satu bentuk. Blok ini menyatukan
+* keduanya secara aditif: kolom baru ditambah jika belum ada, `sender_role`
+* dilonggarkan (boleh null) supaya insert bentuk baru tidak patah, dan FK
+* `chat_messages -> conversations` bentuk lama dilepas agar id uuid
+* `chat_conversations` tidak melanggar integritas. Semua idempoten.
 */
 async function ensureChatSchema(sql) {
 	await sql.query(`create table if not exists conversations (
@@ -3735,20 +3709,69 @@ async function ensureChatSchema(sql) {
     primary key (conversation_id, role, member_key)
   )`);
 	await sql.query("create index if not exists conversation_members_member_idx on conversation_members (role, member_key)");
+	await sql.query(`create table if not exists chat_conversations (
+    id uuid primary key,
+    customer_wa text not null unique,
+    customer_name text not null default '',
+    subject text not null default '',
+    status text not null default 'open' check (status in ('open', 'closed')),
+    last_message_at timestamptz not null default now(),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create index if not exists chat_conversations_recent_idx
+    on chat_conversations (last_message_at desc)`);
+	await sql.query(`create table if not exists chat_conversation_members (
+    conversation_id uuid not null references chat_conversations (id) on delete cascade,
+    member_type text not null check (member_type in ('customer', 'studio')),
+    member_ref text not null,
+    last_read_at timestamptz not null default now(),
+    joined_at timestamptz not null default now(),
+    primary key (conversation_id, member_type, member_ref)
+  )`);
 	await sql.query(`create table if not exists chat_messages (
     id bigserial primary key,
-    conversation_id text not null references conversations (id) on delete cascade,
-    sender_role text not null,
-    sender_key text not null default '',
+    conversation_id uuid not null references chat_conversations (id) on delete cascade,
+    sender text not null check (sender in ('customer', 'studio')),
+    sender_name text not null default '',
     body text not null,
     client_message_id text,
     created_at timestamptz not null default now(),
     edited_at timestamptz,
-    deleted_at timestamptz
+    deleted_at timestamptz,
+    sender_role text not null default '',
+    sender_key text not null default '',
+    attachment_code text,
+    attachment_name text,
+    attachment_mime text,
+    attachment_size bigint
   )`);
+	await sql.query(`alter table chat_messages add column if not exists sender text`);
+	await sql.query(`alter table chat_messages add column if not exists sender_name text not null default ''`);
+	await sql.query(`alter table chat_messages add column if not exists sender_role text not null default ''`);
+	await sql.query(`alter table chat_messages add column if not exists sender_key text not null default ''`);
+	await sql.query(`alter table chat_messages add column if not exists attachment_code text`);
+	await sql.query(`alter table chat_messages add column if not exists attachment_name text`);
+	await sql.query(`alter table chat_messages add column if not exists attachment_mime text`);
+	await sql.query(`alter table chat_messages add column if not exists attachment_size bigint`);
+	await sql.query(`alter table chat_messages alter column sender_role drop not null`);
+	await sql.query(`do $do$
+  begin
+    if exists (
+      select 1 from pg_constraint c
+      join pg_class t on t.oid = c.conrelid
+      join pg_class r on r.oid = c.confrelid
+      where c.contype = 'f'
+        and t.relname = 'chat_messages'
+        and r.relname = 'conversations'
+    ) then
+      alter table chat_messages drop constraint chat_messages_conversation_id_fkey;
+    end if;
+  end
+  $do$`);
 	await sql.query("create index if not exists chat_messages_conversation_created_idx on chat_messages (conversation_id, created_at desc, id desc)");
-	await sql.query(`create unique index if not exists chat_messages_client_id_idx
-    on chat_messages (conversation_id, sender_role, sender_key, client_message_id)
+	await sql.query(`create unique index if not exists chat_messages_client_key
+    on chat_messages (conversation_id, client_message_id)
     where client_message_id is not null`);
 	await sql.query(`create index if not exists chat_messages_unread_idx
     on chat_messages (conversation_id, created_at)
@@ -3956,6 +3979,7 @@ function mapChatConversationRow(row) {
 	};
 }
 function mapChatMessageRow(row) {
+	const attachmentCode = row.attachment_code ? String(row.attachment_code) : "";
 	return {
 		id: String(row.id),
 		conversation_id: String(row.conversation_id),
@@ -3963,7 +3987,13 @@ function mapChatMessageRow(row) {
 		sender_name: String(row.sender_name ?? ""),
 		body: String(row.body ?? ""),
 		client_message_id: row.client_message_id ? String(row.client_message_id) : null,
-		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+		attachment: attachmentCode ? {
+			code: attachmentCode,
+			name: String(row.attachment_name ?? "lampiran"),
+			mime: String(row.attachment_mime ?? "application/octet-stream"),
+			size: Number(row.attachment_size ?? 0) || 0
+		} : null
 	};
 }
 function mapNotificationRow(row) {
@@ -3984,6 +4014,12 @@ function mapNotificationRow(row) {
 }
 function chatSenderFor(viewer) {
 	return viewer.role === "admin" ? "studio" : "customer";
+}
+/** Pesan lampiran-saja tetap perlu potongan teks di daftar percakapan. */
+function chatLastMessageLabel(body, attachment) {
+	if (body) return body;
+	if (attachment) return `Lampiran: ${attachment.name}`;
+	return "";
 }
 function mapPgOrderProof(row) {
 	const status = String(row.status ?? "");
@@ -6316,12 +6352,17 @@ var storeRepo = {
 		if (!sql) {
 			const messages = readLocalStore().chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
 			const last = messages[messages.length - 1];
-			lastMessage = last?.body ?? "";
+			lastMessage = chatLastMessageLabel(last?.body ?? "", last?.attachment ?? null);
 			lastSender = last?.sender ?? null;
 		} else {
-			const rows = await sql.query(`select body, sender from chat_messages
+			const rows = await sql.query(`select body, sender, attachment_code, attachment_name from chat_messages
          where conversation_id = $1 order by id desc limit 1`, [conversation.id]);
-			lastMessage = String(rows[0]?.body ?? "");
+			lastMessage = chatLastMessageLabel(String(rows[0]?.body ?? ""), rows[0]?.attachment_code ? {
+				code: String(rows[0].attachment_code),
+				name: String(rows[0].attachment_name ?? "lampiran"),
+				mime: "",
+				size: 0
+			} : null);
 			lastSender = rows[0]?.sender === "studio" ? "studio" : rows[0] ? "customer" : null;
 		}
 		return {
@@ -6345,7 +6386,7 @@ var storeRepo = {
 				return {
 					...conversation,
 					unread_count: messages.filter((message) => message.sender !== sender && message.created_at > since).length,
-					last_message: last?.body ?? "",
+					last_message: chatLastMessageLabel(last?.body ?? "", last?.attachment ?? null),
 					last_sender: last?.sender ?? null
 				};
 			});
@@ -6361,10 +6402,12 @@ var storeRepo = {
              ), c.created_at)
          ), 0)::int as unread_count,
          coalesce(lm.body, '') as last_message,
+         coalesce(lm.attachment_code, '') as last_attachment_code,
+         coalesce(lm.attachment_name, '') as last_attachment_name,
          lm.sender as last_sender
        from chat_conversations c
        left join lateral (
-         select body, sender from chat_messages
+         select body, sender, attachment_code, attachment_name from chat_messages
          where conversation_id = c.id order by id desc limit 1
        ) lm on true
        where ($4 = '' or c.customer_wa = $4)
@@ -6378,7 +6421,12 @@ var storeRepo = {
 		])).map((row) => ({
 			...mapChatConversationRow(row),
 			unread_count: Number(row.unread_count ?? 0),
-			last_message: String(row.last_message ?? ""),
+			last_message: chatLastMessageLabel(String(row.last_message ?? ""), String(row.last_attachment_code ?? "") ? {
+				code: String(row.last_attachment_code),
+				name: String(row.last_attachment_name ?? "lampiran"),
+				mime: "",
+				size: 0
+			} : null),
 			last_sender: row.last_sender === "studio" ? "studio" : row.last_sender ? "customer" : null
 		}));
 	},
@@ -6421,6 +6469,12 @@ var storeRepo = {
 	async createChatMessage(input) {
 		const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
 		const clientMessageId = String(input.clientMessageId ?? "").trim().slice(0, 80) || null;
+		const attachment = input.attachment && input.attachment.code ? {
+			code: String(input.attachment.code).slice(0, 64),
+			name: String(input.attachment.name ?? "lampiran").slice(0, 160),
+			mime: String(input.attachment.mime ?? "application/octet-stream").slice(0, 120),
+			size: Math.max(0, Math.floor(Number(input.attachment.size ?? 0) || 0))
+		} : null;
 		const sql = await getReadySql();
 		if (!sql) {
 			const store = readLocalStore();
@@ -6439,7 +6493,8 @@ var storeRepo = {
 				sender_name: String(input.senderName ?? "").trim().slice(0, 80),
 				body,
 				client_message_id: clientMessageId,
-				created_at: now
+				created_at: now,
+				attachment
 			};
 			store.chatMessages = [...store.chatMessages, message].slice(-2e4);
 			const conversation = store.chatConversations.find((row) => row.id === input.conversationId);
@@ -6455,8 +6510,9 @@ var storeRepo = {
 		}
 		return sql.transaction(async (tx) => {
 			const rows = await tx.query(`insert into chat_messages
-           (conversation_id, sender, sender_name, body, client_message_id)
-         values ($1, $2, $3, $4, $5)
+           (conversation_id, sender, sender_name, body, client_message_id,
+            attachment_code, attachment_name, attachment_mime, attachment_size)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          on conflict (conversation_id, client_message_id)
            where client_message_id is not null do nothing
          returning *`, [
@@ -6464,7 +6520,11 @@ var storeRepo = {
 				input.sender,
 				String(input.senderName ?? "").trim().slice(0, 80),
 				body,
-				clientMessageId
+				clientMessageId,
+				attachment?.code ?? null,
+				attachment?.name ?? null,
+				attachment?.mime ?? null,
+				attachment?.size ?? null
 			]);
 			if (!rows[0]) return {
 				message: mapChatMessageRow((await tx.query(`select * from chat_messages
@@ -7771,8 +7831,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "e943dc59",
-		builtAt: "2026-12-13T13:04:59.062Z",
+		commit: "e2353392",
+		builtAt: "2026-12-13T14:59:12.970Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11323,6 +11383,25 @@ function isConversationId(value) {
 }
 // server/routes/chat.ts
 var MAX_CLIENT_MESSAGE_ID = 80;
+/** Pola kode upload (lihat routes/drive.ts: `u` + sesi + timestamp base36). */
+var ATTACHMENT_CODE_PATTERN = /^[A-Za-z0-9_-]{2,64}$/;
+/**
+* Tambahkan URL bertanda tangan pada metadata lampiran.
+*
+* Kode upload bukan rahasia (mudah ditebak), jadi unduhan harus lewat
+* `?t=<HMAC>`; identitas pemanggil tidak dipakai untuk menyusun tautan ini
+* karena penerima cukup menjadi anggota percakapan untuk membacanya.
+*/
+function withAttachmentUrl(message) {
+	if (!message.attachment) return message;
+	return {
+		...message,
+		attachment: {
+			...message.attachment,
+			url: `/api/upload/${message.attachment.code}?t=${uploadFileAccessToken(message.attachment.code)}`
+		}
+	};
+}
 function parseLimit$1(raw, fallback) {
 	const value = Number(raw);
 	return Number.isFinite(value) ? Math.max(1, Math.min(60, Math.floor(value))) : fallback;
@@ -11420,6 +11499,7 @@ function mountChatRoutes(app) {
 		res.set("cache-control", "no-store");
 		res.json({
 			...page,
+			messages: page.messages.map(withAttachmentUrl),
 			viewer: {
 				role: caller.role,
 				name: await displayNameFor(caller)
@@ -11433,20 +11513,36 @@ function mountChatRoutes(app) {
 		if (!conversation) return notFound(res, "Percakapan tidak ditemukan.");
 		if (conversation.status === "closed") return badRequest(res, "Percakapan ini sudah ditutup. Hubungi studio lewat WhatsApp.");
 		const body = normalizeMessageBody(req.body?.body);
-		const bodyError = messageBodyError(body);
+		const attachmentCode = String(req.body?.attachmentCode ?? "").trim();
+		if (attachmentCode && !ATTACHMENT_CODE_PATTERN.test(attachmentCode)) return badRequest(res, "Kode lampiran tidak valid.");
+		const bodyError = attachmentCode ? null : messageBodyError(body);
 		if (bodyError) return badRequest(res, bodyError);
 		const rawClientId = String(req.body?.clientMessageId ?? "").trim();
 		if (rawClientId && !/^[A-Za-z0-9_-]{8,80}$/.test(rawClientId)) return badRequest(res, "ID pesan klien tidak valid.");
 		const clientMessageId = rawClientId.slice(0, MAX_CLIENT_MESSAGE_ID) || null;
+		let attachment = null;
+		if (attachmentCode) {
+			const upload = await storeRepo.getUploadByCode(attachmentCode);
+			if (!upload) return notFound(res, "Berkas lampiran tidak ditemukan.");
+			if (caller.role === "customer" && normalizeWA(String(upload.owner_wa ?? "")) !== caller.ref) return forbidden(res, "Lampiran hanya boleh berkas milik nomor WhatsApp Anda.");
+			attachment = {
+				code: upload.code,
+				name: upload.file_name,
+				mime: upload.mime,
+				size: upload.size
+			};
+		}
 		const senderName = await displayNameFor(caller);
 		const result = await storeRepo.createChatMessage({
 			conversationId: conversation.id,
 			sender: caller.role === "admin" ? "studio" : "customer",
 			senderName,
 			body,
-			clientMessageId
+			clientMessageId,
+			attachment
 		});
 		if (result.created) {
+			const messageText = body || (attachment ? `Lampiran: ${attachment.name}` : "");
 			const recipient = caller.role === "admin" ? {
 				role: "customer",
 				ref: conversation.customer_wa,
@@ -11466,15 +11562,15 @@ function mountChatRoutes(app) {
 				recipientRef: recipient.ref,
 				kind: "chat",
 				title: caller.role === "admin" ? "Pesan baru dari in.torma" : `Pesan baru dari ${conversation.customer_name || "pelanggan"}`,
-				body: messageSnippet(body, 180),
+				body: messageSnippet(messageText, 180),
 				resourceType: "chat",
 				resourceId: conversation.id,
 				dedupeKey: `chat:${result.message.id}:${recipient.role}:${recipient.ref}`
 			}).catch(logger.swallow(null, { msg: "createNotification failed (chat)" }));
-			await sendChatPush(conversation, recipient, senderName, body).catch(logger.swallow(void 0, { msg: "sendChatPush failed" }));
+			await sendChatPush(conversation, recipient, senderName, messageText).catch(logger.swallow(void 0, { msg: "sendChatPush failed" }));
 		}
 		res.status(201).json({
-			message: result.message,
+			message: withAttachmentUrl(result.message),
 			created: result.created
 		});
 	});
@@ -11510,7 +11606,7 @@ function mountChatRoutes(app) {
 				last_message: "",
 				last_sender: null
 			},
-			messages: page?.messages ?? []
+			messages: (page?.messages ?? []).map(withAttachmentUrl)
 		});
 	});
 }

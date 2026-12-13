@@ -362,9 +362,10 @@ export const api = {
     }),
 
   // Sesi upload sekarang butuh identitas pemesan (lihat server/routes/drive.ts).
-  getUploadSession: (customerWa: string) =>
+  // Tanpa nomor (untuk admin), identitas dibawa bearer token.
+  getUploadSession: (customerWa?: string) =>
     requestJson<{ token: string; drive: boolean }>('/api/upload/session', {
-      headers: { 'x-customer-wa': customerWa },
+      headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
     }),
 
   initDriveUpload: (
@@ -801,13 +802,16 @@ export const api = {
     body: string,
     clientMessageId: string,
     customerWa?: string,
+    attachmentCode?: string | null,
   ) =>
     requestJson<{ message: ChatMessage; created: boolean }>(
       `/api/chat/conversations/${encodeURIComponent(id)}/messages`,
       {
         method: 'POST',
         headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
-        body: JSON.stringify({ body, clientMessageId }),
+        body: JSON.stringify(
+          attachmentCode ? { body, clientMessageId, attachmentCode } : { body, clientMessageId },
+        ),
       },
     ),
 

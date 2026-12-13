@@ -35,8 +35,18 @@ after(async () => {
 interface ApiBody {
   error?: string;
   conversation?: { id: string; customer_wa: string; unread_count: number };
-  conversations?: Array<{ id: string; customer_wa: string; unread_count: number }>;
-  message?: { id: string; body: string; client_message_id: string | null };
+  conversations?: Array<{ id: string; customer_wa: string; unread_count: number; last_message: string }>;
+  message?: {
+    id: string;
+    body: string;
+    client_message_id: string | null;
+    attachment?: { code: string; name: string; mime: string; size: number; url: string } | null;
+  };
+  messages?: Array<{
+    id: string;
+    body: string;
+    attachment?: { code: string; name: string; mime: string; size: number; url: string } | null;
+  }>;
   created?: boolean;
   total?: number;
   items?: Array<{ id: string; kind: string; read_at: string | null }>;
@@ -217,4 +227,118 @@ test('percakapan dan notifikasi menegakkan kepemilikan pelanggan serta idempoten
     headers: { 'x-customer-wa': waA },
   });
   assert.equal(unread.body.total, 0);
+});
+
+test('lampiran chat: kepemilikan berkas, pesan lampiran-saja, dan URL bertanda tangan', async () => {
+  const waA = '081200000011';
+  const waB = '081200000012';
+  await createOrder('Pelanggan Lampiran', waA);
+  await createOrder('Pelanggan Lain', waB);
+
+  const { storeRepo } = await import('../store');
+  await storeRepo.recordUpload({
+    code: 'uOWN0001',
+    file_name: 'desain-final.png',
+    mime: 'image/png',
+    size: 2048,
+    drive_file_id: null,
+    drive_web_link: null,
+    owner_wa: '6281200000011',
+    claimable_until: null,
+  });
+  await storeRepo.recordUpload({
+    code: 'uFOR0001',
+    file_name: 'bukan-milik.png',
+    mime: 'image/png',
+    size: 512,
+    drive_file_id: null,
+    drive_web_link: null,
+    owner_wa: '6281200000012',
+    claimable_until: null,
+  });
+
+  const opened = await call('/api/chat/conversations', {
+    method: 'POST',
+    headers: { 'x-customer-wa': waA },
+    body: JSON.stringify({}),
+  });
+  assert.equal(opened.status, 201);
+  const conversationId = opened.body.conversation?.id;
+  assert.ok(conversationId);
+  const send = (payload: Record<string, unknown>, headers: Record<string, string> = { 'x-customer-wa': waA }) =>
+    call(`/api/chat/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+
+  // Kode lampiran formatnya tidak sah.
+  const badCode = await send({ body: 'lihat ini', attachmentCode: '!! bukan kode !!', clientMessageId: 'attach-0001' });
+  assert.equal(badCode.status, 400);
+
+  // Berkas tidak ada.
+  const missing = await send({ body: 'lihat ini', attachmentCode: 'uMISSING', clientMessageId: 'attach-0002' });
+  assert.equal(missing.status, 404);
+
+  // Berkas milik pelanggan lain: ditolak meski pemanggil anggota percakapan.
+  const stolen = await send({ body: 'lihat ini', attachmentCode: 'uFOR0001', clientMessageId: 'attach-0003' });
+  assert.equal(stolen.status, 403);
+  assert.ok((stolen.body.error ?? '').includes('milik'));
+
+  // Berkas milik sendiri + body kosong: pesan lampiran-saja harus diterima.
+  const sent = await send({ body: ' ', attachmentCode: 'uOWN0001', clientMessageId: 'attach-0004' });
+  assert.equal(sent.status, 201);
+  assert.equal(sent.body.created, true);
+  assert.equal(sent.body.message?.attachment?.code, 'uOWN0001');
+  assert.equal(sent.body.message?.attachment?.name, 'desain-final.png');
+  assert.equal(sent.body.message?.attachment?.size, 2048);
+  assert.match(
+    sent.body.message?.attachment?.url ?? '',
+    /^\/api\/upload\/uOWN0001\?t=[0-9a-f]{32}$/,
+    'URL lampiran harus bertanda tangan HMAC',
+  );
+
+  // Tanpa lampiran, body kosong tetap ditolak (regresi validasi lama).
+  const emptyNoAttachment = await send({ body: ' ', clientMessageId: 'attach-0005' });
+  assert.equal(emptyNoAttachment.status, 400);
+
+  // Idempotensi tetap berlaku untuk pesan berlampiran.
+  const replay = await send({ body: ' ', attachmentCode: 'uOWN0001', clientMessageId: 'attach-0004' });
+  assert.equal(replay.status, 201);
+  assert.equal(replay.body.created, false);
+  assert.equal(replay.body.message?.id, sent.body.message?.id);
+
+  // Riwayat pesan memuat lampiran dengan URL bertanda tangan, dan daftar
+  // percakapan menampilkan label "Lampiran: ..." untuk pesan tanpa teks.
+  const history = await call(`/api/chat/conversations/${conversationId}/messages`, {
+    headers: { 'x-customer-wa': waA },
+  });
+  assert.equal(history.status, 200);
+  const withAttachment = history.body.messages?.find((m) => m.attachment);
+  assert.equal(withAttachment?.attachment?.code, 'uOWN0001');
+  assert.match(withAttachment?.attachment?.url ?? '', /^\/api\/upload\//);
+
+  const list = await call('/api/chat/conversations', { headers: { 'x-customer-wa': waA } });
+  const summary = list.body.conversations?.find((c) => c.id === conversationId);
+  assert.equal(summary?.last_message, 'Lampiran: desain-final.png');
+
+  // Tautan bertanda tangan diterima (bukan 403); berkas tanpa Drive membalas
+  // 404 karena memang tidak bisa dialirkan. Tanpa tanda tangan → 403.
+  const signed = await fetch(`${baseUrl}${sent.body.message?.attachment?.url}`);
+  assert.equal(signed.status, 404);
+  const unsigned = await fetch(`${baseUrl}/api/upload/uOWN0001`);
+  assert.equal(unsigned.status, 403);
+
+  // Admin boleh melampirkan berkas milik pelanggan di percakapan itu.
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'chat-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const adminAttach = await send(
+    { body: 'Berkasnya sudah kami terima, dicek ya.', attachmentCode: 'uOWN0001', clientMessageId: 'attach-0006' },
+    { authorization: `Bearer ${login.body.token}` },
+  );
+  assert.equal(adminAttach.status, 201);
+  assert.equal(adminAttach.body.message?.attachment?.code, 'uOWN0001');
 });

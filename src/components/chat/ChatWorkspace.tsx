@@ -3,11 +3,14 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
+  Download,
   Loader2,
   MessageSquare,
+  Paperclip,
   Plus,
   RefreshCw,
   Search,
+  X,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatWaDisplay } from '../../lib/format';
@@ -15,7 +18,7 @@ import { messageTime } from '../../lib/messages';
 import { relativeTimeLabel } from '../../lib/live-time';
 import { announceNotificationsChanged } from '../../lib/notifications';
 import { AppLink } from '../../lib/router';
-import type { ChatConversation, ChatMessage } from '../../lib/types';
+import type { ChatConversation, ChatMessage, ChatMessageAttachment } from '../../lib/types';
 import { ErrorState, LoadingSkeleton } from '../ui/EmptyState';
 import { useToast } from '../ui/Toast';
 
@@ -67,6 +70,81 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
   );
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+/** Berkas yang sudah terunggah dan siap dilampirkan pada pesan berikutnya. */
+interface PendingAttachment {
+  code: string;
+  name: string;
+  mime: string;
+  size: number;
+  /** URL blob lokal untuk pratinjau optimistic. */
+  previewUrl: string;
+}
+
+function putFileToDrive(
+  uploadUrl: string,
+  file: File,
+): Promise<{ id: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const json = JSON.parse(xhr.responseText || '{}') as { id?: string };
+          if (json.id) {
+            resolve({ id: json.id });
+            return;
+          }
+        } catch {
+          /* jatuh ke reject di bawah */
+        }
+        reject(new Error('Respons Google Drive tidak menyertakan ID file.'));
+      } else {
+        reject(new Error('Unggah berkas ke Google Drive gagal.'));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Unggah berkas ke Google Drive gagal.'));
+    xhr.send(file);
+  });
+}
+
+/** Kartu lampiran pada bubble pesan: pratinjau gambar + tautan unduh. */
+function MessageAttachmentCard({ attachment }: { attachment: ChatMessageAttachment }) {
+  const isImage = Boolean(attachment.url) && attachment.mime.startsWith('image/');
+  return (
+    <div className="mt-1.5 first:mt-0">
+      {isImage && (
+        <img
+          src={attachment.url}
+          alt={`Pratinjau ${attachment.name}`}
+          loading="lazy"
+          className="max-h-48 w-auto max-w-full rounded-[var(--radius-md)] border border-[var(--border)] object-contain"
+        />
+      )}
+      <a
+        href={attachment.url || undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative mt-1.5 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+        title={`Unduh ${attachment.name}`}
+      >
+        <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+        <span className="max-w-40 truncate text-[11px] font-medium">{attachment.name}</span>
+        <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+          {formatFileSize(attachment.size)}
+        </span>
+      </a>
+    </div>
+  );
+}
+
 export function ChatWorkspace({
   mode,
   customerWa,
@@ -89,12 +167,15 @@ export function ChatWorkspace({
   const [query, setQuery] = useState('');
   const [composer, setComposer] = useState('');
   const [sending, setSending] = useState(false);
+  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const [attaching, setAttaching] = useState(false);
   const [newWa, setNewWa] = useState('');
   const [opening, setOpening] = useState(false);
   const [newError, setNewError] = useState('');
   const [mobileThread, setMobileThread] = useState(Boolean(initialConversationId));
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const stickToBottom = useRef(true);
   const activeIdRef = useRef<string | null>(activeId);
   const loadedRef = useRef(false);
@@ -271,9 +352,62 @@ export function ChatWorkspace({
     }
   };
 
+  const clearAttachment = () => {
+    if (attachment) URL.revokeObjectURL(attachment.previewUrl);
+    setAttachment(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleAttachFile = async (file: File | null) => {
+    if (!file || attaching || sending) return;
+    if (file.size > 200 * 1024 * 1024) {
+      showToast('Ukuran berkas maksimal 200 MB.', 'error');
+      return;
+    }
+    setAttaching(true);
+    try {
+      // Identitas: pelanggan lewat nomor WA tersimpan, admin lewat bearer
+      // token. Token sesi upload membawa identitas bertanda tangan, jadi
+      // berkas yang diunggah tercatat milik pemanggil (lihat routes/drive.ts).
+      const session = await api.getUploadSession(mode === 'customer' ? customerWa : undefined);
+      if (!session.drive || !session.token) {
+        throw new Error('Penyimpanan berkas belum aktif. Hubungi studio lewat WhatsApp.');
+      }
+      const init = await api.initDriveUpload(session.token, {
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        fileSize: file.size,
+      });
+      const uploaded = await putFileToDrive(init.uploadUrl, file);
+      const finalized = await api.finalizeDriveUpload(session.token, uploaded.id);
+      if (attachment) URL.revokeObjectURL(attachment.previewUrl);
+      setAttachment({
+        code: finalized.code,
+        name: finalized.name || file.name,
+        mime: finalized.mime || file.type || 'application/octet-stream',
+        size: finalized.size || file.size,
+        previewUrl: URL.createObjectURL(file),
+      });
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : 'Berkas gagal diunggah.',
+        'error',
+      );
+    } finally {
+      setAttaching(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   const handleSend = async () => {
     const body = composer.trim();
-    if (!activeId || !body || sending) return;
+    if (!activeId || sending) return;
+    // Pesan harus punya teks atau lampiran yang sudah selesai diunggah.
+    if (!body && !attachment) return;
+    if (attaching) {
+      showToast('Tunggu berkas selesai diunggah dulu.', 'error');
+      return;
+    }
     const clientMessageId = crypto.randomUUID();
     const optimistic: ChatMessage = {
       id: `local-${clientMessageId}`,
@@ -283,8 +417,19 @@ export function ChatWorkspace({
       body,
       client_message_id: clientMessageId,
       created_at: new Date().toISOString(),
+      attachment: attachment
+        ? {
+            code: attachment.code,
+            name: attachment.name,
+            mime: attachment.mime,
+            size: attachment.size,
+            url: attachment.previewUrl,
+          }
+        : null,
     };
+    const optimisticAttachment = attachment;
     setComposer('');
+    setAttachment(null);
     setSending(true);
     setMessages((current) => [...current, optimistic]);
     stickToBottom.current = true;
@@ -293,7 +438,7 @@ export function ChatWorkspace({
         conversation.id === activeId
           ? {
               ...conversation,
-              last_message: body,
+              last_message: body || `Lampiran: ${optimisticAttachment?.name ?? ''}`,
               last_sender: optimistic.sender,
               last_message_at: optimistic.created_at,
             }
@@ -301,18 +446,26 @@ export function ChatWorkspace({
       ),
     );
     try {
-      const result = await api.chatSend(activeId, body, clientMessageId, authWa);
+      const result = await api.chatSend(
+        activeId,
+        body,
+        clientMessageId,
+        authWa,
+        optimisticAttachment?.code ?? null,
+      );
       setMessages((current) =>
         current.map((message) =>
           message.client_message_id === clientMessageId ? result.message : message,
         ),
       );
+      if (optimisticAttachment) URL.revokeObjectURL(optimisticAttachment.previewUrl);
       announceNotificationsChanged();
     } catch (error) {
       setMessages((current) =>
         current.filter((message) => message.client_message_id !== clientMessageId),
       );
       setComposer(body);
+      setAttachment(optimisticAttachment);
       showToast(error instanceof Error ? error.message : 'Pesan gagal dikirim.', 'error');
     } finally {
       setSending(false);
@@ -660,9 +813,14 @@ export function ChatWorkspace({
                                         {message.sender_name || 'Pelanggan'}
                                       </p>
                                     )}
-                                    <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
-                                      {message.body}
-                                    </p>
+                                    {message.body && (
+                                      <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed">
+                                        {message.body}
+                                      </p>
+                                    )}
+                                    {message.attachment && (
+                                      <MessageAttachmentCard attachment={message.attachment} />
+                                    )}
                                     <div
                                       className={`mt-1 flex items-center justify-end gap-1 font-mono text-[9px] ${
                                         own ? 'opacity-65' : 'text-[var(--text-muted)]'
@@ -702,38 +860,94 @@ export function ChatWorkspace({
                       event.preventDefault();
                       void handleSend();
                     }}
-                    className="flex items-end gap-2"
+                    className="flex flex-col"
                   >
-                    <label htmlFor="chat-composer" className="sr-only">
-                      Tulis pesan
-                    </label>
-                    <textarea
-                      id="chat-composer"
-                      rows={1}
-                      value={composer}
-                      maxLength={2000}
-                      onChange={(event) => setComposer(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.shiftKey) {
-                          event.preventDefault();
-                          void handleSend();
-                        }
-                      }}
-                      placeholder="Tulis pesan…"
-                      className="max-h-32 min-h-11 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)]"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!composer.trim() || sending}
-                      aria-label="Kirim pesan"
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
-                    >
-                      {sending ? (
-                        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-                      ) : (
-                        <ArrowUp aria-hidden="true" className="size-4" />
-                      )}
-                    </button>
+                    {(attachment || attaching) && (
+                      <div className="mb-2 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2">
+                        {attaching ? (
+                          <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-[var(--text-muted)]" />
+                        ) : (
+                          <Paperclip aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-secondary)]">
+                          {attaching ? 'Mengunggah berkas…' : attachment?.name}
+                        </span>
+                        {!attaching && attachment && (
+                          <>
+                            <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+                              {formatFileSize(attachment.size)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={clearAttachment}
+                              aria-label="Buang lampiran"
+                              className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                            >
+                              <X aria-hidden="true" className="size-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    <div className="flex items-end gap-2">
+                      <label htmlFor="chat-attach" className="sr-only">
+                        Lampirkan berkas
+                      </label>
+                      <input
+                        ref={fileInputRef}
+                        id="chat-attach"
+                        type="file"
+                        className="sr-only"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0] ?? null;
+                          void handleAttachFile(file);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={attaching || sending}
+                        aria-label="Lampirkan berkas"
+                        title="Lampirkan berkas (maks 200 MB)"
+                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        {attaching ? (
+                          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                        ) : (
+                          <Paperclip aria-hidden="true" className="size-4" />
+                        )}
+                      </button>
+                      <label htmlFor="chat-composer" className="sr-only">
+                        Tulis pesan
+                      </label>
+                      <textarea
+                        id="chat-composer"
+                        rows={1}
+                        value={composer}
+                        maxLength={2000}
+                        onChange={(event) => setComposer(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && !event.shiftKey) {
+                            event.preventDefault();
+                            void handleSend();
+                          }
+                        }}
+                        placeholder="Tulis pesan…"
+                        className="max-h-32 min-h-11 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={(!composer.trim() && !attachment) || sending || attaching}
+                        aria-label="Kirim pesan"
+                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+                      >
+                        {sending ? (
+                          <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                        ) : (
+                          <ArrowUp aria-hidden="true" className="size-4" />
+                        )}
+                      </button>
+                    </div>
                   </form>
                 )}
                 <p className="mt-1.5 hidden text-right font-mono text-[9px] text-[var(--text-muted)] sm:block">

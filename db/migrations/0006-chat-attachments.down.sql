@@ -1,0 +1,12 @@
+-- Kembalikan skema ke kondisi 0005 (sebelum lampiran chat & konvergensi).
+--
+-- Rollback NYATA bersifat destruktif (drop kolom/tabel), dan runner migrasi
+-- menolaknya. Jalur aman yang tersedia untuk data:
+--   update chat_messages set attachment_code = null, attachment_name = null,
+--     attachment_mime = null, attachment_size = null;
+--   delete from chat_messages where body = '' and attachment_code is null;
+-- (lalu kolom/tabel bisa dilepas manual dengan backup terverifikasi bila
+--  benar-benar perlu). Kolom dan tabel yang ditambah 0006 tidak mengganggu
+--  kode lama, sehingga membiarkannya adalah rollback yang aman.
+--
+-- Ditulis tanpa DDL aktif, sama seperti 0005-upload-claim.down.sql.

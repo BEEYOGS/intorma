@@ -398,6 +398,16 @@ export interface ChatConversation {
   last_sender: ChatSender | null;
 }
 
+export interface ChatMessageAttachment {
+  code: string;
+  name: string;
+  mime: string;
+  size: number;
+  /** Tautan bertanda tangan untuk mengunduh berkas (diisi oleh server).
+   *  `undefined` hanya pada pesan optimistic di klien. */
+  url?: string;
+}
+
 export interface ChatMessage {
   id: string;
   conversation_id: string;
@@ -406,6 +416,7 @@ export interface ChatMessage {
   body: string;
   client_message_id: string | null;
   created_at: string;
+  attachment: ChatMessageAttachment | null;
 }
 
 export interface ChatMessagePage {
