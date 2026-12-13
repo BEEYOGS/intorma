@@ -43,7 +43,8 @@ src/
                           Customers, Inventory, Procurement, Promos, Reviews, Analytics, Settings, Physics, System
   components/             44 komponen UI (shell admin, input, dialog, command palette, dsb.)
   lib/                    Mesin harga, tipe domain, API client, util format/status/analitik, kapasitas studio, fisika cetak, fuzzy command
-db/schema.sql             Skema Postgres (migrasi idempoten, dijalankan otomatis)
+db/migrations/            Skema Postgres — SATU-SATUNYA sumber perubahan skema (berpasangan .down.sql)
+db/schema.sql             DEPRECATED. Arsip sejarah; tidak dirujuk kode dan sudah menyimpang. Jangan dipakai.
 docs/                     Dokumentasi arsitektur, QA, keamanan (mulai Fase 0)
 ```
 
@@ -66,13 +67,20 @@ Sekitar 70 route HTTP di 10 router. Semua route admin berada di bawah `/api/admi
 
 ## 4. Model Data
 
-Tabel di `db/schema.sql` (Postgres):
+> **Koreksi fakta.** Dokumen ini dulu menyebut tabel "di `db/schema.sql` (Postgres)". Itu keliru dan
+> berbahaya: `db/schema.sql` sudah DEPRECATED, tidak dirujuk kode, dan **tidak** membuat skema
+> produksi. Skema runtime dibuat oleh `ensureNeonSchema()` / `ensureChatSchema()` di
+> `server/store.ts`, sedangkan perubahan skema yang sah wajib lewat `db/migrations/NNNN-*.sql`
+> (dijalankan `scripts/db-migrate.mjs`). Diverifikasi dari sumber: `ensureNeonSchema` membuat
+> **29 tabel**. Daftar di bawah adalah ringkasan yang sudah diselaraskan.
+
+Tabel yang dikelola di Postgres (dibuat `ensureNeonSchema()`, diubah lewat `db/migrations/`):
 
 | Tabel | Isi |
 | --- | --- |
 | `services`, `service_option_groups`, `service_options` | Katalog & aturan harga (model `flat`/`per_unit`/`area`, grup opsi `single`/`multi`/`count`/`breakdown`) |
 | `orders` | Pesanan + `snapshot` harga, `status`, tenggat, `access_token`, `client_request_id`, `payment_status`, `workflow` (JSONB), `qc` (JSONB) |
-| `order_events`, `order_files`, `payments` | Riwayat status, file pesanan, pembayaran (Midtrans & manual) |
+| `order_messages`, `order_proofs`, `payments` | Komunikasi per pesanan, bukti kerja, pembayaran (Midtrans & manual) |
 | `customers`, `reviews`, `promo_codes` | CRM, ulasan, diskon |
 | `app_settings` | Pengaturan pembayaran & studio (satu baris) |
 | `inventory_items`, `inventory_movements`, `suppliers`, `purchase_orders` | Inventori & pengadaan |
@@ -80,7 +88,14 @@ Tabel di `db/schema.sql` (Postgres):
 | `uploads` | Metadata file yang diunggah |
 | `admin_accounts` | Akun admin (scrypt hash, `role`, `token_version`, `active`) |
 | `audit_log` | Jejak aksi admin & sistem |
-| `order_code_counters`, `auth_rate_limits`, `push_subscriptions`, `schema_migrations` | Penomoran pesanan, pembatas login, langganan push, versi skema |
+| `conversations`, `conversation_members`, `chat_conversations`, `chat_conversation_members`, `chat_messages` | Chat pelanggan↔studio (`chat_*` = bentuk terkini; `conversations`/`conversation_members` = bentuk lama yang masih dikonvergensikan runtime) |
+| `notifications`, `notification_preferences`, `quiet_push_queue` | Lonceng notifikasi, preferensi, dan antrean kirim di luar jam tenang |
+| `order_code_counters`, `push_subscriptions` | Penomoran pesanan, langganan web push |
+
+`schema_migrations` hanya dibuat oleh `scripts/db-migrate.mjs` saat migrasi dijalankan, bukan oleh
+`ensureNeonSchema()`. `auth_rate_limits` disebut di `db/schema.sql` yang DEPRECATED dan **tidak
+dibuat** oleh kode mana pun — pembatas login berjalan di memori, jadi batas itu **hilang setiap
+instance serverless dimulai ulang**. Jangan menganggapnya ada sampai ada migrasi dan implementasi.
 
 Semua akses data melewati `storeRepo` di `server/store.ts`; tidak ada query SQL di route.
 Store memilih backend sekali saat modul dimuat: Postgres bila `DATABASE_URL` terisi,

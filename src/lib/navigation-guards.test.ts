@@ -10,6 +10,10 @@ import { fileURLToPath } from 'node:url';
 // dibuka di browser 390px, bukan lewat tes.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const chatWorkspaceSource = fs.readFileSync(
+  path.join(root, 'src', 'components', 'chat', 'ChatWorkspace.tsx'),
+  'utf8',
+);
 const appSource = fs.readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
 const driveSource = fs.readFileSync(path.join(root, 'server', 'routes', 'drive.ts'), 'utf8');
 
@@ -48,5 +52,21 @@ test('kegagalan streaming berkas dicatat alasannya, bukan ditelan', () => {
     catchBlock,
     /err instanceof Error \? err\.message : err/,
     'log harus memuat pesan error aslinya',
+  );
+});
+
+test('pratinjau lampiran yang gagal dimuat disembunyikan, bukan dibiarkan rusak', () => {
+  // Dulu <img> dirender apa pun hasilnya, sehingga teks alt "Pratinjau <nama>"
+  // tampil sebagai teks rusak bergaris aksen setiap kali berkas tidak bisa
+  // diambil. Tes ini menggigit perubahan itu: tanpa onError, gambar rusak
+  // kembali dan tidak ada yang menangkapnya.
+  const card = chatWorkspaceSource.slice(chatWorkspaceSource.indexOf('function MessageAttachmentCard'));
+  const body = card.slice(0, card.indexOf('\n}'));
+  assert.match(body, /onError=\{\(\) => setPreviewBroken\(true\)\}/, 'img harus punya onError');
+  assert.match(body, /!previewBroken/, 'pratinjau harus disembunyikan saat gagal dimuat');
+  assert.match(
+    body,
+    /Pratinjau tidak tersedia/,
+    'harus ada pesan pengganti yang jujur, bukan teks alt yang bocor',
   );
 });
