@@ -34,6 +34,8 @@ export function mountInboxRoutes(app: express.Express): void {
       );
     const totalUnread = threads.reduce((sum, thread) => sum + thread.unread, 0);
     res.set('cache-control', 'no-store');
+    // Hitungan pesan pesanan di sini; /api/chat/unread menambahkan pesan chat
+    // dengan fungsi yang sama (`storeRepo.getUnreadTotals`).
     res.json({ viewer, threads, totalUnread });
   });
 }

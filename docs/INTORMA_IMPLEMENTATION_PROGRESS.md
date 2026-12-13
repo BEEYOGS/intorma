@@ -503,3 +503,53 @@ produksi, bukan ditebak.
 **Belum terverifikasi di produksi:** render blok "Jam tenang" di halaman admin produksi. Saya
 tidak punya kredensial admin produksi dan tidak akan mencoba menebaknya. Yang terbukti di
 produksi: berkas kode terkirim utuh + API produksi sehat.
+
+---
+
+## P1 — menyatukan read-state (2026-12-13)
+
+### Bug dibuktikan dengan data nyata, bukan dugaan
+
+Dibuat pesanan `INT-131226001`, studio mengirim pesan, lalu diukur:
+
+```
+sebelum:  inbox(customer).totalUnread = 1   |  chat(customer).total = 0   <- badge bohong
+sesudah:  inbox(customer).totalUnread = 1   |  chat(customer).total = 1   (chat=0 order=1)
+setelah ditandai dibaca: inbox=0, chat=0
+```
+
+Dampaknya nyata: badge lonceng di header (`InboxButtons`) memakai `/api/chat/unread`,
+jadi pelanggan **tidak pernah diberi tahu** ada balasan studio. PortalPage memakai fungsi
+yang sama.
+
+### Perbaikan
+
+`storeRepo.getUnreadTotals(role, ref)` = jumlah pesan chat belum dibaca + pesan pesanan belum
+dibaca (dua query paralel). `/api/chat/unread` memakainya; respons ditambah `chat` dan
+`order`, `total` tetap ada demi klien lama. Kedua sumber memang sama-sama tampil di kotak
+masuk, jadi menjumlahkan bukan menghitung ganda.
+
+### Verifikasi
+
+- Uji mutasi: mengembalikan `/api/chat/unread` ke perilaku lama → 1 tes gagal; dipulihkan →
+  hijau. Tes: `server/routes/unread-agreement.test.ts` (3 kasus: pesan pesanan masuk badge,
+  isolasi lintas pelanggan, admin jalur sama).
+- Render nyata di `/portal`: badge header menampilkan **1** dengan aria-label
+  `"Buka pesan, 1 belum dibaca"` dan tombol "Pesan studio" juga **1**.
+- Kinerja: `/api/chat/unread` ~31 ms hangat, setara `/api/inbox`.
+- Gerbang: lint 0, **326/326** tes lulus (dari 323), build 0.
+
+### Catatan proses
+
+Tes pertama saya memakai `spawn` proses server sehingga gagal "server tidak siap"; repo ini
+memakai pola `createApiApp()` + `node:http` (lihat `inbox.session.test.ts`). Login admin
+memakai `password` (`ADMIN_PASSWORD` env atau hash DB), bukan `ADMIN_SECRET`; respons
+`POST /api/orders` berbentuk `{ order: { code } }`, bukan `{ code }`. Ketiganya saya
+perbaiki setelah membaca respons aslinya.
+
+### Belum terbukti
+
+- Angka badge tidak diuji dengan percakapan **chat** yang belum dibaca (belum ada data chat di
+  lingkungan uji). Yang diuji: pesan pesanan, yang persis kasus bug-nya.
+- Belum ada penanda "dibaca" di level chat untuk pesan pesanan dari sisi UI; hitungan konsisten,
+  tetapi pesan baru berhenti dihitung setelah pesanan dibuka lewat `PATCH .../messages/read`.

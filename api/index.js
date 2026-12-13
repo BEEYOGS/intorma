@@ -5143,6 +5143,36 @@ var storeRepo = {
 			unread: Number(row.unread ?? 0)
 		}));
 	},
+	/**
+	* Satu-satunya sumber kebenaran "ada berapa pesan yang belum saya baca".
+	*
+	* Sebelumnya dua endpoint menghitung hal berbeda: `/api/inbox` menghitung
+	* pesan pesanan (`order_messages`), sedangkan `/api/chat/unread` menghitung
+	* pesan chat (`chat_messages`). Akibatnya pelanggan yang jelas punya pesan
+	* belum dibaca melihat badge lonceng 0 di header.
+	*
+	* Keduanya kini memakai fungsi ini. Hasilnya = pesan chat belum dibaca +
+	* pesan pesanan belum dibaca; keduanya memang muncul di kotak masuk, jadi
+	* menjumlahkan bukan menghitung ganda.
+	*/
+	async getUnreadTotals(role, ref) {
+		const normalizedWa = role === "customer" ? normalizeWA(ref) : "";
+		const viewer = role === "admin" ? "studio" : "customer";
+		const [conversations, threads] = await Promise.all([role === "customer" && !normalizedWa ? Promise.resolve([]) : this.listChatConversations({
+			role,
+			ref: role === "admin" ? "studio" : normalizedWa
+		}).catch(() => []), (role === "admin" || normalizedWa ? this.listInboxThreads(viewer, {
+			wa: normalizedWa,
+			limit: 200
+		}) : Promise.resolve([])).catch(() => [])]);
+		const chat = conversations.reduce((sum, c) => sum + c.unread_count, 0);
+		const order = threads.reduce((sum, t) => sum + t.unread, 0);
+		return {
+			chat,
+			order,
+			total: chat + order
+		};
+	},
 	async getOrderMessages(rawCode, limit = 200) {
 		const code = normalizeCode(rawCode);
 		const max = Math.max(1, Math.min(500, Math.floor(limit)));
@@ -7495,8 +7525,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "b1fb1105",
-		builtAt: "2026-12-13T04:54:31.502Z",
+		commit: "41dd18c5",
+		builtAt: "2026-12-13T05:44:19.517Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -10734,12 +10764,13 @@ function mountChatRoutes(app) {
 	app.get("/api/chat/unread", async (req, res) => {
 		const caller = resolveChatCaller(req);
 		if (!caller) return unauthorized(res, "Aktifkan sesi pelanggan atau admin terlebih dahulu.");
-		const conversations = await storeRepo.listChatConversations({
-			role: caller.role,
-			ref: caller.ref
-		});
+		const unread = await storeRepo.getUnreadTotals(caller.role, caller.ref);
 		res.set("cache-control", "no-store");
-		res.json({ total: conversations.reduce((sum, conversation) => sum + conversation.unread_count, 0) });
+		res.json({
+			total: unread.total,
+			chat: unread.chat,
+			order: unread.order
+		});
 	});
 	app.post("/api/chat/conversations", writeLimiter(), async (req, res) => {
 		const caller = resolveChatCaller(req);

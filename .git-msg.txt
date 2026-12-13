@@ -1,36 +1,26 @@
-feat(notifikasi): jam tenang untuk notifikasi push + perbaikan toggle meluber
+fix(unread): badge lonceng pelanggan tidak lagi menampilkan 0 padahal ada balasan
 
-Fitur P3 backlog: penerima bisa menahan notifikasi push pada jam tertentu
-(mis. 21.00–07.00). Notifikasi tetap tercatat di aplikasi; hanya push yang
-ditahan.
+/api/inbox menghitung pesan pesanan (order_messages), sedangkan
+/api/chat/unread hanya menghitung pesan chat (chat_messages). Badge lonceng di
+header (InboxButtons) dan PortalPage memakai /api/chat/unread, jadi pelanggan
+yang punya balasan studio tidak pernah diberi tahu.
 
-Rancangan:
-- Logika murni di src/lib/quiet-hours.ts; rentang boleh melewati tengah malam.
-- Zona waktu per penerima (default Asia/Jakarta). Vercel jalan di UTC; memakai
-  jam server membuat jam tenang meleset 7 jam untuk pelanggan WIB.
-- Gerbang di jalur kirim nyata (notifyAdmins/notifyCustomer), bukan di
-  pembuatan notifikasi.
-- Skema: 4 kolom aditif + db/migrations/0003-quiet-hours.sql dan .down.sql.
+Terbukti dengan data nyata sebelum diperbaiki:
 
-Dua kesalahan yang saya buat dan koreksi:
-1. Awalnya menguji lewat /api/push/test lalu menyimpulkan gerbangnya rusak.
-   Endpoint itu memang sengaja melewati jam tenang. Yang benar adalah menguji
-   jalur notify*; server/quiet-hours-gate.test.ts menguji jalur itu.
-2. Migrasi versi pertama hanya `alter table` dan gagal karena tabel
-   notification_preferences selama ini hanya dibuat saat runtime. Migrasi
-   ditulis ulang dengan create table if not exists.
+  inbox(customer).totalUnread = 1   |  chat(customer).total = 0
 
-Bug lama ditemukan saat verifikasi UI: knob toggle preference meluber keluar
-panel (panel 1238px, knob 1239px) karena translate-x-5.5 + left absolut
-terhadap padding-box. Diganti left-6/left-0.5; kini gap simetris 2px.
+Perbaikan: storeRepo.getUnreadTotals(role, ref) = pesan chat belum dibaca +
+pesan pesanan belum dibaca (dua query paralel). /api/chat/unread memakainya;
+respons ditambah `chat` dan `order`, `total` tetap ada demi klien lama.
 
 Diverifikasi:
-- lint exit 0; test 323/323 (dari 308); build exit 0.
-- Uji mutasi: (a) pakai jam UTC + perlakukan mulai==selesai sebagai sepanjang
-  hari -> 6 tes gagal; (b) cabut gerbang di notifyAdmins/notifyCustomer ->
-  2 tes gagal. Keduanya kembali hijau saat dipulihkan.
-- UI dirender di 1280px dan 390px: kontrol muncul, input waktu berfungsi,
-  tersimpan ke server dan dibaca ulang; scrollWidth === clientWidth.
+- lint 0, test 326/326 (dari 323), build 0.
+- Uji mutasi: kembalikan /api/chat/unread ke perilaku lama -> 1 tes gagal;
+  dipulihkan -> hijau. Tes baru: server/routes/unread-agreement.test.ts.
+- Render nyata /portal: badge header "1", tombol "Pesan studio" "1"
+  (aria-label "Buka pesan, 1 belum dibaca"). Setelah ditandai dibaca: 0.
+- Kinerja /api/chat/unread ~31 ms hangat, setara /api/inbox.
 
-Belum terbukti: pengiriman push ke perangkat nyata end-to-end. Push yang
-ditahan saat jam tenang TIDAK dikirim ulang setelahnya (belum ada antrean).
+Belum terbukti: belum diuji dengan percakapan chat yang belum dibaca (belum
+ada data chat di lingkungan uji); yang diuji pesan pesanan — persis kasus
+bug-nya.

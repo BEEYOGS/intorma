@@ -2543,6 +2543,43 @@ export const storeRepo = {
     }));
   },
 
+  /**
+   * Satu-satunya sumber kebenaran "ada berapa pesan yang belum saya baca".
+   *
+   * Sebelumnya dua endpoint menghitung hal berbeda: `/api/inbox` menghitung
+   * pesan pesanan (`order_messages`), sedangkan `/api/chat/unread` menghitung
+   * pesan chat (`chat_messages`). Akibatnya pelanggan yang jelas punya pesan
+   * belum dibaca melihat badge lonceng 0 di header.
+   *
+   * Keduanya kini memakai fungsi ini. Hasilnya = pesan chat belum dibaca +
+   * pesan pesanan belum dibaca; keduanya memang muncul di kotak masuk, jadi
+   * menjumlahkan bukan menghitung ganda.
+   */
+  async getUnreadTotals(
+    role: 'admin' | 'customer',
+    ref: string,
+  ): Promise<{ chat: number; order: number; total: number }> {
+    const normalizedWa = role === 'customer' ? normalizeWA(ref) : '';
+    const viewer: 'studio' | 'customer' = role === 'admin' ? 'studio' : 'customer';
+
+    const [conversations, threads] = await Promise.all([
+      role === 'customer' && !normalizedWa
+        ? Promise.resolve([])
+        : this.listChatConversations({
+            role,
+            ref: role === 'admin' ? 'studio' : normalizedWa,
+          }).catch(() => []),
+      (role === 'admin' || normalizedWa
+        ? this.listInboxThreads(viewer, { wa: normalizedWa, limit: 200 })
+        : Promise.resolve([])
+      ).catch(() => []),
+    ]);
+
+    const chat = conversations.reduce((sum, c) => sum + c.unread_count, 0);
+    const order = threads.reduce((sum, t) => sum + t.unread, 0);
+    return { chat, order, total: chat + order };
+  },
+
   async getOrderMessages(rawCode: string, limit = 200): Promise<OrderMessage[]> {
     const code = normalizeCode(rawCode);
     const max = Math.max(1, Math.min(500, Math.floor(limit)));

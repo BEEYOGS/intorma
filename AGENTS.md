@@ -90,10 +90,10 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
 
 ### P1 — kebenaran data
 
-- **Satukan model read-state.** `/api/inbox` menghitung `unread` lewat mekanisme pesanan, sedangkan
-  chat memakai `chat_conversation_members.last_read_at`. Akibatnya `/api/inbox` melaporkan
-  `totalUnread: 0` untuk pelanggan yang jelas punya pesan belum dibaca. Pilih satu sumber kebenaran,
-  tambahkan tes yang membuktikan kedua endpoint sepakat.
+- ~~**Satukan model read-state**~~ — **selesai.** `/api/chat/unread` kini memakai
+  `storeRepo.getUnreadTotals()` = pesan chat + pesan pesanan, sumber yang sama dengan
+  `/api/inbox`. Dikunci oleh `server/routes/unread-agreement.test.ts`. Sebelumnya badge
+  lonceng pelanggan menampilkan 0 walau ada balasan studio.
 - **`db/schema.sql` menyesatkan** — tidak dirujuk kode, dan sudah menyimpang. Tandai `DEPRECATED`
   dengan pointer ke `db/migrations/`, atau hapus setelah pemilik setuju.
 

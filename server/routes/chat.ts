@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Percakapan umum pelanggan <-> studio.
  *
  * Semua route memeriksa identitas di server. Pelanggan hanya dapat membuka
@@ -84,14 +84,12 @@ export function mountChatRoutes(app: express.Express): void {
   app.get('/api/chat/unread', async (req, res) => {
     const caller = resolveChatCaller(req);
     if (!caller) return unauthorized(res, 'Aktifkan sesi pelanggan atau admin terlebih dahulu.');
-    const conversations = await storeRepo.listChatConversations({
-      role: caller.role,
-      ref: caller.ref,
-    });
+    // Sumber yang sama dengan /api/inbox: pesan chat + pesan pesanan. Badge
+    // lonceng tidak boleh berbeda dengan daftar kotak masuk.
+    const unread = await storeRepo.getUnreadTotals(caller.role, caller.ref);
     res.set('cache-control', 'no-store');
-    res.json({
-      total: conversations.reduce((sum, conversation) => sum + conversation.unread_count, 0),
-    });
+    // `total` dipertahankan demi klien lama; `chat`/`order` untuk rincian.
+    res.json({ total: unread.total, chat: unread.chat, order: unread.order });
   });
 
   // Pelanggan membuat percakapan untuk dirinya sendiri; admin boleh memilih WA
