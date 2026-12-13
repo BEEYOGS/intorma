@@ -361,8 +361,11 @@ export const api = {
       headers: { 'x-customer-wa': customerWa },
     }),
 
-  getUploadSession: () =>
-    requestJson<{ token: string; drive: boolean }>('/api/upload/session'),
+  // Sesi upload sekarang butuh identitas pemesan (lihat server/routes/drive.ts).
+  getUploadSession: (customerWa: string) =>
+    requestJson<{ token: string; drive: boolean }>('/api/upload/session', {
+      headers: { 'x-customer-wa': customerWa },
+    }),
 
   initDriveUpload: (
     token: string,

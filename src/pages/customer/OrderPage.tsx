@@ -722,6 +722,7 @@ export function OrderPage() {
                     fileLink={fileLink}
                     onFileLinkChange={setFileLink}
                     requiresFile={service.requires_file}
+                    customerWa={wa}
                   />
 
                   <FormField

@@ -12,6 +12,30 @@ export function createUploadToken(sessionId: string): string {
   return `${payload}.${sig}`;
 }
 
+/**
+ * Tautan bertanda tangan untuk membaca satu file upload.
+ *
+ * Kenapa perlu: kode upload dibuat dari `u` + 6 karakter sesi + timestamp
+ * base36 — cukup mudah ditebak dan pernah dibagikan di URL halaman pesanan.
+ * Kode itu tidak boleh menjadi satu-satunya kunci akses ke bukti pembayaran
+ * pelanggan. Tautan yang dibagikan memakai `kode?t=<tanda tangan>`; tanpa
+ * tanda tangan yang sah, hanya admin dan pemilik pesanan yang boleh membaca.
+ */
+export function uploadFileAccessToken(code: string): string {
+  const env = getEnv();
+  return crypto.createHmac('sha256', env.uploadSecret).update(`file.${code}`).digest('hex').slice(0, 32);
+}
+
+export function verifyFileAccessToken(code: string, token: unknown): boolean {
+  const given = String(token ?? '').trim();
+  if (!code || !given) return false;
+  const expected = uploadFileAccessToken(code);
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export function verifyUploadToken(token: string | undefined): { sessionId: string } | null {
   if (!token) return null;
   const parts = token.split('.');

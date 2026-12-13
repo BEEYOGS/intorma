@@ -731,5 +731,64 @@ Tanpa salah satu di atas, antrean jam tenang tidak akan pernah terkuras di produ
 diubah ke arah mana pun karena tiap pilihan mengubah permukaan keamanan endpoint yang memicu
 pengiriman WhatsApp — keputusan itu milik pemilik, bukan agen.
 
+## Keamanan upload Google Drive (Phase 7, prasyarat lampiran chat)
+
+Saat mendesain lampiran chat, ditemukan **dua lubang lama** di `/api/drive/*` yang akan diwarisi
+fitur apa pun di atasnya. Keduanya diperbaiki lebih dulu, sebelum menulis fitur lampiran.
+
+### Lubang 1 — sesi upload anonim
+
+`GET /api/upload/session` tidak memeriksa identitas sama sekali. Siapa pun bisa mendapat token,
+lalu memakai `/api/drive/init-upload` untuk membuat sesi upload resumable **di folder Drive milik
+studio** (service account). Orang luar bisa menitipkan file apa pun; kuota studio yang menanggung.
+
+Bukti sebelum perbaikan: pemanggil anonim mendapat `503` (artinya lolos auth — hanya Drive yang
+belum dikonfigurasi di lingkungan tes, bukan ditolak).
+
+Sekarang: sesi hanya untuk admin, atau pelanggan yang nomornya **benar-benar punya pesanan**.
+Identitas lewat `resolveCustomerCaller` (sesi bertanda tangan dipakai bila ada; header lama masih
+diterima selama migrasi), dan kepemilikan diverifikasi ke data pesanan di server.
+
+### Lubang 2 — file bisa dibaca dari kodenya saja
+
+`GET /api/upload/:code` menyajikan file tanpa pemeriksaan apa pun. Kode dibuat dari `u` + 6
+karakter sesi + timestamp base36 — mudah ditebak dan pernah dibagikan di URL. Artinya bukti
+transfer pelanggan bisa dibaca siapa pun yang mendapat/menebak kodenya.
+
+Sekarang file hanya disajikan bila salah satu benar:
+
+1. Tautan bertanda tangan `?t=<hmac>` — dibuat server saat finalize, diberikan ke pemilik;
+2. admin (bearer sah);
+3. pelanggan pemilik pesanan yang kolom tautan berkasnya memuat kode upload ini.
+
+`Cache-Control: private, no-store` ditambahkan agar berkas pribadi tidak tersimpan di proxy.
+
+### Konsekuensi yang harus diketahui pemilik
+
+**Pelanggan baru tidak bisa mengunggah berkas pada pesanan pertamanya.** Server menolak karena
+nomor itu belum punya pesanan. Ini konsekuensi langsung dari menutup lubang 1, dan saya pilih
+sadar: alternatifnya (mengizinkan nomor apa pun) berarti membuka lagi penitipan file ke Drive
+studio. Pesan penolakan sekarang memberi jalan keluar ("Pesan dulu tanpa berkas, lalu unggah dari
+halaman pesanan Anda"), dan klien menahan tombol unggah sampai nomor WA diisi.
+
+Ini **perubahan perilaku yang terlihat pengguna** dan perlu keputusan pemilik: bila pelanggan
+harus bisa unggah sebelum memesan, perlu desain berbeda (mis. verifikasi OTP nomor WA lebih dulu).
+
+### Verifikasi
+
+```
+lint 0 · 355/355 lulus (dari 348) · build 0
+```
+
+Uji mutasi: mengembalikan sesi upload anonim → 2 tes gagal; menganggap kode upload sebagai
+rahasia (perilaku lama) → 3 tes gagal.
+
+### Belum terbukti
+
+- Pengunggahan nyata ke Google Drive tidak diuji (Drive tidak dikonfigurasi di lingkungan tes);
+  yang diuji adalah keputusan akses di depan jalur Drive.
+- Penagihan kuota/monitoring penyalahgunaan Drive belum ada.
+
+
 
 

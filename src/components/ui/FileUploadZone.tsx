@@ -10,6 +10,8 @@ interface FileUploadZoneProps {
   fileLink: string;
   onFileLinkChange: (link: string) => void;
   requiresFile?: boolean;
+  /** Nomor WA pemesan — wajib, karena server hanya memberi sesi upload ke pelanggan terdaftar. */
+  customerWa?: string;
 }
 
 function formatFileSize(bytes: number): string {
@@ -95,6 +97,7 @@ export function FileUploadZone({
   fileLink,
   onFileLinkChange,
   requiresFile = false,
+  customerWa = '',
 }: FileUploadZoneProps) {
   const { bootstrap } = useApp();
   const driveEnabled = Boolean(bootstrap.gateways?.driveEnabled);
@@ -143,11 +146,22 @@ export function FileUploadZone({
       return;
     }
 
+    // Server hanya memberi sesi upload ke pemesan terdaftar. Pada pesanan
+    // PERTAMA, pelanggan belum punya pesanan apa pun, jadi unggah file besar
+    // akan ditolak. Cek di klien lebih dulu supaya pesannya jelas, bukan
+    // "Google Drive tidak tersedia" yang menyesatkan.
+    if (!customerWa.trim()) {
+      setUploadState('idle');
+      setUploadProgress(0);
+      setUploadNotice('Isi nomor WhatsApp dulu, lalu unggah berkas.');
+      return;
+    }
+
     uploadInProgressRef.current = true;
     setUploadState('uploading');
     setUploadProgress(5);
     try {
-      const session = await api.getUploadSession();
+      const session = await api.getUploadSession(customerWa);
       if (!session.drive || !session.token) {
         throw new Error('Sesi Google Drive tidak tersedia.');
       }
