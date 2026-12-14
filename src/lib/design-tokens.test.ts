@@ -77,9 +77,44 @@ for (const [theme, selector] of [
 
 test('efek hover punya pasangan :focus-visible agar pengguna keyboard melihat hal yang sama', () => {
   // Tanpa ini, 268 kelas `hover:` di TSX hanya hidup untuk pengguna mouse.
-  for (const selector of ['.btn-ghost:focus-visible', '.chip:focus-visible', '.link-underline:focus-visible']) {
-    assert.ok(cssSource.includes(selector), `${selector} harus didefinisikan`);
-  }
+  //
+  // JANGAN memakai `cssSource.includes(selector)`: `.chip:focus-visible`
+  // muncul di dua blok berbeda, jadi menghapus salah satunya tetap membuat
+  // tes lulus (terbukti saat uji mutasi M15 — "TIDAK MENGGIGIT"). Yang diuji
+  // adalah DEKLARASI aturannya beserta isi bloknya, bukan sekadar namanya.
+  const focusBlocks = cssSource.match(/[^{}]*:focus-visible[^{}]*\{[^}]*\}/g) ?? [];
+  assert.ok(focusBlocks.length > 0, 'harus ada aturan :focus-visible');
+
+  const withSelector = (selector: string) =>
+    focusBlocks.filter((block) => block.slice(0, block.indexOf('{')).includes(selector));
+
+  // 1. Cincin fokus yang lebih lebar untuk kontrol kecil (target 44px).
+  const offsetBlock = withSelector('.chip:focus-visible').find((block) =>
+    /outline-offset:\s*3px/.test(block),
+  );
+  assert.ok(
+    offsetBlock,
+    '.chip:focus-visible harus ada di blok yang menyetel outline-offset 3px',
+  );
+
+  // 2. Latar hover juga dipakai saat fokus, supaya keyboard melihat hal sama.
+  const backgroundBlock = withSelector('.btn-ghost:focus-visible').find((block) =>
+    /background:\s*var\(--surface-hover\)/.test(block),
+  );
+  assert.ok(
+    backgroundBlock,
+    '.btn-ghost:focus-visible harus menerapkan background --surface-hover',
+  );
+
+  // 3. Tautan bergaris memberi warna aksen saat fokus, bukan hanya saat hover.
+  const underlineBlock = cssSource.match(/\.link-underline:focus-visible\s*\{[^}]*\}/)?.[0];
+  assert.ok(underlineBlock, '.link-underline:focus-visible harus didefinisikan');
+  assert.match(
+    underlineBlock,
+    /text-decoration-color:\s*var\(--accent\)/,
+    '.link-underline:focus-visible harus menyetel text-decoration-color',
+  );
+
   assert.match(
     cssSource,
     /prefers-reduced-motion: reduce/,
