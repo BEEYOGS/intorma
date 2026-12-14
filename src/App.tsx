@@ -52,6 +52,19 @@ const ChatPage = lazy(() =>
 const NotificationsPage = lazy(() =>
   import('./pages/customer/NotificationsPage').then((m) => ({ default: m.NotificationsPage })),
 );
+// Varian desain beranda: dimuat hanya saat rute /varian dibuka.
+const HomeVariantA = lazy(() =>
+  import('./pages/customer/HomeVariants').then((m) => ({ default: m.HomeVariantA })),
+);
+const HomeVariantB = lazy(() =>
+  import('./pages/customer/HomeVariants').then((m) => ({ default: m.HomeVariantB })),
+);
+const HomeVariantC = lazy(() =>
+  import('./pages/customer/HomeVariants').then((m) => ({ default: m.HomeVariantC })),
+);
+const VariantIndex = lazy(() =>
+  import('./pages/customer/VariantIndex').then((m) => ({ default: m.VariantIndex })),
+);
 const AdminLoginPage = lazy(() =>
   import('./pages/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
 );
@@ -138,6 +151,14 @@ function RouteSwitch() {
   const view = location.search ? new URLSearchParams(location.search).get('view') : null;
 
   if (path === '/') return <HomePage />;
+  /*
+   * Tiga arah desain beranda untuk dibandingkan dan dipilih. Dibuat lazy agar
+   * bundel beranda produksi tidak bertambah. `/` tidak berubah.
+   */
+  if (path === '/varian/a') return <HomeVariantA />;
+  if (path === '/varian/b') return <HomeVariantB />;
+  if (path === '/varian/c') return <HomeVariantC />;
+  if (path === '/varian') return <VariantIndex />;
   if (path === '/katalog') return <CatalogPage />;
   if (path === '/kalkulator') return <CalculatorPage />;
   if (path === '/order') return <OrderPage />;

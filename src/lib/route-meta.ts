@@ -30,6 +30,30 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
     title: `${SITE_NAME} — Studio Desain & Cetak`,
     description: DEFAULT_DESCRIPTION,
   },
+  /*
+   * Rute eksplorasi desain. `noindex` wajib: ini muka alternatif yang belum
+   * dipilih pemilik, bukan halaman untuk dilihat pelanggan atau mesin pencari.
+   */
+  '/varian': {
+    title: `Perbandingan Varian Desain — ${SITE_NAME}`,
+    description: 'Tiga arah desain beranda untuk dibandingkan dan dipilih.',
+    noindex: true,
+  },
+  '/varian/a': {
+    title: `Varian A — Rak Katalog — ${SITE_NAME}`,
+    description: 'Arah desain beranda: merah studio, tipografi padat, angka besar.',
+    noindex: true,
+  },
+  '/varian/b': {
+    title: `Varian B — Konsol Pertanyaan — ${SITE_NAME}`,
+    description: 'Arah desain beranda: putih bersih, satu kotak pencarian besar.',
+    noindex: true,
+  },
+  '/varian/c': {
+    title: `Varian C — Lembar Kerja — ${SITE_NAME}`,
+    description: 'Arah desain beranda: kertas hangat, blok besar, alur 1-2-3.',
+    noindex: true,
+  },
   '/katalog': {
     title: `Katalog Layanan — ${SITE_NAME}`,
     description:
