@@ -32,6 +32,11 @@ interface HitInfo {
   resetTime: Date | undefined;
 }
 
+/** Koneksi minimal yang dibutuhkan store; `getPgSql()` mengembalikan bentuk ini. */
+export interface RateLimitSql {
+  query(text: string, params?: any[]): Promise<any[]>;
+}
+
 /** 1 dari sekian permintaan melakukan pembersihan baris kedaluwarsa. */
 const CLEANUP_EVERY = 50;
 
@@ -83,8 +88,14 @@ async function cleanupExpired(sql: { query: (t: string, p?: any[]) => Promise<an
   }
 }
 
-function createSharedStore(): Store | null {
-  const sql = getPgSql();
+/**
+ * Bangun store bersama di atas koneksi tertentu.
+ *
+ * Koneksi diterima sebagai argumen (bukan dibaca sendiri dari `getPgSql()`)
+ * supaya tes bisa membuktikan cabang ini benar-benar dipakai — tanpa itu,
+ * mutasi "selalu pakai MemoryStore" tidak menggigit apa pun.
+ */
+export function createSharedStore(sql: RateLimitSql | null): Store | null {
   if (!sql) return null;
 
   let counter = 0;
@@ -98,7 +109,11 @@ function createSharedStore(): Store | null {
       const shouldCleanup = counter % CLEANUP_EVERY === 0;
       if (shouldCleanup) void cleanupExpired(sql);
 
-      const rows = await sql.query(INCREMENT_SQL, [key, Math.round(windowSeconds / 1000)]);
+      // `windowSeconds` sudah dalam detik (dihitung di `withSharedStore()`).
+      // Sebelumnya baris ini membaginya lagi dengan 1000 sehingga jendelanya
+      // menjadi 0 detik: setiap permintaan memulai jendela baru dan batasnya
+      // tidak pernah tercapai. Ditangkap oleh tes tiruan koneksi.
+      const rows = await sql.query(INCREMENT_SQL, [key, windowSeconds]);
 
       const row = rows[0];
       const info: HitInfo = {
@@ -125,21 +140,31 @@ function createSharedStore(): Store | null {
 }
 
 /**
- * Jendela waktu (ms) ditetapkan per pemanggilan presets di `rate-limit.ts`.
- * `express-rate-limit` meneruskannya lewat `init(options)`, jadi nilai ini
- * diisi dari sana sebelum `increment` pertama.
+ * Panjang jendela dalam DETIK.
+ *
+ * Sengaja bernama jelas: nilainya dulu tertukar dengan milidetik sehingga
+ * `increment` membagi lagi dengan 1000 dan jendelanya menjadi 0 detik — batas
+ * brute-force tidak pernah tercapai. Nilai ini diisi `withSharedStore()` dari
+ * `options.windowMs` sebelum `increment` pertama.
  */
 let windowSeconds = 60;
 
 /**
  * Bungkus satu preset limiter: pakai store bersama bila database tersedia,
  * MemoryStore bila tidak. Selalu mengembalikan middleware yang berfungsi.
+ *
+ * `resolveSql` bisa diganti oleh tes supaya cabang "database tersedia" dapat
+ * dibuktikan tanpa server Postgres sungguhan. Tanpa itu, mutasi yang membuat
+ * fungsi ini selalu memilih MemoryStore TIDAK MENGGIGIT tes mana pun.
  */
-export function withSharedStore(options: Parameters<typeof rateLimit>[0]) {
+export function withSharedStore(
+  options: Parameters<typeof rateLimit>[0],
+  resolveSql: () => RateLimitSql | null = getPgSql,
+) {
   const windowMs = Number(options?.windowMs ?? 60_000);
   windowSeconds = Math.max(1, Math.round(windowMs / 1000));
 
-  const shared = createSharedStore();
+  const shared = createSharedStore(resolveSql());
   if (shared) {
     return rateLimit({ ...options, store: shared });
   }
