@@ -532,6 +532,20 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         )`);
 
         await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
+
+        /*
+         * Sesi admin yang dapat dicabut (migrasi 0008). Tanpa tabel ini, logout
+         * tidak bisa mengakhiri sesi: token HMAC memang berlaku sampai `exp`.
+         */
+        await sql.query(`create table if not exists admin_sessions (
+          jti text primary key,
+          actor text not null,
+          issued_at timestamptz not null default now(),
+          expires_at timestamptz not null,
+          revoked_at timestamptz
+        )`);
+
+        await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
       }
 
       await sql.query(`create table if not exists inventory_items (

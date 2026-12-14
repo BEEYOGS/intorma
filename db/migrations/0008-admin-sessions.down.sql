@@ -1,0 +1,13 @@
+-- Kembalikan skema ke kondisi 0007 (tanpa pencatatan sesi admin).
+--
+-- Rollback NYATA menghapus tabel `admin_sessions`, dan itu DESTRUKTIF: seluruh
+-- token yang sudah dicabut akan berlaku lagi, jadi runner migrasi menolaknya.
+-- Jalur aman yang tersedia:
+--
+--   -- biarkan tabel; token tanpa `jti` tetap berlaku, dan sesi yang sudah
+--   -- dicabut tetap tercatat dicabut.
+--
+-- Membiarkan tabel ini aman: kode yang tidak mengenal `admin_sessions`
+-- mengabaikannya sepenuhnya, dan token lama (tanpa `jti`) tidak tersentuh.
+--
+-- Ditulis tanpa DDL aktif, sama seperti 0005/0006/0007 .down.sql.

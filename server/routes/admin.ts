@@ -28,7 +28,8 @@ import {
   validatePurchaseOrderInput,
   validateSupplierInput,
 } from '../../src/lib/procurement';
-import { signAdminToken, verifyAdminHeader } from '../lib/middleware';
+import { signAdminTokenWithJti, verifyAdminHeader } from '../lib/middleware';
+import { recordAdminSession, revokeAdminSession } from '../lib/admin-sessions';
 import { authLimiter } from '../lib/rate-limit';
 import type { InventoryCategory, InventoryMovementType, OrderWorkflow, ProductionTask, QcRecord, Service } from '../../src/lib/types';
 
@@ -66,7 +67,9 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!claimed.ok) {
       return res.status(409).json({ error: claimed.error || 'Setup awal admin sudah dikunci.' });
     }
-    const token = signAdminToken(claimed.actor);
+    const signed = signAdminTokenWithJti(claimed.actor);
+    await recordAdminSession(signed.jti, claimed.actor, signed.expiresAt);
+    const token = signed.token;
     await storeRepo.addAudit(claimed.actor, 'ADMIN_BOOTSTRAP', 'auth', 'Setup password admin awal');
     res.status(201).json({ token, actor: claimed.actor });
   });
@@ -86,9 +89,11 @@ export function mountAdminRoutes(app: express.Express): void {
         .catch(() => undefined);
       return res.status(401).json({ error: 'Password admin tidak sesuai.' });
     }
-    const token = signAdminToken(verified.actor);
+    const signed = signAdminTokenWithJti(verified.actor);
+    // Catat sesi agar token ini bisa dicabut lewat logout.
+    await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
     await storeRepo.addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin');
-    res.json({ token, actor: verified.actor });
+    res.json({ token: signed.token, actor: verified.actor });
   });
 
   // Ganti kata sandi admin dari dalam aplikasi.
@@ -113,8 +118,31 @@ export function mountAdminRoutes(app: express.Express): void {
     res.json({ ok: true });
   });
 
-  app.post('/api/admin/logout', (_req, res) => {
-    res.json({ ok: true });
+  /**
+   * Logout admin. Dulu ini hanya membalas `{ok:true}` tanpa mencabut apa pun:
+   * token yang sudah bocor tetap berlaku sampai 7 hari. Sekarang `jti` token
+   * yang dikirim benar-benar dicabut, jadi token itu ditolak pada request
+   * berikutnya (terbukti oleh server/lib/admin-sessions.test.ts).
+   *
+   * Tanpa token, endpoint tetap membalas ok agar klien lama tidak patah; klien
+   * yang benar-benar ingin mencabut sesi mengirim Bearer token-nya.
+   */
+  app.post('/api/admin/logout', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) {
+      // Sudah tidak berlaku (kedaluwarsa/sudah dicabut) — hasil akhirnya sama
+      // dengan logout berhasil, jadi jangan tampilkan galat ke pengguna.
+      return res.json({ ok: true, revoked: false });
+    }
+    if (!auth.jti) {
+      // Token lama tanpa penanda sesi tidak dapat dicabut.
+      return res.json({ ok: true, revoked: false, reason: 'legacy-token' });
+    }
+    const revoked = await revokeAdminSession(auth.jti);
+    await storeRepo
+      .addAudit(auth.actor, 'ADMIN_LOGOUT', 'auth', 'Keluar dari konsol admin')
+      .catch(() => undefined);
+    return res.json({ ok: true, revoked });
   });
 
   // Admin Gateway & Env Diagnostics (non-secret status only)

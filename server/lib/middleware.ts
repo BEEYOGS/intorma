@@ -5,12 +5,15 @@
 import crypto from 'node:crypto';
 import express from 'express';
 import { getEnv } from '../env';
+import { isTokenRevoked, refreshRevokedFromDatabase } from './admin-sessions';
 import { badRequest, forbidden, unauthorized } from './responses';
 import { resolveCustomerCaller } from './customer-session';
 
 export interface AdminVerifyResult {
   ok: boolean;
   actor: string;
+  /** Penanda unik sesi; dibutuhkan logout untuk mencabut token ini. */
+  jti?: string;
 }
 
 function timingSafeEqualStr(a: string, b: string): boolean {
@@ -20,14 +23,39 @@ function timingSafeEqualStr(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ab, bb);
 }
 
-export function signAdminToken(actor: string): string {
+/**
+ * Masa berlaku token admin.
+ *
+ * Sengaja diekspor: nilai ini juga dipakai untuk mencatat sesi, dan tes
+ * memeriksa agar umur sesi yang tercatat sama dengan umur token.
+ */
+export const ADMIN_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface SignedAdminToken {
+  token: string;
+  jti: string;
+  expiresAt: number;
+}
+
+/**
+ * Buat token admin. Format: `actorB64.exp.jti.sig`.
+ *
+ * `jti` adalah penanda unik sesi yang IKUT ditandatangani, sehingga logout
+ * dapat mencabut satu token tertentu tanpa memengaruhi token lain. Token lama
+ * berformat `actorB64.exp.nonce.sig` tetap diterima (lihat verifyAdminHeader).
+ */
+export function signAdminTokenWithJti(actor: string): SignedAdminToken {
   const env = getEnv();
-  const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
-  const nonce = crypto.randomBytes(8).toString('hex');
+  const expiresAt = Date.now() + ADMIN_TOKEN_TTL_MS;
+  const jti = crypto.randomBytes(12).toString('hex');
   const actorB64 = Buffer.from(actor).toString('base64url');
-  const payload = `${actorB64}.${expiresAt}.${nonce}`;
+  const payload = `${actorB64}.${expiresAt}.${jti}`;
   const sig = crypto.createHmac('sha256', env.adminSecret).update(payload).digest('hex');
-  return `${payload}.${sig}`;
+  return { token: `${payload}.${sig}`, jti, expiresAt };
+}
+
+export function signAdminToken(actor: string): string {
+  return signAdminTokenWithJti(actor).token;
 }
 
 export function verifyAdminHeader(req: express.Request): AdminVerifyResult {
@@ -36,27 +64,44 @@ export function verifyAdminHeader(req: express.Request): AdminVerifyResult {
   const token = auth.slice(7).trim();
   const parts = token.split('.');
   if (parts.length !== 4) return { ok: false, actor: 'admin' };
-  const [actorB64, expStr, nonce, sig] = parts;
+  const [actorB64, expStr, jti, sig] = parts;
   const expiresAt = Number(expStr);
   if (!actorB64 || !Number.isFinite(expiresAt) || expiresAt < Date.now()) {
     return { ok: false, actor: 'admin' };
   }
   const env = getEnv();
-  const payload = `${actorB64}.${expStr}.${nonce}`;
+  const payload = `${actorB64}.${expStr}.${jti}`;
   const expected = crypto.createHmac('sha256', env.adminSecret).update(payload).digest('hex');
   if (!timingSafeEqualStr(sig, expected)) return { ok: false, actor: 'admin' };
+  /*
+   * Token yang sudah logout harus ditolak. `jti` token lama (nonce acak) tidak
+   * pernah ada di daftar dicabut, jadi token lama tetap berlaku seperti dulu.
+   */
+  if (jti && isTokenRevoked(jti)) return { ok: false, actor: 'admin' };
+  let actor = 'admin';
   try {
-    return { ok: true, actor: Buffer.from(actorB64, 'base64url').toString('utf8') || 'admin' };
+    actor = Buffer.from(actorB64, 'base64url').toString('utf8') || 'admin';
   } catch {
-    return { ok: true, actor: 'admin' };
+    actor = 'admin';
   }
+  return { ok: true, actor, jti };
 }
 
 /**
  * Express middleware yang menolak request jika bukan admin terautentikasi.
  * Pakai: `app.use('/api/admin', requireAdmin)`.
+ *
+ * Menyegarkan daftar sesi yang dicabut lebih dulu (dibatasi TTL di
+ * admin-sessions.ts), supaya token yang di-logout di proses/instance lain juga
+ * ditolak di sini. Pemanggilan tidak di-await agar request tidak menunggu
+ * database saat cache masih segar.
  */
-export function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction): void {
+export async function requireAdmin(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction,
+): Promise<void> {
+  await refreshRevokedFromDatabase();
   const result = verifyAdminHeader(req);
   if (!result.ok) {
     unauthorized(res, 'Token admin tidak valid atau kedaluwarsa.');

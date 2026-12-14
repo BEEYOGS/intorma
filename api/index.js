@@ -3390,6 +3390,14 @@ async function ensureNeonSchema(sql, databaseUrl) {
           updated_at timestamptz not null default now()
         )`);
 				await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
+				await sql.query(`create table if not exists admin_sessions (
+          jti text primary key,
+          actor text not null,
+          issued_at timestamptz not null default now(),
+          expires_at timestamptz not null,
+          revoked_at timestamptz
+        )`);
+				await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
 			}
 			await sql.query(`create table if not exists inventory_items (
         id text primary key,
@@ -7986,8 +7994,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "6b7d9116",
-		builtAt: "2026-12-14T13:32:31.203Z",
+		commit: "636c59e2",
+		builtAt: "2026-12-14T13:42:04.982Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -8640,6 +8648,79 @@ function toCustomerPortalOrder(order) {
 		updated_at: order.updated_at
 	};
 }
+// server/lib/admin-sessions.ts
+/**
+* Pencabutan sesi admin — membuat logout benar-benar mengakhiri sesi.
+*
+* MASALAH YANG DIPERBAIKI (terbukti di server lokal, bukan dugaan):
+*   login -> token dipakai /api/admin/integrations (200) -> POST logout ->
+*   token yang SAMA masih 200. Token HMAC stateless berlaku 7 hari, jadi token
+*   yang bocor dari perangkat yang lupa logout tetap berguna sepekan penuh.
+*
+* DESAIN — kenapa ada cache di memori:
+* `verifyAdminHeader()` dipanggil di 62 tempat dan semuanya SINKRON. Mengubah
+* semua pemanggil menjadi async berarti menyentuh hampir setiap rute sekaligus
+* — risiko besar untuk manfaat yang tidak sepadan. Jadi:
+*
+*   - Setiap token membawa `jti` (penanda unik) yang ikut ditandatangani.
+*   - Saat logout, `jti` dicatat sebagai dicabut di tabel `admin_sessions`
+*     (migrasi 0008) DAN dimasukkan ke cache memori proses ini.
+*   - `isTokenRevoked()` sinkron dan memeriksa cache itu.
+*
+* Konsekuensi yang harus jujur disebut: di lingkungan serverless, proses lain
+* yang tidak menerima request logout tidak otomatis tahu. Untuk menutup celah
+* itu, cache diisi ulang dari database secara berkala (lihat
+* `refreshRevokedFromDatabase`), sehingga pencabutan menyebar dalam hitungan
+* detik, bukan seketika. Untuk penyebaran seketika, dibutuhkan pub/sub yang
+* butuh ABLY_API_KEY (terblokir pemilik). Jeda singkat ini jauh lebih baik
+* daripada tidak bisa logout sama sekali.
+*
+* Token LAMA tanpa `jti` tetap berlaku: tidak ada pengguna yang terkunci saat
+* pembaruan ini dipasang, dan token semacam itu tidak bisa dicabut.
+*/
+var cache = {
+	jtis: /* @__PURE__ */ new Set(),
+	loadedAt: 0
+};
+/**
+* Apakah token dengan `jti` ini sudah dicabut? Sinkron, memakai cache.
+* Pemanggil sebaiknya memicu `refreshRevokedFromDatabase()` lebih dulu bila
+* permintaan datang setelah TTL lewat.
+*/
+function isTokenRevoked(jti) {
+	return cache.jtis.has(jti);
+}
+/** Catat sesi baru agar bisa dilihat dan dicabut. Tidak fatal bila gagal. */
+async function recordAdminSession(jti, actor, expiresAt) {
+	const sql = getPgSql();
+	if (!sql) return;
+	try {
+		await sql.query(`insert into admin_sessions (jti, actor, expires_at)
+       values ($1, $2, to_timestamp($3 / 1000.0))
+       on conflict (jti) do nothing`, [
+			jti,
+			actor,
+			expiresAt
+		]);
+	} catch {}
+}
+/**
+* Cabut satu sesi. Mengembalikan `true` bila tercatat.
+*
+* Cache diperbarui LEBIH DULU, jadi token langsung ditolak di proses ini walau
+* penulisan database lambat atau gagal.
+*/
+async function revokeAdminSession(jti) {
+	cache.jtis.add(jti);
+	const sql = getPgSql();
+	if (!sql) return true;
+	try {
+		await sql.query(`update admin_sessions set revoked_at = now() where jti = $1 and revoked_at is null`, [jti]);
+		return true;
+	} catch {
+		return false;
+	}
+}
 // server/lib/responses.ts
 function badRequest(res, error, extra) {
 	return res.status(400).json({
@@ -8815,12 +8896,30 @@ function timingSafeEqualStr(a, b) {
 	if (ab.length !== bb.length) return false;
 	return crypto.timingSafeEqual(ab, bb);
 }
-function signAdminToken(actor) {
+/**
+* Masa berlaku token admin.
+*
+* Sengaja diekspor: nilai ini juga dipakai untuk mencatat sesi, dan tes
+* memeriksa agar umur sesi yang tercatat sama dengan umur token.
+*/
+var ADMIN_TOKEN_TTL_MS = 6048e5;
+/**
+* Buat token admin. Format: `actorB64.exp.jti.sig`.
+*
+* `jti` adalah penanda unik sesi yang IKUT ditandatangani, sehingga logout
+* dapat mencabut satu token tertentu tanpa memengaruhi token lain. Token lama
+* berformat `actorB64.exp.nonce.sig` tetap diterima (lihat verifyAdminHeader).
+*/
+function signAdminTokenWithJti(actor) {
 	const env = getEnv();
-	const expiresAt = Date.now() + 6048e5;
-	const nonce = crypto.randomBytes(8).toString("hex");
-	const payload = `${Buffer.from(actor).toString("base64url")}.${expiresAt}.${nonce}`;
-	return `${payload}.${crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex")}`;
+	const expiresAt = Date.now() + ADMIN_TOKEN_TTL_MS;
+	const jti = crypto.randomBytes(12).toString("hex");
+	const payload = `${Buffer.from(actor).toString("base64url")}.${expiresAt}.${jti}`;
+	return {
+		token: `${payload}.${crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex")}`,
+		jti,
+		expiresAt
+	};
 }
 function verifyAdminHeader(req) {
 	const auth = req.headers.authorization;
@@ -8833,29 +8932,33 @@ function verifyAdminHeader(req) {
 		ok: false,
 		actor: "admin"
 	};
-	const [actorB64, expStr, nonce, sig] = parts;
+	const [actorB64, expStr, jti, sig] = parts;
 	const expiresAt = Number(expStr);
 	if (!actorB64 || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return {
 		ok: false,
 		actor: "admin"
 	};
 	const env = getEnv();
-	const payload = `${actorB64}.${expStr}.${nonce}`;
+	const payload = `${actorB64}.${expStr}.${jti}`;
 	if (!timingSafeEqualStr(sig, crypto.createHmac("sha256", env.adminSecret).update(payload).digest("hex"))) return {
 		ok: false,
 		actor: "admin"
 	};
+	if (jti && isTokenRevoked(jti)) return {
+		ok: false,
+		actor: "admin"
+	};
+	let actor = "admin";
 	try {
-		return {
-			ok: true,
-			actor: Buffer.from(actorB64, "base64url").toString("utf8") || "admin"
-		};
+		actor = Buffer.from(actorB64, "base64url").toString("utf8") || "admin";
 	} catch {
-		return {
-			ok: true,
-			actor: "admin"
-		};
+		actor = "admin";
 	}
+	return {
+		ok: true,
+		actor,
+		jti
+	};
 }
 // server/lib/request-schemas.ts
 var quoteValue = z.union([z.number().finite(), z.string().trim().max(32)]);
@@ -10530,7 +10633,9 @@ function mountAdminRoutes(app) {
 		const password = String(req.body?.password ?? "");
 		const claimed = await storeRepo.claimInitialAdmin(password);
 		if (!claimed.ok) return res.status(409).json({ error: claimed.error || "Setup awal admin sudah dikunci." });
-		const token = signAdminToken(claimed.actor);
+		const signed = signAdminTokenWithJti(claimed.actor);
+		await recordAdminSession(signed.jti, claimed.actor, signed.expiresAt);
+		const token = signed.token;
 		await storeRepo.addAudit(claimed.actor, "ADMIN_BOOTSTRAP", "auth", "Setup password admin awal");
 		res.status(201).json({
 			token,
@@ -10551,10 +10656,11 @@ function mountAdminRoutes(app) {
 			await storeRepo.addAudit("unknown", "ADMIN_LOGIN_FAILED", "auth", "Percobaan masuk admin gagal").catch(() => void 0);
 			return res.status(401).json({ error: "Password admin tidak sesuai." });
 		}
-		const token = signAdminToken(verified.actor);
+		const signed = signAdminTokenWithJti(verified.actor);
+		await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
 		await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin");
 		res.json({
-			token,
+			token: signed.token,
 			actor: verified.actor
 		});
 	});
@@ -10566,8 +10672,32 @@ function mountAdminRoutes(app) {
 		await storeRepo.addAudit(auth.actor, "ADMIN_PASSWORD_CHANGED", "auth", "Kata sandi admin diubah dari aplikasi");
 		res.json({ ok: true });
 	});
-	app.post("/api/admin/logout", (_req, res) => {
-		res.json({ ok: true });
+	/**
+	* Logout admin. Dulu ini hanya membalas `{ok:true}` tanpa mencabut apa pun:
+	* token yang sudah bocor tetap berlaku sampai 7 hari. Sekarang `jti` token
+	* yang dikirim benar-benar dicabut, jadi token itu ditolak pada request
+	* berikutnya (terbukti oleh server/lib/admin-sessions.test.ts).
+	*
+	* Tanpa token, endpoint tetap membalas ok agar klien lama tidak patah; klien
+	* yang benar-benar ingin mencabut sesi mengirim Bearer token-nya.
+	*/
+	app.post("/api/admin/logout", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.json({
+			ok: true,
+			revoked: false
+		});
+		if (!auth.jti) return res.json({
+			ok: true,
+			revoked: false,
+			reason: "legacy-token"
+		});
+		const revoked = await revokeAdminSession(auth.jti);
+		await storeRepo.addAudit(auth.actor, "ADMIN_LOGOUT", "auth", "Keluar dari konsol admin").catch(() => void 0);
+		return res.json({
+			ok: true,
+			revoked
+		});
 	});
 	app.get("/api/admin/integrations", async (req, res) => {
 		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
