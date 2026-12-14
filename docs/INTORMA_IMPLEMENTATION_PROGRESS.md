@@ -7,6 +7,117 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## TEMUAN: UI "ada yang terpotong / hover-nya gak jelas" — diukur, bukan dikira (`424670f`, `d0e4ccb`, `4f3bc54`, `a9189d7`)
+
+Permintaan pemilik: *"ada yang terpotong lah dan ada yang hover nya gak jelas lah"* untuk semua
+perangkat. Keluhan itu benar, tetapi penyebabnya bukan yang terlihat dari gambar. Semua angka di
+bawah diukur langsung di browser pada 390px dan 320px dengan `getComputedStyle` dan rumus kontras
+WCAG, bukan dinilai dari tangkapan layar.
+
+### Cacat 1 — hover benar-benar tidak terlihat (mode terang)
+
+`--surface-hover` bernilai `#f4f4f5`, **sama persis** dengan `--bg-subtle`. Kontras yang terukur:
+
+| Pasangan                  | Sebelum | Sesudah |
+| ------------------------- | ------- | ------- |
+| hover vs `--bg`           | 1.05:1  | 1.17:1  |
+| hover vs `--bg-subtle`    | **1.00:1** | 1.11:1 |
+
+Artinya `.btn-ghost` di dalam kartu dan tautan footer, saat di-hover, **tidak berubah sama sekali**
+di mata. Kelas `hover:`-nya ada, jadi tidak ada tes atau pembaca kode yang curiga. Nilai baru
+`#e8e8ea`. Mode gelap sudah benar sejak awal (1.34:1 / 1.27:1) dan tidak diubah.
+
+### Cacat 2 — pengguna keyboard tidak mendapat umpan balik apa pun
+
+Ada **268** kelas `hover:` di berkas TSX, tetapi hanya ada satu aturan `:focus-visible` generik.
+Pengguna keyboard (dan tombol TV) berpindah dengan Tab tanpa melihat kontrol mana yang aktif.
+Sekarang `.btn-ghost`, `.btn-outline`, `.btn-tint`, `.chip`, `.footer-link`, `.link-underline`
+meniru persis efek hover-nya saat fokus, dengan cincin 2px ber-offset 3px. Ditambah redaman
+animasi untuk `prefers-reduced-motion: reduce`.
+
+### Cacat 3 — nama bulan terpotong di kalender
+
+Lebar tetap `w-[100px]` menyisakan hanya ~54px untuk teks (dipotong padding 10px + chevron).
+Diukur dengan mengukur lebar teks sesungguhnya: "September" **62px**, "November"/"Desember"
+57–58px. Jadi nama bulan terpotong di semua perangkat. Sekarang `min-w-[98px]` + `flex`, dan baris
+boleh membungkus di bawah 360px karena di 320px baris hanya menyisakan 98px untuk dua dropdown.
+
+Diukur sesudah perbaikan:
+
+| Viewport | Dropdown bulan | Baris | Nama bulan | `scrollWidth - clientWidth` |
+| -------- | -------------- | ----- | ---------- | --------------------------- |
+| 390px    | 115px          | 32px (satu baris, tidak berubah) | semua utuh | 0 |
+| 320px    | 119px          | 112px (membungkus) | semua utuh | 0 |
+
+### Cacat 4 (ketemu karena memeriksa render, bukan tes) — `/pesan` berjudul 404
+
+`http://localhost:3311/pesan` **merender ChatPage dengan benar** (h1 "Pesan.", daftar percakapan,
+lampiran, kolom tulis) tetapi `document.title` berbunyi "Halaman Tidak Ditemukan — in.torma".
+Sebabnya entri `'/pesan'` salah tempat di `ADMIN_ROUTES`, padahal lookup admin hanya berjalan untuk
+`/admin*`; rute itu jatuh ke `NOT_FOUND_META`. Tidak ada satu pun tes metadata yang memeriksa
+`/pesan`. Setelah dipindah ke `STATIC_ROUTES`: title `Pesan — in.torma`.
+
+Dari pemeriksaan yang sama, dibandingkan seluruh path yang dirender `RouteSwitch` di `App.tsx`
+dengan kunci di `route-meta.ts`, ditemukan **enam rute admin tanpa metadata**: `/admin/pesanan`,
+`/admin/pemilik`, `/admin/studio`, `/admin/lapangan`, `/admin/kalender`, `/admin/vendor`.
+Semuanya jatuh ke `ADMIN_FALLBACK` sehingga judul tabnya sama semua. Kini punya judul sendiri;
+diverifikasi di browser: `/admin/kalender` → "Kalender — Admin in.torma".
+
+### Uji mutasi (bukti tes benar-benar menjaga)
+
+Setiap mutasi dipasang lewat `scripts/recovery/mutate.mjs` yang memulihkan sendiri dalam satu
+proses. `restore-mutations.mjs --check` exit 0 sesudah semua mutasi.
+
+| Mutasi | Hasil |
+| ------ | ----- |
+| M12 `--surface-hover` terang kembali `#f4f4f5` | gagal 1 — MENGGIGIT |
+| M13 dropdown bulan kembali `w-[100px]` | gagal 1 — MENGGIGIT |
+| M14 `flex-wrap` dihapus dari baris kalender | gagal 1 — MENGGIGIT |
+| M16 `background: var(--surface-hover)` → `var(--bg)` | gagal 1 — MENGGIGIT |
+| M17 `outline-offset: 3px` → `2px` | gagal 1 — MENGGIGIT |
+| M18 selektor `.link-underline:focus-visible` diubah | gagal 1 — MENGGIGIT |
+| M19 `--surface-hover` gelap → `#111113` | gagal 1 — MENGGIGIT |
+| M20 `min-w` bulan 98px → 60px | gagal 1 — MENGGIGIT |
+| M21 `'/pesan'` dikeluarkan dari metadata | gagal 1 — MENGGIGIT |
+| M22 judul `/admin/pesan` dibuat bentrok | gagal 1 — MENGGIGIT |
+| M23 entri `/admin/kalender` dihapus | gagal 1 — MENGGIGIT |
+| M24 rute baru `/admin/kalender-baru` di `App.tsx` | gagal 1 — MENGGIGIT |
+
+**Dua tes yang awalnya tidak membuktikan apa pun, dan itu ketahuan dari mutasi:**
+
+1. M14 pertama kali dilaporkan "TIDAK MENGGIGIT" karena `assert.match(calendarSource, /flex-wrap/)`
+   mencari di SELURUH berkas, sementara `flex-wrap` memang dipakai di tempat lain. Diperbaiki:
+   kini baris dicari lewat kelas khasnya.
+2. M15 juga "TIDAK MENGGIGIT" karena tes memakai `cssSource.includes('.chip:focus-visible')`,
+   padahal selektor itu muncul di DUA blok berbeda; menghapus salah satu tetap membuatnya lulus.
+   Diperbaiki: kini yang diuji adalah ATURAN beserta isi bloknya (`outline-offset: 3px`,
+   `background: var(--surface-hover)`, `text-decoration-color`).
+
+Keduanya adalah contoh persis yang dilarang `AGENTS.md` §2.4: tes yang lulus dengan dan tanpa
+perbaikan tidak membuktikan apa pun.
+
+### Gerbang
+
+- `npm run lint` → exit 0
+- `npm test` → **383/383 lulus**, 0 gagal (dari 377; +4 tes penjaga token/desain, +2 tes rute/meta)
+- `npm run build` → exit 0
+- `scripts/recovery/restore-mutations.mjs --check` → exit 0
+
+### Belum terbukti
+
+- **Belum diuji di perangkat fisik.** Semua angka berasal dari Chromium desktop yang viewport-nya
+  diatur ke 320/390px. Tampilan sebenarnya di iPhone/Android, terutama notch dan safe-area, belum
+  diperiksa.
+- Kontras diukur dari **nilai token CSS**, bukan sampling piksel dari layar. Kalau ada lapisan
+  (`opacity`, gradien, gambar latar) di atas token itu, rasio sesungguhnya bisa berbeda.
+- 768px dan 1280px **tidak diukur ulang** di putaran ini karena `preview_resize` tidak mengubah
+  `innerWidth` pada tab yang tidak terlihat. Yang diukur hanya 320px dan 390px.
+- Perbaikan fokus keyboard tidak diuji dengan pembaca layar (NVDA/TalkBack), hanya dengan
+  memindahkan fokus lewat `element.focus()` dan membaca `getComputedStyle`.
+- `AUTH_RATE_LIMITS` dan `CRON_SECRET` (lihat bagian lain) tetap belum beres.
+
+---
+
 ## TEMUAN: perbaikan yang belum terkunci tes (`f161f81`)
 
 Uji mutasi menemukan bahwa perbaikan cacat #2 di atas **tidak dijaga tes apa pun**: menghapus
