@@ -35,6 +35,41 @@ interface HitInfo {
 /** 1 dari sekian permintaan melakukan pembersihan baris kedaluwarsa. */
 const CLEANUP_EVERY = 50;
 
+/*
+ * SQL di bawah ini diekspor sebagai konstanta, bukan ditulis langsung di dalam
+ * metode store, supaya tes bisa MENJALANKAN pernyataan yang benar-benar dipakai
+ * produksi. Tes yang menyalin ulang SQL-nya sendiri akan tetap lulus walau
+ * SQL di sini rusak — sudah dibuktikan oleh mutasi M25 yang "tidak menggigit".
+ *
+ * `increment` sengaja satu pernyataan `insert ... on conflict do update`:
+ * dengan pola baca-lalu-tulis, dua permintaan bersamaan bisa saling menimpa
+ * hitungan (lost update) sehingga penyerang mendapat jatah ekstra.
+ */
+export const INCREMENT_SQL = `insert into rate_limit_hits (key, hits, reset_at, updated_at)
+         values ($1, 1, now() + make_interval(secs => $2), now())
+         on conflict (key) do update set
+           hits = case
+             when rate_limit_hits.reset_at <= now() then 1
+             else rate_limit_hits.hits + 1
+           end,
+           reset_at = case
+             when rate_limit_hits.reset_at <= now()
+               then now() + make_interval(secs => $2)
+             else rate_limit_hits.reset_at
+           end,
+           updated_at = now()
+         returning hits, reset_at`;
+
+export const DECREMENT_SQL = `update rate_limit_hits
+            set hits = greatest(hits - 1, 0), updated_at = now()
+          where key = $1 and reset_at > now()`;
+
+export const RESET_KEY_SQL = 'delete from rate_limit_hits where key = $1';
+
+export const RESET_ALL_SQL = 'delete from rate_limit_hits';
+
+export const CLEANUP_SQL = 'delete from rate_limit_hits where reset_at < now()';
+
 /**
  * Bersihkan baris yang jendelanya sudah lewat. Sengaja TIDAK di-await oleh
  * pemanggil: pembersihan tidak boleh memperlambat permintaan pengguna, dan
@@ -42,7 +77,7 @@ const CLEANUP_EVERY = 50;
  */
 async function cleanupExpired(sql: { query: (t: string, p?: any[]) => Promise<any[]> }) {
   try {
-    await sql.query('delete from rate_limit_hits where reset_at < now()');
+    await sql.query(CLEANUP_SQL);
   } catch {
     // Diamkan: baris kedaluwarsa tidak berbahaya, hanya memakan ruang.
   }
@@ -63,25 +98,7 @@ function createSharedStore(): Store | null {
       const shouldCleanup = counter % CLEANUP_EVERY === 0;
       if (shouldCleanup) void cleanupExpired(sql);
 
-      // Satu pernyataan: sisipkan baris baru, atau tambah hit bila jendelanya
-      // masih berjalan, atau mulai jendela baru bila sudah lewat.
-      const rows = await sql.query(
-        `insert into rate_limit_hits (key, hits, reset_at, updated_at)
-         values ($1, 1, now() + make_interval(secs => $2), now())
-         on conflict (key) do update set
-           hits = case
-             when rate_limit_hits.reset_at <= now() then 1
-             else rate_limit_hits.hits + 1
-           end,
-           reset_at = case
-             when rate_limit_hits.reset_at <= now()
-               then now() + make_interval(secs => $2)
-             else rate_limit_hits.reset_at
-           end,
-           updated_at = now()
-         returning hits, reset_at`,
-        [key, Math.round(windowSeconds / 1000)],
-      );
+      const rows = await sql.query(INCREMENT_SQL, [key, Math.round(windowSeconds / 1000)]);
 
       const row = rows[0];
       const info: HitInfo = {
@@ -92,20 +109,15 @@ function createSharedStore(): Store | null {
     },
 
     async decrement(key: string) {
-      await sql.query(
-        `update rate_limit_hits
-            set hits = greatest(hits - 1, 0), updated_at = now()
-          where key = $1 and reset_at > now()`,
-        [key],
-      );
+      await sql.query(DECREMENT_SQL, [key]);
     },
 
     async resetKey(key: string) {
-      await sql.query('delete from rate_limit_hits where key = $1', [key]);
+      await sql.query(RESET_KEY_SQL, [key]);
     },
 
     async resetAll() {
-      await sql.query('delete from rate_limit_hits');
+      await sql.query(RESET_ALL_SQL);
     },
   };
 

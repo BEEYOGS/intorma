@@ -7796,26 +7796,7 @@ function calculatePromoDiscount(promo, subtotal) {
 */
 /** 1 dari sekian permintaan melakukan pembersihan baris kedaluwarsa. */
 var CLEANUP_EVERY = 50;
-/**
-* Bersihkan baris yang jendelanya sudah lewat. Sengaja TIDAK di-await oleh
-* pemanggil: pembersihan tidak boleh memperlambat permintaan pengguna, dan
-* kegagalannya tidak boleh menggagalkan penghitungan.
-*/
-async function cleanupExpired(sql) {
-	try {
-		await sql.query("delete from rate_limit_hits where reset_at < now()");
-	} catch {}
-}
-function createSharedStore() {
-	const sql = getPgSql();
-	if (!sql) return null;
-	let counter = 0;
-	return {
-		localKeys: false,
-		async increment(key) {
-			counter += 1;
-			if (counter % CLEANUP_EVERY === 0) cleanupExpired(sql);
-			const row = (await sql.query(`insert into rate_limit_hits (key, hits, reset_at, updated_at)
+var INCREMENT_SQL = `insert into rate_limit_hits (key, hits, reset_at, updated_at)
          values ($1, 1, now() + make_interval(secs => $2), now())
          on conflict (key) do update set
            hits = case
@@ -7828,22 +7809,46 @@ function createSharedStore() {
              else rate_limit_hits.reset_at
            end,
            updated_at = now()
-         returning hits, reset_at`, [key, Math.round(windowSeconds / 1e3)]))[0];
+         returning hits, reset_at`;
+var DECREMENT_SQL = `update rate_limit_hits
+            set hits = greatest(hits - 1, 0), updated_at = now()
+          where key = $1 and reset_at > now()`;
+var RESET_KEY_SQL = "delete from rate_limit_hits where key = $1";
+var RESET_ALL_SQL = "delete from rate_limit_hits";
+var CLEANUP_SQL = "delete from rate_limit_hits where reset_at < now()";
+/**
+* Bersihkan baris yang jendelanya sudah lewat. Sengaja TIDAK di-await oleh
+* pemanggil: pembersihan tidak boleh memperlambat permintaan pengguna, dan
+* kegagalannya tidak boleh menggagalkan penghitungan.
+*/
+async function cleanupExpired(sql) {
+	try {
+		await sql.query(CLEANUP_SQL);
+	} catch {}
+}
+function createSharedStore() {
+	const sql = getPgSql();
+	if (!sql) return null;
+	let counter = 0;
+	return {
+		localKeys: false,
+		async increment(key) {
+			counter += 1;
+			if (counter % CLEANUP_EVERY === 0) cleanupExpired(sql);
+			const row = (await sql.query(INCREMENT_SQL, [key, Math.round(windowSeconds / 1e3)]))[0];
 			return {
 				totalHits: Number(row?.hits ?? 1),
 				resetTime: row?.reset_at ? new Date(row.reset_at) : void 0
 			};
 		},
 		async decrement(key) {
-			await sql.query(`update rate_limit_hits
-            set hits = greatest(hits - 1, 0), updated_at = now()
-          where key = $1 and reset_at > now()`, [key]);
+			await sql.query(DECREMENT_SQL, [key]);
 		},
 		async resetKey(key) {
-			await sql.query("delete from rate_limit_hits where key = $1", [key]);
+			await sql.query(RESET_KEY_SQL, [key]);
 		},
 		async resetAll() {
-			await sql.query("delete from rate_limit_hits");
+			await sql.query(RESET_ALL_SQL);
 		}
 	};
 }
@@ -7968,8 +7973,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "cd631f02",
-		builtAt: "2026-12-14T13:05:04.446Z",
+		commit: "db418990",
+		builtAt: "2026-12-14T13:11:02.664Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

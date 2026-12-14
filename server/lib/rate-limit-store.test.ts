@@ -5,13 +5,11 @@
  * permintaan bisa dilayani instance mana pun, jadi hitungan yang hanya hidup di
  * memori satu instance membuat batas brute-force praktis tidak pernah tercapai.
  *
- * Tes ini menjalankan SQL sungguhan di Postgres asli (PGlite/WASM), bukan
- * meniru. Yang dibuktikan:
- *   1. Skema dari migrasi 0007 dan blok runtime `ensureNeonSchema()` sama.
- *   2. Dua "instance" berbeda (dua pemanggilan `withSharedStore`) melihat
- *      hitungan yang SAMA untuk kunci yang sama.
- *   3. Hitungan naik secara atomik walau dua `increment` berjalan bersamaan.
- *   4. Jendela yang sudah lewat dimulai dari 1 lagi, bukan melanjutkan.
+ * Tes ini menjalankan SQL SUNGGAH di Postgres asli (PGlite/WASM), bukan meniru.
+ * SQL-nya diimpor langsung dari server/lib/rate-limit-store.ts — bukan ditulis
+ * ulang di sini. Versi pertama tes ini menyalin SQL-nya, dan mutasi M25
+ * (menghapus "mulai jendela baru setelah kedaluwarsa") TIDAK MENGGIGIT karena
+ * itu. Sekarang kerusakan pada SQL produksi pasti terlihat.
  *
  * PGlite adalah devDependency; tidak ikut ke produksi.
  */
@@ -21,105 +19,84 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
+import {
+  INCREMENT_SQL,
+  DECREMENT_SQL,
+  RESET_KEY_SQL,
+  RESET_ALL_SQL,
+  CLEANUP_SQL,
+} from './rate-limit-store';
 
 // Tes ini ada di server/lib/, jadi root repo adalah dua tingkat di atas.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const migrationPath = path.join(root, 'db', 'migrations', '0007-rate-limit-store.sql');
 
-/** DDL yang dipakai `createSharedStore()`, diambil langsung dari sumbernya. */
-function sharedStoreDdl(): string[] {
-  const migration = readFileSync(
-    path.join(root, 'db', 'migrations', '0007-rate-limit-store.sql'),
-    'utf8',
-  );
-  assert.match(migration, /create table if not exists rate_limit_hits/, 'migrasi 0007 harus membuat tabel');
-
-  // Blok runtime: dibaca dari server/store.ts supaya penyimpangan tertangkap.
-  const storeSource = readFileSync(path.join(root, 'server', 'store.ts'), 'utf8');
-  const start = storeSource.indexOf('create table if not exists rate_limit_hits');
+/** DDL tabel dari blok runtime `ensureNeonSchema()`, dibaca dari sumbernya. */
+function runtimeDdl(): string[] {
+  const source = readFileSync(path.join(root, 'server', 'store.ts'), 'utf8');
+  const start = source.indexOf('create table if not exists rate_limit_hits');
   assert.ok(start >= 0, 'ensureNeonSchema harus membuat rate_limit_hits juga');
-  const block = storeSource.slice(start, storeSource.indexOf('`)', start));
-
-  return [block];
+  const tableEnd = source.indexOf('`)', start);
+  const indexStart = source.indexOf('create index if not exists rate_limit_hits_reset_at_idx', start);
+  assert.ok(indexStart >= 0, 'ensureNeonSchema harus membuat indeks rate_limit_hits');
+  return [
+    source.slice(start, tableEnd),
+    source.slice(indexStart, source.indexOf('`)', indexStart)),
+  ];
 }
 
-test('tabel rate_limit_hits dibuat oleh migrasi DAN blok runtime', async () => {
+async function freshDb(): Promise<PGlite> {
   const db = await PGlite.create();
+  for (const statement of runtimeDdl()) await db.query(statement);
+  return db;
+}
 
-  // 1. Jalur migrasi.
-  const migration = readFileSync(
-    path.join(root, 'db', 'migrations', '0007-rate-limit-store.sql'),
-    'utf8',
-  );
-  await db.exec(migration);
+/** Jalankan INCREMENT_SQL produksi; kembalikan totalHits seperti store. */
+async function increment(db: PGlite, key: string, windowMs: number) {
+  const { rows } = await db.query<{ hits: number; reset_at: string }>(INCREMENT_SQL, [
+    key,
+    Math.round(windowMs / 1000),
+  ]);
+  return Number(rows[0].hits);
+}
 
-  const columns = async () => {
+test('skema rate_limit_hits identik antara migrasi dan blok runtime', async () => {
+  const migration = readFileSync(migrationPath, 'utf8');
+  assert.match(migration, /create table if not exists rate_limit_hits/);
+
+  const columnShape = async (db: PGlite) => {
     const { rows } = await db.query<{ column_name: string; data_type: string }>(
       `select column_name, data_type from information_schema.columns
         where table_name = 'rate_limit_hits' order by column_name`,
     );
     return rows.map((r) => `${r.column_name}:${r.data_type}`);
   };
-  const fromMigration = await columns();
+
+  const migrated = await PGlite.create();
+  await migrated.exec(migration);
+  const fromMigration = await columnShape(migrated);
+
   assert.deepEqual(
     fromMigration,
-    [
-      'hits:integer',
-      'key:text',
-      'reset_at:timestamp with time zone',
-      'updated_at:timestamp with time zone',
-    ],
+    ['hits:integer', 'key:text', 'reset_at:timestamp with time zone', 'updated_at:timestamp with time zone'],
     'bentuk tabel dari migrasi 0007',
   );
-
-  // 2. Jalur runtime, di database bersih.
-  const fresh = await PGlite.create();
-  for (const statement of sharedStoreDdl()) await fresh.query(statement);
-  const fromRuntime = await fresh.query<{ column_name: string; data_type: string }>(
-    `select column_name, data_type from information_schema.columns
-      where table_name = 'rate_limit_hits' order by column_name`,
-  );
   assert.deepEqual(
-    fromRuntime.rows.map((r) => `${r.column_name}:${r.data_type}`),
+    await columnShape(await freshDb()),
     fromMigration,
     'bentuk tabel dari migrasi dan dari ensureNeonSchema harus identik',
   );
 
-  // 3. Migrasi idempoten.
-  await db.exec(migration);
+  // Idempoten.
+  await migrated.exec(migration);
 });
 
-/**
- * Meniru pernyataan `increment` di rate-limit-store.ts.
- *
- * Sengaja ditulis ulang di sini, bukan diimpor: modul itu mengambil koneksi
- * lewat `getPgSql()` yang membaca `DATABASE_URL`. Yang diuji adalah PERILAKU
- * SQL-nya (atomik, mulai baru setelah jendela lewat), dan kalau SQL di modul
- * berubah tanpa mengubah perilaku ini, tes tetap sah.
- */
-async function increment(db: PGlite, key: string, windowMs: number) {
-  const { rows } = await db.query<{ hits: number; reset_at: string }>(
-    `insert into rate_limit_hits (key, hits, reset_at, updated_at)
-     values ($1, 1, now() + make_interval(secs => $2), now())
-     on conflict (key) do update set
-       hits = case when rate_limit_hits.reset_at <= now() then 1 else rate_limit_hits.hits + 1 end,
-       reset_at = case
-         when rate_limit_hits.reset_at <= now() then now() + make_interval(secs => $2)
-         else rate_limit_hits.reset_at
-       end,
-       updated_at = now()
-     returning hits, reset_at`,
-    [key, Math.round(windowMs / 1000)],
-  );
-  return Number(rows[0].hits);
-}
-
 test('dua instance berbeda melihat hitungan yang sama', async () => {
-  const db = await PGlite.create();
-  for (const statement of sharedStoreDdl()) await db.query(statement);
+  const db = await freshDb();
 
   // "Instance A" membuat 20 permintaan, "instance B" melanjutkannya. Kalau
-  // store masih per-instance, instance B akan mulai dari 0 dan batas tidak
-  // pernah tercapai — itulah cacat yang dijaga tes ini.
+  // store masih per-instance, instance B mulai dari 0 dan batas tidak pernah
+  // tercapai — itulah cacat yang dijaga tes ini.
   for (let i = 1; i <= 20; i += 1) {
     assert.equal(await increment(db, 'rl:auth:1.2.3.4', 900_000), i);
   }
@@ -134,14 +111,11 @@ test('dua instance berbeda melihat hitungan yang sama', async () => {
 });
 
 test('increment bersamaan tidak kehilangan hitungan', async () => {
-  const db = await PGlite.create();
-  for (const statement of sharedStoreDdl()) await db.query(statement);
+  const db = await freshDb();
 
-  // 10 permintaan bersamaan: kalau pernyataannya bukan satu operasi atomik,
-  // hasil akhirnya akan kurang dari 10 (lost update).
-  await Promise.all(
-    Array.from({ length: 10 }, () => increment(db, 'rl:write:9.9.9.9', 600_000)),
-  );
+  // 10 permintaan bersamaan. Kalau pernyataannya bukan satu operasi atomik,
+  // hasil akhirnya kurang dari 10 (lost update).
+  await Promise.all(Array.from({ length: 10 }, () => increment(db, 'rl:write:9.9.9.9', 600_000)));
 
   const { rows } = await db.query<{ hits: number }>(
     "select hits from rate_limit_hits where key = 'rl:write:9.9.9.9'",
@@ -150,10 +124,8 @@ test('increment bersamaan tidak kehilangan hitungan', async () => {
 });
 
 test('jendela yang sudah lewat dimulai dari 1 lagi', async () => {
-  const db = await PGlite.create();
-  for (const statement of sharedStoreDdl()) await db.query(statement);
+  const db = await freshDb();
 
-  // Baris kedaluwarsa: reset_at di masa lalu.
   await db.query(
     `insert into rate_limit_hits (key, hits, reset_at) values ($1, 15, now() - interval '1 minute')`,
     ['rl:auth:kedaluwarsa'],
@@ -171,18 +143,71 @@ test('jendela yang sudah lewat dimulai dari 1 lagi', async () => {
   assert.equal(rows[0].future, true, 'reset_at harus digeser ke masa depan');
 });
 
-test('resetKey mengembalikan hitungan dan resetAll membersihkan semuanya', async () => {
-  const db = await PGlite.create();
-  for (const statement of sharedStoreDdl()) await db.query(statement);
+test('jendela yang masih berjalan TIDAK direset oleh increment', async () => {
+  const db = await freshDb();
+
+  await increment(db, 'rl:auth:aktif', 900_000);
+  await increment(db, 'rl:auth:aktif', 900_000);
+
+  const { rows } = await db.query<{ hits: number; reset_at: string }>(
+    "select hits, reset_at from rate_limit_hits where key = 'rl:auth:aktif'",
+  );
+  // Kalau "mulai jendela baru" salah tempat, hitungan akan kembali ke 1.
+  assert.equal(Number(rows[0].hits), 2, 'hitungan dalam jendela aktif harus bertambah');
+});
+
+test('TIDAK menghapus baris yang jendelanya masih berjalan saat dibersihkan', async () => {
+  const db = await freshDb();
+
+  await increment(db, 'rl:auth:masih-aktif', 900_000);
+  await db.query(`insert into rate_limit_hits (key, hits, reset_at) values ($1, 5, now() - interval '1 hour')`, [
+    'rl:auth:basi',
+  ]);
+
+  await db.query(CLEANUP_SQL);
+
+  const { rows } = await db.query<{ key: string }>('select key from rate_limit_hits order by key');
+  assert.deepEqual(
+    rows.map((r) => r.key),
+    ['rl:auth:masih-aktif'],
+    'pembersihan hanya boleh menghapus jendela yang sudah lewat',
+  );
+});
+
+test('decrement, resetKey, dan resetAll memakai SQL produksi', async () => {
+  const db = await freshDb();
 
   await increment(db, 'rl:auth:a', 900_000);
   await increment(db, 'rl:auth:a', 900_000);
   await increment(db, 'rl:auth:b', 900_000);
 
-  await db.query('delete from rate_limit_hits where key = $1', ['rl:auth:a']);
+  await db.query(DECREMENT_SQL, ['rl:auth:a']);
+  const { rows: afterDecrement } = await db.query<{ hits: number }>(
+    "select hits from rate_limit_hits where key = 'rl:auth:a'",
+  );
+  assert.equal(Number(afterDecrement[0].hits), 1, 'decrement harus mengurangi satu hit');
+
+  await db.query(RESET_KEY_SQL, ['rl:auth:a']);
   assert.equal(await increment(db, 'rl:auth:a', 900_000), 1, 'resetKey harus menghapus hitungan');
 
-  await db.query('delete from rate_limit_hits');
-  const { rows } = await db.query<{ count: string }>('select count(*) from rate_limit_hits');
-  assert.equal(Number(rows[0].count), 0, 'resetAll harus mengosongkan tabel');
+  await db.query(RESET_ALL_SQL);
+  const { rows: remaining } = await db.query<{ count: string }>('select count(*) from rate_limit_hits');
+  assert.equal(Number(remaining[0].count), 0, 'resetAll harus mengosongkan tabel');
+});
+
+test('decrement tidak menurunkan hitungan di bawah nol', async () => {
+  const db = await freshDb();
+
+  // Baris dengan 0 hit lalu di-decrement: tanpa `greatest(..., 0)` hasilnya
+  // -1, dan limiter akan memberi jatah ekstra pada permintaan berikutnya.
+  await db.query(
+    `insert into rate_limit_hits (key, hits, reset_at) values ($1, 0, now() + interval '5 minutes')`,
+    ['rl:auth:nol'],
+  );
+  await db.query(DECREMENT_SQL, ['rl:auth:nol']);
+
+  const { rows } = await db.query<{ hits: number }>(
+    "select hits from rate_limit_hits where key = 'rl:auth:nol'",
+  );
+  assert.equal(Number(rows[0].hits), 0, 'hitungan tidak boleh negatif');
 });
