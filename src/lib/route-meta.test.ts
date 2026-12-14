@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
-import { DEFAULT_DESCRIPTION, NOT_FOUND_META, getRouteMeta } from './route-meta';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_DESCRIPTION, NOT_FOUND_META, SITE_NAME, getRouteMeta } from './route-meta';
+
+// Dipakai tes cakupan di bawah untuk membaca daftar rute langsung dari App.tsx.
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 test('rute publik utama punya judul, deskripsi, dan boleh diindeks', () => {
   const home = getRouteMeta('/');
@@ -73,4 +79,46 @@ test('/pesan adalah halaman pesan pelanggan, bukan halaman tidak ditemukan', () 
 
   // Konsol admin tetap memakai judulnya sendiri dan tidak tertukar.
   assert.match(getRouteMeta('/admin/pesan').title, /Pesan Pelanggan/);
+});
+
+test('setiap rute yang benar-benar dirender App.tsx punya metadata sendiri', () => {
+  // Ini penjaga kelas bug, bukan satu bug: rute bisa ditambahkan ke App.tsx
+  // tanpa pernah didaftarkan di route-meta, dan tab browser-nya jatuh ke
+  // metadata generik atau 404. Daftar rute dibaca LANGSUNG dari App.tsx
+  // supaya tidak bisa lupa diperbarui.
+  const appSource = fs.readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
+  const rendered = [...appSource.matchAll(/path === '([^']+)'/g)]
+    .map((match) => match[1])
+    .filter((value) => value.startsWith('/'));
+
+  assert.ok(rendered.length > 20, 'App.tsx harus memuat banyak rute');
+
+  for (const route of new Set(rendered)) {
+    const meta = getRouteMeta(route);
+    assert.notEqual(meta.title, NOT_FOUND_META.title, `${route} tidak boleh memakai judul 404`);
+    // Rute admin wajib menyebut dirinya, bukan sekadar "Admin — in.torma".
+    if (route.startsWith('/admin/')) {
+      assert.notEqual(
+        meta.title,
+        `Admin — ${SITE_NAME}`,
+        `${route} harus punya judul sendiri, bukan fallback admin`,
+      );
+      assert.equal(meta.noindex, true, `${route} harus noindex`);
+    }
+  }
+
+  // Enam rute admin yang dirender tetapi dulu hanya memakai fallback.
+  for (const route of [
+    '/admin/pesanan',
+    '/admin/pemilik',
+    '/admin/studio',
+    '/admin/lapangan',
+    '/admin/kalender',
+    '/admin/vendor',
+  ]) {
+    assert.ok(rendered.includes(route), `${route} harus masih dirender App.tsx`);
+    const meta = getRouteMeta(route);
+    assert.notEqual(meta.title, `Admin — ${SITE_NAME}`, `${route} butuh judul sendiri`);
+    assert.ok(meta.description.length > 20, `${route} butuh deskripsi yang berarti`);
+  }
 });

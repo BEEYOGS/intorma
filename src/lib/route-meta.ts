@@ -113,6 +113,17 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
 
 const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  /*
+   * Enam rute ini dirender App.tsx tetapi sebelumnya tidak punya metadata,
+   * sehingga judulnya jatuh ke ADMIN_FALLBACK "Admin — in.torma". Semua tab
+   * admin jadi bernasib sama dan sulit dibedakan saat banyak tab terbuka.
+   */
+  '/admin/pesanan': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Daftar dan status seluruh pesanan in.torma.', noindex: true },
+  '/admin/pemilik': { title: `Ringkasan Pemilik — Admin ${SITE_NAME}`, description: 'Ringkasan bisnis, pendapatan, dan kesehatan operasional studio.', noindex: true },
+  '/admin/studio': { title: `Studio — Admin ${SITE_NAME}`, description: 'Progres pekerjaan desain dan produksi studio in.torma.', noindex: true },
+  '/admin/lapangan': { title: `Lapangan — Admin ${SITE_NAME}`, description: 'Tugas lapangan, pemasangan, dan bukti penyelesaian.', noindex: true },
+  '/admin/kalender': { title: `Kalender — Admin ${SITE_NAME}`, description: 'Jadwal produksi dan tenggat pesanan in.torma.', noindex: true },
+  '/admin/vendor': { title: `Vendor — Admin ${SITE_NAME}`, description: 'Pemasok dan mitra produksi in.torma.', noindex: true },
   '/admin/login': { title: `Masuk Admin — ${SITE_NAME}`, description: 'Masuk ke konsol admin in.torma.', noindex: true },
   '/admin/tools': { title: `Studio Desain — Admin ${SITE_NAME}`, description: 'Kalkulator cetak, imposition, dan alat bantu desainer in.torma.', noindex: true },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },
