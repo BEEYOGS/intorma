@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, type BootstrapResponse } from './api';
+import { readStringList, writeStringList, STORAGE_KEYS } from './local-store';
 import { INITIAL_PAYMENT_SETTINGS, INITIAL_REVIEWS, INITIAL_SERVICES } from './catalog-data';
 import {
   addCartItem,
@@ -55,14 +56,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [comfort, setComfort] = useState<boolean>(
     () => document.documentElement.getAttribute('data-comfort') === '1',
   );
-  const [favorites, setFavorites] = useState<string[]>(() => {
-    try {
-      const parsed: unknown = JSON.parse(window.localStorage.getItem('intorma-favorites') || '[]');
-      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
+  const [favorites, setFavorites] = useState<string[]>(() =>
+    readStringList(STORAGE_KEYS.favorites),
+  );
   const [cart, setCart] = useState<CartItem[]>(() => loadCart());
 
   const [bootstrap, setBootstrap] = useState<BootstrapResponse>({
@@ -236,9 +232,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next = prev.includes(serviceId)
         ? prev.filter((id) => id !== serviceId)
         : [...prev, serviceId];
-      try {
-        window.localStorage.setItem('intorma-favorites', JSON.stringify(next));
-      } catch {}
+      // Tulis lewat jalur yang sama dengan pembacaan; kegagalan penyimpanan
+      // (mode privat/kuota) tidak boleh membuat tombol favorit terasa rusak.
+      writeStringList(STORAGE_KEYS.favorites, next);
       return next;
     });
   }, []);

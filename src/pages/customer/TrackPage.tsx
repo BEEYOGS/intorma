@@ -36,6 +36,7 @@ import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import { ProductionProgressCard } from '../../components/ui/ProductionProgressCard';
 import { PushNotifications } from '../../components/ui/PushNotifications';
 import { AppLink, useApp } from '../../lib/router';
+import { prependUnique, readStringList, STORAGE_KEYS } from '../../lib/local-store';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { isOrderOwnedBy } from '../../lib/customer';
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
@@ -156,14 +157,9 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
   const { showToast } = useToast();
 
   const [lookupInput, setLookupInput] = useState(codeParam || '');
-  const [recentCodes, setRecentCodes] = useState<string[]>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('intorma-recent-orders') || '[]');
-      return Array.isArray(saved) ? saved.filter((c): c is string => typeof c === 'string') : [];
-    } catch {
-      return [];
-    }
-  });
+  const [recentCodes, setRecentCodes] = useState<string[]>(() =>
+    readStringList(STORAGE_KEYS.recentOrders),
+  );
   // Kode pesanan yang butuh bukti nomor WA pemesan sebelum bisa dibuka.
   const [pendingCode, setPendingCode] = useState('');
   const [waProofInput, setWaProofInput] = useState('');
@@ -234,13 +230,9 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  setMatches(null);
  setLookupKind(null);
  setLookupError('');
-      setRecentCodes((prev) => {
-        const next = [res.order.code, ...prev.filter((c) => c !== res.order.code)].slice(0, 6);
-        try {
-          localStorage.setItem('intorma-recent-orders', JSON.stringify(next));
-        } catch {}
-        return next;
-      });
+      // Ditulis lewat jalur yang sama dengan pembacaannya, jadi data yang
+      // rusak diperbaiki alih-alih menggagalkan penyimpanan.
+      setRecentCodes(prependUnique(STORAGE_KEYS.recentOrders, res.order.code, { limit: 6 }));
     } catch (err) {
       setOrder(null);
       setCustomer(null);

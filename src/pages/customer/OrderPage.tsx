@@ -3,6 +3,7 @@ import { ArrowRight, Check, CheckCircle2, Minus, Plus, Tag, X } from 'lucide-rea
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
+import { prependUnique, STORAGE_KEYS } from '../../lib/local-store';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import {
   calculateQuote,
@@ -438,11 +439,10 @@ export function OrderPage() {
       clearOrderDraft();
       setDraftNotice(null);
 
-      try {
-        const prev = JSON.parse(localStorage.getItem('intorma-recent-orders') || '[]') as string[];
-        const next = [res.order.code, ...prev.filter((c) => c !== res.order.code)].slice(0, 6);
-        localStorage.setItem('intorma-recent-orders', JSON.stringify(next));
-      } catch {}
+      // Jalur yang sama dengan pembacaan di TrackPage: isi yang rusak dibaca
+      // sebagai daftar kosong lalu diperbaiki, bukan melempar ke `catch {}`
+      // yang dulu membuat kode pesanan tidak tersimpan tanpa tanda apa pun.
+      prependUnique(STORAGE_KEYS.recentOrders, res.order.code, { limit: 6 });
 
       const savedIdentity = { name: res.order.name, wa: normalizeWA(res.order.wa) };
  setSavedCustomer(savedIdentity);
