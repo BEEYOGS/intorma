@@ -11,6 +11,7 @@ import {
   preflightCheck,
   productionLabel,
 } from '../../lib/design-tools';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import {
   LENGTH_UNITS,
   convertLength,
@@ -65,11 +66,11 @@ function ResultRow({ label, value }: { label: string; value: string }) {
 function useCopy() {
   const { showToast } = useToast();
   return async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const result = await copyText(text);
+    if (result.ok) {
       showToast('Ringkasan disalin ke clipboard.', 'success');
-    } catch {
-      showToast('Browser menolak akses clipboard. Salin manual dari kotak ringkasan.', 'error');
+    } else {
+      showToast(copyFailureMessage('ringkasan', result), 'error');
     }
   };
 }

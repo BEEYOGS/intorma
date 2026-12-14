@@ -22,6 +22,7 @@ import { Input, Select } from '../../components/ui/Input';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { api } from '../../lib/api';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { AppLink } from '../../lib/router';
 import { deadlineBadgeInfo, rupiah, tanggal, tanggalJam } from '../../lib/format';
 import {
@@ -183,11 +184,11 @@ export function AdminStudioPage() {
   };
 
   const copySpk = async (order: Order) => {
-    try {
-      await navigator.clipboard.writeText(spkText(order));
+    const result = await copyText(spkText(order));
+    if (result.ok) {
       showToast('SPK disalin.', 'success');
-    } catch {
-      showToast('Clipboard ditolak browser.', 'error');
+    } else {
+      showToast(copyFailureMessage('SPK', result), 'error');
     }
   };
 

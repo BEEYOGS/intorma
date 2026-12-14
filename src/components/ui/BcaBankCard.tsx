@@ -1,3 +1,4 @@
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ArrowUpRight, Check, Copy, RotateCw, ShieldCheck } from 'lucide-react';
@@ -143,31 +144,15 @@ export function BcaBankCard({
 
   const handleCopy = async (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    let ok = false;
-    try {
-      await navigator.clipboard.writeText(bankAccount);
-      ok = true;
-    } catch {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = bankAccount;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        ok = document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch {
-        ok = false;
-      }
-    }
-    if (ok) {
+    // Cadangan `execCommand` dulu ditulis sendiri di sini; sekarang satu
+    // sumbernya di src/lib/clipboard.ts beserta alasannya.
+    const result = await copyText(bankAccount);
+    if (result.ok) {
       setCopied(true);
       showToast(`Nomor rekening ${bankAccount} disalin.`, 'success');
       setTimeout(() => setCopied(false), 2000);
     } else {
-      showToast('Gagal menyalin nomor rekening.', 'error');
+      showToast(copyFailureMessage('nomor rekening', result), 'error');
     }
   };
 

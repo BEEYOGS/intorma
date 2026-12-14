@@ -7826,8 +7826,14 @@ async function cleanupExpired(sql) {
 		await sql.query(CLEANUP_SQL);
 	} catch {}
 }
-function createSharedStore() {
-	const sql = getPgSql();
+/**
+* Bangun store bersama di atas koneksi tertentu.
+*
+* Koneksi diterima sebagai argumen (bukan dibaca sendiri dari `getPgSql()`)
+* supaya tes bisa membuktikan cabang ini benar-benar dipakai — tanpa itu,
+* mutasi "selalu pakai MemoryStore" tidak menggigit apa pun.
+*/
+function createSharedStore(sql) {
 	if (!sql) return null;
 	let counter = 0;
 	return {
@@ -7835,7 +7841,7 @@ function createSharedStore() {
 		async increment(key) {
 			counter += 1;
 			if (counter % CLEANUP_EVERY === 0) cleanupExpired(sql);
-			const row = (await sql.query(INCREMENT_SQL, [key, Math.round(windowSeconds / 1e3)]))[0];
+			const row = (await sql.query(INCREMENT_SQL, [key, windowSeconds]))[0];
 			return {
 				totalHits: Number(row?.hits ?? 1),
 				resetTime: row?.reset_at ? new Date(row.reset_at) : void 0
@@ -7853,19 +7859,26 @@ function createSharedStore() {
 	};
 }
 /**
-* Jendela waktu (ms) ditetapkan per pemanggilan presets di `rate-limit.ts`.
-* `express-rate-limit` meneruskannya lewat `init(options)`, jadi nilai ini
-* diisi dari sana sebelum `increment` pertama.
+* Panjang jendela dalam DETIK.
+*
+* Sengaja bernama jelas: nilainya dulu tertukar dengan milidetik sehingga
+* `increment` membagi lagi dengan 1000 dan jendelanya menjadi 0 detik — batas
+* brute-force tidak pernah tercapai. Nilai ini diisi `withSharedStore()` dari
+* `options.windowMs` sebelum `increment` pertama.
 */
 var windowSeconds = 60;
 /**
 * Bungkus satu preset limiter: pakai store bersama bila database tersedia,
 * MemoryStore bila tidak. Selalu mengembalikan middleware yang berfungsi.
+*
+* `resolveSql` bisa diganti oleh tes supaya cabang "database tersedia" dapat
+* dibuktikan tanpa server Postgres sungguhan. Tanpa itu, mutasi yang membuat
+* fungsi ini selalu memilih MemoryStore TIDAK MENGGIGIT tes mana pun.
 */
-function withSharedStore(options) {
+function withSharedStore(options, resolveSql = getPgSql) {
 	const windowMs = Number(options?.windowMs ?? 6e4);
 	windowSeconds = Math.max(1, Math.round(windowMs / 1e3));
-	const shared = createSharedStore();
+	const shared = createSharedStore(resolveSql());
 	if (shared) return rateLimit({
 		...options,
 		store: shared
@@ -7973,8 +7986,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "db418990",
-		builtAt: "2026-12-14T13:11:02.664Z",
+		commit: "6b7d9116",
+		builtAt: "2026-12-14T13:32:31.203Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

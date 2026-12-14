@@ -18,6 +18,7 @@ import {
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { AppLink } from '../../lib/router';
 import {
   deadlineBadgeInfo,
@@ -522,10 +523,14 @@ export function AdminOrdersPage() {
     ]
       .filter(Boolean)
       .join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
+    // Dulu `catch {}`: bila browser menolak clipboard, tombol tidak melakukan
+    // apa pun dan pengguna tidak diberi tahu bahwa salinnya gagal.
+    const result = await copyText(text);
+    if (result.ok) {
       showToast('Spesifikasi produksi disalin.', 'success');
-    } catch {}
+    } else {
+      showToast(copyFailureMessage('spesifikasi produksi', result), 'error');
+    }
   };
 
   const toggleSelect = (code: string) => {

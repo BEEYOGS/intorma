@@ -7,6 +7,7 @@ import {
   Sparkles,
   Timer,
 } from 'lucide-react';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { Input, Select } from '../../components/ui/Input';
@@ -74,11 +75,11 @@ export function AdminCalendarPage() {
   );
 
   const copyBrief = async (event: NationalEvent) => {
-    try {
-      await navigator.clipboard.writeText(campaignBrief(event));
+    const result = await copyText(campaignBrief(event));
+    if (result.ok) {
       showToast('Brief kampanye ' + event.name + ' disalin.', 'success');
-    } catch {
-      showToast('Browser menolak clipboard.', 'error');
+    } else {
+      showToast(copyFailureMessage('brief kampanye', result), 'error');
     }
   };
 

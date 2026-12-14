@@ -38,6 +38,7 @@ import { PushNotifications } from '../../components/ui/PushNotifications';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { isOrderOwnedBy } from '../../lib/customer';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import {
   deadlineBadgeInfo,
   formatWaDisplay,
@@ -417,12 +418,16 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
   const handleCopyCode = async () => {
     if (!order) return;
-    try {
-      await navigator.clipboard.writeText(order.code);
+    // Dulu `catch {}`: tombol "Salin kode" diam saja bila browser menolak
+    // clipboard, dan pengguna tidak tahu kodenya belum tersalin.
+    const result = await copyText(order.code);
+    if (result.ok) {
       setCopiedCode(true);
       showToast(`Kode ${order.code} disalin.`, 'success');
       setTimeout(() => setCopiedCode(false), 1800);
-    } catch {}
+    } else {
+      showToast(copyFailureMessage('kode pesanan', result), 'error');
+    }
   };
 
   const handleCreateMidtransCharge = async () => {
@@ -1074,10 +1079,15 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                       <button
                                         type="button"
                                         onClick={async () => {
-                                          try {
-                                            await navigator.clipboard.writeText(midtransCharge.vaNumber || '');
+                                          // Nomor VA yang tidak tersalin bisa membuat
+                                          // pelanggan salah memasukkan angka, jadi
+                                          // kegagalan wajib terlihat.
+                                          const result = await copyText(midtransCharge.vaNumber || '');
+                                          if (result.ok) {
                                             showToast('Nomor VA disalin.', 'success');
-                                          } catch {}
+                                          } else {
+                                            showToast(copyFailureMessage('nomor VA', result), 'error');
+                                          }
                                         }}
                                         className="rounded-md border border-[var(--border)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
                                       >

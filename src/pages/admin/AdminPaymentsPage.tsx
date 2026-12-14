@@ -13,6 +13,7 @@ import {
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { AppLink } from '../../lib/router';
 import { rupiah, tanggalJam, waHref } from '../../lib/format';
 import { parsePaymentProofNote } from '../../lib/payment';
@@ -119,13 +120,13 @@ export function AdminPaymentsPage() {
 
   const handleCopyAccount = async () => {
     if (!settings?.bankAccount) return;
-    try {
-      await navigator.clipboard.writeText(settings.bankAccount);
+    const result = await copyText(settings.bankAccount);
+    if (result.ok) {
       setCopiedAcc(true);
       showToast(`Rekening ${settings.bankAccount} disalin.`, 'success');
       setTimeout(() => setCopiedAcc(false), 1800);
-    } catch {
-      showToast('Gagal menyalin nomor rekening.', 'error');
+    } else {
+      showToast(copyFailureMessage('nomor rekening', result), 'error');
     }
   };
 

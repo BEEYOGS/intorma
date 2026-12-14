@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   Wallet,
 } from 'lucide-react';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
@@ -197,13 +198,13 @@ export function CatalogPage() {
 
   const handleCopyLink = async (id: string) => {
     const url = `${window.location.origin}/order?layanan=${id}`;
-    try {
-      await navigator.clipboard.writeText(url);
+    const result = await copyText(url);
+    if (result.ok) {
       setCopiedId(id);
       showToast('Tautan layanan disalin.', 'success');
       setTimeout(() => setCopiedId(null), 1800);
-    } catch {
-      showToast('Gagal menyalin tautan.', 'error');
+    } else {
+      showToast(copyFailureMessage('tautan layanan', result), 'error');
     }
   };
 

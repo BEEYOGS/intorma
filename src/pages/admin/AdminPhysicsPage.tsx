@@ -14,6 +14,7 @@ import {
   rollGeometry,
   type InkKind,
 } from '../../lib/print-physics';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 
 const numberValue = (raw: string): number => {
   const parsed = Number(String(raw).replace(',', '.'));
@@ -143,11 +144,11 @@ function RollDiagram({
 export function AdminPhysicsPage() {
   const { showToast } = useToast();
   const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
+    const result = await copyText(text);
+    if (result.ok) {
       showToast('Ringkasan fisika disalin.', 'success');
-    } catch {
-      showToast('Browser menolak akses clipboard.', 'error');
+    } else {
+      showToast(copyFailureMessage('ringkasan fisika', result), 'error');
     }
   };
 

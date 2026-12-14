@@ -16,6 +16,7 @@ import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';
 import { api, type HealthResponse } from '../../lib/api';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import type { StudioCapacity } from '../../lib/capacity';
 
 const dateTime = (iso: string | null | undefined): string => {
@@ -160,11 +161,11 @@ export function AdminSystemPage() {
       `client=${buildInfo.version}/${buildInfo.commit} ${buildInfo.builtAt}`,
       `sw=${swStatus} cache=${cacheKeys.length}`,
     ].join('\n');
-    try {
-      await navigator.clipboard.writeText(text);
+    const result = await copyText(text);
+    if (result.ok) {
       showToast('Diagnostik disalin.', 'success');
-    } catch {
-      showToast('Browser menolak akses clipboard.', 'error');
+    } else {
+      showToast(copyFailureMessage('diagnostik', result), 'error');
     }
   };
 

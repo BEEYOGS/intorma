@@ -15,6 +15,7 @@ import { Input, Select } from '../../components/ui/Input';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { api } from '../../lib/api';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { waHref, rupiah } from '../../lib/format';
 import { buildRestockPlan, buildSupplierPerformance, summarizeSupplierPerformance } from '../../lib/procurement';
 import { supplierInitials } from '../../lib/procurement';
@@ -105,11 +106,11 @@ export function AdminVendorsPage() {
       .slice(0, 8)
       .map((entry) => ({ name: entry.item.name, quantity: entry.suggested_quantity, unit: entry.item.unit }));
     const text = stockMessage(supplier, lines);
-    try {
-      await navigator.clipboard.writeText(text);
+    const result = await copyText(text);
+    if (result.ok) {
       showToast('Pesan restock untuk ' + supplier.name + ' disalin.', 'success');
-    } catch {
-      showToast('Browser menolak clipboard. Buka WhatsApp dan salin manual.', 'error');
+    } else {
+      showToast(copyFailureMessage('pesan restock', result), 'error');
     }
   };
 

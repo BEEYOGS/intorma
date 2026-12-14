@@ -11,6 +11,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import type { DesignStage, FieldStatus, Order, OrderWorkflow, ProofStatus } from '../../lib/types';
 import {
   DESIGN_NOTE_MAX,
@@ -169,11 +170,11 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
   };
 
   const copySpk = async () => {
-    try {
-      await navigator.clipboard.writeText(spkText(order));
+    const result = await copyText(spkText(order));
+    if (result.ok) {
       showToast('SPK disalin ke clipboard.', 'success');
-    } catch {
-      showToast('Browser menolak clipboard. Unduh SPK sebagai teks.', 'error');
+    } else {
+      showToast(copyFailureMessage('SPK', result) + ' Unduh SPK sebagai teks.', 'error');
     }
   };
 
@@ -313,9 +314,13 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
         {folderUrl && (
           <button
             type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(folderUrl);
-              showToast('Path folder disalin.', 'success');
+            onClick={async () => {
+              // Dulu: `void navigator.clipboard?.writeText(...)` lalu SELALU
+              // menampilkan "disalin" -- termasuk pada browser tanpa API itu
+              // (opsional chaining menelan TypeError). Kini hasilnya diperiksa.
+              const result = await copyText(folderUrl);
+              if (result.ok) showToast('Path folder disalin.', 'success');
+              else showToast(copyFailureMessage('path folder', result), 'error');
             }}
             className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer"
           >
