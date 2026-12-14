@@ -89,8 +89,15 @@ test('efek hover punya pasangan :focus-visible agar pengguna keyboard melihat ha
 
 test('dropdown bulan dan tahun tidak memotong nama bulan terpanjang', () => {
   // "September" = 62px teks + 20px padding horizontal + ~16px chevron.
-  const monthSelect = calendarSource.slice(calendarSource.indexOf('aria-label="Pilih bulan"'));
-  const className = monthSelect.match(/className="([^"]*)"/)?.[1] ?? '';
+  const monthStart = calendarSource.indexOf('aria-label="Pilih bulan"');
+  assert.ok(monthStart >= 0, 'harus ada dropdown bulan');
+
+  // Ambil kelas milik dropdown BULAN saja (jendela dibatasi hingga baris
+  // `onValueChange` penutup), supaya kelas flex di tempat lain tidak membuat
+  // tes ini lulus palsu.
+  const window = calendarSource.slice(monthStart, monthStart + 400);
+  const className = window.match(/className="([^"]*)"/)?.[1];
+  assert.ok(className, 'dropdown bulan harus punya className');
 
   assert.ok(
     !/w-\[(?:[0-8]\d|9[0-7])px\]/.test(className),
@@ -101,9 +108,42 @@ test('dropdown bulan dan tahun tidak memotong nama bulan terpanjang', () => {
     minWidth && Number(minWidth) >= 98,
     `dropdown bulan harus punya min-w minimal 98px agar "September" utuh (didapat: ${minWidth})`,
   );
+
+  // Di 320px baris hanya menyisakan 98px untuk dua dropdown, jadi barisnya
+  // WAJIB boleh membungkus. Kelasnya ada di pembungkus baris, bukan di
+  // dropdown. Mencari `<div` terakhir sebelum `aria-label` SALAH: itu
+  // menemukan pembungkus dropdown, bukan barisnya. Jadi baris dicari lewat
+  // kelas khasnya, dan wajib berada SEBELUM dropdown bulan.
+  const rowMatch = calendarSource.match(
+    /<div className="([^"]*flex-wrap items-center justify-between gap-x-[^"]*)"/,
+  );
+  assert.ok(rowMatch, 'baris navigasi bulan/tahun harus ada');
+  assert.ok(
+    rowMatch.index !== undefined && rowMatch.index < monthStart,
+    'baris pembungkus harus berada sebelum dropdown bulan',
+  );
+  const rowClassName = rowMatch[1];
   assert.match(
-    calendarSource,
+    rowClassName,
     /flex-wrap/,
     'baris navigasi bulan harus boleh membungkus agar tidak memotong di 320px',
+  );
+  assert.match(
+    rowClassName,
+    /gap-y-/,
+    'baris yang membungkus butuh jarak vertikal antar baris',
+  );
+
+  // Pembungkus dropdown juga wajib boleh mengambil satu baris penuh di layar
+  // tersempit, kalau tidak `flex-wrap` di atas tidak akan pernah bekerja.
+  const groupMatch = calendarSource.match(/<div className="([^"]*basis-full[^"]*)"/);
+  assert.ok(
+    groupMatch,
+    'pembungkus dropdown harus punya basis-full agar bisa turun baris di 320px',
+  );
+  assert.match(
+    groupMatch[1],
+    /min-\[360px\]:basis-auto/,
+    'basis-full harus dilepas lagi di 360px ke atas agar tata letak lama tidak berubah',
   );
 });
