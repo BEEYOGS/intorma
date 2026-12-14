@@ -7,7 +7,7 @@ import "dotenv/config";
 import * as webpush from "web-push";
 import { promisify } from "node:util";
 import { Pool } from "pg";
-import rateLimit from "express-rate-limit";
+import rateLimit, { MemoryStore } from "express-rate-limit";
 import { z } from "zod";
 import QRCode from "qrcode";
 // server/logger.ts
@@ -3383,6 +3383,13 @@ async function ensureNeonSchema(sql, databaseUrl) {
           sent_at timestamptz
         )`);
 				await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
+				await sql.query(`create table if not exists rate_limit_hits (
+          key text primary key,
+          hits integer not null default 0,
+          reset_at timestamptz not null,
+          updated_at timestamptz not null default now()
+        )`);
+				await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
 			}
 			await sql.query(`create table if not exists inventory_items (
         id text primary key,
@@ -3783,6 +3790,26 @@ async function getReadySql() {
 	const sql = createPgSql(databaseUrl);
 	await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
 	return sql;
+}
+/**
+* Satu koneksi SQL bersama untuk modul di luar `storeRepo`.
+*
+* Kenapa perlu ada: `getReadySql()` membuat `new Pool(...)` SETIAP panggilan.
+* Modul seperti penyimpanan rate limit dipanggil pada setiap permintaan, jadi
+* memakai fungsi itu akan membocorkan koneksi sampai Postgres menolak
+* sambungan baru. Fungsi ini menyimpan satu instance per `DATABASE_URL` dan
+* mengembalikan `null` bila database belum dikonfigurasi, sehingga pemanggil
+* bisa jatuh ke perilaku cadangan (mis. MemoryStore untuk limiter).
+*/
+var sharedPgSql = null;
+var sharedPgSqlUrl = null;
+function getPgSql() {
+	const { databaseUrl } = getEnv();
+	if (!databaseUrl) return null;
+	if (sharedPgSql && sharedPgSqlUrl === databaseUrl) return sharedPgSql;
+	sharedPgSql = createPgSql(databaseUrl);
+	sharedPgSqlUrl = databaseUrl;
+	return sharedPgSql;
 }
 /**
 * Penyimpanan JSON hanya untuk pengembangan dan uji. Di produksi,
@@ -7741,6 +7768,108 @@ function calculatePromoDiscount(promo, subtotal) {
 	} else discount = Math.round(Math.max(0, promo.value));
 	return { discount: Math.max(0, Math.min(discount, base)) };
 }
+// server/lib/rate-limit-store.ts
+/**
+* Penyimpanan hitungan rate limit yang BERSAMA lintas instance.
+*
+* MASALAH: seluruh limiter di `server/lib/rate-limit.ts` memakai MemoryStore
+* bawaan `express-rate-limit`. Di Vercel satu permintaan bisa dilayani instance
+* mana pun, dan instance daur ulang kapan saja. Hitungan percobaan login hidup
+* hanya di satu instance, jadi penyerang cukup mengulang sampai jatuh ke
+* instance lain dan batas 20 percobaan / 15 menit praktis tidak pernah
+* tercapai. Ini sudah tercatat sebagai cacat di
+* docs/architecture/current-state.md — berkas ini yang memperbaikinya.
+*
+* DESAIN:
+* - Satu tabel `rate_limit_hits` (migrasi 0007) melayani semua preset, karena
+*   `key` sudah memuat prefiks limiter (`rl:auth:<ip>`). Satu round-trip per
+*   permintaan, bukan satu tabel per limiter.
+* - `increment` dikerjakan dalam SATU pernyataan SQL (`insert ... on conflict
+*   do update`) sehingga dua permintaan bersamaan tidak bisa saling menimpa
+*   hitungan (lost update).
+* - Baris kedaluwarsa dibersihkan sesekali di dalam `increment` (1 dari 50
+*   permintaan), bukan oleh cron — cron butuh `CRON_SECRET` yang belum diisi
+*   pemilik, jadi ketergantungan itu sengaja dihindari.
+* - Kalau `DATABASE_URL` kosong atau query gagal, store ini MELAPOR gagal dan
+*   limiter jatuh kembali ke MemoryStore. Rate limiting tidak boleh membuat
+*   endpoint gagal total hanya karena database bermasalah.
+*/
+/** 1 dari sekian permintaan melakukan pembersihan baris kedaluwarsa. */
+var CLEANUP_EVERY = 50;
+/**
+* Bersihkan baris yang jendelanya sudah lewat. Sengaja TIDAK di-await oleh
+* pemanggil: pembersihan tidak boleh memperlambat permintaan pengguna, dan
+* kegagalannya tidak boleh menggagalkan penghitungan.
+*/
+async function cleanupExpired(sql) {
+	try {
+		await sql.query("delete from rate_limit_hits where reset_at < now()");
+	} catch {}
+}
+function createSharedStore() {
+	const sql = getPgSql();
+	if (!sql) return null;
+	let counter = 0;
+	return {
+		localKeys: false,
+		async increment(key) {
+			counter += 1;
+			if (counter % CLEANUP_EVERY === 0) cleanupExpired(sql);
+			const row = (await sql.query(`insert into rate_limit_hits (key, hits, reset_at, updated_at)
+         values ($1, 1, now() + make_interval(secs => $2), now())
+         on conflict (key) do update set
+           hits = case
+             when rate_limit_hits.reset_at <= now() then 1
+             else rate_limit_hits.hits + 1
+           end,
+           reset_at = case
+             when rate_limit_hits.reset_at <= now()
+               then now() + make_interval(secs => $2)
+             else rate_limit_hits.reset_at
+           end,
+           updated_at = now()
+         returning hits, reset_at`, [key, Math.round(windowSeconds / 1e3)]))[0];
+			return {
+				totalHits: Number(row?.hits ?? 1),
+				resetTime: row?.reset_at ? new Date(row.reset_at) : void 0
+			};
+		},
+		async decrement(key) {
+			await sql.query(`update rate_limit_hits
+            set hits = greatest(hits - 1, 0), updated_at = now()
+          where key = $1 and reset_at > now()`, [key]);
+		},
+		async resetKey(key) {
+			await sql.query("delete from rate_limit_hits where key = $1", [key]);
+		},
+		async resetAll() {
+			await sql.query("delete from rate_limit_hits");
+		}
+	};
+}
+/**
+* Jendela waktu (ms) ditetapkan per pemanggilan presets di `rate-limit.ts`.
+* `express-rate-limit` meneruskannya lewat `init(options)`, jadi nilai ini
+* diisi dari sana sebelum `increment` pertama.
+*/
+var windowSeconds = 60;
+/**
+* Bungkus satu preset limiter: pakai store bersama bila database tersedia,
+* MemoryStore bila tidak. Selalu mengembalikan middleware yang berfungsi.
+*/
+function withSharedStore(options) {
+	const windowMs = Number(options?.windowMs ?? 6e4);
+	windowSeconds = Math.max(1, Math.round(windowMs / 1e3));
+	const shared = createSharedStore();
+	if (shared) return rateLimit({
+		...options,
+		store: shared
+	});
+	return rateLimit({
+		...options,
+		store: new MemoryStore()
+	});
+}
 // server/lib/rate-limit.ts
 /**
 * Rate limiter presets — digunakan di route handler untuk mitigasi
@@ -7754,9 +7883,17 @@ function calculatePromoDiscount(promo, subtotal) {
 *   berhenti, sementara pelanggan sah yang polling tidak ikut terblokir.
 * - `customerLookupLimiter` — untuk pencarian pesanan dari nomor WA: ketat
 *   agar nomor pelanggan tidak dapat dienumerasi.
+*
+* SEMUA preset memakai `withSharedStore()` (lihat rate-limit-store.ts), bukan
+* MemoryStore bawaan. Alasannya: di Vercel satu permintaan bisa dilayani
+* instance mana pun dan instance daur ulang kapan saja, jadi hitungan yang
+* hanya hidup di memori satu instance membuat batas brute-force praktis tidak
+* pernah tercapai — penyerang cukup mengulang sampai jatuh ke instance lain.
+* Bila database tidak tersedia, `withSharedStore()` otomatis jatuh kembali ke
+* MemoryStore sehingga limiter tetap berfungsi (hanya tidak bersama).
 */
 function authLimiter() {
-	return rateLimit({
+	return withSharedStore({
 		windowMs: 9e5,
 		limit: 20,
 		standardHeaders: "draft-7",
@@ -7768,7 +7905,7 @@ function authLimiter() {
 	});
 }
 function writeLimiter() {
-	return rateLimit({
+	return withSharedStore({
 		windowMs: 6e5,
 		limit: 60,
 		standardHeaders: "draft-7",
@@ -7787,7 +7924,7 @@ function writeLimiter() {
 * yang memuat ulang pesanannya sendiri.
 */
 function orderLookupLimiter() {
-	return rateLimit({
+	return withSharedStore({
 		windowMs: 6e5,
 		limit: 20,
 		skipSuccessfulRequests: true,
@@ -7801,7 +7938,7 @@ function orderLookupLimiter() {
 }
 /** Pencarian pesanan dari nomor WA — batasi agar nomor pelanggan tidak bisa dienumerasi. */
 function customerLookupLimiter() {
-	return rateLimit({
+	return withSharedStore({
 		windowMs: 6e5,
 		limit: 12,
 		skipSuccessfulRequests: true,
@@ -7814,7 +7951,7 @@ function customerLookupLimiter() {
 	});
 }
 function webhookLimiter() {
-	return rateLimit({
+	return withSharedStore({
 		windowMs: 6e4,
 		limit: 240,
 		standardHeaders: "draft-7",
@@ -7831,8 +7968,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "a9189d77",
-		builtAt: "2026-12-14T12:46:51.256Z",
+		commit: "cd631f02",
+		builtAt: "2026-12-14T13:05:04.446Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

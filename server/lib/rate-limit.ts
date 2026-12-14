@@ -10,11 +10,19 @@
  *   berhenti, sementara pelanggan sah yang polling tidak ikut terblokir.
  * - `customerLookupLimiter` — untuk pencarian pesanan dari nomor WA: ketat
  *   agar nomor pelanggan tidak dapat dienumerasi.
+ *
+ * SEMUA preset memakai `withSharedStore()` (lihat rate-limit-store.ts), bukan
+ * MemoryStore bawaan. Alasannya: di Vercel satu permintaan bisa dilayani
+ * instance mana pun dan instance daur ulang kapan saja, jadi hitungan yang
+ * hanya hidup di memori satu instance membuat batas brute-force praktis tidak
+ * pernah tercapai — penyerang cukup mengulang sampai jatuh ke instance lain.
+ * Bila database tidak tersedia, `withSharedStore()` otomatis jatuh kembali ke
+ * MemoryStore sehingga limiter tetap berfungsi (hanya tidak bersama).
  */
-import rateLimit from 'express-rate-limit';
+import { withSharedStore } from './rate-limit-store';
 
 export function authLimiter() {
-  return rateLimit({
+  return withSharedStore({
     windowMs: 15 * 60 * 1000,
     limit: 20,
     standardHeaders: 'draft-7',
@@ -24,7 +32,7 @@ export function authLimiter() {
 }
 
 export function writeLimiter() {
-  return rateLimit({
+  return withSharedStore({
     windowMs: 10 * 60 * 1000,
     limit: 60,
     standardHeaders: 'draft-7',
@@ -41,7 +49,7 @@ export function writeLimiter() {
  * yang memuat ulang pesanannya sendiri.
  */
 export function orderLookupLimiter() {
-  return rateLimit({
+  return withSharedStore({
     windowMs: 10 * 60 * 1000,
     limit: 20,
     skipSuccessfulRequests: true,
@@ -56,7 +64,7 @@ export function orderLookupLimiter() {
 
 /** Pencarian pesanan dari nomor WA — batasi agar nomor pelanggan tidak bisa dienumerasi. */
 export function customerLookupLimiter() {
-  return rateLimit({
+  return withSharedStore({
     windowMs: 10 * 60 * 1000,
     limit: 12,
     skipSuccessfulRequests: true,
@@ -70,7 +78,7 @@ export function customerLookupLimiter() {
 }
 
 export function webhookLimiter() {
-  return rateLimit({
+  return withSharedStore({
     windowMs: 60 * 1000,
     limit: 240,
     standardHeaders: 'draft-7',

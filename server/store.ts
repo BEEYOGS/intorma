@@ -518,6 +518,20 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         )`);
 
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
+
+        /*
+         * Penyimpanan hitungan rate limit bersama (migrasi 0007). Dibuat di
+         * sini juga supaya limiter bekerja di instalasi yang belum menjalankan
+         * migrasi — sama seperti tabel lain yang dijaga `ensureNeonSchema`.
+         */
+        await sql.query(`create table if not exists rate_limit_hits (
+          key text primary key,
+          hits integer not null default 0,
+          reset_at timestamptz not null,
+          updated_at timestamptz not null default now()
+        )`);
+
+        await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
       }
 
       await sql.query(`create table if not exists inventory_items (
@@ -1024,6 +1038,28 @@ async function getReadySql(): Promise<PgCompatSql | null> {
   const sql = createPgSql(databaseUrl);
   await ensureNeonSchema(sql as unknown as NeonQueryFunction<false, false>, databaseUrl).catch(() => undefined);
   return sql;
+}
+
+/**
+ * Satu koneksi SQL bersama untuk modul di luar `storeRepo`.
+ *
+ * Kenapa perlu ada: `getReadySql()` membuat `new Pool(...)` SETIAP panggilan.
+ * Modul seperti penyimpanan rate limit dipanggil pada setiap permintaan, jadi
+ * memakai fungsi itu akan membocorkan koneksi sampai Postgres menolak
+ * sambungan baru. Fungsi ini menyimpan satu instance per `DATABASE_URL` dan
+ * mengembalikan `null` bila database belum dikonfigurasi, sehingga pemanggil
+ * bisa jatuh ke perilaku cadangan (mis. MemoryStore untuk limiter).
+ */
+let sharedPgSql: PgCompatSql | null = null;
+let sharedPgSqlUrl: string | null = null;
+
+export function getPgSql(): PgCompatSql | null {
+  const { databaseUrl } = getEnv();
+  if (!databaseUrl) return null;
+  if (sharedPgSql && sharedPgSqlUrl === databaseUrl) return sharedPgSql;
+  sharedPgSql = createPgSql(databaseUrl);
+  sharedPgSqlUrl = databaseUrl;
+  return sharedPgSql;
 }
 
 /**

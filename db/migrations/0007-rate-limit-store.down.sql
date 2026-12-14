@@ -1,0 +1,14 @@
+-- Kembalikan skema ke kondisi 0006 (tanpa penyimpanan rate limit bersama).
+--
+-- Rollback NYATA menghapus tabel `rate_limit_hits`, dan itu DESTRUKTIF —
+-- runner migrasi menolaknya. Data di tabel ini hanya hitungan sementara yang
+-- kedaluwarsa sendiri dalam hitungan menit, jadi jalur aman yang tersedia:
+--
+--   truncate rate_limit_hits;
+--
+-- (lalu tabel bisa dilepas manual bila benar-benar perlu). Membiarkan tabel
+-- ini juga aman: kode lama tidak membacanya sama sekali, dan limiter akan
+-- kembali memakai MemoryStore bila berkas ini yang berlaku.
+--
+-- Ditulis tanpa DDL aktif, sama seperti 0005-upload-claim.down.sql dan
+-- 0006-chat-attachments.down.sql.
