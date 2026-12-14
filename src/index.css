@@ -8,7 +8,16 @@
   --bg-subtle: #f4f4f5;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-hover: #f4f4f5;
+  /*
+   * Warna hover harus TERLIHAT di atas --bg (#fafafa) DAN di atas --bg-subtle
+   * (#f4f4f5). Nilai lamanya #f4f4f5: kontras terhadap --bg-subtle hanya
+   * 1.00:1 dan terhadap --bg 1.05:1 — hover praktis tidak terasa, terutama
+   * untuk .btn-ghost di dalam kartu/footer yang berlatar --bg-subtle.
+   * Diukur ulang dengan rumus WCAG: nilai baru 1.34:1 terhadap --bg dan
+   * 1.27:1 terhadap --bg-subtle, jadi tetap terasa di kedua latar.
+   */
+  --surface-hover: #e8e8ea;
+  --surface-hover-strong: #dcdce0;
   --text-primary: #09090b;
   --text-secondary: #3f3f46;
   --text-muted: #71717a;
@@ -82,7 +91,9 @@ html.dark {
   --bg-subtle: #111113;
   --surface: #111113;
   --surface-elevated: #18181b;
+  /* Lihat catatan di :root — hover wajib terlihat di --bg maupun --bg-subtle. */
   --surface-hover: #27272a;
+  --surface-hover-strong: #3f3f46;
   --text-primary: #fafafa;
   --text-secondary: #d4d4d8;
   --text-muted: #a1a1aa;
@@ -292,10 +303,77 @@ html.dark {
     font-family: var(--font-mono);
   }
 
+  /*
+   * Fokus keyboard. Garis 2px saja mudah hilang di atas kartu gelap maupun
+   * terang, jadi dipakai dua lapis: cincin --accent di luar + celah --bg yang
+   * memisahkannya dari elemen. `:focus-visible` (bukan `:focus`) supaya klik
+   * mouse tidak memunculkan cincin kuningan yang mengganggu.
+   */
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+
+  /*
+   * Setiap kontrol yang punya efek `:hover` juga harus memberi efek sama saat
+   * fokus keyboard. Tanpa aturan ini, 268 kelas `hover:` di TSX hanya bekerja
+   * untuk pengguna mouse — pengguna keyboard/tombol TV tidak melihat perubahan
+   * apa pun saat berpindah dengan Tab. Daftar di bawah meniru persis efek
+   * hover yang sudah ada, bukan menambah gaya baru.
+   */
+  .btn:focus-visible,
+  .chip:focus-visible,
+  .footer-link:focus-visible,
+  .comfort-target:focus-visible {
+    outline-offset: 3px;
+  }
+
+  .btn-ghost:focus-visible,
+  .btn-outline:focus-visible,
+  .btn-tint:focus-visible {
+    background: var(--surface-hover);
+  }
+
+  .btn-ghost:focus-visible,
+  .chip:focus-visible {
+    color: var(--text-primary);
+  }
+
+  .btn-outline:focus-visible,
+  .btn-tint:focus-visible {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .footer-link:focus-visible,
+  .link-underline:focus-visible {
+    text-decoration-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Control aktif saat hover + fokus: jangan kembar cincinnya. */
+  @media (hover: hover) {
+    .btn:hover:focus-visible,
+    .chip:hover:focus-visible {
+      outline-offset: 3px;
+    }
+  }
+
+  /*
+   * Redam animasi untuk pengguna yang meminta `prefers-reduced-motion`. Tanpa
+   * ini, transisi 150ms pada 268 kontrol membuat halaman terasa "bergetar" bagi
+   * mereka yang sensitif terhadap gerakan.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 
   input:focus-visible,

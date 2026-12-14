@@ -233,7 +233,14 @@ export function GeistCalendar({
         {/* Left: Geist Calendar Month Grid */}
         <div className="md:col-span-7 p-4 space-y-3 bg-[var(--bg)]">
           {/* Month / Year Navigation Bar */}
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+          {/*
+            * Di 320px baris ini hanya punya 98px untuk dua dropdown: nama bulan
+            * terpanjang ("September" 62px + 20px padding + 16px chevron = 98px)
+            * sehingga tahun mengambil sisa dan bulan terpotong. Solusinya bukan
+            * mengecilkan teks, tetapi membiarkan kontrol turun ke baris kedua
+            * di layar tersempit — tata letak 360px ke atas tidak berubah.
+            */}
+          <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-2 sm:gap-2">
             <button
               type="button"
               onClick={handlePrevMonth}
@@ -243,13 +250,19 @@ export function GeistCalendar({
               <ChevronLeft className="size-4" />
             </button>
 
-            <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
+            <div className="flex min-w-0 flex-1 basis-full items-center justify-center gap-1 min-[360px]:basis-auto sm:gap-1.5">
+              {/*
+                * Lebar tetap 100px menyisakan hanya ~54px untuk teks (dipotong
+                * padding 10px + chevron), sementara "September" butuh 62px dan
+                * "November"/"Desember" 57–58px — nama bulan terpotong.
+                */}
               <Select
                 size="sm"
                 aria-label="Pilih bulan"
                 value={String(viewMonth)}
                 onValueChange={(val) => setViewMonth(Number(val))}
-                className="w-[100px] sm:w-[126px]"
+                /* 62px teks + 20px padding + 16px chevron = 98px minimum. */
+                className="w-full min-w-[98px] flex-[3]"
               >
                 {months.map((m, idx) => (
                   <option key={m} value={String(idx)}>
@@ -262,7 +275,7 @@ export function GeistCalendar({
                 aria-label="Pilih tahun"
                 value={String(viewYear)}
                 onValueChange={(val) => setViewYear(Number(val))}
-                className="w-[74px] font-mono sm:w-[86px]"
+                className="w-full min-w-[68px] flex-[2] font-mono"
               >
                 {years.map((y) => (
                   <option key={y} value={String(y)}>

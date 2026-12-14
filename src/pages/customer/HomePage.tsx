@@ -695,9 +695,9 @@ export function HomePage() {
                         onClick={() => setOpenFaq(open ? null : index)}
                         aria-expanded={open}
                         aria-controls={'faq-panel-' + index}
-                        className="group flex w-full cursor-pointer items-start justify-between gap-6 py-5 text-left"
+                        className="group flex w-full cursor-pointer items-start justify-between gap-3 py-5 text-left sm:gap-6"
                       >
-                        <span className="font-display text-base font-medium tracking-[-0.01em] transition-colors group-hover:text-[var(--accent)] sm:text-lg">
+                        <span className="min-w-0 font-display text-base font-medium tracking-[-0.01em] transition-colors group-hover:text-[var(--accent)] group-focus-visible:text-[var(--accent)] sm:text-lg">
                           {faq.q}
                         </span>
                         <span
