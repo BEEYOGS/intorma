@@ -7,6 +7,98 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## CABANG `rebuild/v2` — putaran "anti slop": temuan terukur + 3 bug nyata
+
+Permintaan pemilik: *"buat ulang in.torma app dari 0 + anti slop"*. **Rewrite dari nol tidak
+dijalankan**, karena bertabrakan langsung dengan aturan pemilik sendiri di `AGENTS.md`
+("Jangan langsung rewrite aplikasi. Pertahankan semua fitur yang berfungsi", dan "mengubah URL
+publik / alur pesanan-pembayaran → berhenti"). Alih-alih itu, istilah "slop" ditafsirkan sebagai
+**hal yang terlihat bekerja padahal tidak** dan dicari dengan pengukuran. Hasilnya menemukan 3 bug
+keamanan/kebenaran nyata yang tidak diketahui sebelumnya. Semua kerja ada di branch `rebuild/v2`;
+`main` dan produksi (`cd631f02`) tidak tersentuh.
+
+### Cacat 5 — `/api/admin/logout` TIDAK mencabut apa pun (paling serius)
+
+Dibuktikan empiris di server lokal, bukan disimpulkan dari membaca kode:
+
+| Langkah | Sebelum perbaikan | Sesudah |
+|---|---|---|
+| `POST /api/admin/login` | 200, token 111 char | 200, token 119 char |
+| pakai token ke `/api/admin/integrations` | **200** | 200 |
+| `POST /api/admin/logout` | `{"ok":true}` | `{"ok":true,"revoked":true}` |
+| pakai token yang **sama** lagi | **200** ← cacat | **401** |
+| pakai token ke `/api/admin/dashboard` | 200 | **401** |
+
+Token admin adalah HMAC stateless berumur **7 hari** (terukur: `exp - now = 168 jam`), jadi token
+yang bocor/dicuri dari perangkat yang lupa logout tetap berlaku sepekan penuh. **Nol** tes menyebut
+"logout" sebelum ini. Perbaikan: migrasi aditif `0008-admin-sessions.sql`, `jti` yang ikut
+ditandatangani, dan `/api/admin/logout` mencabut `jti` itu.
+
+**Batas yang jujur:** `verifyAdminHeader()` dipanggil di 62 tempat dan sinkron, jadi pencabutan
+dicek lewat cache memori yang disegarkan dari database dengan TTL 10 detik. Di serverless,
+pencabutan menyebar dalam hitungan detik, **bukan seketika**. Penyebaran seketika butuh pub/sub
+(`ABLY_API_KEY`, terblokir pemilik). Token lama tanpa `jti` sengaja tetap berlaku agar deploy tidak
+melempar semua admin yang sedang login.
+
+### Cacat 6 — rate limiter tidak berfungsi lintas instance (dan jendela 0 detik)
+
+Semua preset memakai `MemoryStore` bawaan `express-rate-limit`. Di Vercel satu request bisa
+dilayani instance mana pun, jadi batas "20 percobaan login / 15 menit" hidup hanya di satu
+instance — penyerang cukup mengulang sampai jatuh ke instance lain. Lebih buruk lagi, saat menulis
+tesnya ditemukan bug kedua: variabel `windowSeconds` berisi detik tetapi dibagi 1000 lagi, sehingga
+jendelanya **0 detik**. Setiap request memulai jendela baru; batas tidak akan pernah tercapai
+bahkan andai store bersama dipakai. Perbaikan: migrasi `0007`, satu pernyataan
+`insert ... on conflict do update` (atomik), dan `windowSeconds` dipakai apa adanya.
+
+### Cacat 7 — 4 penyalinan clipboard gagal secara senyap
+
+Pola `navigator.clipboard.writeText` ditulis ulang di 12 tempat; 4 salah:
+
+- `WorkflowPanel.tsx:317` — `void navigator.clipboard?.writeText(...)` lalu **selalu** menampilkan
+  toast "disalin". Pesan sukses muncul bahkan saat API tidak ada atau izin ditolak.
+- `AdminOrdersPage.tsx:528`, `TrackPage.tsx:425`, `TrackPage.tsx:1080` — `catch {}`; tombol diam.
+
+Sekarang satu jalur `src/lib/clipboard.ts` (13 berkas memakainya, 0 pemakaian langsung tersisa),
+dikunci dua tes: tidak boleh ada `navigator.clipboard` di komponen, dan setiap `copyText(` harus
+diperiksa hasilnya. Terverifikasi di browser: toast menampilkan
+*"Browser menolak akses clipboard. Salin nomor rekening secara manual."*
+
+### Uji mutasi putaran ini
+
+| Mutasi | Perubahan | Hasil |
+|---|---|---|
+| M25 | hapus "mulai jendela baru" di `increment` | **MENGGIGIT** (6 tes) — awalnya TIDAK, karena tes menyalin SQL |
+| M26 | `reset_at` tidak digeser saat kedaluwarsa | **MENGGIGIT** (6 tes) |
+| M27 | hapus penjaga `greatest(hits-1, 0)` | **MENGGIGIT** (1 tes) |
+| M28 | pembersihan menghapus semua baris | **MENGGIGIT** (1 tes) |
+| M29 | `withSharedStore` selalu `MemoryStore` | **MENGGIGIT** (1 tes) — awalnya TIDAK, 2× |
+| M30 | kembalikan bug jendela 0 detik | **MENGGIGIT** (2 tes) |
+| M31 | `void navigator.clipboard.writeText` di TrackPage | **MENGGIGIT** (1 tes) |
+| M32 | cek pencabutan dimatikan | **MENGGIGIT** (2 tes) |
+| M33 | `jti` tidak ikut ditandatangani | **MENGGIGIT** (4 tes) |
+
+Tiga mutasi (M25, M29) **awalnya tidak menggigit**. Itu bukan kebetulan: M25 terjadi karena tes
+menyalin ulang SQL alih-alih mengimpornya, M29 karena tidak ada tes yang membuktikan
+`withSharedStore` benar-benar *memilih* store bersama. Keduanya diperbaiki sampai menggigit.
+
+### Gerbang
+
+`npm run lint` 0 · `npm test` **414/414** (dari 383 di awal putaran) · `npm run build` 0 ·
+`scripts/recovery/restore-mutations.mjs --check` 0.
+
+### Belum terbukti (wajib jujur)
+
+- **Pencabutan lintas instance belum diuji di Vercel sungguhan.** Yang terbukti hanya di satu
+  proses lokal. TTL cache 10 detik berarti ada jeda nyata antar-instance.
+- Migrasi `0007`/`0008` belum dijalankan pada database produksi; keduanya aditif dan tabelnya juga
+  dibuat `ensureNeonSchema()`, tetapi jalur migrasi produksi belum diverifikasi.
+- Rewrite "dari 0" **tidak** dilakukan. `store.ts` masih 4.900 baris dan `AdminOrdersPage.tsx`
+  1.530 baris — kandidat pemecahan, belum diukur dampaknya.
+- 15 `catch {}` lain sudah ditinjau seperlunya (penyimpanan localStorage, parsing opsional) dan
+  dinilai memang aman; tidak semuanya bug.
+
+---
+
 ## TEMUAN: UI "ada yang terpotong / hover-nya gak jelas" — diukur, bukan dikira (`424670f`, `d0e4ccb`, `4f3bc54`, `a9189d7`)
 
 Permintaan pemilik: *"ada yang terpotong lah dan ada yang hover nya gak jelas lah"* untuk semua
