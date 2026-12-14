@@ -92,6 +92,18 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
     description: 'Percakapan langsung dengan tim studio in.torma.',
     noindex: true,
   },
+  /*
+   * `/pesan` adalah rute PELANGGAN (RouteSwitch me-render ChatPage untuk
+   * `/chat*` DAN `/pesan`). Sebelumnya entri ini salah tempat di
+   * ADMIN_ROUTES, padahal lookup admin hanya berjalan untuk `/admin*` —
+   * akibatnya `/pesan` jatuh ke NOT_FOUND_META dan tab browser menampilkan
+   * "Halaman Tidak Ditemukan" di halaman yang sebenarnya berfungsi.
+   */
+  '/pesan': {
+    title: `Pesan — ${SITE_NAME}`,
+    description: 'Percakapan langsung Anda dengan studio in.torma.',
+    noindex: true,
+  },
   '/notifikasi': {
     title: `Notifikasi — ${SITE_NAME}`,
     description: 'Kabar pesanan dan balasan studio in.torma.',
@@ -101,11 +113,6 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
 
 const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
-  '/pesan': {
-    title: `Pesan — ${SITE_NAME}`,
-    description: 'Percakapan langsung Anda dengan studio in.torma.',
-    noindex: true,
-  },
   '/admin/login': { title: `Masuk Admin — ${SITE_NAME}`, description: 'Masuk ke konsol admin in.torma.', noindex: true },
   '/admin/tools': { title: `Studio Desain — Admin ${SITE_NAME}`, description: 'Kalkulator cetak, imposition, dan alat bantu desainer in.torma.', noindex: true },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },

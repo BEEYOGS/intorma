@@ -54,3 +54,23 @@ test('rute tak dikenal memakai metadata 404 dan noindex', () => {
   assert.equal(meta.title, NOT_FOUND_META.title);
   assert.equal(meta.noindex, true);
 });
+
+test('/pesan adalah halaman pesan pelanggan, bukan halaman tidak ditemukan', () => {
+  // Ditemukan di browser: /pesan MERENDER ChatPage dengan benar, tetapi judul
+  // tabnya "Halaman Tidak Ditemukan — in.torma". Penyebabnya entri '/pesan'
+  // salah tempat di ADMIN_ROUTES, padahal lookup admin hanya berjalan untuk
+  // '/admin*'. Tidak ada tes yang memeriksa rute ini sebelumnya.
+  const meta = getRouteMeta('/pesan');
+  assert.notEqual(meta.title, NOT_FOUND_META.title, '/pesan tidak boleh memakai judul 404');
+  assert.match(meta.title, /Pesan/);
+  assert.equal(meta.noindex, true, 'percakapan pelanggan tidak boleh diindeks');
+
+  // RouteSwitch me-render ChatPage untuk DUA path; keduanya harus sama-sama
+  // punya metadata sendiri, bukan jatuh ke 404.
+  for (const path of ['/chat', '/chat/abc', '/pesan']) {
+    assert.notEqual(getRouteMeta(path).title, NOT_FOUND_META.title, path);
+  }
+
+  // Konsol admin tetap memakai judulnya sendiri dan tidak tertukar.
+  assert.match(getRouteMeta('/admin/pesan').title, /Pesan Pelanggan/);
+});
