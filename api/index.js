@@ -110,8 +110,32 @@ function tanggalJam(d) {
 		timeZone: "Asia/Jakarta"
 	});
 }
+/**
+* Normalkan nomor WhatsApp Indonesia menjadi SATU bentuk baku: `62` + 8..13 digit.
+*
+* CACAT YANG DIPERBAIKI (diukur, bukan dugaan): versi lama hanya menangani
+* awalan `0` dan `8`, lalu memotong semua non-digit.
+*
+* Gagal pada awalan `0062` (gaya internasional lama):
+*   '006281234567890' -> ''      <-- nomor hilang tanpa jejak
+*   '0062 812-3456-7890' -> ''
+*
+* TIDAK gagal pada `+62` — tanda `+` ikut terbuang sehingga tersisa `62812...`
+* yang sudah cocok. Klaim awal saya menyebut `+62` juga gagal; itu keliru dan
+* sudah dikoreksi.
+*
+* Akibat nyata: satu pelanggan bisa tersimpan dalam bentuk berbeda, sehingga
+* `customers.wa = $1` dan `o.wa === wa` tidak menemukannya kembali.
+*
+* Aturan sekarang: buang non-digit -> tangani awalan negara apa pun bentuknya
+* (`+62`, `62`, `0062`) -> `0` menjadi `62` -> `8` menjadi `628`.
+* Validasi TIDAK dilonggarkan: `^62\d{8,13}$` tetap ditegakkan.
+*/
 function normalizeWA(input) {
-	let n = input.replace(/\D/g, "");
+	if (typeof input !== "string" && typeof input !== "number") return "";
+	let n = String(input).trim().replace(/[^\d+]/g, "");
+	if (n.startsWith("+")) n = n.slice(1);
+	if (n.startsWith("0062")) n = n.slice(2);
 	if (n.startsWith("0")) n = "62" + n.slice(1);
 	else if (n.startsWith("8")) n = "62" + n;
 	return /^62\d{8,13}$/.test(n) ? n : "";
@@ -7994,8 +8018,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "ab9e4c0f",
-		builtAt: "2026-12-14T14:35:20.777Z",
+		commit: "83deaa8d",
+		builtAt: "2026-12-15T12:24:13.075Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

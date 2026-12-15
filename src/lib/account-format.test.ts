@@ -54,8 +54,17 @@ test('digit yang tampil SAMA dengan digit yang disalin', () => {
 });
 
 test('rekening BCA 10 digit dikelompokkan 4-4-2', () => {
+  /*
+   * Catatan jujur: awalnya ada cabang `length === 10` khusus untuk ini. Uji
+   * mutasi M45 menghapus cabang itu dan tes TETAP lulus — karena
+   * pengelompokan per-4 memang sudah menghasilkan 4-4-2 untuk 10 digit.
+   * Diuji pada 66 nomor 10 digit: 0 perbedaan. Cabang itu kode mati dan
+   * dihapus; tes ini menjaga HASILNYA, bukan keberadaan cabangnya.
+   */
   assert.equal(formatAccountGroups('8171700213'), '8171 7002 13');
   assert.equal(formatAccountGroups('8171-7002-13'), '8171 7002 13');
+  // Kelompok terakhir 2 digit, bukan menggantung.
+  assert.equal(formatAccountGroups('8171700213').split(' ').map((g) => g.length).join('-'), '4-4-2');
 });
 
 test('panjang lain dikelompokkan per 4 tanpa pemisah menggantung', () => {

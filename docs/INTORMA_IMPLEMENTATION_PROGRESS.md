@@ -7,6 +7,51 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Pelajaran yang paling mahal di sesi ini: mutasi yang tidak pernah terpasang
+
+Bagian ini ditulis **setelah** saya hampir melaporkan hasil yang salah. Ia lebih penting daripada
+fitur apa pun di atas, karena merusak alat ukur yang saya pakai untuk membuktikan semua hal lain.
+
+Saat menguji `formatAccountGroups` (cacat nomor rekening bertanda hubung), mutasi saya dilaporkan
+"terpasang" tetapi tes tetap lulus. Saya sempat menyimpulkan "tes ini belum membuktikan apa pun"
+dan hampir memperlemah tesnya. Yang benar: **mutasinya tidak pernah benar-benar mengubah kode.**
+
+Tiga sebab, semuanya ditemukan dengan membaca berkas apa adanya alih-alih menebak:
+
+1. **Teks target ada di komentar, bukan di kode.** Komentar kepala berkas memuat
+   `return digits.replace(/(.{4})/g, ...)` persis sama dengan baris kode. `.replace(teks, ganti)`
+   mengganti kemunculan **pertama** — yaitu komentar. Kode tidak berubah sama sekali, sehingga
+   "tes tetap lulus" adalah hasil yang benar.
+2. **PowerShell membuang kutip tunggal** saat meneruskan argumen ke Node. Target `'$1 '` sampai
+   tanpa kutip, jadi polanya tidak cocok dan skrip pelapor lama hanya mencetak "tidak ditemukan".
+3. **`Set-Content` menambahkan BOM** yang menggeser awal berkas. (Di audit akhir hanya
+   `server/routes/payment.ts` dan `server/routes/reviews.ts` ber-BOM, dan keduanya sudah ada sejak
+   commit lama — bukan akibat sesi ini.)
+
+Alat pengganti: **`scripts/recovery/apply-mutation.mjs`**. Ia menolak menyimpulkan apa pun sebelum
+memastikan (a) teks target ditemukan tepat satu kali, (b) berkas benar-benar berubah **di disk**
+(dibaca ulang, bukan dari memori), (c) perintah uji benar-benar dijalankan pada keadaan termutasi,
+dan (d) berkas pulih **byte-identik**. Exit 2 = tidak bisa disimpulkan, bukan "lulus".
+
+**Audit ulang seluruh mutasi putaran ini dilakukan dengan alat itu**, dan inilah hasil sebenarnya:
+
+| Kode | Mutasi | Status |
+| --- | --- | --- |
+| M38 | `readStringList`/`writeStringList` tidak menyaring elemen bukan-string | MENGGIGIT (1 gagal) |
+| M39 | `readStringList` tidak memeriksa `Array.isArray` | MENGGIGIT (2 gagal) |
+| M40 | `OrderPage` kembali menulis `localStorage` langsung | MENGGIGIT (penjaga repo) |
+| M41 | `normalizeWA` dikembalikan ke versi lama | MENGGIGIT (4 gagal) |
+| M42 | dukungan awalan `0062` dihapus | MENGGIGIT (3 gagal) |
+| M43 | validasi nomor dilonggarkan | MENGGIGIT (1 gagal) |
+| M44 | format rekening kembali hanya membuang spasi | MENGGIGIT (4 gagal) |
+| M45 | cabang khusus 10 digit dihapus | **tidak menggigit — dan itu benar**: cabangnya redundan (diuji pada 66 nomor, 0 perbedaan), jadi cabang itu dihapus dari kode. Mutasi yang menggigit di sini justru berarti ada kode mati. |
+| M46 | pengelompokan 4 digit dirusak jadi 5 | MENGGIGIT (3 gagal) |
+
+Aturan baru yang harus dipakai setiap putaran: **setiap "mutasi tidak menggigit" wajib diperiksa
+dulu dengan `apply-mutation.mjs`.** Selama exit-nya 2, tidak ada kesimpulan yang boleh diambil.
+
+---
+
 ## CABANG `rebuild/v2` — putaran "data hilang diam-diam" (`ab9e4c0`, `fab3fb1`, `7fa37f0`, `07202a8`)
 
 Pemilik meminta *"ui ux nya rombak total"*, lalu — setelah saya menghadirkan tiga varian visual dan

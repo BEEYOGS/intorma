@@ -43,7 +43,11 @@ export function normalizeAccountNumber(raw: string): string {
  * - Bila ada huruf (mis. nomor virtual account berawalan kode), teks aslinya
  *   dikembalikan apa adanya — lebih baik tidak diformat daripada salah.
  * - Bila kosong, kembalikan string kosong, bukan pemisah yang menggantung.
- * - 10 digit (rekening BCA) dikelompokkan 4-4-2; panjang lain 4-4-4…
+ * - Dikelompokkan per 4 digit. Rekening BCA 10 digit otomatis menjadi 4-4-2
+ *   (`8171 7002 13`) tanpa cabang khusus: dulu ada cabang `length === 10`,
+ *   tetapi diuji pada 66 nomor 10 digit dan hasilnya SELALU sama dengan
+ *   pengelompokan per-4. Cabang itu kode mati dan dihapus — bukan
+ *   dipertahankan hanya supaya uji mutasinya terlihat menggigit.
  */
 export function formatAccountGroups(raw: string): string {
   const teks = String(raw ?? '').trim();
@@ -55,8 +59,5 @@ export function formatAccountGroups(raw: string): string {
   const digits = accountDigits(teks);
   if (!digits) return '';
 
-  if (digits.length === 10) {
-    return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8)}`;
-  }
   return digits.replace(/(.{4})/g, '$1 ').trim();
 }
