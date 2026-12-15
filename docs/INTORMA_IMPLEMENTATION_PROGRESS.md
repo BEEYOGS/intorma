@@ -7,6 +7,76 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Palet: aksen jingga NyX UI, hitam tetap dasar (2026-12-15)
+
+**Permintaan pemilik.** "pkai nyxui + logika monocrome nya itu semuanya gak harus monocrome
+harus ada aksen warna juga jangan hitam putih", lalu "recomended kamu aja kan udh punya skill +
+auto pilot".
+
+**NyX UI itu nyata, tetapi bukan paket yang bisa dipasang.** Paket `nyxui` di npm adalah versi
+`0.0.0` tanpa deskripsi dan tanpa repo (placeholder). Yang asli adalah [nyxui.com](https://nyxui.com)
+(registry komponen Next.js, salin-tempel, bukan dependency) plus `nyxui-mcp` dan `@nyx-raul/core`.
+Keputusan: **adopsi bahasa desainnya, bukan menambah dependency.** Sumbernya `app/globals.css` di
+repo mereka:
+
+```css
+--background: oklch(10.668% 0.00001 271.152);  /* hitam, chroma ~0, bukan netral mati */
+--foreground: oklch(0.985 0 0);
+--brand:      oklch(0.67 0.22 37);             /* SATU aksen jingga untuk semua yang hidup */
+--brand-foreground: oklch(0.985 0 0);
+```
+
+**Penyebab sebenarnya "masih hitam putih" bukan hanya token.** Mengubah `--accent` saja tidak
+mengubah apa pun yang terlihat, karena:
+
+1. `.btn-primary` memakai `background: var(--text-primary)` — **tidak ada tombol yang pernah
+   membaca `--accent`**. Diukur di browser sebelum perbaikan: tombol "Mulai pesan" tetap
+   `rgb(250,250,250)`.
+2. `--gradient-brand` (dipakai tombol, badge, progres, menu admin aktif) berisi putih→abu.
+
+**Perbaikan, dan ukurannya:**
+
+| Token | Gelap | Terang | Bukti |
+| --- | --- | --- | --- |
+| `--accent` | `#fe500d` | `#c2410c` | chroma 241 / 182 (bukan netral) |
+| `--on-accent` | `#0b0b0b` | `#ffffff` | 6.00:1 / 5.18:1 (lolos AA) |
+| `--gradient-*` | jingga→jingga pekat | idem | setiap hex chroma ≥ 40 |
+
+`.btn-primary` kini `background: var(--accent)`, dan 7 tempat yang menulis `text-white` di atas
+gradient terang diganti `text-[var(--on-accent)]`.
+
+**Cacat nyata yang ditemukan dan diperbaiki.** Diukur di `/admin/pesan`: item menu aktif
+"Pesan pelanggan" berlatar putih dengan teks `rgb(255,255,255)` — teks putih di atas putih. Itu
+kegagalan aksesibilitas, bukan selera. Sekarang gradient jingga + `rgb(11,11,11)`, terbaca.
+
+**Gerbang & uji mutasi (semua MENGGIGIT setelah diperbaiki):**
+
+| Mutasi | Hasil |
+| --- | --- |
+| M49 aksen gelap→`#fafafa` | MENGGIGIT (2 tes gagal) |
+| M50 aksen terang→`#09090b` | MENGGIGIT |
+| M51 `--on-accent`→putih | MENGGIGIT |
+| M52 gradient brand→monokrom | MENGGIGIT — **tetapi versi pertama tesnya TIDAK menggigit**, lihat di bawah |
+| M53 `.btn-primary`→`--text-primary` | MENGGIGIT |
+| M54 `text-white` di atas gradient | MENGGIGIT |
+
+Gerbang: lint 0, test **466/466**, build 0, `restore-mutations --check` 0.
+
+**Dua kesalahan saya sendiri yang tertangkap uji mutasi (dicatat apa adanya):**
+
+1. Versi pertama tes gradient hanya mencocokkan daftar hex jingga. M52 lulus dengan gradient
+   hitam — tes yang tidak membuktikan apa pun. Diganti menjadi pemeriksaan SIFAT (setiap hex wajib
+   berchroma ≥ 40).
+2. M53 awalnya dilaporkan "TIDAK BISA DISIMPULKAN" karena target teks saya memakai `\n` padahal
+   berkas `src/index.css` ber-CRLF. Jebakan lama yang sama terulang.
+
+**Belum terbukti.** Kontras diukur pada halaman beranda, `/admin/pesan`, dan mode terang
+(320–534px, 0px overflow). Halaman lain yang banyak memakai warna langsung (`NotaPage`,
+`PrintMockup`, `BcaBankCard`, `DownloadPage` — 20 pemakaian `bg-white`/`bg-[#...]`) belum
+diperiksa satu per satu; nota cetak **sengaja** tetap putih karena kertas.
+
+---
+
 ## INSIDEN PRODUKSI 2026-12-15 — deploy `bdd82b8` mematikan rute berlimiter (DIPERBAIKI)
 
 **Yang terjadi.** Setelah merge `rebuild/v2` → `main` dan deploy, produksi:

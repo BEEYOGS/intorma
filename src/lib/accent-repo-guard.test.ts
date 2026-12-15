@@ -35,6 +35,15 @@ function berkasSumber(dir: string, hasil: string[] = []): string[] {
 
 const semua = berkasSumber(AKAR);
 
+/** Chroma kasar: selisih kanal maksimum. Netral murni = 0. */
+function chroma(hex: string): number {
+  const bersih = hex.replace('#', '');
+  const penuh =
+    bersih.length === 3 ? bersih.split('').map((c) => c + c).join('') : bersih.slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(penuh.slice(i, i + 2), 16));
+  return Math.max(r, g, b) - Math.min(r, g, b);
+}
+
 test('tidak ada teks putih di atas gradient terang', () => {
   const pelanggaran: string[] = [];
   for (const berkas of semua) {
