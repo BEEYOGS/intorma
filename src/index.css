@@ -470,9 +470,20 @@ html.dark {
     transform: translateY(1px);
   }
 
+  /*
+   * Tombol utama memakai AKSEN, bukan `--text-primary`.
+   *
+   * Sebelumnya `background: var(--text-primary)` — itulah penyebab sebenarnya
+   * mengapa mengganti `--accent` saja tidak mengubah apa pun yang terlihat:
+   * tidak ada tombol yang pernah membaca `--accent`. Diukur di browser: tombol
+   * "Mulai pesan" tetap rgb(250,250,250) walau `--accent` sudah jingga.
+   *
+   * `--on-accent` WAJIB dipakai untuk teks (lihat accent-contrast.test.ts):
+   * aksen gelap #fe500d di atas teks putih hanya 3.16:1.
+   */
   .btn-primary {
-    background: var(--text-primary);
-    color: var(--bg);
+    background: var(--accent);
+    color: var(--on-accent);
     border-color: transparent;
     box-shadow: var(--shadow-brand);
     transition:
@@ -482,7 +493,7 @@ html.dark {
   }
 
   .btn-primary:hover {
-    background: var(--text-secondary);
+    background: var(--accent-hover);
     box-shadow: var(--shadow-brand-soft);
   }
 
