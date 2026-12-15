@@ -586,7 +586,7 @@ export function HomePage() {
                           &ldquo;{review.comment}&rdquo;
                         </blockquote>
                         <figcaption className="mt-6 flex items-center gap-3 border-t border-[var(--border)] pt-4">
-                          <span className="inline-flex size-9 items-center justify-center rounded-full bg-[image:var(--gradient-cool)] font-display text-xs font-semibold text-white">
+                          <span className="inline-flex size-9 items-center justify-center rounded-full bg-[image:var(--gradient-cool)] font-display text-xs font-semibold text-[var(--on-accent)]">
                             {review.name.slice(0, 1).toUpperCase()}
                           </span>
                           <span>
@@ -639,7 +639,7 @@ export function HomePage() {
                   key={item}
                   className="flex items-start gap-3 text-sm text-[var(--text-secondary)]"
                 >
-                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-cool)] text-white">
+                  <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-cool)] text-[var(--on-accent)]">
                     <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />
                   </span>
                   <span>{item}</span>

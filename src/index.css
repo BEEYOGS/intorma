@@ -38,9 +38,17 @@
   --brand-5: #27272a;
   --brand-5-soft: rgba(39, 39, 42, 0.08);
 
-  --gradient-brand: linear-gradient(100deg, #27272a 0%, #09090b 100%);
-  --gradient-cool: linear-gradient(100deg, #52525b 0%, #18181b 100%);
-  --gradient-warm: linear-gradient(100deg, #71717a 0%, #27272a 100%);
+  /*
+   * Gradient memakai KELUARGA AKSEN, bukan putih→abu.
+   *
+   * Gradient ini dipakai tombol utama, badge notifikasi, dan progres — kalau
+   * isinya netral, seluruh "warna" terasa tidak ada walaupun --accent sudah
+   * jingga. --gradient-cool/warm tetap jingga agar tidak ada dua merek warna.
+   * Dikunci oleh src/lib/accent-repo-guard.test.ts.
+   */
+  --gradient-brand: linear-gradient(100deg, #ea580c 0%, #c2410c 100%);
+  --gradient-cool: linear-gradient(100deg, #ea580c 0%, #9a3412 100%);
+  --gradient-warm: linear-gradient(100deg, #f97316 0%, #c2410c 100%);
   --gradient-mesh:
     radial-gradient(58% 62% at 8% 6%, rgba(24, 24, 27, 0.055) 0%, transparent 62%),
     radial-gradient(52% 56% at 96% 0%, rgba(82, 82, 91, 0.045) 0%, transparent 60%),
@@ -119,9 +127,10 @@ html.dark {
   --brand-5: #f4f4f5;
   --brand-5-soft: rgba(244, 244, 245, 0.12);
 
-  --gradient-brand: linear-gradient(100deg, #fafafa 0%, #d4d4d8 100%);
-  --gradient-cool: linear-gradient(100deg, #52525b 0%, #d4d4d8 100%);
-  --gradient-warm: linear-gradient(100deg, #71717a 0%, #e4e4e7 100%);
+  /* Keluarga aksen, lihat catatan di :root. */
+  --gradient-brand: linear-gradient(100deg, #ff7333 0%, #fe500d 100%);
+  --gradient-cool: linear-gradient(100deg, #fe500d 0%, #c2410c 100%);
+  --gradient-warm: linear-gradient(100deg, #ff8a4c 0%, #fe500d 100%);
   --gradient-mesh:
     radial-gradient(58% 62% at 8% 6%, rgba(228, 228, 231, 0.08) 0%, transparent 62%),
     radial-gradient(52% 56% at 96% 0%, rgba(161, 161, 170, 0.06) 0%, transparent 60%),

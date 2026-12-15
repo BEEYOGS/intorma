@@ -211,7 +211,7 @@ export function AdminVendorsPage() {
                 return (
                   <article key={supplier.id} className={cx('rounded-lg border bg-[var(--bg)] p-4', supplier.active ? 'border-[var(--border)]' : 'border-dashed border-[var(--border)] opacity-70')}>
                     <div className="flex items-start gap-3">
-                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-cool)] font-mono text-[11px] font-semibold text-white">
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-cool)] font-mono text-[11px] font-semibold text-[var(--on-accent)]">
                         {supplierInitials(supplier.name)}
                       </span>
                       <div className="min-w-0 flex-1">

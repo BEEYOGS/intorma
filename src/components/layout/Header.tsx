@@ -192,7 +192,7 @@ export function Header() {
             {favorites.length > 0 && (
               <span
                 key={favorites.length}
-                className="badge-pop absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-warm)] px-1 font-mono text-[9px] font-semibold leading-none text-white shadow-[0_2px_8px_-2px_rgba(219,39,119,0.7)]"
+                className="badge-pop absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-warm)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--on-accent)] shadow-[0_2px_8px_-2px_rgba(219,39,119,0.7)]"
               >
                 {favorites.length > 99 ? '99+' : favorites.length}
               </span>
@@ -216,7 +216,7 @@ export function Header() {
                 {totalQty > 0 && (
                   <span
                     key={totalQty}
-                    className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold leading-none text-white shadow-[var(--shadow-brand)]"
+                    className="badge-pop absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--on-accent)] shadow-[var(--shadow-brand)]"
                   >
                     {badgeLabel}
                   </span>

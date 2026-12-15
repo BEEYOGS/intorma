@@ -792,7 +792,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md bg-[image:var(--gradient-brand)] px-3.5 py-2 text-xs font-semibold text-white shadow-[var(--shadow-brand)] transition-all hover:-translate-y-0.5"
+                        className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md bg-[image:var(--gradient-brand)] px-3.5 py-2 text-xs font-semibold text-[var(--on-accent)] shadow-[var(--shadow-brand)] transition-all hover:-translate-y-0.5"
                       >
                         <span>Tanya via WhatsApp</span>
                         <ExternalLink className="size-3.5" />

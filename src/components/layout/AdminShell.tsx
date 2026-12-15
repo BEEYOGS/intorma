@@ -91,7 +91,7 @@ export function AdminShell({
                     aria-current={isActive ? 'page' : undefined}
                     className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
                       isActive
-                        ? 'bg-[image:var(--gradient-brand)] text-white shadow-[var(--shadow-brand)]'
+                        ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
                     }`}
                   >
