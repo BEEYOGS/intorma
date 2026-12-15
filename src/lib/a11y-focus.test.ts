@@ -149,18 +149,39 @@ test('setiap outline-none punya pengganti fokus eksplisit', () => {
   );
 });
 
-test('komponen Input tidak memakai cincin netral yang tak terlihat', () => {
+test('komponen Input memberi indikator fokus tanpa bergantung pada aturan global', () => {
   /*
    * `ring-neutral-900/10` di atas latar #09090b adalah kontras ~1.02:1 —
    * secara praktis tidak ada. Nilai netral Tailwind tidak boleh menjadi
-   * indikator fokus; gunakan token `--accent`.
+   * indikator fokus.
+   *
+   * KEJUJURAN PENGUJIAN. Percobaan mutasi memberi dua pelajaran:
+   *
+   *   M61 — menghapus `focus-visible:outline-[var(--accent)]` dari
+   *         `baseInputCls` TIDAK menggigit, karena aturan global di
+   *         `index.css` (`input:focus-visible:not(.field) { outline: … }`)
+   *         tetap memberi outline. Tes lama mencari string di berkas, bukan
+   *         perilaku.
+   *   M63 — menghapus aturan global itu MENGGIGIT, membuktikan jaring
+   *         pengamannya nyata dan teruji.
+   *
+   * Jadi yang dikunci di sini bukan "Input membawa outline sendiri" (ia TIDAK,
+   * dan itu wajar karena ada jaring pengaman), tetapi "Input tidak memakai
+   * cincin netral tak terlihat" dan "jaring pengaman itu masih ada". Klaim
+   * yang lebih kuat akan jadi kebohongan.
    */
   const input = readFileSync(join(akar, 'src', 'components', 'ui', 'Input.tsx'), 'utf8');
   assert.doesNotMatch(input, /ring-neutral-\d+\/\d+/, 'Input memakai cincin netral Tailwind');
   assert.doesNotMatch(input, /dark:focus:ring-white\/\d+/, 'Input memakai cincin putih transparan');
+
   assert.match(
-    input,
-    /focus-visible:outline-\[var\(--accent\)\]/,
-    'Input tidak memberi outline aksen saat :focus-visible',
+    css,
+    /*
+     * Jarak selektor → deklarasi terukur 226 karakter (grup empat selektor
+     * dengan indentasi CRLF), jadi batasnya 400. Jangan diperketat tanpa
+     * mengukur ulang: batas 120 sempat membuat tes gagal padahal aturannya ada.
+     */
+    /input:focus-visible:not\(\.field\)[\s\S]{0,400}?outline:\s*2px solid var\(--accent\)/,
+    'jaring pengaman outline global hilang — seluruh input kehilangan indikator fokus',
   );
 });
