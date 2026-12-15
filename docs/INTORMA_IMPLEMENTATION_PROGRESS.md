@@ -7,6 +7,61 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## INSIDEN PRODUKSI 2026-12-15 — deploy `bdd82b8` mematikan rute berlimiter (DIPERBAIKI)
+
+**Yang terjadi.** Setelah merge `rebuild/v2` → `main` dan deploy, produksi:
+
+| Rute | Status |
+| --- | --- |
+| `GET /api/inbox` | **500** |
+| `POST /api/customers/lookup` | **500** |
+| `POST /api/admin/login` | 400 (normal) |
+| `GET /api/bootstrap` | 200 (normal) |
+
+**Penyebab, dua hal yang bertemu:**
+
+1. `ensureNeonSchema()` membuat tabel `rate_limit_hits` dan `admin_sessions` **di dalam**
+   `if (!hasOrders)`. Database produksi sudah punya `orders`, jadi kedua tabel itu **tidak pernah
+   dibuat di sana**. Migrasi `0007`/`0008` ada, tetapi aplikasi tidak menjalankannya otomatis.
+2. `getPgSql()` hanya memeriksa `DATABASE_URL` terisi, lalu mengembalikan koneksi. Limiter memilih
+   store Postgres, `increment` mengirim `insert into rate_limit_hits`, Postgres membalas
+   `relation ... does not exist`, dan `express-rate-limit` **meneruskan galat itu ke Express** →
+   500. Itu sebabnya rute dengan `skipSuccessfulRequests: true` paling terlihat: pada respons
+   non-2xx `decrement` dipanggil dan galatnya ditelan, sehingga rute lain tampak normal.
+
+**Perbaikan.** `createResilientSharedStore()` membuat tabelnya sendiri sebelum hitungan pertama
+(DDL dijalankan sekali per store, bukan per permintaan) dan jatuh ke `MemoryStore` bila DDL gagal —
+lebih lemah tetapi rute tetap hidup, dan kelemahan itu **dicatat lewat logger**, bukan didiamkan.
+
+**Bukti, bukan klaim.** Uji M48 menjalankan seluruh aplikasi (`createApiApp()`) dengan `pg.Pool`
+diganti tiruan yang meniru produksi (tabel hitungan tidak ada, INSERT melempar `42P01`):
+
+```
+SESUDAH perbaikan         -> /api/inbox = 403
+SEBELUM perbaikan (M48)   -> /api/inbox = 500   <-- persis kegagalan produksi
+SETELAH dipulihkan        -> /api/inbox = 403
+```
+
+**Tiga jebakan teknis yang ditemukan saat membangun bukti ini** (mahal, dicatat agar tidak diulang):
+
+1. `import { Pool } from 'pg'` **tidak bisa** diganti dengan menimpa `pg.Pool`: `pg/esm/index.mjs`
+   menulis `export const Pool = pg.Pool`, jadi binding-nya terkunci saat modul dimuat. Yang bekerja
+   adalah CJS `require('pg')` lalu timpa properti `Pool` — jalur yang juga dipakai `tsx`.
+2. Setiap preset limiter punya store sendiri, jadi DDL dijalankan sekali **per preset**, bukan
+   sekali untuk seluruh aplikasi. Tes yang mengharapkan "tepat sekali" salah asumsi.
+3. Sebelumnya `rate-limit.ts` membaca `getPgSql` saat modul dimuat, sehingga menyuntik koneksi
+   tiruan lewat `resolveSql` setelah impor tidak berpengaruh pada middleware yang sudah dibuat.
+
+**Yang masih belum terbukti:** bahwa DDL di produksi berhasil (Postgres sungguhan). Yang diuji
+adalah jalur kodenya dengan koneksi tiruan; verifikasi produksi menyusul setelah deploy berikutnya.
+
+**Pelajaran proses.** Saya men-deploy tanpa memeriksa rute yang memakai komponen baru secara
+end-to-end. Gerbang hijau (454 tes) tidak menangkapnya karena semua tes limiter memakai
+`DATABASE_URL=''` sehingga jalur Postgres tidak pernah dijalankan. Sekarang ada
+`server/routes/rate-limit-e2e.test.ts` yang menjalankan jalur itu lewat aplikasi sungguhan.
+
+---
+
 ## Pelajaran yang paling mahal di sesi ini: mutasi yang tidak pernah terpasang
 
 Bagian ini ditulis **setelah** saya hampir melaporkan hasil yang salah. Ia lebih penting daripada

@@ -7828,6 +7828,89 @@ function calculatePromoDiscount(promo, subtotal) {
 */
 /** 1 dari sekian permintaan melakukan pembersihan baris kedaluwarsa. */
 var CLEANUP_EVERY = 50;
+/**
+* DDL tabel hitungan, disamakan dengan `db/migrations/0007-rate-limit-store.sql`.
+* Diekspor supaya tes bisa menjalankannya dan membandingkan bentuknya dengan
+* migrasi — bukan menyalin ulang di dalam tes.
+*/
+var RATE_LIMIT_DDL = [`create table if not exists rate_limit_hits (
+    key text primary key,
+    hits integer not null default 0,
+    reset_at timestamptz not null,
+    updated_at timestamptz not null default now()
+  )`, `create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`];
+/**
+* Apakah galat ini berarti "tabelnya belum ada" (kode Postgres 42P01)?
+*
+* `ensureNeonSchema()` membuat `rate_limit_hits` DI DALAM `if (!hasOrders)`,
+* jadi database yang sudah punya tabel `orders` — yaitu seluruh instalasi
+* produksi — tidak pernah mendapat tabel ini. Migrasi 0007 ada, tetapi tidak
+* dijalankan otomatis oleh aplikasi.
+*/
+function isMissingTableError(err) {
+	const e = err;
+	if (!e) return false;
+	if (e.code === "42P01") return true;
+	return typeof e.message === "string" && /relation "?[\w.]+"? does not exist/i.test(e.message);
+}
+/**
+* Store bersama yang MEMBUAT TABELNYA SENDIRI bila belum ada.
+*
+* Tipe kembaliannya `Store` (bukan `Store | null`): pemanggil selalu mendapat
+* store yang berfungsi, karena `MemoryStore` tersedia tanpa database. Versi
+* lama mengembalikan `Store | null` dan memaksa setiap pemanggil memeriksa
+* null — sumber galat tipe di `wa.ts` saat fungsi ini pertama ditulis.
+*/
+function createResilientSharedStore(sql) {
+	const base = createSharedStore(sql);
+	if (!sql || !base) return new MemoryStore();
+	let siap = null;
+	const pastikanTabel = () => {
+		if (!siap) siap = (async () => {
+			for (const ddl of RATE_LIMIT_DDL) await sql.query(ddl);
+			return true;
+		})().catch(logger.swallow(false, { msg: "gagal menyiapkan tabel rate_limit_hits" }));
+		return siap;
+	};
+	let cadangan = null;
+	const storeCadangan = () => {
+		if (!cadangan) {
+			logger.error("rate limit: jatuh ke MemoryStore, hitungan TIDAK dibagi lintas instance", {});
+			cadangan = new MemoryStore();
+		}
+		return cadangan;
+	};
+	return {
+		localKeys: false,
+		async increment(key) {
+			if (!await pastikanTabel()) return storeCadangan().increment(key);
+			try {
+				return await base.increment(key);
+			} catch (err) {
+				if (isMissingTableError(err)) {
+					siap = null;
+					logger.error("rate limit: tabel hilang saat increment", { err: String(err) });
+					return storeCadangan().increment(key);
+				}
+				throw err;
+			}
+		},
+		async decrement(key) {
+			if (!await pastikanTabel()) return storeCadangan().decrement(key);
+			try {
+				await base.decrement(key);
+			} catch {}
+		},
+		async resetKey(key) {
+			if (!await pastikanTabel()) return storeCadangan().resetKey?.(key);
+			await base.resetKey?.(key);
+		},
+		async resetAll() {
+			if (!await pastikanTabel()) return storeCadangan().resetAll?.();
+			await base.resetAll?.();
+		}
+	};
+}
 var INCREMENT_SQL = `insert into rate_limit_hits (key, hits, reset_at, updated_at)
          values ($1, 1, now() + make_interval(secs => $2), now())
          on conflict (key) do update set
@@ -7907,17 +7990,17 @@ var windowSeconds = 60;
 * dibuktikan tanpa server Postgres sungguhan. Tanpa itu, mutasi yang membuat
 * fungsi ini selalu memilih MemoryStore TIDAK MENGGIGIT tes mana pun.
 */
-function withSharedStore(options, resolveSql = getPgSql) {
+/**
+* Middleware limiter yang tahan tabel hilang. Inilah yang dipakai semua preset
+* di `rate-limit.ts`; bentuk kembaliannya harus middleware (`rateLimit(...)`),
+* bukan `Store`, karena itulah yang diterima `app.get/post(...)`.
+*/
+function rateLimitWithResilientStore(options, resolveSql = getPgSql) {
 	const windowMs = Number(options?.windowMs ?? 6e4);
 	windowSeconds = Math.max(1, Math.round(windowMs / 1e3));
-	const shared = createSharedStore(resolveSql());
-	if (shared) return rateLimit({
-		...options,
-		store: shared
-	});
 	return rateLimit({
 		...options,
-		store: new MemoryStore()
+		store: createResilientSharedStore(resolveSql())
 	});
 }
 // server/lib/rate-limit.ts
@@ -7943,7 +8026,7 @@ function withSharedStore(options, resolveSql = getPgSql) {
 * MemoryStore sehingga limiter tetap berfungsi (hanya tidak bersama).
 */
 function authLimiter() {
-	return withSharedStore({
+	return rateLimitWithResilientStore({
 		windowMs: 9e5,
 		limit: 20,
 		standardHeaders: "draft-7",
@@ -7955,7 +8038,7 @@ function authLimiter() {
 	});
 }
 function writeLimiter() {
-	return withSharedStore({
+	return rateLimitWithResilientStore({
 		windowMs: 6e5,
 		limit: 60,
 		standardHeaders: "draft-7",
@@ -7974,7 +8057,7 @@ function writeLimiter() {
 * yang memuat ulang pesanannya sendiri.
 */
 function orderLookupLimiter() {
-	return withSharedStore({
+	return rateLimitWithResilientStore({
 		windowMs: 6e5,
 		limit: 20,
 		skipSuccessfulRequests: true,
@@ -7988,7 +8071,7 @@ function orderLookupLimiter() {
 }
 /** Pencarian pesanan dari nomor WA — batasi agar nomor pelanggan tidak bisa dienumerasi. */
 function customerLookupLimiter() {
-	return withSharedStore({
+	return rateLimitWithResilientStore({
 		windowMs: 6e5,
 		limit: 12,
 		skipSuccessfulRequests: true,
@@ -8001,7 +8084,7 @@ function customerLookupLimiter() {
 	});
 }
 function webhookLimiter() {
-	return withSharedStore({
+	return rateLimitWithResilientStore({
 		windowMs: 6e4,
 		limit: 240,
 		standardHeaders: "draft-7",
@@ -8018,8 +8101,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "44552872",
-		builtAt: "2026-12-15T12:34:01.319Z",
+		commit: "b198f0b3",
+		builtAt: "2026-12-15T12:56:40.047Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
