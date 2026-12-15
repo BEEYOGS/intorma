@@ -124,7 +124,7 @@ export function DriveFileVerifier({ order }: DriveFileVerifierProps) {
             value={urlInput || order.file_link}
             onChange={(e) => setUrlInput(e.target.value)}
             placeholder="https://drive.google.com/file/d/…/view"
-            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)] focus:outline-none"
+            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] placeholder:font-sans placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           />
           <button
             type="button"

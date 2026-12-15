@@ -65,7 +65,7 @@ export function BreakdownOptionGroup({
               onFocus={(e) => e.target.select()}
               onChange={(e) => setCount(opt.code, e.target.value)}
               aria-label={`Jumlah pcs ${opt.label}`}
-              className="w-24 shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-right font-mono text-sm tabular-nums focus:outline-none focus:border-[var(--accent)]"
+              className="w-24 shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-right font-mono text-sm tabular-nums focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             />
           </label>
         ))}

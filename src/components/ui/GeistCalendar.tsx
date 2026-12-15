@@ -321,7 +321,7 @@ export function GeistCalendar({
                   aria-label={formatIndonesianDate(cell.iso)}
                   aria-pressed={isSelected}
                   data-date={cell.iso}
-                  className={`relative flex h-9 w-full items-center justify-center rounded-md font-mono text-xs tabular-nums transition-all ${
+                  className={`relative flex h-9 w-full items-center justify-center rounded-md font-mono text-xs tabular-nums transition-colors ${
                     cell.isDisabled
                       ? 'cursor-not-allowed text-[var(--border-strong)]'
                       : isSelected

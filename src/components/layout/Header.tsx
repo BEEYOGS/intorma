@@ -407,7 +407,7 @@ export function Header() {
                     </span>
                     <ArrowUpRight
                       aria-hidden="true"
-                      className="size-5 shrink-0 text-[var(--text-muted)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+                      className="size-5 shrink-0 text-[var(--text-muted)] transition-[transform,color] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
                     />
                   </AppLink>
                 );

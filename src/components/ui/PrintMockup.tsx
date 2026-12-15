@@ -1236,7 +1236,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
 }
 
 const selectClass =
-  'h-8 w-full min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none';
+  'h-8 w-full min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]';
 
 function chipClass(active: boolean): string {
   return `rounded-md border px-2.5 py-1.5 text-xs transition-colors ${

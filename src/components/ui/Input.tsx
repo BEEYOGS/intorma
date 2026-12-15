@@ -48,7 +48,7 @@ export function FormField({
 }
 
 const baseInputCls =
-  'comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--border-strong)] focus:ring-2 focus:ring-neutral-900/10 dark:focus:ring-white/10 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed';
+  'comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const Input = React.forwardRef<
   HTMLInputElement,
@@ -58,7 +58,7 @@ export const Input = React.forwardRef<
     <input
       ref={ref}
       className={`${baseInputCls} ${
-        hasError ? 'border-[var(--danger)] focus:border-[var(--danger)] focus:ring-[var(--danger)]/15' : ''
+        hasError ? 'border-[var(--danger)] focus:border-[var(--danger)] focus-visible:outline-[var(--danger)]' : ''
       } ${className}`}
       {...rest}
     />
@@ -255,11 +255,11 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         aria-label={ariaLabel}
         onClick={() => !disabled && setOpen((v) => !v)}
         onKeyDown={handleKeyDown}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-[var(--bg)] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${paddingCls} ${
+        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-[var(--bg)] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${paddingCls} ${
           hasError
             ? 'border-[var(--danger)]'
             : open
-              ? 'border-[var(--border-strong)] ring-2 ring-neutral-900/10 dark:ring-white/10'
+              ? 'border-[var(--accent)]'
               : 'border-[var(--border)] hover:border-[var(--border-strong)]'
         }`}
       >

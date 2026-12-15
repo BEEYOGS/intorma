@@ -890,7 +890,7 @@ export function OrderPage() {
                             value={promoInput}
                             onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                             placeholder="Masukkan kode"
-                            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 py-2 text-xs font-mono uppercase text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 py-2 text-xs font-mono uppercase text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                           />
                         </div>
                         <Button

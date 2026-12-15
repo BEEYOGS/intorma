@@ -209,7 +209,7 @@ export function ServiceCombobox({
         aria-haspopup="listbox"
         onClick={() => setOpen((v) => !v)}
         onKeyDown={handleListKeyDown}
-        className={`comfort-target flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
+        className={`comfort-target flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
           open
             ? 'border-[var(--accent)] bg-[var(--bg)] ring-2 ring-[var(--accent)]/20'
             : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
@@ -277,7 +277,7 @@ export function ServiceCombobox({
                 onKeyDown={handleListKeyDown}
                 placeholder="Cari layanan desain, spanduk, stiker..."
                 aria-label="Cari layanan"
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-8 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-8 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               />
               {query && (
                 <button

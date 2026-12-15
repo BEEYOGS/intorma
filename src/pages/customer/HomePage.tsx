@@ -491,7 +491,7 @@ export function HomePage() {
                     <li className="group relative border-t border-[var(--bg)]/15 pt-5">
                       <span
                         aria-hidden="true"
-                        className="absolute -top-px left-0 h-px w-12 transition-all duration-500 group-hover:w-24"
+                        className="absolute -top-px left-0 h-px w-12 transition-[width] duration-500 group-hover:w-24"
                         style={{ background: step.color }}
                       />
                       <div className="flex items-center gap-2.5">

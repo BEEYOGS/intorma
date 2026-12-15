@@ -580,7 +580,7 @@ export function ChatWorkspace({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Cari nama atau nomor"
-                className="h-9 w-full rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)]"
+                className="h-9 w-full rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] pl-9 pr-3 text-xs text-[var(--text-primary)] transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               />
             </div>
 
@@ -595,7 +595,7 @@ export function ChatWorkspace({
                   value={newWa}
                   onChange={(event) => setNewWa(event.target.value)}
                   placeholder="0812… buka chat"
-                  className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 text-xs outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)]"
+                  className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 text-xs placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                 />
                 <button
                   type="submit"
@@ -946,7 +946,7 @@ export function ChatWorkspace({
                           }
                         }}
                         placeholder="Tulis pesan…"
-                        className="max-h-32 min-h-11 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--border-strong)]"
+                        className="max-h-32 min-h-11 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                       />
                       <button
                         type="submit"

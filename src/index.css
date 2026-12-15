@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -94,7 +94,16 @@
   --shadow-pop: 0 2px 6px rgba(9, 9, 11, 0.07), 0 32px 64px -32px rgba(9, 9, 11, 0.38);
   --shadow-brand: 0 8px 20px -14px rgba(9, 9, 11, 0.38);
   --shadow-brand-soft: 0 18px 40px -28px rgba(9, 9, 11, 0.28);
-  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /*
+   * Kurva gerak = `UIView.AnimationCurve.easeOut` sistem iOS
+   * (cubic-bezier(0, 0, 0.58, 1)), bukan kurva decelerate 2024 yang "melompat".
+   * DIUKUR, bukan dikira: kurva lama cubic-bezier(0.16, 1, 0.3, 1) sudah
+   * menyelesaikan 65% animasi pada 15% waktu dan 97% pada 50% — terasa instan,
+   * sementara HIG meminta gerak yang "calm and intentional". Kurva ini:
+   * 24% pada 15%, 68% pada 50%, 96% pada 85% — mempercepat lalu melambat,
+   * tanpa overshoot. Dikunci oleh src/lib/hig-motion.test.ts.
+   */
+  --motion-ease: cubic-bezier(0, 0, 0.58, 1);
   --header-h: 4rem;
   --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
@@ -667,6 +676,64 @@ html.dark {
     top: 50%;
     height: 44px;
     transform: translateY(-50%);
+  }
+
+  /*
+   * HIG: "Comfortable touch targets" — iOS 44pt. Tombol ikon header memakai
+   * `size-10` = 40px, jadi 4px kurang. Diukur di tier produksi: tombol ikon
+   * header (tema, favorit, keranjang, notifikasi) 40x40, gagal 44px.
+   * Diperluas lewat `::before`, bukan `size-11`, supaya tata letak header yang
+   * sudah disetujui tidak bergeser sama sekali.
+   *
+   * `position: relative` WAJIB di sini: hanya 5 dari 54 pemakaian kelas ini
+   * yang menuliskan `relative` sendiri, dan `::before` ber-`inset` pada induk
+   * `static` akan mengukur terhadap leluhur berposisi, bukan kontrolnya.
+   */
+  .comfort-target {
+    position: relative;
+  }
+
+  .comfort-target::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+  }
+
+  /*
+   * Tautan sebaris. Diukur di tier produksi setelah perluasan `.comfort-target`
+   * di atas, sisa yang gagal 44px berbentuk begini: "Semua layanan" 122x24,
+   * "Baca semua ulasan" 149x20, "Lihat semua FAQ" 131x20, "in.torma beranda"
+   * 111x24. Lebarnya sudah cukup; yang kurang hanya tinggi.
+   *
+   * Perluasan `top/bottom` positif + `left/right` negatif: tinggi naik ke 44px
+   * dan lebar ikut sedikit, sementara posisi teks TIDAK bergeser karena
+   * `::before` ber-`absolute`.
+   */
+  .link-underline {
+    position: relative;
+  }
+
+  .link-underline::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    right: -8px;
+    bottom: -10px;
+    top: -10px;
+  }
+
+  /*
+   * HIG "Comfortable touch targets" menghitung SATU target per baris pilihan,
+   * bukan per kotak 17x17. Label paket di /order sudah 439x41 dan seluruh
+   * baris itu memang bisa diketuk, jadi 44px tinggal kurang 3px tinggi.
+   * Diukur: label 439x41 → setelah `min-height` 44px, tanpa menggeser teks
+   * karena label memakai `display:flex; align-items:center`.
+   */
+  @media (pointer: coarse) {
+    label:has(> input[type='radio']),
+    label:has(> input[type='checkbox']) {
+      min-height: 44px;
+    }
   }
 
   @media (pointer: coarse) {

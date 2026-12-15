@@ -265,14 +265,14 @@ export function HomeVariantB() {
           <label htmlFor="varian-b-cari" className="sr-only">
             Cari layanan
           </label>
-          <div className="flex items-center gap-3 rounded-2xl border-2 border-neutral-900 px-4 py-3.5 focus-within:ring-4 focus-within:ring-neutral-900/10">
+          <div className="flex items-center gap-3 rounded-2xl border-2 border-neutral-900 px-4 py-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--accent)]">
             <Search className="size-5 shrink-0 text-neutral-400" aria-hidden="true" />
             <input
               id="varian-b-cari"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="logo, spanduk, kaos, stiker…"
-              className="w-full bg-transparent text-[16px] outline-none placeholder:text-neutral-400"
+              className="w-full bg-transparent text-[16px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] placeholder:text-neutral-400"
               autoComplete="off"
             />
           </div>

@@ -15,8 +15,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 
 const akar = process.cwd();
 const css = readFileSync(join(akar, 'src', 'index.css'), 'utf8');
@@ -89,5 +89,78 @@ test('logo punya dimensi intrinsik agar tidak melar mengikuti lebar SVG', () => 
   assert.ok(
     Math.abs(rSvg - rKode) < 0.005,
     `rasio logo menyimpang: SVG ${rSvg.toFixed(4)} vs kode ${rKode.toFixed(4)} — logo akan gepeng`,
+  );
+});
+
+/**
+ * Aturan Web Interface Guidelines (vercel-labs/web-interface-guidelines):
+ *
+ *   "Never `outline-none` / `outline: none` without focus replacement."
+ *
+ * Ini BUKAN temuan teoretis. Diukur di tier produksi (`/admin/login`, mode
+ * gelap): input sandi saat difokus punya `outline: rgb(254, 80, 13) none 2px`,
+ * `border-color` tidak berubah, dan `box-shadow` tidak berubah — nol indikator.
+ * Penyebabnya dua lapis: `Input.tsx` memakai cincin netral Tailwind
+ * (`ring-neutral-900/10`, `dark:ring-white/10`) yang praktis tak terlihat, dan
+ * pemanggil menimpanya dengan border netral.
+ *
+ * Tes ini menelusuri SEMUA berkas src dan menuntut, untuk setiap pemakaian
+ * `outline-none`, ada pengganti eksplisit di baris yang sama.
+ */
+function berkasSumber(dir: string): string[] {
+  const hasil: string[] = [];
+  for (const entri of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, entri.name);
+    if (entri.isDirectory()) hasil.push(...berkasSumber(p));
+    else if (entri.name.endsWith('.tsx')) hasil.push(p);
+  }
+  return hasil;
+}
+
+test('setiap outline-none punya pengganti fokus eksplisit', () => {
+  /*
+   * Kontainer non-fokus dikecualikan dengan alasan tertulis, bukan dibiarkan
+   * lolos diam-diam: dialog & popover memasang fokus ke kontrol di dalamnya,
+   * dan `<section tabIndex={-1}>` adalah sasaran lompat ("skip link") yang
+   * sudah punya `focus-visible:ring-*` sendiri.
+   */
+  const dikecualikan = ['src/components/ui/shadcn/dialog.tsx', 'src/components/ui/shadcn/popover.tsx'];
+  const pelanggaran: string[] = [];
+
+  for (const berkas of berkasSumber(join(akar, 'src'))) {
+    const relatif = relative(akar, berkas).split(sep).join('/');
+    if (dikecualikan.includes(relatif)) continue;
+    const baris = readFileSync(berkas, 'utf8').split(/\r?\n/);
+    baris.forEach((isi, i) => {
+      if (!/outline-none/.test(isi)) return;
+      const adaPengganti =
+        /focus-visible:outline/.test(isi) ||
+        /focus-visible:ring/.test(isi) ||
+        /focus:outline-2/.test(isi);
+      if (!adaPengganti) pelanggaran.push(`${relatif}:${i + 1}`);
+    });
+  }
+
+  assert.deepEqual(
+    pelanggaran,
+    [],
+    `outline-none tanpa pengganti fokus: ${pelanggaran.join(', ')} — ` +
+      'pengguna keyboard tidak akan tahu kontrol mana yang aktif',
+  );
+});
+
+test('komponen Input tidak memakai cincin netral yang tak terlihat', () => {
+  /*
+   * `ring-neutral-900/10` di atas latar #09090b adalah kontras ~1.02:1 —
+   * secara praktis tidak ada. Nilai netral Tailwind tidak boleh menjadi
+   * indikator fokus; gunakan token `--accent`.
+   */
+  const input = readFileSync(join(akar, 'src', 'components', 'ui', 'Input.tsx'), 'utf8');
+  assert.doesNotMatch(input, /ring-neutral-\d+\/\d+/, 'Input memakai cincin netral Tailwind');
+  assert.doesNotMatch(input, /dark:focus:ring-white\/\d+/, 'Input memakai cincin putih transparan');
+  assert.match(
+    input,
+    /focus-visible:outline-\[var\(--accent\)\]/,
+    'Input tidak memberi outline aksen saat :focus-visible',
   );
 });

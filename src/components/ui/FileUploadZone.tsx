@@ -344,7 +344,7 @@ export function FileUploadZone({
             {uploadState === 'uploading' && (
               <div className="h-1.5 w-full overflow-hidden rounded-xs bg-[var(--border)]">
                 <div
-                  className="h-full bg-[var(--accent)] transition-all duration-200"
+                  className="h-full bg-[var(--accent)] transition-[width] duration-200"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
