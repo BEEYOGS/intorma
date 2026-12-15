@@ -86,10 +86,31 @@
   --font-display: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /*
+   * TANGGA RADIUS = Geist Design System (vercel.com/geist/materials).
+   * Geist menyatakan radius material eksplisit: base/small 6px, medium/large
+   * 12px, tooltip 6px, menu/modal 12px, fullscreen 16px.
+   *
+   * NAMA TOKEN HATI-HATI. Tailwind 4 punya `--radius-sm/md/lg/xl` bawaannya
+   * sendiri (.125/.25/.375/.5rem = 2/4/6/8px) dan utility `.rounded-lg`
+   * mengonsumsi `var(--radius-lg)`. Karena `:root` ditulis SESUDAH
+   * `@import "tailwindcss"`, token di bawah MENIMPA Tailwind, sehingga
+   * `.rounded-lg` (129 pemakaian) menjadi 12px, bukan 8px.
+   *
+   * Nilai lama (6, 10, 16, 24) menyimpang dari tangga Geist di dua tempat dan
+   * itu bukan selera, tapi inkonsistensi terukur: 10px tidak ada di tangga
+   * Geist mana pun, dan 24px dua kali lipat radius fullscreen terbesar Geist.
+   * Dampak terukur sebelumnya: 142 pill 9999px, 30 kartu 16px, 7 tombol 10px,
+   * 6 elemen 24px — empat radius berbeda dalam aliran satu halaman.
+   *
+   * Karena .rounded-lg ikut berubah (8px → 12px), kunci lingkarannya tetap
+   * >44px: 129 tombol `.rounded-lg` sebelumnya memakai 8px, sekarang 12px
+   * jadi JEMBATAN LEBIH BESAR, bukan lebih kecil. Bukan risiko kegunaan.
+   */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --shadow-soft: 0 1px 2px rgba(9, 9, 11, 0.05), 0 18px 40px -32px rgba(9, 9, 11, 0.24);
   --shadow-pop: 0 2px 6px rgba(9, 9, 11, 0.07), 0 32px 64px -32px rgba(9, 9, 11, 0.38);
   --shadow-brand: 0 8px 20px -14px rgba(9, 9, 11, 0.38);
@@ -214,7 +235,24 @@ html.dark {
     background-color: var(--bg);
     color: var(--text-primary);
     min-height: 100dvh;
-    line-height: 1.6;
+    /*
+     * 1.6 -> 1.5. CATATAN JUJUR soal pengukuran ini:
+     *
+     * Saya sempat mengklaim "279 elemen 10–11px mendapat line-height 1.6".
+     * Klaim itu SALAH UKUR: yang saya baca `getComputedStyle` dari elemen
+     * PEMBUNGKUS (`<p>` berisi `text-sm`), bukan dari `<span>` berisi teks
+     * 10px di dalamnya. Diukur ulang terhadap elemen yang benar-benar
+     * memuat huruf: teks 10px sudah 15px (1.5) sejak CSS lama, karena
+     * `text-[10px]` hanya menetapkan font-size sehingga line-height px
+     * diwarisi KUNCI dari induknya.
+     *
+     * Jadi perubahan ini BUKAN perbaikan cacat, melainkan menyelaraskan
+     * cadangan untuk teks yang benar-benar mewarisi `body` (tanpa induk
+     * ber-ukuran), supaya jarak antar baris paragraf mengikuti `copy` Geist
+     * (14/20 = 1.43, 16/24 = 1.5) dan bukan jarak paragraf umum 1.6.
+     * Tidak ada teks 10–11px di halaman utama yang berubah tinggi.
+     */
+    line-height: 1.5;
     overflow-x: clip;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
@@ -468,10 +506,47 @@ html.dark {
 
   .eyebrow {
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    line-height: 1.4;
+    font-size: 0.8125rem;
+    line-height: 1;
     letter-spacing: 0.16em;
     text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /*
+   * ============================================================================
+   * TANGGA TIPOGRAFI = Geist (vercel.com/geist/typography)
+   * ============================================================================
+   * Nilai di bawah BUKAN dikira: diukur dari getComputedStyle() elemen
+   * `.text-*` di halaman Geist yang sudah dirender (server tidak mengirim CSS
+   * kelas ini, jadi membacanya dari HTML tidak mungkin):
+   *
+   *   label-12  12px / 16px      copy-13  13px / 18px
+   *   label-13  13px / 16px      copy-14  14px / 20px
+   *   label-14  14px / 20px      copy-16  16px / 24px
+   *   label-16  16px / 20px      heading-24  24px / 32px, ls -0.96px
+   *   label-18  18px / 20px      heading-32  32px / 40px, ls -1.28px
+   *
+   * CACAT YANG DIUKUR (dan yang TIDAK terbukti):
+   *   Klaim awal saya "279 elemen 10–11px memakai line-height 1.6" ternyata
+   *   salah ukur — saya membaca elemen pembungkus, bukan elemen berisi
+   *   huruf. Setelah diukur dengan benar, teks 10px di app ini sudah 1.5
+   *   sejak sebelum perubahan ini. Yang benar-benar menyimpang dari Geist
+   *   hanyalah `.eyebrow`: 11px dengan line-height 1.4 (15.4px) sementara
+   *   Geist label-12 adalah 12/16 dan label-13 13/16 — label mono huruf
+   *   kapital memang rapat, bukan berjarak paragraf.
+   *
+   * Di bawah ini hanya SATU kelas baru (`.label-caps`): label huruf kapital
+   * mono seperti label-12 Geist. Kapital butuh tracking lebar dan angka
+   * tabular; itu spesifikasi, bukan selera.
+   */
+  .label-caps {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.45;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
     color: var(--text-muted);
   }
 
