@@ -11,7 +11,7 @@
   /*
    * Warna hover harus TERLIHAT di atas --bg (#fafafa) DAN di atas --bg-subtle
    * (#f4f4f5). Nilai lamanya #f4f4f5: kontras terhadap --bg-subtle hanya
-   * 1.00:1 dan terhadap --bg 1.05:1 Ã¢â‚¬â€ hover praktis tidak terasa, terutama
+   * 1.00:1 dan terhadap --bg 1.05:1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â hover praktis tidak terasa, terutama
    * untuk .btn-ghost di dalam kartu/footer yang berlatar --bg-subtle.
    * Diukur ulang dengan rumus WCAG: nilai baru 1.34:1 terhadap --bg dan
    * 1.27:1 terhadap --bg-subtle, jadi tetap terasa di kedua latar.
@@ -39,9 +39,9 @@
   --brand-5-soft: rgba(39, 39, 42, 0.08);
 
   /*
-   * Gradient memakai KELUARGA AKSEN, bukan putihÃ¢â€ â€™abu.
+   * Gradient memakai KELUARGA AKSEN, bukan putihÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢abu.
    *
-   * Gradient ini dipakai tombol utama, badge notifikasi, dan progres Ã¢â‚¬â€ kalau
+   * Gradient ini dipakai tombol utama, badge notifikasi, dan progres ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â kalau
    * isinya netral, seluruh "warna" terasa tidak ada walaupun --accent sudah
    * jingga. --gradient-cool/warm tetap jingga agar tidak ada dua merek warna.
    * Dikunci oleh src/lib/accent-repo-guard.test.ts.
@@ -105,7 +105,7 @@ html.dark {
   --bg-subtle: #111113;
   --surface: #111113;
   --surface-elevated: #18181b;
-  /* Lihat catatan di :root Ã¢â‚¬â€ hover wajib terlihat di --bg maupun --bg-subtle. */
+  /* Lihat catatan di :root ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â hover wajib terlihat di --bg maupun --bg-subtle. */
   --surface-hover: #27272a;
   --surface-hover-strong: #3f3f46;
   --text-primary: #fafafa;
@@ -310,6 +310,20 @@ html.dark {
     box-shadow: inset 0 0 0 4px var(--accent);
   }
 
+  /*
+   * Kotak centang dan radio digambar ulang (`appearance: none`), jadi browser
+   * TIDAK lagi menggambar indikator fokus bawaannya. Diukur di /kalkulator:
+   * radio & checkbox berubah dari `outline: none` ke `outline: none` saat
+   * difokus â€” pengguna keyboard tidak tahu ia sedang berada di mana. Cincin
+   * dipasang dengan `outline` (bukan `box-shadow`) karena radio terpilih sudah
+   * memakai `box-shadow` untuk titik dalamnya dan cincin itu akan menimpanya.
+   */
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   select {
     -webkit-appearance: none;
     appearance: none;
@@ -344,7 +358,7 @@ html.dark {
   /*
    * Setiap kontrol yang punya efek `:hover` juga harus memberi efek sama saat
    * fokus keyboard. Tanpa aturan ini, 268 kelas `hover:` di TSX hanya bekerja
-   * untuk pengguna mouse Ã¢â‚¬â€ pengguna keyboard/tombol TV tidak melihat perubahan
+   * untuk pengguna mouse ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â pengguna keyboard/tombol TV tidak melihat perubahan
    * apa pun saat berpindah dengan Tab. Daftar di bawah meniru persis efek
    * hover yang sudah ada, bukan menambah gaya baru.
    */
@@ -406,7 +420,7 @@ html.dark {
    * Kontrol formulir memakai cincin `box-shadow` (lihat `.field:focus`) yang
    * lebih pas dengan bentuknya daripada outline persegi. Tetapi `outline: none`
    * telanjang berarti kontrol ini SATU-SATUNYA kelompok yang kehilangan
-   * indikator fokus bila tidak ada cincin pengganti â€” diukur di /kalkulator dan
+   * indikator fokus bila tidak ada cincin pengganti Ã¢â‚¬â€ diukur di /kalkulator dan
    * /order, ada 4 tombol dropdown tanpa cincin apa pun saat difokus. Maka
    * outline hanya dimatikan bila cincin benar-benar ada.
    */
@@ -415,6 +429,15 @@ html.dark {
   select:focus-visible,
   [role="combobox"]:focus-visible {
     outline: none;
+  }
+
+  /* Tanpa ini, pengguna DIPaksa mendengar cincin yang hanya muncul saat :focus. */
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  [role="combobox"]:focus-visible {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
   input:focus-visible:not(.field):not([type='checkbox']):not([type='radio']):not([type='range']),
@@ -498,7 +521,7 @@ html.dark {
   /*
    * Tombol utama memakai AKSEN, bukan `--text-primary`.
    *
-   * Sebelumnya `background: var(--text-primary)` Ã¢â‚¬â€ itulah penyebab sebenarnya
+   * Sebelumnya `background: var(--text-primary)` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â itulah penyebab sebenarnya
    * mengapa mengganti `--accent` saja tidak mengubah apa pun yang terlihat:
    * tidak ada tombol yang pernah membaca `--accent`. Diukur di browser: tombol
    * "Mulai pesan" tetap rgb(250,250,250) walau `--accent` sudah jingga.
@@ -557,7 +580,7 @@ html.dark {
 
   /*
    * Ilustrasi memakai tinta transparan di atas kertas terang. Di mode gelap
-   * tinta 18Ã¢â‚¬â€œ30% itu jadi keruh, jadi campur dengan mode screen seperti tinta
+   * tinta 18ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“30% itu jadi keruh, jadi campur dengan mode screen seperti tinta
    * neon di atas kertas hitam.
    */
   html.dark .ink-art {
@@ -619,12 +642,12 @@ html.dark {
   /*
    * Target sentuh minimal 44px (pedoman aksesibilitas sentuh).
    *
-   * Diukur pada viewport 390px: `.chip` 36px, tautan footer 16Ã¢â‚¬â€œ22px, tombol ikon
-   * 36Ã¢â‚¬â€œ40px. Semua di bawah 44px, sehingga di layar sentuh mudah salah tekan.
+   * Diukur pada viewport 390px: `.chip` 36px, tautan footer 16ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“22px, tombol ikon
+   * 36ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“40px. Semua di bawah 44px, sehingga di layar sentuh mudah salah tekan.
    *
    * Pilihannya bukan memperbesar visual (itu merusak tata letak yang sudah
    * disetujui), tetapi memperluas area tangkap lewat `::before` transparan yang
-   * dipusatkan pada kontrol Ã¢â‚¬â€ tata letak tidak berubah sama sekali.
+   * dipusatkan pada kontrol ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â tata letak tidak berubah sama sekali.
    *
    * `min-height` + `::before` ber-`inset` negatif: perluasan hanya sebesar yang
    * dibutuhkan agar mencapai 44px, dan `::before` tidak menangkap klik jika

@@ -39,9 +39,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const [, , berkas, cari, ganti, ...sisa] = process.argv;
-const pemisah = sisa.indexOf('--');
-const perintahUji = pemisah >= 0 ? sisa.slice(pemisah + 1) : [];
+const [, , berkasArg, cariArg, gantiArg, ...sisa] = process.argv;
+
+/*
+ * Sumber argumen alternatif: `run-mutation.mjs` mengisi `globalThis.__MUTASI_ARGV__`
+ * agar target yang mengandung CR tidak perlu melewati batas proses Windows
+ * (di sana CR dibalik dan hilang). Argumen baris perintah tetap yang utama.
+ */
+const dariModul = berkasArg === undefined ? globalThis.__MUTASI_ARGV__ : null;
+const [berkas, cari, ganti, ...argvSisa] = dariModul ?? [berkasArg, cariArg, gantiArg, ...sisa];
+const pemisah = argvSisa.indexOf('--');
+const perintahUji = pemisah >= 0 ? argvSisa.slice(pemisah + 1) : [];
 
 function gagal(pesan) {
   console.error(`TIDAK BISA DISIMPULKAN: ${pesan}`);
@@ -56,13 +64,18 @@ if (!fs.existsSync(berkas)) gagal(`berkas tidak ada: ${berkas}`);
 const asli = fs.readFileSync(berkas);
 const teksAsli = asli.toString('utf8');
 
-// (0) Jangan sentuh berkas yang sudah ber-BOM: pola akan gagal cocok.
-if (teksAsli.charCodeAt(0) === 0xfeff) {
-  gagal(`${path.relative(process.cwd(), berkas)} dimulai dengan BOM; hapus BOM dulu.`);
-}
+/*
+ * BOM tidak lagi memblokir mutasi: pola dicocokkan pada isi TANPA BOM, lalu BOM
+ * disisipkan kembali saat menulis. Berkas BOM sebelumnya ditolak mentah-mentah,
+ * sehingga mutasi pada `src/index.css` (ber-BOM) tidak pernah bisa dijalankan —
+ * itu membuat dua perbaikan kontras tidak pernah dibuktikan menggigit.
+ */
+const adaBom = teksAsli.charCodeAt(0) === 0xfeff;
+const isi = adaBom ? teksAsli.slice(1) : teksAsli;
+const tulisUlang = (teks) => fs.writeFileSync(berkas, (adaBom ? '\uFEFF' : '') + teks, 'utf8');
 
 // (1) Teks target harus ada TEPAT satu kali.
-const jumlah = teksAsli.split(cari).length - 1;
+const jumlah = isi.split(cari).length - 1;
 if (jumlah !== 1) {
   gagal(
     `teks target ditemukan ${jumlah} kali di ${berkas} (harus tepat 1).\n` +
@@ -70,15 +83,17 @@ if (jumlah !== 1) {
   );
 }
 
-const teksMutasi = teksAsli.replace(cari, ganti);
+const teksMutasi = isi.replace(cari, ganti);
 
 try {
   // (2) Tulis, lalu BACA ULANG dari disk.
-  fs.writeFileSync(berkas, teksMutasi, 'utf8');
-  const diDisk = fs.readFileSync(berkas, 'utf8');
-  if (diDisk === teksAsli) gagal('berkas tidak berubah di disk setelah ditulis.');
+  tulisUlang(teksMutasi);
+  const diDiskMentah = fs.readFileSync(berkas, 'utf8');
+  const diDisk = adaBom ? diDiskMentah.slice(1) : diDiskMentah;
+  if (diDisk === isi) gagal('berkas tidak berubah di disk setelah ditulis.');
   if (!diDisk.includes(ganti)) gagal('teks pengganti tidak ditemukan di disk setelah ditulis.');
-  if (diDisk.charCodeAt(0) === 0xfeff) gagal('penulisan menambahkan BOM.');
+  if (fs.readFileSync(berkas)[0] === 0xef && !adaBom) gagal('penulisan menambahkan BOM.');
+  if (adaBom && diDiskMentah.charCodeAt(0) !== 0xfeff) gagal('BOM hilang saat menulis mutasi.');
 
   // (3) Jalankan perintah uji pada keadaan termutasi.
   const hasil = spawnSync(perintahUji[0], perintahUji.slice(1), {
