@@ -71,10 +71,24 @@ test('gradient brand memakai warna aksen, bukan putih/hitam', () => {
   /*
    * Gradient yang hanya putih→abu membuat "warna" terasa tidak ada walau
    * --accent sudah jingga. Gradient ini dipakai tombol, badge, dan progres.
+   *
+   * PERINGATAN dari uji mutasi: versi pertama tes ini hanya mencocokkan daftar
+   * hex jingga, dan M52 (gradient dikembalikan ke #27272a → #09090b) TIDAK
+   * menggigit — tesnya lulus dengan gradient hitam. Karena itu sekarang yang
+   * diperiksa adalah SIFAT warnanya: setiap hex di gradient wajib berchroma,
+   * bukan sekadar tidak ada di daftar terlarang.
    */
   const css = readFileSync(join(AKAR, 'index.css'), 'utf8');
-  const cocok = css.match(/--gradient-brand:\s*([^;]+);/);
-  assert.ok(cocok, '--gradient-brand tidak ditemukan');
-  assert.match(cocok[1], /254,\s*80,\s*13|#fe500d|#ff7333|#c2410c|#ea580c/i,
-    `--gradient-brand masih monokrom: ${cocok[1].trim()}`);
+  for (const nama of ['brand', 'cool', 'warm']) {
+    const cocok = css.match(new RegExp(`--gradient-${nama}:\\s*([^;]+);`));
+    assert.ok(cocok, `--gradient-${nama} tidak ditemukan`);
+    const hex = cocok[1].match(/#[0-9a-f]{3,8}/gi) ?? [];
+    assert.ok(hex.length >= 2, `--gradient-${nama} tidak punya dua warna: ${cocok[1].trim()}`);
+    for (const h of hex) {
+      assert.ok(
+        chroma(h) >= 40,
+        `--gradient-${nama} memuat warna netral ${h} (chroma ${chroma(h)}); gradient kembali monokrom`,
+      );
+    }
+  }
 });
