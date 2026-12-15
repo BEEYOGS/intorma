@@ -7,6 +7,104 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Putaran HIG + Web Interface Guidelines (2026-12-15, `09eb52e` → `f52596b`)
+
+**Permintaan pemilik.** Skill `apple-ui-designer` (Apple Human Interface Guidelines) dilampirkan,
+lalu `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines`.
+Keduanya dipakai sebagai **alat ukur**, bukan sebagai alasan menulis ulang UI.
+
+### Konflik yang TIDAK saya lewati diam-diam
+
+Skill Apple HIG meminta "white/off-white backgrounds" dan melarang "heavy gradients" serta
+"harsh borders". Tiga-tiganya bertabrakan dengan aturan tetap pemilik:
+
+| HIG minta | Aturan pemilik | Keputusan |
+|---|---|---|
+| latar putih/off-white | "devault kan warna hitam ya" | **Aturan pemilik menang.** Latar gelap tetap default. |
+| tanpa gradient (46 pemakaian) | "harus ada aksen warna juga jangan hitam putih" | **Aturan pemilik menang.** Gradient dibiarkan; hanya `transition: all` yang diperbaiki karena itu cacat performa. |
+| tanpa batas keras | — | **Sudah terpenuhi, diukur:** batas vs latar 1.34:1 (gelap) / 1.22:1 (terang), jauh dari "keras". |
+
+Yang benar-benar diadopsi dari HIG: kurva gerak sistem iOS, `prefers-reduced-motion` (sudah ada,
+kini dikunci), dan target sentuh 44 pt.
+
+### Cacat NYATA yang ditemukan lewat pengukuran browser
+
+1. **Indikator fokus hilang di seluruh aplikasi.** Diukur di `/admin/login` mode gelap: input sandi
+   saat difokus `outline: rgb(254, 80, 13) none 2px`, `border-color` tidak berubah, `box-shadow`
+   tidak berubah — **nol indikator**. Dua lapis penyebab: `Input.tsx` memakai cincin netral
+   Tailwind (`ring-neutral-900/10` di latar `#09090b` = ~1.02:1) dan pemanggil menimpanya dengan
+   border netral. Diukur juga: `/order` 13 kontrol, `/kalkulator` 11 kontrol tanpa indikator.
+   Diperbaiki di 12 berkas + aturan global di `index.css`.
+   **Sesudah:** `/` 52, `/order` 78, `/katalog` 155, `/kalkulator` 62 kontrol → **0 tanpa indikator**.
+2. **`transition: all`** pada 6 komponen, menghasilkan 36 elemen nyata di `/order`
+   (`GeistCalendar` merender 30 sel). Diganti properti eksplisit sesuai yang beranimasi.
+3. **Kurva gerak "melompat".** `cubic-bezier(0.16, 1, 0.3, 1)` menyelesaikan **65% animasi pada
+   15% waktu dan 97% pada 50%**. HIG meminta "calm and intentional". Diganti
+   `UIView.AnimationCurve.easeOut` sistem iOS `cubic-bezier(0, 0, 0.58, 1)`: 24% / 68% / 96%,
+   tanpa overshoot.
+4. **Target sentuh.** Tombol ikon header 40×40, tautan sebaris 20–24 px, label radio/checkbox
+   41 px. Diperluas lewat `::before` dan `min-height` sehingga tata letak tidak bergeser. Sisa
+   `size-10` (40 px) di `InboxButtons`/`Header` kini 44 px efektif.
+5. **Kontras status mode terang** (putaran sebelumnya): `--success #059669` 3.77:1 dan
+   `--warning #d97706` 3.19:1 terhadap teks putih. → `#047857` (5.48:1), `#b45309` (5.02:1).
+
+### Uji mutasi — yang menggigit dan yang TIDAK
+
+Enam percobaan, dan dua di antaranya gagal menggigit. Itu justru temuan paling berguna:
+
+| ID | Mutasi | Hasil |
+|---|---|---|
+| M55 | `--success` dikembalikan ke `#059669` | **MENGGIGIT** |
+| M56 | `--warning` dikembalikan ke `#d97706` | **MENGGIGIT** |
+| M57 | aturan `input:focus-visible` pengganti dihapus | **MENGGIGIT** |
+| M58 | dimensi intrinsik `BrandLogo` dihapus | **MENGGIGIT** |
+| M59 | rasio `BrandLogo` digeser | **MENGGIGIT** |
+| M60 | kurva gerak dikembalikan ke decelerate | **MENGGIGIT** |
+| M61 | cincin netral dikembalikan ke `Select` | **MENGGIGIT** (setelah tes diperbaiki) |
+| M62 | outline dihapus dari SATU baris `ChatWorkspace` | **TIDAK MENGGIGIT** |
+| M63 | jaring pengaman outline global di `index.css` dihapus | **MENGGIGIT** |
+
+**Pelajaran M61/M62.** Versi pertama tes hanya mencari string `focus-visible:outline-[var(--accent)]`
+di berkas. Mutasi yang menghapus kelas dari satu baris tidak menggigit, karena aturan global di
+`index.css` tetap memberi outline sementara string itu masih "ada" di tempat lain. Tes yang membaca
+**keberadaan**, bukan **perilaku**, tidak membuktikan apa pun. Kesimpulan yang jujur dan sekarang
+tertulis di tes: `Input.tsx` dan `ChatWorkspace` **TIDAK** membawa penandanya sendiri; keduanya
+bergantung pada jaring pengaman global, dan yang dikunci oleh tes adalah keberadaan jaring pengaman
+itu.
+
+### Gerbang
+
+```
+npm run lint   → exit 0
+npm test       → 475 lulus, 0 gagal (+5 tes baru: hig-motion 3, a11y-focus 2)
+npm run build  → exit 0
+node scripts/recovery/restore-mutations.mjs --check → tidak ada sisa mutasi
+```
+
+### Terverifikasi di produksi (`f52596b9`)
+
+`GET /api/health` → `{"ok":true,"db":"postgres","commit":"f52596b9"}`. CSS produksi memuat
+`--motion-ease:cubic-bezier(0, 0, .58, 1)`, `input[type=radio]:focus-visible`,
+`.comfort-target{position:relative}`, `.link-underline{position:relative}`,
+`label:has(>input[type=radio])`, `--success:#047857`, `--warning:#b45309`.
+
+### Belum terbukti (jujur)
+
+- **Mode terang di produksi** hanya diverifikasi lewat teks CSS, belum lewat render browser
+  produksi. Tier lokal (dist) sudah diukur; produksi belum.
+- **Perangkat sentuh nyata** belum diuji. Semua pengukuran 44 px dilakukan dengan `preview` desktop;
+  `@media (pointer: coarse)` hanya diverifikasi adanya di CSS, bukan efeknya di HP.
+- **`prefers-reduced-motion`** dikunci di teks CSS, tetapi tidak diuji dengan emulasi media query
+  sungguhan.
+- **`/admin/*` terdalam** (pesanan, pelanggan, layanan, stok) butuh `ADMIN_SECRET` untuk masuk, jadi
+  audit fokus hanya menyentuh `/admin/login`. Klaim "0 kontrol tanpa indikator" berlaku untuk rute
+  publik + login admin, **bukan** seluruh panel admin.
+- **`ai-elements` / `AI Elements`** (Vercel) belum dipakai: aplikasi belum punya fitur AI, dan
+  registry itu akan deprecate November 2026. Keputusan ditunda dengan alasan, bukan dilupakan.
+- **v0.dev** bukan dependensi yang bisa dipasang; ia alat generasi. Tidak ada yang diintegrasikan.
+
+---
+
 ## Palet: aksen jingga NyX UI, hitam tetap dasar (2026-12-15)
 
 **Permintaan pemilik.** "pkai nyxui + logika monocrome nya itu semuanya gak harus monocrome
