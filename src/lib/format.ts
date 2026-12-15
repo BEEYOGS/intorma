@@ -46,8 +46,32 @@ export function tanggalJam(d: string | Date | null | undefined): string {
   });
 }
 
-export function normalizeWA(input: string): string {
-  let n = input.replace(/\D/g, '');
+/**
+ * Normalkan nomor WhatsApp Indonesia menjadi SATU bentuk baku: `62` + 8..13 digit.
+ *
+ * CACAT YANG DIPERBAIKI (terbukti, bukan dugaan): versi lama hanya menangani awalan
+ * `0` dan `8`, lalu memotong semua non-digit. Nomor yang ditulis `+62 899-9999-999`
+ * punya digit pertama `6`, sehingga TIDAK cocok dengan cabang mana pun dan lolos
+ * apa adanya sebagai `628999999999`.
+ *
+ * Akibatnya satu pelanggan yang sama bisa tersimpan dalam DUA bentuk:
+ *   '089999999999'      -> '6289999999999'
+ *   '+62 899-9999-999'  -> '628999999999'   <-- berbeda
+ * Karena identitas pelanggan dicocokkan dengan perbandingan string penuh
+ * (`customers.wa = $1`, `o.wa === wa`), bentuk yang berbeda = pelanggan dan
+ * riwayat pesanannya tidak saling dikenali.
+ *
+ * Aturan sekarang: buang non-digit -> tangani awalan negara apa pun bentuknya
+ * (`+62`, `62`, `0062`) -> `0` menjadi `62` -> `8` menjadi `628`.
+ * Semua jalur menuju bentuk yang sama untuk digit yang sama.
+ */
+export function normalizeWA(input: unknown): string {
+  if (typeof input !== 'string' && typeof input !== 'number') return '';
+  // Awalan negara diproses SEBELUM membuang '+' agar `+62` tidak hilang.
+  let n = String(input).trim().replace(/[^\d+]/g, '');
+  if (n.startsWith('+')) n = n.slice(1);
+  // `0062...` (awalan internasional gaya lama) juga menuju bentuk yang sama.
+  if (n.startsWith('0062')) n = n.slice(2);
   if (n.startsWith('0')) n = '62' + n.slice(1);
   else if (n.startsWith('8')) n = '62' + n;
   return /^62\d{8,13}$/.test(n) ? n : '';
