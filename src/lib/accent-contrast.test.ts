@@ -149,3 +149,51 @@ test('kontras teks utama dipertahankan', () => {
     assert.ok(rasio >= 7, `${nama}: teks utama hanya ${rasio.toFixed(2)}:1`);
   }
 });
+
+/**
+ * Tabel kontras SELURUH pasangan token, bukan hanya aksen.
+ *
+ * Ditemukan lewat pengukuran: pada mode TERANG, `--success` `#059669` hanya
+ * 3.77:1 dan `--warning` `#d97706` hanya 3.19:1 terhadap `--on-status` —
+ * keduanya GAGAL WCAG AA. Yang pertama merusak tulisan di kepala tangga status
+ * pesanan (`OrderStatusTree.tsx:29`) dan penanda langkah yang sudah selesai
+ * (`ProductionChecklist.tsx:199`, `ProductionProgressCard.tsx:79`); yang kedua
+ * merusak penanda status siap (`ServiceCombobox.tsx:34`).
+ *
+ * Mode gelap lolos semua (10.24:1 dan 11.79:1) — cacatnya khas mode terang,
+ * jadi menguji satu mode saja tidak cukup.
+ */
+const PASANGAN_WAJIB: ReadonlyArray<[fgbg: string, fg: string, bg: string, min: number]> = [
+  ['teks utama', '--text-primary', '--bg', 7],
+  ['teks sekunder', '--text-secondary', '--bg', 4.5],
+  ['teks redup', '--text-muted', '--bg', 4.5],
+  ['teks di atas aksen', '--on-accent', '--accent', 4.5],
+  ['teks di atas status sukses', '--on-status', '--success', 4.5],
+  ['teks di atas status bahaya', '--on-status', '--danger', 4.5],
+  ['teks di atas status siap', '--on-status', '--warning', 4.5],
+  ['teks di atas status info', '--on-status', '--info', 4.5],
+  ['label sukses di atas latar', '--success-fg', '--bg', 4.5],
+  ['label bahaya di atas latar', '--danger-fg', '--bg', 4.5],
+  ['label siap di atas latar', '--warning-fg', '--bg', 4.5],
+  ['label info di atas latar', '--info-fg', '--bg', 4.5],
+];
+
+for (const [nama, token] of [
+  ['gelap', gelap],
+  ['terang', terang],
+] as const) {
+  test(`mode ${nama}: setiap pasangan token teks/latar lolos WCAG AA`, () => {
+    const gagal: string[] = [];
+    for (const [label, fg, bg, min] of PASANGAN_WAJIB) {
+      const warnaFg = token[fg];
+      const warnaBg = token[bg];
+      assert.ok(warnaFg, `${nama}: token ${fg} tidak ada`);
+      assert.ok(warnaBg, `${nama}: token ${bg} tidak ada`);
+      const rasio = kontras(warnaFg, warnaBg);
+      if (rasio < min) {
+        gagal.push(`${label}: ${warnaFg} di atas ${warnaBg} = ${rasio.toFixed(2)}:1 (min ${min})`);
+      }
+    }
+    assert.deepEqual(gagal, [], `mode ${nama} punya kontras gagal:\n  ${gagal.join('\n  ')}`);
+  });
+}

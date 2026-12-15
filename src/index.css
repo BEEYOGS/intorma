@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -11,7 +11,7 @@
   /*
    * Warna hover harus TERLIHAT di atas --bg (#fafafa) DAN di atas --bg-subtle
    * (#f4f4f5). Nilai lamanya #f4f4f5: kontras terhadap --bg-subtle hanya
-   * 1.00:1 dan terhadap --bg 1.05:1 — hover praktis tidak terasa, terutama
+   * 1.00:1 dan terhadap --bg 1.05:1 Ã¢â‚¬â€ hover praktis tidak terasa, terutama
    * untuk .btn-ghost di dalam kartu/footer yang berlatar --bg-subtle.
    * Diukur ulang dengan rumus WCAG: nilai baru 1.34:1 terhadap --bg dan
    * 1.27:1 terhadap --bg-subtle, jadi tetap terasa di kedua latar.
@@ -39,9 +39,9 @@
   --brand-5-soft: rgba(39, 39, 42, 0.08);
 
   /*
-   * Gradient memakai KELUARGA AKSEN, bukan putih→abu.
+   * Gradient memakai KELUARGA AKSEN, bukan putihÃ¢â€ â€™abu.
    *
-   * Gradient ini dipakai tombol utama, badge notifikasi, dan progres — kalau
+   * Gradient ini dipakai tombol utama, badge notifikasi, dan progres Ã¢â‚¬â€ kalau
    * isinya netral, seluruh "warna" terasa tidak ada walaupun --accent sudah
    * jingga. --gradient-cool/warm tetap jingga agar tidak ada dua merek warna.
    * Dikunci oleh src/lib/accent-repo-guard.test.ts.
@@ -71,9 +71,9 @@
   /* --- Aksen semantik --- */
   --danger: #dc2626;
   --danger-fg: #b91c1c;
-  --success: #059669;
+  --success: #047857;
   --success-fg: #047857;
-  --warning: #d97706;
+  --warning: #b45309;
   --warning-fg: #b45309;
   --info: #2563eb;
   --info-fg: #1d4ed8;
@@ -105,7 +105,7 @@ html.dark {
   --bg-subtle: #111113;
   --surface: #111113;
   --surface-elevated: #18181b;
-  /* Lihat catatan di :root — hover wajib terlihat di --bg maupun --bg-subtle. */
+  /* Lihat catatan di :root Ã¢â‚¬â€ hover wajib terlihat di --bg maupun --bg-subtle. */
   --surface-hover: #27272a;
   --surface-hover-strong: #3f3f46;
   --text-primary: #fafafa;
@@ -344,7 +344,7 @@ html.dark {
   /*
    * Setiap kontrol yang punya efek `:hover` juga harus memberi efek sama saat
    * fokus keyboard. Tanpa aturan ini, 268 kelas `hover:` di TSX hanya bekerja
-   * untuk pengguna mouse — pengguna keyboard/tombol TV tidak melihat perubahan
+   * untuk pengguna mouse Ã¢â‚¬â€ pengguna keyboard/tombol TV tidak melihat perubahan
    * apa pun saat berpindah dengan Tab. Daftar di bawah meniru persis efek
    * hover yang sudah ada, bukan menambah gaya baru.
    */
@@ -402,11 +402,27 @@ html.dark {
     }
   }
 
+  /*
+   * Kontrol formulir memakai cincin `box-shadow` (lihat `.field:focus`) yang
+   * lebih pas dengan bentuknya daripada outline persegi. Tetapi `outline: none`
+   * telanjang berarti kontrol ini SATU-SATUNYA kelompok yang kehilangan
+   * indikator fokus bila tidak ada cincin pengganti â€” diukur di /kalkulator dan
+   * /order, ada 4 tombol dropdown tanpa cincin apa pun saat difokus. Maka
+   * outline hanya dimatikan bila cincin benar-benar ada.
+   */
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible,
   [role="combobox"]:focus-visible {
     outline: none;
+  }
+
+  input:focus-visible:not(.field):not([type='checkbox']):not([type='radio']):not([type='range']),
+  textarea:focus-visible:not(.field),
+  select:focus-visible:not(.field),
+  [role="combobox"]:focus-visible:not(.field) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
@@ -482,7 +498,7 @@ html.dark {
   /*
    * Tombol utama memakai AKSEN, bukan `--text-primary`.
    *
-   * Sebelumnya `background: var(--text-primary)` — itulah penyebab sebenarnya
+   * Sebelumnya `background: var(--text-primary)` Ã¢â‚¬â€ itulah penyebab sebenarnya
    * mengapa mengganti `--accent` saja tidak mengubah apa pun yang terlihat:
    * tidak ada tombol yang pernah membaca `--accent`. Diukur di browser: tombol
    * "Mulai pesan" tetap rgb(250,250,250) walau `--accent` sudah jingga.
@@ -541,7 +557,7 @@ html.dark {
 
   /*
    * Ilustrasi memakai tinta transparan di atas kertas terang. Di mode gelap
-   * tinta 18–30% itu jadi keruh, jadi campur dengan mode screen seperti tinta
+   * tinta 18Ã¢â‚¬â€œ30% itu jadi keruh, jadi campur dengan mode screen seperti tinta
    * neon di atas kertas hitam.
    */
   html.dark .ink-art {
@@ -603,12 +619,12 @@ html.dark {
   /*
    * Target sentuh minimal 44px (pedoman aksesibilitas sentuh).
    *
-   * Diukur pada viewport 390px: `.chip` 36px, tautan footer 16–22px, tombol ikon
-   * 36–40px. Semua di bawah 44px, sehingga di layar sentuh mudah salah tekan.
+   * Diukur pada viewport 390px: `.chip` 36px, tautan footer 16Ã¢â‚¬â€œ22px, tombol ikon
+   * 36Ã¢â‚¬â€œ40px. Semua di bawah 44px, sehingga di layar sentuh mudah salah tekan.
    *
    * Pilihannya bukan memperbesar visual (itu merusak tata letak yang sudah
    * disetujui), tetapi memperluas area tangkap lewat `::before` transparan yang
-   * dipusatkan pada kontrol — tata letak tidak berubah sama sekali.
+   * dipusatkan pada kontrol Ã¢â‚¬â€ tata letak tidak berubah sama sekali.
    *
    * `min-height` + `::before` ber-`inset` negatif: perluasan hanya sebesar yang
    * dibutuhkan agar mencapai 44px, dan `::before` tidak menangkap klik jika
@@ -663,7 +679,8 @@ html.dark {
     border-color: var(--border-strong);
   }
 
-  .field:focus {
+  .field:focus,
+  .field:focus-visible {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
