@@ -1,4 +1,5 @@
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
+import { formatAccountGroups } from '../../lib/account-format';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ArrowUpRight, Check, Copy, RotateCw, ShieldCheck } from 'lucide-react';
@@ -47,13 +48,8 @@ function isResting(s: Spring) {
   return Math.abs(s.value - s.target) < 0.02 && Math.abs(s.velocity) < 0.02;
 }
 
-function formatAccountGroups(raw: string): string {
-  const digits = raw.replace(/\s+/g, '');
-  if (/^\d{10}$/.test(digits)) {
-    return `${digits.slice(0, 4)} ${digits.slice(4, 8)} ${digits.slice(8)}`;
-  }
-  return digits.replace(/(.{4})/g, '$1 ').trim();
-}
+// formatAccountGroups dulu ada di sini; sekarang di src/lib/account-format.ts
+// agar aturan format nomor rekening dapat diuji tanpa merender React.
 
 export function BcaBankCard({
   bankName,
