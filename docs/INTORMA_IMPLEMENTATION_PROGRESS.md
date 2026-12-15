@@ -7,6 +7,123 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Akun admin `Yogi123Ag` (diverifikasi 2026-12-15)
+
+**Permintaan pemilik.** "Admin nya Yogi123Ag set itu mw d test local atau live ttp itu pass akun
+owner dan admin app ini".
+
+**Status: password itu adalah password AKUN, bukan env.**
+
+| Uji | Hasil |
+|---|---|
+| `POST /api/admin/login` lokal (`3311`) | `{"token":"YWRtaW4…","actor":"admin"}` |
+| `GET /api/admin/dashboard` + `Bearer <token>` | data pesanan asli kembali |
+| `GET /api/admin/auth-status` | `{"needsSetup":false, …}` → hash sudah tersimpan |
+| `git log --all -S "Yogi123Ag"` | kosong — password tidak pernah masuk repo/git |
+
+Penyimpanan: hash scrypt (`scrypt$…`) di store, bukan teks polos. Password tidak ditulis ke
+berkas mana pun oleh agen; body login dikirim lewat berkas sementara `.login-tmp.json` yang
+langsung dihapus.
+
+**Lokal vs live — beda dan disengaja.** Lokal membaca `.data/intorma-store.json`. Produksi
+membaca `ADMIN_PASSWORD` di Vercel lebih dulu; bila kosong, pakai hash di Postgres. Karena itu
+`Yogi123Ag` **tidak otomatis** berlaku di produksi kalau `ADMIN_PASSWORD` sudah diisi dengan
+nilai lain. Uji pastinya: buka `/admin/login` produksi dan coba password itu.
+
+**Batas otonomi.** Mengisi `ADMIN_PASSWORD`/`CRON_SECRET` di Vercel adalah secret yang hanya
+pemilik punya (AGENTS.md §3) — agen tidak melakukannya dan tidak mengarang nilai.
+
+**Saran keamanan.** `Yogi123Ag` lemah (8 karakter, pola nama+tahun) dan sudah tertulis di
+percakapan. Ganti lewat `POST /api/admin/password` (butuh sesi login); hash scrypt diperbarui
+tanpa perlu deploy.
+
+**Kebocoran stack — diperiksa, aman.** `POST /api/admin/login` dengan body JSON rusak di
+produksi membalas `400 <pre>Bad Request</pre>` (10 karakter), tanpa `SyntaxError`, path
+`node_modules`, atau versi Node. Stack trace hanya muncul di lokal karena
+`NODE_ENV=development` — perilaku Express yang benar, bukan bug produksi.
+
+---
+
+## Putaran Geist Design System (`dc7910d`)
+
+**Permintaan pemilik.** `https://vercel.com/geist` (Geist Design System), lalu "ya lanjut".
+
+### Yang bisa dan tidak bisa dipakai
+
+| Bagian Geist | Keputusan | Alasan |
+|---|---|---|
+| `geist` npm 1.10.0 | **tidak dipasang** | Isinya hanya FONT (Geist Sans/Mono/Pixel/Serif). App sudah memuatnya lewat Google Fonts. |
+| Komponen React (~70) | **tidak dipasang** | Tidak ada paket resmi di npm (`@vercel/geist`, `@geist/design-system` tidak ada). `@geist-ui/react` 2.3.8 dan `geist-ui` 0.0.102 adalah proyek pihak ketiga, bukan Geist Vercel. |
+| Token Material (radius) | **dipakai** | Tangga eksplisit: 6/12/16px. |
+| Skala typography | **dipakai** | label-12/13/14/16, copy-13/14/16, heading-24/32. |
+| Palet warna gelap/terang Geist | **ditolak** | Bertabrakan dengan aturan pemilik (aksen oranye `#fe500d`, gelap default). |
+
+### Cacat 1 — empat radius berbeda dalam satu halaman (diukur)
+
+Sebelum: 142 pill `9999px` · 30 kartu `16px` · 7 tombol `10px` · 6 elemen `24px`.
+`--radius-md: 10px` tidak ada di tangga Geist mana pun; `--radius-xl: 24px` = 1,5× radius
+fullscreen terbesar Geist (16px). Sesudah: 142 pill · 44 elemen `12px` · 3 elemen `16px`.
+
+**Jebakan yang ditemukan:** token `:root` aplikasi **menimpa** token bawaan Tailwind 4 yang
+bernama sama (`--radius-sm/md/lg/xl` = 2/4/6/8px), sehingga `.rounded-lg` (129 pemakaian) ikut
+berubah 8px → 12px. Ini **memperbesar** lengkungan, bukan memperkecil target sentuh. Dikunci
+oleh tes ketiga di `geist-radius.test.ts`.
+
+### Cacat 2 — `.eyebrow` menyimpang dari skala Geist
+
+Geist label-12 = 12/16 (1.33), label-13 = 13/16 (1.23). `.eyebrow` sebelumnya 11px / 1.4.
+Sekarang 13px / 1.0 + kelas baru `.label-caps` (11px, tracking 0.16em, `tabular-nums`).
+
+### KOREKSI KLAIM SAYA SENDIRI (penting)
+
+Saya sempat melaporkan **"279 elemen 10–11px mendapat line-height 1.6"** dan hampir
+meng-commit-nya sebagai perbaikan. **Itu salah ukur.** `getComputedStyle` saya baca dari elemen
+**PEMBUNGKUS** (`<p class="text-sm">`), bukan `<span class="text-[10px]">` berisi hurufnya.
+
+Dibuktikan dengan membangun ulang CSS **lama** (`git stash` pada `src/index.css`) dan mengukur
+ulang di preview: `body` 24px (1.5), teks 10px `15px` (1.5) — **identik dengan sesudah
+perubahan**. Jadi teks kecil di app ini sudah 1.5 sejak dulu; `text-[10px]` hanya menetapkan
+`font-size`, sehingga line-height px diwarisi dari induk.
+
+Perubahan `body: 1.6 → 1.5` karena itu **dipertahankan sebagai nilai yang disengaja**, bukan
+diklaim sebagai perbaikan cacat. Komentar di `src/index.css` dan tes mencatat koreksi ini.
+
+**Pelajaran umum:** `getComputedStyle` pada elemen pembungkus tidak mengukur teks di dalamnya.
+Ukur elemen yang benar-benar memuat huruf (`span, p, li` dengan `textContent` tidak kosong).
+
+### Mutasi (semua MENGGIGIT)
+
+| ID | Mutasi | Tes yang menangkap |
+|---|---|---|
+| M67 | `--radius-md` 12px → 10px (di luar tangga Geist) | `geist-radius.test.ts` |
+| M68 | `--radius-xl` 16px → 24px | `geist-radius.test.ts` |
+| M69 | `.eyebrow` line-height 1.0 → 1.6 | `geist-typography.test.ts` |
+| M70 | `.label-caps` kehilangan `tabular-nums` | `geist-typography.test.ts` |
+
+### Gerbang & verifikasi produksi
+
+`npm run lint` 0 · `npm test` **486/486 lulus** · `npm run build` 0 · `restore-mutations --check`
+bersih. Produksi `dc7910d4`: CSS `index-CTKX0YI1.css` (129,4 KB) memuat `--radius-md:12px`,
+`--radius-xl:16px`, `.label-caps{`, `line-height:1.5`. Render browser produksi:
+radius `{sm:6, md:12, lg:12, xl:16}`, distribusi 40 elemen 12px, `.eyebrow` 13px/13px,
+`.label-caps` 11px/15.95px/1.76px/tabular-nums, tanpa scroll horizontal.
+
+**Jebakan cache yang terulang:** tab browser memuat manifest basi sehingga tetap memakai CSS
+lama (radius 10px) walau aset baru sudah live. Solusi: sisipkan `<link>` baru dengan query
+`?reload=<ts>` lalu hapus yang lama, JANGAN hanya `navigate` dengan `?cb=`.
+
+### Belum terbukti
+
+- Mode terang belum dirender ulang di produksi setelah perubahan radius/tipografi.
+- Radius hasil tabrakan token Tailwind belum diperiksa di semua breakpoint (320/768/1280).
+- Tabrakan token `--font-sans`/`--font-mono`/`--text-primary` dengan namespace Tailwind 4
+  **belum diaudit**; yang diperiksa baru `--radius-*` dan hasilnya tidak merusak (`text-sm`
+  tetap 0.875rem, `.font-sans` tetap memakai Geist).
+- 121 pemakaian `leading-relaxed` tidak saya nilai satu per satu; tes hanya menjamin jumlahnya
+  tidak turun, bukan bahwa setiap paragraf cocok.
+
+---
+
 ## Putaran HIG + Web Interface Guidelines (2026-12-15, `09eb52e` → `f52596b`)
 
 **Permintaan pemilik.** Skill `apple-ui-designer` (Apple Human Interface Guidelines) dilampirkan,
