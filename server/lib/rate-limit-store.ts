@@ -25,6 +25,7 @@
  */
 import rateLimit, { MemoryStore, type Store } from 'express-rate-limit';
 import { getPgSql } from '../store';
+import { logger } from '../logger';
 
 /** Jumlah hit yang dilaporkan ke `express-rate-limit`. */
 interface HitInfo {
@@ -39,6 +40,106 @@ export interface RateLimitSql {
 
 /** 1 dari sekian permintaan melakukan pembersihan baris kedaluwarsa. */
 const CLEANUP_EVERY = 50;
+
+/**
+ * DDL tabel hitungan, disamakan dengan `db/migrations/0007-rate-limit-store.sql`.
+ * Diekspor supaya tes bisa menjalankannya dan membandingkan bentuknya dengan
+ * migrasi — bukan menyalin ulang di dalam tes.
+ */
+export const RATE_LIMIT_DDL = [
+  `create table if not exists rate_limit_hits (
+    key text primary key,
+    hits integer not null default 0,
+    reset_at timestamptz not null,
+    updated_at timestamptz not null default now()
+  )`,
+  `create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`,
+] as const;
+
+/**
+ * Apakah galat ini berarti "tabelnya belum ada" (kode Postgres 42P01)?
+ *
+ * `ensureNeonSchema()` membuat `rate_limit_hits` DI DALAM `if (!hasOrders)`,
+ * jadi database yang sudah punya tabel `orders` — yaitu seluruh instalasi
+ * produksi — tidak pernah mendapat tabel ini. Migrasi 0007 ada, tetapi tidak
+ * dijalankan otomatis oleh aplikasi.
+ */
+export function isMissingTableError(err: unknown): boolean {
+  const e = err as { code?: string; message?: string } | null;
+  if (!e) return false;
+  if (e.code === '42P01') return true;
+  // Driver Neon kadang membungkus galat; periksa pesannya juga.
+  return typeof e.message === 'string' && /relation "?[\w.]+"? does not exist/i.test(e.message);
+}
+
+/**
+ * Store bersama yang MEMBUAT TABELNYA SENDIRI bila belum ada.
+ *
+ * Tipe kembaliannya `Store` (bukan `Store | null`): pemanggil selalu mendapat
+ * store yang berfungsi, karena `MemoryStore` tersedia tanpa database. Versi
+ * lama mengembalikan `Store | null` dan memaksa setiap pemanggil memeriksa
+ * null — sumber galat tipe di `wa.ts` saat fungsi ini pertama ditulis.
+ */
+export function createResilientSharedStore(sql: RateLimitSql | null): Store {
+  const base = createSharedStore(sql);
+  if (!sql || !base) return new MemoryStore();
+  let siap: Promise<boolean> | null = null;
+
+  const pastikanTabel = (): Promise<boolean> => {
+    if (!siap) {
+      siap = (async () => {
+        for (const ddl of RATE_LIMIT_DDL) await sql.query(ddl);
+        return true;
+      })().catch(
+        logger.swallow(false, { msg: 'gagal menyiapkan tabel rate_limit_hits' }),
+      );
+    }
+    return siap;
+  };
+
+  let cadangan: Store | null = null;
+  const storeCadangan = (): Store => {
+    if (!cadangan) {
+      logger.error('rate limit: jatuh ke MemoryStore, hitungan TIDAK dibagi lintas instance', {});
+      cadangan = new MemoryStore();
+    }
+    return cadangan;
+  };
+
+  return {
+    localKeys: false,
+    async increment(key: string) {
+      const sehat = await pastikanTabel();
+      if (!sehat) return storeCadangan().increment(key);
+      try {
+        return await base.increment(key);
+      } catch (err) {
+        if (isMissingTableError(err)) {
+          siap = null; // coba buat ulang pada permintaan berikutnya
+          logger.error('rate limit: tabel hilang saat increment', { err: String(err) });
+          return storeCadangan().increment(key);
+        }
+        throw err;
+      }
+    },
+    async decrement(key: string) {
+      if (!(await pastikanTabel())) return storeCadangan().decrement(key);
+      try {
+        await base.decrement(key);
+      } catch {
+        // Gagal mengurangi hitungan hanya membuat batas sedikit lebih ketat.
+      }
+    },
+    async resetKey(key: string) {
+      if (!(await pastikanTabel())) return storeCadangan().resetKey?.(key);
+      await base.resetKey?.(key);
+    },
+    async resetAll() {
+      if (!(await pastikanTabel())) return storeCadangan().resetAll?.();
+      await base.resetAll?.();
+    },
+  };
+}
 
 /*
  * SQL di bawah ini diekspor sebagai konstanta, bukan ditulis langsung di dalam
@@ -157,6 +258,20 @@ let windowSeconds = 60;
  * dibuktikan tanpa server Postgres sungguhan. Tanpa itu, mutasi yang membuat
  * fungsi ini selalu memilih MemoryStore TIDAK MENGGIGIT tes mana pun.
  */
+
+/**
+ * Middleware limiter yang tahan tabel hilang. Inilah yang dipakai semua preset
+ * di `rate-limit.ts`; bentuk kembaliannya harus middleware (`rateLimit(...)`),
+ * bukan `Store`, karena itulah yang diterima `app.get/post(...)`.
+ */
+export function rateLimitWithResilientStore(
+  options: Parameters<typeof rateLimit>[0],
+  resolveSql: () => RateLimitSql | null = getPgSql,
+) {
+  const windowMs = Number(options?.windowMs ?? 60_000);
+  windowSeconds = Math.max(1, Math.round(windowMs / 1000));
+  return rateLimit({ ...options, store: createResilientSharedStore(resolveSql()) });
+}
 export function withSharedStore(
   options: Parameters<typeof rateLimit>[0],
   resolveSql: () => RateLimitSql | null = getPgSql,

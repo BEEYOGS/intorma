@@ -19,10 +19,10 @@
  * Bila database tidak tersedia, `withSharedStore()` otomatis jatuh kembali ke
  * MemoryStore sehingga limiter tetap berfungsi (hanya tidak bersama).
  */
-import { withSharedStore } from './rate-limit-store';
+import { rateLimitWithResilientStore } from './rate-limit-store';
 
 export function authLimiter() {
-  return withSharedStore({
+  return rateLimitWithResilientStore({
     windowMs: 15 * 60 * 1000,
     limit: 20,
     standardHeaders: 'draft-7',
@@ -32,7 +32,7 @@ export function authLimiter() {
 }
 
 export function writeLimiter() {
-  return withSharedStore({
+  return rateLimitWithResilientStore({
     windowMs: 10 * 60 * 1000,
     limit: 60,
     standardHeaders: 'draft-7',
@@ -49,7 +49,7 @@ export function writeLimiter() {
  * yang memuat ulang pesanannya sendiri.
  */
 export function orderLookupLimiter() {
-  return withSharedStore({
+  return rateLimitWithResilientStore({
     windowMs: 10 * 60 * 1000,
     limit: 20,
     skipSuccessfulRequests: true,
@@ -64,7 +64,7 @@ export function orderLookupLimiter() {
 
 /** Pencarian pesanan dari nomor WA — batasi agar nomor pelanggan tidak bisa dienumerasi. */
 export function customerLookupLimiter() {
-  return withSharedStore({
+  return rateLimitWithResilientStore({
     windowMs: 10 * 60 * 1000,
     limit: 12,
     skipSuccessfulRequests: true,
@@ -78,7 +78,7 @@ export function customerLookupLimiter() {
 }
 
 export function webhookLimiter() {
-  return withSharedStore({
+  return rateLimitWithResilientStore({
     windowMs: 60 * 1000,
     limit: 240,
     standardHeaders: 'draft-7',
