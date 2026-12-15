@@ -1,20 +1,24 @@
 /**
  * Penjaga: satu nomor WhatsApp = satu bentuk baku.
  *
- * Latar cacat yang terbukti (bukan dugaan): `normalizeWA` versi lama hanya
- * menangani awalan `0` dan `8`, lalu membuang semua non-digit. Nomor yang
- * ditulis dengan awalan negara — `+62 812-3456-7890` — menjadi `6281234567890`
- * pada tahap buang-non-digit, TIDAK cocok dengan cabang mana pun, lalu gagal
- * lolos regex karena masih mengandung `+`. Hasil akhirnya **string kosong**.
+ * Latar cacat yang TERUKUR: `normalizeWA` versi lama hanya menangani awalan `0`
+ * dan `8`, lalu membuang semua non-digit.
  *
- * Diukur langsung: versi lama memetakan lima tulisan untuk satu nomor yang
- * sama menjadi DUA nilai, salah satunya `""`.
+ * BENTUK YANG GAGAL — diuji langsung, bukan dugaan: awalan `0062`.
+ * `006281234567890` setelah buang-non-digit tetap `006281234567890`, tidak
+ * cocok cabang mana pun, gagal regex, hasilnya string kosong.
+ *
+ * BENTUK YANG TIDAK GAGAL — sengaja dicatat supaya dokumen ini tidak
+ * dilebih-lebihkan: `+62 812-3456-7890` dan `+6281234567890` SUDAH benar di
+ * versi lama, karena tanda `+` ikut terbuang sehingga tersisa `62812...` yang
+ * memang cocok. Klaim awal saya di putaran ini menyebut `+62` juga gagal; itu
+ * KELIRU dan dikoreksi setelah diuji ulang.
  *
  * Akibat nyata di aplikasi (bukan teoretis):
  *   - `orders.ts` menyimpan `normalizeWA(body.wa)`; nomor kosong = pesanan tanpa
  *     nomor yang bisa dihubungi.
- *   - `store.ts` mencocokkan pelanggan dengan `customers.wa = $1` dan
- *     `o.wa === wa` — bentuk berbeda berarti riwayat pesanan tidak ditemukan.
+ *   - `server/gateways/whatsapp.ts` memanggil `normalizeWA` sebelum kirim;
+ *     hasil kosong membuat pengiriman dibatalkan.
  *   - `orders.ts` menolak pemilik pesanan bila `!normalizeWA(claimedWa)`.
  */
 import test from 'node:test';

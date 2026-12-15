@@ -49,21 +49,23 @@ export function tanggalJam(d: string | Date | null | undefined): string {
 /**
  * Normalkan nomor WhatsApp Indonesia menjadi SATU bentuk baku: `62` + 8..13 digit.
  *
- * CACAT YANG DIPERBAIKI (terbukti, bukan dugaan): versi lama hanya menangani awalan
- * `0` dan `8`, lalu memotong semua non-digit. Nomor yang ditulis `+62 899-9999-999`
- * punya digit pertama `6`, sehingga TIDAK cocok dengan cabang mana pun dan lolos
- * apa adanya sebagai `628999999999`.
+ * CACAT YANG DIPERBAIKI (diukur, bukan dugaan): versi lama hanya menangani
+ * awalan `0` dan `8`, lalu memotong semua non-digit.
  *
- * Akibatnya satu pelanggan yang sama bisa tersimpan dalam DUA bentuk:
- *   '089999999999'      -> '6289999999999'
- *   '+62 899-9999-999'  -> '628999999999'   <-- berbeda
- * Karena identitas pelanggan dicocokkan dengan perbandingan string penuh
- * (`customers.wa = $1`, `o.wa === wa`), bentuk yang berbeda = pelanggan dan
- * riwayat pesanannya tidak saling dikenali.
+ * Gagal pada awalan `0062` (gaya internasional lama):
+ *   '006281234567890' -> ''      <-- nomor hilang tanpa jejak
+ *   '0062 812-3456-7890' -> ''
+ *
+ * TIDAK gagal pada `+62` — tanda `+` ikut terbuang sehingga tersisa `62812...`
+ * yang sudah cocok. Klaim awal saya menyebut `+62` juga gagal; itu keliru dan
+ * sudah dikoreksi.
+ *
+ * Akibat nyata: satu pelanggan bisa tersimpan dalam bentuk berbeda, sehingga
+ * `customers.wa = $1` dan `o.wa === wa` tidak menemukannya kembali.
  *
  * Aturan sekarang: buang non-digit -> tangani awalan negara apa pun bentuknya
  * (`+62`, `62`, `0062`) -> `0` menjadi `62` -> `8` menjadi `628`.
- * Semua jalur menuju bentuk yang sama untuk digit yang sama.
+ * Validasi TIDAK dilonggarkan: `^62\d{8,13}$` tetap ditegakkan.
  */
 export function normalizeWA(input: unknown): string {
   if (typeof input !== 'string' && typeof input !== 'number') return '';
