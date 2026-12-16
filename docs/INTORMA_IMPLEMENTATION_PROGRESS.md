@@ -7,6 +7,92 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## P1 — DDL `rate_limit_hits`/`admin_sessions` keluar dari `if (!hasOrders)` (`b4615ab`, 2026-12-16)
+
+### Bug
+
+`ensureNeonSchema()` di `server/store.ts` membuat tabel `rate_limit_hits` (migrasi 0007) dan
+`admin_sessions` (migrasi 0008) **di dalam** `if (!hasOrders)`. Database produksi sudah punya
+`orders`, jadi blok bootstrap itu dilewati dan kedua tabel tidak pernah dibuat lewat jalur
+startup:
+
+- `rate_limit_hits`: permukaan 500-nya sudah ditambal lebih dulu oleh
+  `createResilientSharedStore()` yang membuat tabelnya sendiri sebelum hitungan pertama
+  (`59df4b3`), tetapi jalur skema (`ensureNeonSchema`) tetap tidak membuatnya.
+- `admin_sessions`: `recordAdminSession()` menelan galat tabel-hilang dan
+  `ADMIN_SESSIONS_DDL` di `server/lib/admin-sessions.ts` **tidak dipakai siapa pun**. Tanpa
+  tabel ini, sesi admin tidak tercatat di database dan `revokeAdminSession()` tidak bisa
+  mencabut lintas instance — logout hanya mencabut di cache proses yang menerima logout.
+
+### Perubahan
+
+- `server/store.ts`: blok DDL `rate_limit_hits` (+ indeks `rate_limit_hits_reset_at_idx`) dan
+  `admin_sessions` (+ indeks parsial `admin_sessions_revoked_idx`) dipindah **keluar**
+  `if (!hasOrders)` sehingga selalu dijalankan saat inisialisasi skema, baik untuk database
+  kosong maupun yang sudah berisi `orders`. Teks DDL tidak diubah (tetap sama dengan migrasi
+  0007/0008). `ensureNeonSchema()` diekspor agar tes dapat memanggilnya sungguhan.
+- `server/schema-legacy-db.test.ts` (3 tes baru): menjalankan `ensureNeonSchema()` dengan
+  koneksi tiruan yang menjawab probe `to_regclass` seperti database produksi (`orders` +
+  `admin_accounts` ada):
+  1. DB berisi `orders` tetap dikirimi DDL `rate_limit_hits` (tabel + indeks) dan
+     `admin_sessions` (tabel + indeks), sementara blok bootstrap (`services`/`orders`) tidak
+     dijalankan — tes ini **gagal bila DDL dikembalikan ke dalam `if (!hasOrders)`**.
+  2. DB kosong tetap mendapat kedua tabel bersama tabel bootstrap lain.
+  3. DDL yang dikirim di jalur produksi dijalankan di PGlite; bentuk kolomnya identik dengan
+     migrasi 0007/0008.
+
+### Uji mutasi
+
+| ID | Mutasi | Hasil |
+| --- | --- | --- |
+| M71 | DDL `rate_limit_hits` + `admin_sessions` dikembalikan ke dalam `if (!hasOrders)` | **MENGGIGIT** — 2 tes gagal (`rate_limit_hits harus dibuat walau orders sudah ada`; paritas kolom `rate_limit_hits` kosong) |
+
+Dijalankan lewat `scripts/recovery/run-mutation.mjs` (spesifikasi JSON di folder temp, bukan di
+repo). Berkas pulih byte-identik dalam satu proses; `restore-mutations.mjs --check` exit 0.
+Gerbang penuh dijalankan ulang setelah pemulihan.
+
+### Verifikasi
+
+```
+npm run lint  -> exit 0
+npm test      -> 489/489 lulus (dari 486), 0 gagal
+npm run build -> exit 0 (api/index.js 453.93 kB diregenerasi dan ikut di-commit)
+```
+
+Produksi setelah push `b4615ab` (hanya `GET`):
+
+- `GET /api/health` → `{"ok":true,"db":"postgres",...,"build":{"commit":"b4615ab8","builtAt":"2026-12-16T11:04:20.221Z",...}}`
+- CSS produksi `/assets/index-CTKX0YI1.css` (200, `text/css`, 132.463 byte) memuat
+  `--radius-md:12px`, `--radius-xl:16px`, `--accent:#fe500d`, `--accent:#c2410c`,
+  `--on-accent:#0b0b0b`, `--motion-ease:cubic-bezier(0, 0, .58, 1)`, `.eyebrow`, `.label-caps`.
+- Render browser produksi (setelah cache/SW tab uji dibersihkan): `document.title`
+  "in.torma — Studio Desain & Cetak", h1 "Ide kamu,dibikin kelihatan." 80px, `.eyebrow`
+  13px/13px, `--radius-md` 12px, `--radius-xl` 16px, `--accent` `#fe500d`, tema `dark`,
+  `scrollWidth === clientWidth` (990), console error kosong.
+- **Jebakan cache terulang (dicatat):** tab browser yang sudah pernah membuka produksi memuat
+  HTML/CSS lama dari service worker (`intorma-v64`, `/assets/index-BqDr3AZg.css` yang di server
+  sudah tidak ada → dibalas 200 `text/html` fallback SPA, radius masih 10px/24px). Baru setelah
+  SW di-unregister, cache dihapus, dan `reload({ ignoreCache: true })`, halaman memuat
+  `index-CTKX0YI1.css` dan nilai baru. Pengunjung lama yang SW-nya belum memperbarui `sw.js`
+  dapat melihat CSS lama sampai SW ter-update.
+
+### Belum terbukti (jujur)
+
+- **Tabel di Postgres produksi belum diperiksa langsung.** Verifikasi produksi dibatasi `GET`
+  (tanpa `DATABASE_URL` produksi dan tanpa menulis data). Yang terbukti: kode yang berjalan di
+  produksi adalah `b4615ab8` (SHA di `/api/health`), perilaku `ensureNeonSchema()` diuji dengan
+  koneksi tiruan + PGlite, dan fungsi itu dipanggil `getReadySql()` saat endpoint pertama yang
+  membutuhkan database. Memastikan isi `information_schema` produksi butuh akses DB pemilik.
+- `createResilientSharedStore()` tetap jalur yang membuat `rate_limit_hits` bila tabelnya belum
+  ada (tidak diubah). Untuk `rate_limit_hits`, perbaikan ini menutup jalur skema, bukan
+  satu-satunya penjaga. Untuk `admin_sessions`, pencatatan sesi baru bergantung pada DDL ini;
+  efek "logout mencabut lintas instance" belum diuji di produksi.
+- `ADMIN_SESSIONS_DDL` di `server/lib/admin-sessions.ts` masih ada dan tidak dirujuk; belum
+  dihapus/dipakai (kandidat putaran berikutnya).
+- Flip `x-customer-wa` dan `CRON_SECRET` tetap belum berubah (butuh keputusan pemilik).
+
+---
+
 ## Akun admin `Yogi123Ag` (diverifikasi 2026-12-15)
 
 **Permintaan pemilik.** "Admin nya Yogi123Ag set itu mw d test local atau live ttp itu pass akun

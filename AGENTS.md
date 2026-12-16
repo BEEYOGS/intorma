@@ -94,8 +94,14 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
   `storeRepo.getUnreadTotals()` = pesan chat + pesan pesanan, sumber yang sama dengan
   `/api/inbox`. Dikunci oleh `server/routes/unread-agreement.test.ts`. Sebelumnya badge
   lonceng pelanggan menampilkan 0 walau ada balasan studio.
-- **`db/schema.sql` menyesatkan** — tidak dirujuk kode, dan sudah menyimpang. Tandai `DEPRECATED`
-  dengan pointer ke `db/migrations/`, atau hapus setelah pemilik setuju.
+- ~~**`db/schema.sql` menyesatkan**~~ — **selesai (`aa648f4`).** Berkas tidak dirujuk kode;
+  ditandai `DEPRECATED` di kepala berkas dengan pointer ke `ensureNeonSchema()` +
+  `db/migrations/`. Hapus berkasnya menunggu persetujuan pemilik.
+- ~~**DDL `rate_limit_hits`/`admin_sessions` di dalam `if (!hasOrders)`**~~ — **selesai
+  (`b4615ab`).** Database produksi yang sudah punya `orders` tidak pernah dibuatkan kedua tabel
+  lewat `ensureNeonSchema()`. DDL dipindah keluar blok if; dikunci
+  `server/schema-legacy-db.test.ts` (mutasi M71 menggigit, 2 tes gagal). Bukti produksi:
+  `/api/health` commit `b4615ab8`.
 - ~~**`uploads` menyimpang dari migrasi**~~ — **selesai (`35032d7`).** Migrasi `0001` membuat
   `uploads (order_code, file_id)` sementara kode memakai `(code, mime, size, storage,
   drive_file_id)`. Akibatnya database yang dibangun HANYA dari migrasi akan patah di
