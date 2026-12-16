@@ -1,47 +1,42 @@
-feat(stiker): halaman Alat Stiker /admin/stiker dengan impor XLSX dan ekspor PDF
+feat(stiker): ekspor SVG outline + penjaga berkas data pelanggan
 
-Alat stiker kini bisa dipakai pemilik dan karyawan dari UI, bukan hanya modul
-perpustakaan. Menu "Alat Stiker" di grup Produksi, metadata rute sendiri
-(noindex), semua pemrosesan di browser — tidak ada nama yang dikirim ke server.
+PDF berfont tertanam belum tentu menghilangkan dialog "Substitute font" di semua
+versi CorelDRAW. Karena itu ditambahkan ekspor kedua: SVG dengan setiap huruf
+diubah menjadi <path> lewat opentype.js. Berkasnya tidak memuat satu pun <text>
+atau font-family, jadi tidak ada font untuk ditanyakan sama sekali.
 
-Isi halaman:
-- Unggah XLSX/CSV dengan deteksi kolom otomatis, atau tempel manual.
-- Pembuangan header, baris kosong, duplikat, dan nomor HP.
-- Preset ukuran (undangan 6x3, label 4x2, kartu 9x5,4, amplop, tag 5x5) dan
-  lembar A4/A3/A3+/33x54/kustom.
-- 5 bentuk potongan: persegi, lengkung, kapsul, lingkaran, heksagon.
-- Pratinjau SVG satu lembar, stiker terisi solid bukan outline.
-- Ekspor PDF vektor dengan font Geist tertanam.
+Terverifikasi pada ZIP yang BENAR-BENAR diunduh dari UI (452 nama, 6 lembar):
+- <text> = 0, font-family = 0, scale(1 -1) = 0, <path> = 85 per lembar,
+  width="330mm" height="540mm" OK.
+- Dirender ke PNG: stiker terisi solid, teks terbaca normal, nama lengkap
+  dengan pasangan.
 
-Cacat nyata yang ditemukan lewat pengukuran, bukan dugaan:
+Cacat yang tertangkap HANYA lewat render, bukan lewat tes: huruf SVG saya
+tercermin vertikal. Penyebabnya getPath opentype.js sudah memakai Y ke atas,
+dan saya "membalik bidang" dengan scale(1 -1) — dua percobaan, dua-duanya
+salah. Yang benar: tanpa transformasi sama sekali, baseline SVG dihitung
+sebagai pusatBaris + (asc+desc)/2*uk. Tes koordinat lama LULUS karena
+bounding box tetap di dalam stiker; yang tidak diperiksa adalah arah huruf.
+Tes baru "huruf tidak dicerminkan" menutup celah itu.
 
-1. Seluruh navigasi sidebar admin melanggar target sentuh 44px: 29 tautan
-   36px dengan `position: static` dan `::before` `content: none`, jadi tidak
-   ada perluasan sama sekali. Tes 44px yang ada tidak menangkapnya karena hanya
-   memeriksa header dan footer publik. Diperbaiki dengan pola `::before`
-   ber-absolute supaya tata letak tidak bergeser; dikunci mutasi M4.
-2. `pilihKolom` tidak pernah melihat baris header — saya membuangnya lebih dulu
-   lalu memanggil fungsi itu dengan sisa baris, sehingga judul kolom "Nama"
-   ikut tercetak sebagai nama tamu. Tertangkap 6 tes sekaligus.
-3. SheetJS `read(data, {type:'array'})` mengembalikan buku kerja KOSONG bila
-   diberi Uint8Array, tanpa galat apa pun. Diperbaiki dengan type 'buffer'.
-4. Tombol "Cari perintah admin" (32px), logo konsol (20px), dan tombol
-   Tema/Lihat Toko/Keluar (36px) juga diperluas ke 44px.
+Insiden yang harus dicatat: saya menyalin berkas XLSX undangan asli menjadi
+temp-nama.xlsx DI DALAM repo untuk menguji impor, lalu `git add -A` pada
+commit WIP ikut meng-stage berkas itu (452 nama tamu sungguhan) beserta 3 PNG
+bukti render. Commit WIP belum di-push, jadi dibersihkan dengan
+`git reset --soft origin/main` tanpa menulis ulang riwayat remote, dan
+origin/main diperiksa dengan `git ls-tree` untuk memastikan data itu tidak
+pernah sampai ke remote.
 
-Diverifikasi dengan menjalankan:
-- npm run lint exit 0; npm test 510/510 lulus; npm run build exit 0;
-  restore-mutations --check bersih.
-- Halaman dirender di browser: pratinjau tampil, console bersih.
-- Unggah berkas XLSX asli 452 nama: 452 terbaca dari kolom "Nama", 0 dilewati,
-  header tidak tercetak, 441 dari 449 muat satu baris, 6 lembar.
-- Ekspor dari UI menghasilkan stiker-449-nama-6-lembar.pdf (39.810 B);
-  berkasnya diperiksa: /FontFile2 tertanam, BaseFont /Geist-SemiBold-3494,
-  tanpa Helvetica/Type1/WinAnsiEncoding, pdf.js membaca 457 teks di 6 halaman.
-- Responsif 320/360/390/768/1024/1280/1920: 0 elemen keluar layar, tidak ada
-  gulir horizontal.
-- Target sentuh <44px turun dari 29 menjadi 2; sisanya <input type="file">
-  ber-hidden yang memang bukan target sentuh.
+Pencegahan permanen: src/lib/no-customer-data.test.ts (4 tes) menolak commit
+berkas temp-*.xlsx, data-undangan*, bukti-*.png, .data/, dan berkas tes yang
+memuat lebih dari 40 literal nama bergelar.
 
-Belum terbukti: PDF belum dibuka di CorelDRAW pemilik; ekspor SVG outline belum
-ditulis; pratinjau baru halaman pertama tanpa zoom. Data pelanggan tidak
-di-commit — tes memakai data sintetis.
+Mutasi yang membuktikan tes bukan hiasan: M5 (huruf kembali jadi <text>) 2 tes
+gagal; M7 (kembalikan cermin) 4 tes gagal; M8 (stage ulang temp-nama.xlsx)
+1 tes gagal.
+
+Diverifikasi: npm run lint exit 0; npm test 514/514 lulus; npm run build
+exit 0; restore-mutations --check bersih.
+
+Belum terbukti: belum dibuka di CorelDRAW pemilik; ekspor SVG satu berkas per
+lembar belum bisa digabung jadi satu; pratinjau UI baru halaman pertama.

@@ -30,6 +30,8 @@ import {
 import { gabungNama, pecahNama, uraiNama } from '../../lib/sticker/nama';
 import { bacaCsv, bacaTabel, bacaXlsx, type HasilImpor } from '../../lib/sticker/impor-nama';
 import { buatPdfStiker, hexKeWarna, type Bentuk, type Warna } from '../../lib/sticker/ekspor-pdf';
+import { buatSvgStiker, jumlahBerkasSvg, type FontOutline } from '../../lib/sticker/ekspor-svg';
+import { unduhBlob, zipTeks } from '../../lib/sticker/zip';
 
 /** Font yang tersedia untuk ekspor PDF (semua Geist, SIL OFL 1.1). */
 const FONT_TERSEDIA = [
@@ -399,6 +401,77 @@ export function AdminStickerToolPage() {
     }
   };
 
+  const eksporSvg = async () => {
+    if (jumlah === 0) {
+      showToast('Belum ada nama untuk dicetak.', 'error');
+      return;
+    }
+    setSedangEkspor(true);
+    setProgres(0);
+    try {
+      const respon = await fetch(`/fonts/${fontBerkas}`);
+      if (!respon.ok) throw new Error(`Font ${fontBerkas} tidak bisa dimuat.`);
+      const buf = await respon.arrayBuffer();
+      /*
+       * opentype.js dipakai HANYA di jalur SVG dan dimuat dinamis, supaya
+       * pengguna yang hanya butuh PDF tidak mengunduh ±200 KB tambahan.
+       */
+      const opentype = (await import('opentype.js')).default;
+      const font = opentype.parse(buf);
+
+      const berkas: Record<string, string> = {};
+      const totalBerkas = jumlahBerkasSvg(jumlah, tataLetak.perLembar);
+      let hurufHilang = new Set<string>();
+
+      for (let h = 0; h < totalBerkas; h++) {
+        const hasil = buatSvgStiker({
+          tataLetak,
+          stiker: {
+            lebarMm: lebar,
+            tinggiMm: tinggi,
+            bentuk,
+            radiusMm: angka(radiusMm),
+            latar: hexKeWarna(latar),
+            garis: null,
+            tebalGarisMm: 0,
+          },
+          daftar: stiker,
+          warnaTeks: hexKeWarna(warnaTeks),
+          paddingXMm: angka(paddingX),
+          paddingYMm: angka(paddingY),
+          jarakBaris: 1.25,
+          garisPotong,
+          font: font as unknown as FontOutline,
+          halaman: h,
+        });
+        hasil.hurufHilang.forEach((c) => hurufHilang.add(c));
+        berkas[`stiker-lembar-${h + 1}-dari-${totalBerkas}.svg`] = hasil.svg;
+        setProgres(Math.round(((h + 1) / totalBerkas) * 100));
+      }
+
+      const akar = `stiker-${jumlah}-nama`;
+      if (totalBerkas === 1) {
+        unduhBlob(new Blob([Object.values(berkas)[0]], { type: 'image/svg+xml' }), `${akar}.svg`);
+      } else {
+        unduhBlob(zipTeks(berkas), `${akar}-${totalBerkas}-lembar.zip`);
+      }
+
+      if (hurufHilang.size > 0) {
+        showToast(
+          `SVG siap, tetapi font tidak memiliki ${hurufHilang.size} karakter: ${[...hurufHilang].join(' ')}`,
+          'info',
+        );
+      } else {
+        showToast(`SVG siap: ${totalBerkas} berkas, huruf sudah jadi bentuk.`, 'success');
+      }
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Ekspor SVG gagal.', 'error');
+    } finally {
+      setSedangEkspor(false);
+      setProgres(0);
+    }
+  };
+
   const ukuranPx = {
     lebar: Math.round(mmKePx(lebar)),
     tinggi: Math.round(mmKePx(tinggi)),
@@ -650,7 +723,7 @@ export function AdminStickerToolPage() {
               {jumlah === 0 && <p className="text-xs text-[var(--text-muted)]">Tambahkan nama pada langkah 1.</p>}
             </Kartu>
 
-            <Kartu ikon={Download} judul="4. Ekspor PDF" keterangan="Vektor, font tertanam — siap dibuka di CorelDRAW.">
+            <Kartu ikon={Download} judul="4. Ekspor" keterangan="PDF berfont tertanam, atau SVG dengan huruf sebagai bentuk.">
               <FormField id="st-font" label="Font tertanam">
                 <Select id="st-font" value={fontBerkas} onChange={(e) => setFontBerkas(e.target.value)}>
                   {FONT_TERSEDIA.map((f) => (
@@ -663,10 +736,23 @@ export function AdminStickerToolPage() {
                 {sedangEkspor ? `Membuat PDF… ${progres}%` : `Ekspor PDF (${jumlah} stiker, ${halaman} lembar)`}
               </Button>
               <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-                Font Geist (SIL OFL 1.1) disematkan langsung ke berkas PDF. PDF jenis ini tidak
-                lagi meminta font ke sistem, sehingga CorelDRAW membukanya dengan huruf yang sama
-                persis seperti pratinjau.
+                Font Geist (SIL OFL 1.1) disematkan langsung ke berkas PDF, sehingga CorelDRAW
+                membukanya dengan huruf yang sama persis seperti pratinjau dan teksnya masih bisa
+                diedit.
               </p>
+
+              <div className="border-t border-[var(--border)] pt-3.5">
+                <Button variant="secondary" onClick={eksporSvg} disabled={sedangEkspor || jumlah === 0} className="w-full">
+                  {sedangEkspor ? <Loader2 className="size-4 animate-spin" /> : <Shapes className="size-4" />}
+                  Ekspor SVG outline ({halaman} berkas)
+                </Button>
+                <p className="mt-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  Huruf diubah menjadi <strong>bentuk (path)</strong> — tidak ada teks hidup sama sekali,
+                  jadi CorelDRAW/Illustrator <strong>tidak mungkin</strong> menanyakan font. Konsekuensinya
+                  teks tidak bisa diedit lagi. SVG tidak punya halaman, jadi hasilnya satu berkas per
+                  lembar, dimasukkan ke satu berkas ZIP bila lebih dari satu.
+                </p>
+              </div>
             </Kartu>
           </div>
         </div>

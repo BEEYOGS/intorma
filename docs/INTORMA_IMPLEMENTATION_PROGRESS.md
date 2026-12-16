@@ -2085,3 +2085,82 @@ salah urai parser. Parser sengaja tidak "menambal" data pelanggan.
 - Pratinjau baru menampilkan halaman pertama; navigasi halaman & zoom belum ada.
 - Alat lain dari rencana pemilik (enhance image, remove background, auto
   mockup, QR/barcode, teks otomatis untuk sertifikat) belum dibuat.
+### Ekspor SVG outline + insiden data pelanggan (2026-12-16)
+
+#### Ekspor SVG: huruf menjadi bentuk, bukan teks
+
+Karena PDF berfont tertanam belum tentu menghilangkan dialog "Substitute font"
+di semua versi CorelDRAW, ditambahkan ekspor kedua: SVG dengan setiap huruf
+diubah menjadi `<path>` lewat `opentype.js`. Berkasnya **tidak memuat satu pun
+`<text>` atau `font-family`**, jadi tidak ada font untuk ditanyakan.
+
+Terverifikasi pada berkas ZIP yang benar-benar diunduh dari UI (452 nama,
+6 lembar): `<text>` = 0, `font-family` = 0, `scale(1 -1)` = 0, `<path>` = 85,
+`width="330mm" height="540mm"` OK. Dirender ke PNG: stiker terisi solid, teks
+terbaca normal, nama lengkap dengan pasangan.
+
+Berkas bervolume besar (472 KB per lembar untuk 85 stiker) karena setiap huruf
+menjadi kurva. Itu konsekuensi wajar dan disebuttkan di UI.
+
+#### Cacat yang tertangkap HANYA lewat render, bukan lewat tes
+
+Huruf SVG saya **tercermin vertikal** (terbalik). Penyebabnya: `getPath`
+opentype.js menghasilkan glyph dengan Y ke atas, dan saya "membalik bidang"
+dengan `scale(1 -1)` â€” dua kali percobaan, dua-duanya salah:
+
+| Percobaan | Transformasi | Akibat |
+|---|---|---|
+| 1 | `<g transform="translate(0 tinggi) scale(1 -1)">` | Seluruh lembar tercermin, urutan baris terbalik |
+| 2 | `<path transform="translate(0 2*dasar) scale(1 -1)">` | Masih tercermin; membalik di level path sama saja |
+| 3 (benar) | tanpa transformasi sama sekali | Baseline SVG = `pusatBaris + (asc+desc)/2*uk` |
+
+**Pelajaran:** tes koordinat saya LULUS karena bounding box huruf tetap di dalam
+stiker. Yang tidak diperiksa adalah ARAH huruf. Tes baru
+"huruf TIDAK dicerminkan" + "baseline di bawah pusat baris" menutup celah itu;
+mutasi M7 (mengembalikan cermin) menggigit 4 tes.
+
+#### Insiden: data pelanggan nyaris masuk repo
+
+Saya menyalin berkas XLSX undangan asli menjadi `temp-nama.xlsx` di dalam repo
+untuk menguji fitur impor, lalu `git add -A` pada commit WIP ikut meng-stage
+berkas itu â€” beserta 452 nama tamu sungguhan, dan 3 PNG bukti render.
+
+Tindakan: commit WIP **belum di-push**, jadi diselesaikan dengan
+`git reset --soft origin/main` (tanpa menulis ulang riwayat remote), berkas
+dihapus dengan `git rm --cached`, dan `origin/main` diperiksa dengan
+`git ls-tree` untuk memastikan data itu **tidak pernah sampai ke remote**.
+
+Pencegahan permanen: `src/lib/no-customer-data.test.ts` (4 tes) yang menolak
+commit berkas `temp-*.xlsx`, `data-undangan*`, `bukti-*.png`, `.data/`, dst.,
+dan menolak berkas tes yang memuat lebih dari 40 literal nama bergelar.
+Mutasi M8 (meng-stage ulang `temp-nama.xlsx`) menggigit tes ini.
+
+#### Mutasi yang membuktikan tes bukan hiasan
+
+| Mutasi | Perubahan | Hasil |
+|---|---|---|
+| M5 | huruf SVG dikembalikan ke `<text>` hidup | 2 tes gagal |
+| M6 | hilangkan translasi cermin (percobaan pertama saya) | 1 tes gagal setelah tes koordinat ditambahkan |
+| M7 | kembalikan `scale(1 -1)` (cacat tercermin) | **4 tes gagal** |
+| M8 | stage ulang `temp-nama.xlsx` | 1 tes gagal |
+
+#### Gerbang
+
+```
+npm run lint   -> exit 0
+npm test       -> 514 tes, 514 lulus, 0 gagal
+npm run build  -> exit 0
+restore-mutations --check -> tidak ada sisa mutasi
+```
+
+#### Belum terbukti (jujur)
+
+- **Belum dibuka di CorelDRAW pemilik**, baik PDF maupun SVG.
+- Ekspor SVG memuat satu berkas per lembar (ZIP bila lebih dari satu); belum
+  ada pilihan menggabung semua lembar ke satu SVG panjang.
+- Pratinjau UI belum menampilkan halaman ke-2 dan seterusnya; baru halaman 1.
+- Alat lain dari rencana pemilik (enhance image, remove background, auto mockup,
+  QR/barcode, teks otomatis untuk sertifikat) belum dibuat.
+- `fflate` ditambahkan untuk ZIP (Â±8 KB, MIT); `npm audit` tetap 4 moderate
+  yang sudah ada sebelumnya (bukan dari fflate).
+
