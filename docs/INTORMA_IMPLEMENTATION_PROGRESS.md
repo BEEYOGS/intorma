@@ -7,6 +7,146 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## P2 — Kartu BCA 8,7 x 5,5 cm, kontras tema terang, struktur aksesibel (`3c109ce`, 2026-12-16)
+
+### Permintaan & batas
+
+Kartu bank BCA harus berukuran fisik tetap 8,7 x 5,5 cm (landscape) di perangkat apa pun, sambil
+merapikan UI/UX mengikuti Geist Design System + Web Interface Guidelines. Tema gelap tetap default
+dengan aksen jingga (`--accent: #fe500d` / terang `#c2410c`, `--on-accent`). URL/alur pembayaran,
+data produksi (hanya `GET`), dan secret pemilik tidak disentuh.
+
+### Perubahan
+
+- **Ukuran fisik kartu** (`src/lib/bca-card-size.ts`, `src/components/ui/BcaBankCard.tsx`,
+  `src/index.css`): `8,7 cm = 8,7 / 2,54 x 96 = 328,8189 CSS px`, `5,5 cm = 207,8740 CSS px` pada
+  96 dpi. `.bca-card-slot` memakai `width: 100%; max-width: 8.7cm; aspect-ratio: 8.7/5.5`;
+  `.bca-card-frame` `position: absolute; width: 8.7cm; height: 5.5cm; transform-origin: top left`.
+  Komponen menghitung skala proporsional `min(1, slotWidth / BCA_CARD_WIDTH_PX)`; skala hanya aktif
+  bila kontainer lebih sempit dari 328,82 px. Prop `compact` dipertahankan di API tetapi tidak lagi
+  mengubah ukuran kartu.
+- **Target sentuh kartu saat diskalakan**: tombol kartu `h-11` (44 px) dan
+  `.bca-face button, .bca-face a { height: max(2.75rem, calc(44px / var(--bca-scale, 1))) }`.
+  Skala dipasang inline sebagai `--bca-scale`, sehingga tombol tetap 44 px visual di viewport
+  320 px. Label aria tombol memuat teks terlihat (`Balik kartu, lihat sisi belakang`,
+  `Depan kartu, kembali ke sisi depan`, `Salin nomor rekening ...`); flip/inert/copy/toast tetap.
+- **Kontainer sempit**: `.shell` padding `0.75rem` di bawah 640 px lalu `clamp(1rem, 4vw, 2.5rem)`;
+  modul pembayaran `TrackPage` memakai `card p-4 sm:p-6` dan wrapper kartu `-mx-3.5 sm:mx-0`.
+- **Kontras tema terang**: `--text-muted: #666670` (dari `#71717a`; 5,16:1 di `--bg-subtle`,
+  4,64:1 di `--surface-hover`); token baru `--accent-on-soft` (`#9a3412` terang, `#ff7333` gelap)
+  untuk teks di atas `--accent-soft` (5,78-6,33:1), dipakai `.btn-tint`, `.chip[data-active]`,
+  `.icon-chip`, `.btn-outline:hover`, Header, InboxButtons, MobileBottomNav, NotificationCenter,
+  Button, Input, DatePicker, dan GeistCalendar. Badge kategori `other` (`Lainnya`) di
+  `CatalogPage`/`HomePage` memakai `var(--text-secondary)`; chip jumlah katalog kehilangan
+  `opacity-60` dan memakai `font-medium`.
+- **Struktur aksesibel**: rating bintang `role="img"` + `aria-label`, `<li>` menjadi anak langsung
+  `<ol>/<ul>` di HomePage, pagination `role="group"`, `DatePicker` `role="group"` + `aria-pressed`
+  (bukan `gridcell`/`aria-selected`), `GeistCalendar` `role="group"`, judul `Pratinjau cetak`
+  di `PrintMockup` dari `h3` -> `h2` (tidak melompat dari `h1`), dan `public/robots.txt` baru
+  (`User-agent: *`, `Allow: /`, `Disallow: /admin`).
+- **Tes penjaga** `src/lib/ui-ux-hardening.test.ts` (10 tes): mengunci konstanta ukuran fisik,
+  aturan CSS slot/frame, kompensasi tinggi tombol saat diskalakan, skala inline, struktur daftar,
+  role, token kontras (dihitung dari nilai warna), heading, badge/chip, dan robots.txt.
+
+### Verifikasi
+
+```
+npm run lint  -> exit 0
+npm test      -> 499/499 lulus (dari 489), 0 gagal
+npm run build -> exit 0 (api/index.js diregenerasi dan ikut di-commit)
+```
+
+Audit browser lokal (CDP + Lighthouse + axe-core):
+
+- **Ukuran kartu (`ui-audit.mjs`)**:
+  - Home `/`: 320 px -> 296 x 187,13 px (skala 0,9); 360/390 (terang & gelap)/768/1280 px ->
+    328,81 x 207,86 px. Semua tepi kanan di dalam viewport, `scrollWidth === clientWidth`.
+  - Track `/lacak/INT-011226002` (sesi pelanggan Nadia): 320 px -> 290 x 183,33 px (skala 0,88;
+    face 289,99 x 183,32); 360/390 (terang & gelap)/768/1280 px -> 328,81 x 207,86 px.
+    `scrollWidth === clientWidth` di semua ukuran.
+- **Isi kartu (`bca-shot.mjs`)**: di 320 px pada Home dan Track, tombol Salin/Balik/Depan/Konfirmasi
+  terukur tinggi 44 px; klik Balik membalik kartu, klik Depan mengembalikan; tidak ada overflow
+  di dalam kartu.
+- **Fokus keyboard**: Tab dari CDP ke tombol depan kartu BCA di `/` dan `/lacak/...` memunculkan
+  `:focus-visible` dengan outline `solid 2px`.
+- **Lighthouse lokal** (8 rute: `/`, `/katalog`, `/kalkulator`, `/download`, `/order`, `/lacak`,
+  `/faq`, `/admin/login`): accessibility 1, best-practices 1, SEO 1, `failures: []`.
+- **axe-core lokal** (0 violation): `/katalog` 390 px gelap & terang, `/download` 390 px terang &
+  gelap, `/` 390 px terang, `/order` 390 px terang, `/kalkulator` 390 px terang,
+  `/lacak/INT-011226002` 390 px gelap.
+
+### Uji mutasi
+
+Semua lewat `scripts/recovery/run-mutation.mjs` (spesifikasi JSON di folder temp, bukan repo);
+15/15 **MENGGIGIT**, dipulihkan byte-identik dalam proses yang sama,
+`restore-mutations.mjs --check` bersih, lalu gerbang penuh dijalankan ulang.
+
+| ID | Mutasi | Hasil |
+| --- | --- | --- |
+| M72 | `.bca-card-slot` `max-width: 8.7cm` -> `8cm` | **MENGGIGIT** — regex `max-width: 8.7cm` gagal |
+| M73 | `.bca-card-frame` `height: 5.5cm` -> `6cm` | **MENGGIGIT** — regex `height: 5.5cm` gagal |
+| M74 | Kompensasi tinggi tombol diskala dihapus (`height: 2.75rem`) | **MENGGIGIT** — regex kompensasi gagal |
+| M75 | `--text-muted` tema terang dikembalikan ke `#71717a` | **MENGGIGIT** — kontras `bg-subtle` 4,40:1 |
+| M76 | `--accent-on-soft` dikembalikan ke `#c2410c` | **MENGGIGIT** — kontras 4,31:1 |
+| M77 | `GeistCalendar` `role="group"` -> `role="grid"` | **MENGGIGIT** — regex `role="grid"` terdeteksi |
+| M78 | `DatePicker` `role="group"` -> `role="grid"` | **MENGGIGIT** — regex `role="grid"` terdeteksi |
+| M79 | Judul `Pratinjau cetak` dikembalikan ke `h3` | **MENGGIGIT** — regex `h3` terdeteksi |
+| M80 | Warna badge `other` dikembalikan ke `var(--brand-4)` | **MENGGIGIT** — regex warna lama terdeteksi |
+| M81 | Padding modul pembayaran TrackPage `p-4 sm:p-6` -> `p-6` | **MENGGIGIT** — regex kelas gagal |
+| M82 | `CM_PER_INCH` diubah `2.54` -> `2.5` | **MENGGIGIT** — asersi konversi gagal |
+| M83 | `role="img"` pada rating bintang HomePage dihapus | **MENGGIGIT** — regex role gagal |
+| M84 | Anak langsung `<li>` disisipi elemen lain | **MENGGIGIT** — pasangan `<li><BlurFade` gagal |
+| M85 | Chip jumlah katalog diberi `opacity-60` lagi | **MENGGIGIT** — regex `tabular-nums opacity-60` terdeteksi |
+| M86 | `Disallow: /admin` diganti `Disallow: /public` | **MENGGIGIT** — regex `^Disallow: /admin$` gagal |
+
+### Verifikasi produksi (hanya `GET`)
+
+Produksi setelah deploy `3c109ce`:
+
+- `GET /api/health` -> `ok: true`, `db: "postgres"`, `build.commit: "3c109cef"`,
+  `build.builtAt: "2026-12-16T12:22:19.619Z"`. Poll pertama masih `b871ff6c`, poll berikutnya sudah
+  berganti ke `3c109cef`.
+- `GET /robots.txt` -> 200, isi `User-agent: *` / `Allow: /` / `Disallow: /admin`.
+- `GET /` -> 200; kedua aset di HTML (JS + CSS) -> 200. CSS `/assets/index-DOUfN0bb.css` 130.147
+  karakter, SHA-256 identik dengan `dist` lokal, memuat `.bca-card-slot`, `.bca-card-frame`,
+  `--text-muted:#666670`, dan `--accent-on-soft`. Hash JS produksi (`index-47PAZhnb.js`) berbeda
+  dari build lokal karena `plugins/build-info.ts` menyematkan `__BUILD_TIME__` ke bundle (wajar).
+- Browser produksi setelah service worker di-unregister + cache dihapus + hard reload: CSS
+  `index-DOUfN0bb.css` termuat; kartu BCA di `/` terukur 328,81 x 207,86 px pada 390 px gelap,
+  390 px terang, dan 1280 px gelap, tepi kanan di dalam viewport, `scrollWidth === clientWidth`,
+  tanpa error konsol.
+- Lighthouse produksi (setelah SW/cache dibersihkan) untuk 8 rute yang sama: accessibility 1,
+  best-practices 1, SEO 1, `failures: []`.
+- axe-core produksi (0 violation): `/` 390 px terang, `/katalog` 390 px terang & gelap,
+  `/download` 390 px terang, `/kalkulator` 390 px terang.
+
+### Belum terbukti (jujur)
+
+- **Pada viewport 320 px kartu tidak berukuran fisik 8,7 x 5,5 cm**: kontainer hanya ~296/290 px,
+  jadi bingkai diskalakan proporsional (0,9x di Home, 0,88x di Track) agar tidak overflow
+  horizontal; tombol tetap 44 px lewat kompensasi `--bca-scale`. Ukuran fisik berlaku saat lebar
+  kontainer >= 328,82 px (viewport 360 px ke atas). Ukuran "cm" di layar tetap bergantung kalibrasi
+  DPI browser/OS (asumsi CSS 96 px/inci); tidak diukur dengan penggaris di layar nyata.
+- **Kartu BCA di halaman Track produksi tidak diukur langsung**: data pesanan dengan modul BCA
+  (`INT-011226002`) hanya ada di penyimpanan lokal; verifikasi produksi dibatasi `GET` tanpa
+  menyentuh data. Pengukuran produksi dilakukan pada kartu di beranda.
+- **`ui-audit.mjs` masih melaporkan elemen lama**: `smallTouch` (bukan tombol kartu BCA; sebagian
+  target lama diperluas lewat `::before`/media `pointer: coarse` yang tidak diukur skrip) dan
+  `overflow` pada elemen dekoratif marquee/SVG di dalam kontainer terpotong. Tidak diperkenalkan
+  putaran ini dan tidak semua diaudit ulang; yang terbukti: `scrollWidth === clientWidth` di
+  320/360/390/768/1280 px.
+- **`imgIssues`**: `/logos/bca.svg` dan logo SVG lain punya `alt` tetapi tanpa atribut
+  `width`/`height` eksplisit; ukurannya saat ini diatur CSS. Tidak diubah putaran ini.
+- **Cakupan audit otomatis**: Lighthouse dan axe adalah pemindaian lab, bukan uji pembaca layar
+  manual atau data lapangan CrUX. Fokus keyboard hanya diverifikasi pada tombol depan kartu di Home
+  dan Track; tombol belakang sengaja `inert` saat kartu belum dibalik sehingga tidak bisa difokus.
+- **Cache service worker lama**: pengunjung dengan SW lama dapat melihat CSS lama sampai SW
+  memperbarui diri; verifikasi produksi selalu membersihkan SW/cache lebih dulu.
+- **`api/index.js` yang di-commit** dibangun pada `3c109cef` sebelum commit dokumentasi ini;
+  produksi membangun ulang bundel API dari commit yang di-deploy.
+
+---
+
 ## P1 — DDL `rate_limit_hits`/`admin_sessions` keluar dari `if (!hasOrders)` (`b4615ab`, 2026-12-16)
 
 ### Bug

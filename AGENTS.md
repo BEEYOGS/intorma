@@ -117,6 +117,12 @@ auto-merge menghasilkan route duplikat yang tidak terdeteksi `git`. Setelah pull
   Jebakan pengukuran ada di dokumen progres §P2 — `elementFromPoint` mengembalikan `null` di luar
   viewport, jadi **gulir dulu** elemennya ke tampilan sebelum mengukur.
 - Uji layout di 320/390/768/1280 setelah setiap perubahan UI; `scrollWidth === clientWidth`.
+- ~~**Kartu BCA tidak berukuran fisik tetap**~~ — **selesai (`3c109ce`).** Kartu memakai ukuran
+  8,7 x 5,5 cm (328,81 x 207,86 px @96dpi) lewat `.bca-card-slot`/`.bca-card-frame`, dan hanya
+  turun proporsional saat kontainer lebih sempit dari 328,82 px (320 px) dengan tombol tetap
+  44 px lewat kompensasi `--bca-scale`. Kontras tema terang (`--text-muted` `#666670`,
+  `--accent-on-soft`), role/heading/daftar, dan `robots.txt` diperbaiki; dikunci
+  `src/lib/ui-ux-hardening.test.ts` (10 tes, mutasi M72–M86 menggigit).
 
 ### P3 — fitur
 
