@@ -420,14 +420,14 @@ export function AdminStickerToolPage() {
           <div className="space-y-4">
             <Kartu ikon={FileSpreadsheet} judul="1. Data nama" keterangan="Unggah XLSX/CSV atau tempel manual, satu nama per baris.">
               <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => inputBerkas.current?.click()} disabled={sedangBaca}>
+                <Button size="md" onClick={() => inputBerkas.current?.click()} disabled={sedangBaca}>
                   {sedangBaca ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
                   {sedangBaca ? 'Membaca…' : 'Pilih berkas'}
                 </Button>
                 {namaBerkas && (
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="secondary"
+                    size="md"
                     onClick={() => {
                       setImpor(null);
                       setNamaBerkas('');

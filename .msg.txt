@@ -1,0 +1,47 @@
+feat(stiker): halaman Alat Stiker /admin/stiker dengan impor XLSX dan ekspor PDF
+
+Alat stiker kini bisa dipakai pemilik dan karyawan dari UI, bukan hanya modul
+perpustakaan. Menu "Alat Stiker" di grup Produksi, metadata rute sendiri
+(noindex), semua pemrosesan di browser — tidak ada nama yang dikirim ke server.
+
+Isi halaman:
+- Unggah XLSX/CSV dengan deteksi kolom otomatis, atau tempel manual.
+- Pembuangan header, baris kosong, duplikat, dan nomor HP.
+- Preset ukuran (undangan 6x3, label 4x2, kartu 9x5,4, amplop, tag 5x5) dan
+  lembar A4/A3/A3+/33x54/kustom.
+- 5 bentuk potongan: persegi, lengkung, kapsul, lingkaran, heksagon.
+- Pratinjau SVG satu lembar, stiker terisi solid bukan outline.
+- Ekspor PDF vektor dengan font Geist tertanam.
+
+Cacat nyata yang ditemukan lewat pengukuran, bukan dugaan:
+
+1. Seluruh navigasi sidebar admin melanggar target sentuh 44px: 29 tautan
+   36px dengan `position: static` dan `::before` `content: none`, jadi tidak
+   ada perluasan sama sekali. Tes 44px yang ada tidak menangkapnya karena hanya
+   memeriksa header dan footer publik. Diperbaiki dengan pola `::before`
+   ber-absolute supaya tata letak tidak bergeser; dikunci mutasi M4.
+2. `pilihKolom` tidak pernah melihat baris header — saya membuangnya lebih dulu
+   lalu memanggil fungsi itu dengan sisa baris, sehingga judul kolom "Nama"
+   ikut tercetak sebagai nama tamu. Tertangkap 6 tes sekaligus.
+3. SheetJS `read(data, {type:'array'})` mengembalikan buku kerja KOSONG bila
+   diberi Uint8Array, tanpa galat apa pun. Diperbaiki dengan type 'buffer'.
+4. Tombol "Cari perintah admin" (32px), logo konsol (20px), dan tombol
+   Tema/Lihat Toko/Keluar (36px) juga diperluas ke 44px.
+
+Diverifikasi dengan menjalankan:
+- npm run lint exit 0; npm test 510/510 lulus; npm run build exit 0;
+  restore-mutations --check bersih.
+- Halaman dirender di browser: pratinjau tampil, console bersih.
+- Unggah berkas XLSX asli 452 nama: 452 terbaca dari kolom "Nama", 0 dilewati,
+  header tidak tercetak, 441 dari 449 muat satu baris, 6 lembar.
+- Ekspor dari UI menghasilkan stiker-449-nama-6-lembar.pdf (39.810 B);
+  berkasnya diperiksa: /FontFile2 tertanam, BaseFont /Geist-SemiBold-3494,
+  tanpa Helvetica/Type1/WinAnsiEncoding, pdf.js membaca 457 teks di 6 halaman.
+- Responsif 320/360/390/768/1024/1280/1920: 0 elemen keluar layar, tidak ada
+  gulir horizontal.
+- Target sentuh <44px turun dari 29 menjadi 2; sisanya <input type="file">
+  ber-hidden yang memang bukan target sentuh.
+
+Belum terbukti: PDF belum dibuka di CorelDRAW pemilik; ekspor SVG outline belum
+ditulis; pratinjau baru halaman pertama tanpa zoom. Data pelanggan tidak
+di-commit — tes memakai data sintetis.

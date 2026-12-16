@@ -70,7 +70,7 @@ export function AdminShell({
     <div className="flex h-full flex-col justify-between p-4">
       <div className="space-y-6">
         <div className="flex items-center justify-between px-2">
-          <AppLink href="/admin" aria-label="in.torma admin console" className="inline-flex items-center">
+          <AppLink href="/admin" aria-label="in.torma admin console" className="relative inline-flex items-center before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']">
             <BrandLogo className="h-5 w-auto" />
           </AppLink>
           <span className="font-mono text-[11px] text-[var(--text-muted)]">Console</span>
@@ -109,14 +109,14 @@ export function AdminShell({
         <button
           type="button"
           onClick={toggleTheme}
-          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+          className="relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
           <span>{theme === 'dark' ? 'Tema Terang' : 'Tema Gelap'}</span>
         </button>
         <AppLink
           href="/"
-          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+          className="relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <ExternalLink className="size-4" />
           <span>Lihat Toko</span>
@@ -124,7 +124,7 @@ export function AdminShell({
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--danger-fg)] hover:bg-[var(--danger)]/10 cursor-pointer"
+          className="relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <LogOut className="size-4" />
           <span>Keluar</span>
@@ -196,7 +196,7 @@ export function AdminShell({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Cari perintah admin (Ctrl K)"
-              className="hidden h-8 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer"
+              className="hidden h-8 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer before:absolute before:inset-y-[-6px] before:inset-x-0 before:content-[''] relative"
             >
               <Search aria-hidden="true" className="size-3.5" />
               <span className="hidden md:inline">Cari</span>

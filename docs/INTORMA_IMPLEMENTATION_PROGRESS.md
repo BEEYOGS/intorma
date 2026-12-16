@@ -2019,3 +2019,69 @@ Bukti PDF nyata dengan **452 nama asli** (`stiker-452-nama.pdf`, 40,5 KB,
   tertanam, 5 bentuk potongan (persegi/lengkung/kapsul/lingkaran/heksagon).
 - `public/fonts/Geist-{Regular,Medium,SemiBold,Bold}.ttf` + `OFL.txt`.
 - `src/types-opentype.d.ts` — deklarasi tipe untuk `opentype.js`.
+
+### Alat Stiker: UI produksi (`/admin/stiker`)
+
+Halaman baru `AdminStickerToolPage`, menu "Alat Stiker" di grup Produksi, metadata
+rute sendiri (`noindex`). Semua pemrosesan di browser; **tidak ada nama yang
+dikirim ke server**.
+
+Fitur: unggah XLSX/CSV (deteksi kolom otomatis + pembuangan header, baris
+kosong, duplikat, nomor HP), tempel manual, preset ukuran (undangan 6x3,
+label produk 4x2, kartu 9x5,4, amplop, tag 5x5), lembar A4/A3/A3+/33x54/kustom,
+5 bentuk potongan (persegi, lengkung, kapsul, lingkaran, heksagon), pratinjau
+SVG satu lembar, ekspor PDF vektor berfont tertanam.
+
+### Dibuktikan dengan menjalankan, bukan dengan membaca kode
+
+| Bukti | Hasil |
+|---|---|
+| Halaman render di browser | judul "Alat Stiker", pratinjau tampil, console bersih |
+| Unggah XLSX asli 452 nama | 452 nama terbaca dari kolom "Nama", **0 dilewati**, header tidak tercetak |
+| Angka di UI | 5 kolom x 17 baris = 85/lembar; 6 lembar; teks efektif 52,0 mm; 227x113 px |
+| Muat 1 baris | 441 dari 449 (dengan dedup) |
+| Ekspor dari UI | `stiker-449-nama-6-lembar.pdf`, 39.810 B, terunduh |
+| PDF hasil UI diperiksa | `/FontFile2` tertanam, `BaseFont /Geist-SemiBold-3494`, **tanpa Helvetica/Type1/WinAnsiEncoding**, pdf.js membaca 457 teks di 6 halaman |
+| Responsif 320/360/390/768/1024/1280/1920 | **0 elemen keluar layar**, tidak ada gulir horizontal di semua lebar |
+| Target sentuh 44px | 29 -> 2; sisa 2 adalah `<input type="file">` ber-`hidden` (bukan target, dibuka lewat tombol) |
+
+### Cacat nyata yang ditemukan & diperbaiki putaran ini
+
+1. **Seluruh navigasi sidebar admin melanggar 44px.** Diukur di browser:
+   29 tautan 36px dengan `position: static` dan `::before` `content: none` —
+   tidak ada perluasan sama sekali. Tes 44px yang ada tidak menangkapnya
+   karena hanya memeriksa header/footer publik. Diperbaiki dengan pola
+   `::before` ber-absolute (tata letak tidak bergeser) + tes baru
+   `touch-target-44.test.ts` yang dikunci mutasi M4.
+2. **`pilihKolom` tidak pernah melihat header.** Saya membuang baris header
+   lebih dulu lalu memanggil `pilihKolom` dengan sisa barisnya, sehingga
+   `adaHeader` selalu `false` dan judul kolom ("Nama") ikut tercetak sebagai
+   nama tamu — tepat cacat yang ingin dicegah. Tertangkap 6 tes sekaligus.
+3. **SheetJS `read(data, {type:'array'})` diam-diam mengembalikan 0 baris**
+   bila diberi `Uint8Array`. Tidak ada galat, hanya buku kerja kosong.
+   Diperbaiki dengan `{ type: 'buffer' }` + uji berkas nyata.
+4. Tombol "Cari perintah admin" (32px), logo konsol (20px), dan tombol
+   Tema/Lihat Toko/Keluar (36px) juga diperluas.
+
+### Kesimpulan yang menipu dan koreksinya
+
+UI menampilkan "449 nama" padahal berkas berisi 452. Itu **bukan bug**:
+berkas asli memang memuat 3 nama kembar persis (`Ibu. Santi & Suami`,
+`Bp. Aku & Istri`, `Bp. Joni & Istri`) dan opsi "Buang nama duplikat" aktif.
+Karena nama kembar bisa jadi memang dua tamu berbeda, UI kini menampilkan
+**baris mana** yang dibuang beserta isinya, bukan hanya jumlahnya.
+
+Juga ditemukan di data asli: satu baris terbaca `"Bp. Hermanto siter"` —
+itu data yang terpotong di berkas sumber ("& isteri" kehilangan "& i"), bukan
+salah urai parser. Parser sengaja tidak "menambal" data pelanggan.
+
+### Belum terbukti (jujur)
+
+- **PDF belum dibuka di CorelDRAW pemilik.** Yang terbukti: font tertanam,
+  tidak ada jejak standard-14, teks terbaca pdf.js. Perlu pemilik mengunduh
+  dan membukanya untuk memastikan dialog "Substitute font" hilang.
+- Ekspor **SVG outline** (huruf jadi `<path>`, tanpa teks hidup) belum
+  ditulis. Ini jalur cadangan bila Corel masih menanyakan font.
+- Pratinjau baru menampilkan halaman pertama; navigasi halaman & zoom belum ada.
+- Alat lain dari rencana pemilik (enhance image, remove background, auto
+  mockup, QR/barcode, teks otomatis untuk sertifikat) belum dibuat.
