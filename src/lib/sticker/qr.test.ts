@@ -92,17 +92,37 @@ test('modulPerMm membulatkan KE BAWAH supaya QR tidak melebihi kotak', () => {
 test('QR sebagai SATU path: tidak ada <rect>, tidak ada bitmap', () => {
   const qr = hitungQr('https://in-torma.vercel.app');
   const d = qrKePathSvg(qr, { x: 10, y: 20, modulMm: 0.4 });
+  const gelap = jumlahModulGelap(qr);
 
   assert.ok(d.startsWith('M'), 'path harus diawali M');
   assert.ok(d.endsWith('z'), 'setiap kotak ditutup z');
   assert.ok(!d.includes('<rect'), 'tidak boleh memakai <rect> per modul');
   assert.ok(!/NaN|undefined|Infinity/.test(d), 'path tidak boleh memuat nilai rusak');
 
-  /* Hitung perintah: satu kotak per RUN modul, bukan per modul. */
+  /*
+   * Hitung perintah: satu kotak per RUN modul berurutan dalam satu baris,
+   * bukan per modul.
+   *
+   * JEBAKAN: versi pertama tes ini hanya memeriksa "kotak <= gelap", dan
+   * MUTASI-M10 (mematikan penggabungan run) LOLOS karena satu kotak per modul
+   * juga memenuhi kotak <= gelap. Untuk benar-benar membuktikan penggabungan,
+   * hitung sendiri jumlah run dari matriksnya dan cocokkan persis.
+   */
+  let runHarap = 0;
+  for (let y = 0; y < qr.ukuran; y++) {
+    let sebelumnya = false;
+    for (let x = 0; x < qr.ukuran; x++) {
+      /* Nama `gelapModul`, BUKAN `gelap`: `gelap` di lingkup luar sudah dipakai
+         untuk jumlah modul gelap, dan menutupinya membuat `kotak < gelap`
+         membandingkan dengan `undefined` (selalu gagal). */
+      const gelapModul = qr.modul[y][x];
+      if (gelapModul && !sebelumnya) runHarap++;
+      sebelumnya = gelapModul;
+    }
+  }
   const kotak = (d.match(/z/g) ?? []).length;
-  const gelap = jumlahModulGelap(qr);
-  assert.ok(kotak > 0);
-  assert.ok(kotak <= gelap, `run (${kotak}) tidak boleh lebih banyak dari modul gelap (${gelap})`);
+  assert.equal(kotak, runHarap, `harus tepat satu kotak per run (${runHarap} run)`);
+  assert.ok(kotak < gelap, `run (${kotak}) harus LEBIH SEDIKIT dari modul gelap (${gelap})`);
 });
 
 test('QR path memakai satuan mm yang diberikan, bukan piksel', () => {
