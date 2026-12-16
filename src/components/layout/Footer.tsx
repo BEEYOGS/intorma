@@ -38,7 +38,7 @@ export function Footer() {
       <div className="shell relative pb-28 pt-14 md:pb-16 md:pt-20">
         <div className="grid grid-cols-2 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="col-span-2 lg:col-span-5">
-            <AppLink href="/" aria-label="in.torma beranda" className="inline-flex items-center">
+            <AppLink href="/" aria-label="in.torma beranda" className="relative inline-flex items-center before:absolute before:-inset-y-3 before:inset-x-0 before:content-['']">
               <BrandLogo className="h-6 w-auto" />
             </AppLink>
             <div className="mt-4 flex items-center gap-1.5" aria-hidden="true">

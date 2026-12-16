@@ -614,6 +614,10 @@ html.dark {
     line-height: 1;
     white-space: nowrap;
     cursor: pointer;
+    /* Wajib agar `::before` pada .btn-sm/.btn-xs mengukur terhadap tombolnya,
+     * bukan leluhur berposisi. Ditemukan lewat pengukuran: tanpa ini
+     * `::before` pada `.btn-sm` menempel ke wadah, bukan ke tombol. */
+    position: relative;
     transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
   }
 
@@ -701,10 +705,27 @@ html.dark {
     color: var(--text-primary);
   }
 
+  /*
+   * `.btn-sm` diukur di header desktop 1280px: tinggi VISUAL terukur 40px
+   * (kelas `h-10` menang atas `height: 2.25rem`) dan area tangkapnya juga
+   * 40px, jadi gagal 44px. Diperluas lewat `::before` sehingga tinggi visual
+   * tetap seperti yang sudah disetujui; area sentuh menjadi 44px.
+   */
   .btn-sm {
     height: 2.25rem;
     padding-inline: 0.875rem;
     font-size: 0.8125rem;
+  }
+
+  .btn-sm::before {
+    content: '';
+    position: absolute;
+    /*
+     * Tinggi terukur 40px (bukan 36px dari `height: 2.25rem`), jadi butuh
+     * +4px di tiap sisi: 40 + 2x4 = 48px area tangkap, > 44px.
+     * Percobaan `-2px` hanya memberi 42px dan MASIH gagal — diukur, bukan dikira.
+     */
+    inset: -4px 0;
   }
 
   .btn-lg {
@@ -794,14 +815,16 @@ html.dark {
   }
 
   /*
-   * Tautan sebaris. Diukur di tier produksi setelah perluasan `.comfort-target`
-   * di atas, sisa yang gagal 44px berbentuk begini: "Semua layanan" 122x24,
-   * "Baca semua ulasan" 149x20, "Lihat semua FAQ" 131x20, "in.torma beranda"
-   * 111x24. Lebarnya sudah cukup; yang kurang hanya tinggi.
+   * Tautan sebaris. Diukur dengan hit-test `elementFromPoint` (bukan dari
+   * kotak visual — kotak visual SELALU 20-24px, itu teks biasa).
    *
-   * Perluasan `top/bottom` positif + `left/right` negatif: tinggi naik ke 44px
-   * dan lebar ikut sedikit, sementara posisi teks TIDAK bergeser karena
-   * `::before` ber-`absolute`.
+   * Hasil ukur sesudah perluasan sebelumnya (`top/bottom: -10px`):
+   *   "Baca semua ulasan" 20px + 10x2 = 40px  ← MASIH KURANG 4px
+   *   "Lihat semua FAQ"   20px + 10x2 = 40px  ← MASIH KURANG 4px
+   *   logo footer         24px + 0    = 24px  ← TIDAK diperluas sama sekali
+   *
+   * Klaim lama "sudah 44px" ternyata salah karena diukur 5px, bukan pada
+   * jarak maksimum yang benar-benar menangkap. -12px memberi 20+24 = 44px.
    */
   .link-underline {
     position: relative;
@@ -812,8 +835,8 @@ html.dark {
     position: absolute;
     left: -8px;
     right: -8px;
-    bottom: -10px;
-    top: -10px;
+    bottom: -12px;
+    top: -12px;
   }
 
   /*

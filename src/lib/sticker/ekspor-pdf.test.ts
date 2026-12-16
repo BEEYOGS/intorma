@@ -1,0 +1,286 @@
+/**
+ * Uji PDF memakai pdf-lib di Node (tanpa browser) lalu MEMERIKSA ISI BERKAS.
+ *
+ * Inilah pembuktian untuk keluhan pemilik: "saya buka d corel jadi nya cume
+ * text dan minta jenis font pada corel".
+ *
+ * Cara memeriksanya tidak boleh "percaya" bahwa font sudah tertanam — berkas
+ * PDF adalah teks + stream biner, jadi pemeriksaannya dilakukan pada BYTES:
+ *   1. Harus ada `/FontFile2` (TrueType tertanam) — bukan `/Type1` base font.
+ *   2. `/BaseFont` harus menyebut `Geist`, BUKAN `Helvetica`/`Times`.
+ *   3. `/Encoding /WinAnsiEncoding` tanpa font tertanam = tanda standard-14.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import zlib from 'node:zlib';
+import { PDFDocument } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import opentype from 'opentype.js';
+import { buatPdfStiker, hexKeWarna, gambarBentuk, jalurKePerintah } from './ekspor-pdf';
+import { hitungTataLetak, ptKeMm, posisiX, posisiY } from './geometry';
+
+const akar = process.cwd();
+const FONT = join(akar, 'public', 'fonts', 'Geist-SemiBold.ttf');
+
+/** Muat font Geist ke PDFDocument baru. */
+async function siapkanFont() {
+  const bytes = readFileSync(FONT);
+  const doc = await PDFDocument.create();
+  doc.registerFontkit(fontkit);
+  const font = await doc.embedFont(bytes, { subset: true });
+  return { doc, font };
+}
+
+test('font Geist tersedia & bisa dibaca opentype (prasyarat)', () => {
+  assert.ok(existsSync(FONT), 'public/fonts/Geist-SemiBold.ttf hilang');
+  const buf = readFileSync(FONT);
+  const f = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+  assert.ok(f.numGlyphs > 900, `glyph terlalu sedikit: ${f.numGlyphs}`);
+  assert.equal(f.unitsPerEm, 1000);
+  /* Karakter Indonesia dasar harus ada, bukan .notdef */
+  for (const ch of ['A', 'a', 'é', '&', '.', ',', 'S', '/']) {
+    assert.notEqual(f.charToGlyph(ch).index, 0, `glyph '${ch}' tidak ada (notdef)`);
+  }
+});
+
+/**
+ * Baca SEMUA teks PDF, termasuk objek yang dikemas pdf-lib ke dalam
+ * `/Type /ObjStm` (stream terkompresi Flate).
+ *
+ * KENAPA: percobaan pertama saya mencari `/FontFile2` di teks mentah dan
+ * hasilnya 0 kemunculan — sempat terlihat seperti font tidak tertanam.
+ * Padahal pdf-lib mengemas kamus font ke ObjStm, sehingga `/FontFile2` dan
+ * `/BaseFont` hanya terlihat setelah stream didekompres. Kesimpulan "belum
+ * tertanam" hampir saya ambil dari pengukuran yang salah.
+ */
+function bacaTeksPdf(bytes: Uint8Array): string {
+  const mentah = Buffer.from(bytes).toString('latin1');
+  const bagian: string[] = [mentah];
+
+  const re = /stream\r?\n([\s\S]*?)endstream/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(mentah)) !== null) {
+    const data = Buffer.from(m[1], 'latin1');
+    try {
+      bagian.push(zlib.inflateSync(data).toString('latin1'));
+    } catch {
+      /* stream biner font (FontFile2) tidak terdekompres sebagai teks; abaikan. */
+    }
+  }
+  return bagian.join('\n');
+}
+
+test('PDF memuat font TERTANAM, bukan standard-14', async () => {
+  /*
+   * Ini inti keluhan pemilik. PDF dengan Helvetica tidak menyertakan berkas
+   * font -> Corel minta "Substitute font". PDF dengan /FontFile2 membawa
+   * hurufnya sendiri -> Corel langsung bisa membuka.
+   */
+  const t = hitungTataLetak();
+  const fontBytes = new Uint8Array(readFileSync(FONT));
+
+  const hasil = await buatPdfStiker({
+    tataLayout: t,
+    tataLetak: t,
+    stiker: {
+      lebarMm: 30,
+      tinggiMm: 60,
+      bentuk: 'lengkung',
+      radiusMm: 2,
+      latar: hexKeWarna('#ffffff'),
+      garis: hexKeWarna('#e5e7eb'),
+      tebalGarisMm: 0.1,
+    },
+    daftar: [{ baris: ['Bp. Tole & Istri'], ukuranPt: 11.5 }],
+    warnaTeks: hexKeWarna('#000000'),
+    paddingXMm: 4,
+    paddingYMm: 3,
+    jarakBaris: 1.2,
+    garisPotong: false,
+    warnaGarisPotong: hexKeWarna('#e5e7eb'),
+    fontBytes,
+    judul: 'Uji',
+  } as Parameters<typeof buatPdfStiker>[0]);
+
+  const teks = bacaTeksPdf(hasil.bytes);
+
+  assert.ok(teks.startsWith('%PDF-'), 'harus berkas PDF');
+  assert.ok(teks.includes('/FontFile2'), 'WAJIB ada /FontFile2 (font TrueType tertanam)');
+  /*
+   * pdf-lib menamai font dari `postScriptName` berkasnya, bukan subset
+   * 6-huruf seperti qpdf. Terukur: `/BaseFont /Geist-SemiBold-9742`.
+   * Jadi yang diperiksa: nama memuat "Geist", TIDAK memakai nama
+   * standard-14 (Helvetica, Times, Courier, Symbol, ZapfDingbats).
+   */
+  const baseFont = (teks.match(/\/BaseFont\s*\/[^\s/,\]]+/g) || []).join(', ');
+  assert.ok(/Geist/i.test(baseFont), `BaseFont harus memakai Geist, dapat: ${baseFont}`);
+  for (const terlarang of ['Helvetica', 'Times', 'Courier', 'Symbol', 'ZapfDingbats']) {
+    assert.ok(!new RegExp(terlarang, 'i').test(baseFont), `TIDAK boleh memakai ${terlarang} (standard 14): ${baseFont}`);
+  }
+  /* Standard-14 dikenali dari /Subtype /Type1 tanpa /FontFile. */
+  assert.ok(!/\/Subtype\s*\/Type1/.test(teks), 'TIDAK boleh ada font Type1 (selalu standard 14)');
+  /*
+   * pdf-lib menyematkan TrueType sebagai `/Subtype /Type0` (komposit) dengan
+   * `/CIDFontType2` + `/Encoding /Identity-H`. Ini BUKAN standard-14: glif
+   * dicatat per-CID dan hurufnya ikut di /FontFile2. Diukur langsung dari
+   * PDF yang dihasilkan, bukan diasumsikan "seharusnya /TrueType".
+   */
+  assert.ok(/\/Subtype\s*\/Type0/.test(teks), 'font harus komposit Type0');
+  assert.ok(/\/CIDFontType2/.test(teks), 'descendant harus CIDFontType2 (TrueType tertanam)');
+  assert.ok(/\/Encoding\s*\/Identity-H/.test(teks), 'encoding harus Identity-H (bukan WinAnsi standard-14)');
+  assert.ok(!/\/Encoding\s*\/WinAnsiEncoding/.test(teks), 'WinAnsiEncoding + tanpa FontFile = standard-14');
+  assert.equal(hasil.lembar, 1);
+  assert.equal(hasil.stiker, 1);
+});
+
+test('ukuran halaman PDF tepat 33 x 54 cm dalam mm', async () => {
+  const t = hitungTataLetak();
+  const fontBytes = new Uint8Array(readFileSync(FONT));
+  const hasil = await buatPdfStiker({
+    tataLayout: t,
+    tataLetak: t,
+    stiker: {
+      lebarMm: 30,
+      tinggiMm: 60,
+      bentuk: 'persegi',
+      radiusMm: 0,
+      latar: hexKeWarna('#ffffff'),
+      garis: null,
+      tebalGarisMm: 0,
+    },
+    daftar: [{ baris: ['Ajiu'], ukuranPt: 11.5 }],
+    warnaTeks: hexKeWarna('#000000'),
+    paddingXMm: 4,
+    paddingYMm: 3,
+    jarakBaris: 1.2,
+    garisPotong: true,
+    warnaGarisPotong: hexKeWarna('#e5e7eb'),
+    fontBytes,
+    judul: 'Uji ukuran',
+  } as Parameters<typeof buatPdfStiker>[0]);
+
+  const doc = await PDFDocument.load(hasil.bytes);
+  const [hal] = doc.getPages();
+  const { width, height } = hal.getSize();
+  assert.ok(Math.abs(width - 330) < 0.01, `lebar halaman ${width} mm, harus 330`);
+  assert.ok(Math.abs(height - 540) < 0.01, `tinggi halaman ${height} mm, harus 540`);
+});
+
+test('80 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
+  const t = hitungTataLetak();
+  assert.equal(t.perLembar, 80);
+
+  const fontBytes = new Uint8Array(readFileSync(FONT));
+  const daftar = Array.from({ length: 452 }, (_, i) => ({ baris: [`Nama ${i + 1}`], ukuranPt: 11.5 }));
+
+  let progresTerakhir = 0;
+  const hasil = await buatPdfStiker({
+    tataLayout: t,
+    tataLetak: t,
+    stiker: {
+      lebarMm: 30,
+      tinggiMm: 60,
+      bentuk: 'lengkung',
+      radiusMm: 2,
+      latar: null,
+      garis: null,
+      tebalGarisMm: 0,
+    },
+    daftar,
+    warnaTeks: hexKeWarna('#000000'),
+    paddingXMm: 4,
+    paddingYMm: 3,
+    jarakBaris: 1.2,
+    garisPotong: true,
+    warnaGarisPotong: hexKeWarna('#e5e7eb'),
+    fontBytes,
+    judul: '452 nama',
+    onProgres: (selesai, total) => {
+      progresTerakhir = selesai / total;
+    },
+  } as Parameters<typeof buatPdfStiker>[0]);
+
+  assert.equal(hasil.lembar, 6, '452 / 80 = 5,65 -> 6 lembar');
+  assert.equal(hasil.stiker, 452);
+  assert.equal(progresTerakhir, 1, 'progress callback harus selesai di 1');
+
+  const doc = await PDFDocument.load(hasil.bytes);
+  assert.equal(doc.getPageCount(), 6);
+});
+
+test('stiker terakhir di lembar pertama berada di kolom 10 baris 8, bukan meluber', () => {
+  const t = hitungTataLetak();
+  const i = 79; // stiker ke-80
+  const kolom = i % t.kolom;
+  const baris = Math.floor(i / t.kolom);
+  assert.equal(kolom, 9, 'kolom terakhir = indeks 9 (10 kolom)');
+  assert.equal(baris, 7, 'baris terakhir = indeks 7 (8 baris)');
+
+  const x = posisiX(kolom, t, 30);
+  const y = posisiY(baris, t, 60);
+  assert.ok(x + 30 <= 330, `tepi kanan ${x + 30} mm`);
+  assert.ok(y + 60 <= 540, `tepi bawah ${y + 60} mm`);
+});
+
+test('hexKeWarna tepat dan menolak nilai tidak sah', () => {
+  const hitam = hexKeWarna('#000000');
+  assert.deepEqual(hitam, { r: 0, g: 0, b: 0 });
+  const putih = hexKeWarna('#ffffff');
+  assert.deepEqual(putih, { r: 1, g: 1, b: 1 });
+  const oranye = hexKeWarna('fe500d');
+  assert.ok(Math.abs(oranye.r - 254 / 255) < 1e-9);
+  const pendek = hexKeWarna('#f50');
+  assert.ok(Math.abs(pendek.r - 1) < 1e-9 && Math.abs(pendek.g - 85 / 255) < 1e-9);
+  assert.throws(() => hexKeWarna('#12345'), /tidak sah/);
+  assert.throws(() => hexKeWarna('bukan-warna'), /tidak sah/);
+});
+
+test('bentuk menghasilkan jalur yang tertutup & muat dalam kotak', () => {
+  for (const bentuk of ['persegi', 'lengkung', 'kapsul', 'lingkaran', 'heksagon'] as const) {
+    const titik: Array<[number, number]> = [];
+    const jalur = {
+      garis: (x: number, y: number) => titik.push([x, y]),
+      kurva: (_x1: number, _y1: number, _x2: number, _y2: number, x: number, y: number) => titik.push([x, y]),
+    };
+    gambarBentuk(jalur, bentuk, 30, 60, 2);
+
+    assert.ok(titik.length >= 4, `${bentuk}: jalur terlalu sedikit (${titik.length})`);
+    for (const [x, y] of titik) {
+      assert.ok(x >= -1e-9 && x <= 30 + 1e-9, `${bentuk}: x ${x} keluar dari 0..30`);
+      assert.ok(y >= -1e-9 && y <= 60 + 1e-9, `${bentuk}: y ${y} keluar dari 0..60`);
+    }
+    /* Titik terakhir harus kembali ke awal (jalur tertutup). */
+    const [x0, y0] = titik[0];
+    const [xn, yn] = titik[titik.length - 1];
+    assert.ok(Math.abs(x0 - xn) < 1e-9 && Math.abs(y0 - yn) < 1e-9, `${bentuk}: jalur tidak tertutup`);
+  }
+});
+
+test('radius dibatasi agar bentuk tidak rusak pada stiker tipis', () => {
+  /*
+   * Radius 20 mm pada tinggi 30 mm akan memotong kurva satu sama lain.
+   * Batas: setengah sisi terpendek = 15 mm.
+   */
+  const titik: Array<[number, number]> = [];
+  const jalur = { garis: (x: number, y: number) => titik.push([x, y]), kurva: () => {} };
+  gambarBentuk(jalur, 'lengkung', 60, 30, 20);
+  for (const [x, y] of titik) {
+    assert.ok(x >= 0 && x <= 60 && y >= 0 && y <= 30, `titik (${x},${y}) keluar kotak`);
+  }
+});
+
+test('jalurKePerintah membalik sumbu Y (PDF asal bawah)', () => {
+  const { perintah, awal } = jalurKePerintah('persegi', 30, 60, 0, 100, 200);
+  assert.ok(perintah.startsWith('M '), 'perintah harus mulai dengan M');
+  assert.ok(perintah.endsWith('Z'), 'perintah harus ditutup Z');
+  /* Titik pertama = sudut kiri-atas kotak; Y PDF = y0 + tinggi */
+  assert.ok(Math.abs(awal.x - 100) < 1e-6, `awal.x ${awal.x}`);
+  assert.ok(Math.abs(awal.y - (200 + 60 * 72 / 25.4)) < 1e-6, `awal.y ${awal.y}`);
+});
+
+test('ptKeMm dipakai untuk konversi ukuran font', () => {
+  assert.ok(Math.abs(ptKeMm(11.5) - 4.0569) < 1e-3, '11,5 pt = 4,057 mm');
+  assert.ok(Math.abs(ptKeMm(72) - 25.4) < 1e-9);
+});

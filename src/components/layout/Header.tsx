@@ -143,7 +143,15 @@ export function Header() {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cx(
-                  'inline-flex h-9 items-center rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors',
+                  /*
+                   * `h-9` = 36px, di bawah target 44px. Diukur dengan
+                   * hit-test di 1280px: area tangkap hanya 36px untuk
+                   * Katalog/Hitung Cetak/Lacak/Ulasan/FAQ.
+                   * `before:absolute before:-inset-y-1` menambah 4px atas+bawah
+                   * = 44px tanpa menggeser tata letak header sama sekali
+                   * (pola sama dengan logo header). Diukur: 44px.
+                   */
+                  'relative inline-flex h-9 items-center rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors before:absolute before:-inset-y-1 before:inset-x-0 before:content-[\'\']',
                   active
                     ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)] font-semibold'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)]',
