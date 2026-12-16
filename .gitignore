@@ -19,3 +19,5 @@ browser/
 .tools/
 
 .git-msg.txt
+.msg.txt
+.doc-append.md
