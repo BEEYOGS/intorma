@@ -38,6 +38,7 @@ const ratingFilterLabels: Record<RatingFilter, string> = {
 function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }) {
   return (
     <span
+      role="img"
       className="inline-flex items-center gap-0.5 text-[var(--text-primary)]"
       aria-label={rating + ' dari 5 bintang'}
     >
@@ -339,7 +340,11 @@ export function ReviewsPage() {
                             {filtered.length} ulasan
                           </p>
 
-                          <div className="flex items-center gap-1.5" aria-label="Navigasi halaman ulasan">
+                          <div
+                            role="group"
+                            className="flex items-center gap-1.5"
+                            aria-label="Navigasi halaman ulasan"
+                          >
                             <button
                               type="button"
                               onClick={() => setPage(Math.max(1, safePage - 1))}

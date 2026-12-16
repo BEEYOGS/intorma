@@ -20,7 +20,13 @@
   --surface-hover-strong: #dcdce0;
   --text-primary: #09090b;
   --text-secondary: #3f3f46;
-  --text-muted: #71717a;
+  /*
+   * #71717a lolos di atas --bg (#fafafa) tetapi hanya 4.40:1 di atas
+   * --bg-subtle (#f4f4f5) dan 3.95:1 di atas --surface-hover (#e8e8ea) —
+   * gagal WCAG AA untuk 607 pemakaian text-muted di kartu dan footer.
+   * #666670 tetap netral zinc dan lolos >=4.5:1 di ketiga permukaan.
+   */
+  --text-muted: #666670;
   --border: #e4e4e7;
   --border-strong: #a1a1aa;
 
@@ -64,6 +70,11 @@
   --accent: #c2410c;
   --accent-hover: #9a3412;
   --accent-soft: rgba(194, 65, 12, 0.1);
+  /*
+   * Teks di atas --accent-soft. --accent (#c2410c) hanya 4.09-4.48:1 di atas
+   * tint jingga transparan; versi lebih pekat ini 5.78-6.33:1.
+   */
+  --accent-on-soft: #9a3412;
   --on-accent: #ffffff;
   --accent-plus: #ea580c;
   --on-status: #ffffff;
@@ -180,6 +191,8 @@ html.dark {
   --accent: #fe500d;
   --accent-hover: #ff7333;
   --accent-soft: rgba(254, 80, 13, 0.16);
+  /* Teks di atas --accent-soft: #fe500d hanya 4.45:1 di atas --bg-subtle. */
+  --accent-on-soft: #ff7333;
   --on-accent: #0b0b0b;
   --accent-plus: #ff7333;
   --on-status: #0b0b0b;
@@ -430,7 +443,7 @@ html.dark {
   .btn-outline:focus-visible,
   .btn-tint:focus-visible {
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--accent-on-soft);
   }
 
   .footer-link:focus-visible,
@@ -501,7 +514,13 @@ html.dark {
     width: 100%;
     max-width: 80rem;
     margin-inline: auto;
-    padding-inline: clamp(1rem, 4vw, 2.5rem);
+    padding-inline: 0.75rem;
+  }
+
+  @media (min-width: 640px) {
+    .shell {
+      padding-inline: clamp(1rem, 4vw, 2.5rem);
+    }
   }
 
   .eyebrow {
@@ -642,13 +661,13 @@ html.dark {
   .btn-outline:hover {
     background: var(--accent-soft);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--accent-on-soft);
   }
 
   /* Varian tenang: dipakai di dalam kartu agar grid tidak menjadi dinding ungu. */
   .btn-tint {
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-on-soft);
     border-color: transparent;
     font-weight: 600;
   }
@@ -719,7 +738,7 @@ html.dark {
   .chip[data-active='true'] {
     background: var(--accent-soft);
     border-color: var(--accent);
-    color: var(--accent);
+    color: var(--accent-on-soft);
     font-weight: 600;
   }
 
@@ -822,6 +841,66 @@ html.dark {
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--surface);
+  }
+
+  /*
+   * Kartu BCA berukuran fisik tetap 8,7 x 5,5 cm (landscape).
+   * 1 cm = 96 / 2,54 = 37,7953 CSS px @96dpi:
+   *   8,7 cm = 328,8189 px  ·  5,5 cm = 207,8740 px
+   *
+   * `.bca-card-slot` menentukan ruang yang ditempati kartu (rasio 87:55) dan
+   * membatasi lebar maksimum pada ukuran fisik. `.bca-card-frame` selalu
+   * 8.7cm x 5.5cm; di viewport yang lebih sempit dari kartu (mis. 320px),
+   * komponen menskalakan bingkai secara proporsional agar tidak overflow.
+   */
+  .bca-card-slot {
+    position: relative;
+    width: 100%;
+    max-width: 8.7cm;
+    aspect-ratio: 8.7 / 5.5;
+    margin-inline: auto;
+  }
+
+  .bca-card-frame {
+    --bca-ink: #f4f4f5;
+    --bca-ink-soft: #d4d4d8;
+    --bca-ink-muted: #a1a1aa;
+    --bca-line: rgba(161, 161, 170, 0.32);
+    --bca-line-strong: rgba(212, 212, 216, 0.5);
+    --bca-bg-1: #171717;
+    --bca-bg-2: #0b0b0b;
+    --bca-bg-3: #050505;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 8.7cm;
+    height: 5.5cm;
+    transform-origin: top left;
+    perspective: 1400px;
+  }
+
+  .bca-face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--bca-line);
+    border-radius: var(--radius-lg);
+    color: var(--bca-ink);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: 0 24px 56px -18px rgba(0, 0, 0, 0.85);
+  }
+
+  .bca-face-front {
+    background: linear-gradient(135deg, var(--bca-bg-1) 0%, var(--bca-bg-2) 52%, var(--bca-bg-3) 100%);
+  }
+
+  .bca-face-back {
+    background: linear-gradient(135deg, #0e0c08 0%, #090806 52%, #050505 100%);
+    border-color: var(--bca-line-strong);
+    transform: rotateY(180deg);
   }
 
   .field {
@@ -1118,7 +1197,17 @@ html[data-comfort="1"] .comfort-target {
   justify-content: center;
   border-radius: var(--radius-md);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-on-soft);
+}
+
+/*
+ * Target sentuh minimum 44px tetap terjaga saat .bca-card-frame diskalakan
+ * proporsional di kontainer yang lebih sempit dari 8,7 cm (mis. viewport 320).
+ * Tinggi visual dikompensasi dengan 1 / --bca-scale; pada skala 1 hasilnya 44px.
+ */
+.bca-face button,
+.bca-face a {
+  height: max(2.75rem, calc(44px / var(--bca-scale, 1)));
 }
 
 @keyframes marquee-x {

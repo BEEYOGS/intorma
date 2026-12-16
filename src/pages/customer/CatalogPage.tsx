@@ -39,7 +39,7 @@ type CategoryFilter = CatalogFilterState['category'];
 const CATEGORY_TONE: Record<string, { label: string; color: string; soft: string }> = {
   design: { label: 'Desain', color: 'var(--brand-1)', soft: 'var(--brand-1-soft)' },
   print: { label: 'Cetak', color: 'var(--brand-3)', soft: 'var(--brand-3-soft)' },
-  other: { label: 'Lainnya', color: 'var(--brand-4)', soft: 'var(--brand-4-soft)' },
+  other: { label: 'Lainnya', color: 'var(--text-secondary)', soft: 'var(--brand-4-soft)' },
 };
 
 const TAB_DOT: Record<string, string> = {
@@ -368,7 +368,7 @@ export function CatalogPage() {
                       style={{ background: TAB_DOT[tab.key] }}
                     />
                     <span>{tab.label}</span>
-                    <span className="font-mono text-[10px] tabular-nums opacity-60">
+                    <span className="font-mono text-[10px] font-medium tabular-nums">
                       {String(tab.count).padStart(2, '0')}
                     </span>
                   </button>

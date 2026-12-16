@@ -312,7 +312,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
                   opt.disabled
                     ? 'opacity-40 cursor-not-allowed'
                     : isSelected
-                      ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold cursor-pointer'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)] font-semibold cursor-pointer'
                       : isHighlighted
                         ? 'bg-[var(--surface-hover)] text-[var(--text-primary)] cursor-pointer'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] cursor-pointer'

@@ -43,7 +43,7 @@ const CATEGORY_STYLE: Record<
 > = {
   design: { label: 'Desain', color: 'var(--brand-1)', soft: 'var(--brand-1-soft)', icon: Palette },
   print: { label: 'Cetak', color: 'var(--brand-3)', soft: 'var(--brand-3-soft)', icon: Printer },
-  other: { label: 'Lainnya', color: 'var(--brand-4)', soft: 'var(--brand-4-soft)', icon: Sparkles },
+  other: { label: 'Lainnya', color: 'var(--text-secondary)', soft: 'var(--brand-4-soft)', icon: Sparkles },
 };
 
 const WORKFLOW_STEPS = [
@@ -110,7 +110,7 @@ const REASONS = [
 
 function Stars({ value, className = 'size-3.5' }: { value: number; className?: string }) {
   return (
-    <span className="inline-flex items-center gap-0.5" aria-label={value.toFixed(1) + ' dari 5'}>
+    <span className="inline-flex items-center gap-0.5" role="img" aria-label={value.toFixed(1) + ' dari 5'}>
       {Array.from({ length: 5 }).map((_, index) => (
         <Star
           key={index}
@@ -487,8 +487,8 @@ export function HomePage() {
               {WORKFLOW_STEPS.map((step, index) => {
                 const Icon = step.icon;
                 return (
-                  <BlurFade key={step.num} delay={index * 0.05}>
-                    <li className="group relative border-t border-[var(--bg)]/15 pt-5">
+                  <li key={step.num} className="group relative border-t border-[var(--bg)]/15 pt-5">
+                    <BlurFade delay={index * 0.05}>
                       <span
                         aria-hidden="true"
                         className="absolute -top-px left-0 h-px w-12 transition-[width] duration-500 group-hover:w-24"
@@ -509,8 +509,8 @@ export function HomePage() {
                         {step.title}
                       </h3>
                       <p className="mt-2 text-sm leading-relaxed text-[var(--bg)]/65">{step.desc}</p>
-                    </li>
-                  </BlurFade>
+                    </BlurFade>
+                  </li>
                 );
               })}
             </ol>
@@ -538,22 +538,24 @@ export function HomePage() {
             {REASONS.map((reason, index) => {
               const Icon = reason.icon;
               return (
-                <BlurFade key={reason.title} delay={index * 0.04}>
-                  <ShiningCard className="h-full rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors hover:border-[var(--accent)]">
-                    <span
-                      className="inline-flex size-9 items-center justify-center rounded-lg"
-                      style={{ background: reason.soft, color: reason.color }}
-                    >
-                      <Icon className="size-4" />
-                    </span>
-                    <h3 className="mt-4 font-display text-base font-semibold tracking-[-0.01em]">
-                      {reason.title}
-                    </h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
-                      {reason.desc}
-                    </p>
-                  </ShiningCard>
-                </BlurFade>
+                <li key={reason.title} className="h-full">
+                  <BlurFade className="h-full" delay={index * 0.04}>
+                    <ShiningCard className="h-full rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-5 transition-colors hover:border-[var(--accent)]">
+                      <span
+                        className="inline-flex size-9 items-center justify-center rounded-lg"
+                        style={{ background: reason.soft, color: reason.color }}
+                      >
+                        <Icon className="size-4" />
+                      </span>
+                      <h3 className="mt-4 font-display text-base font-semibold tracking-[-0.01em]">
+                        {reason.title}
+                      </h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {reason.desc}
+                      </p>
+                    </ShiningCard>
+                  </BlurFade>
+                </li>
               );
             })}
           </ul>
@@ -704,7 +706,7 @@ export function HomePage() {
                           aria-hidden="true"
                           className={
                             open
-                              ? 'mt-1 inline-flex size-6 shrink-0 rotate-45 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)] transition-transform duration-200'
+                              ? 'mt-1 inline-flex size-6 shrink-0 rotate-45 items-center justify-center rounded-full border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)] transition-transform duration-200'
                               : 'mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] text-[var(--text-secondary)] transition-transform duration-200'
                           }
                         >

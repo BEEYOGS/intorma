@@ -58,7 +58,11 @@ function StarRow({
   offColor?: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-0.5" aria-label={`${value.toFixed(1)} dari 5`}>
+    <span
+      role="img"
+      className="inline-flex items-center gap-0.5"
+      aria-label={`${value.toFixed(1)} dari 5`}
+    >
       {Array.from({ length: 5 }).map((_, i) => (
         <Star
           key={i}

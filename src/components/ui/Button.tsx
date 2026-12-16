@@ -16,9 +16,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] border border-transparent shadow-[var(--shadow-brand)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-brand-soft)] active:translate-y-0 disabled:hover:translate-y-0',
   secondary:
-    'bg-[var(--bg)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+    'bg-[var(--bg)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent)] hover:text-[var(--accent-on-soft)]',
   ghost:
-    'bg-transparent text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-[var(--accent-soft)] border border-transparent',
+    'bg-transparent text-[var(--text-secondary)] hover:text-[var(--accent-on-soft)] hover:bg-[var(--accent-soft)] border border-transparent',
   danger:
     'bg-[var(--danger)] text-white hover:brightness-110 border border-transparent shadow-[0_10px_24px_-14px_var(--danger)]',
 };

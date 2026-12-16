@@ -160,18 +160,18 @@ export function GeistCalendar({
     if (value <= tomorrowIso) {
       return {
         label: 'Prioritas Kilat',
-        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
+        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]',
       };
     }
     if (value === recommendedIso) {
       return {
         label: 'Sesuai Estimasi',
-        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
+        className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]',
       };
     }
     return {
       label: 'Jadwal Terencana',
-      className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)]',
+      className: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]',
     };
   }, [value, tomorrowIso, recommendedIso]);
 
@@ -308,7 +308,7 @@ export function GeistCalendar({
           </div>
 
           {/* Dynamic Day Grid */}
-          <div role="grid" aria-label="Kalender jadwal selesai" className="grid grid-cols-7 gap-1">
+          <div role="group" aria-label="Kalender jadwal selesai" className="grid grid-cols-7 gap-1">
             {cells.map((cell) => {
               const isSelected = cell.iso === value;
               const isRecommended = cell.iso === recommendedIso;
@@ -327,7 +327,7 @@ export function GeistCalendar({
                       : isSelected
                         ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold cursor-pointer shadow-[var(--shadow-brand)]'
                         : isRecommended
-                          ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]0 cursor-pointer'
+                          ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] cursor-pointer'
                           : cell.inMonth
                             ? 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer'
                             : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer'

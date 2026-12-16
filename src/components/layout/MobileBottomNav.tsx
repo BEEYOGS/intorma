@@ -83,7 +83,7 @@ export function MobileBottomNav() {
               <span
                 className={
                   active
-                    ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]'
+                    ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
                     : 'inline-flex size-7 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]'
                 }
               >

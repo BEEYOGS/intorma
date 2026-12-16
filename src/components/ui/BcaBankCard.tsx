@@ -1,6 +1,7 @@
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { formatAccountGroups } from '../../lib/account-format';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BCA_CARD_WIDTH_PX } from '../../lib/bca-card-size';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ArrowUpRight, Check, Copy, RotateCw, ShieldCheck } from 'lucide-react';
 import { AppLink } from '../../lib/router';
@@ -13,6 +14,7 @@ interface BcaBankCardProps {
   bankName: string;
   bankAccount: string;
   bankHolder: string;
+  /** Dipertahankan agar pemanggil lama tetap kompatibel; ukuran kartu selalu sama. */
   compact?: boolean;
   className?: string;
 }
@@ -48,20 +50,21 @@ function isResting(s: Spring) {
   return Math.abs(s.value - s.target) < 0.02 && Math.abs(s.velocity) < 0.02;
 }
 
-// formatAccountGroups dulu ada di sini; sekarang di src/lib/account-format.ts
-// agar aturan format nomor rekening dapat diuji tanpa merender React.
+// formatAccountGroups ada di src/lib/account-format.ts agar aturan format
+// nomor rekening dapat diuji tanpa merender React.
 
 export function BcaBankCard({
   bankName,
   bankAccount,
   bankHolder,
-  compact = false,
   className = '',
 }: BcaBankCardProps) {
   const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
   const [flipped, setFlipped] = useState(false);
+  const [scale, setScale] = useState(1);
 
+  const slotRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const flipperRef = useRef<HTMLDivElement>(null);
   const sheenRef = useRef<HTMLDivElement>(null);
@@ -72,6 +75,29 @@ export function BcaBankCard({
   const wakeRef = useRef<() => void>(() => {});
 
   const isBca = bankName.toLowerCase().includes('bca');
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const chipGradientId = `bca-chip-${uid}`;
+  const waveGradientId = `bca-wave-${uid}`;
+
+  // Fallback hanya untuk layar yang secara fisik lebih sempit dari kartu
+  // (mis. 320px). Di 360px ke atas slot sudah selebar 8,7 cm sehingga skala 1.
+  useIsoLayoutEffect(() => {
+    const slot = slotRef.current;
+    if (!slot) return;
+    const measure = () => {
+      const width = slot.getBoundingClientRect().width;
+      const next = width > 0 ? Math.min(1, width / BCA_CARD_WIDTH_PX) : 1;
+      setScale((prev) => (Math.abs(prev - next) > 0.0005 ? next : prev));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, []);
 
   useIsoLayoutEffect(() => {
     setupMotion();
@@ -140,8 +166,6 @@ export function BcaBankCard({
 
   const handleCopy = async (e?: React.MouseEvent) => {
     e?.stopPropagation();
-    // Cadangan `execCommand` dulu ditulis sendiri di sini; sekarang satu
-    // sumbernya di src/lib/clipboard.ts beserta alasannya.
     const result = await copyText(bankAccount);
     if (result.ok) {
       setCopied(true);
@@ -155,6 +179,7 @@ export function BcaBankCard({
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse') return;
     const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
 
@@ -179,284 +204,290 @@ export function BcaBankCard({
     }
   };
 
-  const toggleFlip = (e?: React.MouseEvent | React.KeyboardEvent) => {
+  const toggleFlip = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     setFlipped((prev) => !prev);
   };
 
-  const cardMinH = compact ? 'min-h-[195px]' : 'min-h-[215px] sm:min-h-[230px]';
+  const copyLabel = copied
+    ? `Disalin: nomor rekening ${bankName} ${bankAccount}`
+    : `Salin nomor rekening ${bankName} ${bankAccount}`;
 
   return (
     <div
+      ref={slotRef}
       data-testid="bca-bank-card"
       data-flipped={flipped ? 'true' : 'false'}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`relative select-none [perspective:1400px] -m-3 p-3 ${className}`}
+      style={{ '--bca-scale': scale } as React.CSSProperties}
+      className={`bca-card-slot select-none ${className}`}
     >
-      {/* Bayangan lantai: bergeser mengikuti tilt. Ada di dalam padding agar tidak terpotong. */}
       <div
-        ref={shadowRef}
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-10 bottom-0 h-6 rounded-[50%] bg-black blur-xl"
-      />
-      <div
-        ref={stageRef}
-        className="relative w-full will-change-transform [transform-style:preserve-3d]"
+        className="bca-card-frame"
+        style={scale < 1 ? { transform: `scale(${scale})` } : undefined}
       >
         <div
-          ref={flipperRef}
-          onClick={() => setFlipped((prev) => !prev)}
-          role="region"
-          aria-label={`Kartu rekening ${bankName} a.n. ${bankHolder}, klik untuk membalik sisi`}
-          className={`relative w-full cursor-pointer [transform-style:preserve-3d] ${cardMinH}`}
+          ref={shadowRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-10 bottom-[-6px] h-6 rounded-[50%] bg-black blur-xl"
+        />
+        <div
+          ref={stageRef}
+          className="relative h-full w-full will-change-transform [transform-style:preserve-3d]"
         >
-          {/* FRONT FACE */}
           <div
-            aria-hidden={flipped}
-            className={`rounded-xl absolute inset-0 flex flex-col justify-between overflow-hidden border border-zinc-400/30 bg-gradient-to-br from-[#171717] via-[#0b0b0b] to-[#050505] text-white shadow-[0_24px_56px_-18px_rgba(0,0,0,0.85)] [backface-visibility:hidden] ${
-              flipped ? 'pointer-events-none' : 'pointer-events-auto'
-            } ${compact ? 'p-4 sm:p-5' : 'p-5 sm:p-6'}`}
+            ref={flipperRef}
+            className="relative h-full w-full [transform-style:preserve-3d]"
           >
-            {/* Subtle silver hairline */}
+            {/* FRONT FACE */}
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-zinc-200/65 to-transparent"
-            />
-            {/* Dynamic metallic pointer sheen */}
-            <div
-              ref={sheenRef}
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200"
-            />
-
-            {/* Architectural Gold Guilloché SVG */}
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 460 250"
-              fill="none"
-              className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+              data-bca-face="front"
+              aria-hidden={flipped}
+              inert={flipped}
+              className={`bca-face bca-face-front justify-between px-4 py-3 ${
+                flipped ? 'pointer-events-none' : 'pointer-events-auto'
+              }`}
             >
-              <defs>
-                <linearGradient id="goldWaveFront" x1="0" y1="205" x2="460" y2="95" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#71717a" stopOpacity="0.18" />
-                  <stop offset="50%" stopColor="#e4e4e7" stopOpacity="0.55" />
-                  <stop offset="100%" stopColor="#a1a1aa" stopOpacity="0.2" />
-                </linearGradient>
-              </defs>
-              <circle cx="395" cy="48" r="88" stroke="rgba(244,244,245,0.14)" strokeWidth="0.85" />
-              <circle cx="395" cy="48" r="142" stroke="rgba(161,161,170,0.12)" strokeWidth="0.75" strokeDasharray="3 5" />
-              <path
-                d="M-10 198 C 95 154, 195 232, 305 170 C 375 130, 422 142, 470 118"
-                stroke="url(#goldWaveFront)"
-                strokeWidth="1.1"
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e4e4e7]/65 to-transparent"
               />
-            </svg>
+              <div
+                ref={sheenRef}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-200"
+              />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 460 250"
+                fill="none"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+              >
+                <defs>
+                  <linearGradient id={waveGradientId} x1="0" y1="205" x2="460" y2="95" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#71717a" stopOpacity="0.18" />
+                    <stop offset="50%" stopColor="#e4e4e7" stopOpacity="0.55" />
+                    <stop offset="100%" stopColor="#a1a1aa" stopOpacity="0.2" />
+                  </linearGradient>
+                </defs>
+                <circle cx="395" cy="48" r="88" stroke="rgba(244,244,245,0.14)" strokeWidth="0.85" />
+                <circle cx="395" cy="48" r="142" stroke="rgba(161,161,170,0.12)" strokeWidth="0.75" strokeDasharray="3 5" />
+                <path
+                  d="M-10 198 C 95 154, 195 232, 305 170 C 375 130, 422 142, 470 118"
+                  stroke={`url(#${waveGradientId})`}
+                  strokeWidth="1.1"
+                />
+              </svg>
 
-            {/* Front Top Row */}
-            <div className="relative z-10 flex items-start justify-between gap-3">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2.5">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 46 34"
-                    fill="none"
-                    className={compact ? 'h-6 w-8' : 'h-7 w-10'}
-                  >
-                    <defs>
-                      <linearGradient id="emvChipGoldFront" x1="0" y1="0" x2="46" y2="34" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="#f4f4f5" />
-                        <stop offset="45%" stopColor="#a1a1aa" />
-                        <stop offset="100%" stopColor="#71717a" />
-                      </linearGradient>
-                    </defs>
-                    <rect
-                      x="0.75"
-                      y="0.75"
-                      width="44.5"
-                      height="32.5"
-                      rx="5.5"
-                      fill="url(#emvChipGoldFront)"
-                      stroke="rgba(244,244,245,0.65)"
-                      strokeWidth="0.9"
-                    />
-                    <path
-                      d="M15.5 1V33M30.5 1V33M1 12H15.5M30.5 12H45M1 22H15.5M30.5 22H45M15.5 17H30.5"
-                      stroke="#52525b"
-                      strokeOpacity="0.6"
-                      strokeWidth="1"
-                    />
-                  </svg>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 text-[#d4d4d8]/80">
-                    <path d="M6.5 15.5a6.5 6.5 0 0 0 0-7" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                    <path d="M10 17.5a10 10 0 0 0 0-11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                    <path d="M13.5 19.5a13.5 13.5 0 0 0 0-15" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
-                  </svg>
+              {/* Front Top Row */}
+              <div className="relative z-10 flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 46 34"
+                      fill="none"
+                      className="h-6 w-8 shrink-0"
+                    >
+                      <defs>
+                        <linearGradient id={chipGradientId} x1="0" y1="0" x2="46" y2="34" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stopColor="#f4f4f5" />
+                          <stop offset="45%" stopColor="#a1a1aa" />
+                          <stop offset="100%" stopColor="#71717a" />
+                        </linearGradient>
+                      </defs>
+                      <rect
+                        x="0.75"
+                        y="0.75"
+                        width="44.5"
+                        height="32.5"
+                        rx="5.5"
+                        fill={`url(#${chipGradientId})`}
+                        stroke="rgba(244,244,245,0.65)"
+                        strokeWidth="0.9"
+                      />
+                      <path
+                        d="M15.5 1V33M30.5 1V33M1 12H15.5M30.5 12H45M1 22H15.5M30.5 22H45M15.5 17H30.5"
+                        stroke="#52525b"
+                        strokeOpacity="0.6"
+                        strokeWidth="1"
+                      />
+                    </svg>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 text-[var(--bca-ink-soft)]">
+                      <path d="M6.5 15.5a6.5 6.5 0 0 0 0-7" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                      <path d="M10 17.5a10 10 0 0 0 0-11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                      <path d="M13.5 19.5a13.5 13.5 0 0 0 0-15" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                    </svg>
+                  </div>
+
+                  <p className="mt-1.5 flex items-center gap-1 font-mono text-[10px] leading-none text-[var(--bca-ink-muted)]">
+                    <ShieldCheck aria-hidden="true" className="size-3 shrink-0 text-[var(--success)]" />
+                    <span>Terverifikasi</span>
+                    <span aria-hidden="true">·</span>
+                    <span>BI-FAST · IDR</span>
+                  </p>
                 </div>
 
-                {/* Unboxed quiet metadata */}
-                <p className="flex items-center gap-1.5 font-mono text-[10px] text-[#d4d4d8]/85">
-                  <ShieldCheck aria-hidden="true" className="size-3 text-[var(--success)]" />
-                  <span>Terverifikasi</span>
-                  <span aria-hidden="true" className="opacity-50">·</span>
-                  <span>BI-FAST · IDR</span>
-                </p>
-              </div>
-
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                <div className="rounded-md inline-flex items-center bg-white px-2.5 py-1 shadow-sm ring-1 ring-[#e4e4e7]/50">
-                  <BankLogo bank={bankName} className="h-4 w-auto" />
-                  {!isBca && (
-                    <span className="ml-1.5 font-display text-xs font-bold text-zinc-900">
-                      {bankName}
+                <div className="flex shrink-0 flex-col items-end">
+                  <div className="inline-flex h-6 items-center rounded-md bg-white px-2 shadow-sm ring-1 ring-black/10">
+                    <BankLogo bank={bankName} className="h-3.5 w-auto" />
+                    {!isBca && (
+                      <span className="ml-1.5 font-display text-[10px] font-bold text-zinc-900">
+                        {bankName}
+                      </span>
+                    )}
+                  </div>
+                  {isBca && (
+                    <span className="mt-1 font-mono text-[10px] leading-none text-[var(--bca-ink-muted)]">
+                      Kode 014
                     </span>
                   )}
                 </div>
-                {isBca && (
-                  <span className="font-mono text-[10px] text-[#e4e4e7]/80">
-                    Kode 014
-                  </span>
-                )}
               </div>
-            </div>
 
-            {/* Front Center: Account Number + Copy */}
-            <div className="relative z-10 space-y-1">
-              <p className="font-mono text-[10px] tracking-wider text-[#a1a1aa]/80">
-                Nomor Rekening {bankName}
-              </p>
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <p
-                  className={`font-mono font-semibold tracking-[0.12em] tabular-nums bg-gradient-to-r from-[#f4f4f5] via-[#e4e4e7] to-[#ffffff] bg-clip-text text-transparent ${
-                    compact ? 'text-xl sm:text-[1.45rem]' : 'text-xl sm:text-[1.6rem]'
-                  }`}
-                >
-                  {formatAccountGroups(bankAccount)}
+              {/* Front Center: Account Number + Copy */}
+              <div className="relative z-10">
+                <p className="font-mono text-[10px] leading-none tracking-[0.14em] text-[var(--bca-ink-muted)]">
+                  Nomor Rekening {bankName}
                 </p>
-
-                <button
-                  type="button"
-                  tabIndex={flipped ? -1 : 0}
-                  onClick={handleCopy}
-                  aria-label={`Salin nomor rekening ${bankName} ${bankAccount}`}
-                  className={`rounded-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                    copied
-                      ? 'border-[var(--success)]/55 bg-[var(--success)]/20 text-[var(--success-fg)]'
-                      : 'border-[#a1a1aa]/45 bg-[#a1a1aa]/14 text-[#e4e4e7] hover:bg-[#a1a1aa]/28 hover:border-[#e4e4e7]/75'
-                  }`}
-                >
-                  {copied ? (
-                    <>
-                      <Check aria-hidden="true" className="size-3.5 text-[var(--success-fg)]" />
-                      <span>Disalin</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy aria-hidden="true" className="size-3.5 text-[#e4e4e7]" />
-                      <span>Salin</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Front Bottom: Holder + Official Brand SVG Logo + Flip Trigger */}
-            <div className="relative z-10 flex items-end justify-between gap-3 border-t border-[#a1a1aa]/20 pt-3">
-              <div className="min-w-0">
-                <p className="font-mono text-[10px] tracking-wider text-[#a1a1aa]/75">
-                  Pemilik Rekening
-                </p>
-                <p className="mt-0.5 truncate font-display text-sm font-semibold tracking-wide text-[#f4f4f5] uppercase">
-                  {bankHolder}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3 shrink-0">
-                <BrandLogo variant="dark" className="h-3.5 w-auto opacity-95" />
-                <button
-                  type="button"
-                  tabIndex={flipped ? -1 : 0}
-                  onClick={toggleFlip}
-                  aria-label="Lihat sisi belakang kartu"
-                  className="rounded-md inline-flex items-center gap-1 border border-[#a1a1aa]/30 bg-black/45 px-2 py-1 font-mono text-[10px] text-[#e4e4e7] hover:border-[#e4e4e7]/65 hover:bg-[#a1a1aa]/15 transition-colors cursor-pointer"
-                >
-                  <RotateCw aria-hidden="true" className="size-3" />
-                  <span>Balik</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* BACK FACE */}
-          <div
-            aria-hidden={!flipped}
-            className={`rounded-xl absolute inset-0 flex flex-col justify-between overflow-hidden border border-[#a1a1aa]/45 bg-gradient-to-br from-[#0e0c08] via-[#090806] to-[#050505] text-white shadow-[0_22px_52px_-18px_rgba(0,0,0,0.85)] [backface-visibility:hidden] [transform:rotateY(180deg)] ${
-              flipped ? 'pointer-events-auto' : 'pointer-events-none'
-            }`}
-          >
-            {/* Magnetic Security Stripe */}
-            <div className="mt-4">
-              <div className="h-9 w-full border-y border-[#a1a1aa]/30 bg-gradient-to-r from-[#17140d] via-[#262013] to-[#14110b] flex items-center justify-between px-5">
-                <span className="font-mono text-[10px] tracking-[0.16em] text-[#a1a1aa]/80">
-                  OFFICIAL STUDIO ACCOUNT
-                </span>
-                <span className="font-mono text-[10px] text-[#e4e4e7]/75">
-                  {isBca ? 'BCA · 014' : bankName}
-                </span>
-              </div>
-            </div>
-
-            {/* Center Verification & Signature Panel */}
-            <div className="px-5 sm:px-6 space-y-2.5">
-              <div className="rounded-md flex items-center justify-between gap-3 border border-[#a1a1aa]/25 bg-black/50 px-3.5 py-2.5">
-                <div className="min-w-0">
-                  <p className="font-mono text-[10px] text-[#a1a1aa]/80">
-                    a.n. {bankHolder}
-                  </p>
-                  <p className="font-mono text-sm font-semibold tabular-nums text-[#f4f4f5]">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="whitespace-nowrap bg-gradient-to-r from-[#f4f4f5] via-[#e4e4e7] to-white bg-clip-text font-mono text-[21px] font-semibold leading-none tracking-[0.06em] text-transparent tabular-nums">
                     {formatAccountGroups(bankAccount)}
                   </p>
+
+                  <button
+                    type="button"
+                    tabIndex={flipped ? -1 : 0}
+                    onClick={handleCopy}
+                    aria-label={copyLabel}
+                    className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors ${
+                      copied
+                        ? 'border-[var(--success)]/55 bg-[var(--success)]/20 text-[var(--success-fg)]'
+                        : 'border-[var(--bca-line)] bg-white/10 text-[var(--bca-ink)] hover:border-[var(--bca-line-strong)] hover:bg-white/15'
+                    }`}
+                  >
+                    {copied ? (
+                      <>
+                        <Check aria-hidden="true" className="size-3.5 text-[var(--success-fg)]" />
+                        <span>Disalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy aria-hidden="true" className="size-3.5" />
+                        <span>Salin</span>
+                      </>
+                    )}
+                  </button>
                 </div>
-                <BrandLogo variant="dark" className="h-3.5 w-auto shrink-0 opacity-90" />
               </div>
-              <p className="text-[11px] leading-relaxed text-zinc-400">
-                Pastikan nama penerima <strong className="text-[#e4e4e7]">{bankHolder}</strong> sesuai sebelum konfirmasi transfer di halaman Lacak.
-              </p>
+
+              {/* Front Bottom: Holder + Brand Logo + Flip Trigger */}
+              <div className="relative z-10 flex items-center justify-between gap-2 border-t border-[var(--bca-line)] pt-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-[10px] leading-none tracking-[0.12em] text-[var(--bca-ink-muted)]">
+                    Pemilik Rekening
+                  </p>
+                  <p className="mt-1 truncate font-display text-[13px] font-semibold uppercase leading-tight tracking-wide text-[var(--bca-ink)]">
+                    {bankHolder}
+                  </p>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <BrandLogo variant="dark" className="h-3 w-auto" />
+                  <button
+                    type="button"
+                    tabIndex={flipped ? -1 : 0}
+                    onClick={toggleFlip}
+                    aria-label="Balik kartu, lihat sisi belakang"
+                    className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md border border-[var(--bca-line)] bg-black/45 px-2.5 font-mono text-[10px] text-[var(--bca-ink-soft)] transition-colors hover:border-[var(--bca-line-strong)] hover:bg-white/10"
+                  >
+                    <RotateCw aria-hidden="true" className="size-3" />
+                    <span>Balik</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
-            {/* Back Bottom Interactive Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#a1a1aa]/20 px-5 sm:px-6 py-3.5">
-              <div className="flex items-center gap-2">
+            {/* BACK FACE */}
+            <div
+              data-bca-face="back"
+              aria-hidden={!flipped}
+              inert={!flipped}
+              className={`bca-face bca-face-back ${
+                flipped ? 'pointer-events-auto' : 'pointer-events-none'
+              }`}
+            >
+              {/* Magnetic Security Stripe */}
+              <div className="mt-3">
+                <div className="flex h-8 w-full items-center justify-between border-y border-[var(--bca-line)] bg-gradient-to-r from-[#17140d] via-[#262013] to-[#14110b] px-4">
+                  <span className="font-mono text-[10px] tracking-[0.14em] text-[var(--bca-ink-muted)]">
+                    OFFICIAL STUDIO ACCOUNT
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--bca-ink-soft)]">
+                    {isBca ? 'BCA · 014' : bankName}
+                  </span>
+                </div>
+              </div>
+
+              {/* Center Verification & Signature Panel */}
+              <div className="flex min-h-0 flex-1 flex-col justify-center gap-1.5 px-4 py-2">
+                <div className="flex items-center justify-between gap-2 rounded-md border border-[var(--bca-line)] bg-black/45 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-[10px] leading-none text-[var(--bca-ink-muted)]">
+                      a.n. {bankHolder}
+                    </p>
+                    <p className="mt-1 font-mono text-[13px] font-semibold leading-none tracking-[0.06em] text-[var(--bca-ink)] tabular-nums">
+                      {formatAccountGroups(bankAccount)}
+                    </p>
+                  </div>
+                  <BrandLogo variant="dark" className="h-3 w-auto shrink-0" />
+                </div>
+                <p className="text-[10px] leading-[1.4] text-[var(--bca-ink-soft)]">
+                  Pastikan nama penerima{' '}
+                  <strong className="font-semibold text-[var(--bca-ink)]">{bankHolder}</strong> sesuai
+                  sebelum konfirmasi transfer di halaman Lacak.
+                </p>
+              </div>
+
+              {/* Back Bottom Interactive Actions */}
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--bca-line)] px-4 py-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    tabIndex={flipped ? 0 : -1}
+                    onClick={handleCopy}
+                    aria-label={copyLabel}
+                    className="inline-flex h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--bca-line)] bg-white/10 px-2.5 text-[11px] font-medium text-[var(--bca-ink)] transition-colors hover:border-[var(--bca-line-strong)] hover:bg-white/15"
+                  >
+                    {copied ? (
+                      <Check aria-hidden="true" className="size-3 text-[var(--success-fg)]" />
+                    ) : (
+                      <Copy aria-hidden="true" className="size-3" />
+                    )}
+                    <span>{copied ? 'Disalin' : 'Salin'}</span>
+                  </button>
+                  <AppLink
+                    href="/lacak"
+                    tabIndex={flipped ? 0 : -1}
+                    className="inline-flex h-11 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--bca-line)] bg-white/10 px-2.5 text-[11px] font-medium text-[var(--bca-ink)] transition-colors hover:border-[var(--bca-line-strong)] hover:bg-white/15"
+                  >
+                    <span>Konfirmasi</span>
+                    <ArrowUpRight aria-hidden="true" className="size-3" />
+                  </AppLink>
+                </div>
+
                 <button
                   type="button"
                   tabIndex={flipped ? 0 : -1}
-                  onClick={handleCopy}
-                  className="rounded-md inline-flex items-center gap-1.5 border border-[#a1a1aa]/45 bg-[#a1a1aa]/15 px-3 py-1.5 text-[11px] font-medium text-[#e4e4e7] hover:bg-[#a1a1aa]/28 transition-colors cursor-pointer"
+                  onClick={toggleFlip}
+                  aria-label="Depan kartu, kembali ke sisi depan"
+                  className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-[var(--bca-line)] bg-black/45 px-2.5 font-mono text-[10px] text-[var(--bca-ink-soft)] transition-colors hover:border-[var(--bca-line-strong)] hover:bg-white/10"
                 >
-                  {copied ? <Check className="size-3 text-[var(--success-fg)]" /> : <Copy className="size-3" />}
-                  <span>{copied ? 'Disalin' : 'Salin Rekening'}</span>
+                  <RotateCw aria-hidden="true" className="size-3" />
+                  <span>Depan</span>
                 </button>
-                <AppLink
-                  href="/lacak"
-                  tabIndex={flipped ? 0 : -1}
-                  onClick={(e) => e.stopPropagation()}
-                  className="rounded-md inline-flex items-center gap-1 border border-white/20 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-white/90 hover:border-zinc-500 hover:text-white transition-colors"
-                >
-                  <span>Konfirmasi</span>
-                  <ArrowUpRight className="size-3" />
-                </AppLink>
               </div>
-
-              <button
-                type="button"
-                tabIndex={flipped ? 0 : -1}
-                onClick={toggleFlip}
-                aria-label="Kembali ke sisi depan kartu"
-                className="rounded-md inline-flex items-center gap-1 border border-[#a1a1aa]/35 bg-black/55 px-2.5 py-1.5 font-mono text-[10px] text-[#e4e4e7] hover:bg-[#a1a1aa]/15 transition-colors cursor-pointer"
-              >
-                <RotateCw aria-hidden="true" className="size-3" />
-                <span>Depan</span>
-              </button>
             </div>
           </div>
         </div>

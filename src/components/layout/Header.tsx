@@ -145,8 +145,8 @@ export function Header() {
                 className={cx(
                   'inline-flex h-9 items-center rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors',
                   active
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] font-semibold'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]',
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)] font-semibold'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)]',
                 )}
               >
                 {item.label}
@@ -161,7 +161,7 @@ export function Header() {
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
             title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
-            className="comfort-target hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer sm:inline-flex"
+            className="comfort-target hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] cursor-pointer sm:inline-flex"
           >
             {theme === 'dark' ? (
               <Sun aria-hidden="true" className="size-[18px]" />
@@ -183,7 +183,7 @@ export function Header() {
           <AppLink
             href="/favorit"
             aria-label={'Buka favorit, ' + favorites.length + ' layanan'}
-            className="comfort-target relative hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] sm:inline-flex"
+            className="comfort-target relative hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] sm:inline-flex"
           >
             <Heart
               aria-hidden="true"
@@ -210,7 +210,7 @@ export function Header() {
               <button
                 type="button"
                 aria-label={'Buka keranjang, ' + totalQty + ' item'}
-                className="comfort-target relative inline-flex size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] cursor-pointer"
+                className="comfort-target relative inline-flex size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] cursor-pointer"
               >
                 <ShoppingBag aria-hidden="true" className="size-[18px]" />
                 {totalQty > 0 && (

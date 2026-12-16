@@ -906,7 +906,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
                   {/* Right: Payment Module & Confirmation */}
                   <div className="lg:col-span-5 space-y-6">
-                    <div className="card p-6 space-y-5">
+                    <div className="card p-4 sm:p-6 space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                         <div className="flex items-center gap-2">
                           <CreditCard aria-hidden="true" className="size-4 text-[var(--accent)]" />
@@ -1155,12 +1155,14 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               </div>
 
                               {payMethod === 'bca' && settings.enabled && (
-                                <BcaBankCard
-                                  compact
-                                  bankName={settings.bankName}
-                                  bankAccount={settings.bankAccount}
-                                  bankHolder={settings.bankHolder}
-                                />
+                                <div className="-mx-3.5 sm:mx-0">
+                                  <BcaBankCard
+                                    compact
+                                    bankName={settings.bankName}
+                                    bankAccount={settings.bankAccount}
+                                    bankHolder={settings.bankHolder}
+                                  />
+                                </div>
                               )}
 
                               {payMethod === 'qris' && (

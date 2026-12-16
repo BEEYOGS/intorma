@@ -316,7 +316,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                       className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border ${
                         item.read_at
                           ? 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                          : 'border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : 'border-[var(--accent)]/25 bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
                       }`}
                     >
                       <Icon className="size-4" />

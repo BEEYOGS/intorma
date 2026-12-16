@@ -744,7 +744,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
     <section className="grid gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4" aria-label="Mockup siap cetak">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Pratinjau cetak</h3>
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Pratinjau cetak</h2>
           <p className="text-xs text-[var(--text-muted)]">Lihat ukuran dan hasil desain Anda sebelum dicetak.</p>
         </div>
         <button

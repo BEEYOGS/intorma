@@ -259,7 +259,12 @@ export function DatePicker({
                   <span key={day}>{day}</span>
                 ))}
               </div>
-              <div role="grid" onKeyDown={handleGridKeyDown} className="grid grid-cols-7 gap-1">
+              <div
+                role="group"
+                aria-label="Pilih tanggal"
+                onKeyDown={handleGridKeyDown}
+                className="grid grid-cols-7 gap-1"
+              >
                 {cells.map((cell) => {
                   const isSelected = cell.iso === value;
                   const cellCls = cell.isDisabled
@@ -275,10 +280,9 @@ export function DatePicker({
                     <button
                       key={cell.iso}
                       type="button"
-                      role="gridcell"
                       data-date={cell.iso}
                       tabIndex={cell.iso === rovingIso ? 0 : -1}
-                      aria-selected={isSelected}
+                      aria-pressed={isSelected}
                       aria-label={formatDisplay(cell.iso)}
                       disabled={cell.isDisabled}
                       onClick={() => selectDate(cell.iso)}
