@@ -3229,6 +3229,10 @@ async function seedOptionGroups(sql, serviceId, groups) {
 		}
 	}
 }
+/**
+* Diekspor agar tes dapat membuktikan DDL apa yang benar-benar dikirim ke
+* database yang sudah berisi tabel (keadaan produksi).
+*/
 async function ensureNeonSchema(sql, databaseUrl) {
 	if (schemaReadyForUrl === databaseUrl) return;
 	if (schemaInitPromise) return schemaInitPromise;
@@ -3407,22 +3411,22 @@ async function ensureNeonSchema(sql, databaseUrl) {
           sent_at timestamptz
         )`);
 				await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
-				await sql.query(`create table if not exists rate_limit_hits (
-          key text primary key,
-          hits integer not null default 0,
-          reset_at timestamptz not null,
-          updated_at timestamptz not null default now()
-        )`);
-				await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
-				await sql.query(`create table if not exists admin_sessions (
-          jti text primary key,
-          actor text not null,
-          issued_at timestamptz not null default now(),
-          expires_at timestamptz not null,
-          revoked_at timestamptz
-        )`);
-				await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
 			}
+			await sql.query(`create table if not exists rate_limit_hits (
+        key text primary key,
+        hits integer not null default 0,
+        reset_at timestamptz not null,
+        updated_at timestamptz not null default now()
+      )`);
+			await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
+			await sql.query(`create table if not exists admin_sessions (
+        jti text primary key,
+        actor text not null,
+        issued_at timestamptz not null default now(),
+        expires_at timestamptz not null,
+        revoked_at timestamptz
+      )`);
+			await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
 			await sql.query(`create table if not exists inventory_items (
         id text primary key,
         name text not null,
@@ -8101,8 +8105,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "c5970d08",
-		builtAt: "2026-12-15T15:08:38.150Z",
+		commit: "182c6327",
+		builtAt: "2026-12-16T10:59:40.785Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

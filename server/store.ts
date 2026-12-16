@@ -315,7 +315,11 @@ async function seedOptionGroups(
   }
 }
 
-async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUrl: string): Promise<void> {
+/**
+ * Diekspor agar tes dapat membuktikan DDL apa yang benar-benar dikirim ke
+ * database yang sudah berisi tabel (keadaan produksi).
+ */
+export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUrl: string): Promise<void> {
   if (schemaReadyForUrl === databaseUrl) return;
   if (schemaInitPromise) return schemaInitPromise;
 
@@ -518,35 +522,39 @@ async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, databaseUr
         )`);
 
         await sql.query(`create unique index if not exists wa_outbox_idempotency_idx on wa_outbox (idempotency_key) where idempotency_key is not null`);
-
-        /*
-         * Penyimpanan hitungan rate limit bersama (migrasi 0007). Dibuat di
-         * sini juga supaya limiter bekerja di instalasi yang belum menjalankan
-         * migrasi — sama seperti tabel lain yang dijaga `ensureNeonSchema`.
-         */
-        await sql.query(`create table if not exists rate_limit_hits (
-          key text primary key,
-          hits integer not null default 0,
-          reset_at timestamptz not null,
-          updated_at timestamptz not null default now()
-        )`);
-
-        await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
-
-        /*
-         * Sesi admin yang dapat dicabut (migrasi 0008). Tanpa tabel ini, logout
-         * tidak bisa mengakhiri sesi: token HMAC memang berlaku sampai `exp`.
-         */
-        await sql.query(`create table if not exists admin_sessions (
-          jti text primary key,
-          actor text not null,
-          issued_at timestamptz not null default now(),
-          expires_at timestamptz not null,
-          revoked_at timestamptz
-        )`);
-
-        await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
       }
+
+      /*
+       * Penyimpanan hitungan rate limit bersama (migrasi 0007). DI LUAR
+       * `if (!hasOrders)` dengan sengaja: database produksi sudah punya tabel
+       * `orders`, jadi DDL di dalam blok itu tidak pernah dijalankan di sana.
+       * Akibatnya seluruh rute berlimiter 500 karena tabel tidak ada (insiden
+       * 2026-12-15, deploy `bdd82b8`). DDL dijalankan sekali per proses dan
+       * idempoten — aman untuk database baru maupun lama.
+       */
+      await sql.query(`create table if not exists rate_limit_hits (
+        key text primary key,
+        hits integer not null default 0,
+        reset_at timestamptz not null,
+        updated_at timestamptz not null default now()
+      )`);
+
+      await sql.query(`create index if not exists rate_limit_hits_reset_at_idx on rate_limit_hits (reset_at)`);
+
+      /*
+       * Sesi admin yang dapat dicabut (migrasi 0008). Tanpa tabel ini, logout
+       * tidak bisa mengakhiri sesi: token HMAC memang berlaku sampai `exp`.
+       * Harus dibuat juga di database yang sudah berisi `orders` (produksi).
+       */
+      await sql.query(`create table if not exists admin_sessions (
+        jti text primary key,
+        actor text not null,
+        issued_at timestamptz not null default now(),
+        expires_at timestamptz not null,
+        revoked_at timestamptz
+      )`);
+
+      await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
 
       await sql.query(`create table if not exists inventory_items (
         id text primary key,
