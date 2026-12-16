@@ -201,15 +201,21 @@ export interface OpsiEkspor {
   /** Apakah garis potong digambar (untuk plotter). */
   garisPotong: boolean;
   warnaGarisPotong: Warna;
-  font: PDFFont;
   /*
-   * Bytes TTF. `font` WAJIB berasal dari dokumen PDF yang SAMA dengan hasil.
-   * pdf-lib menyimpan referensi objek per-dokumen; font dari dokumen lain
-   * menghasilkan PDF kosong tanpa galat. Karena itu `buatPdfStiker` menerima
-   * bytes dan meng-embed sendiri, lalu mengembalikan font yang dipakai.
-   * Kolom `font` dipertahankan hanya untuk kompatibilitas pemanggil lama.
+   * Bytes TTF. WAJIB diisi — font di-embed oleh `buatPdfStiker` ke dokumen
+   * yang sama dengan hasilnya.
+   *
+   * Kenapa bukan `PDFFont`: pdf-lib menyimpan referensi objek per-dokumen.
+   * Pemanggil yang meng-embed font ke `PDFDocument` lain lalu menyerahkan
+   * `PDFFont`-nya menghasilkan PDF 1,1 KB tanpa satu pun glif, TANPA galat.
    */
   fontBytes?: Uint8Array;
+  /**
+   * @deprecated Tidak dipakai lagi. Dulu `PDFFont` diserahkan dari luar, dan
+   * itulah sumber bug dokumen-kosong di atas. Dibiarkan opsional agar
+   * pemanggil lama tidak gagal type-check; nilainya diabaikan.
+   */
+  font?: PDFFont;
   /** Nama berkas untuk metadata. */
   judul: string;
   /** Progres per halaman (untuk indikator loading). */

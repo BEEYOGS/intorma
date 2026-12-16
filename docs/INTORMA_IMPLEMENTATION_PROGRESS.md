@@ -1910,3 +1910,112 @@ berkas tes runtuh (terdeteksi).
 
 
 
+
+---
+
+## Alat cetak: stiker nama undangan (2026-12-16)
+
+Permintaan pemilik: *"perbaiki UI UX dan card BCA … buat agar canvas nya solid bukan
+outline dengan ukuran 3x6cm + jarak nya 0.1cm pada ukuran 33x54cm … bikin agar
+bisa di pakai untuk umum … juga perbaiki untuk hasil download nya karena saya
+buka d corel jadi nya cume text dan minta jenis font pada corel"*.
+
+### Akar masalah Corel (BUKAN bug Corel)
+
+PDF buatan jsPDF memakai **standard 14 fonts** (Helvetica, Times, Courier,
+Symbol, ZapfDingbats). PDF hanya menulis **NAMA** font itu, berkasnya tidak
+disertakan, karena dulu dianggap setiap pembaca PDF pasti memilikinya.
+CorelDRAW tidak punya Helvetica (itu font Adobe/Linotype), jadi saat membuka PDF
+ia menampilkan dialog **"Substitute font"** — persis keluhan pemilik. Teks juga
+tetap teks hidup, bukan bentuk.
+
+**Perbaikan:** font **Geist** (SIL OFL 1.1, boleh disematkan & dimodifikasi)
+diunduh dari repo resmi `vercel/geist-font` (path `fonts/Geist/ttf/`, 4 bobot,
+±125 KB masing-masing, magic bytes diverifikasi `00 01 00 00`) ke
+`public/fonts/`, lalu ditanam ke PDF lewat `pdf-lib` + `@pdf-lib/fontkit`.
+PDF jadi mandiri: tidak ada permintaan font ke sistem.
+
+### Koreksi penting yang saya lakukan terhadap pekerjaan saya sendiri
+
+| Hal | Yang saya kerjakan dulu | Yang benar (terbukti) |
+|---|---|---|
+| Ukuran stiker | 30 mm lebar x 60 mm tinggi (potret), karena menafsirkan "3x6cm" sebagai lebar x tinggi | **60 x 30 mm (landscape)**. Spec menulis eksplisit "60 mm x 30 mm, Landscape" dan "lebar efektif teks **52 mm**" (= 60 − 2x4). Dengan lebar 30 mm, area teks hanya 22 mm |
+| Nama muat 1 baris | 80 dari 452 | **435 dari 452** setelah lebar teks 52 mm |
+| Nama perlu 2 baris | 372 dari 452 | **17 dari 452** |
+| Font di bawah 9,5 pt | 166 nama | **0 nama** (batas bawah spec 9,5 pt terpenuhi) |
+| Kolom x baris | 10 x 8 = 80 | **5 x 17 = 85**. Spec menulis "5 x 16 = 80" tetapi mengabaikan jarak 0,1 mm; 17x30 + 16x1 = 526 mm <= 540 mm |
+| Jumlah lembar | 452/80 -> 6 | 452/85 -> **6** (kebetulan sama) |
+
+Kesimpulan luas: arah salah selama satu putaran hanya bisa dibuktikan dengan
+menghitung ulang dari sumber primer (spec), bukan dari ingatan.
+
+### Bug yang tertangkap tes saya sendiri, bukan oleh mata
+
+1. **PDF 1,1 KB tanpa satu pun glif.** `buatPdfStiker` meng-embed font ke
+   `PDFDocument` **lain** dari yang dipakai menggambar. pdf-lib tidak melempar
+   galat; PDF-nya keluar kosong. Tertangkap karena tes memeriksa **bytes** PDF,
+   bukan sekadar "tidak ada error".
+2. **Pencarian `/FontFile2` memberi 0 kemunculan** padahal font tertanam:
+   pdf-lib mengemas kamus font ke `/Type /ObjStm` (stream Flate). Harus
+   didekompres dulu. Saya hampir menyimpulkan "font belum tertanam" dari
+   pengukuran yang salah.
+3. **`drawSvgPath` menerima `x,y` sebagai titik `M`**, jadi perintah `M` tidak
+   boleh membawa offset. Saya menambahkan `x0` di keduanya sehingga bentuk
+   tergambar 285 mm ke kanan.
+4. **`color` pdf-lib harus `rgb()`**, bukan objek `{r,g,b}` biasa.
+5. Bentuk dimulai dari sudut kanan-atas sehingga titik `awal` salah; heksagon
+   tidak menutup jalurnya.
+
+### Uji mutasi yang menggigit (M1–M3)
+
+| Mutasi | Perubahan | Tes yang gagal |
+|---|---|---|
+| M1 | `embedFont(fontBytes)` -> `StandardFonts.Helvetica` (meniru jsPDF) | "WAJIB ada /FontFile2" |
+| M2 | embed font ke dokumen LAIN (bug asli #1) | "WAJIB ada /FontFile2" |
+| M3 | `mmKePt(tinggi - y)` -> `mmKePt(y)` (sumbu Y tidak dibalik) | "awal.y harus 200 + 60 mm" |
+
+### Yang benar-benar dijalankan & hasilnya
+
+```
+npm run lint   -> exit 0 (tsc --noEmit)
+npm test       -> 509 tes, 509 lulus, 0 gagal
+npm run build  -> exit 0 (api/index.js 453,93 kB)
+restore-mutations --check -> tidak ada sisa mutasi
+```
+
+Bukti PDF nyata dengan **452 nama asli** (`stiker-452-nama.pdf`, 40,5 KB,
+6 halaman, 330 x 540 mm per halaman):
+
+- `/FontFile2` tertanam, `BaseFont = /Geist-SemiBold-7448`, `/Subtype /Type0`
+  + `/CIDFontType2` + `/Encoding /Identity-H`.
+- **Tidak ada** `Helvetica`, **tidak ada** `/Subtype /Type1`, **tidak ada**
+  `/WinAnsiEncoding` — yaitu tidak ada jejak standard-14.
+- Dibaca ulang dengan pdf.js: **469 item teks** pada 6 halaman, 457 unik —
+  nama benar-benar tergambar sebagai teks vektor, bukan gambar.
+- Seluruh 452 nama diperiksa kata per kata: **0 kata hilang**.
+
+### Yang BELUM terbukti (jujur)
+
+- **PDF belum dibuka di CorelDRAW sungguhan.** Yang terbukti: font tertanam,
+  tidak ada referensi standard-14, dan teks terbaca pdf.js. Dialog "Substitute
+  font" seharusnya tidak muncul lagi, tetapi ini **belum diuji di mesin
+  pemilik**. Perlu pemilik membuka `stiker-452-nama.pdf` di Corel dan
+  melaporkan hasilnya.
+- Bila Corel tetap menanyakan font untuk pengeditan, jalur cadangan adalah
+  ekspor **SVG outline** (huruf jadi `<path>`, tanpa teks hidup). Modul
+  `ekspor-svg` belum ditulis.
+- UI React untuk alat ini belum ada; saat ini modul murni + tes. Tidak ada
+  rute baru, jadi tidak ada URL publik yang berubah.
+- Data 452 nama **tidak** di-commit (privasi pelanggan);
+  `nama-data.test.ts` memakai data sintetis dan menjelaskan alasannya.
+
+### Berkas baru
+
+- `src/lib/sticker/geometry.ts` + `.test.ts` (9 tes) — mm kanonik, 60x30 landscape,
+  lembar 330x540, jarak 1 mm, margin otomatis center.
+- `src/lib/sticker/nama.ts` + `.test.ts` + `nama-data.test.ts` — urai gelar
+  depan/belakang, pasangan, smart line breaking.
+- `src/lib/sticker/ekspor-pdf.ts` + `.test.ts` (10 tes) — PDF vektor dengan font
+  tertanam, 5 bentuk potongan (persegi/lengkung/kapsul/lingkaran/heksagon).
+- `public/fonts/Geist-{Regular,Medium,SemiBold,Bold}.ttf` + `OFL.txt`.
+- `src/types-opentype.d.ts` — deklarasi tipe untuk `opentype.js`.

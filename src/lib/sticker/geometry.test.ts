@@ -1,9 +1,13 @@
 /**
- * Tes geometri lembar stiker 3x6 cm pada 33x54 cm.
+ * Tes geometri lembar stiker 6x3 cm (landscape) pada 33x54 cm.
  *
- * Klaim di komentar sumber WAJIB dihitung ulang di sini. Saya menulis dugaan
- * "dengan rumus benar: 10 kolom" di komentar — tes ini membuktikan angka
- * sebenarnya, bukan meneruskan dugaan.
+ * KOREKSI PENTING yang dikunci tes ini: saya sempat menafsirkan "3x6cm"
+ * sebagai lebar 3 cm x tinggi 6 cm (potret) sehingga modul memakai 30x60 mm.
+ * Itu salah dan bertentangan dengan spec, yang menulis "60 mm x 30 mm,
+ * Landscape" dan "lebar efektif teks 52 mm" (= 60 - 2x4). Tes pertama di
+ * bawah gagal bila tafsir salah itu kembali.
+ *
+ * Klaim di komentar sumber WAJIB dihitung ulang di sini, bukan diteruskan.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,52 +23,85 @@ import {
   STIKER_MM,
   LEMBAR_MM,
   JARAK_MM,
+  PADDING_MM,
+  LEBAR_TEKS_MM,
+  ORIENTASI_STIKER,
+  MM_PER_CM,
 } from './geometry';
 
-test('ukuran kanonik sesuai permintaan pemilik', () => {
-  assert.equal(STIKER_MM.lebar, 30, 'stiker 3 cm = 30 mm');
-  assert.equal(STIKER_MM.tinggi, 60, 'stiker 6 cm = 60 mm');
+test('ukuran stiker 6 x 3 cm landscape, sesuai spec dan logika label nama', () => {
+  assert.equal(STIKER_MM.lebar, 60, 'stiker 6 cm lebar = 60 mm');
+  assert.equal(STIKER_MM.tinggi, 30, 'stiker 3 cm tinggi = 30 mm');
+  assert.equal(ORIENTASI_STIKER, 'landscape', 'label nama memanjang, bukan kartu nama');
+  assert.ok(STIKER_MM.lebar > STIKER_MM.tinggi, 'lebar harus lebih besar dari tinggi');
   assert.equal(LEMBAR_MM.lebar, 330, 'lembar 33 cm = 330 mm');
   assert.equal(LEMBAR_MM.tinggi, 540, 'lembar 54 cm = 540 mm');
   assert.equal(JARAK_MM, 1, 'jarak 0,1 cm = 1 mm');
+  assert.equal(MM_PER_CM, 10);
 });
 
-test('jumlah kolom & baris dihitung dari sisa ruang, bukan dari spec', () => {
+test('area aman teks memberi lebar efektif 52 mm seperti spec', () => {
+  /*
+   * Spec §"Area Aman": padding 4 mm kiri-kanan, lebar efektif teks maksimal
+   * 52 mm. Angka ini adalah bukti terkuat bahwa lebar stiker 60 mm:
+   * 60 - 2x4 = 52. Dengan lebar 30 mm hasilnya 22 mm dan tidak konsisten
+   * dengan aturan pemenggalan baris di spec.
+   */
+  assert.equal(PADDING_MM.x, 4);
+  assert.equal(PADDING_MM.y, 3);
+  assert.equal(LEBAR_TEKS_MM, 52, '60 mm - 2 x 4 mm = 52 mm');
+  assert.equal(LEBAR_TEKS_MM, STIKER_MM.lebar - 2 * PADDING_MM.x);
+});
+
+test('jumlah kolom & baris dihitung dari sisa ruang, bukan dari klaim spec', () => {
   const t = hitungTataLetak();
   /*
-   * Kolom: n x 30 + (n-1) x 1 <= 330  ->  31n - 1 <= 330  ->  n <= 10,68  ->  10
-   * Baris: n x 60 + (n-1) x 1 <= 540  ->  61n - 1 <= 540  ->  n <= 8,87   ->  8
+   * Kolom: n x 60 + (n-1) x 1 <= 330  ->  61n - 1 <= 330  ->  n <= 5,42  ->  5
+   * Baris: n x 30 + (n-1) x 1 <= 540  ->  31n - 1 <= 540  ->  n <= 17,45 ->  17
+   *
+   * Spec menulis "5 kolom x 16 baris = 80" tetapi mengabaikan jarak 0,1 mm.
+   * Dengan jarak itu 17 baris MUAT: 17x30 + 16x1 = 526 mm <= 540 mm.
+   * Karena itu kapasitas sebenarnya 85, bukan 80. Tes ini mengunci hasil
+   * hitungan, bukan angka spec yang salah.
    */
-  assert.equal(t.kolom, 10, 'lebar 330 mm memberi 10 kolom stiker 30 mm');
-  assert.equal(t.baris, 8, 'tinggi 540 mm memberi 8 baris stiker 60 mm');
-  assert.equal(t.perLembar, 80, '10 x 8 = 80 stiker per lembar');
+  assert.equal(t.kolom, 5, 'lebar 330 mm memberi 5 kolom stiker 60 mm');
+  assert.equal(t.baris, 17, 'tinggi 540 mm memberi 17 baris stiker 30 mm');
+  assert.equal(t.perLembar, 85, '5 x 17 = 85 stiker per lembar');
+
+  /* Bukti bahwa 18 baris tidak muat. */
+  const gridKalau18 = 18 * 30 + 17 * 1;
+  assert.ok(gridKalau18 > LEMBAR_MM.tinggi, `18 baris butuh ${gridKalau18} mm > 540 mm`);
 });
 
 test('rumus floor((lembar + jarak) / (ukuran + jarak)) lebih tepat dari floor(lembar / ukuran)', () => {
   /*
-   * Inilah jebakan yang membuat kolom hilang. Contoh yang dihitung:
-   * lembar 330 mm, stiker 30 mm, jarak 1 mm.
-   *   floor(330 / 30) = 11 kolom  ->  butuh 11x30 + 10x1 = 340 mm > 330 : TIDAK MUAT
-   *   floor((330 + 1) / (30 + 1)) = floor(331/31) = 10 kolom -> 10x30 + 9x1 = 309 mm : MUAT
+   * Contoh yang dihitung: lembar 330 mm, stiker 60 mm, jarak 1 mm.
+   *   floor(330 / 60) = 5 kolom  ->  kebetulan sama, tapi:
+   *   floor((330 + 1) / (60 + 1)) = floor(331/61) = 5 kolom -> 5x60 + 4x1 = 304 mm
+   *
+   * Jebakan terlihat pada baris: tinggi 540, stiker 30, jarak 1.
+   *   floor(540 / 30) = 18 -> 18x30 + 17x1 = 557 mm > 540 : PALSU, tidak muat
+   *   floor((540 + 1) / (30 + 1)) = floor(541/31) = 17 -> 17x30 + 16x1 = 526 mm : MUAT
    */
   const t = hitungTataLetak();
-  const gridKalau11 = 11 * 30 + 10 * 1;
-  assert.ok(gridKalau11 > LEMBAR_MM.lebar, `11 kolom butuh ${gridKalau11} mm, melebihi 330 mm`);
-  assert.ok(t.gridLebar <= LEMBAR_MM.lebar, `grid ${t.gridLebar} mm harus muat di 330 mm`);
+  const gridKalau18 = 18 * 30 + 17 * 1;
+  assert.ok(gridKalau18 > LEMBAR_MM.tinggi, `rumus floor(lembar/ukuran) memberi 18 baris = ${gridKalau18} mm, MELUBER`);
+  assert.ok(t.gridTinggi <= LEMBAR_MM.tinggi, `grid ${t.gridTinggi} mm harus muat di 540 mm`);
 });
 
 test('blok grid berada TEPAT di tengah lembar', () => {
   const t = hitungTataLetak();
   /*
-   * Grid lebar = 10x30 + 9x1 = 309 mm -> margin kiri = (330 - 309) / 2 = 10,5 mm
-   * Grid tinggi = 8x60 + 7x1 = 487 mm -> margin atas = (540 - 487) / 2 = 26,5 mm
+   * Grid lebar = 5x60 + 4x1 = 304 mm -> margin kiri = (330 - 304) / 2 = 13 mm
+   * Grid tinggi = 17x30 + 16x1 = 526 mm -> margin atas = (540 - 526) / 2 = 7 mm
    */
-  assert.equal(t.gridLebar, 309);
-  assert.equal(t.gridTinggi, 487);
-  assert.equal(t.marginX, 10.5, 'margin kiri (330 - 309) / 2');
-  assert.equal(t.marginY, 26.5, 'margin atas (540 - 487) / 2');
+  assert.equal(t.gridLebar, 304);
+  assert.equal(t.gridTinggi, 526);
+  assert.equal(t.marginX, 13, 'margin kiri (330 - 304) / 2');
+  assert.equal(t.marginY, 7, 'margin atas (540 - 526) / 2');
   assert.equal(t.marginX, t.sisaX / 2, 'kiri = kanan');
   assert.equal(t.marginY, t.sisaY / 2, 'atas = bawah');
+  assert.ok(t.muat, 'tata letak harus muat');
 });
 
 test('posisi setiap stiker terhitung tanpa tumpang tindih', () => {
@@ -99,14 +136,14 @@ test('posisi setiap stiker terhitung tanpa tumpang tindih', () => {
 test('jumlah lembar untuk 452 nama nyata', () => {
   const t = hitungTataLetak();
   /*
-   * 452 nama / 80 per lembar = 5,65 -> 6 lembar.
-   * Halaman terakhir hanya terisi 52 stiker (dari 80), sisa 28 slot kosong.
+   * 452 nama / 85 per lembar = 5,32 -> 6 lembar.
+   * Halaman terakhir berisi 452 - 5x85 = 27 stiker, sisa 58 slot kosong.
    */
   assert.equal(jumlahLembar(452, t.perLembar), 6);
-  assert.equal(jumlahLembar(80, t.perLembar), 1);
-  assert.equal(jumlahLembar(81, t.perLembar), 2);
+  assert.equal(jumlahLembar(85, t.perLembar), 1);
+  assert.equal(jumlahLembar(86, t.perLembar), 2);
   assert.equal(jumlahLembar(0, t.perLembar), 0);
-  assert.equal(452 - 5 * 80, 52, 'halaman terakhir berisi 52 stiker');
+  assert.equal(452 - 5 * 85, 27, 'halaman terakhir berisi 27 stiker');
 });
 
 test('konversi satuan bolak-balik tanpa kehilangan presisi', () => {
@@ -114,6 +151,9 @@ test('konversi satuan bolak-balik tanpa kehilangan presisi', () => {
   assert.ok(Math.abs(mmKePx(25.4) - 96) < 1e-9);
   assert.ok(Math.abs(pxKeMm(96) - 25.4) < 1e-9);
   assert.ok(Math.abs(mmKePx(LEMBAR_MM.lebar) - 1247.244094488) < 1e-6, '330 mm = 1247,24 px');
+  /* Ukuran stiker dalam px: 6 cm = 226,77 px, 3 cm = 113,39 px */
+  assert.ok(Math.abs(mmKePx(60) - 226.7716535433) < 1e-6, '60 mm = 226,77 px');
+  assert.ok(Math.abs(mmKePx(30) - 113.3858267717) < 1e-6, '30 mm = 113,39 px');
 
   /* 1 pt = 1/72 inci */
   assert.ok(Math.abs(ptKeMm(72) - 25.4) < 1e-9, '72 pt = 1 inci = 25,4 mm');
@@ -128,7 +168,7 @@ test('konversi satuan bolak-balik tanpa kehilangan presisi', () => {
 
 test('tata letak tidak pernah menghasilkan angka negatif', () => {
   /* Lembar lebih kecil dari stiker: harus 0, bukan margin negatif. */
-  const t = hitungTataLetak(30, 60, 1, 20, 20);
+  const t = hitungTataLetak(60, 30, 1, 40, 20);
   assert.equal(t.kolom, 0);
   assert.equal(t.baris, 0);
   assert.equal(t.perLembar, 0);

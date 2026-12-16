@@ -8,17 +8,36 @@
  *   - PDF dan cetak memakai mm;
  *   - 1 cm = 10 mm, jadi tidak ada pembulatan pecahan seperti 0,1 cm = 1 mm;
  *   - 96 dpi CSS -> 1 mm = 96 / 25,4 = 3,7795 px, satu konstanta saja.
- *
- * SPEC ASLI menulis 60 x 30 mm (6 x 3 cm) dan lembar 330 x 540 mm. Pemilik
- * menulis 3x6cm dan 33x54cm, jadi lebar/tinggi stiker diambil dari pemilik
- * (60 mm lebar x 30 mm tinggi? lihat catatan ORIENTASI di bawah).
  */
 
 /** 1 cm = 10 mm. */
 export const MM_PER_CM = 10;
 
-/** Ukuran stiker 3 x 6 cm. */
-export const STIKER_MM = { lebar: 30, tinggi: 60 } as const;
+/**
+ * Ukuran stiker: 6 cm LEBAR x 3 cm TINGGI (60 x 30 mm, landscape).
+ *
+ * KOREKSI PENTING — saya sempat salah di sini. Pemilik menulis "3x6cm", dan
+ * saya menafsirkannya sebagai lebar 3 cm x tinggi 6 cm (potret), sehingga
+ * modul ini memakai 30 x 60 mm. Itu SALAH, dan buktinya ada di spec sendiri:
+ *
+ *   Spec §"Dimensi": "60 mm x 30 mm (6 cm x 3 cm), orientasi Landscape".
+ *   Spec §"Area Aman": "padding 4 mm kiri-kanan, lebar efektif teks 52 mm".
+ *     52 mm hanya mungkin bila LEBAR stiker 60 mm (60 - 2x4 = 52).
+ *     Dengan lebar 30 mm, lebar efektif hanya 22 mm, dan nama seperti
+ *     "Bp. Muhammad Agung Setiawan, S.Kom." tidak akan pernah muat 1 baris.
+ *   Spec §"Tata Letak": grid 5 kolom x 16 baris, gridW = 5x60 + 4x0,1 = 300,4,
+ *     X0 = (330 - 300,4)/2 = 14,8 mm. Angka ini HANYA konsisten dengan
+ *     60 mm lebar. Dengan 30 mm lebar, 10 kolom yang muat.
+ *
+ * Logikanya juga jelas: stiker ini label NAMA memanjang untuk amplop/kursi,
+ * bukan kartu nama, jadi bentuknya melebar.
+ *
+ * Yang TIDAK diikuti dari spec: klaim "5 x 16 = 80" mengabaikan jarak 0,1 mm.
+ * Dengan jarak itu, 5 kolom memberi 17 baris (17 x 30 + 16 x 0,1 = 511,6 mm
+ * <= 540 mm), jadi 85 per lembar. Jumlah sebenarnya dihitung di
+ * `hitungTataLetak()`, bukan diwarisi dari teks spec.
+ */
+export const STIKER_MM = { lebar: 60, tinggi: 30 } as const;
 
 /** Ukuran lembar 33 x 54 cm. */
 export const LEMBAR_MM = { lebar: 330, tinggi: 540 } as const;
@@ -27,19 +46,22 @@ export const LEMBAR_MM = { lebar: 330, tinggi: 540 } as const;
 export const JARAK_MM = 1;
 
 /**
- * ORIENTASI — ini yang paling mudah salah dan sudah salah di spec asli.
+ * Area aman teks di dalam stiker (spec): 4 mm kiri-kanan, 3 mm atas-bawah.
  *
- * Stiker nama undangan adalah label memanjang (nama orang), bukan kartu nama.
- * Spec menulis "60 mm x 30 mm, orientasi Landscape" = 6 cm LEBAR x 3 cm TINGGI.
- * Pemilik menulis "3x6cm". Notasi "3x6" umumnya lebar x tinggi, jadi
- * lebar 3 cm (30 mm), tinggi 6 cm (60 mm) — ini yang dipakai.
- *
- * Konsekuensinya harus dihitung, tidak boleh diasumsikan: dengan 30 mm lebar
- * hanya 11 kolom yang muat (bukan 5), dan dengan 60 mm tinggi hanya 9 baris.
- * Jumlah per lembar dihitung ulang di `hitungTataLetak()`, bukan diwarisi
- * dari spec yang memakai orientasi berbeda.
+ * Untuk stiker 60 mm lebar, ini memberi lebar efektif teks 52 mm — angka yang
+ * dipakai spec untuk aturan pemenggalan baris.
  */
-export const ORIENTASI_STIKER = 'potret' as const;
+export const PADDING_MM = { x: 4, y: 3 } as const;
+
+/** Lebar efektif teks = 60 - 2x4 = 52 mm. */
+export const LEBAR_TEKS_MM = STIKER_MM.lebar - 2 * PADDING_MM.x;
+
+/**
+ * Orientasi stiker. Melebar (landscape), sesuai spec.
+ *
+ * Sebelumnya konstanta ini bernilai 'potret' karena salah tafsir "3x6cm".
+ */
+export const ORIENTASI_STIKER = 'landscape' as const;
 
 export interface TataLetak {
   /** Jumlah kolom yang MUAT di lembar. */

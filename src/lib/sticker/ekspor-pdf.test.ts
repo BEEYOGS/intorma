@@ -20,6 +20,7 @@ import fontkit from '@pdf-lib/fontkit';
 import opentype from 'opentype.js';
 import { buatPdfStiker, hexKeWarna, gambarBentuk, jalurKePerintah } from './ekspor-pdf';
 import { hitungTataLetak, ptKeMm, posisiX, posisiY } from './geometry';
+import type { OpsiEkspor } from './ekspor-pdf';
 
 const akar = process.cwd();
 const FONT = join(akar, 'public', 'fonts', 'Geist-SemiBold.ttf');
@@ -82,7 +83,6 @@ test('PDF memuat font TERTANAM, bukan standard-14', async () => {
   const fontBytes = new Uint8Array(readFileSync(FONT));
 
   const hasil = await buatPdfStiker({
-    tataLayout: t,
     tataLetak: t,
     stiker: {
       lebarMm: 30,
@@ -102,7 +102,7 @@ test('PDF memuat font TERTANAM, bukan standard-14', async () => {
     warnaGarisPotong: hexKeWarna('#e5e7eb'),
     fontBytes,
     judul: 'Uji',
-  } as Parameters<typeof buatPdfStiker>[0]);
+  });
 
   const teks = bacaTeksPdf(hasil.bytes);
 
@@ -139,7 +139,6 @@ test('ukuran halaman PDF tepat 33 x 54 cm dalam mm', async () => {
   const t = hitungTataLetak();
   const fontBytes = new Uint8Array(readFileSync(FONT));
   const hasil = await buatPdfStiker({
-    tataLayout: t,
     tataLetak: t,
     stiker: {
       lebarMm: 30,
@@ -159,7 +158,7 @@ test('ukuran halaman PDF tepat 33 x 54 cm dalam mm', async () => {
     warnaGarisPotong: hexKeWarna('#e5e7eb'),
     fontBytes,
     judul: 'Uji ukuran',
-  } as Parameters<typeof buatPdfStiker>[0]);
+  });
 
   const doc = await PDFDocument.load(hasil.bytes);
   const [hal] = doc.getPages();
@@ -177,7 +176,6 @@ test('80 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
 
   let progresTerakhir = 0;
   const hasil = await buatPdfStiker({
-    tataLayout: t,
     tataLetak: t,
     stiker: {
       lebarMm: 30,
@@ -200,7 +198,7 @@ test('80 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
     onProgres: (selesai, total) => {
       progresTerakhir = selesai / total;
     },
-  } as Parameters<typeof buatPdfStiker>[0]);
+  });
 
   assert.equal(hasil.lembar, 6, '452 / 80 = 5,65 -> 6 lembar');
   assert.equal(hasil.stiker, 452);
