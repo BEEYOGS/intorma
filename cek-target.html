@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8" /><title>cek target</title></head>
+  <body style="margin:0">
+    <iframe id="f" src="/admin/stiker" style="width:1280px;height:900px;border:0"></iframe>
+    <pre id="out" style="position:fixed;bottom:0;left:0;right:0;height:44vh;overflow:auto;background:#fff;color:#000;font:10px monospace;white-space:pre-wrap;z-index:9"></pre>
+    <script type="module">
+      const out = document.getElementById('out');
+      const tulis = (s) => (out.textContent += s + '\n');
+      const f = document.getElementById('f');
+      await new Promise((r) => setTimeout(r, 1500));
+      const d = f.contentDocument;
+      const sulit = [];
+      for (const el of d.querySelectorAll('input, select, textarea, button, a[href]')) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        if (el.closest('[aria-hidden="true"], [inert]')) continue;
+        if (r.height >= 44) continue; // cukup tinggi
+        /* perluasan? ::before harus memberi >=44px total */
+        let efektif = r.height;
+        const gaya = el.ownerDocument.defaultView.getComputedStyle(el);
+        const posisi = gaya.position;
+        const cs = el.ownerDocument.defaultView.getComputedStyle(el, '::before');
+        const atas = parseFloat(cs.top);
+        const bawah = parseFloat(cs.bottom);
+        const tinggiSemu = parseFloat(cs.height);
+        if (cs.content && cs.content !== 'none' && posisi !== 'static') {
+          if (!Number.isNaN(tinggiSemu)) efektif = Math.max(efektif, tinggiSemu);
+          if (!Number.isNaN(atas) && !Number.isNaN(bawah) && cs.top !== 'auto' && cs.bottom !== 'auto') {
+            efektif = Math.max(efektif, r.height - atas - bawah);
+          }
+        }
+        if (efektif < 44) {
+          sulit.push(
+            `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 26)}" tinggi=${Math.round(r.height)} efektif=${Math.round(efektif)} pos=${posisi} pseudo="${cs.content}" t=${cs.top} b=${cs.bottom} h=${cs.height}`,
+          );
+        }
+      }
+      tulis(`elemen <44px SETELAH perluasan ::before: ${sulit.length}`);
+      sulit.slice(0, 12).forEach((s) => tulis('  ' + s));
+      tulis('SELESAI');
+      document.title = 'SIAP';
+    </script>
+  </body>
+</html>

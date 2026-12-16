@@ -16,6 +16,7 @@ import {
   PenTool,
   Settings2,
   ShoppingCart,
+  Sticker,
   Store,
   Tag,
   UsersRound,
@@ -28,6 +29,7 @@ export type AdminNavKey =
   | 'studio'
   | 'field'
   | 'tools'
+  | 'stiker'
   | 'physics'
   | 'orders'
   | 'messages'
@@ -89,6 +91,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: Wrench,
     keywords: ['desain', 'imposition', 'dpi', 'mata ayam'],
+  },
+  {
+    key: 'stiker',
+    href: '/admin/stiker',
+    label: 'Alat Stiker',
+    group: 'Produksi',
+    icon: Sticker,
+    keywords: ['stiker', 'nama', 'undangan', 'label', 'pdf', 'corel', 'excel', 'xlsx', 'price tag'],
   },
   {
     key: 'physics',

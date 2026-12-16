@@ -80,6 +80,9 @@ const AdminFieldPage = lazy(() =>
 const AdminDesignToolsPage = lazy(() =>
   import('./pages/admin/AdminDesignToolsPage').then((m) => ({ default: m.AdminDesignToolsPage })),
 );
+const AdminStickerToolPage = lazy(() =>
+  import('./pages/admin/AdminStickerToolPage').then((m) => ({ default: m.AdminStickerToolPage })),
+);
 const AdminPhysicsPage = lazy(() =>
   import('./pages/admin/AdminPhysicsPage').then((m) => ({ default: m.AdminPhysicsPage })),
 );
@@ -195,6 +198,7 @@ function RouteSwitch() {
   if (path === '/admin/studio') return <AdminStudioPage />;
   if (path === '/admin/lapangan') return <AdminFieldPage />;
   if (path === '/admin/tools') return <AdminDesignToolsPage />;
+  if (path === '/admin/stiker') return <AdminStickerToolPage />;
   if (path === '/admin/fisika') return <AdminPhysicsPage />;
   if (path === '/admin/sistem') return <AdminSystemPage />;
   if (path === '/admin/kalender') return <AdminCalendarPage />;

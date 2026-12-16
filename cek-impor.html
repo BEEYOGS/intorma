@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8" /><title>cek impor</title></head>
+  <body>
+    <pre id="out">memuat…</pre>
+    <script type="module">
+      const out = document.getElementById('out');
+      const log = (...a) => (out.textContent += '\n' + a.join(' '));
+      try {
+        const { bacaXlsx, bacaTabel } = await import('/src/lib/sticker/impor-nama.ts');
+        const resp = await fetch('/temp-nama.xlsx');
+        const buf = new Uint8Array(await resp.arrayBuffer());
+        const tabel = await bacaXlsx(buf);
+        log('baris tabel:', tabel.length);
+        const tanpaOpsi = bacaTabel(tabel);
+        log('tanpa buangDuplikat:', tanpaOpsi.nama.length, 'nama |', tanpaOpsi.dilewati.length, 'dilewati');
+        const unik = bacaTabel(tabel, { buangDuplikat: true });
+        log('buangDuplikat:', unik.nama.length, 'nama |', unik.dilewati.length, 'dilewati');
+        log('alasan dilewati:', JSON.stringify([...new Set(unik.dilewati.map((d) => d.alasan))]));
+        log('contoh dilewati:', JSON.stringify(unik.dilewati.slice(0, 5)));
+        document.title = 'SIAP';
+      } catch (e) {
+        log('GAGAL:', e.message, e.stack);
+        document.title = 'GAGAL';
+      }
+    </script>
+  </body>
+</html>

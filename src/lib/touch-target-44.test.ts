@@ -132,3 +132,36 @@ test('nav desktop diperluas ke 44px tanpa mengubah tinggi visual', () => {
   assert.ok(/relative/.test(potongan), 'tautan nav harus `relative` agar ::before bekerja');
   assert.ok(/h-9/.test(potongan), 'tinggi visual nav tidak boleh berubah (tetap h-9)');
 });
+
+test('nav sidebar admin diperluas ke 44px tanpa mengubah tata letak', () => {
+  /*
+   * DIUKUR di browser (1280px, iframe `/admin/stiker`): 29 tautan sidebar
+   * ber-tinggi 36px dan TIDAK punya perluasan `::before` sama sekali —
+   * `position: static`, `content: none`. Artinya seluruh navigasi admin
+   * melanggar target sentuh 44px, dan tes 44px yang ada tidak menangkapnya
+   * karena hanya memeriksa header & footer publik.
+   *
+   * Perbaikan memakai pola yang sama seperti nav publik: `::before`
+   * transparan ber-absolute, sehingga tata letak tidak bergeser sedikit pun.
+   */
+  const shell = readFileSync(join(akar, 'src', 'components', 'layout', 'AdminShell.tsx'), 'utf8');
+  /* Sidebar memakai ADMIN_NAV.filter(...).map — bukan ADMIN_NAV.map. */
+  const mulai = shell.indexOf('ADMIN_NAV.filter');
+  assert.ok(mulai >= 0, 'ADMIN_NAV.filter tidak ditemukan di AdminShell.tsx');
+  const potongan = shell.slice(mulai, mulai + 1600);
+
+  assert.ok(/relative/.test(potongan), 'tautan sidebar harus `relative` agar ::before bekerja');
+  assert.ok(
+    /before:h-11/.test(potongan),
+    'tautan sidebar butuh `before:h-11` (44px) sebagai area tangkap',
+  );
+  assert.ok(
+    /before:content-\[\x27\x27\]/.test(potongan),
+    '`::before` tanpa `content` tidak pernah dirender',
+  );
+  /*
+   * Tinggi visual TIDAK boleh ikut membesar: pengguna sudah menyetujui
+   * tata letak sidebar. `py-2` + `text-sm` = 36px yang terlihat.
+   */
+  assert.ok(/py-2/.test(potongan), 'tinggi visual sidebar tidak boleh berubah');
+});

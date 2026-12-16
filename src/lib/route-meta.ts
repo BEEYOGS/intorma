@@ -150,6 +150,11 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/vendor': { title: `Vendor — Admin ${SITE_NAME}`, description: 'Pemasok dan mitra produksi in.torma.', noindex: true },
   '/admin/login': { title: `Masuk Admin — ${SITE_NAME}`, description: 'Masuk ke konsol admin in.torma.', noindex: true },
   '/admin/tools': { title: `Studio Desain — Admin ${SITE_NAME}`, description: 'Kalkulator cetak, imposition, dan alat bantu desainer in.torma.', noindex: true },
+  '/admin/stiker': {
+    title: `Alat Stiker — Admin ${SITE_NAME}`,
+    description: 'Cetak stiker nama dari berkas XLSX/CSV ke PDF vektor berfont tertanam, siap dibuka di CorelDRAW.',
+    noindex: true,
+  },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },
   '/admin/sistem': { title: `Sistem & Kapasitas — Admin ${SITE_NAME}`, description: 'Status build, database, gateway, PWA, dan beban produksi studio.', noindex: true },
   '/admin/analitik': { title: `Analitik — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
