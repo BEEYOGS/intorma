@@ -155,6 +155,11 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
     description: 'Cetak stiker nama dari berkas XLSX/CSV ke PDF vektor berfont tertanam, siap dibuka di CorelDRAW.',
     noindex: true,
   },
+  '/admin/qr': {
+    title: `Alat QR & Barcode — Admin ${SITE_NAME}`,
+    description: 'Cetak banyak QR Code dan barcode Code 128 sebagai SVG vektor, satu kode per baris data, siap CorelDRAW.',
+    noindex: true,
+  },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },
   '/admin/sistem': { title: `Sistem & Kapasitas — Admin ${SITE_NAME}`, description: 'Status build, database, gateway, PWA, dan beban produksi studio.', noindex: true },
   '/admin/analitik': { title: `Analitik — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },

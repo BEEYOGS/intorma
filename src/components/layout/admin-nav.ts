@@ -14,6 +14,7 @@ import {
   MessageSquareQuote,
   MessagesSquare,
   PenTool,
+  QrCode,
   Settings2,
   ShoppingCart,
   Sticker,
@@ -30,6 +31,7 @@ export type AdminNavKey =
   | 'field'
   | 'tools'
   | 'stiker'
+  | 'qr'
   | 'physics'
   | 'orders'
   | 'messages'
@@ -99,6 +101,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: Sticker,
     keywords: ['stiker', 'nama', 'undangan', 'label', 'pdf', 'corel', 'excel', 'xlsx', 'price tag'],
+  },
+  {
+    key: 'qr',
+    href: '/admin/qr',
+    label: 'QR & Barcode',
+    group: 'Produksi',
+    icon: QrCode,
+    keywords: ['qr', 'barcode', 'code 128', 'presensi', 'label', 'undangan', 'sku'],
   },
   {
     key: 'physics',

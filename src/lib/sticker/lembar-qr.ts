@@ -37,6 +37,8 @@ export interface OpsiLembarQr {
   koreksi?: OpsiQr['koreksi'];
   /** Zona tenang dalam modul. Default 4 (standar). */
   zonaTenang?: number;
+  /** Jarak antar sel (mm). Default 1 — samakan dengan jarak grid agar garis potong pas. */
+  jarakMm?: number;
   /** Indeks lembar (0-based). */
   halaman: number;
   /** Gambar kotak potong tipis di sekeliling sel. */
@@ -114,6 +116,7 @@ export function buatLembarQr(opsi: OpsiLembarQr, daftar: DataQr[]): HasilLembarQ
   const koreksi = opsi.koreksi ?? 'M';
   const ukuranKetPt = opsi.ukuranKeteranganPt ?? 0;
   const jarakKetMm = opsi.jarakKeteranganMm ?? 1.5;
+  const jarakMm = opsi.jarakMm ?? 1;
 
   /*
    * `halaman` WAJIB ada. Tanpa ini, `opsi.halaman` bernilai `undefined`,
@@ -170,8 +173,8 @@ export function buatLembarQr(opsi: OpsiLembarQr, daftar: DataQr[]): HasilLembarQ
     const slot = i - awal;
     const kolom = slot % t.kolom;
     const baris = Math.floor(slot / t.kolom);
-    const x0 = t.marginX + kolom * (opsi.ukuranMm + 1);
-    const y0 = t.marginY + baris * (opsi.ukuranMm + 1);
+    const x0 = t.marginX + kolom * (opsi.ukuranMm + jarakMm);
+    const y0 = t.marginY + baris * (opsi.ukuranMm + jarakMm);
 
     /* QR diletakkan di tengah sel. */
     const qx = x0 + (ukuran - sisi) / 2;
