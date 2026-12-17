@@ -129,3 +129,40 @@ test('barcode tidak bergantung pada lebar tinggi yang dipakai bobot modul', () =
   assert.equal((a.match(/z/g) ?? []).length, (b.match(/z/g) ?? []).length, 'jumlah bar sama');
   assert.equal(h.totalModul, kodekanCode128('KODE-2026').totalModul);
 });
+
+test('checksum Code 128 dihitung dengan bobot posisi mulai 1 (bukan 0)', () => {
+  /*
+   * MUTASI-O1 (menggeser bobot posisi menjadi i-1) LOLOS dari seluruh tes
+   * awal: semuanya hanya memeriksa STRUKTUR (jumlah elemen, bar-spasi
+   * bergantian, Stop di akhir), tidak ada yang memeriksa NILAI CHECKSUM.
+   * Padahal checksum salah = barcode TIDAK TERBACA pemindai.
+   *
+   * Dihitung tangan untuk "A" (nilai 33, Start B 104):
+   *   checksum = (104 + 33*1) mod 103 = 137 mod 103 = 34
+   * Simbol ke-4 dari 4 adalah checksum. Ambil 6 elemen ke-3 (indeks 12..17)
+   * lalu cocokkan dengan POLA[34] = '122231'.
+   */
+  const h = kodekanCode128('A');
+  assert.equal(h.modul.length, 6 + 6 + 6 + 7, 'start(6) + data(6) + checksum(6) + stop(7) elemen');
+
+  /* Nilai tiap simbol dibaca urut: 6 elemen = 1 simbol. */
+  const pola = [];
+  for (let i = 0; i + 6 <= h.modul.length - 7; i += 6) {
+    pola.push(h.modul.slice(i, i + 6).map((m) => m.lebar).join(''));
+  }
+  assert.equal(pola.length, 3, 'star + 1 data + checksum');
+  assert.equal(pola[0], '211214', 'pola Start B (104)');
+  assert.equal(pola[1], '111323', 'pola nilai 33 = huruf A di set B');
+  assert.equal(pola[2], '131123', 'pola checksum 34 untuk "A"');
+
+  /* Satu contoh lebih panjang: "AB" (nilai 33, 34; Start 104).
+     checksum = (104 + 33*1 + 34*2) mod 103 = 205 mod 103 = 102 -> POLA[102] = '411131' */
+  const ab = kodekanCode128('AB');
+  const polaAb = [];
+  for (let i = 0; i + 6 <= ab.modul.length - 7; i += 6) {
+    polaAb.push(ab.modul.slice(i, i + 6).map((m) => m.lebar).join(''));
+  }
+  assert.equal(polaAb[1], '111323', 'nilai 33 = huruf A');
+  assert.equal(polaAb[2], '131123', 'nilai 34 = huruf B');
+  assert.equal(polaAb[3], '411131', 'checksum 102 untuk "AB" (pola 411131)');
+});
