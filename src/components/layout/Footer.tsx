@@ -36,17 +36,13 @@ export function Footer() {
             <AppLink href="/" aria-label="in.torma beranda" className="relative inline-flex items-center before:absolute before:-inset-y-3 before:inset-x-0 before:content-['']">
               <BrandLogo className="h-6 w-auto" />
             </AppLink>
-            <div className="mt-4 flex items-center gap-1.5" aria-hidden="true">
-              {['var(--brand-1)', 'var(--brand-2)', 'var(--brand-3)', 'var(--brand-4)', 'var(--brand-5)'].map(
-                (ink) => (
-                  <span key={ink} className="size-2 rounded-full" style={{ background: ink }} />
-                ),
-              )}
-              <span className="ml-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                CMYK studio
-              </span>
-            </div>
-            <p className="mt-5 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
+            {/*
+             * Deretan titik tinta CMYK + label "CMYK studio" DIHAPUS atas
+             * permintaan pemilik ("itu hapus aja"). Deretan titik dekoratif itu
+             * tidak menyampaikan informasi apa pun kepada pelanggan dan hanya
+             * menambah kebisingan di kaki halaman.
+             */}
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
               Studio desain grafis dan produksi cetak di Indonesia. Spesifikasi jelas, kalkulasi
               harga terbuka sebelum memesan, dan pelacakan progres dalam satu alur.
             </p>

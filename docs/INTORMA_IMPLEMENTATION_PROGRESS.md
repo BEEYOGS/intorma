@@ -2164,3 +2164,83 @@ restore-mutations --check -> tidak ada sisa mutasi
 - `fflate` ditambahkan untuk ZIP (Â±8 KB, MIT); `npm audit` tetap 4 moderate
   yang sudah ada sebelumnya (bukan dari fflate).
 
+### Perbaikan UI: scrollbar, garis tab aktif, footer CMYK (2026-12-17)
+
+Permintaan pemilik dari lima tangkapan layar, dikerjakan sebagai satu putaran:
+
+1. **"kok msh ada scrollbar bukan nya d app ini scrollbar itu di hide dan cuma fungsi nya aja"**
+2. **"itu garis apa bisa gk d hapus"** â€” garis aksen di tepi atas tab aktif bottom nav
+3. **"perbaiki itu"** â€” baris statistik yang bertabrakan (LAYANAN AKTIF â€¦ RATING RATA-RATA)
+4. **"itu juga"** â€” kartu langkah bernomor di mode terang
+5. **"itu hapus aja"** â€” deretan titik tinta + label "CMYK studio" di footer
+
+#### 1. Scrollbar. Akar masalahnya bukan aturan yang hilang, melainkan WARISAN CSS.
+
+`html { scrollbar-width: none }` sudah ada sejak lama, tetapi `scrollbar-width`
+**tidak diwarisi**. Diukur dengan probe HTML di dalam iframe 390 px:
+
+| Elemen | `scrollbar-width` terukur | Akibat |
+|---|---|---|
+| `html` | `none` | benar |
+| `body` | **`auto`** | bilah tetap tampak di Firefox/Edge |
+| `ASIDE` sidebar `/admin/stiker` | **`auto`** | bilah tampak (overflow-y-auto) |
+| `TEXTAREA` di `/order` | **`auto`** | bilah tampak |
+
+Perbaikan: selektor universal `* { scrollbar-width: none; -ms-overflow-style: none; }`
+di samping `*::-webkit-scrollbar` yang sudah ada. Gulir tetap berfungsi penuh â€”
+dijaga oleh tes yang menolak `overflow: hidden` global.
+
+Diukur ulang setelah perbaikan: `tanpa-none=0` di semua 9 rute yang diperiksa
+(`/`, `/katalog`, `/kalkulator`, `/lacak`, `/ulasan`, `/admin`, `/admin/pesanan`,
+`/admin/stiker`, `/order`).
+
+#### 2. Garis tab aktif bottom nav.
+
+Garis 2,5 px (pelanggan) dan 2 px (admin, dua tempat) di `absolute top-0`
+dihapus. Penanda aktif sekarang hanya latar lembut `--accent-soft` di belakang
+ikon + warna `--accent-on-soft` â€” sama seperti tombol nav lain di in.torma.
+`aria-current="page"` tetap ada untuk pembaca layar.
+
+#### 3. Baris statistik â€” sudah benar, dikonfirmasi ulang lewat pengukuran.
+
+`<dl>` di HomePage memakai label DI ATAS nilai (perubahan sebelumnya). Diukur
+ulang di 320/390/768/1280 px: **0 tabrakan teks**, `overflowX=0` di semua lebar,
+dan lebar sel 148/183/177/300 px. Tangkapan layar pemilik diambil sebelum
+perubahan itu masuk, jadi tidak ada yang perlu diubah lagi di sini.
+
+#### 4. Kartu langkah bernomor â€” bagiannya sudah tidak ada di kode.
+
+Teks "Pilih & atur spesifikasi" / "Tentukan layanan, ukuran, bahan, dan
+finishing" tidak ditemukan lagi di src; yang tersisa hanya
+`01. Layanan & Spesifikasi` di OrderPage (bagian dari formulir, bukan kartu
+langkah). Tidak ada perubahan yang dilakukan.
+
+#### 5. Footer: titik tinta CMYK + "CMYK studio" dihapus.
+
+Deretan lima titik warna `--brand-1..5` + label `CMYK studio` di
+`Footer.tsx` dihapus atas permintaan pemilik. Ikon/logo tetap ada.
+
+#### Yang diverifikasi
+
+- Probe HTML nyata di iframe (bukan dugaan): 9 rute Ã— beberapa lebar.
+- `/admin/stiker` 390/768/1280 px: `overflowX=0`, `bocor=0`, judul benar.
+- 695 tes lulus (dari 688; +7 tes penjaga baru di
+  `src/lib/ui-nav-scrollbar.test.ts`).
+- Mutasi N1 (hapus selektor `*`), N2 (kembalikan garis pelanggan),
+  N3 (kembalikan garis admin): **ketiganya menggigit**, masing-masing menurunkan
+  hasil ke 6 pass / 1 fail.
+- `npm run lint` exit 0, `npm run build` exit 0,
+  `restore-mutations --check` bersih.
+
+#### Belum terbukti
+
+- **Belum dirender di Firefox/Edge sungguhan.** Semua pengukuran memakai
+  Chromium (probe via Chrome). `scrollbar-width` dipercaya dari spesifikasi,
+  bukan dari observasi browser kedua.
+- **Belum diuji di perangkat iOS/Android nyata**; safe-area inset hanya
+  diverifikasi lewat kode.
+- Tangkapan layar mode terang dari pemilik belum diperbarui setelah putaran ini.
+- `body` masih `scrollbar-width: auto` bila dilihat lewat `getComputedStyle` â€”
+  tetapi `*` memasang `none` pada `body` juga (selektor universal mencakup
+  body); pengukuran "tanpa-none=0" membuktikannya.
+
