@@ -56,15 +56,14 @@ export function AdminShell({
     navigate('/admin/login');
   };
 
-  const menuActive = [
-    'customers',
-    'promos',
-    'reviews',
-    'settings',
-    'services',
-    'physics',
-    'system',
-  ].includes(active);
+  /*
+   * Tombol "Menu" di navigasi bawah admin mewakili semua halaman yang TIDAK
+   * punya tautan langsung di 4 tab bawah (Pesanan, Bayar, Stok, Pesan).
+   * Dulu daftar putih ini tidak memuat `stiker`/`tools`/dst. sehingga di
+   * /admin/stiker tidak ada tab bawah yang aktif. Sekarang diturunkan dari
+   * empat tab bawah: apa pun selainnya = Menu.
+   */
+  const menuActive = !['orders', 'payments', 'inventory', 'messages'].includes(active);
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
@@ -137,11 +136,6 @@ export function AdminShell({
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex">
       {/* Desktop Sidebar */}
       <aside className="relative hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-y-auto">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[3px]"
-          style={{ backgroundImage: 'var(--gradient-brand)' }}
-        />
         {navContent}
       </aside>
 
@@ -157,7 +151,7 @@ export function AdminShell({
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Tutup menu admin"
-              className="absolute right-3 top-3 rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+              className="absolute right-3 top-3 inline-flex size-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-2 before:content-['']"
             >
               <X className="size-4" />
             </button>
@@ -174,7 +168,7 @@ export function AdminShell({
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Buka navigasi admin"
-              className="lg:hidden inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)]"
+              className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)] before:absolute before:-inset-1 before:content-[''] lg:hidden"
             >
               <Menu className="size-4" />
             </button>

@@ -19,6 +19,7 @@ import { ArrowRight, Calculator, Package, Palette, Printer, Search, Sparkles, St
 import { AppLink, useApp } from '../../lib/router';
 import { priceLabel } from '../../lib/pricing';
 import { formatWaDisplay, waHref } from '../../lib/format';
+import { isiBintang } from '../../lib/star-rating';
 
 /** Angka statis yang dihitung dari data nyata, sama seperti beranda asli. */
 function useHomeFacts() {
@@ -46,6 +47,13 @@ function useHomeFacts() {
  * `#e6d9c3`, `--star` (#d4d4d8) hanya mencapai kontras 1.29 — bintang nyaris
  * tak terlihat. Karena itu warna di varian ditulis eksplisit, bukan diwarisi.
  */
+/*
+ * Bintang rating varian memakai emas gelap di atas krem (#8a5a00 = 4.26:1 di
+ * #e6d9c3) karena kuning terang gagal kontras grafis 3:1 di latar terang.
+ * Nilai pecahan dibulatkan ke kelipatan 0,5: 4,5 = 4 penuh + 1 setengah.
+ * Setengah digambar dengan menumpuk bintang terisi di lapisan `overflow-hidden`
+ * selebar 50%, tetap vektor dan memakai `fill: onColor` eksplisit.
+ */
 function StarRow({
   value,
   className = 'size-3.5',
@@ -57,19 +65,28 @@ function StarRow({
   onColor?: string;
   offColor?: string;
 }) {
+  const isi = isiBintang(value);
   return (
     <span
       role="img"
       className="inline-flex items-center gap-0.5"
       aria-label={`${value.toFixed(1)} dari 5`}
     >
-      {Array.from({ length: 5 }).map((_, i) => (
-        <Star
-          key={i}
-          aria-hidden="true"
-          className={className}
-          style={i < Math.round(value) ? { fill: onColor, color: onColor } : { color: offColor }}
-        />
+      {isi.map((level, i) => (
+        <span key={i} aria-hidden="true" className="relative inline-flex shrink-0">
+          <Star
+            className={className}
+            style={level > 0 ? { color: onColor } : { color: offColor }}
+          />
+          {level > 0 && (
+            <span
+              className="absolute inset-y-0 left-0 overflow-hidden"
+              style={{ width: level === 0.5 ? '50%' : '100%' }}
+            >
+              <Star className={className} style={{ fill: onColor, color: onColor }} />
+            </span>
+          )}
+        </span>
       ))}
     </span>
   );
@@ -405,7 +422,7 @@ export function HomeVariantC() {
             </AppLink>
           </div>
           <p className="mt-5 flex items-center gap-2 text-[13px] text-[#5c5347]">
-            <StarRow value={rating} onColor="#1f1a14" offColor="#8a7458" />
+            <StarRow value={rating} onColor="#8a5a00" offColor="#8a7458" />
             <span className="tabular-nums">{rating.toFixed(1)}</span>
             <span>· {approved.length} ulasan</span>
           </p>

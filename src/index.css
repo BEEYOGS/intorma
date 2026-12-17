@@ -40,7 +40,12 @@
   --brand-3-soft: rgba(82, 82, 91, 0.08);
   --brand-4: #71717a;
   --brand-4-soft: rgba(113, 113, 122, 0.1);
-  --star: #52525b;
+  /*
+   * Bintang rating = aksen kuning (amber) Geist, bukan abu-abu.
+   * Sebagai grafik (WCAG 1.4.11) wajib >= 3:1 di atas --bg (#fafafa = 4.72),
+   * --bg-subtle (#f4f4f5 = 4.48), dan --surface (#ffffff = 4.92).
+   */
+  --star: #a16207;
   --brand-5: #27272a;
   --brand-5-soft: rgba(39, 39, 42, 0.08);
 
@@ -164,7 +169,8 @@ html.dark {
   --brand-3-soft: rgba(161, 161, 170, 0.12);
   --brand-4: #71717a;
   --brand-4-soft: rgba(113, 113, 122, 0.14);
-  --star: #d4d4d8;
+  /* Kuning rating di permukaan gelap: 11.92:1 di #09090b, 10.61:1 di #18181b. */
+  --star: #fbbf24;
   --brand-5: #f4f4f5;
   --brand-5-soft: rgba(244, 244, 245, 0.12);
 
@@ -235,9 +241,15 @@ html.dark {
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
-    scrollbar-gutter: stable;
+    /*
+     * Bilah gulir disembunyikan TANPA mematikan fungsi gulir: halaman tetap
+     * bisa digulir lewat roda mouse, sentuhan, keyboard, dan scrollIntoView.
+     * `scrollbar-gutter: stable` ikut dihapus karena tidak ada guter yang perlu dicadangkan.
+     * Firefox/Edge lama memakai `scrollbar-width`/`-ms-overflow-style`; Chromium/Safari
+     * memakai aturan `*::-webkit-scrollbar` di bawah.
+     */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   html.dark body {
@@ -270,23 +282,15 @@ html.dark {
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  /*
+   * Sembunyikan bilah gulir di semua elemen (termasuk kontainer gulir dalam
+   * seperti panel admin & modal), tetapi JANGAN `overflow: hidden` — gulir tetap
+   * berfungsi penuh. `width/height: 0` untuk browser yang mengabaikan `display`.
+   */
   *::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  *::-webkit-scrollbar-thumb {
-    border: 3px solid var(--bg);
-    border-radius: 9999px;
-    background: var(--border-strong);
-  }
-
-  *::-webkit-scrollbar-thumb:hover {
-    background: var(--accent);
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   ::selection {

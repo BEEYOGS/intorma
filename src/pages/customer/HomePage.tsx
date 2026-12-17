@@ -7,7 +7,6 @@ import {
   Printer,
   Sparkles,
   Star,
-  Timer,
   Wallet,
 } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
@@ -24,6 +23,7 @@ import { NumberTicker } from '../../components/ui/magic/number-ticker';
 import { MagicCard } from '../../components/ui/magic/magic-card';
 import { BlurFade } from '../../components/ui/magic/blur-fade';
 import { GlowCard } from '../../components/ui/nyx/glow-card';
+import { isiBintang } from '../../lib/star-rating';
 import { ShiningCard } from '../../components/ui/nyx/shining-card';
 import { HaloRing } from '../../components/ui/nyx/halo-ring';
 import { GrainyBackground } from '../../components/ui/nyx/grainy-background';
@@ -45,37 +45,6 @@ const CATEGORY_STYLE: Record<
   print: { label: 'Cetak', color: 'var(--brand-3)', soft: 'var(--brand-3-soft)', icon: Printer },
   other: { label: 'Lainnya', color: 'var(--text-secondary)', soft: 'var(--brand-4-soft)', icon: Sparkles },
 };
-
-const WORKFLOW_STEPS = [
-  {
-    num: '01',
-    title: 'Pilih & atur spesifikasi',
-    desc: 'Tentukan layanan, ukuran, bahan, dan finishing yang kamu butuhkan.',
-    color: '#fafafa',
-    icon: Palette,
-  },
-  {
-    num: '02',
-    title: 'Lihat total otomatis',
-    desc: 'Rincian biaya dan estimasi hari kerja muncul seketika, tanpa menebak.',
-    color: '#d4d4d8',
-    icon: Timer,
-  },
-  {
-    num: '03',
-    title: 'Bayar & konfirmasi',
-    desc: 'Transfer sesuai tagihan, lalu konfirmasi lewat halaman lacak atau WhatsApp.',
-    color: '#a1a1aa',
-    icon: Wallet,
-  },
-  {
-    num: '04',
-    title: 'Produksi & pantau',
-    desc: 'Ikuti progres tiap tahap sampai pesanan siap dikirim ke lokasimu.',
-    color: '#f4f4f5',
-    icon: Printer,
-  },
-];
 
 const REASONS = [
   {
@@ -108,19 +77,29 @@ const REASONS = [
   },
 ];
 
+/**
+ * Bintang rating kuning dengan dukungan SETENGAH bintang.
+ *
+ * Nilai dibulatkan ke kelipatan 0,5 terdekat (4,5 = 4 penuh + 1 setengah).
+ * Setengah digambar dengan menumpuk bintang kosong dan bintang terisi di
+ * dalam lapisan `overflow-hidden` selebar 50% — tetap vektor, tanpa gambar.
+ */
 function Stars({ value, className = 'size-3.5' }: { value: number; className?: string }) {
+  const isi = isiBintang(value);
   return (
     <span className="inline-flex items-center gap-0.5" role="img" aria-label={value.toFixed(1) + ' dari 5'}>
-      {Array.from({ length: 5 }).map((_, index) => (
-        <Star
-          key={index}
-          aria-hidden="true"
-          className={
-            index < Math.round(value)
-              ? className + ' fill-[var(--star)] text-[var(--star)]'
-              : className + ' text-[var(--border-strong)]'
-          }
-        />
+      {isi.map((level, index) => (
+        <span key={index} aria-hidden="true" className="relative inline-flex shrink-0">
+          <Star className={className + ' text-[var(--border-strong)]'} />
+          {level > 0 && (
+            <span
+              className="absolute inset-y-0 left-0 overflow-hidden"
+              style={{ width: level === 0.5 ? '50%' : '100%' }}
+            >
+              <Star className={className + ' fill-[var(--star)] text-[var(--star)]'} />
+            </span>
+          )}
+        </span>
       ))}
     </span>
   );
@@ -319,8 +298,14 @@ export function HomePage() {
           {stats.map((stat, index) => (
             <div
               key={stat.label}
+              /*
+               * Label di ATAS nilai (bukan kiri-kanan): pada 320/390 px kolom
+               * hanya ~142–190 px, sehingga "1 hari" / "ULASAN KLIEN" bertabrakan
+               * bila dipaksa satu baris. Tumpuk vertikal supaya tidak pernah
+               * saling menimpa dan tetap mudah dipindai.
+               */
               className={
-                'flex items-center justify-between gap-3 py-3.5 sm:py-4 ' +
+                'flex min-w-0 flex-col justify-center gap-1 py-3.5 sm:py-4 ' +
                 (index % 2 === 1 ? 'pl-4 sm:pl-6 ' : 'pr-4 sm:pr-6 ') +
                 (index > 0 ? 'border-l border-[var(--border)] ' : '') +
                 (index > 1 ? 'max-sm:border-t ' : '')
@@ -329,7 +314,7 @@ export function HomePage() {
               <dt className="font-mono text-[9px] uppercase leading-tight tracking-[0.1em] text-[var(--text-muted)] sm:text-[10px]">
                 {stat.label}
               </dt>
-              <dd className="shrink-0 font-display text-base font-semibold tabular-nums tracking-tight sm:text-lg">
+              <dd className="min-w-0 font-display text-base font-semibold tabular-nums tracking-tight sm:text-lg">
                 <NumberTicker
                   value={stat.value}
                   decimalPlaces={stat.decimals}
@@ -456,64 +441,6 @@ export function HomePage() {
                 </BlurFade>
               );
             })}
-          </div>
-        </section>
-
-        {/* ---------------- Alur kerja ---------------- */}
-        <section className="relative overflow-hidden bg-[var(--text-primary)] text-[var(--bg)]">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-70"
-            style={{ backgroundImage: 'var(--gradient-mesh)' }}
-          />
-          <div
-            aria-hidden="true"
-            className="surface-grid pointer-events-none absolute inset-0 opacity-[0.18] invert"
-          />
-          <div className="shell relative py-16 md:py-24">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--bg)]/75">
-                  Alur kerja
-                </p>
-                <h2 className="display-2 mt-3 text-balance">Empat langkah, tanpa drama.</h2>
-              </div>
-              <p className="max-w-sm text-sm leading-relaxed text-[var(--bg)]/65">
-                Setiap pesanan punya spesifikasi tertulis dan status yang bisa kamu pantau sendiri.
-              </p>
-            </div>
-
-            <ol className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-              {WORKFLOW_STEPS.map((step, index) => {
-                const Icon = step.icon;
-                return (
-                  <li key={step.num} className="group relative border-t border-[var(--bg)]/15 pt-5">
-                    <BlurFade delay={index * 0.05}>
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-px left-0 h-px w-12 transition-[width] duration-500 group-hover:w-24"
-                        style={{ background: step.color }}
-                      />
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="inline-flex size-8 items-center justify-center rounded-lg bg-[var(--bg)]/10"
-                          style={{ color: step.color }}
-                        >
-                          <Icon className="size-4" />
-                        </span>
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--bg)]/50">
-                          {step.num}
-                        </span>
-                      </div>
-                      <h3 className="mt-4 font-display text-lg font-semibold tracking-[-0.02em]">
-                        {step.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-[var(--bg)]/65">{step.desc}</p>
-                    </BlurFade>
-                  </li>
-                );
-              })}
-            </ol>
           </div>
         </section>
 

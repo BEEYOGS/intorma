@@ -30,11 +30,6 @@ export function Footer() {
 
   return (
     <footer className="no-print relative overflow-hidden border-t border-[var(--border)] bg-[var(--bg-subtle)]">
-      <span
-        aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-[3px]"
-        style={{ backgroundImage: 'var(--gradient-brand)' }}
-      />
       <div className="shell relative pb-28 pt-14 md:pb-16 md:pt-20">
         <div className="grid grid-cols-2 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="col-span-2 lg:col-span-5">

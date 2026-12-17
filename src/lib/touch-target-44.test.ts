@@ -165,3 +165,28 @@ test('nav sidebar admin diperluas ke 44px tanpa mengubah tata letak', () => {
    */
   assert.ok(/py-2/.test(potongan), 'tinggi visual sidebar tidak boleh berubah');
 });
+
+test('tombol toggle menu & tutup overlay admin diperluas ke 44px lewat ::before', () => {
+  /*
+   * Diukur di browser: tombol menu `size-9` = 36px dan tombol tutup
+   * `size-7` = 28px. Perluasan `before:-inset-1` (4px tiap sisi) dan
+   * `before:-inset-2` (8px tiap sisi) membuat area tangkap 44px tanpa
+   * mengubah ukuran visual header/overlay.
+   */
+  const shell = readFileSync(join(akar, 'src', 'components', 'layout', 'AdminShell.tsx'), 'utf8');
+
+  const buka = shell.split('\n').find((b) => b.includes('aria-label="Buka navigasi admin"')) ?? '';
+  const barisBuka = shell.slice(shell.indexOf('aria-label="Buka navigasi admin"'), shell.indexOf('aria-label="Buka navigasi admin"') + 700);
+  assert.ok(buka, 'tombol buka navigasi admin tidak ditemukan');
+  assert.match(barisBuka, /size-9\b/);
+  assert.match(barisBuka, /before:-inset-1\b/);
+  assert.match(barisBuka, /before:content-\[''\]|before:content-\[\x27\x27\]/);
+  assert.ok(36 + 2 * 4 >= 44, '36px + 2x4px harus >= 44px');
+
+  const barisTutup = shell.slice(shell.indexOf('aria-label="Tutup menu admin"'), shell.indexOf('aria-label="Tutup menu admin"') + 700);
+  assert.ok(barisTutup, 'tombol tutup menu admin tidak ditemukan');
+  assert.match(barisTutup, /size-7\b/);
+  assert.match(barisTutup, /before:-inset-2\b/);
+  assert.match(barisTutup, /before:content-\[''\]|before:content-\[\x27\x27\]/);
+  assert.ok(28 + 2 * 8 >= 44, '28px + 2x8px harus >= 44px');
+});

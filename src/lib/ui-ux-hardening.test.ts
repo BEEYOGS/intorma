@@ -28,6 +28,9 @@ const datePicker = baca('src/components/ui/DatePicker.tsx');
 const calendar = baca('src/components/ui/GeistCalendar.tsx');
 const printMockup = baca('src/components/ui/PrintMockup.tsx');
 const bcaSource = baca('src/components/ui/BcaBankCard.tsx');
+const footerSource = baca('src/components/layout/Footer.tsx');
+const adminShell = baca('src/components/layout/AdminShell.tsx');
+const mobileNav = baca('src/components/layout/MobileBottomNav.tsx');
 
 /** Ambil isi blok aturan CSS berdasarkan selektor persis. */
 function blokAturan(selektor: string): string {
@@ -147,14 +150,73 @@ test('kontainer halaman memberi ruang 8,7 cm di 360px tanpa overflow', () => {
   assert.match(track, /<BcaBankCard\s+compact/);
 });
 
-test('daftar workflow dan alasan di beranda memakai <li> sebagai anak langsung', () => {
-  assert.match(home, /<li key=\{step\.num\}[^>]*>\s*<BlurFade/);
-  assert.doesNotMatch(home, /<BlurFade key=\{step\.num\}/);
+test('beranda tidak lagi memuat bagian "Alur kerja"; daftar alasan tetap <li> + <BlurFade>', () => {
+  /*
+   * Pemilik meminta bagian "Alur kerja / Empat langkah, tanpa drama." dihapus.
+   * Tes ini menggigit bila bagian itu dikembalikan (konstanta, teks, atau
+   * langkahnya), sekaligus menjaga daftar "Kenapa in.torma" tetap valid.
+   */
+  assert.doesNotMatch(home, /WORKFLOW_STEPS/);
+  assert.doesNotMatch(home, /Alur kerja/);
+  assert.doesNotMatch(home, /Empat langkah/);
+  assert.doesNotMatch(home, /key=\{step\.num\}/);
+  assert.doesNotMatch(home, /\bTimer\b/);
+
   assert.match(home, /<li key=\{reason\.title\}[^>]*>\s*<BlurFade/);
   assert.doesNotMatch(home, /<BlurFade key=\{reason\.title\}/);
 });
 
-test('rating bintang memakai role="img" sebelum aria-label', () => {
+test('garis oranye 3px di header admin dan footer sudah dihapus', () => {
+  assert.doesNotMatch(footerSource, /h-\[3px\]/, 'footer tidak boleh punya garis dekoratif 3px');
+  assert.doesNotMatch(footerSource, /gradient-brand/, 'footer tidak boleh memakai gradien merek sebagai garis');
+  assert.doesNotMatch(adminShell, /h-\[3px\]/, 'sidebar admin tidak boleh punya garis dekoratif 3px');
+  assert.doesNotMatch(
+    adminShell,
+    /backgroundImage:\s*'var\(--gradient-brand\)'/,
+    'sidebar admin tidak boleh menyisipkan span latar gradien merek',
+  );
+});
+
+test('strip statistik beranda tidak menabrakkan label dan angka di layar sempit', () => {
+  /*
+   * Sebelum: sel `flex items-center justify-between gap-3` membuat "1 hari"
+   * menabrak "ULASAN KLIEN" pada 320/390 px. Sekarang label di ATAS angka
+   * (`flex min-w-0 flex-col`), sementara elemen semantik dl/dt/dd dan
+   * NumberTicker tetap dipakai.
+   */
+  assert.doesNotMatch(
+    home,
+    /flex items-center justify-between gap-3 py-3\.5 sm:py-4/,
+    'sel statistik lama yang bertabrakan tidak boleh kembali',
+  );
+  assert.match(
+    home,
+    /flex min-w-0 flex-col justify-center gap-1 py-3\.5 sm:py-4/,
+    'sel statistik harus menumpuk label di atas angka',
+  );
+  assert.match(home, /<dl\b/, 'strip statistik harus tetap memakai <dl>');
+  assert.match(home, /<dt\b/, 'label statistik harus tetap <dt>');
+  assert.match(home, /<dd\b/, 'angka statistik harus tetap <dd>');
+  assert.ok(home.includes('<NumberTicker'), 'angka statistik harus tetap memakai NumberTicker');
+});
+
+test('scrollbar disembunyikan tanpa mematikan fungsi gulir', () => {
+  // Buang komentar CSS dulu: prosa di dalam blok menyebut nama properti lama.
+  const html = blokAturan('html').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(html, /scrollbar-width:\s*none/, 'Firefox/standar: scrollbar-width harus none');
+  assert.match(html, /-ms-overflow-style:\s*none/, 'Edge lama: -ms-overflow-style harus none');
+  assert.doesNotMatch(html, /scrollbar-gutter:\s*stable/, 'gutter: stable tidak relevan saat scrollbar tersembunyi');
+  assert.doesNotMatch(html, /overflow(?:-y)?:\s*hidden/, 'html tidak boleh overflow:hidden (mematikan scroll)');
+
+  const webkit = blokAturan('*::-webkit-scrollbar');
+  assert.match(webkit, /display:\s*none/);
+  assert.match(webkit, /width:\s*0/);
+  assert.match(webkit, /height:\s*0/);
+  assert.doesNotMatch(css, /\*::-webkit-scrollbar-thumb\s*\{/, 'aturan thumb lama harus dihapus');
+  assert.doesNotMatch(css, /\*::-webkit-scrollbar-track\s*\{/, 'aturan track lama harus dihapus');
+});
+
+test('bintang rating memakai role="img" sebelum aria-label', () => {
   assert.match(
     home,
     /<span className="inline-flex items-center gap-0\.5" role="img" aria-label=\{value\.toFixed\(1\) \+ ' dari 5'\}>/,
@@ -228,6 +290,77 @@ test('tema terang: text-muted dan aksen di atas accent-soft lolos WCAG AA', () =
 test('heading pratinjau cetak tidak melompat dari h1 ke h3', () => {
   assert.doesNotMatch(printMockup, /<h3[^>]*>Pratinjau cetak<\/h3>/);
   assert.match(printMockup, /<h2[^>]*>Pratinjau cetak<\/h2>/);
+});
+
+test('rating kuning Geist: token --star kuning dan lolos kontras grafis 3:1 di dua tema', () => {
+  const terang = tokenTema(':root');
+  const gelap = tokenTema('html.dark');
+  const kuning = (hex: string) => {
+    const [r, g, b] = hexKeRgb(hex);
+    // Kuning/amber: merah > hijau > biru dengan selisih cukup dari abu-abu.
+    return r > g && g > b && r - b >= 60;
+  };
+
+  assert.ok(kuning(terang['--star']), `--star terang harus kuning, ditemukan ${terang['--star']}`);
+  assert.ok(kuning(gelap['--star']), `--star gelap harus kuning, ditemukan ${gelap['--star']}`);
+
+  for (const latar of ['--bg', '--surface', '--bg-subtle']) {
+    const rasioTerang = kontras(terang['--star'], terang[latar]);
+    assert.ok(
+      rasioTerang >= 3,
+      `--star terang di atas ${latar} hanya ${rasioTerang.toFixed(2)}:1 (< 3:1)`,
+    );
+    const rasioGelap = kontras(gelap['--star'], gelap[latar]);
+    assert.ok(
+      rasioGelap >= 3,
+      `--star gelap di atas ${latar} hanya ${rasioGelap.toFixed(2)}:1 (< 3:1)`,
+    );
+  }
+});
+
+test('bintang mendukung setengah bintang di beranda, ulasan, dan varian', () => {
+  /*
+   * Perilaku 4.5 -> 4 penuh + 1 setengah diuji murni di star-rating.test.ts.
+   * Di sini dipastikan ketiga komponen benar-benar memakai helper itu dan
+   * memotong lapisan isi 50%, bukan mundur ke Math.round / `star <= rating`.
+   */
+  assert.match(home, /import \{ isiBintang \} from '\.\.\/\.\.\/lib\/star-rating'/);
+  assert.match(home, /const isi = isiBintang\(value\)/);
+  assert.match(home, /level === 0\.5 \? '50%' : '100%'/);
+  assert.doesNotMatch(home, /index < Math\.round\(value\)/);
+
+  assert.match(reviews, /import \{ isiBintang \} from '\.\.\/\.\.\/lib\/star-rating'/);
+  assert.match(reviews, /const isi = isiBintang\(rating\)/);
+  assert.match(reviews, /level === 0\.5 \? '50%' : '100%'/);
+  assert.doesNotMatch(reviews, /star <= rating/);
+  assert.match(
+    reviews,
+    /<StarRow rating=\{stats\.average\} size="md" \/>/,
+    'rata-rata ulasan harus dikirim pecahan, bukan Math.round',
+  );
+  assert.doesNotMatch(reviews, /StarRow rating=\{Math\.round\(stats\.average\)\}/);
+  assert.match(
+    reviews,
+    /block h-full rounded-full bg-\[var\(--star\)\]/,
+    'bar distribusi ulasan harus memakai warna bintang kuning',
+  );
+  assert.doesNotMatch(reviews, /bg-\[image:var\(--gradient-warm\)\]/);
+
+  assert.match(variants, /import \{ isiBintang \} from '\.\.\/\.\.\/lib\/star-rating'/);
+  assert.match(variants, /const isi = isiBintang\(value\)/);
+  assert.match(variants, /level === 0\.5 \? '50%' : '100%'/);
+  assert.doesNotMatch(variants, /i < Math\.round\(value\)/);
+  assert.match(variants, /<StarRow value=\{rating\} onColor="#8a5a00" offColor="#8a7458" \/>/);
+});
+
+test('nav bawah seluler memakai lima tab dan menyembunyikan diri di halaman percakapan', () => {
+  assert.match(mobileNav, /grid h-\[60px\] max-w-lg grid-cols-5 items-stretch/);
+  for (const href of ['/', '/katalog', '/order', '/kalkulator', '/lacak']) {
+    assert.ok(mobileNav.includes(`href: '${href}'`), `tab ${href} hilang dari nav bawah`);
+  }
+  assert.match(mobileNav, /ariaLabel: 'Buat pesanan baru'/);
+  assert.match(mobileNav, /min-h-\[44px\]/);
+  assert.match(adminShell, /const menuActive = !\['orders', 'payments', 'inventory', 'messages'\]\.includes\(active\)/);
 });
 
 test('robots.txt tersedia dan valid untuk crawler', () => {

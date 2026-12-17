@@ -14,6 +14,7 @@ import { AppLink, useApp } from '../../lib/router';
 import { Select } from '../../components/ui/Input';
 import { StudioReply } from '../../components/ui/StudioReply';
 import { tanggal, waHref } from '../../lib/format';
+import { isiBintang } from '../../lib/star-rating';
 
 const PAGE_SIZE = 6;
 const RATING_FILTERS = ['all', 5, 4, 3, 2, 1] as const;
@@ -35,24 +36,40 @@ const ratingFilterLabels: Record<RatingFilter, string> = {
   1: '1 bintang',
 };
 
+/**
+ * Bintang rating kuning Geist dengan dukungan SETENGAH bintang.
+ * 4,5 = 4 penuh + 1 setengah; setengah = bintang terisi yang dipotong 50%.
+ */
 function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }) {
+  const isi = isiBintang(rating);
+  const ukuran = size === 'md' ? 'size-4' : 'size-3.5';
   return (
     <span
       role="img"
       className="inline-flex items-center gap-0.5 text-[var(--text-primary)]"
       aria-label={rating + ' dari 5 bintang'}
     >
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Star
-          key={star}
-          aria-hidden="true"
-          className={
-            (size === 'md' ? 'size-4 ' : 'size-3.5 ') +
-            (star <= rating
-              ? 'fill-current text-[var(--star)] drop-shadow-[0_1px_2px_rgba(217,119,6,0.28)]'
-              : 'text-[var(--border-strong)]')
-          }
-        />
+      {isi.map((level, index) => (
+        <span key={index} aria-hidden="true" className="relative inline-flex shrink-0">
+          <Star
+            className={
+              ukuran + (level > 0 ? ' text-[var(--star)]' : ' text-[var(--border-strong)]')
+            }
+          />
+          {level > 0 && (
+            <span
+              className="absolute inset-y-0 left-0 overflow-hidden"
+              style={{ width: level === 0.5 ? '50%' : '100%' }}
+            >
+              <Star
+                className={
+                  ukuran +
+                  ' fill-current text-[var(--star)] drop-shadow-[0_1px_2px_rgba(217,119,6,0.28)]'
+                }
+              />
+            </span>
+          )}
+        </span>
       ))}
     </span>
   );
@@ -180,7 +197,7 @@ export function ReviewsPage() {
                           {stats.average.toFixed(1)}
                         </p>
                         <div className="pb-1.5">
-                          <StarRow rating={Math.round(stats.average)} size="md" />
+                          <StarRow rating={stats.average} size="md" />
                           <p className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
                             {stats.total} ulasan
                           </p>
@@ -209,7 +226,7 @@ export function ReviewsPage() {
                               <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
                                 <span
                                   aria-hidden="true"
-                                  className="block h-full rounded-full bg-[image:var(--gradient-warm)]"
+                                  className="block h-full rounded-full bg-[var(--star)]"
                                   style={{ width: percent + '%' }}
                                 />
                               </span>
