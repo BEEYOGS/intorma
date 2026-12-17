@@ -115,6 +115,25 @@ export function buatLembarQr(opsi: OpsiLembarQr, daftar: DataQr[]): HasilLembarQ
   const ukuranKetPt = opsi.ukuranKeteranganPt ?? 0;
   const jarakKetMm = opsi.jarakKeteranganMm ?? 1.5;
 
+  /*
+   * `halaman` WAJIB ada. Tanpa ini, `opsi.halaman` bernilai `undefined`,
+   * `awal` menjadi NaN, dan perulangan `i = NaN` tidak pernah berjalan:
+   * hasilnya SVG berisi LEMBAR PUTIH dengan `jumlah: 0` dan TANPA galat.
+   *
+   * Saya menemui ini lewat skrip uji saya sendiri yang lupa mengisi
+   * `halaman` — dan skrip itu mencetak "QR digambar: 0" tanpa penjelasan.
+   * Pengguna akan mengalami hal yang sama jauh lebih mahal (mencetak 6 lembar
+   * kertas kosong). Karena itu nilai hilang ditolak keras, bukan dianggap 0.
+   */
+  if (!Number.isInteger(opsi.halaman) || opsi.halaman < 0) {
+    throw new RangeError(
+      `halaman harus bilangan bulat >= 0, dapat ${String(opsi.halaman)} — tanpa nilai ini lembar akan kosong`,
+    );
+  }
+  if (!Number.isFinite(ukuran) || ukuran <= 0) {
+    throw new RangeError(`ukuranMm harus > 0, dapat ${String(opsi.ukuranMm)}`);
+  }
+
   const lbrLembar = t.gridLebar + 2 * t.marginX;
   const tgiLembar = t.gridTinggi + 2 * t.marginY;
 

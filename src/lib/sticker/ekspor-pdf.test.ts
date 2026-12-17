@@ -4,9 +4,9 @@
  * Inilah pembuktian untuk keluhan pemilik: "saya buka d corel jadi nya cume
  * text dan minta jenis font pada corel".
  *
- * Cara memeriksanya tidak boleh "percaya" bahwa font sudah tertanam — berkas
+ * Cara memeriksanya tidak boleh "percaya" bahwa font sudah tertanam â€” berkas
  * PDF adalah teks + stream biner, jadi pemeriksaannya dilakukan pada BYTES:
- *   1. Harus ada `/FontFile2` (TrueType tertanam) — bukan `/Type1` base font.
+ *   1. Harus ada `/FontFile2` (TrueType tertanam) â€” bukan `/Type1` base font.
  *   2. `/BaseFont` harus menyebut `Geist`, BUKAN `Helvetica`/`Times`.
  *   3. `/Encoding /WinAnsiEncoding` tanpa font tertanam = tanda standard-14.
  */
@@ -41,7 +41,7 @@ test('font Geist tersedia & bisa dibaca opentype (prasyarat)', () => {
   assert.ok(f.numGlyphs > 900, `glyph terlalu sedikit: ${f.numGlyphs}`);
   assert.equal(f.unitsPerEm, 1000);
   /* Karakter Indonesia dasar harus ada, bukan .notdef */
-  for (const ch of ['A', 'a', 'é', '&', '.', ',', 'S', '/']) {
+  for (const ch of ['A', 'a', 'Ã©', '&', '.', ',', 'S', '/']) {
     assert.notEqual(f.charToGlyph(ch).index, 0, `glyph '${ch}' tidak ada (notdef)`);
   }
 });
@@ -51,7 +51,7 @@ test('font Geist tersedia & bisa dibaca opentype (prasyarat)', () => {
  * `/Type /ObjStm` (stream terkompresi Flate).
  *
  * KENAPA: percobaan pertama saya mencari `/FontFile2` di teks mentah dan
- * hasilnya 0 kemunculan — sempat terlihat seperti font tidak tertanam.
+ * hasilnya 0 kemunculan â€” sempat terlihat seperti font tidak tertanam.
  * Padahal pdf-lib mengemas kamus font ke ObjStm, sehingga `/FontFile2` dan
  * `/BaseFont` hanya terlihat setelah stream didekompres. Kesimpulan "belum
  * tertanam" hampir saya ambil dari pengukuran yang salah.
@@ -85,8 +85,8 @@ test('PDF memuat font TERTANAM, bukan standard-14', async () => {
   const hasil = await buatPdfStiker({
     tataLetak: t,
     stiker: {
-      lebarMm: 30,
-      tinggiMm: 60,
+      lebarMm: 60,
+      tinggiMm: 30,
       bentuk: 'lengkung',
       radiusMm: 2,
       latar: hexKeWarna('#ffffff'),
@@ -141,8 +141,8 @@ test('ukuran halaman PDF tepat 33 x 54 cm dalam mm', async () => {
   const hasil = await buatPdfStiker({
     tataLetak: t,
     stiker: {
-      lebarMm: 30,
-      tinggiMm: 60,
+      lebarMm: 60,
+      tinggiMm: 30,
       bentuk: 'persegi',
       radiusMm: 0,
       latar: hexKeWarna('#ffffff'),
@@ -167,9 +167,10 @@ test('ukuran halaman PDF tepat 33 x 54 cm dalam mm', async () => {
   assert.ok(Math.abs(height - 540) < 0.01, `tinggi halaman ${height} mm, harus 540`);
 });
 
-test('80 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
+test('85 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
   const t = hitungTataLetak();
-  assert.equal(t.perLembar, 80);
+  /* Dikoreksi: geometri sebenarnya 5 kolom x 17 baris = 85 (lihat geometry.test.ts). */
+  assert.equal(t.perLembar, 85);
 
   const fontBytes = new Uint8Array(readFileSync(FONT));
   const daftar = Array.from({ length: 452 }, (_, i) => ({ baris: [`Nama ${i + 1}`], ukuranPt: 11.5 }));
@@ -178,8 +179,8 @@ test('80 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
   const hasil = await buatPdfStiker({
     tataLetak: t,
     stiker: {
-      lebarMm: 30,
-      tinggiMm: 60,
+      lebarMm: 60,
+      tinggiMm: 30,
       bentuk: 'lengkung',
       radiusMm: 2,
       latar: null,
@@ -200,7 +201,7 @@ test('80 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
     },
   });
 
-  assert.equal(hasil.lembar, 6, '452 / 80 = 5,65 -> 6 lembar');
+  assert.equal(hasil.lembar, 6, '452 / 85 = 5,32 -> 6 lembar');
   assert.equal(hasil.stiker, 452);
   assert.equal(progresTerakhir, 1, 'progress callback harus selesai di 1');
 
@@ -208,18 +209,26 @@ test('80 stiker per lembar & 452 nama menjadi 6 lembar', async () => {
   assert.equal(doc.getPageCount(), 6);
 });
 
-test('stiker terakhir di lembar pertama berada di kolom 10 baris 8, bukan meluber', () => {
+test('stiker terakhir di lembar pertama berada di kolom 4 baris 16, bukan meluber', () => {
   const t = hitungTataLetak();
-  const i = 79; // stiker ke-80
+  const i = 84; // stiker ke-85 (terakhir di lembar pertama)
   const kolom = i % t.kolom;
   const baris = Math.floor(i / t.kolom);
-  assert.equal(kolom, 9, 'kolom terakhir = indeks 9 (10 kolom)');
-  assert.equal(baris, 7, 'baris terakhir = indeks 7 (8 baris)');
+  assert.equal(kolom, 4, 'kolom terakhir = indeks 4 (5 kolom)');
+  assert.equal(baris, 16, 'baris terakhir = indeks 16 (17 baris)');
 
-  const x = posisiX(kolom, t, 30);
-  const y = posisiY(baris, t, 60);
-  assert.ok(x + 30 <= 330, `tepi kanan ${x + 30} mm`);
-  assert.ok(y + 60 <= 540, `tepi bawah ${y + 60} mm`);
+  /*
+   * Dihitung langsung dari rumus grid, bukan lewat helper posisiX/posisiY
+   * yang sudah tidak ada di repo (tes lama memanggil fungsi yang lenyap, dan
+   * galatnya tidak pernah terlihat karena gate tes tidak menjelajahi
+   * src/lib/sticker/).
+   *
+   * Stiker 60 mm LEBAR x 30 mm TINGGI (landscape), jarak 1 mm.
+   */
+  const x = t.marginX + kolom * (60 + 1);
+  const y = t.marginY + baris * (30 + 1);
+  assert.ok(x + 60 <= 330, `tepi kanan ${x + 60} mm melewati 330 mm`);
+  assert.ok(y + 30 <= 540, `tepi bawah ${y + 30} mm melewati 540 mm`);
 });
 
 test('hexKeWarna tepat dan menolak nilai tidak sah', () => {

@@ -163,6 +163,29 @@ test('tanpa font keterangan, QR tetap dibuat dan keterangan dilewati', () => {
   assert.ok(!h.svg.includes('Tamu 1'), 'tanpa font, keterangan tidak digambar');
 });
 
+test('halaman HILANG ditolak keras, bukan menghasilkan lembar kosong', () => {
+  /*
+   * Kejadian nyata: skrip uji saya lupa mengisi `halaman`. `awal` menjadi NaN,
+   * perulangan tidak berjalan, dan hasilnya lembar PUTIH dengan jumlah 0 tanpa
+   * galat. Mencetak 6 lembar kertas kosong adalah kerugian yang jauh lebih
+   * mahal daripada pesan galat. Jadi nilai hilang harus dilempar.
+   */
+  const opsiTanpaHalaman = { tataLetak, ukuranMm: 20 } as unknown as Parameters<typeof buatLembarQr>[0];
+  assert.throws(() => buatLembarQr(opsiTanpaHalaman, data(3)), /halaman harus bilangan bulat/);
+
+  assert.throws(
+    () => buatLembarQr({ tataLetak, ukuranMm: 20, halaman: -1 }, data(3)),
+    /halaman harus bilangan bulat/,
+  );
+  assert.throws(
+    () => buatLembarQr({ tataLetak, ukuranMm: 20, halaman: 1.5 }, data(3)),
+    /halaman harus bilangan bulat/,
+  );
+
+  /* ukuranMm nol juga tidak boleh diam-diam menghasilkan QR tak terlihat. */
+  assert.throws(() => buatLembarQr({ tataLetak, ukuranMm: 0, halaman: 0 }, data(3)), /ukuranMm harus/);
+});
+
 test('SVG lembar QR berukuran mm yang benar dan XML seimbang', () => {
   const h = buatLembarQr({ tataLetak, ukuranMm: 20, halaman: 0 }, data(5));
   const lbr = tataLetak.gridLebar + 2 * tataLetak.marginX;
@@ -178,4 +201,47 @@ test('SVG lembar QR berukuran mm yang benar dan XML seimbang', () => {
     assert.equal(buka, tutup, `<${tag}> tidak seimbang: ${buka} buka, ${tutup} tutup`);
   }
   assert.ok(h.svg.includes('xmlns='), 'harus ada xmlns supaya bisa dibuka Corel');
+});
+
+test('QR yang DIGAMBAR tidak menumpuk: lebar nyata < lebar sel', () => {
+  /*
+   * MUTASI-M12 LOLOS dari tes jarak kolom yang lama, karena tes itu mengukur
+   * jarak ANTAR-SEL (x0 + ...) yang dihitung dengan `opsi.ukuranMm` — nilai
+   * yang DIMINTA, bukan lebar QR yang benar-benar digambar. Ketika mutasi
+   * menghapus `sisi` dari posisi, QR menjadi lebih lebar dari sel dan
+   * menumpuk, tetapi jarak sel tetap 20 mm sehingga tes lulus.
+   *
+   * Yang benar: ukur lebar kotak putih di dalam grup QR (satu-satunya sumber
+   * ukuran nyata) dan pastikan ia <= jarak antar-sel.
+   */
+  const t = hitungTataLetak();
+  const d = Array.from({ length: t.kolom * 2 }, (_, i) => ({ isi: `u/${i}` }));
+
+  for (const ukuranMm of [12, 20, 30]) {
+    const h = buatLembarQr({ tataLetak: t, ukuranMm, halaman: 0 }, d);
+    /* Setiap grup QR diawali <rect width="S" height="S" fill="#ffffff"> */
+    const lebar = [...h.svg.matchAll(/<g transform="translate\([\d.]+ [\d.]+\)">\s*<rect width="([\d.]+)"/g)].map(
+      (m) => Number(m[1]),
+    );
+    assert.ok(lebar.length >= 2, 'harus ada beberapa QR');
+
+    for (const s of lebar) {
+      assert.ok(
+        s <= ukuranMm + 1e-9,
+        `QR digambar ${s} mm padahal kotaknya ${ukuranMm} mm — akan menumpuk`,
+      );
+    }
+
+    /* Jarak kolom nyata = jarak antar grup; QR tidak boleh lebih lebar. */
+    const xs = [
+      ...new Set(
+        [...h.svg.matchAll(/<g transform="translate\(([\d.]+) [\d.]+\)"/g)].map((m) => Number(m[1])),
+      ),
+    ].sort((a, b) => a - b);
+    const jarakMin = xs.length > 1 ? Math.min(...xs.slice(1).map((x, i) => x - xs[i])) : Infinity;
+    assert.ok(
+      Math.max(...lebar) <= jarakMin + 1e-9,
+      `lebar QR ${Math.max(...lebar)} mm melebihi jarak antar-kolom ${jarakMin} mm`,
+    );
+  }
 });
