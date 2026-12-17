@@ -4,6 +4,7 @@
  * Dipisah dari halaman supaya bisa diuji tanpa DOM — dan supaya aturan
  * "tidak boleh ada sel yang keluar kertas" punya satu tempat untuk dibuktikan.
  */
+import type { TataLetak } from './geometry';
 
 export interface GridKode {
   kolom: number;
@@ -13,6 +14,8 @@ export interface GridKode {
   marginY: number;
   selLebar: number;
   selTinggi: number;
+  gridLebar: number;
+  gridTinggi: number;
   jarak: number;
   muat: boolean;
 }
@@ -58,8 +61,30 @@ export function hitungGridKode(o: OpsiGridKode): GridKode {
     marginY: Math.max(0, (o.kertasTinggi - gridTinggi) / 2),
     selLebar,
     selTinggi,
+    gridLebar,
+    gridTinggi,
     jarak,
     muat: kolom > 0 && baris > 0,
+  };
+}
+
+/**
+ * Jembatan ke `TataLetak` yang dipakai `buatLembarQr` / `buatLembarBarcode`.
+ * Ukuran lembar hasil = gridLebar + 2*marginX = kertas, jadi tidak ada sel
+ * yang terpotong.
+ */
+export function keTataLetakKode(g: GridKode): TataLetak {
+  return {
+    kolom: g.kolom,
+    baris: g.baris,
+    perLembar: g.perLembar,
+    marginX: g.marginX,
+    marginY: g.marginY,
+    gridLebar: g.gridLebar,
+    gridTinggi: g.gridTinggi,
+    sisaX: 0,
+    sisaY: 0,
+    muat: g.muat,
   };
 }
 

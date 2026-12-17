@@ -49,16 +49,18 @@ test('tombol mode punya aria-pressed dan target sentuh minimal 44px', () => {
 });
 
 test('peringatan ukuran modul tampil sebelum ekspor, bukan sesudah', () => {
-  assert.ok(halaman.includes('peringatanBarcode'), 'pakai peringatan barcode modul');
-  assert.ok(halaman.includes('qrPertama.mm < 0.3'), 'ambang modul QR 0,3 mm');
+  assert.ok(halaman.includes('peringatanBarcode'), 'peringatan modul barcode');
+  assert.ok(halaman.includes('peringatanQr'), 'peringatan modul QR memakai ambang teruji');
   assert.ok(halaman.includes('role="status"'), 'peringatan diumumkan ke pembaca layar');
 });
 
 test('ekspor memakai grid-kode dan menulis SVG vektor (path, bukan bitmap)', () => {
   assert.ok(halaman.includes("from '../../lib/sticker/grid-kode'"));
   assert.ok(halaman.includes('hitungGridKode'), 'grid dihitung dari modul teruji');
-  assert.ok(halaman.includes('posisiSelKode'), 'posisi sel dari modul teruji');
-  assert.ok(halaman.includes('<path d='), 'QR & barcode ditulis sebagai path vektor');
+  assert.ok(halaman.includes('keTataLetakKode'), 'jembatan grid -> TataLetak teruji');
+  assert.ok(halaman.includes('buatLembarQr'), 'lembar QR memakai modul teruji');
+  assert.ok(halaman.includes('buatLembarBarcode'), 'lembar barcode memakai modul teruji');
+  assert.ok(halaman.includes('barcodeKePathSvg') && halaman.includes('qrKePathSvg'), 'kode digambar sebagai path vektor');
   assert.ok(!halaman.includes('<image'), 'tidak boleh ada bitmap tertanam');
 });
 

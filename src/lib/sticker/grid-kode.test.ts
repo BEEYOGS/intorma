@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hitungGridKode, jumlahLembarKode, posisiSelKode } from './grid-kode';
+import { hitungGridKode, keTataLetakKode, jumlahLembarKode, posisiSelKode } from './grid-kode';
 
 test('A4 dengan QR 20 mm: 8 kolom x 8 baris = 64 per lembar', () => {
   /*
@@ -85,6 +85,25 @@ test('sel ditengahkan pada kertas', () => {
   assert.ok(Math.abs(g.marginY - (297 - tinggiGrid) / 2) < 1e-9);
   /* Margin kiri dan kanan sama. */
   assert.ok(Math.abs(g.marginX - (210 - lebarGrid - g.marginX)) < 1e-9);
+});
+
+test('keTataLetakKode: ukuran lembar hasil = ukuran kertas (tidak ada sel terpotong)', () => {
+  /*
+   * Lembar QR/barcode menghitung ukuran SVG dari gridLebar + 2*marginX.
+   * Kalau jembatan ini salah, SVG yang dihasilkan lebih kecil dari kertas dan
+   * kolom terakhir terpotong — atau lebih besar dan marginnya hilang.
+   */
+  for (const k of [
+    { kertasLebar: 210, kertasTinggi: 297, selLebar: 20, selTinggi: 20 },
+    { kertasLebar: 330, kertasTinggi: 540, selLebar: 50, selTinggi: 16 },
+  ]) {
+    const g = hitungGridKode({ ...k, jarak: 4, marginMin: 8 });
+    const t = keTataLetakKode(g);
+    assert.equal(t.gridLebar + 2 * t.marginX, k.kertasLebar, 'lebar lembar = lebar kertas');
+    assert.equal(t.gridTinggi + 2 * t.marginY, k.kertasTinggi, 'tinggi lembar = tinggi kertas');
+    assert.equal(t.perLembar, t.kolom * t.baris);
+    assert.equal(t.muat, g.muat);
+  }
 });
 
 test('jumlahLembarKode membulat ke atas, nol untuk perLembar 0', () => {
