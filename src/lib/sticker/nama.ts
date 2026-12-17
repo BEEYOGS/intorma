@@ -135,6 +135,12 @@ export interface OpsiPecah {
   ukuranMin: number;
   /** Batas bawah absolut untuk fallback ekstrem (spec: 8 pt). */
   ukuranAbsolut: number;
+  /**
+   * Paksa keterangan pasangan ("& Istri", "dan Suami", "sekeluarga") ke baris
+   * kedua, walaupun sebenarnya muat satu baris. Dipakai halaman Alat Stiker
+   * lewat centang "Pasangan di baris ke-2".
+   */
+  pasanganDiBarisKedua?: boolean;
 }
 
 export interface HasilPecah extends PotonganBaris {
@@ -164,6 +170,23 @@ export function pecahNama(u: NamaTerurai, opsi: OpsiPecah): HasilPecah {
 
   const satuBaris = gabungNama(u);
   if (!satuBaris) return { baris: [''], dipotong: false, ukuran: ukuranIdeal };
+
+  /*
+   * (0) Opsi "pasangan di baris ke-2": keterangan pasangan selalu dipisah,
+   * walau muat satu baris. Baris 1 memakai ukuran TERBESAR yang masih muat
+   * (mulai dari ukuranIdeal), bukan langsung turun ke ukuranMin seperti
+   * jalur pemecahan karena kepanjangan.
+   */
+  if (opsi.pasanganDiBarisKedua && u.pasangan) {
+    const atas = gabungNama({ ...u, pasangan: '' }, false);
+    const bawah = u.pasangan;
+    const ukuran = ukuranDuaBaris([atas, bawah], ukur, lebarMaks, ukuranIdeal, ukuranAbsolut);
+    return {
+      baris: [atas, bawah].filter((b) => b !== ''),
+      dipotong: true,
+      ukuran,
+    };
+  }
 
   if (ukur(satuBaris, ukuranIdeal) <= lebarMaks) {
     return { baris: [satuBaris], dipotong: false, ukuran: ukuranIdeal };
@@ -217,6 +240,23 @@ function namaAdaDi(teks: string, nama: string): boolean {
   const kata = nama.toLowerCase().split(' ').filter(Boolean);
   const ada = teks.toLowerCase();
   return kata.some((k) => ada.includes(k));
+}
+
+/**
+ * Ukuran font bersama untuk dua baris yang dipaksa terpisah (nama + pasangan):
+ * mulai dari `ukuranIdeal` lalu turun 0,25 pt sampai SEMUA baris muat.
+ */
+function ukuranDuaBaris(
+  baris: string[],
+  ukur: (t: string, s: number) => number,
+  lebarMaks: number,
+  ukuranIdeal: number,
+  ukuranAbsolut: number,
+): number {
+  for (let s = ukuranIdeal; s >= ukuranAbsolut - 1e-9; s -= 0.25) {
+    if (baris.every((t) => !t || ukur(t, s) <= lebarMaks)) return Number(s.toFixed(2));
+  }
+  return ukuranAbsolut;
 }
 
 /** Ukuran font terbesar (<= ukuranMin) yang membuat teks muat. */

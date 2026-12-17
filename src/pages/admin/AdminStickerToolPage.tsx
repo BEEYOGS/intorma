@@ -243,6 +243,7 @@ export function AdminStickerToolPage() {
   const [namaBerkas, setNamaBerkas] = useState<string>('');
   const [sedangBaca, setSedangBaca] = useState(false);
   const [buangDuplikat, setBuangDuplikat] = useState(true);
+  const [pasanganDiBarisKedua, setPasanganDiBarisKedua] = useState(true);
   const [sedangEkspor, setSedangEkspor] = useState(false);
   const [progres, setProgres] = useState(0);
   const inputBerkas = useRef<HTMLInputElement>(null);
@@ -297,10 +298,11 @@ export function AdminStickerToolPage() {
         ukuranIdeal: 11.5,
         ukuranMin: 9.5,
         ukuranAbsolut: 8,
+        pasanganDiBarisKedua,
       });
       return { baris: p.baris, ukuranPt: p.ukuran };
     });
-  }, [daftarNama, ukur, lebarTeks]);
+  }, [daftarNama, ukur, lebarTeks, pasanganDiBarisKedua]);
 
   const jumlah = stiker.length;
   const halaman = jumlahLembar(jumlah, tataLetak.perLembar);
@@ -579,6 +581,21 @@ export function AdminStickerToolPage() {
                   className="size-4 rounded border-[var(--border)]"
                 />
                 Buang nama duplikat
+              </label>
+
+              <label className="flex min-h-11 cursor-pointer items-start gap-2 text-xs text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={pasanganDiBarisKedua}
+                  onChange={(e) => setPasanganDiBarisKedua(e.target.checked)}
+                  className="mt-0.5 size-4 shrink-0 rounded border-[var(--border)]"
+                />
+                <span>
+                  Pasangan di baris ke-2
+                  <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+                    “Bp. Tole &amp; Istri” → “Bp. Tole” / “&amp; Istri”, walau sebenarnya muat satu baris.
+                  </span>
+                </span>
               </label>
             </Kartu>
 

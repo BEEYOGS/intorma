@@ -112,8 +112,8 @@ test('gabungNama mengembalikan bentuk cetak yang sama dengan aslinya', () => {
   ];
   for (const s of sampel) {
     const u = uraiNama(s);
-    /* Bagian utama (tanpa pasangan) harus kembali persis */
-    assert.equal(gabungNama(u), rapikanSpasi(s.replace(/\s*&\s*\w+$/i, '')), `gabung "${s}"`);
+    /* Bentuk cetak harus sama dengan aslinya, TERMASUK keterangan pasangan. */
+    assert.equal(gabungNama(u), rapikanSpasi(s), `gabung "${s}"`);
   }
 });
 
@@ -183,6 +183,50 @@ test('nama sangat panjang dipecah 2 baris: gelar depan TIDAK sendirian', () => {
     `baris 1 tidak boleh hanya gelar: ${JSON.stringify(hasil.baris[0])}`,
   );
   assert.ok(hasil.baris[0].startsWith('Bp. '), 'baris 1 dimulai gelar depan');
+});
+
+test('pasangan dipaksa ke baris 2 walau muat satu baris', () => {
+  const dasar = { ukur, lebarMaks: 52, ukuranIdeal: 11.5, ukuranMin: 9.5, ukuranAbsolut: 8 };
+
+  /* Tanpa opsi: tetap 1 baris karena muat. */
+  const biasa = pecahNama(uraiNama('Bp. Tole & Istri'), dasar);
+  assert.deepEqual(biasa.baris, ['Bp. Tole & Istri']);
+  assert.equal(biasa.dipotong, false);
+
+  /* Dengan opsi: nama di baris 1, pasangan di baris 2, font tetap ideal. */
+  const paksa = pecahNama(uraiNama('Bp. Tole & Istri'), { ...dasar, pasanganDiBarisKedua: true });
+  assert.deepEqual(paksa.baris, ['Bp. Tole', '& Istri']);
+  assert.equal(paksa.ukuran, 11.5, 'nama pendek tetap pada ukuran ideal');
+  assert.equal(paksa.dipotong, true);
+});
+
+test('pasangan di baris 2 tetap memakai font terbesar yang muat', () => {
+  const dasar = { ukur, lebarMaks: 52, ukuranIdeal: 11.5, ukuranMin: 9.5, ukuranAbsolut: 8 };
+  /*
+   * "Ibu. Sri Rejeki Wulandari" (25 kar) = 63,2 mm @11,5 pt, jadi harus turun.
+   * Dengan pengukur 0,22: 25 x s x 0,22 <= 52 -> s <= 9,45; langkah 0,25
+   * membuat 9,25 pt sebagai ukuran terbesar yang muat.
+   */
+  const hasil = pecahNama(uraiNama('Ibu. Sri Rejeki Wulandari & Istri'), {
+    ...dasar,
+    pasanganDiBarisKedua: true,
+  });
+  assert.deepEqual(hasil.baris, ['Ibu. Sri Rejeki Wulandari', '& Istri']);
+  assert.equal(hasil.ukuran, 9.25);
+  for (const b of hasil.baris) {
+    assert.ok(ukur(b, hasil.ukuran) <= 52, `baris "${b}" harus muat di 52 mm`);
+  }
+});
+
+test('tanpa keterangan pasangan, opsi baris ke-2 tidak mengubah apa pun', () => {
+  const dasar = { ukur, lebarMaks: 52, ukuranIdeal: 11.5, ukuranMin: 9.5, ukuranAbsolut: 8 };
+  const tanpa = pecahNama(uraiNama('Bp. Alung'), dasar);
+  const denganOpsi = pecahNama(uraiNama('Bp. Alung'), { ...dasar, pasanganDiBarisKedua: true });
+  assert.deepEqual(denganOpsi, tanpa);
+
+  /* "& Ahut" adalah nama orang, bukan pasangan: tidak boleh dipaksa 2 baris. */
+  const namaOrang = pecahNama(uraiNama('Bp. Kateren & Ahut'), { ...dasar, pasanganDiBarisKedua: true });
+  assert.deepEqual(namaOrang.baris, ['Bp. Kateren & Ahut']);
 });
 
 test('pasangan dipindah ke baris 2 saat terlalu panjang', () => {
