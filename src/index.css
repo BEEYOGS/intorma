@@ -286,7 +286,22 @@ html.dark {
    * Sembunyikan bilah gulir di semua elemen (termasuk kontainer gulir dalam
    * seperti panel admin & modal), tetapi JANGAN `overflow: hidden` — gulir tetap
    * berfungsi penuh. `width/height: 0` untuk browser yang mengabaikan `display`.
+   *
+   * CATATAN PENTING (diukur, bukan dikira): aturan `html { scrollbar-width: none }`
+   * TIDAK diwarisi oleh body maupun kontainer gulir di dalamnya, sehingga pada
+   * Firefox/Edge lama bilah gulir MASIH tampak. Diukur dengan probe di 390px:
+   *   html  -> scrollbar-width: none   (benar)
+   *   body  -> scrollbar-width: auto   (SALAH — bilah tetap muncul)
+   * dan dua kontainer /admin/stiker (ASIDE sidebar) serta TEXTAREA di /order
+   * masih `auto`. Karena itu `scrollbar-width: none` dipasang ke SEMUA elemen
+   * lewat selektor universal; `::-webkit-scrollbar` tetap dipertahankan untuk
+   * Chromium lama yang tidak mengenal `scrollbar-width`.
    */
+  * {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
   *::-webkit-scrollbar {
     display: none;
     width: 0;

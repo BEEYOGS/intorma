@@ -232,21 +232,30 @@ export function AdminShell({
                 aria-current={isActive ? 'page' : undefined}
                 className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
                   isActive
-                    ? 'text-[var(--accent)] dark:text-[var(--accent)]'
+                    ? 'text-[var(--accent-on-soft)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 h-[2px] w-7 bg-[var(--accent)] dark:bg-[var(--accent)]"
-                  />
-                )}
-                <Icon
+                {/*
+                 * Garis aksen 2px di atas tab AKTIF DIHAPUS atas permintaan pemilik
+                 * ("itu garis apa bisa gk d hapus"). Penanda aktif sekarang hanya
+                 * warna + latar lembut di sekitar ikon, sama seperti bottom nav
+                 * pelanggan, sehingga tidak ada garis yang "menempel" di tepi atas.
+                 */}
+                <span
                   aria-hidden="true"
-                  className="size-[19px] shrink-0"
-                  strokeWidth={isActive ? 2.2 : 1.75}
-                />
+                  className={
+                    isActive
+                      ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)]'
+                      : 'inline-flex size-7 items-center justify-center rounded-full'
+                  }
+                >
+                  <Icon
+                    aria-hidden="true"
+                    className="size-[19px] shrink-0"
+                    strokeWidth={isActive ? 2.2 : 1.75}
+                  />
+                </span>
                 <span
                   className={`whitespace-nowrap text-[11px] leading-none tracking-tight ${
                     isActive ? 'font-semibold' : 'font-medium'
@@ -264,17 +273,20 @@ export function AdminShell({
             aria-label="Menu admin lainnya"
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 cursor-pointer ${
               menuActive
-                ? 'text-[var(--accent)] dark:text-[var(--accent)]'
+                ? 'text-[var(--accent-on-soft)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {menuActive && (
-              <span
-                aria-hidden="true"
-                className="absolute top-0 h-[2px] w-7 bg-[var(--accent)] dark:bg-[var(--accent)]"
-              />
-            )}
-            <Menu aria-hidden="true" className="size-[19px] shrink-0" strokeWidth={1.85} />
+            <span
+              aria-hidden="true"
+              className={
+                menuActive
+                  ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)]'
+                  : 'inline-flex size-7 items-center justify-center rounded-full'
+              }
+            >
+              <Menu aria-hidden="true" className="size-[19px] shrink-0" strokeWidth={1.85} />
+            </span>
             <span className="whitespace-nowrap text-[11px] font-medium leading-none tracking-tight">
               Menu
             </span>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>probe5</title>
+<style>body { font-family: monospace; font-size: 12px; padding: 12px; margin: 0; } .box { border: 1px solid #ccc; margin: 8px 0; padding: 8px; } .bad { color: #dc2626; font-weight: bold; } .ok { color: #16a34a; }</style></head>
+<body><div id="out">memuat...</div>
+<script>
+(async () => {
+  const out = document.getElementById('out');
+  const lines = [];
+  for (const w of [320, 390, 768, 1280]) {
+    const frame = document.createElement('iframe');
+    frame.style.width = w + 'px'; frame.style.height = '900px';
+    document.body.appendChild(frame);
+    await new Promise((res) => { frame.onload = res; frame.src = '/?p5=' + Date.now(); });
+    await new Promise((r) => setTimeout(r, 1300));
+    const doc = frame.contentDocument, win = frame.contentWindow;
+
+    // Cari <dl> dengan 4 anak statistic
+    const dls = [...doc.querySelectorAll('dl')].filter((d) => d.children.length >= 3);
+    if (!dls.length) { lines.push('tidak ada dl'); frame.remove(); continue; }
+    const dl = dls[0];
+    let tabrakan = 0;
+    for (const cell of dl.children) {
+      const kids = [...cell.children];
+      for (let i = 0; i < kids.length; i++) {
+        for (let j = i + 1; j < kids.length; j++) {
+          const a = kids[i].getBoundingClientRect();
+          const b = kids[j].getBoundingClientRect();
+          const overlap = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          if (overlap) tabrakan++;
+        }
+      }
+    }
+    const lebar = [...dl.children].map((c) => Math.round(c.getBoundingClientRect().width));
+    const sel = dl.getBoundingClientRect();
+    lines.push(
+      (tabrakan ? '<span class="bad">✗</span> ' : '<span class="ok">✓</span> ') + w + 'px: dl ' +
+      Math.round(sel.width) + 'px, sel=[' + lebar.join(',') + '], tabrakan teks=' + tabrakan +
+      ', overflowX=' + (doc.documentElement.scrollWidth - doc.documentElement.clientWidth)
+    );
+    frame.remove();
+  }
+  out.innerHTML = lines.join('<br>');
+  window.__selesai = true;
+})().catch((e) => { document.getElementById('out').textContent = 'GALAT: ' + e.message; window.__selesai = true; });
+</script></body></html>

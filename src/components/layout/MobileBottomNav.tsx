@@ -74,12 +74,11 @@ export function MobileBottomNav() {
               aria-label={tab.ariaLabel}
               className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
             >
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 h-[2.5px] w-7 rounded-full bg-[image:var(--gradient-brand)]"
-                />
-              )}
+              {/*
+               * Garis aksen di tepi atas tab aktif DIHAPUS atas permintaan pemilik
+               * ("itu garis apa bisa gk d hapus"). Penanda aktif cukup warna teks
+               * + latar lembut di belakang ikon.
+               */}
               <span
                 className={
                   active

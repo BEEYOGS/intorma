@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>probe3</title>
+<style>body { font-family: monospace; font-size: 12px; padding: 12px; margin: 0; } pre { white-space: pre-wrap; word-break: break-all; } .box { border: 1px solid #ccc; margin: 8px 0; padding: 8px; }</style></head>
+<body><div id="out">memuat...</div>
+<script>
+(async () => {
+  const out = document.getElementById('out');
+  const frame = document.createElement('iframe');
+  frame.style.width = '390px'; frame.style.height = '900px';
+  document.body.appendChild(frame);
+  await new Promise((res) => { frame.onload = res; frame.src = '/?p3=' + Date.now(); });
+  await new Promise((r) => setTimeout(r, 1500));
+  const doc = frame.contentDocument, win = frame.contentWindow;
+
+  const svgKeluar = [...doc.querySelectorAll('svg')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && (r.right > win.innerWidth + 1 || r.left < -1);
+  });
+  let html = '<div class="box"><b>SVG keluar viewport (' + svgKeluar.length + '):</b><br>';
+  for (const s of svgKeluar) {
+    const r = s.getBoundingClientRect();
+    const lb = s.getAttribute('viewBox');
+    html += '• class="' + (s.getAttribute('class') || '') + '" x=' + Math.round(r.left) + '..' + Math.round(r.right) + ' y=' + Math.round(r.top) + ' viewBox=' + lb + ' parent=' + (s.parentElement ? s.parentElement.tagName + '.' + String(s.parentElement.className).slice(0, 60) : '-') + '<br>';
+  }
+  html += '</div>';
+
+  // Kedalaman scroll: html vs body — apakah body punya gaya scrollbar?
+  const csHtml = win.getComputedStyle(doc.documentElement);
+  const csBody = win.getComputedStyle(doc.body);
+  html += '<div class="box"><b>scrollbar:</b><br>html: scrollbar-width=' + csHtml.scrollbarWidth + ', overflow-y=' + csHtml.overflowY + ', scrollbar-gutter=' + csHtml.scrollbarGutter + '<br>';
+  html += 'body: scrollbar-width=' + csBody.scrollbarWidth + ', overflow-y=' + csBody.overflowY + ', scrollbar-gutter=' + csBody.scrollbarGutter + '</div>';
+
+  // Cek gaya ::-webkit-scrollbar terpasang — tidak bisa lewat computed style, cek scrollbar lebar
+  html += '<div class="box"><b>lebar scrollbar nyata:</b> html.offsetWidth - html.clientWidth = ' + (doc.documentElement.offsetWidth - doc.documentElement.clientWidth) + 'px<br>';
+  html += 'body.offsetWidth - body.clientWidth = ' + (doc.body.offsetWidth - doc.body.clientWidth) + 'px</div>';
+
+  // Apakah sebuah elemen tinggi memunculkan scrollbar?
+  html += '<div class="box"><b>body scrollHeight/clientHeight:</b> ' + doc.body.scrollHeight + ' / ' + doc.body.clientHeight + '<br>';
+  html += 'html scrollHeight/clientHeight: ' + doc.documentElement.scrollHeight + ' / ' + doc.documentElement.clientHeight + '</div>';
+
+  out.innerHTML = html;
+  window.__selesai = true;
+})();
+</script></body></html>
