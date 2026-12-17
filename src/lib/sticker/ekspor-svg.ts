@@ -25,6 +25,14 @@
 
 import { PADDING_MM } from './geometry';
 import type { BarisStiker, Bentuk, OpsiEkspor } from './ekspor-pdf';
+import {
+  PT_TO_MM,
+  buildStickerShapeSvgPath,
+  computeGridLayout,
+  getLineYPositionsMm,
+  getStickerPositionForLayout,
+} from './tata-letak';
+import type { ComputedGridLayout, FittedSticker, StickerSettings } from './tipe';
 
 /** Hasil ekspor SVG. */
 export interface HasilSvg {
@@ -42,6 +50,7 @@ export interface FontOutline {
   unitsPerEm: number;
   ascender: number;
   descender: number;
+  tables?: { os2?: { sCapHeight?: number } };
   charToGlyph(c: string): { index: number };
   getPath(text: string, x: number, y: number, fontSize: number): { toPathData(precision?: number): string };
   getAdvanceWidth(text: string, fontSize: number): number;
@@ -93,6 +102,20 @@ export function bentukSvg(bentuk: Bentuk, lebar: number, tinggi: number, radiusM
         [cxm, T],
         [0, T - cym / 2],
         [0, cym / 2],
+      ];
+      return `<polygon points="${titik.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}"`;
+    }
+    case 'chamfer': {
+      const c = Math.max(1, Math.min(radiusMm > 0 ? radiusMm : 3, L / 3, T / 3));
+      const titik = [
+        [c, 0],
+        [L - c, 0],
+        [L, c],
+        [L, T - c],
+        [L - c, T],
+        [c, T],
+        [0, T - c],
+        [0, c],
       ];
       return `<polygon points="${titik.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}"`;
     }
@@ -262,6 +285,150 @@ export function buatSvgStiker(
   ].join('\n');
 
   return { svg, lembar: 1, stiker: akhir - awal, huruf, hurufHilang: [...hilang] };
+}
+
+// ---------------------------------------------------------------------------
+// Ekspor SVG outline untuk tata letak baru (multi-bentuk + multi-baris)
+// ---------------------------------------------------------------------------
+
+export interface OpsiSvgVektor {
+  /** Stiker yang sudah di-fitting. */
+  daftar: FittedSticker[];
+  pengaturan: StickerSettings;
+  /** Opsional: grid yang sudah dihitung; default dari pengaturan. */
+  grid?: ComputedGridLayout;
+  /** Font opentype.js yang sudah di-parse. */
+  font: FontOutline;
+  /** Indeks halaman 0-based. */
+  halaman: number;
+}
+
+function warnaRgbDariHex(hex: string): string {
+  const bersih = hex.replace('#', '').trim();
+  const penuh =
+    bersih.length === 3
+      ? bersih
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : bersih;
+  if (!/^[0-9a-f]{6}$/i.test(penuh)) throw new Error(`warna tidak sah: ${hex}`);
+  const r = parseInt(penuh.slice(0, 2), 16);
+  const g = parseInt(penuh.slice(2, 4), 16);
+  const b = parseInt(penuh.slice(4, 6), 16);
+  return `rgb(${r} ${g} ${b})`;
+}
+
+/**
+ * SVG outline untuk tata letak baru: setiap huruf menjadi `<path>`, tidak ada
+ * `<text>`/`font-family`. Canvas mengikuti `pdfCanvasMode` (solid atau
+ * transparan) dan bentuk mengikuti jalur yang sama dengan pratinjau/PDF.
+ */
+export function buatSvgStikerVektor(opsi: OpsiSvgVektor): HasilSvg {
+  const { pengaturan } = opsi;
+  const grid = opsi.grid ?? computeGridLayout(pengaturan.layout, pengaturan.shape);
+  const daftar = opsi.daftar;
+  const perLembar = grid.stickersPerPage;
+  const mulai = Math.max(0, opsi.halaman) * perLembar;
+  const akhir = Math.min(daftar.length, mulai + perLembar);
+  const pageStickers = daftar.slice(mulai, akhir);
+
+  const lbrLembar = grid.sheetWidthMm;
+  const tgiLembar = grid.sheetHeightMm;
+  const modeCanvas = pengaturan.pdfCanvasMode;
+  const adaCanvas = modeCanvas !== 'text-only';
+  const denganOutline = modeCanvas === 'canvas-with-outline';
+  const slotCount =
+    adaCanvas && pengaturan.showEmptyCutLines ? perLembar : pageStickers.length;
+
+  const isi: string[] = [];
+  let huruf = 0;
+  const hilang = new Set<string>();
+
+  const canvasFill = warnaRgbDariHex(pengaturan.canvasColor);
+  const textFill = warnaRgbDariHex(pengaturan.textColor);
+  const outlineStroke = denganOutline
+    ? warnaRgbDariHex(pengaturan.outlineColor)
+    : null;
+  const outlineWidth = Math.max(0.05, pengaturan.outlineWidthMm);
+
+  const capHeightUnits =
+    opsi.font.tables?.os2?.sCapHeight ?? opsi.font.ascender * 0.72;
+  const capRatio = capHeightUnits / opsi.font.unitsPerEm;
+
+  const shapePath = buildStickerShapeSvgPath(
+    0,
+    0,
+    grid.stickerWidthMm,
+    grid.stickerHeightMm,
+    pengaturan.shape,
+    pengaturan.cornerRadiusMm,
+  );
+
+  for (let slot = 0; slot < slotCount; slot++) {
+    const fitted = pageStickers[slot];
+    const punyaTeks = Boolean(fitted && fitted.lines.some((l) => l.text.length > 0));
+    if (!adaCanvas && !punyaTeks) continue;
+
+    const { xMm, yMm } = getStickerPositionForLayout(slot, grid);
+    isi.push(`  <g transform="translate(${n(xMm)} ${n(yMm)})">`);
+
+    if (adaCanvas) {
+      const outlineAttr = denganOutline
+        ? ` stroke="${outlineStroke}" stroke-width="${n(outlineWidth)}"`
+        : '';
+      isi.push(
+        `    <path d="${esc(shapePath)}" fill="${canvasFill}"${outlineAttr} />`,
+      );
+    }
+
+    if (fitted && fitted.lines.length > 0) {
+      const yPositions = getLineYPositionsMm(
+        0,
+        fitted.lines.map((l) => l.fontSizePt),
+        grid.stickerHeightMm,
+      );
+
+      fitted.lines.forEach((line, lineIdx) => {
+        if (!line.text) return;
+        for (const ch of line.text) {
+          if (opsi.font.charToGlyph(ch).index === 0 && ch.trim()) hilang.add(ch);
+        }
+
+        const lebarTeksMm =
+          opsi.font.getAdvanceWidth(line.text, line.fontSizePt) * PT_TO_MM;
+        const xTeks = (grid.stickerWidthMm - lebarTeksMm) / 2;
+        const baseline =
+          yPositions[lineIdx] + (capRatio / 2) * line.fontSizePt * PT_TO_MM;
+        const jalur = opsi.font
+          .getPath(line.text, xTeks, baseline, line.fontSizePt)
+          .toPathData(2);
+        if (jalur) {
+          huruf += line.text.length;
+          isi.push(`    <path d="${jalur}" fill="${textFill}" />`);
+        }
+      });
+    }
+
+    isi.push('  </g>');
+  }
+
+  const svg = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(lbrLembar)}mm" height="${n(tgiLembar)}mm" viewBox="0 0 ${n(lbrLembar)} ${n(tgiLembar)}">`,
+    '  <!-- Huruf sudah menjadi bentuk (path). Tidak ada teks hidup, jadi tidak ada font yang diminta. -->',
+    `  <rect x="0" y="0" width="${n(lbrLembar)}" height="${n(tgiLembar)}" fill="#ffffff" />`,
+    ...isi,
+    '</svg>',
+  ].join('\n');
+
+  return {
+    svg,
+    lembar: 1,
+    stiker: pageStickers.length,
+    huruf,
+    hurufHilang: [...hilang],
+  };
 }
 
 /**

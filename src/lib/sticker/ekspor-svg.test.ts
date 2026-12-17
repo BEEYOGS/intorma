@@ -10,8 +10,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import opentype from 'opentype.js';
-import { buatSvgStiker, bentukSvg, jumlahBerkasSvg, type FontOutline } from './ekspor-svg';
+import {
+  buatSvgStiker,
+  buatSvgStikerVektor,
+  bentukSvg,
+  jumlahBerkasSvg,
+  type FontOutline,
+  type OpsiSvgVektor,
+} from './ekspor-svg';
 import { hitungTataLetak, PADDING_MM, STIKER_MM, LEMBAR_MM } from './geometry';
+import { computeGridLayout, DEFAULT_LAYOUT_CONFIG } from './tata-letak';
+import { daftarkanFontStiker, fitStickerText } from './fit-teks';
+import type { FittedSticker, StickerItem, StickerSettings } from './tipe';
 
 const akar = process.cwd();
 const FONT = join(akar, 'public', 'fonts', 'Geist-SemiBold.ttf');
@@ -323,3 +333,271 @@ test('baseline SVG berada di BAWAH pusat baris (arah Y SVG)', () => {
   const y2 = Number(paths[1][2]);
   assert.ok(y2 > y1, `baris kedua harus lebih bawah: y1=${y1} y2=${y2}`);
 });
+
+// ---------------------------------------------------------------------------
+// Ekspor SVG outline tata letak baru (multi-bentuk, multi-baris, per lembar)
+// ---------------------------------------------------------------------------
+
+function pengaturanSvg(patch: Partial<StickerSettings> = {}): StickerSettings {
+  return {
+    fontId: 'geist-semibold',
+    baseFontSizePt: 14,
+    partnerOnSecondLine: true,
+    shape: 'rounded',
+    cornerRadiusMm: 2.5,
+    canvasColor: '#FFFFFF',
+    textColor: '#000000',
+    outlineColor: '#D1D5DB',
+    outlineWidthMm: 0.15,
+    showPreviewGuides: true,
+    pdfCanvasMode: 'white-canvas',
+    showEmptyCutLines: false,
+    layout: { ...DEFAULT_LAYOUT_CONFIG },
+    ...patch,
+  };
+}
+
+const fontSvg: FontOutline = muatFont();
+daftarkanFontStiker('geist-semibold', fontSvg as unknown as { getAdvanceWidth(t: string, s: number): number });
+
+function itemSintetis(teks: string, index = 0): StickerItem {
+  return { id: `svg-${index}`, rawText: teks, editedText: teks, originalIndex: index };
+}
+
+function fittedSintetis(teks: string[], pengaturan: StickerSettings): FittedSticker[] {
+  const grid = computeGridLayout(pengaturan.layout, pengaturan.shape);
+  return teks.map((t, i) =>
+    fitStickerText(
+      itemSintetis(t, i),
+      pengaturan.fontId,
+      pengaturan.baseFontSizePt,
+      grid.maxTextWidthMm,
+      grid.maxTextHeightMm,
+      pengaturan.partnerOnSecondLine,
+    ),
+  );
+}
+
+function fittedSatuBaris(jumlah: number): FittedSticker[] {
+  return Array.from({ length: jumlah }, (_, i) => ({
+    item: itemSintetis(`Contoh ${i + 1}`, i),
+    lines: [{ text: `Contoh ${i + 1}`, fontSizePt: 14, widthMm: 20 }],
+    fitStrategy: 'single-base' as const,
+    isWarning: false,
+  }));
+}
+
+const buatSvgVektor = (
+  daftar: FittedSticker[],
+  patch: Partial<StickerSettings> = {},
+  halaman = 0,
+) => {
+  const pengaturan = pengaturanSvg(patch);
+  const grid = computeGridLayout(pengaturan.layout, pengaturan.shape);
+  return buatSvgStikerVektor({ daftar, pengaturan, font: fontSvg, halaman, grid });
+};
+
+test('bentukSvg chamfer: poligon sudut potong dengan batas aman', () => {
+  assert.equal(
+    bentukSvg('chamfer', 60, 30, 2.5),
+    '<polygon points="2.5,0 57.5,0 60,2.5 60,27.5 57.5,30 2.5,30 0,27.5 0,2.5"',
+  );
+  /* Radius 0 memakai potongan bawaan 3 mm; radius raksasa dijepit sepertiga sisi. */
+  assert.ok(bentukSvg('chamfer', 60, 30, 0).startsWith('<polygon points="3,0 57,0 60,3'));
+  assert.ok(bentukSvg('chamfer', 60, 30, 999).startsWith('<polygon points="10,0 50,0 60,10'));
+});
+
+test('buatSvgStikerVektor: lembar 330x540 mm, canvas putih, huruf jadi path, tanpa <text>', () => {
+  const pengaturan = pengaturanSvg();
+  const daftar = fittedSintetis(['Nadia Contoh Satu'], pengaturan);
+  const hasil = buatSvgStikerVektor({ daftar, pengaturan, font: fontSvg, halaman: 0 });
+
+  assert.equal(hasil.lembar, 1);
+  assert.equal(hasil.stiker, 1);
+  assert.equal(hasil.huruf, 'Nadia Contoh Satu'.length);
+  assert.deepEqual(hasil.hurufHilang, []);
+
+  const { svg } = hasil;
+  assert.ok(!svg.includes('<text'), 'SVG ekspor tidak boleh memuat teks hidup');
+  assert.ok(!svg.includes('font-family'), 'tanpa atribut font-family');
+  assert.ok(
+    svg.includes('<svg xmlns="http://www.w3.org/2000/svg" width="330mm" height="540mm" viewBox="0 0 330 540">'),
+  );
+  assert.ok(svg.includes('<rect x="0" y="0" width="330" height="540" fill="#ffffff" />'));
+  assert.ok(svg.includes('<g transform="translate(13 22.5)">'), 'slot 0 di margin kiri-atas');
+  assert.equal((svg.match(/<path /g) ?? []).length, 2, '1 canvas + 1 baris teks');
+  assert.ok(
+    svg.includes(
+      '<path d="M 2.5 0 H 57.5 A 2.5 2.5 0 0 1 60 2.5 V 27.5 A 2.5 2.5 0 0 1 57.5 30 H 2.5 A 2.5 2.5 0 0 1 0 27.5 V 2.5 A 2.5 2.5 0 0 1 2.5 0 Z" fill="rgb(255 255 255)" />',
+    ),
+  );
+  assert.ok(svg.includes('fill="rgb(0 0 0)"'), 'teks memakai warna teks');
+  assert.ok(!svg.includes('stroke='), 'canvas putih polos tanpa garis tepi');
+  assert.equal((svg.match(/<g transform=/g) ?? []).length, 1);
+});
+
+test('buatSvgStikerVektor: halaman 0 berisi 80 stiker, halaman 1 sisa 5; halaman kosong tetap sah', () => {
+  const daftar = fittedSatuBaris(85);
+  const h0 = buatSvgVektor(daftar, {}, 0);
+  const h1 = buatSvgVektor(daftar, {}, 1);
+  const h9 = buatSvgVektor(daftar, {}, 9);
+
+  assert.equal(h0.stiker, 80);
+  assert.equal(h0.huruf, daftar.slice(0, 80).reduce((n, f) => n + f.lines[0].text.length, 0));
+  assert.equal((h0.svg.match(/<g transform=/g) ?? []).length, 80);
+  assert.ok(h0.svg.includes('<g transform="translate(13 22.5)">'), 'slot 0 halaman 0');
+  assert.ok(h0.svg.includes('<g transform="translate(257 487.5)">'), 'slot 79 = kolom 4 baris 15');
+  assert.ok(!h0.svg.includes('Nadia'), 'tidak ada teks hidup');
+
+  assert.equal(h1.stiker, 5);
+  assert.equal(h1.huruf, daftar.slice(80).reduce((n, f) => n + f.lines[0].text.length, 0));
+  assert.equal((h1.svg.match(/<g transform=/g) ?? []).length, 5);
+  assert.ok(h1.svg.includes('<g transform="translate(13 22.5)">'), 'halaman 2 mulai dari slot 0 lagi');
+  assert.ok(
+    !h1.svg.includes('<g transform="translate(13 53.5)">'),
+    'baris kedua (slot 5) tidak terisi di halaman 2 yang hanya punya 5 nama',
+  );
+
+  assert.equal(h9.stiker, 0);
+  assert.equal(h9.huruf, 0);
+  assert.equal((h9.svg.match(/<g /g) ?? []).length, 0);
+  assert.ok(h9.svg.includes('<rect x="0" y="0" width="330" height="540" fill="#ffffff" />'));
+  assert.ok(h9.svg.endsWith('</svg>'));
+
+  assert.equal(jumlahBerkasSvg(85, 80), 2);
+  assert.equal(jumlahBerkasSvg(80, 80), 1);
+  assert.equal(jumlahBerkasSvg(0, 80), 0);
+  assert.equal(jumlahBerkasSvg(10, 0), 0);
+});
+
+test('buatSvgStikerVektor: mode canvas & warna kustom mengalir ke atribut SVG', () => {
+  const daftar = fittedSintetis(['Nadia Contoh Satu'], pengaturanSvg());
+  const gelap = {
+    canvasColor: '#111827',
+    textColor: '#E5C158',
+    outlineColor: '#374151',
+    outlineWidthMm: 0.5,
+  };
+
+  const putih = buatSvgVektor(daftar, {});
+  assert.ok(putih.svg.includes('fill="rgb(255 255 255)"'));
+  assert.ok(putih.svg.includes('fill="rgb(0 0 0)"'));
+  assert.ok(!putih.svg.includes('stroke='));
+
+  const tanpaGaris = buatSvgVektor(daftar, { ...gelap, pdfCanvasMode: 'white-canvas' });
+  assert.ok(tanpaGaris.svg.includes('fill="rgb(17 24 39)"'), 'canvas #111827');
+  assert.ok(tanpaGaris.svg.includes('fill="rgb(229 193 88)"'), 'teks #E5C158');
+  assert.ok(!tanpaGaris.svg.includes('stroke='));
+
+  const outline = buatSvgVektor(daftar, { ...gelap, pdfCanvasMode: 'canvas-with-outline' });
+  assert.ok(outline.svg.includes('fill="rgb(17 24 39)"'));
+  assert.ok(
+    outline.svg.includes('fill="rgb(17 24 39)" stroke="rgb(55 65 81)" stroke-width="0.5"'),
+    'outline #374151 dengan tebal 0,5 mm',
+  );
+  assert.ok(outline.svg.includes('fill="rgb(229 193 88)"'));
+
+  const teksSaja = buatSvgVektor(daftar, { ...gelap, pdfCanvasMode: 'text-only' });
+  assert.ok(!teksSaja.svg.includes('fill="rgb(17 24 39)"'), 'tanpa canvas di mode teks saja');
+  assert.ok(!teksSaja.svg.includes('stroke='), 'tanpa garis tepi di mode teks saja');
+  assert.ok(teksSaja.svg.includes('fill="rgb(229 193 88)"'));
+  assert.equal((teksSaja.svg.match(/<path /g) ?? []).length, 1, 'hanya 1 path teks');
+  assert.equal((teksSaja.svg.match(/<g transform=/g) ?? []).length, 1);
+  assert.ok(!teksSaja.svg.includes('stroke-dasharray'), 'ekspor tidak memakai garis bantu pratinjau');
+});
+
+test('buatSvgStikerVektor: showEmptyCutLines menggambar canvas semua slot (kecuali mode teks saja)', () => {
+  const daftar = fittedSintetis(['Nadia Contoh Satu'], pengaturanSvg());
+  const tanpa = buatSvgVektor(daftar, { showEmptyCutLines: false });
+  const dengan = buatSvgVektor(daftar, { showEmptyCutLines: true });
+
+  const jalurCanvas = 'M 2.5 0 H 57.5 A 2.5 2.5 0 0 1 60 2.5 V 27.5';
+  assert.equal(tanpa.svg.split(jalurCanvas).length - 1, 1);
+  assert.equal(dengan.svg.split(jalurCanvas).length - 1, 80, '80 slot canvas pada 1 lembar');
+  assert.equal((dengan.svg.match(/<path /g) ?? []).length, 81, '80 canvas + 1 teks');
+  assert.equal((dengan.svg.match(/<g transform=/g) ?? []).length, 80);
+  assert.ok(dengan.svg.includes('<g transform="translate(257 487.5)">'));
+  assert.equal(dengan.stiker, 1, 'jumlah stiker terisi tetap 1, bukan 80');
+
+  const teksTanpa = buatSvgVektor(daftar, { pdfCanvasMode: 'text-only', showEmptyCutLines: false });
+  const teksDengan = buatSvgVektor(daftar, { pdfCanvasMode: 'text-only', showEmptyCutLines: true });
+  assert.equal(teksDengan.svg, teksTanpa.svg, 'slot kosong tidak digambar di mode teks saja');
+
+  /* Halaman terakhir dari 85 nama: 5 nama + 75 canvas kosong, tetapi `stiker` = 5. */
+  const banyak = fittedSatuBaris(85);
+  const halamanAkhir = buatSvgVektor(banyak, { showEmptyCutLines: true }, 1);
+  assert.equal(halamanAkhir.stiker, 5);
+  assert.equal(halamanAkhir.svg.split(jalurCanvas).length - 1, 80);
+  assert.equal(halamanAkhir.huruf, banyak.slice(80).reduce((n, f) => n + f.lines[0].text.length, 0));
+});
+
+test('buatSvgStikerVektor: dua baris menghasilkan dua path teks dan baris ke-2 di bawah baris ke-1', () => {
+  const pengaturan = pengaturanSvg({ pdfCanvasMode: 'text-only' });
+  const daftar = fittedSintetis(['Salsa Contoh Tiga & Istri'], pengaturan);
+  assert.equal(daftar[0].fitStrategy, 'two-line-partner');
+  assert.equal(daftar[0].lines.length, 2);
+
+  const hasil = buatSvgStikerVektor({ daftar, pengaturan, font: fontSvg, halaman: 0 });
+  const paths = [...hasil.svg.matchAll(/<path d="([^"]+)" fill="rgb\(0 0 0\)"/g)];
+  assert.equal(paths.length, 2);
+  assert.equal(
+    hasil.huruf,
+    daftar[0].lines.reduce((n, l) => n + l.text.length, 0),
+  );
+
+  /* Ambil koordinat Y absolut dari titik awal tiap path (grup di translate(13 22.5)). */
+  const awalY = paths.map((m) => {
+    const angka = m[1].match(/-?\d+(?:\.\d+)?/g) ?? [];
+    return Number(angka[1]);
+  });
+  assert.ok(awalY[1] > awalY[0], `baris kedua harus lebih bawah: ${awalY.join(' vs ')}`);
+  assert.equal((hasil.svg.match(/<g transform=/g) ?? []).length, 1, 'dua baris tetap satu stiker');
+});
+
+test('buatSvgStikerVektor melaporkan huruf yang tidak ada di font', () => {
+  const daftar: FittedSticker[] = [
+    {
+      item: itemSintetis('Nadia \u2603'),
+      lines: [{ text: 'Nadia \u2603', fontSizePt: 14, widthMm: 20 }],
+      fitStrategy: 'single-base',
+      isWarning: false,
+    },
+  ];
+  const hasil = buatSvgVektor(daftar, { pdfCanvasMode: 'text-only' });
+  assert.deepEqual(hasil.hurufHilang, ['\u2603']);
+  /* Tanpa karakter hilang, daftar kosong. */
+  const normal = buatSvgVektor(fittedSintetis(['Nadia Contoh'], pengaturanSvg()));
+  assert.deepEqual(normal.hurufHilang, []);
+});
+
+test('buatSvgStikerVektor: orientasi lanskap & grid default dari pengaturan mengubah ukuran lembar', () => {
+  const pengaturan = pengaturanSvg({
+    layout: { ...DEFAULT_LAYOUT_CONFIG, orientation: 'landscape' },
+  });
+  const daftar = fittedSintetis(['Nadia Contoh Satu'], pengaturan);
+  /* Tanpa `grid` eksplisit: dihitung dari pengaturan.layout + pengaturan.shape. */
+  const hasil = buatSvgStikerVektor({ daftar, pengaturan, font: fontSvg, halaman: 0 });
+  assert.ok(
+    hasil.svg.includes('width="540mm" height="330mm" viewBox="0 0 540 330"'),
+    'lembar lanskap 54x33 cm',
+  );
+  assert.ok(hasil.svg.includes('<g transform="translate(26.5 10.5)">'));
+});
+
+test('buatSvgStikerVektor menolak warna tidak sah', () => {
+  const pengaturan = pengaturanSvg({ canvasColor: 'bukan-warna' });
+  assert.throws(
+    () =>
+      buatSvgStikerVektor({
+        daftar: fittedSintetis(['Nadia Contoh'], pengaturanSvg()),
+        pengaturan,
+        font: fontSvg,
+        halaman: 0,
+      }),
+    /warna tidak sah/,
+  );
+});
+
+/* Tipe OpsiSvgVektor tetap diekspor untuk pemanggil di halaman. */
+const _cekOpsiSvg: OpsiSvgVektor | null = null;
+void _cekOpsiSvg;

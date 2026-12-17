@@ -7,6 +7,8 @@
  * `impor-nama.test.ts` dengan data sintetis; data pelanggan asli tidak
  * pernah masuk repo.
  */
+import { cleanStickerText } from './fit-teks';
+import type { StickerItem } from './tipe';
 
 /** Satu baris hasil impor. */
 export interface BarisImpor {
@@ -243,4 +245,178 @@ export function uraiBarisCsv(baris: string, pemisah: string): string[] {
   }
   hasil.push(sel);
   return hasil;
+}
+
+// ---------------------------------------------------------------------------
+// Impor multi-kolom (port `utils/excelParser.ts` repo stiker-nama-generator)
+// ---------------------------------------------------------------------------
+
+export interface ParsedSheetResult {
+  fileName: string;
+  sheetName: string;
+  columns: { index: number; header: string; sampleCount: number }[];
+  selectedColumnIndex: number;
+  rawRows: string[][];
+  items: StickerItem[];
+}
+
+function buildItemsFromColumn(rawRows: string[][], colIdx: number, startRow: number): StickerItem[] {
+  const items: StickerItem[] = [];
+  for (let r = startRow; r < rawRows.length; r++) {
+    const cell = rawRows[r]?.[colIdx];
+    const cleaned = cleanStickerText(cell ?? '');
+    if (!cleaned) continue;
+    items.push({
+      id: `sticker-${r}-${items.length}`,
+      rawText: cleaned,
+      editedText: cleaned,
+      originalIndex: items.length,
+    });
+  }
+  return items;
+}
+
+/**
+ * Ambil ulang daftar stiker dari kolom lain pada lembar yang sudah dibaca.
+ * Baris header (bila dikenali) tidak ikut menjadi stiker.
+ */
+export function extractItemsForColumn(parsed: ParsedSheetResult, colIdx: number): StickerItem[] {
+  const hasHeader = parsed.rawRows.length > 1;
+  const firstCell = cleanStickerText(parsed.rawRows[0]?.[colIdx] ?? '');
+  const looksLikeHeader =
+    hasHeader && /^(nama|name|tamu|undangan|kepada|guest|no\.?)$/i.test(firstCell);
+  const startRow =
+    looksLikeHeader ||
+    parsed.columns.some((c) => /^(nama|name|tamu|undangan|kepada|guest)$/i.test(c.header))
+      ? 1
+      : 0;
+  return buildItemsFromColumn(parsed.rawRows, colIdx, startRow);
+}
+
+function bangunParsedSheet(
+  rawRows: string[][],
+  fileName: string,
+  sheetName: string,
+): ParsedSheetResult {
+  if (rawRows.length === 0) {
+    throw new Error('Sheet pertama kosong.');
+  }
+
+  const maxCols = rawRows.reduce((max, row) => Math.max(max, row.length), 0);
+  const headerRow = rawRows[0] ?? [];
+
+  const columns = Array.from({ length: maxCols }, (_, colIdx) => {
+    const header = cleanStickerText(headerRow[colIdx] ?? '') || `Kolom ${colIdx + 1}`;
+    let sampleCount = 0;
+    for (let r = 1; r < rawRows.length; r++) {
+      if (cleanStickerText(rawRows[r]?.[colIdx] ?? '')) {
+        sampleCount++;
+      }
+    }
+    return { index: colIdx, header, sampleCount };
+  }).filter((col) => col.sampleCount > 0 || cleanStickerText(headerRow[col.index] ?? '') !== '');
+
+  if (columns.length === 0) {
+    throw new Error('Tidak ada kolom teks yang ditemukan di sheet pertama.');
+  }
+
+  // Deteksi kolom "Nama" (atau variasinya); bila tidak ada, kolom berisi teks terbanyak.
+  const namaCol =
+    columns.find((c) => /^nama(\s+tamu|\s+undangan)?$/i.test(c.header)) ??
+    columns.find((c) => /nama|name|tamu|undangan/i.test(c.header)) ??
+    columns.reduce((best, col) => (col.sampleCount > best.sampleCount ? col : best), columns[0]);
+
+  const hasExplicitHeader =
+    rawRows.length > 1 &&
+    columns.some((c) =>
+      /^(nama|name|tamu|undangan|kepada|guest|no\.?|alamat|keterangan)/i.test(c.header),
+    );
+  const startRow = hasExplicitHeader ? 1 : 0;
+  const items = buildItemsFromColumn(rawRows, namaCol.index, startRow);
+
+  return {
+    fileName,
+    sheetName,
+    columns,
+    selectedColumnIndex: namaCol.index,
+    rawRows,
+    items,
+  };
+}
+
+/** Bangun hasil impor dari tabel dua dimensi (dipakai jalur CSV/TXT). */
+export function parseTabelBuffer(
+  tabel: unknown[][],
+  fileName: string,
+  sheetName = 'CSV',
+): ParsedSheetResult {
+  const rawRows: string[][] = tabel.map((row) =>
+    (Array.isArray(row) ? row : []).map((cell) => String(cell ?? '')),
+  );
+  return bangunParsedSheet(rawRows, fileName, sheetName);
+}
+
+/**
+ * Baca berkas XLSX/XLS dari buffer menjadi daftar stiker + info kolom.
+ *
+ * CATATAN SheetJS: `XLSX.read(..., { type: 'array' })` membutuhkan ArrayBuffer
+ * asli; diberi Uint8Array ia diam-diam mengembalikan buku kerja kosong. Karena
+ * itu buffer dinormalkan dulu ke ArrayBuffer murni.
+ */
+export async function parseWorkbookBuffer(
+  buffer: ArrayBuffer | Uint8Array,
+  fileName: string,
+): Promise<ParsedSheetResult> {
+  const XLSX = await import('xlsx');
+  let data: ArrayBuffer;
+  if (buffer instanceof Uint8Array) {
+    data = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;
+  } else {
+    data = buffer;
+  }
+
+  const workbook = XLSX.read(data, { type: 'array' });
+  const sheetName = workbook.SheetNames[0];
+  if (!sheetName) {
+    throw new Error('File tidak memiliki sheet yang dapat dibaca.');
+  }
+  const worksheet = workbook.Sheets[sheetName];
+  if (!worksheet) throw new Error(`Sheet "${sheetName}" tidak bisa dibaca.`);
+
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+    header: 1,
+    defval: '',
+    raw: false,
+  });
+  const rawRows: string[][] = matrix.map((row) =>
+    (Array.isArray(row) ? row : []).map((cell) => String(cell ?? '')),
+  );
+  // `sheet_to_json` dengan blankrows default false bisa membuang baris kosong.
+  return bangunParsedSheet(rawRows, fileName, sheetName);
+}
+
+/**
+ * Buang nama kembar (case-insensitive, spasi dirapikan) sambil mempertahankan
+ * kemunculan pertama. `originalIndex` dinomori ulang agar urutan tampilan rapat.
+ */
+export function saringNamaKembar(items: StickerItem[]): {
+  unik: StickerItem[];
+  duplikat: StickerItem[];
+} {
+  const terlihat = new Set<string>();
+  const unik: StickerItem[] = [];
+  const duplikat: StickerItem[] = [];
+  for (const item of items) {
+    const kunci = cleanStickerText(item.editedText).toLowerCase();
+    if (kunci && terlihat.has(kunci)) {
+      duplikat.push(item);
+      continue;
+    }
+    if (kunci) terlihat.add(kunci);
+    unik.push(item);
+  }
+  return {
+    unik: unik.map((item, idx) => ({ ...item, originalIndex: idx })),
+    duplikat,
+  };
 }

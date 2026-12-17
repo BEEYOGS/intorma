@@ -41,6 +41,14 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb } from 'pdf-lib';
 import type { PDFFont } from 'pdf-lib';
 import { mmKePx, ptKeMm, JARAK_MM, type TataLetak, posisiX, posisiY } from './geometry';
+import {
+  PT_TO_MM,
+  buildStickerShapeSvgPath,
+  computeGridLayout,
+  getLineYPositionsMm,
+  getStickerPositionForLayout,
+} from './tata-letak';
+import type { ComputedGridLayout, FittedSticker, PdfCanvasMode, StickerSettings } from './tipe';
 
 /** mm -> poin PDF (1 pt = 1/72 inci, 1 inci = 25,4 mm). */
 function mmKePt(mm: number): number {
@@ -71,8 +79,8 @@ export function hexKeWarna(hex: string): Warna {
   };
 }
 
-/** Bentuk potongan stiker. */
-export type Bentuk = 'persegi' | 'lengkung' | 'kapsul' | 'lingkaran' | 'heksagon';
+/** Bentuk potongan stiker. `'chamfer'` = sudut terpotong diagonal (aditif). */
+export type Bentuk = 'persegi' | 'lengkung' | 'kapsul' | 'lingkaran' | 'heksagon' | 'chamfer';
 
 /** Sambungan untuk menggambar bentuk ke PDF. */
 export interface Jalur {
@@ -164,6 +172,21 @@ export function gambarBentuk(jalur: Jalur, bentuk: Bentuk, lebar: number, tinggi
       jalur.garis(cxm, 0);
       return;
     }
+
+    case 'chamfer': {
+      /* Sudut terpotong diagonal; c dibatasi 1..sepertiga sisi agar tetap sah. */
+      const c = Math.max(1, Math.min(radiusMm > 0 ? radiusMm : 3, L / 3, T / 3));
+      jalur.garis(c, 0);
+      jalur.garis(L - c, 0);
+      jalur.garis(L, c);
+      jalur.garis(L, T - c);
+      jalur.garis(L - c, T);
+      jalur.garis(c, T);
+      jalur.garis(0, T - c);
+      jalur.garis(0, c);
+      jalur.garis(c, 0);
+      return;
+    }
   }
 }
 
@@ -180,10 +203,12 @@ export interface OpsiStiker {
 }
 
 export interface BarisStiker {
-  /** Teks per baris (1 atau 2 baris), sudah dipecah `pecahNama`. */
+  /** Teks per baris (1 atau 2 baris), sudah dipecah `pecahNama`/`fitStickerText`. */
   baris: string[];
-  /** Ukuran font dalam pt. */
+  /** Ukuran font dalam pt (dipakai untuk semua baris bila `ukuranPerBarisPt` kosong). */
   ukuranPt: number;
+  /** Opsional: ukuran font per baris (baris pasangan bisa lebih kecil). */
+  ukuranPerBarisPt?: number[];
 }
 
 export interface OpsiEkspor {
@@ -201,6 +226,20 @@ export interface OpsiEkspor {
   /** Apakah garis potong digambar (untuk plotter). */
   garisPotong: boolean;
   warnaGarisPotong: Warna;
+  /** Opsional: jarak antar stiker (mm). Default 1 mm seperti `JARAK_MM`. */
+  jarakMm?: number;
+  /**
+   * Mode canvas PDF (aditif): `white-canvas` (default, latar + garis tepi stiker
+   * seperti perilaku lama), `canvas-with-outline` (tambah outline warna tebal
+   * tertentu di tepi canvas; juga untuk slot kosong), `text-only` (tanpa canvas).
+   */
+  pdfCanvasMode?: PdfCanvasMode;
+  /** Opsional: gambar canvas juga untuk slot kosong di halaman terakhir. */
+  showEmptyCutLines?: boolean;
+  /** Opsional: warna outline untuk `canvas-with-outline`. */
+  outlineColor?: Warna;
+  /** Opsional: tebal outline (mm) untuk `canvas-with-outline`. Default 0.15 mm. */
+  outlineWidthMm?: number;
   /*
    * Bytes TTF. WAJIB diisi — font di-embed oleh `buatPdfStiker` ke dokumen
    * yang sama dengan hasilnya.
@@ -441,3 +480,175 @@ export function jalurKePerintah(
 }
 
 export { mmKePx };
+
+// ---------------------------------------------------------------------------
+// Ekspor PDF vektor murni (Convert to Curves) untuk tata letak baru
+// ---------------------------------------------------------------------------
+
+/** MM -> poin PDF (1 pt = 1/72 inci). */
+const MM_TO_PT = 72 / 25.4;
+
+/** Antarmuka minimal opentype.js yang dibutuhkan ekspor kurva. */
+export interface FontKurva {
+  unitsPerEm: number;
+  ascender: number;
+  tables?: { os2?: { sCapHeight?: number } };
+  getAdvanceWidth(text: string, fontSize: number): number;
+  getPath(
+    text: string,
+    x: number,
+    y: number,
+    fontSize: number,
+  ): { toPathData(precision?: number): string };
+}
+
+export interface OpsiPdfVektor {
+  /** Stiker yang sudah di-fitting (baris + ukuran per baris). */
+  daftar: FittedSticker[];
+  pengaturan: StickerSettings;
+  /** Font opentype.js yang sudah di-parse (bukan bytes). */
+  font: FontKurva;
+  /** Opsional: grid yang sudah dihitung; default dihitung dari pengaturan. */
+  grid?: ComputedGridLayout;
+  judul?: string;
+  /** Progres per halaman (1-based). */
+  onProgres?: (selesai: number, total: number) => void;
+}
+
+function jedaUtama(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+/**
+ * Nama berkas PDF vektor yang konsisten dengan repo stiker-nama-generator.
+ * Contoh: `Stiker_33x54cm_Curves_2026-12-17.pdf`.
+ */
+export function namaBerkasPdfVektor(grid: ComputedGridLayout, tanggal = new Date()): string {
+  const yyyy = tanggal.getFullYear();
+  const mm = String(tanggal.getMonth() + 1).padStart(2, '0');
+  const dd = String(tanggal.getDate()).padStart(2, '0');
+  const wCm = Number((grid.sheetWidthMm / 10).toFixed(1));
+  const hCm = Number((grid.sheetHeightMm / 10).toFixed(1));
+  return `Stiker_${wCm}x${hCm}cm_Curves_${yyyy}-${mm}-${dd}.pdf`;
+}
+
+/**
+ * Ekspor PDF vektor murni (huruf menjadi path, tanpa font hidup) dengan
+ * dukungan media custom, orientasi, grid otomatis/custom, lima bentuk, mode
+ * canvas, outline, dan slot kosong. Karakter yang tidak ada di font akan
+ * menghasilkan `.notdef` dari font; UI menyarankan SVG untuk melaporkannya.
+ */
+export async function buatPdfStikerVektor(opsi: OpsiPdfVektor): Promise<HasilEkspor> {
+  const { pengaturan } = opsi;
+  if (opsi.daftar.length === 0) {
+    throw new Error('Belum ada stiker untuk diekspor.');
+  }
+
+  const grid = opsi.grid ?? computeGridLayout(pengaturan.layout, pengaturan.shape);
+  const doc = await PDFDocument.create();
+  doc.setTitle(opsi.judul ?? 'Stiker & Label Vektor (Convert to Curves)');
+  doc.setCreator('in.torma — Alat Stiker');
+
+  const pageWidthPt = grid.sheetWidthMm * MM_TO_PT;
+  const pageHeightPt = grid.sheetHeightMm * MM_TO_PT;
+  const stickerWidthPt = grid.stickerWidthMm * MM_TO_PT;
+  const stickerHeightPt = grid.stickerHeightMm * MM_TO_PT;
+  const cornerRadiusPt = pengaturan.cornerRadiusMm * MM_TO_PT;
+
+  const keWarna = (hex: string) => {
+    const w = hexKeWarna(hex);
+    return rgb(w.r, w.g, w.b);
+  };
+  const canvasFill = keWarna(pengaturan.canvasColor);
+  const textFill = keWarna(pengaturan.textColor);
+  const outlineStroke = keWarna(pengaturan.outlineColor);
+  const outlineWidthPt = Math.max(0.05, pengaturan.outlineWidthMm) * MM_TO_PT;
+
+  const capHeightUnits =
+    opsi.font.tables?.os2?.sCapHeight ?? opsi.font.ascender * 0.72;
+  const capRatio = capHeightUnits / opsi.font.unitsPerEm;
+
+  const totalPages = Math.max(1, Math.ceil(opsi.daftar.length / grid.stickersPerPage));
+  const perLembar = grid.stickersPerPage;
+
+  for (let pageIdx = 0; pageIdx < totalPages; pageIdx++) {
+    opsi.onProgres?.(pageIdx + 1, totalPages);
+
+    const halaman = doc.addPage([pageWidthPt, pageHeightPt]);
+    const mulai = pageIdx * perLembar;
+    const pageStickers = opsi.daftar.slice(mulai, mulai + perLembar);
+    const modeCanvas = pengaturan.pdfCanvasMode;
+    const adaCanvas = modeCanvas !== 'text-only';
+    const denganOutline = modeCanvas === 'canvas-with-outline';
+    const slotCount =
+      adaCanvas && pengaturan.showEmptyCutLines ? perLembar : pageStickers.length;
+
+    if (adaCanvas) {
+      for (let slot = 0; slot < slotCount; slot++) {
+        const { xMm, yMm } = getStickerPositionForLayout(slot, grid);
+        const shapePath = buildStickerShapeSvgPath(
+          xMm * MM_TO_PT,
+          yMm * MM_TO_PT,
+          stickerWidthPt,
+          stickerHeightPt,
+          pengaturan.shape,
+          cornerRadiusPt,
+        );
+        halaman.drawSvgPath(shapePath, {
+          x: 0,
+          y: pageHeightPt,
+          color: canvasFill,
+          ...(denganOutline
+            ? { borderColor: outlineStroke, borderWidth: outlineWidthPt }
+            : {}),
+        });
+      }
+    }
+
+    for (let slot = 0; slot < pageStickers.length; slot++) {
+      const fitted = pageStickers[slot];
+      if (!fitted || fitted.lines.length === 0) continue;
+
+      const { xMm, yMm } = getStickerPositionForLayout(slot, grid);
+      const centerXPt = (xMm + grid.stickerWidthMm / 2) * MM_TO_PT;
+      const yPositionsMm = getLineYPositionsMm(
+        yMm,
+        fitted.lines.map((l) => l.fontSizePt),
+        grid.stickerHeightMm,
+      );
+
+      for (let lineIdx = 0; lineIdx < fitted.lines.length; lineIdx++) {
+        const line = fitted.lines[lineIdx];
+        if (!line || !line.text) continue;
+
+        const advWidthPt = opsi.font.getAdvanceWidth(line.text, line.fontSizePt);
+        const startXPt = centerXPt - advWidthPt / 2;
+        const baselineYPt =
+          yPositionsMm[lineIdx] * MM_TO_PT + (capRatio / 2) * line.fontSizePt;
+
+        const pathData = opsi.font
+          .getPath(line.text, startXPt, baselineYPt, line.fontSizePt)
+          .toPathData(2);
+        if (pathData) {
+          halaman.drawSvgPath(pathData, {
+            x: 0,
+            y: pageHeightPt,
+            color: textFill,
+          });
+        }
+      }
+    }
+
+    await jedaUtama();
+  }
+
+  const bytes = await doc.save();
+  return { bytes, lembar: totalPages, stiker: opsi.daftar.length };
+}
+
+/** Dipakai halaman untuk menghitung nama berkas tanpa menduplikasi rumus. */
+export function lebarLembarVektorMm(grid: ComputedGridLayout): number {
+  return grid.sheetWidthMm;
+}
+
+export { PT_TO_MM };
