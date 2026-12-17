@@ -2244,3 +2244,76 @@ Deretan lima titik warna `--brand-1..5` + label `CMYK studio` di
   tetapi `*` memasang `none` pada `body` juga (selektor universal mencakup
   body); pengukuran "tanpa-none=0" membuktikannya.
 
+
+---
+
+## Alat QR & Barcode (2026-12-17)
+
+Halaman admin baru **/admin/qr** — "Alat QR & Barcode". Modelnya sama dengan
+Alat Stiker: tempel banyak baris data (satu isi kode per baris), pilih kertas,
+ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
+
+### Berkas
+
+- `src/lib/sticker/grid-kode.ts` — grid sel tetap di tengah kertas, rumus
+  `floor((lembar + jarak) / (ukuran + jarak))` (bukan `floor(lembar/ukuran)`,
+  yang bisa meluber), plus jembatan `keTataLetakKode()` ke `TataLetak`.
+- `src/lib/sticker/lembar-barcode.ts` — lembar barcode Code 128: satu barcode
+  per baris, melaporkan baris yang bukan ASCII 32–126 dan baris yang barcode-nya
+  lebih lebar dari sel. `halaman` wajib; nilai hilang ditolak `RangeError`
+  (pelajaran sama dengan `lembar-qr`).
+- `src/lib/sticker/lembar-qr.ts` — ditambah opsi `jarakMm` (bawaan 1, tidak
+  mengubah tes lama).
+- `src/pages/admin/AdminQrBarcodePage.tsx` — halaman. Seluruh geometri & SVG
+  berasal dari modul yang diuji; halaman hanya memilih opsi dan memicu unduhan.
+- Rute terdaftar di `src/App.tsx` (lazy), `src/components/layout/admin-nav.ts`
+  (grup Produksi, ikon QrCode), `src/lib/route-meta.ts`.
+
+### Tes baru
+
+`grid-kode.test.ts` (8), `lembar-barcode.test.ts` (10),
+`alur-kode.test.ts` (3), `ui-qr-barcode.test.ts` (8). Total **737 tes lulus**
+(dari 722; 0 gagal).
+
+### Mutasi yang dibuktikan menggigit
+
+| Mutasi | Perubahan | Hasil |
+| --- | --- | --- |
+| O1 | checksum Code 128 bobot posisi mulai 0 | 1 tes gagal (setelah tes nilai checksum ditambah) |
+| O2 | Stop dihapus dari pola | 3 gagal |
+| O3 | set C dipakai untuk digit ganjil | 1 gagal |
+| O4 | barcode tidak diawali bar | 2 gagal |
+| P1 | penjaga `halaman` dihapus | 1 gagal |
+| P2 | kepanjangan tidak dilaporkan | 1 gagal |
+| P3 | halaman 2 mengulang halaman 1 | 1 gagal |
+| P4 | `jarakMm` diabaikan (selalu 1) | 1 gagal |
+| P5 | isi tidak valid tidak dilaporkan | 1 gagal |
+| Q1 | `jarakMm` lembar QR diabaikan | 1 gagal (setelah tes jarak ditambah) |
+| R1 | margin jembatan 0 | 1 gagal |
+| R2 | gridLebar jembatan 0 | 1 gagal |
+| R3 | posisiSelKode mengabaikan jarak | 1 gagal (setelah sampling baris penuh) |
+
+### Yang diverifikasi
+
+- `npm run lint` exit 0 · `npm test` 737 lulus / 0 gagal · `npm run build` exit 0.
+- Render nyata di dev server 3300 (login admin lokal):
+  - 1280 px: judul "Alat QR & Barcode", form & pratinjau QR ter-render
+    (`viewBox="0 0 18.5 18.5"`, path 4.546 karakter), `scrollWidth === clientWidth`.
+  - 390 px: `scrollWidth === clientWidth === 390`, 0 elemen bocor, SVG 160 px.
+  - 320 px: `scrollWidth === clientWidth === 320`, 0 elemen bocor.
+- Barcode Code 128 diverifikasi terdekode dari PNG hasil render (bukan hanya
+  struktur): Start 104, 17 simbol, checksum 35 cocok, Stop 106, isi
+  `INTORMA-2026-001` pulih persis. Ambang lebar modul diturunkan dari simbol
+  Start (11 modul), bukan dari elemen tersempit.
+
+### Belum terbukti
+
+- **QR belum dipindai dari kertas cetak nyata** (hanya diverifikasi matriks &
+  geometri). Pindaian dengan ponsel nyata belum dilakukan.
+- **Barcode belum dipindai pemindai fisik** — hanya terdekode dari raster PNG
+  yang di-render Chromium.
+- **Ekspor ZIP multi-lembar belum diunduh di browser** — fungsi `zipTeks` sudah
+  teruji di tes lain, halaman ini belum diuji klik-nya.
+- **Belum diuji di CorelDRAW** — SVG hanya diperiksa isinya (path, viewBox,
+  ukuran mm), belum dibuka di aplikasi.
+

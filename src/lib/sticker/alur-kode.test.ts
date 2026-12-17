@@ -143,17 +143,34 @@ test('posisiSelKode sama dengan posisi <g> yang ditulis lembar QR', () => {
     marginMin: 8,
   });
   const t = keTataLetakKode(grid);
+  /* Cukup untuk mengisi satu baris penuh (8 kolom) + masuk baris kedua. */
+  const jumlah = grid.kolom + 1;
   const h = buatLembarQr(
     { tataLetak: t, ukuranMm: 20, halaman: 0, koreksi: 'M', jarakMm: 4 },
-    Array.from({ length: 4 }, (_, i) => ({ isi: `QQ-${i}` })),
+    Array.from({ length: jumlah }, (_, i) => ({ isi: `QQ-${String(i).padStart(3, '0')}` })),
   );
 
   const pos = semuaXY(h.svg);
-  for (let i = 0; i < 4; i++) {
+  assert.equal(pos.length, jumlah);
+  for (let i = 0; i < jumlah; i++) {
     const harap = posisiSelKode(grid, i);
     /* qx = x0 + (20 - sisi)/2; sisi <= 20, offset sama untuk semua (isi sama panjang). */
     const selisihX = pos[i].x - harap.x;
     assert.ok(selisihX >= -0.01 && selisihX <= 20, `sel ${i}: x=${pos[i].x} vs ${harap.x}`);
     assert.ok(Math.abs(pos[i].y - harap.y) < 0.01, `sel ${i}: y=${pos[i].y} vs ${harap.y}`);
+  }
+
+  /*
+   * Selisih antar sel (bukan posisi mutlak) WAJIB sama dengan selLebar + jarak.
+   * Tanpa ini, MUTASI-R3 (posisiSelKode mengabaikan jarak) lolos: x absolut
+   * masih "masuk akal" karena selisihnya tertutup offset penengahan QR.
+   */
+  for (let i = 1; i < jumlah; i++) {
+    if (i % grid.kolom === 0) continue; // pindah baris, bukan pindah kolom
+    const d = pos[i].x - pos[i - 1].x;
+    assert.ok(
+      Math.abs(d - (20 + 4)) < 0.01,
+      `jarak kolom ${i} = ${d}, harus 24 mm (sel 20 + jarak 4)`,
+    );
   }
 });
