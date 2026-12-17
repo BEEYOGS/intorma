@@ -245,3 +245,36 @@ test('QR yang DIGAMBAR tidak menumpuk: lebar nyata < lebar sel', () => {
     );
   }
 });
+
+test('jarakMm dihormati: kolom berikutnya digeser sebesar jarak yang diminta', () => {
+  /*
+   * MUTASI-Q1 (mengganti opsi.jarakMm dengan konstanta 1) LOLOS dari semua
+   * tes lama karena semuanya memakai jarak bawaan 1 mm. Di sini jarak 6 mm
+   * diminta: posisi kolom kedua harus bergeser 20 + 6, bukan 20 + 1.
+   */
+  const t = {
+    kolom: 2,
+    baris: 1,
+    perLembar: 2,
+    marginX: 5,
+    marginY: 5,
+    gridLebar: 2 * 20 + 6,
+    gridTinggi: 20,
+    sisaX: 0,
+    sisaY: 0,
+    muat: true,
+  };
+  const h = buatLembarQr(
+    { tataLetak: t, ukuranMm: 20, halaman: 0, jarakMm: 6 },
+    [{ isi: 'satu' }, { isi: 'dua' }],
+  );
+  assert.equal(h.jumlah, 2);
+
+  const xs = [];
+  for (const m of h.svg.matchAll(/<g transform="translate\(([\d.]+) [\d.]+/g)) {
+    xs.push(Number(m[1]));
+  }
+  const unik = [...new Set(xs)].sort((a, b) => a - b);
+  assert.equal(unik.length, 2, 'dua kolom');
+  assert.ok(Math.abs(unik[1] - unik[0] - 26) < 0.01, 'selisih kolom harus 20 + 6 = 26 mm, didapat ' + (unik[1] - unik[0]));
+});
