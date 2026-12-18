@@ -47,6 +47,7 @@ const kontrol = baca('src/pages/admin/stiker/kontrol.tsx');
 const komponen = baca('src/pages/admin/stiker/komponen.tsx');
 const miniStiker = baca('src/pages/admin/stiker/MiniStiker.tsx');
 const panelTemplate = baca('src/pages/admin/stiker/PanelTemplate.tsx');
+const navAdmin = baca('src/components/layout/admin-nav.ts');
 
 // ---------------------------------------------------------------------------
 // Perilaku murni: pengaturan awal, contoh sintetis, konversi satuan
@@ -189,8 +190,15 @@ test('preset lama in.torma tetap tersedia di samping preset baru', () => {
 // Kontrak UI: halaman, tab, panel, pratinjau, dialog, ekspor
 // ---------------------------------------------------------------------------
 
-test('halaman memakai AdminShell active="tools" dan tidak mengambil data pelanggan dari server', () => {
-  assert.match(halaman, /<AdminShell active="tools" title="Alat Stiker">/);
+test('halaman memakai AdminShell active="stiker" dan tidak mengambil data pelanggan dari server', () => {
+  /*
+   * Menu sidebar punya entri sendiri untuk Alat Stiker (`key: 'stiker'`).
+   * Dulu halaman memakai active="tools", sehingga sidebar menyorot Studio
+   * Desain saat pengguna berada di Alat Stiker.
+   */
+  assert.match(halaman, /<AdminShell active="stiker" title="Alat Stiker">/);
+  assert.doesNotMatch(halaman, /<AdminShell active="tools"/);
+  assert.match(navAdmin, /key: 'stiker',\s*href: '\/admin\/stiker',/);
   assert.ok(
     halaman.includes('Semua nama diproses di browser ini dan'),
     'pernyataan privasi lokal harus tampil',

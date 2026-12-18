@@ -639,7 +639,7 @@ export function AdminStickerToolPage() {
   );
 
   return (
-    <AdminShell active="tools" title="Alat Stiker">
+    <AdminShell active="stiker" title="Alat Stiker">
       <div className="space-y-4">
         <div className="flex items-start gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
           <ShieldCheck
