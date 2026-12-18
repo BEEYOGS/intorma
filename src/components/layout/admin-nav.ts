@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ClipboardList,
   Crown,
+  FileSpreadsheet,
   FlaskConical,
   Layers3,
   MapPinned,
@@ -33,6 +34,7 @@ export type AdminNavKey =
   | 'tools'
   | 'stiker'
   | 'gambar'
+  | 'data'
   | 'qr'
   | 'physics'
   | 'orders'
@@ -111,6 +113,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: Wand2,
     keywords: ['gambar', 'foto', 'hapus latar', 'remove bg', 'enhance', 'tingkatkan', 'mockup', 'background'],
+  },
+  {
+    key: 'data',
+    href: '/admin/konversi-data',
+    label: 'Konversi Data',
+    group: 'Produksi',
+    icon: FileSpreadsheet,
+    keywords: ['konversi', 'data', 'excel', 'xlsx', 'csv', 'json', 'html', 'markdown', 'tabel', 'import'],
   },
   {
     key: 'qr',
