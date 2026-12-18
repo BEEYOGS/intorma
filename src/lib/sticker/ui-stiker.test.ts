@@ -262,9 +262,10 @@ test('navigasi: 4 layar mobile (Pratinjau/Data/Ukuran/Desain) + 3 tab desktop be
   assert.ok(halaman.includes("{tabAktif === 'desain' && ("));
 });
 
-test('panel Data: unggah xlsx/xls/csv, pilih kolom, saring duplikat, daftar manual, contoh sintetis', () => {
+test('panel Data: unggah berkas apa pun, pilih kolom, saring duplikat, daftar manual, contoh sintetis', () => {
   assert.match(panelData, /type="file"/);
-  assert.match(panelData, /accept="\.xlsx,\.xls,\.csv"/);
+  // Format teks terstruktur ikut diterima; PDF/gambar ditolak dengan pesan OCR.
+  assert.match(panelData, /accept="\.xlsx,\.xls,\.csv,\.json,\.html,\.htm,\.md,\.txt,\.tsv"/);
   assert.match(panelData, /onDragOver=/);
   assert.match(panelData, /onDrop=/);
   assert.match(panelData, /Muat Contoh Sintetis/);
@@ -280,10 +281,21 @@ test('panel Data: unggah xlsx/xls/csv, pilih kolom, saring duplikat, daftar manu
   assert.match(panelData, /1 Baris/);
   assert.match(panelData, /2 Baris/);
 
-  /* Alur unggah di halaman: hanya xlsx/xls/csv; CSV lewat bacaCsv, Excel lewat SheetJS. */
-  assert.match(halaman, /if \(!\['xlsx', 'xls', 'csv'\]\.includes\(ext\)\)/);
-  assert.match(halaman, /Format tidak didukung\. Gunakan berkas \.xlsx, \.xls, atau \.csv\./);
-  assert.match(halaman, /if \(ext === 'csv'\) \{\s*parsed = parseTabelBuffer\(bacaCsv\(await berkas\.text\(\)\), berkas\.name, 'CSV'\);\s*\} else \{\s*parsed = await parseWorkbookBuffer\(await berkas\.arrayBuffer\(\), berkas\.name\);\s*\}/);
+  /*
+   * Alur unggah diperluas: xlsx/xls lewat SheetJS, csv lewat bacaCsv, dan
+   * format teks lain (JSON/HTML/Markdown/TSV/TXT) lewat konverter teruji.
+   * PDF & gambar ditolak dengan pesan OCR, bukan "format tidak didukung".
+   */
+  assert.match(halaman, /const tidakDidukung = pesanTidakDidukung\(berkas\.name\);/);
+  assert.match(halaman, /if \(tidakDidukung\) throw new Error\(tidakDidukung\);/);
+  assert.match(halaman, /if \(ext === 'xlsx' \|\| ext === 'xls'\) \{/);
+  assert.match(halaman, /\} else if \(ext === 'csv'\) \{\s*parsed = parseTabelBuffer\(bacaCsv\(await berkas\.text\(\)\), berkas\.name, 'CSV'\);/);
+  assert.match(halaman, /const konversi = teksKeTabel\(await berkas\.text\(\)\);/);
+  assert.match(halaman, /if \(!konversi\.ok\) throw new Error\(konversi\.error\);/);
+  assert.ok(
+    !halaman.includes('Format tidak didukung. Gunakan berkas .xlsx, .xls, atau .csv.'),
+    'pembatasan format lama harus sudah hilang',
+  );
   assert.match(halaman, /if \(buangDuplikat\) \{\s*const saring = saringNamaKembar\(hasil\);\s*hasil = saring\.unik;\s*dibuang = saring\.duplikat\.length;\s*\}/);
   assert.match(halaman, /Tidak ada nama yang terbaca di kolom terpilih\./);
   assert.match(halaman, /nama terbaca dari kolom/);

@@ -28,6 +28,7 @@ import {
   type ParsedSheetResult,
 } from '../../lib/sticker/impor-nama';
 import { computeGridLayout } from '../../lib/sticker/tata-letak';
+import { pesanTidakDidukung, teksKeTabel } from '../../lib/konversi/ke-tabel';
 import type {
   FontStikerId,
   LayoutConfig,
@@ -258,14 +259,25 @@ export function AdminStickerToolPage() {
       setUploadError(null);
       try {
         const ext = berkas.name.toLowerCase().split('.').pop() ?? '';
-        if (!['xlsx', 'xls', 'csv'].includes(ext)) {
-          throw new Error('Format tidak didukung. Gunakan berkas .xlsx, .xls, atau .csv.');
-        }
+        // Format yang butuh OCR (PDF/gambar) ditolak dengan pesan jelas.
+        const tidakDidukung = pesanTidakDidukung(berkas.name);
+        if (tidakDidukung) throw new Error(tidakDidukung);
+
         let parsed: ParsedSheetResult;
-        if (ext === 'csv') {
+        if (ext === 'xlsx' || ext === 'xls') {
+          parsed = await parseWorkbookBuffer(await berkas.arrayBuffer(), berkas.name);
+        } else if (ext === 'csv') {
           parsed = parseTabelBuffer(bacaCsv(await berkas.text()), berkas.name, 'CSV');
         } else {
-          parsed = await parseWorkbookBuffer(await berkas.arrayBuffer(), berkas.name);
+          // JSON, HTML, Markdown, TSV, TXT: pakai konverter tabel yang diuji.
+          const konversi = teksKeTabel(await berkas.text());
+          if (!konversi.ok) throw new Error(konversi.error);
+          const t = konversi.tabel;
+          parsed = parseTabelBuffer(
+            t.header.length ? [t.header, ...t.baris] : t.baris,
+            berkas.name,
+            t.jenis.toUpperCase(),
+          );
         }
         let hasil = parsed.items;
         let dibuang = 0;
@@ -291,7 +303,7 @@ export function AdminStickerToolPage() {
           showToast(pesan, 'error');
         } else {
           showToast(
-            `${hasil.length} nama terbaca dari kolom "${kolom?.header ?? ''}"${
+            `${hasil.length} nama terbaca dari kolom "${kolom?.header ?? ''}" (${parsed.sheetName})${
               dibuang > 0 ? ` · ${dibuang} duplikat dibuang` : ''
             }.`,
             'success',

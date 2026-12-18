@@ -70,12 +70,12 @@ export function PanelData({
       <KartuBagian
         ikon={FileSpreadsheet}
         judul="Data nama"
-        keterangan="Unggah XLSX, XLS, atau CSV. Data diproses di browser dan tidak dikirim ke server."
+        keterangan="Unggah berkas apa pun: Excel, CSV, JSON, HTML, Markdown, TSV, TXT. Data diproses di browser, tidak dikirim ke server."
       >
         <input
           ref={inputRef}
           type="file"
-          accept=".xlsx,.xls,.csv"
+          accept=".xlsx,.xls,.csv,.json,.html,.htm,.md,.txt,.tsv"
           className="sr-only"
           onChange={(e) => {
             terimaBerkas(e.target.files);
