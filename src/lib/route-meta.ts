@@ -155,6 +155,11 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
     description: 'Cetak stiker nama dari berkas XLSX/CSV ke PDF vektor berfont tertanam, siap dibuka di CorelDRAW.',
     noindex: true,
   },
+  '/admin/gambar': {
+    title: `Alat Gambar — Admin ${SITE_NAME}`,
+    description: 'Hapus latar, tingkatkan gambar, dan buat mockup otomatis langsung di browser.',
+    noindex: true,
+  },
   '/admin/qr': {
     title: `Alat QR & Barcode — Admin ${SITE_NAME}`,
     description: 'Cetak banyak QR Code dan barcode Code 128 sebagai SVG vektor, satu kode per baris data, siap CorelDRAW.',

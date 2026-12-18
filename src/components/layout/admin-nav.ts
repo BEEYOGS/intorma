@@ -22,6 +22,7 @@ import {
   Tag,
   UsersRound,
   Wallet,
+  Wand2,
   Wrench,
 } from 'lucide-react';
 
@@ -31,6 +32,7 @@ export type AdminNavKey =
   | 'field'
   | 'tools'
   | 'stiker'
+  | 'gambar'
   | 'qr'
   | 'physics'
   | 'orders'
@@ -101,6 +103,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: Sticker,
     keywords: ['stiker', 'nama', 'undangan', 'label', 'pdf', 'corel', 'excel', 'xlsx', 'price tag'],
+  },
+  {
+    key: 'gambar',
+    href: '/admin/gambar',
+    label: 'Alat Gambar',
+    group: 'Produksi',
+    icon: Wand2,
+    keywords: ['gambar', 'foto', 'hapus latar', 'remove bg', 'enhance', 'tingkatkan', 'mockup', 'background'],
   },
   {
     key: 'qr',

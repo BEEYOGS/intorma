@@ -83,6 +83,9 @@ const AdminDesignToolsPage = lazy(() =>
 const AdminStickerToolPage = lazy(() =>
   import('./pages/admin/AdminStickerToolPage').then((m) => ({ default: m.AdminStickerToolPage })),
 );
+const AdminImageToolPage = lazy(() =>
+  import('./pages/admin/AdminImageToolPage').then((m) => ({ default: m.AdminImageToolPage })),
+);
 
 const AdminQrBarcodePage = lazy(() =>
   import('./pages/admin/AdminQrBarcodePage').then((m) => ({ default: m.AdminQrBarcodePage })),
@@ -203,6 +206,7 @@ function RouteSwitch() {
   if (path === '/admin/lapangan') return <AdminFieldPage />;
   if (path === '/admin/tools') return <AdminDesignToolsPage />;
   if (path === '/admin/stiker') return <AdminStickerToolPage />;
+  if (path === '/admin/gambar') return <AdminImageToolPage />;
   if (path === '/admin/qr') return <AdminQrBarcodePage />;
   if (path === '/admin/fisika') return <AdminPhysicsPage />;
   if (path === '/admin/sistem') return <AdminSystemPage />;
