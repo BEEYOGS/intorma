@@ -529,6 +529,16 @@ test('template desain: panel Desain memuat/menyimpan JSON di localStorage, terap
   assert.match(panelTemplate, /Template "\$\{hasil\.template\.name\}" dimuat dengan penyesuaian:/);
   assert.match(panelTemplate, /accept="\.json,application\/json"/);
 
+  /* Tombol aksi minimal 40px (size md) + perluasan comfort-target 2px tiap sisi = 44px.
+     size sm hanya 36px + 4px = 40px (temuan audit browser 320px). */
+  assert.match(panelTemplate, /<Button type="button" size="md" onClick=\{simpan\}>/);
+  assert.match(panelTemplate, /<Button type="button" size="md" variant="secondary" onClick=\{unduh\}>/);
+  assert.match(
+    panelTemplate,
+    /<Button\s+type="button"\s+size="md"\s+variant="secondary"\s+onClick=\{\(\) => inputRef\.current\?\.click\(\)\}\s*>/,
+  );
+  assert.doesNotMatch(panelTemplate, /size="sm"/, 'PanelTemplate tidak boleh memakai tombol size sm (<44px)');
+
   /* Terapkan yang tersimpan + hapus berdasarkan nama; data nama tidak pernah disimpan. */
   assert.match(panelTemplate, /onTerapkanPengaturan\(template\.settings\);/);
   assert.match(panelTemplate, /simpanDaftar\(hapusTersimpan\(tersimpan, template\.name\)\);/);

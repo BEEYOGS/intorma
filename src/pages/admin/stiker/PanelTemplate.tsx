@@ -108,17 +108,17 @@ export function PanelTemplate({ settings, onSettingsChange, onTerapkanPengaturan
         </FormField>
 
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={simpan}>
+          <Button type="button" size="md" onClick={simpan}>
             <Save aria-hidden="true" className="size-4" />
             Simpan
           </Button>
-          <Button type="button" size="sm" variant="secondary" onClick={unduh}>
+          <Button type="button" size="md" variant="secondary" onClick={unduh}>
             <Download aria-hidden="true" className="size-4" />
             Unduh JSON
           </Button>
           <Button
             type="button"
-            size="sm"
+            size="md"
             variant="secondary"
             onClick={() => inputRef.current?.click()}
           >
