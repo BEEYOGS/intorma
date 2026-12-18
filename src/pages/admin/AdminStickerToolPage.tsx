@@ -103,6 +103,10 @@ export function AdminStickerToolPage() {
   const [progresEkspor, setProgresEkspor] = useState<ProgresEkspor | null>(null);
   const [revisiFont, setRevisiFont] = useState(0);
 
+  const tabAktif: TabSidebar =
+    layarMobile === 'pratinjau' ? tabSidebar : layarMobile;
+  const pratinjauTampil = layarMobile === 'pratinjau';
+
   const cacheFont = useRef(new Map<string, FontSiap>());
   const memuatFont = useRef(new Map<string, Promise<FontSiap>>());
   const penghitungId = useRef(0);
@@ -291,13 +295,10 @@ export function AdminStickerToolPage() {
         );
         setParsedSheet({ ...parsed, items: hasil });
         setItems(hasil);
-      // Simpan template desain setelah data dimuat (hanya di tab data)
-      if (tabAktif === 'data') {
-        showToast(
-          `${hasil.length} nama terbaca. Simpan desain sebagai template?`,
-          'info'
-        );
-      }
+        // Setelah nama terbaca, ingatkan menyimpan kombinasi desain sebagai template.
+        if (tabAktif === 'data' && hasil.length > 0) {
+          showToast(`${hasil.length} nama terbaca. Simpan desain sebagai template?`, 'info');
+        }
         setHalaman(1);
         setDisorotId(null);
         setCari('');
@@ -324,7 +325,7 @@ export function AdminStickerToolPage() {
         setSedangBaca(false);
       }
     },
-    [buangDuplikat, sedangBaca, showToast],
+    [buangDuplikat, sedangBaca, showToast, tabAktif],
   );
 
   const handleColumnChange = useCallback(
@@ -565,9 +566,6 @@ export function AdminStickerToolPage() {
     }
   }, [ambilFont, fitted, grid, mengekspor, settings, showToast]);
 
-  const tabAktif: TabSidebar =
-    layarMobile === 'pratinjau' ? tabSidebar : layarMobile;
-  const pratinjauTampil = layarMobile === 'pratinjau';
   const stikerDiedit = editingId
     ? fitted.find((s) => s.item.id === editingId) ?? null
     : null;

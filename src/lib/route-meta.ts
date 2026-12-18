@@ -165,6 +165,11 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
     description: 'Cetak banyak QR Code dan barcode Code 128 sebagai SVG vektor, satu kode per baris data, siap CorelDRAW.',
     noindex: true,
   },
+  '/admin/konversi-data': {
+    title: `Konversi Data — Admin ${SITE_NAME}`,
+    description: 'Ubah berkas XLSX/XLS, CSV, JSON, HTML, Markdown, TSV, atau TXT menjadi tabel lalu unduh Excel/CSV langsung di browser.',
+    noindex: true,
+  },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },
   '/admin/sistem': { title: `Sistem & Kapasitas — Admin ${SITE_NAME}`, description: 'Status build, database, gateway, PWA, dan beban produksi studio.', noindex: true },
   '/admin/analitik': { title: `Analitik — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },

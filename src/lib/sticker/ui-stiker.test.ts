@@ -46,6 +46,7 @@ const modalEdit = baca('src/pages/admin/stiker/ModalEdit.tsx');
 const kontrol = baca('src/pages/admin/stiker/kontrol.tsx');
 const komponen = baca('src/pages/admin/stiker/komponen.tsx');
 const miniStiker = baca('src/pages/admin/stiker/MiniStiker.tsx');
+const panelTemplate = baca('src/pages/admin/stiker/PanelTemplate.tsx');
 
 // ---------------------------------------------------------------------------
 // Perilaku murni: pengaturan awal, contoh sintetis, konversi satuan
@@ -496,6 +497,48 @@ test('daftar manual, edit, dan hapus: id unik, saring duplikat, nomori ulang, fo
   assert.match(modalEdit, /Teks kosong — tidak ada yang dicetak\./);
 });
 
+test('prompt simpan template muncul setelah upload data berhasil, tidak saat kosong/galat', () => {
+  assert.match(halaman, /if \(tabAktif === 'data' && hasil\.length > 0\) \{\s*showToast\(`\$\{hasil\.length\} nama terbaca\. Simpan desain sebagai template\?`, 'info'\);\s*\}/);
+  assert.match(halaman, /showToast\(\s*`\$\{hasil\.length\} nama terbaca dari kolom "\$\{kolom\?\.header \?\? ''\}" \(\$\{parsed\.sheetName\}\)\$\{\s*dibuang > 0 \? ` · \$\{dibuang\} duplikat dibuang` : ''\s*\}\.`,\s*'success',\s*\)/);
+  /* Callback yang memakai tabAktif wajib mencantumkannya di dependensi. */
+  assert.match(halaman, /\[buangDuplikat, sedangBaca, showToast, tabAktif\]/);
+});
+
+test('template desain: panel Desain memuat/menyimpan JSON di localStorage, terapkan, hapus, tanpa daftar nama', () => {
+  /* PanelTemplate dipasang di tab Desain dan meneruskan pengaturan ke halaman. */
+  assert.match(
+    halaman,
+    /\{tabAktif === 'desain' && \(\s*<PanelTemplate\s+settings=\{settings\}\s+onSettingsChange=\{ubahPengaturan\}\s+onTerapkanPengaturan=\{\(baru\) => setSettings\(baru\)\}\s+onPesan=\{showToast\}\s*\/>\s*\)\}/,
+  );
+
+  /* Simpan: nama kosong memakai bawaan, daftar disimpan ke localStorage + state. */
+  assert.match(panelTemplate, /const namaTemplate = namaAktif \|\| 'Template tanpa nama';/);
+  assert.match(panelTemplate, /const template = buatTemplate\(settings, namaTemplate\);/);
+  assert.match(panelTemplate, /simpanDaftar\(tambahTersimpan\(tersimpan, template\)\);/);
+  assert.match(panelTemplate, /localStorage\.setItem\(TEMPLATE_STORAGE_KEY, JSON\.stringify\(daftar\)\);/);
+  assert.match(panelTemplate, /bacaDaftarTersimpan\(\s*typeof localStorage === 'undefined' \? null : localStorage\.getItem\(TEMPLATE_STORAGE_KEY\),\s*settings,\s*\)/);
+  assert.match(panelTemplate, /onPesan\(`Template "\$\{template\.name\}" tersimpan\.`, 'success'\);/);
+  assert.match(panelTemplate, /Penyimpanan browser penuh; template hanya tersedia di sesi ini\./);
+
+  /* Unduh JSON memakai nama berkas aman; muat berkas memvalidasi lewat muatTemplate. */
+  assert.match(panelTemplate, /JSON\.stringify\(template, null, 2\)/);
+  assert.match(panelTemplate, /namaBerkasTemplate\(template\.name\)/);
+  assert.match(panelTemplate, /const hasil = muatTemplate\(await berkas\.text\(\), settings\);/);
+  assert.match(panelTemplate, /if \(!hasil\.ok\) \{\s*onPesan\(hasil\.error, 'error'\);\s*return;\s*\}/);
+  assert.match(panelTemplate, /onTerapkanPengaturan\(hasil\.template\.settings\);/);
+  assert.match(panelTemplate, /Template "\$\{hasil\.template\.name\}" dimuat dengan penyesuaian:/);
+  assert.match(panelTemplate, /accept="\.json,application\/json"/);
+
+  /* Terapkan yang tersimpan + hapus berdasarkan nama; data nama tidak pernah disimpan. */
+  assert.match(panelTemplate, /onTerapkanPengaturan\(template\.settings\);/);
+  assert.match(panelTemplate, /simpanDaftar\(hapusTersimpan\(tersimpan, template\.name\)\);/);
+  assert.ok(panelTemplate.includes('Data nama tidak ikut tersimpan.'));
+  assert.ok(
+    !/\bStickerItem\b|daftarNama|\bitems=\{/.test(panelTemplate),
+    'PanelTemplate tidak boleh menerima daftar nama pelanggan',
+  );
+});
+
 test('kontrol kustom menjaga target sentuh >= 44px, fokus terlihat, dan masukan angka toleran', () => {
   /* Input angka menerima koma desimal & mengosongkan tanpa memaksa nilai saat mengetik. */
   assert.match(kontrol, /const angka = Number\(mentah\.replace\(',', '\.'\)\);/);
@@ -527,6 +570,7 @@ test('kontrol kustom menjaga target sentuh >= 44px, fokus terlihat, dan masukan 
     ['ModalBulk.tsx', modalBulk],
     ['ModalEdit.tsx', modalEdit],
     ['kontrol.tsx', kontrol],
+    ['PanelTemplate.tsx', panelTemplate],
   ] as const) {
     const mematikan = isi.split('\n').filter((b) => b.includes('outline-none'));
     for (const baris of mematikan) {

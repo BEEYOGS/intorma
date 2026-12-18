@@ -6,34 +6,15 @@ import { useToast } from '../../components/ui/Toast';
 import {
   MAKS_BARIS,
   MAKS_KOLOM,
-  pesanTidakDidukung,
-  sheetKeTabel,
-  teksKeTabel,
   type Tabel,
 } from '../../lib/konversi/ke-tabel';
+import { bacaBerkasData, keCsv, namaDasar } from '../../lib/konversi/berkas';
 
 type Status =
   | { kind: 'idle' }
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
   | { kind: 'ready'; tabel: Tabel; nama: string };
-
-function namaDasar(nama: string): string {
-  return nama.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 60) || 'data';
-}
-
-function keCsv(tabel: Tabel): string {
-  const baris = (tabel.header.length ? [tabel.header, ...tabel.baris] : tabel.baris).map((row) =>
-    row
-      .map((sel) => {
-        const s = String(sel ?? '');
-        return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      })
-      .join(','),
-  );
-  // BOM agar Excel Windows membaca UTF-8 dengan benar.
-  return '\uFEFF' + baris.join('\r\n');
-}
 
 function unduhBlob(nama: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -44,32 +25,6 @@ function unduhBlob(nama: string, blob: Blob) {
   URL.revokeObjectURL(url);
 }
 
-async function bacaBerkas(berkas: File): Promise<Tabel> {
-  const ext = berkas.name.toLowerCase().split('.').pop() ?? '';
-  const tidakDidukung = pesanTidakDidukung(berkas.name);
-  if (tidakDidukung) throw new Error(tidakDidukung);
-
-  if (ext === 'xlsx' || ext === 'xls') {
-    const XLSX = await import('xlsx');
-    const buffer = await berkas.arrayBuffer();
-    // XLSX.read butuh ArrayBuffer asli, bukan Uint8Array.
-    const data = buffer instanceof ArrayBuffer ? buffer : (buffer as unknown as Uint8Array);
-    const wb = XLSX.read(data, { type: 'array' });
-    const sheetName = wb.SheetNames[0];
-    if (!sheetName) throw new Error('Berkas spreadsheet kosong (tidak ada sheet).');
-    const sheet = wb.Sheets[sheetName];
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: '' }) as unknown[][];
-    const hasil = sheetKeTabel(rows);
-    if (!hasil.ok) throw new Error(hasil.error);
-    return hasil.tabel;
-  }
-
-  const teks = await berkas.text();
-  const hasil = teksKeTabel(teks);
-  if (!hasil.ok) throw new Error(hasil.error);
-  return hasil.tabel;
-}
-
 export function AdminDataConvertPage() {
   const { showToast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -78,7 +33,7 @@ export function AdminDataConvertPage() {
   const muat = useCallback(async (berkas: File) => {
     setStatus({ kind: 'loading' });
     try {
-      const tabel = await bacaBerkas(berkas);
+      const tabel = await bacaBerkasData(berkas);
       setStatus({ kind: 'ready', tabel, nama: berkas.name });
       showToast(`Terbaca: ${tabel.baris.length} baris data (${tabel.jenis.toUpperCase()}).`, 'success');
     } catch (e) {
