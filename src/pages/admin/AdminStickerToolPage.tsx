@@ -291,6 +291,13 @@ export function AdminStickerToolPage() {
         );
         setParsedSheet({ ...parsed, items: hasil });
         setItems(hasil);
+      // Simpan template desain setelah data dimuat (hanya di tab data)
+      if (tabAktif === 'data') {
+        showToast(
+          `${hasil.length} nama terbaca. Simpan desain sebagai template?`,
+          'info'
+        );
+      }
         setHalaman(1);
         setDisorotId(null);
         setCari('');
