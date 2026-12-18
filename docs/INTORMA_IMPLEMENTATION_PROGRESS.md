@@ -7,6 +7,70 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur — Alat Gambar: hapus latar, tingkatkan, mockup (`f4cddab`, 2026-12-18)
+
+### Permintaan
+
+Permintaan pemilik (berulang): "sempurnakan fitur ... bikin kan fitur ubah file jenis apa
+pun jadi data excel ... lanjutkan juga untuk fitur tools lain ya" dan sebelumnya
+"enhance, remove bg, auto mockup" sebagai alat yang diinginkan. Batas: tanpa API
+berbayar/secret baru, semua di browser, jujur soal kemampuan.
+
+### Perubahan
+
+- **Modul murni `src/lib/gambar/operasi.ts`** (tanpa DOM/API luar, bisa diuji node):
+  `hapusLatar` (flood-fill 4-arah dari tepi, toleransi warna, tepi lunak; hanya wilayah
+  yang tersambung ke tepi yang dihapus sehingga objek putih di tengah tetap utuh),
+  `tingkatkan` (auto-level rentang kecerahan persentil + unsharp mask, alfa dipertahankan,
+  piksel transparan tidak diubah), `mockup` (kanvas + bayangan lembut + tengah), `ubahUkuran`,
+  `ringkasGambar`, `jarakWarna`, `rentangKecerahan`.
+- **Batas jujur (ditampilkan di UI):** hapus latar adalah potong-dari-tepi berbasis warna,
+  cocok untuk latar polos (putih/warna rata), **bukan** deteksi objek/model AI. Foto latar
+  ramai bisa kurang bersih; untuk itu butuh layanan berbayar (tidak ditambahkan).
+- **Halaman admin `src/pages/admin/AdminImageToolPage.tsx`** (`/admin/gambar`, grup
+  Produksi): unggah gambar (PNG/JPG/WEBP/GIF/BMP, maks 4000×4000 px), slider toleransi +
+  tepi lunak, slider auto-level + ketajaman, mockup (latar abu/putih/transparan + margin),
+  pratinjau papan catur transparansi, reset ke asli, unduh PNG. Semua pemrosesan di browser.
+- **Wiring:** lazy route di `src/App.tsx`, entri nav `src/components/layout/admin-nav.ts`
+  (key `gambar`, ikon `Wand2`), meta noindex di `src/lib/route-meta.ts`.
+- **Tes:** `src/lib/gambar/operasi.test.ts` (16 tes) + `src/lib/gambar/ui-gambar.test.ts`
+  (4 tes wiring). Mutasi: G1 (flood fill dibatasi tepi) MENGGIGIT, G2 (cocok warna) MENGGIGIT,
+  G3 (tepi lunak) MENGGIGIT, G4 (auto-level) MENGGIGIT, G5 (guard piksel transparan
+  auto-level, diuji dengan `tajam:0` agar tidak ditimpa unsharp) MENGGIGIT, G6 (offset
+  tengah mockup) MENGGIGIT, G7 (bayangan hanya piksel tak-tembus) MENGGIGIT, G8 (ubahUkuran
+  pakai lebar baru) MENGGIGIT. `restore-mutations --check` bersih.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check  -> "tidak ada sisa mutasi" (exit 0)
+npm run lint   -> exit 0
+npm test       -> 785/785 lulus, 0 gagal (termasuk 16 operasi + 4 wiring baru)
+npm run build  -> exit 0 (api/index.js diregenerasi, ikut di-commit)
+git push origin main -> 59f9046..f4cddab
+```
+
+Produksi (GET saja, diverifikasi setelah deploy):
+- `GET /api/health` → `commit:"f4cddab3"`, `ok:true`, `db:"postgres"`.
+- `GET /admin/gambar` → 200.
+- Bundle produksi `assets/index-Bt7cYsZt.js` mengandung string `Alat Gambar` (konfirmasi
+  halaman masuk bundle yang dilayani).
+
+### Belum terbukti
+
+- **Render UI nyata di browser** belum diaudit dengan screenshot/DOM interaktif (sesi ini
+  hanya verifikasi kompilasi, tes, build, dan bukti GET produksi). Perlu buka
+  `/admin/gambar` di browser, unggah gambar nyata, coba hapus latar/tingkatkan/mockup,
+  dan unduh PNG untuk konfirmasi perilaku visual.
+- **Hapus latar pada foto nyata** (latar ramai/bergradasi) belum diuji manual; secara desain
+  akan kurang bersih — itu batas yang sudah diakui.
+- **Kinerja gambar besar** (mendekati 4000×4000) belum diukur di perangkat rendah; ada
+  batas piksel di kode tapi belum ada uji beban.
+- `api/index.js` ikut berubah karena regenerasi build (bukan edit tangan); itu normal per
+  aturan repo, tapi tetap dicatat.
+
+---
+
 ## P2 — Kartu BCA 8,7 x 5,5 cm, kontras tema terang, struktur aksesibel (`3c109ce`, 2026-12-16)
 
 ### Permintaan & batas
