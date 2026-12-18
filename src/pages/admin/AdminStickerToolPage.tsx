@@ -45,6 +45,7 @@ import { ModalBulk } from './stiker/ModalBulk';
 import { ModalEdit } from './stiker/ModalEdit';
 import { PanelData, type StatistikStiker } from './stiker/PanelData';
 import { PanelDesain, type PeringatanStiker } from './stiker/PanelDesain';
+import { PanelTemplate } from './stiker/PanelTemplate';
 import { PanelUkuran } from './stiker/PanelUkuran';
 import { Pratinjau, type ProgresEkspor } from './stiker/Pratinjau';
 import { KartuBagian, kelasAktif } from './stiker/komponen';
@@ -742,6 +743,14 @@ export function AdminStickerToolPage() {
                 onSettingsChange={ubahPengaturan}
                 onJumpToSticker={bukaStiker}
                 onResetDefaults={handleResetDefaults}
+              />
+            )}
+            {tabAktif === 'desain' && (
+              <PanelTemplate
+                settings={settings}
+                onSettingsChange={ubahPengaturan}
+                onTerapkanPengaturan={(baru) => setSettings(baru)}
+                onPesan={showToast}
               />
             )}
 

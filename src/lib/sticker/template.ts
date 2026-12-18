@@ -40,6 +40,62 @@ export type HasilMuatTemplate =
   | { ok: true; template: StickerTemplate; peringatan: string[] }
   | { ok: false; error: string };
 
+/** Batas jumlah template tersimpan di browser agar localStorage tidak penuh. */
+export const TEMPLATE_TERSIMPAN_MAKS = 30;
+
+/** Nama kunci localStorage milik daftar template alat stiker. */
+export const TEMPLATE_STORAGE_KEY = 'intorma.stiker.templates';
+
+/**
+ * Tambahkan template ke daftar tersimpan.
+ * Nama yang sama (tanpa beda huruf besar/kecil) MENGGANTIKAN yang lama: nama
+ * adalah identitas yang dilihat pengguna, dan dua template bernama sama akan
+ * membingungkan saat memilih. Paling baru di urutan pertama, daftar dibatasi.
+ */
+export function tambahTersimpan(
+  daftar: readonly StickerTemplate[],
+  baru: StickerTemplate,
+): StickerTemplate[] {
+  const kunci = baru.name.trim().toLowerCase();
+  const tanpa = daftar.filter((t) => t.name.trim().toLowerCase() !== kunci);
+  return [baru, ...tanpa].slice(0, TEMPLATE_TERSIMPAN_MAKS);
+}
+
+/** Hapus template tersimpan berdasarkan nama (tanpa beda huruf besar/kecil). */
+export function hapusTersimpan(
+  daftar: readonly StickerTemplate[],
+  nama: string,
+): StickerTemplate[] {
+  const kunci = String(nama ?? '').trim().toLowerCase();
+  return daftar.filter((t) => t.name.trim().toLowerCase() !== kunci);
+}
+
+/**
+ * Baca daftar template dari teks localStorage.
+ * localStorage bisa berisi data rusak atau versi lama; entri yang tidak sah
+ * dibuang satu per satu, bukan membuat seluruh daftar hilang.
+ */
+export function bacaDaftarTersimpan(
+  teks: string | null,
+  cadangan: StickerSettings,
+): StickerTemplate[] {
+  if (!teks) return [];
+  let mentah: unknown;
+  try {
+    mentah = JSON.parse(teks);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(mentah)) return [];
+  const hasil: StickerTemplate[] = [];
+  for (const entri of mentah) {
+    const coba = muatTemplate(JSON.stringify(entri), cadangan);
+    if (coba.ok) hasil.push(coba.template);
+    if (hasil.length >= TEMPLATE_TERSIMPAN_MAKS) break;
+  }
+  return hasil;
+}
+
 const FONT_IDS: FontStikerId[] = ['geist-regular', 'geist-medium', 'geist-semibold', 'geist-bold'];
 const SHAPES: StickerShape[] = ['rounded', 'rectangle', 'pill', 'circle', 'chamfer'];
 const PDF_MODES: PdfCanvasMode[] = ['white-canvas', 'canvas-with-outline', 'text-only'];

@@ -7,8 +7,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   TEMPLATE_KIND,
+  TEMPLATE_TERSIMPAN_MAKS,
   TEMPLATE_VERSION,
+  bacaDaftarTersimpan,
   buatTemplate,
+  hapusTersimpan,
+  tambahTersimpan,
   muatTemplate,
   namaBerkasTemplate,
   susunPengaturan,
@@ -148,4 +152,42 @@ test('nama berkas template aman untuk sistem berkas', () => {
   assert.equal(namaBerkasTemplate('Undangan A6 hitam'), 'template-stiker-undangan-a6-hitam.json');
   assert.equal(namaBerkasTemplate('  '), 'template-stiker-tanpa-nama.json');
   assert.ok(!/[\\/:*?"<>|]/.test(namaBerkasTemplate('a/b:c*d?e"f<g>h|i')));
+});
+
+test('daftar tersimpan: nama sama menggantikan, bukan menduplikasi', () => {
+  const satu = buatTemplate(ubah({ fontId: 'geist-bold' }), 'Undangan A6');
+  const dua = buatTemplate(ubah({ fontId: 'geist-regular' }), 'undangan a6');
+  let daftar = tambahTersimpan([], satu);
+  daftar = tambahTersimpan(daftar, dua);
+  assert.equal(daftar.length, 1, 'nama sama (beda huruf) menggantikan');
+  assert.equal(daftar[0].settings.fontId, 'geist-regular', 'versi terbaru menang');
+
+  daftar = tambahTersimpan(daftar, buatTemplate(awal, 'Lain'));
+  assert.equal(daftar.length, 2);
+  assert.equal(daftar[0].name, 'Lain', 'paling baru di depan');
+});
+
+test('daftar tersimpan dibatasi dan bisa dihapus', () => {
+  let daftar: ReturnType<typeof tambahTersimpan> = [];
+  for (let i = 0; i < TEMPLATE_TERSIMPAN_MAKS + 5; i++) {
+    daftar = tambahTersimpan(daftar, buatTemplate(awal, `T${i}`));
+  }
+  assert.equal(daftar.length, TEMPLATE_TERSIMPAN_MAKS);
+  assert.equal(daftar[0].name, `T${TEMPLATE_TERSIMPAN_MAKS + 4}`);
+
+  const setelahHapus = hapusTersimpan(daftar, `t${TEMPLATE_TERSIMPAN_MAKS + 4}`);
+  assert.equal(setelahHapus.length, TEMPLATE_TERSIMPAN_MAKS - 1);
+  assert.ok(!setelahHapus.some((t) => t.name === `T${TEMPLATE_TERSIMPAN_MAKS + 4}`));
+});
+
+test('daftar tersimpan: data rusak dibuang per entri, bukan seluruh daftar', () => {
+  const sah = buatTemplate(awal, 'Sah');
+  const teks = JSON.stringify([sah, { kind: 'lain' }, 'bukan objek', { ...sah, name: 'Sah 2' }]);
+  const hasil = bacaDaftarTersimpan(teks, awal);
+  assert.equal(hasil.length, 2, 'hanya entri sah yang tersisa');
+  assert.deepEqual(hasil.map((t) => t.name), ['Sah', 'Sah 2']);
+
+  assert.deepEqual(bacaDaftarTersimpan('{rusak', awal), []);
+  assert.deepEqual(bacaDaftarTersimpan('null', awal), []);
+  assert.deepEqual(bacaDaftarTersimpan(null, awal), []);
 });
