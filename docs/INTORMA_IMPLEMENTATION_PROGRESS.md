@@ -7,6 +7,101 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur — Template desain, Konversi Data, Alat Stiker multi-format + audit browser (`2096898`..`897245e`, 2026-12-18)
+
+### Permintaan
+
+Permintaan pemilik: "sempurnakan fitur in.torma", termasuk "bikin kan fitur ubah file jenis apa pun jadi data excel" dan "lanjutkan juga untuk fitur tools lain" (referensi tampilan `https://stk-und.vercel.app/`, tanpa menyalin data pelanggan: semua nama pada tes/audit sintetis). Batas yang dipegang: tema gelap default aksen jingga, kartu BCA tetap 8,7 x 5,5 cm, URL/alur pembayaran tidak berubah, target sentuh minimal 44px, tanpa overflow horizontal di 320/360/390/768/1280, tanpa API berbayar atau secret baru.
+
+### Perubahan
+
+- **Template desain Alat Stiker** (`2096898`, `7e88c7e`, `1a420ad`, `0aecfaf`):
+  - `src/lib/sticker/template.ts`: format JSON `kind: 'intorma-sticker-template'`, `version: 1`, `name`, `createdAt`, `settings: StickerSettings`. Hanya pengaturan tampilan (font, bentuk, warna, padding, tata letak, mode PDF) yang disimpan; daftar nama tidak pernah masuk template agar berkas aman dibagikan. Berkas masukan divalidasi ketat (id pilihan dikenal, warna aman, angka diklem ke batas wajar, versi/format salah ditolak dengan pesan). `tambahTersimpan` menggantikan nama sama tanpa beda huruf besar/kecil, daftar maksimal 30 terbaru di depan; entri rusak di localStorage dibuang per entri, bukan menghapus seluruh daftar. Kunci `localStorage`: `intorma.stiker.templates`.
+  - `src/pages/admin/stiker/PanelTemplate.tsx` (tab Desain): Simpan, daftar template tersimpan (Terapkan/Hapus), Unduh JSON, Muat dari berkas (`.json`). Bila localStorage penuh, template tetap dipakai di sesi dan UI memberi pesan jelas.
+  - `1a420ad`: setelah upload data nama berhasil, muncul prompt toast untuk menyimpan kombinasi desain sebagai template. `0aecfaf`: prompt hanya muncul bila ada nama terbaca (`hasil.length > 0`) dan dependensi `tabAktif` dilengkapi agar callback tidak basi.
+  - Tes: `src/lib/sticker/template.test.ts` (10 tes) dan assertion PanelTemplate/prompt di `src/lib/sticker/ui-stiker.test.ts` (18 tes total).
+
+- **Konversi Data: berkas apa pun menjadi tabel Excel** (`53ab2cc`, `9d8a0e9`, `0aecfaf`):
+  - `src/lib/konversi/ke-tabel.ts`: modul murni deteksi format berurutan (JSON, tabel HTML, tabel Markdown, teks berpemisah CSV/TSV/TXT), padding kolom mengikuti lebar header, batas baris/kolom, PDF dan gambar ditolak dengan pesan OCR yang jelas. 18 tes.
+  - `src/lib/konversi/berkas.ts`: `namaDasar` (sanitasi nama unduhan), `keCsv` (BOM UTF-8, CRLF, escape kutip ganda), `bacaBerkasData` (XLSX/XLS via SheetJS `Uint8Array` + `XLSX.read(bytes, { type: 'buffer' })`, `sheet_to_json` `header: 1, defval: '', raw: false, blankrows: false`; format teks lewat `teksKeTabel`; PDF/gambar ditolak dengan pesan OCR sebelum tabel dibuat). 9 tes di `src/lib/konversi/berkas.test.ts`.
+  - Halaman admin `src/pages/admin/AdminDataConvertPage.tsx` di `/admin/konversi-data`: unggah/tarik `.xlsx, .xls, .csv, .json, .html, .htm, .md, .txt, .tsv`, pratinjau tabel, tombol **Unduh CSV** dan **Unduh Excel** (nonaktif sampai tabel siap; dinonaktifkan lagi bila PDF ditolak), unduhan `.csv` dan `.xlsx` dibuat di browser. Tidak ada `fetch`/XHR ke server; semua diproses di browser.
+  - Wiring: lazy route di `src/App.tsx`, entri nav grup Produksi `key: 'data'` ikon `FileSpreadsheet` di `src/components/layout/admin-nav.ts`, metadata `noindex` `src/lib/route-meta.ts`. Dikunci `src/lib/konversi/ui-konversi.test.ts` (5 tes).
+
+- **Alat Stiker menerima format teks lain** (`59f9046`): upload data di tab Data memakai `bacaBerkasData` yang sama (XLSX/XLS/CSV + JSON/HTML/Markdown/TSV/TXT); PDF dan gambar ditolak dengan pesan OCR. Tes lama yang mengunci pembatasan format diperbarui agar menyatakan perilaku baru.
+
+- **Perbaikan dari audit browser** (`5f0910e`, `897245e`):
+  - Audit 320px menemukan tiga tombol `PanelTemplate` memakai `size="sm"` (tinggi visual 36px + perluasan 4px = 40px, di bawah 44px). Diganti `size="md"` (40px + 4px = 44px); `ui-stiker.test.ts` menolak `size="sm"` di `PanelTemplate.tsx`.
+  - Audit 1280px menemukan `/admin/stiker` memakai `AdminShell active="tools"` sehingga sidebar menyorot Studio Desain. Diganti `active="stiker"` sesuai entri nav `key: 'stiker'`; `ui-stiker.test.ts` mengunci nilai dan entri nav-nya.
+
+### Uji mutasi
+
+Semua mutasi dijalankan lewat `node scripts/recovery/run-mutation.mjs <spec> -- node --import tsx --test <tes target>`, lalu `node scripts/recovery/restore-mutations.mjs --check` dipastikan "tidak ada sisa mutasi" sebelum dan sesudah putaran. Mutasi M113–M128 semuanya MENGGIGIT (tes target gagal seperti seharusnya).
+
+| Mutasi | Perubahan | Hasil |
+| --- | --- | --- |
+| M113 | rute `/admin/konversi-data` dihapus dari `App.tsx` | MENGGIGIT |
+| M114 | metadata rute Konversi Data kembali ke fallback admin | MENGGIGIT |
+| M115 | `namaDasar` tidak mengganti karakter tak aman dengan tanda hubung | MENGGIGIT |
+| M116 | `keCsv` tidak meng-escape kutip ganda | MENGGIGIT |
+| M117 | `bacaBerkasData` tidak menolak PDF/gambar dengan pesan OCR | MENGGIGIT |
+| M118 | cabang XLSX mengembalikan tabel palsu alih-alih hasil SheetJS | MENGGIGIT |
+| M119 | tombol Unduh CSV aktif sebelum tabel siap | MENGGIGIT |
+| M120 | halaman tidak lagi memanggil `bacaBerkasData` | MENGGIGIT |
+| M121 | prompt simpan template setelah upload dihapus | MENGGIGIT |
+| M122 | template yang dimuat dari berkas tidak diterapkan ke pengaturan | MENGGIGIT |
+| M123 | daftar template tidak disimpan ke localStorage | MENGGIGIT |
+| M124 | `tabAktif` hilang dari dependensi `handleFileUpload` | MENGGIGIT |
+| M125 | `keCsv` membuang baris header | MENGGIGIT |
+| M126 | tombol hapus template tidak memanggil `hapusTersimpan` | MENGGIGIT |
+| M127 | tombol Simpan PanelTemplate kembali ke `size="sm"` | MENGGIGIT |
+| M128 | halaman Alat Stiker kembali memakai `active="tools"` | MENGGIGIT |
+
+### Audit browser (lokal, Chromium/CDP)
+
+Dijalankan pada dev server lokal (`PORT=3300`, DB `local-json`, token admin HMAC dari `ADMIN_SECRET` lokal, tema gelap + nama sintetis) dengan emulasi mobile/touch untuk lebar <1024. Tiap lebar mengaudit `/admin/konversi-data`, `/admin/stiker` tab Data, dan `/admin/stiker` tab Desain (panel `Template desain`): `scrollWidth` dokumen/body, elemen bocor, target sentuh <44px (dengan pengecualian checkbox di dalam label `min-h-11` yang target kliknya label), nama aksesibel, axe aturan `color-contrast`, dan console error.
+
+| Lebar | State diaudit | scrollWidth dok/body | overflow | smallTouch | unnamed | axe color-contrast | console error |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 320 | konversi, stikerData, stikerDesain | 320/320 | 0 | 0 | 0 | 0 | 0 |
+| 360 | konversi, stikerData, stikerDesain | 360/360 | 0 | 0 | 0 | 0 | 0 |
+| 390 | konversi, stikerData, stikerDesain | 390/390 | 0 | 0 | 0 | 0 | 0 |
+| 768 | konversi, stikerData, stikerDesain | 768/768 | 0 | 0 | 0 | 0 | 0 |
+| 1280 | konversi, stikerData, stikerDesain | 1280/1280 | 0 | 0 | 0 | 0 | 0 |
+
+Temuan audit yang diperbaiki di putaran ini: tombol `PanelTemplate` 40px (M127) dan sidebar `active="tools"` (M128); keduanya diverifikasi ulang setelah perbaikan. Screenshot audit disimpan di folder sementara (`audit-baru/*.png`), tidak di-commit.
+
+### Uji fungsional browser (1280px)
+
+- **Konversi Data**: tombol CSV/Excel nonaktif dan teks kosong tampil di awal; unggah CSV sintetis (`Ani Contoh`, `Budi Contoh`) menghasilkan pratinjau `Nama,Kota` 2 baris, toast "Terbaca: 2 baris data (CSV).", lalu tombol unduh aktif. CSV terunduh bernama `Daftar-Nama.csv` dengan byte awal BOM `ef bb bf` dan isi `Nama,Kota\r\nAni Contoh,Bandung\r\nBudi Contoh,Surabaya`; Excel terunduh `Daftar-Nama.xlsx` (16.051 byte, header `504b0304`). Unggah PDF ditolak dengan alert pesan OCR, tabel hilang, dan tombol unduh kembali nonaktif.
+- **Alat Stiker**: unggah CSV berisi 3 nama sintetis memunculkan prompt "3 nama terbaca. Simpan desain sebagai template?" dan toast detail kolom `"Nama" (CSV)`. PanelTemplate: Simpan menghasilkan 1 template di localStorage (`Undangan Uji`, `kind: intorma-sticker-template`, tanpa nama); Unduh JSON menghasilkan `template-stiker-undangan-uji.json` (`kind` benar, `version: 1`, `containsNames: false`); daftar bertahan setelah reload; Terapkan mengembalikan font ke 14; Muat dari berkas menghasilkan font 17 dan nama `Template Muat`; Hapus mengosongkan daftar (count 0) dan menampilkan empty state. Console error 0 sepanjang alur.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check  -> "tidak ada sisa mutasi" (exit 0)
+npm run lint   -> exit 0
+npm test       -> 801/801 lulus, 0 gagal
+npm run build  -> exit 0 (api/index.js diregenerasi, ikut di-commit)
+git push origin main -> 1a420ad..897245e
+```
+
+Produksi (hanya `GET`, diverifikasi setelah deploy `897245e`):
+- `GET /api/health` -> 200, `ok: true`, `db: "postgres"`, `build.commit: "897245e8"`, `build.builtAt: "2026-12-18T14:34:49.156Z"`, gateway `midtrans` production / `wa` / `drive` aktif.
+- `GET /` -> 200, aset `assets/index-CUuRPMSN.js`; bundle tersebut memuat string `Konversi Data`, `Alat Stiker`, dan `Hapus latar`.
+- `GET /admin/konversi-data` -> 200; `GET /admin/stiker` -> 200; `GET /admin/gambar` -> 200; `GET /robots.txt` -> 200 dengan `Disallow: /admin`.
+
+### Belum terbukti
+
+- **Interaksi UI produksi belum diuji** — verifikasi produksi hanya `GET` (health, HTML, status halaman, isi bundle); unggah berkas, unduh Excel, dan localStorage hanya diuji pada dev server lokal dengan data sintetis, bukan di produksi. Commit docs setelah verifikasi ini akan memicu deploy baru sehingga `build.commit` produksi bergeser ke commit docs.
+- **Audit browser hanya Chromium lokal dan aturan aksesibilitas terbatas** — axe yang dijalankan hanya aturan `color-contrast` ditambah pemeriksaan DOM kustom (overflow, target sentuh, nama); bukan audit axe lengkap, dan belum diuji Firefox/Safari/perangkat mobile fisik.
+- **XLSX nyata ekstrem belum diuji di browser** — yang diuji adalah CSV sintetis dan XLSX hasil ekspor SheetJS; berkas multi-sheet besar, formula rumit, merged cell, atau mendekati batas baris/kolom belum diuji beban.
+- **PDF/gambar belum dapat dikonversi** — keduanya baru ditolak dengan pesan OCR; OCR tidak tersedia tanpa layanan/API baru yang memang tidak ditambahkan.
+- **Template desain belum diuji lintas perangkat nyata** — simpan/muat/unduh JSON terbukti di satu browser lokal; berbagi berkas ke mesin lain, localStorage benar-benar penuh, dan migrasi versi template lama belum diuji manual.
+- **Inventaris penuh fitur referensi `stk-und.vercel.app` belum selesai** — putaran ini menambahkan template desain, Konversi Data, dan dukungan multi-format Alat Stiker; belum ada perbandingan menyeluruh fitur referensi lain, dan tidak ada data pelanggan referensi yang disalin.
+- **Belum diuji di CorelDRAW** — sama seperti Alat Gambar, pembuktian berhenti pada render/tes di browser.
+
+---
+
 ## Fitur — Alat Gambar: hapus latar, tingkatkan, mockup (`f4cddab`, 2026-12-18)
 
 ### Permintaan
