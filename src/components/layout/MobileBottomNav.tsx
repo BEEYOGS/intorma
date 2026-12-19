@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Calculator, Home, LayoutGrid, PackageSearch, PlusSquare, type LucideIcon } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 
@@ -56,51 +57,56 @@ export function MobileBottomNav() {
   const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
 
   return (
-    <nav
-      aria-label="Navigasi bawah seluler"
-      data-testid="mobile-bottom-nav"
-      className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--bg)] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] md:hidden [transform:translateZ(0)]"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-    >
-      <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch">
-        {MOBILE_TABS.map((tab) => {
-          const active = tab.match(path);
-          const Icon = tab.icon;
-          return (
-            <AppLink
-              key={tab.href}
-              href={tab.href}
-              aria-current={active ? 'page' : undefined}
-              aria-label={tab.ariaLabel}
-              className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
-            >
-              {/*
-               * Garis aksen di tepi atas tab aktif DIHAPUS atas permintaan pemilik
-               * ("itu garis apa bisa gk d hapus"). Penanda aktif cukup warna teks
-               * + latar lembut di belakang ikon.
-               */}
-              <span
-                className={
-                  active
-                    ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                    : 'inline-flex size-7 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]'
-                }
-              >
-                <Icon aria-hidden="true" className="size-[18px]" strokeWidth={active ? 2.1 : 1.7} />
-              </span>
-              <span
-                className={
-                  active
-                    ? 'text-[10px] font-semibold leading-none tracking-tight text-[var(--accent)]'
-                    : 'text-[10px] font-medium leading-none tracking-tight text-[var(--text-muted)]'
-                }
-              >
-                {tab.label}
-              </span>
-            </AppLink>
-          );
-        })}
-      </div>
-    </nav>
+    typeof document !== 'undefined'
+      ? createPortal(
+          <nav
+            aria-label="Navigasi bawah seluler"
+            data-testid="mobile-bottom-nav"
+            className="no-print fixed inset-x-0 bottom-0 z-[9999] border-t border-[var(--border)] bg-[var(--bg)] shadow-[0_-8px_24px_rgba(0,0,0,0.06)] md:hidden"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+          >
+            <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch">
+              {MOBILE_TABS.map((tab) => {
+                const active = tab.match(path);
+                const Icon = tab.icon;
+                return (
+                  <AppLink
+                    key={tab.href}
+                    href={tab.href}
+                    aria-current={active ? 'page' : undefined}
+                    aria-label={tab.ariaLabel}
+                    className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
+                  >
+                    {/*
+                     * Garis aksen di tepi atas tab aktif DIHAPUS atas permintaan pemilik
+                     * ("itu garis apa bisa gk d hapus"). Penanda aktif cukup warna teks
+                     * + latar lembut di belakang ikon.
+                     */}
+                    <span
+                      className={
+                        active
+                          ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
+                          : 'inline-flex size-7 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]'
+                      }
+                    >
+                      <Icon aria-hidden="true" className="size-[18px]" strokeWidth={active ? 2.1 : 1.7} />
+                    </span>
+                    <span
+                      className={
+                        active
+                          ? 'text-[10px] font-semibold leading-none tracking-tight text-[var(--accent)]'
+                          : 'text-[10px] font-medium leading-none tracking-tight text-[var(--text-muted)]'
+                      }
+                    >
+                      {tab.label}
+                    </span>
+                  </AppLink>
+                );
+              })}
+            </div>
+          </nav>,
+          document.body,
+        )
+      : null
   );
 }

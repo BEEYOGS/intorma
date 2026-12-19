@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Boxes,
   ClipboardList,
@@ -266,91 +267,90 @@ export function AdminShell({
       </div>
 
       {/* Persistent Mobile Bottom Navigation Bar for Admin Console */}
-      <nav
-        aria-label="Navigasi bawah admin seluler"
-        data-testid="admin-mobile-bottom-nav"
-        className="no-print fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-[var(--border)] bg-[var(--bg)]/92 backdrop-blur-xl [transform:translateZ(0)] will-change-transform"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
-      >
-        <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">
-          {(
-            [
-              { key: 'orders', href: '/admin', label: 'Pesanan', icon: ClipboardList },
-              { key: 'payments', href: '/admin/pembayaran', label: 'Bayar', icon: Wallet },
-              { key: 'inventory', href: '/admin/inventaris', label: 'Stok', icon: Boxes },
-              { key: 'messages', href: '/admin/pesan', label: 'Pesan', icon: MessageSquare },
-            ] as const
-          ).map((item) => {
-            const Icon = item.icon;
-            const isActive = item.key === active;
-            return (
-              <AppLink
-                key={item.key}
-                href={item.href}
-                aria-current={isActive ? 'page' : undefined}
-                className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
-                  isActive
-                    ? 'text-[var(--accent-on-soft)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {/*
-                 * Garis aksen 2px di atas tab AKTIF DIHAPUS atas permintaan pemilik
-                 * ("itu garis apa bisa gk d hapus"). Penanda aktif sekarang hanya
-                 * warna + latar lembut di sekitar ikon, sama seperti bottom nav
-                 * pelanggan, sehingga tidak ada garis yang "menempel" di tepi atas.
-                 */}
-                <span
-                  aria-hidden="true"
-                  className={
-                    isActive
-                      ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)]'
-                      : 'inline-flex size-7 items-center justify-center rounded-full'
-                  }
-                >
-                  <Icon
-                    aria-hidden="true"
-                    className="size-[19px] shrink-0"
-                    strokeWidth={isActive ? 2.2 : 1.75}
-                  />
-                </span>
-                <span
-                  className={`whitespace-nowrap text-[11px] leading-none tracking-tight ${
-                    isActive ? 'font-semibold' : 'font-medium'
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <nav
+              aria-label="Navigasi bawah admin seluler"
+              data-testid="admin-mobile-bottom-nav"
+              className="no-print fixed bottom-0 left-0 right-0 z-[9999] lg:hidden border-t border-[var(--border)] bg-[var(--bg)]/92 backdrop-blur-xl"
+              style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+            >
+              <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">
+                {(
+                  [
+                    { key: 'orders', href: '/admin', label: 'Pesanan', icon: ClipboardList },
+                    { key: 'payments', href: '/admin/pembayaran', label: 'Bayar', icon: Wallet },
+                    { key: 'inventory', href: '/admin/inventaris', label: 'Stok', icon: Boxes },
+                    { key: 'messages', href: '/admin/pesan', label: 'Pesan', icon: MessageSquare },
+                  ] as const
+                ).map((item) => {
+                  const Icon = item.icon;
+                  const isActive = item.key === active;
+                  return (
+                    <AppLink
+                      key={item.key}
+                      href={item.href}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 ${
+                        isActive
+                          ? 'text-[var(--accent-on-soft)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={
+                          isActive
+                            ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)]'
+                            : 'inline-flex size-7 items-center justify-center rounded-full'
+                        }
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className="size-[19px] shrink-0"
+                          strokeWidth={isActive ? 2.2 : 1.75}
+                        />
+                      </span>
+                      <span
+                        className={`whitespace-nowrap text-[11px] leading-none tracking-tight ${
+                          isActive ? 'font-semibold' : 'font-medium'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
+                    </AppLink>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  aria-label="Menu admin lainnya"
+                  className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 cursor-pointer ${
+                    menuActive
+                      ? 'text-[var(--accent-on-soft)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {item.label}
-                </span>
-              </AppLink>
-            );
-          })}
-
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Menu admin lainnya"
-            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 cursor-pointer ${
-              menuActive
-                ? 'text-[var(--accent-on-soft)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={
-                menuActive
-                  ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)]'
-                  : 'inline-flex size-7 items-center justify-center rounded-full'
-              }
-            >
-              <Menu aria-hidden="true" className="size-[19px] shrink-0" strokeWidth={1.85} />
-            </span>
-            <span className="whitespace-nowrap text-[11px] font-medium leading-none tracking-tight">
-              Menu
-            </span>
-          </button>
-        </div>
-      </nav>
+                  <span
+                    aria-hidden="true"
+                    className={
+                      menuActive
+                        ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)]'
+                        : 'inline-flex size-7 items-center justify-center rounded-full'
+                    }
+                  >
+                    <Menu aria-hidden="true" className="size-[19px] shrink-0" strokeWidth={1.85} />
+                  </span>
+                  <span className="whitespace-nowrap text-[11px] font-medium leading-none tracking-tight">
+                    Menu
+                  </span>
+                </button>
+              </div>
+            </nav>,
+            document.body,
+          )
+        : null}
 
       <CommandPalette open={paletteOpen} onClose={closePalette} />
     </div>
