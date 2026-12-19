@@ -2,12 +2,16 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Boxes,
   ClipboardList,
+  Crown,
   ExternalLink,
   LogOut,
   Menu,
   MessageSquare,
   Moon,
+  PenTool,
+  Printer,
   Search,
+  ShieldCheck,
   Sun,
   Wallet,
   X,
@@ -19,7 +23,23 @@ import { BrandLogo } from '../ui/BrandLogo';
 import { ADMIN_NAV, ADMIN_NAV_GROUPS, type AdminNavKey } from './admin-nav';
 import { CommandPalette } from './CommandPalette';
 import { canAccessNavKey, getEffectiveWorkspaceRole, setActiveWorkspaceRole, setServerWorkspaceRoles } from '../../lib/workspace-session';
-import { ROLE_LABELS } from '../../lib/rbac';
+import { ROLE_DESCRIPTIONS, ROLE_LABELS, type RoleKey } from '../../lib/rbac';
+
+/**
+ * Ikon per peran workspace menggantikan lencana teks "Owner / Pemilik" dkk.
+ *
+ * Ikon dipilih agar tetap terbaca di ruang sempit sidebar: mahkota untuk
+ * pemilik, perisai untuk admin, pena untuk desainer, printer untuk produksi,
+ * dan kotak untuk stok/QC. Nama peran tetap tersedia lewat `title` dan
+ * `aria-label` supaya tidak bergantung pada ikon saja.
+ */
+const ROLE_ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> = {
+  OWNER: Crown,
+  ADMIN: ShieldCheck,
+  DESIGNER: PenTool,
+  PRODUCTION: Printer,
+  INVENTORY_QC: Boxes,
+};
 
 export type { AdminNavKey } from './admin-nav';
 
@@ -95,10 +115,14 @@ export function AdminShell({
           <AppLink
             href="/workspace"
             onClick={() => setSidebarOpen(false)}
-            className="inline-flex items-center gap-1 rounded-full bg-[image:var(--gradient-brand)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--on-accent)] shadow-[var(--shadow-brand)] hover:opacity-90"
-            title="Ganti workspace"
+            className="relative inline-flex size-8 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)] before:absolute before:-inset-1.5 before:content-[''] hover:opacity-90"
+            title={`Ganti workspace (sekarang: ${ROLE_LABELS[workspaceRole]})`}
+            aria-label={`Ganti workspace, sekarang ${ROLE_LABELS[workspaceRole]} — ${ROLE_DESCRIPTIONS[workspaceRole]}`}
           >
-            {ROLE_LABELS[workspaceRole]}
+            {(() => {
+              const RoleIcon = ROLE_ICONS[workspaceRole];
+              return <RoleIcon className="size-4" />;
+            })()}
           </AppLink>
         </div>
 
