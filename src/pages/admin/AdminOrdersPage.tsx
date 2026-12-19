@@ -193,6 +193,7 @@ export function AdminOrdersPage() {
   const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'ONLINE' | 'OFFLINE_STORE' | 'OFFLINE_WHATSAPP'>('all');
   const [fileStatusFilter, setFileStatusFilter] = useState<'all' | 'belum_ada' | 'link_dikirim' | 'upload_web' | 'perlu_follow_up' | 'siap_cetak'>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | 'normal' | 'urgent'>('all');
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState<'all' | 'lunas' | 'belum_bayar' | 'pending_review' | 'rejected'>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
@@ -354,6 +355,16 @@ export function AdminOrdersPage() {
       if (orderTypeFilter !== 'all' && (o.order_type || 'ONLINE') !== orderTypeFilter) return false;
       if (fileStatusFilter !== 'all' && (o.file_status || (o.file_link ? 'link_dikirim' : 'belum_ada')) !== fileStatusFilter) return false;
       if (priorityFilter !== 'all' && (o.priority || 'normal') !== priorityFilter) return false;
+      if (paymentStatusFilter !== 'all') {
+        const paymentBucket = o.paid
+          ? 'lunas'
+          : o.payment_status === 'pending_review'
+            ? 'pending_review'
+            : o.payment_status === 'rejected'
+              ? 'rejected'
+              : 'belum_bayar';
+        if (paymentBucket !== paymentStatusFilter) return false;
+      }
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
@@ -375,7 +386,7 @@ export function AdminOrdersPage() {
       }
       return true;
     });
-  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow, serviceFilter, picFilter, orderTypeFilter, fileStatusFilter, priorityFilter]);
+  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow, serviceFilter, picFilter, orderTypeFilter, fileStatusFilter, priorityFilter, paymentStatusFilter]);
 
   const filteredOrders = useMemo(
     () => filterByDateRange(searchedOrders, dateFrom, dateTo, (order) => order.created_at),
@@ -935,6 +946,18 @@ export function AdminOrdersPage() {
                   <option value="all">Semua prioritas</option>
                   <option value="urgent">Urgent</option>
                   <option value="normal">Normal</option>
+                </Select>
+                <Select
+                  value={paymentStatusFilter}
+                  onChange={(e) => setPaymentStatusFilter(e.target.value as any)}
+                  aria-label="Filter status pembayaran"
+                  className="h-9 w-36 text-xs"
+                >
+                  <option value="all">Semua pembayaran</option>
+                  <option value="lunas">Lunas</option>
+                  <option value="belum_bayar">Belum bayar</option>
+                  <option value="pending_review">Menunggu verifikasi</option>
+                  <option value="rejected">Ditolak</option>
                 </Select>
                 <Select
                   value={datePreset}
