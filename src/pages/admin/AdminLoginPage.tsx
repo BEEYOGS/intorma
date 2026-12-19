@@ -23,6 +23,7 @@ export function AdminLoginPage() {
   const [needsSetup, setNeedsSetup] = useState(false);
   const [secretRequired, setSecretRequired] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(true);
+  const [selectedRole, setSelectedRole] = useState<RoleKey | null>(null);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -79,7 +80,12 @@ export function AdminLoginPage() {
         : [];
       if (roles.length > 0) {
         setServerWorkspaceRoles(roles);
-        if (roles.length === 1) {
+        // Divisi yang dipilih diutamakan bila akun memang memilikinya;
+        // akun multi-role tetap bisa berpindah dari /workspace.
+        if (selectedRole && roles.includes(selectedRole)) {
+          setActiveWorkspaceRole(selectedRole);
+          navigate(getWorkspaceHome(selectedRole));
+        } else if (roles.length === 1) {
           setActiveWorkspaceRole(roles[0]);
           navigate(getWorkspaceHome(roles[0]));
         } else {
@@ -130,20 +136,41 @@ export function AdminLoginPage() {
                 : 'Kelola pesanan, layanan, pembayaran, dan laporan operasional studio.'}
             </p>
             {!needsSetup && (
-              <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Divisi yang dapat masuk">
-                {ROLE_ORDER.map((role) => {
-                  const Icon = ROLE_ICONS[role];
-                  return (
-                    <span
-                      key={role}
-                      title={ROLE_DESCRIPTIONS[role]}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]"
-                    >
-                      <Icon className="size-3.5" aria-hidden="true" />
-                      {ROLE_LABELS[role]}
-                    </span>
-                  );
-                })}
+              <div className="mt-3 space-y-2" aria-label="Pilih divisi untuk masuk">
+                <p className="text-[11px] font-medium text-[var(--text-muted)]">
+                  Pilih divisi Anda, lalu masukkan password.
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ROLE_ORDER.map((role) => {
+                    const Icon = ROLE_ICONS[role];
+                    const active = selectedRole === role;
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRole(role);
+                          setError('');
+                        }}
+                        aria-pressed={active}
+                        title={ROLE_DESCRIPTIONS[role]}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[var(--brand)] bg-[var(--brand)]/10 text-[var(--brand)]'
+                            : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        <Icon className="size-3.5" aria-hidden="true" />
+                        {ROLE_LABELS[role]}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selectedRole && (
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Masuk sebagai <span className="font-medium text-[var(--text-primary)]">{ROLE_LABELS[selectedRole]}</span>.
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -161,6 +188,11 @@ export function AdminLoginPage() {
             </p>
           )}
 
+          {(!needsSetup && !selectedRole) ? (
+            <p className="rounded-md border border-dashed border-[var(--border)] px-3 py-4 text-center text-xs text-[var(--text-muted)]">
+              Pilih divisi di atas untuk menampilkan kolom password.
+            </p>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             <FormField
               id="admin-password"
@@ -212,6 +244,7 @@ export function AdminLoginPage() {
               <ArrowRight className="size-4" />
             </Button>
           </form>
+          )}
         </div>
       </main>
 

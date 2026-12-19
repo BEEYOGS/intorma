@@ -15,7 +15,15 @@ test('halaman login admin menampilkan badge per divisi', () => {
     assert.match(page, new RegExp(role), `role ${role} harus muncul`);
   }
   assert.match(page, /ROLE_LABELS\[role\]/);
-  assert.match(page, /aria-label="Divisi yang dapat masuk"/);
+  assert.match(page, /aria-label="Pilih divisi untuk masuk"/);
+});
+
+test('divisi dapat dipilih dan password baru muncul setelahnya', () => {
+  assert.match(page, /const \[selectedRole, setSelectedRole\] = useState<RoleKey \| null>\(null\)/);
+  assert.match(page, /onClick=\{\(\) => \{/);
+  assert.match(page, /setSelectedRole\(role\)/);
+  assert.match(page, /aria-pressed=\{active\}/);
+  assert.match(page, /!needsSetup && !selectedRole/);
 });
 
 test('setiap badge memakai ikon peran yang sama dengan sidebar', () => {
