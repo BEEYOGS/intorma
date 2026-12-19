@@ -7,6 +7,55 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Redesain beranda: pencarian cepat + pintasan (2026-12-19)
+
+### Permintaan
+
+Pemilik: "redesain ui ux beranda yang sampah ini" (gambar tidak bisa dibaca agen teks).
+Arah dipilih sendiri sesuai AGENTS.md §3-4: memperbaiki UX yang terukur, bukan kosmetik buta.
+
+### Perubahan
+
+- Hero beranda (`src/pages/customer/HomePage.tsx`):
+  - **Kotak pencarian** (`role="search"`) yang meneruskan kata kunci ke katalog lewat
+    `?q=` (di-encode). Pengguna tidak perlu membuka katalog dulu untuk mencari layanan.
+  - **Empat pintasan cepat** (Buat pesanan, Hitung cetak, Lacak pesanan, Lihat katalog) tepat
+    di bawah hero, 2 kolom di HP dan 4 kolom di layar lebar.
+  - Baris kepercayaan ("Harga terbuka · Garansi revisi · File aman"), aksen jingga pada garis
+    bawah judul (sebelumnya hitam), dan titik status hero memakai warna `--success`.
+  - Bagian lain (statistik, marquee, katalog unggulan, alasan, ulasan, kartu BCA, FAQ, CTA)
+    dipertahankan; struktur `<li>` + `<BlurFade>`, `<dl>/<dt>/<dd>`, dan `NumberTicker`
+    yang dikunci tes lama tetap utuh.
+- Tes penjaga baru `src/lib/home-redesign.test.ts` (2 tes): pencarian memakai
+  `encodeURIComponent` dan `navigate`, serta keempat pintasan menunjuk rute yang ada.
+- Uji mutasi M129: baris `navigate(q ? ... )` diganti `navigate('/katalog')` → tes gagal
+  (MENGGIGIT), berkas dipulihkan byte-identik.
+
+### Verifikasi (dijalankan)
+
+```
+npm run lint   -> exit 0
+npm test       -> 823/823 lulus (821 + 2), 0 gagal
+npm run build  -> exit 0
+```
+
+Audit render lokal (preview HTML hasil build di-inline, tanpa browser interaktif):
+`scrollWidth === clientWidth` di lebar 320 dan 390; h1 "Ide kamu, dibikin kelihatan.",
+kotak pencarian ada, dan delapan label pintasan (4 judul + 4 keterangan) ter-render.
+
+### Belum terbukti
+
+- **Screenshot tidak bisa dibaca** oleh model ini (teks saja), jadi penilaian "lebih bagus"
+  secara visual tidak bisa saya klaim; yang terbukti hanya struktur, tanpa overflow, dan tes.
+- Gambar yang dikirim pemilik (4 lampiran) tidak dapat saya lihat; permintaan spesifik di
+  dalamnya ("pakai ini", "logic ini", "perbaiki ini") belum tentu terjawab. Kirim teksnya
+  bila masih ada yang salah.
+- Ukuran target sentuh di beranda masih 38 elemen < 44px pada 320px (mayoritas tautan footer
+  dan tombol header lama, bukan bagian baru); belum diaudit ulang satu per satu.
+- Perubahan belum diverifikasi di produksi pada putaran ini.
+
+---
+
 ## Fitur — Template desain, Konversi Data, Alat Stiker multi-format + audit browser (`2096898`..`897245e`, 2026-12-18)
 
 ### Permintaan

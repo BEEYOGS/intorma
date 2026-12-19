@@ -2,11 +2,15 @@ import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
+  Calculator,
   Check,
+  PackageSearch,
   Palette,
   Printer,
+  Search,
   Sparkles,
   Star,
+  Truck,
   Wallet,
 } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
@@ -18,14 +22,12 @@ import { Footer } from '../../components/layout/Footer';
 import { ServiceIllustration } from '../../components/ui/ServiceIllustration';
 import { BcaBankCard } from '../../components/ui/BcaBankCard';
 import { Marquee } from '../../components/ui/magic/marquee';
-import { BorderBeam } from '../../components/ui/magic/border-beam';
 import { NumberTicker } from '../../components/ui/magic/number-ticker';
 import { MagicCard } from '../../components/ui/magic/magic-card';
 import { BlurFade } from '../../components/ui/magic/blur-fade';
 import { GlowCard } from '../../components/ui/nyx/glow-card';
 import { isiBintang } from '../../lib/star-rating';
 import { ShiningCard } from '../../components/ui/nyx/shining-card';
-import { HaloRing } from '../../components/ui/nyx/halo-ring';
 import { GrainyBackground } from '../../components/ui/nyx/grainy-background';
 import type { ServiceCategory } from '../../lib/types';
 
@@ -77,6 +79,41 @@ const REASONS = [
   },
 ];
 
+const QUICK_ACTIONS = [
+  {
+    href: '/order',
+    label: 'Buat pesanan',
+    hint: 'Pilih layanan & spesifikasi',
+    icon: PackageSearch,
+    color: 'var(--brand-1)',
+    soft: 'var(--brand-1-soft)',
+  },
+  {
+    href: '/kalkulator',
+    label: 'Hitung cetak',
+    hint: 'Estimasi per m² dan lembar',
+    icon: Calculator,
+    color: 'var(--brand-3)',
+    soft: 'var(--brand-3-soft)',
+  },
+  {
+    href: '/lacak',
+    label: 'Lacak pesanan',
+    hint: 'Status produksi & bayar',
+    icon: Truck,
+    color: 'var(--brand-2)',
+    soft: 'var(--brand-2-soft)',
+  },
+  {
+    href: '/katalog',
+    label: 'Lihat katalog',
+    hint: 'Semua layanan & harga',
+    icon: Search,
+    color: 'var(--brand-5)',
+    soft: 'var(--brand-5-soft)',
+  },
+] as const;
+
 /**
  * Bintang rating kuning dengan dukungan SETENGAH bintang.
  *
@@ -106,10 +143,11 @@ function Stars({ value, className = 'size-3.5' }: { value: number; className?: s
 }
 
 export function HomePage() {
-  const { bootstrap } = useApp();
+  const { bootstrap, navigate } = useApp();
   const { services, settings, reviews } = bootstrap;
   const [heroIdx, setHeroIdx] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [search, setSearch] = useState('');
 
   const showcaseServices = useMemo(
     () =>
@@ -138,6 +176,12 @@ export function HomePage() {
     { label: 'Rating rata-rata', value: rating, decimals: 1, suffix: ' / 5' },
   ];
 
+  function submitSearch(event: React.FormEvent) {
+    event.preventDefault();
+    const q = search.trim();
+    navigate(q ? '/katalog?q=' + encodeURIComponent(q) : '/katalog');
+  }
+
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
       <Header />
@@ -155,43 +199,73 @@ export function HomePage() {
               maskImage: 'linear-gradient(to bottom, black, transparent 72%)',
             }}
           />
-          <div className="shell relative py-3 sm:py-12 lg:py-16">
-            <div className="grid items-center gap-4 sm:gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="shell relative py-6 sm:py-12 lg:py-16">
+            <div className="grid items-center gap-6 sm:gap-10 lg:grid-cols-12 lg:gap-12">
               <div className="flex flex-col items-start lg:col-span-6">
                 <p className="inline-flex items-center gap-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--text-secondary)] sm:text-[11px]">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--text-primary)]" />
+                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--success)]" />
                   Studio desain &amp; cetak · Indonesia
                 </p>
 
-                <h1 className="mt-3 max-w-[12ch] font-display text-[clamp(2.75rem,11vw,3rem)] font-semibold leading-[0.9] tracking-[-0.075em] text-balance sm:mt-6 sm:text-[clamp(3.35rem,8vw,6.5rem)] sm:leading-[0.91]">
+                <h1 className="mt-3 max-w-[12ch] font-display text-[clamp(2.6rem,11vw,3rem)] font-semibold leading-[0.92] tracking-[-0.07em] text-balance sm:mt-6 sm:text-[clamp(3.35rem,8vw,6rem)] sm:leading-[0.92]">
                   Ide kamu,<br />
                   dibikin{' '}
                   <span className="relative inline-block whitespace-nowrap">
                     kelihatan<span aria-hidden="true">.</span>
                     <span
                       aria-hidden="true"
-                      className="absolute -bottom-1 left-0 h-[5px] w-full bg-[var(--text-primary)]"
+                      className="absolute -bottom-1 left-0 h-[5px] w-full bg-[image:var(--gradient-brand)]"
                     />
                   </span>
                 </h1>
 
-                <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--text-secondary)] sm:mt-6 sm:text-base sm:leading-7">
-                  Dari desain sampai cetak, spesifikasi dan harga selalu jelas.
+                <p className="mt-4 max-w-lg text-sm leading-6 text-[var(--text-secondary)] sm:mt-6 sm:text-base sm:leading-7">
+                  Dari desain sampai cetak, spesifikasi dan harga selalu jelas. Mulai dari satu
+                  pencarian atau langsung pilih layanan.
                 </p>
 
-                <div className="mt-4 flex flex-wrap items-center gap-3 sm:mt-7">
-                  <AppLink href="/order" className="btn btn-primary btn-lg">
+                {/* Pencarian cepat: meneruskan kata kunci ke katalog lewat ?q= */}
+                <form
+                  role="search"
+                  onSubmit={submitSearch}
+                  className="mt-5 flex w-full max-w-lg items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-sm)] transition-colors focus-within:border-[var(--accent)] sm:mt-7"
+                >
+                  <Search aria-hidden="true" className="ml-2.5 size-4 shrink-0 text-[var(--text-muted)]" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Mau bikin apa? spanduk, logo, kaos…"
+                    aria-label="Cari layanan"
+                    className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] placeholder:text-[var(--text-muted)]"
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm shrink-0">
+                    Cari
+                  </button>
+                </form>
+
+                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-6">
+                  <AppLink href="/order" className="btn btn-outline btn-sm">
                     Mulai pesan
                     <ArrowRight aria-hidden="true" className="size-4" />
                   </AppLink>
                   <AppLink
                     href="/katalog"
-                    className="inline-flex min-h-12 items-center gap-2 px-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+                    className="link-underline inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
                   >
                     Lihat katalog
                     <ArrowUpRight aria-hidden="true" className="size-4" />
                   </AppLink>
                 </div>
+
+                <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-[11px] text-[var(--text-muted)] sm:mt-7">
+                  {['Harga terbuka', 'Garansi revisi', 'File aman'].map((item) => (
+                    <li key={item} className="inline-flex items-center gap-1.5">
+                      <Check aria-hidden="true" className="size-3 text-[var(--success)]" strokeWidth={3} />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
               </div>
 
               <div className="lg:col-span-6">
@@ -208,13 +282,11 @@ export function HomePage() {
                           maskImage: 'radial-gradient(ellipse at 50% 45%, black 15%, transparent 78%)',
                         }}
                       />
-                      <div className="relative flex min-h-[230px] flex-col p-3 sm:min-h-[380px] sm:p-7 lg:min-h-[430px]">
+                      <div className="relative flex min-h-[240px] flex-col p-3 sm:min-h-[380px] sm:p-7 lg:min-h-[430px]">
                         <div className="flex items-center justify-between gap-4">
-                          <div>
-                            <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--bg)]/70 sm:text-[10px]">
-                              Pilihan studio
-                            </p>
-                          </div>
+                          <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--bg)]/70 sm:text-[10px]">
+                            Pilihan studio
+                          </p>
                           <span className="font-mono text-[10px] tabular-nums text-[var(--bg)]/55">
                             {String(heroIdx + 1).padStart(2, '0')} / {String(showcaseServices.length).padStart(2, '0')}
                           </span>
@@ -242,9 +314,7 @@ export function HomePage() {
 
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--bg)]/20 pt-2 sm:items-end sm:pt-4">
                           <div className="min-w-0">
-                            <div
-                              className="mb-1 inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--bg)]/60 sm:mb-1.5 sm:text-[9px] sm:tracking-[0.16em]"
-                            >
+                            <div className="mb-1 inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--bg)]/60 sm:mb-1.5 sm:text-[9px] sm:tracking-[0.16em]">
                               <activeCategory.icon aria-hidden="true" className="size-3" />
                               {activeCategory.label} · ± {activeHeroService.days} hari
                             </div>
@@ -291,6 +361,37 @@ export function HomePage() {
               </div>
             </div>
 
+            {/* Pintasan cepat */}
+            <ul className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-3 lg:grid-cols-4">
+              {QUICK_ACTIONS.map((action) => {
+                const Icon = action.icon;
+                return (
+                  <li key={action.href}>
+                    <AppLink
+                      href={action.href}
+                      className="group flex h-full items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--accent)] sm:p-4"
+                    >
+                      <span
+                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-md)]"
+                        style={{ background: action.soft, color: action.color }}
+                      >
+                        <Icon aria-hidden="true" className="size-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{action.label}</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-[var(--text-muted)]">
+                          {action.hint}
+                        </span>
+                      </span>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="ml-auto size-4 shrink-0 text-[var(--text-muted)] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
+                      />
+                    </AppLink>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
 
