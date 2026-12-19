@@ -514,6 +514,22 @@ export function AdminOrdersPage() {
     }
   };
 
+  const handleDuplicateOrder = (order: Order) => {
+    setNewOrder({
+      name: order.name,
+      wa: order.wa,
+      serviceId: order.service_id,
+      brief: order.brief ?? '',
+      fileLink: order.file_link ?? '',
+      orderType: (order.order_type as any) || 'OFFLINE_STORE',
+      fileStatus: (order.file_status as any) || 'belum_ada',
+      specSummary: order.spec_summary ?? '',
+      deadlineAt: order.deadline_at ? new Date(order.deadline_at).toISOString().slice(0,16) : '',
+      price: order.price != null ? String(order.price) : '',
+    });
+    setShowCreate(true);
+  };
+
   const handleQuickStatus = async (order: Order, nextStatus: OrderStatus) => {
     try {
       await api.adminUpdateOrder(order.code, { status: nextStatus, forceStatus: true });
@@ -1800,6 +1816,16 @@ export function AdminOrdersPage() {
               </FormField>
 
               <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => { if (activeOrder) { handleDuplicateOrder(activeOrder); setActiveOrder(null); } }}
+                >
+                  <Copy className="size-3.5" />
+                  <span>Buat Serupa</span>
+                </Button>
+
                 <Button
                   type="button"
                   variant="danger"
