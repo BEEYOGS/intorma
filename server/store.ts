@@ -1239,11 +1239,38 @@ function normalizePaymentReviewStatus(raw: unknown, paid: boolean): PaymentRevie
   return 'none';
 }
 
+function normalizeOrderType(value: unknown): Order['order_type'] {
+  const v = String(value ?? '').trim().toUpperCase();
+  if (v === 'OFFLINE_STORE' || v === 'OFFLINE_WHATSAPP' || v === 'ONLINE') return v;
+  return 'ONLINE';
+}
+
+function normalizeOrderFileStatus(value: unknown, fileLink: string): Order['file_status'] {
+  const v = String(value ?? '').trim().toLowerCase();
+  if (v === 'belum_ada' || v === 'link_dikirim' || v === 'upload_web' || v === 'perlu_follow_up' || v === 'siap_cetak') return v;
+  return fileLink.trim() ? 'link_dikirim' : 'belum_ada';
+}
+
+function normalizeSpecSummary(value: unknown): string {
+  return String(value ?? '').trim().slice(0, 2000);
+}
+
+function normalizeLocalOrder(o: Order): Order {
+  return {
+    ...o,
+    order_type: normalizeOrderType(o.order_type),
+    file_status: normalizeOrderFileStatus(o.file_status, o.file_link || ''),
+    spec_summary: normalizeSpecSummary(o.spec_summary),
+  };
+}
+
 function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
   const paid = Boolean(row.paid);
+  const fileLink = String(row.file_url ?? row.ref_link ?? '');
   return {
     id: Number(row.id),
     code: String(row.code),
+    order_type: normalizeOrderType(row.order_type),
     service_id: String(row.service_id ?? 'lain'),
     service_label: String(row.service_label ?? row.service_name ?? 'Layanan Studio'),
     category:
@@ -1253,8 +1280,10 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
     name: String(row.name ?? ''),
     wa: String(row.wa ?? ''),
     brief: String(row.brief ?? ''),
-    file_link: String(row.file_url ?? row.ref_link ?? ''),
+    file_link: fileLink,
     file_name: row.file_name ? String(row.file_name) : undefined,
+    file_status: normalizeOrderFileStatus(row.file_status, fileLink),
+    spec_summary: normalizeSpecSummary(row.spec_summary),
     qty: row.qty != null ? Number(row.qty) : null,
     width_cm: row.width_cm != null ? Number(row.width_cm) : null,
     height_cm: row.height_cm != null ? Number(row.height_cm) : null,
@@ -1700,6 +1729,140 @@ export const storeRepo = {
     return { ok: true };
   },
 
+  /**
+   * Ambil role admin dari pemetaan DB (fase 1 RBAC).
+   * Kompatibilitas: bila tabel belum ada / akun lama belum dipetakan, kembalikan
+   * OWNER agar perilaku admin lama tidak berubah.
+   */
+  async getAdminRoles(actor: string): Promise<string[]> {
+    const normalizedActor = String(actor || '').trim();
+    if (!normalizedActor) return [];
+    // Akun env tidak ada di tabel admin_accounts.
+    if (normalizedActor.endsWith('(env)')) return ['OWNER'];
+
+    const sql = await getReadySql();
+    if (sql) {
+      try {
+        const rows = (await sql.query(
+          `select r.role_key
+             from admin_account_roles r
+             join admin_accounts a on a.id = r.account_id
+            where a.username = $1 and a.active = true
+            order by r.role_key asc`,
+          [normalizedActor],
+        )) as Array<{ role_key: string }>;
+        if (rows.length > 0) return rows.map((r) => String(r.role_key));
+
+        // Tabel ada tapi akun ini belum punya pemetaan: fallback aman.
+        const account = (await sql.query(
+          'select id from admin_accounts where username = $1 and active = true limit 1',
+          [normalizedActor],
+        )) as Array<{ id: number }>;
+        if (account.length > 0) return ['OWNER'];
+      } catch {
+        // Tabel belum ada / belum termigrasi: fallback kompatibilitas.
+      }
+    }
+
+    return ['OWNER'];
+  },
+
+  async listAdminUsersWithRoles(): Promise<Array<{ username: string; label: string; active: boolean; roles: string[]; lastLoginAt: string | null }>> {
+    const sql = await getReadySql();
+    if (sql) {
+      try {
+        const accounts = (await sql.query(
+          `select id, username, coalesce(label, '') as label, active, last_login_at
+             from admin_accounts
+            order by username asc`,
+        )) as Array<{ id: number; username: string; label: string; active: boolean; last_login_at: string | null }>;
+        if (accounts.length === 0) return [];
+
+        let roleRows: Array<{ account_id: number; role_key: string }> = [];
+        try {
+          roleRows = (await sql.query(
+            'select account_id, role_key from admin_account_roles order by role_key asc',
+          )) as Array<{ account_id: number; role_key: string }>;
+        } catch {
+          // tabel role belum ada
+        }
+        const byId = new Map<number, string[]>();
+        for (const row of roleRows) {
+          const arr = byId.get(row.account_id) ?? [];
+          arr.push(String(row.role_key));
+          byId.set(row.account_id, arr);
+        }
+        return accounts.map((a) => ({
+          username: String(a.username),
+          label: String(a.label || ''),
+          active: Boolean(a.active),
+          roles: byId.get(a.id) ?? ['OWNER'],
+          lastLoginAt: a.last_login_at ? String(a.last_login_at) : null,
+        }));
+      } catch {
+        // fallback lokal/legacy
+      }
+    }
+
+    const local = readLocalStore();
+    if (!local.adminPasswordHash) return [];
+    return [{
+      username: 'admin',
+      label: 'Admin Lokal',
+      active: true,
+      roles: ['OWNER'],
+      lastLoginAt: null,
+    }];
+  },
+
+  async setAdminAccountRoles(username: string, roles: string[]): Promise<{ ok: boolean; error?: string }> {
+    const normalizedUsername = String(username || '').trim();
+    const allowed = new Set(['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC']);
+    const nextRoles = Array.from(new Set((roles || []).map((r) => String(r).trim().toUpperCase()).filter((r) => allowed.has(r))));
+    if (!normalizedUsername) return { ok: false, error: 'Username wajib diisi.' };
+    if (nextRoles.length === 0) return { ok: false, error: 'Minimal satu role harus dipilih.' };
+
+    const sql = await getReadySql();
+    if (!sql) {
+      return { ok: false, error: 'Pengaturan role akun hanya tersedia pada mode database.' };
+    }
+    try {
+      const accountRows = (await sql.query(
+        'select id, active from admin_accounts where username = $1 limit 1',
+        [normalizedUsername],
+      )) as Array<{ id: number; active: boolean }>;
+      const account = accountRows[0];
+      if (!account) return { ok: false, error: 'Akun admin tidak ditemukan.' };
+
+      // Pastikan akun punya minimal satu OWNER aktif di sistem.
+      const currentOwners = (await sql.query(
+        `select a.username
+           from admin_account_roles r
+           join admin_accounts a on a.id = r.account_id
+          where r.role_key = 'OWNER' and a.active = true`,
+      )) as Array<{ username: string }>;
+      const ownerUsernames = currentOwners.map((o) => String(o.username));
+      const isRemovingLastOwner =
+        !nextRoles.includes('OWNER') &&
+        ownerUsernames.length === 1 &&
+        ownerUsernames[0] === normalizedUsername;
+      if (isRemovingLastOwner) {
+        return { ok: false, error: 'Tidak bisa menghapus OWNER terakhir yang aktif.' };
+      }
+
+      await sql.query('delete from admin_account_roles where account_id = $1', [account.id]);
+      for (const role of nextRoles) {
+        await sql.query(
+          'insert into admin_account_roles (account_id, role_key) values ($1, $2) on conflict do nothing',
+          [account.id, role],
+        );
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Gagal menyimpan role akun.' };
+    }
+  },
+
   async getSettings(): Promise<PaymentSettings> {
     const env = getEnv();
     const sql = await getReadySql();
@@ -2084,7 +2247,7 @@ export const storeRepo = {
   async getOrders(limit = 250): Promise<Order[]> {
     const sql = await getReadySql();
     if (!sql) {
-      return readLocalStore().orders;
+      return readLocalStore().orders.map(normalizeLocalOrder);
     }
     const rows = (await sql.query(
       `select o.*, s.category, s.unit_label,
@@ -2107,7 +2270,8 @@ export const storeRepo = {
     const code = normalizeCode(rawCode);
     const sql = await getReadySql();
     if (!sql) {
-      return readLocalStore().orders.find((o) => o.code === code) ?? null;
+      const found = readLocalStore().orders.find((o) => o.code === code);
+      return found ? normalizeLocalOrder(found) : null;
     }
     const rows = (await sql.query(
       `select o.*, s.category, s.unit_label,
@@ -2129,7 +2293,7 @@ export const storeRepo = {
   async getOrdersByWa(wa: string): Promise<Order[]> {
     const sql = await getReadySql();
     if (!sql) {
-      return readLocalStore().orders.filter((o) => o.wa === wa);
+      return readLocalStore().orders.filter((o) => o.wa === wa).map(normalizeLocalOrder);
     }
     const legacy = wa.startsWith('62') ? `0${wa.slice(2)}` : wa;
     const rows = (await sql.query(
@@ -2223,8 +2387,14 @@ export const storeRepo = {
     total: number | null;
     deadlineAt: string | null;
     snapshot: QuoteSnapshot | null;
+    orderType?: Order['order_type'];
+    fileStatus?: Order['file_status'];
+    specSummary?: string;
   }): Promise<Order> {
     const sql = await getReadySql();
+    const orderType = normalizeOrderType(input.orderType);
+    const fileStatus = normalizeOrderFileStatus(input.fileStatus, input.fileLink);
+    const specSummary = normalizeSpecSummary(input.specSummary);
     if (!sql) {
       const store = readLocalStore();
       const now = new Date().toISOString();
@@ -2236,6 +2406,7 @@ export const storeRepo = {
       const order: Order = {
         id: store.nextOrderId++,
         code,
+        order_type: normalizeOrderType((input as any).orderType),
         service_id: input.service.id,
         service_label: input.service.name,
         category: input.service.category,
@@ -2244,6 +2415,8 @@ export const storeRepo = {
         brief: input.brief,
         file_link: input.fileLink,
         file_name: input.fileName || undefined,
+        file_status: normalizeOrderFileStatus((input as any).fileStatus, input.fileLink),
+        spec_summary: normalizeSpecSummary((input as any).specSummary),
         qty: input.qty,
         width_cm: input.widthCm,
         height_cm: input.heightCm,
@@ -2297,42 +2470,89 @@ export const storeRepo = {
       );
     }
 
-    const rows = (await sql.query(
-      `insert into orders (
-         code, name, wa, service_id, service_label, brief, ref_link, file_url,
-         deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
-         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
-         production_tasks, qc, workflow
-       ) values (
-         $1,$2,$3,$4,$5,$6,$7,$7,
-         $8,$9,'menunggu',$10,$11,$12,$13,
-         $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22
-       ) returning *`,
-      [
-        code,
-        input.name,
-        input.wa,
-        input.service.id,
-        input.service.name,
-        input.brief,
-        input.fileLink || null,
-        input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
-        input.deadlineAt,
-        input.total,
-        input.subtotal,
-        input.discountAmount,
-        input.promoCode || null,
-        input.qty,
-        input.widthCm,
-        input.heightCm,
-        input.unitRate,
-        input.snapshot ? JSON.stringify(input.snapshot) : null,
-        accessToken,
-        JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
-        JSON.stringify(emptyQcRecord('belum')),
-        JSON.stringify(emptyWorkflow(code)),
-      ],
-    )) as Array<Record<string, unknown>>;
+    let rows: Array<Record<string, unknown>>;
+    try {
+      rows = (await sql.query(
+        `insert into orders (
+           code, name, wa, service_id, service_label, brief, ref_link, file_url,
+           deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
+           qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
+           production_tasks, qc, workflow, order_type, file_status, spec_summary
+         ) values (
+           $1,$2,$3,$4,$5,$6,$7,$7,
+           $8,$9,'menunggu',$10,$11,$12,$13,
+           $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22,$23,$24,$25
+         ) returning *`,
+        [
+          code,
+          input.name,
+          input.wa,
+          input.service.id,
+          input.service.name,
+          input.brief,
+          input.fileLink || null,
+          input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
+          input.deadlineAt,
+          input.total,
+          input.subtotal,
+          input.discountAmount,
+          input.promoCode || null,
+          input.qty,
+          input.widthCm,
+          input.heightCm,
+          input.unitRate,
+          input.snapshot ? JSON.stringify(input.snapshot) : null,
+          accessToken,
+          JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
+          JSON.stringify(emptyQcRecord('belum')),
+          JSON.stringify(emptyWorkflow(code)),
+          orderType,
+          fileStatus,
+          specSummary,
+        ],
+      )) as Array<Record<string, unknown>>;
+    } catch (err) {
+      // Fallback aman bila migration 0010 (order_type/file_status/spec_summary) belum dijalankan.
+      const msg = err instanceof Error ? err.message : String(err);
+      const missingNewColumn = /(order_type|file_status|spec_summary)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg);
+      if (!missingNewColumn) throw err;
+      rows = (await sql.query(
+        `insert into orders (
+           code, name, wa, service_id, service_label, brief, ref_link, file_url,
+           deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
+           qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
+           production_tasks, qc, workflow
+         ) values (
+           $1,$2,$3,$4,$5,$6,$7,$7,
+           $8,$9,'menunggu',$10,$11,$12,$13,
+           $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22
+         ) returning *`,
+        [
+          code,
+          input.name,
+          input.wa,
+          input.service.id,
+          input.service.name,
+          input.brief,
+          input.fileLink || null,
+          input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
+          input.deadlineAt,
+          input.total,
+          input.subtotal,
+          input.discountAmount,
+          input.promoCode || null,
+          input.qty,
+          input.widthCm,
+          input.heightCm,
+          input.unitRate,
+          input.snapshot ? JSON.stringify(input.snapshot) : null,
+          accessToken,
+          JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
+          JSON.stringify(emptyQcRecord('belum')),
+          JSON.stringify(emptyWorkflow(code)),
+        ],
+      )) as Array<Record<string, unknown>>;
+    }
 
     return mapPgOrder(rows[0], input.service.unit_label);
   },
@@ -2428,6 +2648,9 @@ export const storeRepo = {
       production_tasks?: ProductionTask[];
       qc?: QcRecord;
       workflow?: OrderWorkflow;
+      order_type?: Order['order_type'];
+      file_status?: Order['file_status'];
+      spec_summary?: string;
     },
   ): Promise<Order | null> {
     const clean = normalizeCode(code);
@@ -2452,6 +2675,9 @@ export const storeRepo = {
       if (patch.production_tasks !== undefined) order.production_tasks = patch.production_tasks;
       if (patch.qc !== undefined) order.qc = patch.qc;
       if (patch.workflow !== undefined) order.workflow = patch.workflow;
+      if (patch.order_type !== undefined) order.order_type = normalizeOrderType(patch.order_type);
+      if (patch.file_status !== undefined) order.file_status = normalizeOrderFileStatus(patch.file_status, order.file_link || '');
+      if (patch.spec_summary !== undefined) order.spec_summary = normalizeSpecSummary(patch.spec_summary);
       order.updated_at = new Date().toISOString();
       writeLocalStore(store);
       return order;
@@ -2470,36 +2696,80 @@ export const storeRepo = {
     const nextTasks = patch.production_tasks !== undefined ? patch.production_tasks : order.production_tasks ?? [];
     const nextQc = patch.qc !== undefined ? patch.qc : order.qc ?? normalizeQcRecord(null);
     const nextWorkflow = patch.workflow !== undefined ? patch.workflow : order.workflow;
+    const nextOrderType = patch.order_type !== undefined ? normalizeOrderType(patch.order_type) : normalizeOrderType(order.order_type);
+    const nextFileStatus = patch.file_status !== undefined ? normalizeOrderFileStatus(patch.file_status, order.file_link || '') : normalizeOrderFileStatus(order.file_status, order.file_link || '');
+    const nextSpecSummary = patch.spec_summary !== undefined ? normalizeSpecSummary(patch.spec_summary) : normalizeSpecSummary(order.spec_summary);
 
-    await sql.query(
-      `update orders set
-         status = $2,
-         paid = $3,
-         paid_at = case when $3 and paid_at is null then now() else paid_at end,
-         payment_status = $4,
-         price = $5,
-         note = $6,
-         deadline_at = $7,
-         deadline = $8,
-         production_tasks = $9,
-         qc = $10,
-         workflow = $11,
-         updated_at = now()
-       where id = $1`,
-      [
-        order.id,
-        nextStatus,
-        nextPaid,
-        nextPaid ? 'paid' : nextPayStatus,
-        nextPrice,
-        nextNote,
-        nextDeadline,
-        nextDeadline ? nextDeadline.slice(0, 10) : null,
-        JSON.stringify(nextTasks),
-        JSON.stringify(nextQc),
-        JSON.stringify(nextWorkflow),
-      ],
-    );
+    try {
+      await sql.query(
+        `update orders set
+           status = $2,
+           paid = $3,
+           paid_at = case when $3 and paid_at is null then now() else paid_at end,
+           payment_status = $4,
+           price = $5,
+           note = $6,
+           deadline_at = $7,
+           deadline = $8,
+           production_tasks = $9,
+           qc = $10,
+           workflow = $11,
+           order_type = $12,
+           file_status = $13,
+           spec_summary = $14,
+           updated_at = now()
+         where id = $1`,
+        [
+          order.id,
+          nextStatus,
+          nextPaid,
+          nextPaid ? 'paid' : nextPayStatus,
+          nextPrice,
+          nextNote,
+          nextDeadline,
+          nextDeadline ? nextDeadline.slice(0, 10) : null,
+          JSON.stringify(nextTasks),
+          JSON.stringify(nextQc),
+          JSON.stringify(nextWorkflow),
+          nextOrderType,
+          nextFileStatus,
+          nextSpecSummary,
+        ],
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const missingNewColumn = /(order_type|file_status|spec_summary)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg);
+      if (!missingNewColumn) throw err;
+      await sql.query(
+        `update orders set
+           status = $2,
+           paid = $3,
+           paid_at = case when $3 and paid_at is null then now() else paid_at end,
+           payment_status = $4,
+           price = $5,
+           note = $6,
+           deadline_at = $7,
+           deadline = $8,
+           production_tasks = $9,
+           qc = $10,
+           workflow = $11,
+           updated_at = now()
+         where id = $1`,
+        [
+          order.id,
+          nextStatus,
+          nextPaid,
+          nextPaid ? 'paid' : nextPayStatus,
+          nextPrice,
+          nextNote,
+          nextDeadline,
+          nextDeadline ? nextDeadline.slice(0, 10) : null,
+          JSON.stringify(nextTasks),
+          JSON.stringify(nextQc),
+          JSON.stringify(nextWorkflow),
+        ],
+      );
+    }
     return this.getOrderByCode(clean);
   },
 
@@ -3937,10 +4207,11 @@ export const storeRepo = {
       );
       if (!order || !payment || payment.amount !== order.price || (payment.status !== 'pending' && payment.status !== 'paid')) return null;
       const newlySettled = !order.paid;
+      const now = new Date().toISOString();
       if (newlySettled) {
         order.paid = true;
         order.payment_status = 'approved';
-        order.updated_at = new Date().toISOString();
+        order.updated_at = now;
       }
       payment.status = 'paid';
       writeLocalStore(store);

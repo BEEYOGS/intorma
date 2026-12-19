@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
+import { setServerWorkspaceRoles, setActiveWorkspaceRole, getWorkspaceHome } from '../../lib/workspace-session';
+import { normalizeRole, type RoleKey } from '../../lib/rbac';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input } from '../../components/ui/Input';
 import { BrandLogo } from '../../components/ui/BrandLogo';
@@ -60,7 +62,25 @@ export function AdminLoginPage() {
         ? await api.adminBootstrap(password)
         : await api.adminLogin(password);
       setAdminToken(res.token);
-      navigate('/admin');
+      const roles = Array.isArray((res as { roles?: unknown }).roles)
+        ? ((res as { roles?: unknown[] }).roles || [])
+            .map((r) => normalizeRole(r))
+            .filter((r): r is RoleKey => Boolean(r))
+        : [];
+      if (roles.length > 0) {
+        setServerWorkspaceRoles(roles);
+        if (roles.length === 1) {
+          setActiveWorkspaceRole(roles[0]);
+          navigate(getWorkspaceHome(roles[0]));
+        } else {
+          setActiveWorkspaceRole(null);
+          navigate('/workspace');
+        }
+      } else {
+        // Compat: server lama belum kirim roles.
+        setServerWorkspaceRoles(null);
+        navigate('/admin');
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Password tidak valid.');
     } finally {

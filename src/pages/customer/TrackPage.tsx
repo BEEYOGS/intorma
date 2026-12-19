@@ -217,7 +217,22 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       const gwEnabled = Boolean(res.midtransEnabled ?? bootstrap.gateways?.midtransEnabled);
       setMidtransEnabled(gwEnabled);
       if (gwEnabled && !res.order.paid && (res.order.price ?? 0) >= 1000) {
-        setPayTab((prev) => prev || 'gateway');
+        setPayTab('gateway');
+        // Pulihkan tagihan pending (QR/VA) setelah reload agar pelanggan tidak perlu membuat ulang.
+        void api.checkMidtransStatus(res.order.code, res.order.wa).then((status) => {
+          if (status.paid) {
+            void fetchOrder(res.order.code, res.order.wa);
+            return;
+          }
+          if (status.charge && !status.expired) {
+            setMidtransCharge(status.charge);
+            setGatewayMethod(status.charge.method);
+          } else if (status.expired) {
+            setMidtransCharge(null);
+          }
+        }).catch(() => {});
+      } else if (!gwEnabled) {
+        setPayTab('manual');
       }
       setSenderName((prev) => prev || res.order.name);
       setPaidAmount(res.order.price != null ? String(res.order.price) : '');
@@ -267,6 +282,9 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
         if (res.paid) {
           showToast('Pembayaran otomatis terverifikasi lunas.', 'success');
           void fetchOrder(order.code);
+        } else if (res.expired) {
+          setMidtransCharge(null);
+          showToast('Tagihan Midtrans kedaluwarsa. Silakan buat kode bayar baru.', 'info');
         }
       }).catch(() => {});
     }, 8000);
@@ -444,7 +462,11 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       if (res.paid) {
         showToast('Pembayaran lunas terkonfirmasi otomatis.', 'success');
         await fetchOrder(order.code);
+      } else if (res.expired) {
+        setMidtransCharge(null);
+        showToast('Tagihan Midtrans sudah kedaluwarsa. Buat kode bayar baru.', 'info');
       } else {
+        if (res.charge) setMidtransCharge(res.charge);
         showToast(
           `Status Midtrans: ${res.transactionStatus || (res.pending ? 'menunggu pembayaran' : 'belum dibayar')}.`,
           'info',
@@ -1040,8 +1062,9 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                     <span className="w-20">
                                       <PaymentLogo id={midtransCharge.method} className="h-4" />
                                     </span>
-                                    <span className="font-mono text-[11px] text-[var(--text-muted)]">
-                                      Berlaku s.d. {tanggalJam(midtransCharge.expiresAt)}
+                                    <span className={`font-mono text-[11px] ${Date.parse(midtransCharge.expiresAt) <= Date.now() ? 'text-[var(--danger)]' : 'text-[var(--text-muted)]'}`}>
+                                      {Date.parse(midtransCharge.expiresAt) <= Date.now() ? 'Kedaluwarsa · ' : 'Berlaku s.d. '}
+                                      {tanggalJam(midtransCharge.expiresAt)}
                                     </span>
                                   </div>
 
@@ -1088,17 +1111,30 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                     </div>
                                   )}
 
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="secondary"
-                                    loading={checkingPayment}
-                                    onClick={handleCheckMidtransStatus}
-                                    className="w-full"
-                                  >
-                                    <RefreshCw className="size-3.5" />
-                                    <span>Cek Status Pembayaran Otomatis</span>
-                                  </Button>
+                                  {Date.parse(midtransCharge.expiresAt) <= Date.now() ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      loading={chargeLoading}
+                                      onClick={handleCreateMidtransCharge}
+                                      className="w-full"
+                                    >
+                                      <Zap className="size-3.5" />
+                                      <span>Buat Ulang Kode Bayar</span>
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="secondary"
+                                      loading={checkingPayment}
+                                      onClick={handleCheckMidtransStatus}
+                                      className="w-full"
+                                    >
+                                      <RefreshCw className="size-3.5" />
+                                      <span>Cek Status Pembayaran Otomatis</span>
+                                    </Button>
+                                  )}
                                 </div>
                               ) : (
                                 <Button

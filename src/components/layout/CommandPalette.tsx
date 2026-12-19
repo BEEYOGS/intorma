@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { useApp } from '../../lib/router';
 import { filterCommands, nextCommandIndex, type CommandEntry } from '../../lib/command';
 import { ADMIN_NAV } from './admin-nav';
+import { canAccessNavKey, getEffectiveWorkspaceRole } from '../../lib/workspace-session';
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { navigate, theme, toggleTheme } = useApp();
@@ -15,7 +16,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const deferredQuery = useDeferredValue(query);
 
   const commands = useMemo<CommandEntry[]>(() => {
-    const navCommands: CommandEntry[] = ADMIN_NAV.map((item) => ({
+    const workspaceRole = getEffectiveWorkspaceRole();
+    const navCommands: CommandEntry[] = ADMIN_NAV.filter((item) => canAccessNavKey(workspaceRole, item.key)).map((item) => ({
       id: `nav-${item.key}`,
       label: item.label,
       group: item.group,

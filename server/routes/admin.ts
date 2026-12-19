@@ -28,9 +28,10 @@ import {
   validatePurchaseOrderInput,
   validateSupplierInput,
 } from '../../src/lib/procurement';
-import { signAdminTokenWithJti, verifyAdminHeader } from '../lib/middleware';
+import { signAdminTokenWithJti, verifyAdminHeader, checkAdminPermission } from '../lib/middleware';
 import { recordAdminSession, revokeAdminSession } from '../lib/admin-sessions';
 import { authLimiter } from '../lib/rate-limit';
+import { getPermissionsForRoles } from '../../src/lib/rbac';
 import type { InventoryCategory, InventoryMovementType, OrderWorkflow, ProductionTask, QcRecord, Service } from '../../src/lib/types';
 
 export function mountAdminRoutes(app: express.Express): void {
@@ -70,8 +71,10 @@ export function mountAdminRoutes(app: express.Express): void {
     const signed = signAdminTokenWithJti(claimed.actor);
     await recordAdminSession(signed.jti, claimed.actor, signed.expiresAt);
     const token = signed.token;
+    const roles = await storeRepo.getAdminRoles(claimed.actor).catch(() => ['OWNER']);
+    const permissions = getPermissionsForRoles(roles);
     await storeRepo.addAudit(claimed.actor, 'ADMIN_BOOTSTRAP', 'auth', 'Setup password admin awal');
-    res.status(201).json({ token, actor: claimed.actor });
+    res.status(201).json({ token, actor: claimed.actor, roles, permissions });
   });
 
   // Admin authentication
@@ -92,8 +95,40 @@ export function mountAdminRoutes(app: express.Express): void {
     const signed = signAdminTokenWithJti(verified.actor);
     // Catat sesi agar token ini bisa dicabut lewat logout.
     await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
+    const roles = await storeRepo.getAdminRoles(verified.actor).catch(() => ['OWNER']);
+    const permissions = getPermissionsForRoles(roles);
     await storeRepo.addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin');
-    res.json({ token: signed.token, actor: verified.actor });
+    res.json({ token: signed.token, actor: verified.actor, roles, permissions });
+  });
+
+  // Sesi admin aktif (role berasal dari server; fallback OWNER untuk kompatibilitas).
+  app.get('/api/admin/me', async (req, res) => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) {
+      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
+    }
+    const roles = await storeRepo.getAdminRoles(auth.actor).catch(() => ['OWNER']);
+    const permissions = getPermissionsForRoles(roles);
+    res.json({ actor: auth.actor, roles, permissions });
+  });
+
+  // Manajemen user & role (OWNER only).
+  app.get('/api/admin/users', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'users:manage');
+    if (!auth) return;
+    const users = await storeRepo.listAdminUsersWithRoles();
+    res.json({ users });
+  });
+
+  app.put('/api/admin/users/:username/roles', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'users:manage');
+    if (!auth) return;
+    const username = String(req.params.username ?? '').trim();
+    const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r: unknown) => String(r)) : [];
+    const result = await storeRepo.setAdminAccountRoles(username, roles);
+    if (!result.ok) return res.status(400).json({ error: result.error || 'Gagal menyimpan role.' });
+    await storeRepo.addAudit(auth.actor, 'ADMIN_ROLES_UPDATED', username, roles.join(', '));
+    res.json({ ok: true, username, roles });
   });
 
   // Ganti kata sandi admin dari dalam aplikasi.
@@ -147,9 +182,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin Gateway & Env Diagnostics (non-secret status only)
   app.get('/api/admin/integrations', async (req, res) => {
-    if (!verifyAdminHeader(req).ok) {
-      return res.status(401).json({ error: 'Unauthorized' });
-    }
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     const env = getEnv();
     const [dbHealth, waStatus, pushSubscriptions, pushConfigured] = await Promise.all([
       storeRepo.checkHealth(),
@@ -207,8 +241,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Send one-off payment reminders through the configured WhatsApp gateway.
   app.post('/api/admin/orders/:code/payment-reminder', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'payment:confirm');
+    if (!auth) return;
 
     const code = normalizeCode(String(req.params.code ?? ''));
     const order = await storeRepo.getOrderByCode(code);
@@ -264,8 +298,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/inventory/items', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const input = {
       name: req.body?.name,
       category: req.body?.category,
@@ -290,8 +324,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.patch('/api/admin/inventory/items/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const id = String(req.params.id ?? '');
     const current = (await storeRepo.getInventoryItems()).find((item) => item.id === id);
     if (!current) return res.status(404).json({ error: 'Bahan tidak ditemukan.' });
@@ -324,8 +358,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/inventory/items/:id/stocktake', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const rawQuantity = req.body?.quantity;
     const quantity = Number(rawQuantity);
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
@@ -359,8 +393,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/inventory/items/:id/movements', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const type = req.body?.type;
     const quantity = Number(req.body?.quantity);
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
@@ -408,8 +442,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/suppliers', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const raw = {
       name: req.body?.name,
       contact_name: req.body?.contact_name,
@@ -437,8 +471,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.patch('/api/admin/suppliers/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const id = String(req.params.id ?? '');
     const current = (await storeRepo.getSuppliers(true)).find((supplier) => supplier.id === id);
     if (!current) return res.status(404).json({ error: 'Pemasok tidak ditemukan.' });
@@ -484,8 +518,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/purchase-orders', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const header = {
       supplier_id: req.body?.supplier_id,
       expected_at: req.body?.expected_at ?? '',
@@ -523,8 +557,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.patch('/api/admin/purchase-orders/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const id = String(req.params.id ?? '');
     const current = await storeRepo.getPurchaseOrder(id);
     if (!current) return res.status(404).json({ error: 'Pesanan pembelian tidak ditemukan.' });
@@ -566,8 +600,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/purchase-orders/:id/order', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const purchaseOrder = await storeRepo.markPurchaseOrderOrdered(String(req.params.id ?? ''));
     if (!purchaseOrder) {
       return res.status(409).json({ error: 'Hanya PO draft yang dapat ditandai dipesan.' });
@@ -582,8 +616,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/purchase-orders/:id/receive', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const id = String(req.params.id ?? '');
     const existing = await storeRepo.getPurchaseOrder(id);
     if (!existing) return res.status(404).json({ error: 'Pesanan pembelian tidak ditemukan.' });
@@ -610,8 +644,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.post('/api/admin/purchase-orders/:id/cancel', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const purchaseOrder = await storeRepo.cancelPurchaseOrder(String(req.params.id ?? ''));
     if (!purchaseOrder) {
       return res.status(409).json({ error: 'PO ini tidak dapat dibatalkan lagi.' });
@@ -623,6 +657,72 @@ export function mountAdminRoutes(app: express.Express): void {
       `${purchaseOrder.code} dibatalkan.`,
     );
     res.json({ purchaseOrder });
+  });
+
+  // Admin create manual/offline order (Phase 2 intake minimum).
+  app.post('/api/admin/orders', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'order:review');
+    if (!auth) return;
+    const body = req.body ?? {};
+    const name = String(body.name ?? '').trim();
+    const wa = normalizeWA(String(body.wa ?? ''));
+    const brief = String(body.brief ?? '').trim();
+    const fileLink = String(body.fileLink ?? body.file_link ?? '').trim();
+    const fileName = String(body.fileName ?? body.file_name ?? '').trim();
+    const serviceId = String(body.serviceId ?? body.service_id ?? '').trim();
+    const orderTypeRaw = String(body.orderType ?? body.order_type ?? 'OFFLINE_STORE').trim().toUpperCase();
+    const orderType = (['ONLINE', 'OFFLINE_STORE', 'OFFLINE_WHATSAPP'] as const).includes(orderTypeRaw as any)
+      ? (orderTypeRaw as 'ONLINE' | 'OFFLINE_STORE' | 'OFFLINE_WHATSAPP')
+      : 'OFFLINE_STORE';
+    const fileStatusRaw = String(body.fileStatus ?? body.file_status ?? '').trim().toLowerCase();
+    const specSummary = String(body.specSummary ?? body.spec_summary ?? '').trim();
+    const deadlineAt = body.deadlineAt || body.deadline_at ? String(body.deadlineAt || body.deadline_at) : null;
+    const qty = body.qty === '' || body.qty == null ? null : Number(body.qty);
+    const widthCm = body.widthCm === '' || body.widthCm == null ? null : Number(body.widthCm);
+    const heightCm = body.heightCm === '' || body.heightCm == null ? null : Number(body.heightCm);
+    const price = body.price === '' || body.price == null ? null : Math.max(0, Number(body.price));
+
+    if (name.length < 2) return res.status(400).json({ error: 'Nama pelanggan minimal 2 karakter.' });
+    if (!wa) return res.status(400).json({ error: 'Nomor WhatsApp tidak valid.' });
+    if (brief.length < 3) return res.status(400).json({ error: 'Catatan/brief minimal 3 karakter.' });
+
+    const services = await storeRepo.getServices(true);
+    const service =
+      services.find((s) => s.id === serviceId) ??
+      services.find((s) => s.id === 'lain') ??
+      services[0];
+    if (!service) return res.status(400).json({ error: 'Layanan belum tersedia. Tambahkan layanan dulu.' });
+
+    const normalizedQty = Number.isFinite(qty as number) && (qty as number) > 0 ? Math.floor(qty as number) : null;
+    const normalizedWidth = Number.isFinite(widthCm as number) && (widthCm as number) > 0 ? Number(widthCm) : null;
+    const normalizedHeight = Number.isFinite(heightCm as number) && (heightCm as number) > 0 ? Number(heightCm) : null;
+    const normalizedPrice = Number.isFinite(price as number) ? Number(price) : null;
+    const normalizedDeadline = deadlineAt && !Number.isNaN(new Date(deadlineAt).getTime()) ? new Date(deadlineAt).toISOString() : null;
+
+    const order = await storeRepo.createOrder({
+      service,
+      name,
+      wa,
+      brief,
+      fileLink,
+      fileName: fileName || undefined,
+      qty: normalizedQty,
+      widthCm: normalizedWidth,
+      heightCm: normalizedHeight,
+      unitRate: null,
+      subtotal: normalizedPrice,
+      discountAmount: 0,
+      promoCode: '',
+      total: normalizedPrice,
+      deadlineAt: normalizedDeadline,
+      snapshot: null,
+      orderType,
+      fileStatus: (fileStatusRaw || undefined) as any,
+      specSummary,
+    });
+
+    await storeRepo.addAudit(auth.actor, 'ORDER_CREATED_MANUAL', order.code, `Manual ${orderType} ${service.name}`);
+    res.status(201).json({ order });
   });
 
   // Admin update order
@@ -710,6 +810,10 @@ export function mountAdminRoutes(app: express.Express): void {
       }
     }
 
+    const nextOrderType = body.order_type !== undefined ? String(body.order_type) : undefined;
+    const nextFileStatus = body.file_status !== undefined ? String(body.file_status) : undefined;
+    const nextSpecSummary = body.spec_summary !== undefined ? String(body.spec_summary) : undefined;
+
     const updated = await storeRepo.updateOrder(code, {
       status: body.status ? asStatus(String(body.status)) : undefined,
       paid: typeof body.paid === 'boolean' ? body.paid : undefined,
@@ -730,6 +834,9 @@ export function mountAdminRoutes(app: express.Express): void {
       production_tasks: nextProductionTasks,
       qc: nextQc,
       workflow: nextWorkflow,
+      order_type: nextOrderType as any,
+      file_status: nextFileStatus as any,
+      spec_summary: nextSpecSummary,
     });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 
@@ -776,8 +883,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Tinjau permintaan pembatalan pesanan: setujui (status batal) atau tolak.
   app.patch('/api/admin/orders/:code/cancel-request', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'order:review');
+    if (!auth) return;
     const code = normalizeCode(String(req.params.code ?? ''));
     const action = String(req.body?.action ?? '');
     if (action !== 'approve' && action !== 'reject') {
@@ -825,10 +932,69 @@ export function mountAdminRoutes(app: express.Express): void {
     res.json({ order });
   });
 
-  // Admin bulk order action
-  app.post('/api/admin/orders/bulk', async (req, res) => {
+  // Action endpoints (Phase 1/2): allow role-scoped updates without opening full PATCH /orders/:code.
+  app.patch('/api/admin/orders/:code/production', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'production:update');
+    if (!auth) return;
+    const code = normalizeCode(req.params.code);
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    const body = req.body ?? {};
+    let nextProductionTasks = existing.production_tasks ?? [];
+    if (body.production_tasks !== undefined) {
+      const sanitized = sanitizeProductionTasks(body.production_tasks, existing.production_tasks ?? []);
+      if (!sanitized) return res.status(400).json({ error: 'Checklist produksi tidak valid.' });
+      nextProductionTasks = sanitized;
+    }
+    const requestedStatus = body.status ? asStatus(String(body.status)) : undefined;
+    if (requestedStatus && !['menunggu', 'dikerjakan', 'revisi'].includes(requestedStatus)) {
+      return res.status(400).json({ error: 'Produksi hanya dapat mengubah status ke menunggu/dikerjakan/revisi.' });
+    }
+    const updated = await storeRepo.updateOrder(code, {
+      production_tasks: nextProductionTasks,
+      ...(requestedStatus ? { status: requestedStatus } : {}),
+    });
+    if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'ORDER_PRODUCTION_UPDATED', code, `checklist=${updated.production_tasks?.length ?? 0}${requestedStatus ? ` status=${requestedStatus}` : ''}`);
+    res.json({ order: updated });
+  });
+
+  app.patch('/api/admin/orders/:code/qc', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'qc:manage');
+    if (!auth) return;
+    const code = normalizeCode(req.params.code);
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    const currentQc = normalizeQcRecord(existing.qc);
+    const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc);
+    if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
+    const updated = await storeRepo.updateOrder(code, { qc: parsed });
+    if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'ORDER_QC_UPDATED', code, `qc=${updated.qc.status}`);
+    res.json({ order: updated });
+  });
+
+  app.patch('/api/admin/orders/:code/design', async (req, res) => {
     const auth = verifyAdminHeader(req);
     if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const roles = await storeRepo.getAdminRoles(auth.actor).catch(() => ['OWNER']);
+    const canDesign = roles.some((r) => ['OWNER', 'ADMIN', 'DESIGNER'].includes(String(r).toUpperCase()));
+    if (!canDesign) return res.status(403).json({ error: 'Akses ditolak.' });
+    const code = normalizeCode(req.params.code);
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    const parsed = sanitizeWorkflowPatch(req.body?.workflow ?? {}, existing.workflow, auth.actor, code);
+    if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
+    const updated = await storeRepo.updateOrder(code, { workflow: parsed });
+    if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(auth.actor, 'ORDER_DESIGN_UPDATED', code, `desain=${updated.workflow.design_stage}`);
+    res.json({ order: updated });
+  });
+
+  // Admin bulk order action
+  app.post('/api/admin/orders/bulk', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'order:review');
+    if (!auth) return;
     const { codes, status, paid } = req.body ?? {};
     if (!Array.isArray(codes) || codes.length === 0) {
       return res.status(400).json({ error: 'Pilih minimal satu pesanan.' });
@@ -866,8 +1032,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin delete order
   app.delete('/api/admin/orders/:code', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'order:review');
+    if (!auth) return;
     const code = normalizeCode(req.params.code);
     const ok = await storeRepo.deleteOrder(code);
     if (!ok) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
@@ -877,7 +1043,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Audit konfigurasi harga: temuan dihitung ulang dari data layanan terbaru.
   app.get('/api/admin/pricing-audit', async (req, res) => {
-    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     const services = await storeRepo.getServices(true);
     const warnings = auditServicePricing(services);
     res.json(summarizePricingAudit(warnings, services.length));
@@ -885,8 +1052,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin services CRUD
   app.post('/api/admin/services', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     const body = req.body ?? {};
     const name = String(body.name ?? '').trim();
     if (name.length < 2) return res.status(400).json({ error: 'Nama layanan wajib diisi.' });
@@ -926,8 +1093,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.patch('/api/admin/services/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     const body = req.body ?? {};
     const updated = await storeRepo.updateService(req.params.id, {
       ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
@@ -947,8 +1114,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.delete('/api/admin/services/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     await storeRepo.deleteService(req.params.id);
     await storeRepo.addAudit(auth.actor, 'SERVICE_DELETED', req.params.id, 'Layanan dinonaktifkan/dihapus');
     res.json({ ok: true });
@@ -956,8 +1123,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin promos CRUD
   app.post('/api/admin/promos', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     const body = req.body ?? {};
     const code = String(body.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
     if (code.length < 3) return res.status(400).json({ error: 'Kode promo minimal 3 karakter.' });
@@ -980,8 +1147,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.patch('/api/admin/promos/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     const promo = await storeRepo.updatePromoActive(req.params.id, Boolean(req.body?.active));
     if (!promo) return res.status(404).json({ error: 'Promo tidak ditemukan.' });
     await storeRepo.addAudit(auth.actor, 'PROMO_UPDATED', promo.code, `aktif=${String(promo.active)}`);
@@ -989,8 +1156,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.delete('/api/admin/promos/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     await storeRepo.deletePromo(req.params.id);
     await storeRepo.addAudit(auth.actor, 'PROMO_DELETED', req.params.id, 'Promo dihapus');
     res.json({ ok: true });
@@ -998,8 +1165,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin reviews moderation
   app.patch('/api/admin/reviews/:id', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'reviews:manage');
+    if (!auth) return;
     const review = await storeRepo.moderateReview(req.params.id, Boolean(req.body?.approved));
     if (!review) return res.status(404).json({ error: 'Ulasan tidak ditemukan.' });
     await storeRepo.addAudit(auth.actor, 'REVIEW_MODERATED', review.name, `tampil=${String(review.approved)}`);
@@ -1008,8 +1175,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Balasan resmi studio untuk ulasan yang tampil di beranda.
   app.patch('/api/admin/reviews/:id/reply', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'reviews:manage');
+    if (!auth) return;
     const reply = String(req.body?.reply ?? '').trim();
     if (reply.length > 1000) {
       return res.status(400).json({ error: 'Balasan maksimal 1000 karakter.' });
@@ -1027,8 +1194,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin settings
   app.put('/api/admin/settings', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'settings:manage');
+    if (!auth) return;
     const body = req.body ?? {};
     const updated = await storeRepo.updateSettings({
       ...(body.enabled !== undefined ? { enabled: Boolean(body.enabled) } : {}),
@@ -1052,8 +1219,8 @@ export function mountAdminRoutes(app: express.Express): void {
 
   // Admin: verify a customer-uploaded file by inspecting its Google Drive metadata directly
 app.post('/api/admin/drive/verify', async (req, res) => {
-  const auth = verifyAdminHeader(req);
-  if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+  const auth = await checkAdminPermission(req, res, 'order:review');
+  if (!auth) return;
   const env = getEnv();
   if (!env.driveEnabled) {
     return res.status(503).json({

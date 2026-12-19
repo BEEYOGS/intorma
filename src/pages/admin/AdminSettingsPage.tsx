@@ -137,6 +137,101 @@ function AdminPasswordCard({ envManaged }: { envManaged: boolean }) {
   );
 }
 
+function AdminUserRolesCard() {
+  const { showToast } = useToast();
+  const [users, setUsers] = useState<Array<{ username: string; label: string; active: boolean; roles: string[]; lastLoginAt: string | null }>>([]);
+  const [loading, setLoading] = useState(true);
+  const [savingUser, setSavingUser] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api.adminUsers();
+      setUsers(res.users || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal memuat user admin.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const toggleRole = async (username: string, role: string, currentRoles: string[]) => {
+    const has = currentRoles.includes(role);
+    const next = has ? currentRoles.filter((r) => r !== role) : [...currentRoles, role];
+    setSavingUser(username);
+    try {
+      await api.adminSetUserRoles(username, next);
+      showToast(`Role ${username} diperbarui.`, 'success');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan role.', 'error');
+    } finally {
+      setSavingUser(null);
+    }
+  };
+
+  const roleOptions = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC'] as const;
+
+  return (
+    <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
+        <div>
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">User & Role Admin</h2>
+          <p className="mt-1 text-xs text-[var(--text-muted)]">Akses OWNER. Role menentukan workspace dan izin server-side.</p>
+        </div>
+        <Button type="button" variant="secondary" size="sm" onClick={() => void load()} disabled={loading}>
+          Muat Ulang
+        </Button>
+      </div>
+      {loading ? (
+        <p className="py-4 text-xs text-[var(--text-muted)]">Memuat akun admin...</p>
+      ) : error ? (
+        <p className="py-4 text-xs text-[var(--danger-fg)]">{error}</p>
+      ) : users.length === 0 ? (
+        <p className="py-4 text-xs text-[var(--text-muted)]">Belum ada akun admin di database (mode lokal/single-admin).</p>
+      ) : (
+        <div className="mt-3 space-y-3">
+          {users.map((user) => (
+            <div key={user.username} className="rounded-md border border-[var(--border)] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium text-[var(--text-primary)]">{user.label || user.username}</p>
+                  <p className="text-xs text-[var(--text-muted)]">@{user.username}{user.active ? '' : ' · nonaktif'}</p>
+                </div>
+                {savingUser === user.username ? <span className="text-[11px] text-[var(--text-muted)]">Menyimpan...</span> : null}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {roleOptions.map((role) => {
+                  const active = user.roles.includes(role);
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      disabled={savingUser === user.username}
+                      onClick={() => void toggleRole(user.username, role, user.roles)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        active
+                          ? 'border-[var(--brand)] bg-[var(--brand)]/10 text-[var(--brand)]'
+                          : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {role}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function AdminSettingsPage() {
   const { data, loading, error, reload } = useAdminData();
   const { refreshBootstrap } = useApp();
@@ -369,10 +464,10 @@ export function AdminSettingsPage() {
                     label="Midtrans Core API"
                     detail={
                       !integrations.midtrans.enabled
-                        ? 'Mode Transfer BCA & QRIS manual'
+                        ? 'Mode Transfer BCA & QRIS manual. Isi MIDTRANS_SERVER_KEY untuk mengaktifkan QRIS/VA otomatis.'
                         : integrations.midtrans.mismatch
                           ? `Mismatch key (${integrations.midtrans.keyEnvironment}) vs mode (${integrations.midtrans.environment})`
-                          : `Mode ${integrations.midtrans.environment} · QRIS & VA${integrations.midtrans.clientKeyConfigured ? ' · Client Key aktif' : ''}`
+                          : `Mode ${integrations.midtrans.environment} · QRIS & VA${integrations.midtrans.clientKeyConfigured ? ' · Client Key aktif' : ''} · Webhook: /api/payment/webhook`
                     }
                     badge={
                       integrations.midtrans.enabled
@@ -424,6 +519,8 @@ export function AdminSettingsPage() {
             <AdminPasswordCard
               envManaged={Boolean(integrations?.security.adminPasswordEnabled)}
             />
+
+            <AdminUserRolesCard />
 
             <PushNotifications context="admin" />
 

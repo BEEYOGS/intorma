@@ -11,6 +11,7 @@ import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { HomePage } from './pages/customer/HomePage';
 import { useOnlineStatus } from './lib/pwa';
 import { useRouteMeta } from './lib/seo';
+import { canRoleUseCreativeTools, getEffectiveWorkspaceRole } from './lib/workspace-session';
 
 // Halaman selain beranda dimuat sesuai rute agar bundel awal tetap ringan.
 const CatalogPage = lazy(() =>
@@ -67,6 +68,9 @@ const VariantIndex = lazy(() =>
 );
 const AdminLoginPage = lazy(() =>
   import('./pages/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
+);
+const WorkspaceSelectorPage = lazy(() =>
+  import('./pages/WorkspaceSelectorPage').then((m) => ({ default: m.WorkspaceSelectorPage })),
 );
 const AdminOwnerPage = lazy(() =>
   import('./pages/admin/AdminOwnerPage').then((m) => ({ default: m.AdminOwnerPage })),
@@ -142,6 +146,30 @@ const AdminNotificationsPage = lazy(() =>
   import('./pages/admin/AdminNotificationsPage').then((m) => ({ default: m.AdminNotificationsPage })),
 );
 
+function CreativeToolGuard({ children }: { children: React.ReactNode }) {
+  const role = getEffectiveWorkspaceRole();
+  if (canRoleUseCreativeTools(role)) return <>{children}</>;
+  return (
+    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex items-center justify-center px-6">
+      <div className="max-w-md text-center">
+        <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[var(--text-muted)]">Akses ditolak</p>
+        <h1 className="mt-3 text-2xl font-semibold">Workspace ini tidak memiliki akses tools kreatif</h1>
+        <p className="mt-3 text-sm leading-6 text-[var(--text-secondary)]">
+          Tools desain hanya tersedia untuk Owner / Desainer. Ganti workspace atau hubungi owner untuk izin.
+        </p>
+        <div className="mt-6 flex items-center justify-center gap-3">
+          <AppLink href="/workspace" className="inline-flex h-10 items-center rounded-md bg-[image:var(--gradient-brand)] px-4 text-sm font-medium text-[var(--on-accent)]">
+            Pilih workspace
+          </AppLink>
+          <AppLink href="/admin" className="inline-flex h-10 items-center rounded-md border border-[var(--border)] px-4 text-sm font-medium text-[var(--text-primary)]">
+            Kembali
+          </AppLink>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RouteFallback() {
   return (
     <div
@@ -198,6 +226,7 @@ function RouteSwitch() {
   if (path === '/favorit') return <FavoritesPage />;
 
   if (path === '/admin/login') return <AdminLoginPage />;
+  if (path === '/workspace') return <WorkspaceSelectorPage />;
   if (path === '/admin' || path === '/admin/pesanan') return <AdminOrdersPage />;
   // Satu URL untuk dua tampilan kotak masuk: daftar lintas-pesanan (/api/inbox)
   // dan percakapan penuh (/api/chat). `?view=inbox` memilih yang pertama.
@@ -207,12 +236,12 @@ function RouteSwitch() {
   if (path === '/admin/pemilik') return <AdminOwnerPage />;
   if (path === '/admin/studio') return <AdminStudioPage />;
   if (path === '/admin/lapangan') return <AdminFieldPage />;
-  if (path === '/admin/tools') return <AdminDesignToolsPage />;
-  if (path === '/admin/stiker') return <AdminStickerToolPage />;
-  if (path === '/admin/gambar') return <AdminImageToolPage />;
-  if (path === '/admin/qr') return <AdminQrBarcodePage />;
-  if (path === '/admin/konversi-data') return <AdminDataConvertPage />;
-  if (path === '/admin/fisika') return <AdminPhysicsPage />;
+  if (path === '/admin/tools') return <CreativeToolGuard><AdminDesignToolsPage /></CreativeToolGuard>;
+  if (path === '/admin/stiker') return <CreativeToolGuard><AdminStickerToolPage /></CreativeToolGuard>;
+  if (path === '/admin/gambar') return <CreativeToolGuard><AdminImageToolPage /></CreativeToolGuard>;
+  if (path === '/admin/qr') return <CreativeToolGuard><AdminQrBarcodePage /></CreativeToolGuard>;
+  if (path === '/admin/konversi-data') return <CreativeToolGuard><AdminDataConvertPage /></CreativeToolGuard>;
+  if (path === '/admin/fisika') return <CreativeToolGuard><AdminPhysicsPage /></CreativeToolGuard>;
   if (path === '/admin/sistem') return <AdminSystemPage />;
   if (path === '/admin/kalender') return <AdminCalendarPage />;
   if (path === '/admin/analitik') return <AdminAnalyticsPage />;

@@ -10,6 +10,25 @@ import { Pool } from "pg";
 import rateLimit, { MemoryStore } from "express-rate-limit";
 import { z } from "zod";
 import QRCode from "qrcode";
+// \0rolldown/runtime.js
+var __defProp = Object.defineProperty;
+var __esmMin = (fn, res, err) => () => {
+	if (err) throw err[0];
+	try {
+		return fn && (res = fn(fn = 0)), res;
+	} catch (e) {
+		throw err = [e], e;
+	}
+};
+var __exportAll = (all, flags) => {
+	let target = Object.setPrototypeOf({}, null);
+	for (var name in all) __defProp(target, name, {
+		get: all[name],
+		enumerable: true
+	});
+	if (!(flags & 1)) __defProp(target, Symbol.toStringTag, { value: "Module" });
+	return flags & 2 ? target : Object.preventExtensions(target);
+};
 // server/logger.ts
 /**
 * Logger terstruktur untuk server in.torma.
@@ -147,135 +166,99 @@ function isValidCode(code) {
 	return /^INT-[A-Z0-9]{4,16}$/.test(normalizeCode(code));
 }
 // src/lib/status.ts
-var STATUSES = [
-	"menunggu",
-	"dikerjakan",
-	"revisi",
-	"selesai",
-	"batal"
-];
-var STATUS_META = {
-	menunggu: {
-		label: "Menunggu konfirmasi",
-		short: "Menunggu",
-		color: "var(--warning)",
-		printColor: "#96590a",
-		bgClass: "bg-[var(--warning)]/10",
-		textClass: "text-[var(--warning-fg)]",
-		borderClass: "border-[var(--warning)]/30",
-		icon: "clock",
-		wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal jadwal produksi.`
-	},
-	dikerjakan: {
-		label: "Sedang dikerjakan",
-		short: "Dikerjakan",
-		color: "var(--accent)",
-		printColor: "#0a0a0a",
-		bgClass: "bg-[var(--accent)]/10",
-		textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
-		borderClass: "border-[var(--accent)]/30",
-		icon: "hammer",
-		wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`
-	},
-	revisi: {
-		label: "Revisi",
-		short: "Revisi",
-		color: "var(--accent)",
-		printColor: "#0a0a0a",
-		bgClass: "bg-[var(--accent)]/10",
-		textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
-		borderClass: "border-[var(--accent)]/30",
-		icon: "rotate",
-		wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`
-	},
-	selesai: {
-		label: "Selesai",
-		short: "Selesai",
-		color: "var(--success)",
-		printColor: "#08754a",
-		bgClass: "bg-[var(--success)]/10",
-		textClass: "text-[var(--success-fg)]",
-		borderClass: "border-[var(--success)]/30",
-		icon: "check",
-		wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final atau jadwal pengambilan siap dikirim.`
-	},
-	batal: {
-		label: "Dibatalkan",
-		short: "Batal",
-		color: "var(--danger)",
-		printColor: "#a71f16",
-		bgClass: "bg-[var(--danger)]/10",
-		textClass: "text-[var(--danger-fg)]",
-		borderClass: "border-[var(--danger)]/30",
-		icon: "ban",
-		wa: (c, n) => `Halo ${n}, pesanan ${c} dibatalkan. Kalau ini keliru, balas chat ini.`
-	}
-};
 function isStatus(value) {
 	return STATUSES.includes(value);
 }
 function asStatus(value) {
 	return isStatus(value) ? value : "menunggu";
 }
-var NEXT_STATUS = {
-	menunggu: ["dikerjakan", "batal"],
-	dikerjakan: [
-		"selesai",
-		"revisi",
-		"batal"
-	],
-	revisi: [
-		"dikerjakan",
-		"selesai",
-		"batal"
-	],
-	selesai: ["dikerjakan"],
-	batal: ["menunggu"]
-};
 function canTransition(from, to) {
 	if (!isStatus(from) || !isStatus(to)) return false;
 	return from === to || NEXT_STATUS[from].includes(to);
 }
+var STATUSES, STATUS_META, NEXT_STATUS;
+var init_status = __esmMin((() => {
+	STATUSES = [
+		"menunggu",
+		"dikerjakan",
+		"revisi",
+		"selesai",
+		"batal"
+	];
+	STATUS_META = {
+		menunggu: {
+			label: "Menunggu konfirmasi",
+			short: "Menunggu",
+			color: "var(--warning)",
+			printColor: "#96590a",
+			bgClass: "bg-[var(--warning)]/10",
+			textClass: "text-[var(--warning-fg)]",
+			borderClass: "border-[var(--warning)]/30",
+			icon: "clock",
+			wa: (c, n) => `Halo ${n}, pesananmu ${c} sudah kami terima. Kami cek brief-nya dulu, lalu kabari soal jadwal produksi.`
+		},
+		dikerjakan: {
+			label: "Sedang dikerjakan",
+			short: "Dikerjakan",
+			color: "var(--accent)",
+			printColor: "#0a0a0a",
+			bgClass: "bg-[var(--accent)]/10",
+			textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
+			borderClass: "border-[var(--accent)]/30",
+			icon: "hammer",
+			wa: (c, n) => `Halo ${n}, pesanan ${c} sekarang sedang dikerjakan oleh tim studio.`
+		},
+		revisi: {
+			label: "Revisi",
+			short: "Revisi",
+			color: "var(--accent)",
+			printColor: "#0a0a0a",
+			bgClass: "bg-[var(--accent)]/10",
+			textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
+			borderClass: "border-[var(--accent)]/30",
+			icon: "rotate",
+			wa: (c, n) => `Halo ${n}, pesanan ${c} masuk tahap revisi. Kami lanjutkan sesuai catatanmu.`
+		},
+		selesai: {
+			label: "Selesai",
+			short: "Selesai",
+			color: "var(--success)",
+			printColor: "#08754a",
+			bgClass: "bg-[var(--success)]/10",
+			textClass: "text-[var(--success-fg)]",
+			borderClass: "border-[var(--success)]/30",
+			icon: "check",
+			wa: (c, n) => `Halo ${n}, pesanan ${c} sudah selesai. File final atau jadwal pengambilan siap dikirim.`
+		},
+		batal: {
+			label: "Dibatalkan",
+			short: "Batal",
+			color: "var(--danger)",
+			printColor: "#a71f16",
+			bgClass: "bg-[var(--danger)]/10",
+			textClass: "text-[var(--danger-fg)]",
+			borderClass: "border-[var(--danger)]/30",
+			icon: "ban",
+			wa: (c, n) => `Halo ${n}, pesanan ${c} dibatalkan. Kalau ini keliru, balas chat ini.`
+		}
+	};
+	NEXT_STATUS = {
+		menunggu: ["dikerjakan", "batal"],
+		dikerjakan: [
+			"selesai",
+			"revisi",
+			"batal"
+		],
+		revisi: [
+			"dikerjakan",
+			"selesai",
+			"batal"
+		],
+		selesai: ["dikerjakan"],
+		batal: ["menunggu"]
+	};
+}));
 // src/lib/gateway-config.ts
-var GATEWAY_PAYMENT_METHODS = [
-	{
-		id: "qris",
-		label: "QRIS Otomatis",
-		hint: "Scan GoPay, OVO, DANA, ShopeePay, BCA Mobile, atau m-banking apa saja.",
-		kind: "qris"
-	},
-	{
-		id: "bca_va",
-		label: "BCA Virtual Account",
-		hint: "Transfer otomatis via m-BCA, KlikBCA, atau ATM BCA.",
-		kind: "va",
-		bank: "BCA"
-	},
-	{
-		id: "bni_va",
-		label: "BNI Virtual Account",
-		hint: "Transfer otomatis via BNI Mobile Banking atau ATM.",
-		kind: "va",
-		bank: "BNI"
-	},
-	{
-		id: "bri_va",
-		label: "BRI Virtual Account",
-		hint: "Transfer otomatis via BRImo atau ATM BRI.",
-		kind: "va",
-		bank: "BRI"
-	},
-	{
-		id: "permata_va",
-		label: "Permata Virtual Account",
-		hint: "Transfer otomatis via PermataMobile atau jaringan ATM Bersama.",
-		kind: "va",
-		bank: "Permata"
-	}
-];
-var CANONICAL_SITE_URL = "https://in-torma.vercel.app";
-var LEGACY_SITE_URL = "https://intorma-psi.vercel.app";
-var RESERVED_SITE_URL = "https://in.torma.vercel.app";
 function resolveSiteUrl(env = {}) {
 	const candidates = [
 		env.nextPublicSiteUrl,
@@ -367,9 +350,50 @@ function formatStudioWhatsAppStatusUpdate(input) {
 		`Pantau di: ${input.trackUrl}`
 	].filter(Boolean).join("\n");
 }
+var GATEWAY_PAYMENT_METHODS, CANONICAL_SITE_URL, LEGACY_SITE_URL, RESERVED_SITE_URL;
+var init_gateway_config = __esmMin((() => {
+	init_status();
+	GATEWAY_PAYMENT_METHODS = [
+		{
+			id: "qris",
+			label: "QRIS Otomatis",
+			hint: "Scan GoPay, OVO, DANA, ShopeePay, BCA Mobile, atau m-banking apa saja.",
+			kind: "qris"
+		},
+		{
+			id: "bca_va",
+			label: "BCA Virtual Account",
+			hint: "Transfer otomatis via m-BCA, KlikBCA, atau ATM BCA.",
+			kind: "va",
+			bank: "BCA"
+		},
+		{
+			id: "bni_va",
+			label: "BNI Virtual Account",
+			hint: "Transfer otomatis via BNI Mobile Banking atau ATM.",
+			kind: "va",
+			bank: "BNI"
+		},
+		{
+			id: "bri_va",
+			label: "BRI Virtual Account",
+			hint: "Transfer otomatis via BRImo atau ATM BRI.",
+			kind: "va",
+			bank: "BRI"
+		},
+		{
+			id: "permata_va",
+			label: "Permata Virtual Account",
+			hint: "Transfer otomatis via PermataMobile atau jaringan ATM Bersama.",
+			kind: "va",
+			bank: "Permata"
+		}
+	];
+	CANONICAL_SITE_URL = "https://in-torma.vercel.app";
+	LEGACY_SITE_URL = "https://intorma-psi.vercel.app";
+	RESERVED_SITE_URL = "https://in.torma.vercel.app";
+}));
 // server/env.ts
-var EPHEMERAL_ADMIN_SECRET = crypto.randomBytes(32).toString("hex");
-var cachedDevVapid;
 /**
 * Web Push butuh pasangan VAPID yang stabil. Di production wajib lewat env.
 * Untuk pengembangan lokal, kunci dibuat sekali dan disimpan di .data supaya
@@ -501,66 +525,12 @@ function getEnv() {
 		vapidConfigured
 	};
 }
-var DAY_MS$1 = 864e5;
-var DESIGN_TEMPLATE = [
-	"Brief & riset arah visual",
-	"Eksplorasi konsep",
-	"Revisi & approval",
-	"Finalisasi file",
-	"Serah terima"
-];
-var PRINT_TEMPLATE = [
-	"Cek materi & spesifikasi",
-	"Siapkan desain layout",
-	"Approval desain",
-	"Produksi cetak",
-	"Quality check",
-	"Packing & serah terima"
-];
-var SERVICE_TEMPLATES = {
-	logo: [
-		"Brief & riset brand",
-		"Eksplorasi konsep",
-		"Revisi & penyempurnaan",
-		"Finalisasi file",
-		"Serah terima paket logo"
-	],
-	"kaos-dtf": [
-		"Cek brief, ukuran & jumlah",
-		"Mockup desain",
-		"Approval desain",
-		"Cetak DTF",
-		"Press & jahit",
-		"Quality check",
-		"Packing & serah terima"
-	],
-	"spanduk-flexi": [
-		"Cek materi & ukuran",
-		"Siapkan desain layout",
-		"Approval desain",
-		"Cetak flexi",
-		"Mata ayam & finishing",
-		"Quality check",
-		"Packing & serah terima"
-	],
-	"kartu-nama": [
-		"Cek data & jumlah",
-		"Siapkan desain layout",
-		"Approval desain",
-		"Cetak & potong",
-		"Quality check",
-		"Packing & serah terima"
-	],
-	"kemasan": [
-		"Cek brief & dieline",
-		"Siapkan desain label",
-		"Approval desain",
-		"Produksi cetak",
-		"Finishing & lem",
-		"Quality check",
-		"Packing & serah terima"
-	]
-};
+var EPHEMERAL_ADMIN_SECRET, cachedDevVapid;
+var init_env = __esmMin((() => {
+	init_gateway_config();
+	EPHEMERAL_ADMIN_SECRET = crypto.randomBytes(32).toString("hex");
+}));
+// src/lib/production.ts
 /** Tahap awal yang masuk akal untuk tiap layanan. */
 function productionTemplateFor(serviceId, category) {
 	return SERVICE_TEMPLATES[serviceId] ?? (category === "design" ? DESIGN_TEMPLATE : PRINT_TEMPLATE);
@@ -640,20 +610,70 @@ function sanitizeProductionTasks(input, previous = [], now = Date.now()) {
 	}
 	return result;
 }
+var DAY_MS$1, DESIGN_TEMPLATE, PRINT_TEMPLATE, SERVICE_TEMPLATES;
+var init_production = __esmMin((() => {
+	DAY_MS$1 = 864e5;
+	DESIGN_TEMPLATE = [
+		"Brief & riset arah visual",
+		"Eksplorasi konsep",
+		"Revisi & approval",
+		"Finalisasi file",
+		"Serah terima"
+	];
+	PRINT_TEMPLATE = [
+		"Cek materi & spesifikasi",
+		"Siapkan desain layout",
+		"Approval desain",
+		"Produksi cetak",
+		"Quality check",
+		"Packing & serah terima"
+	];
+	SERVICE_TEMPLATES = {
+		logo: [
+			"Brief & riset brand",
+			"Eksplorasi konsep",
+			"Revisi & penyempurnaan",
+			"Finalisasi file",
+			"Serah terima paket logo"
+		],
+		"kaos-dtf": [
+			"Cek brief, ukuran & jumlah",
+			"Mockup desain",
+			"Approval desain",
+			"Cetak DTF",
+			"Press & jahit",
+			"Quality check",
+			"Packing & serah terima"
+		],
+		"spanduk-flexi": [
+			"Cek materi & ukuran",
+			"Siapkan desain layout",
+			"Approval desain",
+			"Cetak flexi",
+			"Mata ayam & finishing",
+			"Quality check",
+			"Packing & serah terima"
+		],
+		"kartu-nama": [
+			"Cek data & jumlah",
+			"Siapkan desain layout",
+			"Approval desain",
+			"Cetak & potong",
+			"Quality check",
+			"Packing & serah terima"
+		],
+		"kemasan": [
+			"Cek brief & dieline",
+			"Siapkan desain label",
+			"Approval desain",
+			"Produksi cetak",
+			"Finishing & lem",
+			"Quality check",
+			"Packing & serah terima"
+		]
+	};
+}));
 // src/lib/qc.ts
-var QC_STATUSES = [
-	"belum",
-	"lolos",
-	"rework",
-	"tidak_wajib"
-];
-var QC_WASTE_UNITS = [
-	"lembar",
-	"m2",
-	"pcs",
-	"gram"
-];
-var QC_WASTE_MAX = 1e6;
 function asQcStatus(raw) {
 	return typeof raw === "string" && QC_STATUSES.includes(raw) ? raw : null;
 }
@@ -785,66 +805,23 @@ function qcCompletionBlocker(qc) {
 	if (qc.status === "rework") return "QC masih berstatus rework. Perbaiki dulu, lalu catat QC lolos sebelum menutup pesanan.";
 	return "Catat hasil QC (lolos) sebelum menandai pesanan selesai.";
 }
-var DESIGN_STAGES = [
-	{
-		value: "brief",
-		label: "Brief masuk",
-		tone: "neutral"
-	},
-	{
-		value: "desain",
-		label: "Desain",
-		tone: "blue"
-	},
-	{
-		value: "verifikasi",
-		label: "Menunggu verifikasi",
-		tone: "amber"
-	},
-	{
-		value: "revisi",
-		label: "Revisi desain",
-		tone: "rose"
-	},
-	{
-		value: "siap",
-		label: "Siap produksi",
-		tone: "emerald"
-	},
-	{
-		value: "tidak_wajib",
-		label: "Tanpa desain",
-		tone: "neutral"
-	}
-];
-var FIELD_STATUSES = [
-	{
-		value: "belum",
-		label: "Belum dijadwalkan"
-	},
-	{
-		value: "dijadwalkan",
-		label: "Dijadwalkan"
-	},
-	{
-		value: "berangkat",
-		label: "Berangkat"
-	},
-	{
-		value: "dikerjakan",
-		label: "Dikerjakan"
-	},
-	{
-		value: "selesai",
-		label: "Selesai"
-	},
-	{
-		value: "batal",
-		label: "Batal"
-	}
-];
-var DESIGN_VALUES = new Set(DESIGN_STAGES.map((stage) => stage.value));
-var FIELD_VALUES = new Set(FIELD_STATUSES.map((status) => status.value));
+var QC_STATUSES, QC_WASTE_UNITS, QC_WASTE_MAX;
+var init_qc = __esmMin((() => {
+	QC_STATUSES = [
+		"belum",
+		"lolos",
+		"rework",
+		"tidak_wajib"
+	];
+	QC_WASTE_UNITS = [
+		"lembar",
+		"m2",
+		"pcs",
+		"gram"
+	];
+	QC_WASTE_MAX = 1e6;
+}));
+// src/lib/workflow.ts
 function asDesignStage(value) {
 	return typeof value === "string" && DESIGN_VALUES.has(value) ? value : null;
 }
@@ -1012,540 +989,1206 @@ function workflowCompletionBlocker(workflow) {
 	if (workflow.field.enabled && workflow.field.status !== "selesai") return "Tim lapangan belum menyelesaikan pekerjaan.";
 	return null;
 }
+var DESIGN_STAGES, FIELD_STATUSES, DESIGN_VALUES, FIELD_VALUES;
+var init_workflow = __esmMin((() => {
+	DESIGN_STAGES = [
+		{
+			value: "brief",
+			label: "Brief masuk",
+			tone: "neutral"
+		},
+		{
+			value: "desain",
+			label: "Desain",
+			tone: "blue"
+		},
+		{
+			value: "verifikasi",
+			label: "Menunggu verifikasi",
+			tone: "amber"
+		},
+		{
+			value: "revisi",
+			label: "Revisi desain",
+			tone: "rose"
+		},
+		{
+			value: "siap",
+			label: "Siap produksi",
+			tone: "emerald"
+		},
+		{
+			value: "tidak_wajib",
+			label: "Tanpa desain",
+			tone: "neutral"
+		}
+	];
+	FIELD_STATUSES = [
+		{
+			value: "belum",
+			label: "Belum dijadwalkan"
+		},
+		{
+			value: "dijadwalkan",
+			label: "Dijadwalkan"
+		},
+		{
+			value: "berangkat",
+			label: "Berangkat"
+		},
+		{
+			value: "dikerjakan",
+			label: "Dikerjakan"
+		},
+		{
+			value: "selesai",
+			label: "Selesai"
+		},
+		{
+			value: "batal",
+			label: "Batal"
+		}
+	];
+	DESIGN_VALUES = new Set(DESIGN_STAGES.map((stage) => stage.value));
+	FIELD_VALUES = new Set(FIELD_STATUSES.map((status) => status.value));
+}));
 // src/lib/catalog-data.ts
-var INITIAL_PAYMENT_SETTINGS = {
-	enabled: true,
-	bankName: "BCA",
-	bankAccount: "8171700213",
-	bankHolder: "Yogi",
-	note: "Transfer sesuai total, lalu konfirmasi lewat halaman lacak atau WhatsApp.",
-	waNumber: "6289617607952",
-	waDisplay: "+62 896-1760-7952",
-	reminderEnabled: true,
-	digestEnabled: true,
-	reorderEnabled: true
-};
-var INITIAL_SERVICES = [
-	{
-		id: "logo",
-		name: "Logo dan identitas",
-		blurb: "Logo, palet warna, dan panduan pemakaian dasar.",
-		category: "design",
-		pricing_model: "flat",
-		unit_label: "",
-		price_from: 25e4,
-		min_price: 25e4,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: false,
-		days: 5,
-		sort: 1,
-		active: true,
-		price_note: "Harga paket desain. Revisi sesuai paket yang dipilih.",
-		option_groups: [{
-			code: "paket",
-			label: "Paket desain",
-			help: "Pilih kedalaman proses dan jumlah revisi.",
-			select_type: "single",
-			required: true,
-			options: [
-				{
-					code: "basic",
-					label: "Basic — 1 konsep, 2× revisi",
-					price_delta: 0,
-					delta_basis: "order",
-					is_default: true
-				},
-				{
-					code: "standard",
-					label: "Standard — 3 konsep, 4× revisi",
-					price_delta: 2e5,
-					delta_basis: "order"
-				},
-				{
-					code: "premium",
-					label: "Premium — 5 konsep, 6× revisi + file master",
-					price_delta: 55e4,
-					delta_basis: "order"
-				}
-			]
-		}, {
-			code: "tambahan",
-			label: "Tambahan",
-			help: "Opsional, boleh pilih lebih dari satu.",
-			select_type: "multi",
-			required: false,
-			options: [
-				{
-					code: "rush",
-					label: "Pengerjaan cepat 2 hari",
-					price_delta: 1e5,
-					delta_basis: "order"
-				},
-				{
-					code: "brandguide",
-					label: "Panduan warna & tipografi",
-					price_delta: 15e4,
-					delta_basis: "order"
-				},
-				{
-					code: "sosmed",
-					label: "Paket feed IG 3 post",
-					price_delta: 15e4,
-					delta_basis: "order"
-				}
-			]
-		}]
-	},
-	{
-		id: "poster",
-		name: "Poster dan banner",
-		blurb: "Poster acara, spanduk, atau materi promosi cetak.",
-		category: "design",
-		pricing_model: "flat",
-		unit_label: "",
-		price_from: 1e5,
-		min_price: 1e5,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: false,
-		days: 2,
-		sort: 2,
-		active: true,
-		price_note: "Harga desain. Cetak bisa ditambahkan terpisah.",
-		option_groups: [{
-			code: "paket",
-			label: "Paket desain",
-			select_type: "single",
-			required: true,
-			options: [
-				{
-					code: "basic",
-					label: "Basic — 1 poster, 2× revisi",
-					price_delta: 0,
-					delta_basis: "order",
-					is_default: true
-				},
-				{
-					code: "standard",
-					label: "Standard — 3 ukuran poster",
-					price_delta: 18e4,
-					delta_basis: "order"
-				},
-				{
-					code: "premium",
-					label: "Premium — 5 materi + mockup",
-					price_delta: 3e5,
-					delta_basis: "order"
-				}
-			]
-		}, {
-			code: "tambahan",
-			label: "Tambahan",
-			select_type: "multi",
-			required: false,
-			options: [{
-				code: "rush",
-				label: "Pengerjaan cepat 1 hari",
-				price_delta: 5e4,
-				delta_basis: "order"
-			}, {
-				code: "printready",
-				label: "File siap cetak (PDF CMYK)",
-				price_delta: 25e3,
-				delta_basis: "order"
-			}]
-		}]
-	},
-	{
-		id: "feed",
-		name: "Feed Instagram",
-		blurb: "Satu set postingan dengan gaya visual seragam.",
-		category: "design",
-		pricing_model: "flat",
-		unit_label: "",
-		price_from: 15e4,
-		min_price: 15e4,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: false,
-		days: 3,
-		sort: 3,
-		active: true,
-		price_note: "Harga per paket jumlah postingan, bukan per post.",
-		option_groups: [{
-			code: "paket",
-			label: "Jumlah postingan",
-			select_type: "single",
-			required: true,
-			options: [
-				{
-					code: "3post",
-					label: "3 postingan",
-					price_delta: 0,
-					delta_basis: "order",
-					is_default: true
-				},
-				{
-					code: "6post",
-					label: "6 postingan",
-					price_delta: 15e4,
-					delta_basis: "order"
-				},
-				{
-					code: "9post",
-					label: "9 postingan",
-					price_delta: 3e5,
-					delta_basis: "order"
-				}
-			]
-		}, {
-			code: "tambahan",
-			label: "Tambahan",
-			select_type: "multi",
-			required: false,
-			options: [
-				{
-					code: "caption",
-					label: "Caption + hashtag",
-					price_delta: 5e4,
-					delta_basis: "order"
-				},
-				{
-					code: "story",
-					label: "Set story (3 slide)",
-					price_delta: 75e3,
-					delta_basis: "order"
-				},
-				{
-					code: "rush",
-					label: "Pengerjaan cepat 1 hari",
-					price_delta: 75e3,
-					delta_basis: "order"
-				}
-			]
-		}]
-	},
-	{
-		id: "kemasan",
-		name: "Kemasan dan label",
-		blurb: "Label produk, stiker, dan struktur desain kemasan.",
-		category: "design",
-		pricing_model: "flat",
-		unit_label: "",
-		price_from: 3e5,
-		min_price: 3e5,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: false,
-		days: 4,
-		sort: 4,
-		active: true,
-		price_note: "Harga desain kemasan. Cetak menyesuaikan bahan dan jumlah.",
-		option_groups: [{
-			code: "paket",
-			label: "Jumlah varian",
-			select_type: "single",
-			required: true,
-			options: [
-				{
-					code: "1varian",
-					label: "1 varian",
-					price_delta: 0,
-					delta_basis: "order",
-					is_default: true
-				},
-				{
-					code: "3varian",
-					label: "3 varian",
-					price_delta: 25e4,
-					delta_basis: "order"
-				},
-				{
-					code: "5varian",
-					label: "5 varian",
-					price_delta: 45e4,
-					delta_basis: "order"
-				}
-			]
-		}, {
-			code: "tambahan",
-			label: "Tambahan",
-			select_type: "multi",
-			required: false,
-			options: [
-				{
-					code: "mockup",
-					label: "Mockup 3D",
-					price_delta: 1e5,
-					delta_basis: "order"
-				},
-				{
-					code: "dieline",
-					label: "Dieline siap cetak",
-					price_delta: 75e3,
-					delta_basis: "order"
-				},
-				{
-					code: "rush",
-					label: "Pengerjaan cepat 2 hari",
-					price_delta: 1e5,
-					delta_basis: "order"
-				}
-			]
-		}]
-	},
-	{
-		id: "thumbnail",
-		name: "Thumbnail dan cover",
-		blurb: "Thumbnail video, cover podcast, atau sampul publikasi.",
-		category: "design",
-		pricing_model: "flat",
-		unit_label: "",
-		price_from: 6e4,
-		min_price: 6e4,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: false,
-		days: 1,
-		sort: 5,
-		active: true,
-		price_note: "Harga desain thumbnail. File jadi dikirim lewat Drive / WhatsApp.",
-		option_groups: [{
-			code: "paket",
-			label: "Jumlah thumbnail",
-			select_type: "single",
-			required: true,
-			options: [
-				{
-					code: "1buah",
-					label: "1 thumbnail",
-					price_delta: 0,
-					delta_basis: "order",
-					is_default: true
-				},
-				{
-					code: "3buah",
-					label: "3 thumbnail",
-					price_delta: 1e5,
-					delta_basis: "order"
-				},
-				{
-					code: "5buah",
-					label: "5 thumbnail",
-					price_delta: 18e4,
-					delta_basis: "order"
-				}
-			]
-		}, {
-			code: "tambahan",
-			label: "Tambahan",
-			select_type: "multi",
-			required: false,
-			options: [{
-				code: "psd",
-				label: "File master PSD",
-				price_delta: 25e3,
-				delta_basis: "order"
-			}, {
-				code: "rush",
-				label: "Pengerjaan cepat 1 hari",
-				price_delta: 3e4,
-				delta_basis: "order"
-			}]
-		}]
-	},
-	{
-		id: "spanduk-flexi",
-		name: "Spanduk Flexi",
-		blurb: "Cetak banner outdoor tahan cuaca. Harga per meter persegi.",
-		category: "print",
-		pricing_model: "area",
-		unit_label: "m²",
-		price_from: 25e3,
-		min_price: 3e4,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 1e3,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 2,
-		sort: 6,
-		active: true,
-		price_note: "Harga per m² (lebar × tinggi). Minimal 1 m², dibulatkan ke Rp1.000.",
-		option_groups: [
-			{
-				code: "bahan",
-				label: "Bahan",
-				help: "Bahan menentukan ketahanan di luar ruangan.",
+var INITIAL_PAYMENT_SETTINGS, INITIAL_SERVICES, INITIAL_PROMOS, INITIAL_REVIEWS, INITIAL_ORDERS;
+var init_catalog_data = __esmMin((() => {
+	init_production();
+	init_qc();
+	init_workflow();
+	INITIAL_PAYMENT_SETTINGS = {
+		enabled: true,
+		bankName: "BCA",
+		bankAccount: "8171700213",
+		bankHolder: "Yogi",
+		note: "Transfer sesuai total, lalu konfirmasi lewat halaman lacak atau WhatsApp.",
+		waNumber: "6289617607952",
+		waDisplay: "+62 896-1760-7952",
+		reminderEnabled: true,
+		digestEnabled: true,
+		reorderEnabled: true
+	};
+	INITIAL_SERVICES = [
+		{
+			id: "logo",
+			name: "Logo dan identitas",
+			blurb: "Logo, palet warna, dan panduan pemakaian dasar.",
+			category: "design",
+			pricing_model: "flat",
+			unit_label: "",
+			price_from: 25e4,
+			min_price: 25e4,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: false,
+			days: 5,
+			sort: 1,
+			active: true,
+			price_note: "Harga paket desain. Revisi sesuai paket yang dipilih.",
+			option_groups: [{
+				code: "paket",
+				label: "Paket desain",
+				help: "Pilih kedalaman proses dan jumlah revisi.",
 				select_type: "single",
 				required: true,
-				options: [{
-					code: "china280",
-					label: "Flexi China 280gr — standar",
-					price_delta: 0,
-					delta_basis: "unit",
-					is_default: true
-				}, {
-					code: "korea440",
-					label: "Flexi Korea 440gr — lebih tebal",
-					price_delta: 7e3,
-					delta_basis: "unit"
-				}]
-			},
-			{
-				code: "finishing",
-				label: "Finishing",
-				help: "Opsional. Dihitung per m².",
+				options: [
+					{
+						code: "basic",
+						label: "Basic — 1 konsep, 2× revisi",
+						price_delta: 0,
+						delta_basis: "order",
+						is_default: true
+					},
+					{
+						code: "standard",
+						label: "Standard — 3 konsep, 4× revisi",
+						price_delta: 2e5,
+						delta_basis: "order"
+					},
+					{
+						code: "premium",
+						label: "Premium — 5 konsep, 6× revisi + file master",
+						price_delta: 55e4,
+						delta_basis: "order"
+					}
+				]
+			}, {
+				code: "tambahan",
+				label: "Tambahan",
+				help: "Opsional, boleh pilih lebih dari satu.",
+				select_type: "multi",
+				required: false,
+				options: [
+					{
+						code: "rush",
+						label: "Pengerjaan cepat 2 hari",
+						price_delta: 1e5,
+						delta_basis: "order"
+					},
+					{
+						code: "brandguide",
+						label: "Panduan warna & tipografi",
+						price_delta: 15e4,
+						delta_basis: "order"
+					},
+					{
+						code: "sosmed",
+						label: "Paket feed IG 3 post",
+						price_delta: 15e4,
+						delta_basis: "order"
+					}
+				]
+			}]
+		},
+		{
+			id: "poster",
+			name: "Poster dan banner",
+			blurb: "Poster acara, spanduk, atau materi promosi cetak.",
+			category: "design",
+			pricing_model: "flat",
+			unit_label: "",
+			price_from: 1e5,
+			min_price: 1e5,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: false,
+			days: 2,
+			sort: 2,
+			active: true,
+			price_note: "Harga desain. Cetak bisa ditambahkan terpisah.",
+			option_groups: [{
+				code: "paket",
+				label: "Paket desain",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "basic",
+						label: "Basic — 1 poster, 2× revisi",
+						price_delta: 0,
+						delta_basis: "order",
+						is_default: true
+					},
+					{
+						code: "standard",
+						label: "Standard — 3 ukuran poster",
+						price_delta: 18e4,
+						delta_basis: "order"
+					},
+					{
+						code: "premium",
+						label: "Premium — 5 materi + mockup",
+						price_delta: 3e5,
+						delta_basis: "order"
+					}
+				]
+			}, {
+				code: "tambahan",
+				label: "Tambahan",
 				select_type: "multi",
 				required: false,
 				options: [{
-					code: "selongsong",
-					label: "Selongsong atas–bawah",
-					price_delta: 3e3,
-					delta_basis: "unit"
+					code: "rush",
+					label: "Pengerjaan cepat 1 hari",
+					price_delta: 5e4,
+					delta_basis: "order"
 				}, {
-					code: "talang",
-					label: "Talang keliling",
-					price_delta: 2500,
-					delta_basis: "unit"
+					code: "printready",
+					label: "File siap cetak (PDF CMYK)",
+					price_delta: 25e3,
+					delta_basis: "order"
 				}]
-			},
-			{
-				code: "mata-ayam",
-				label: "Mata ayam",
-				help: "4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.",
-				select_type: "count",
+			}]
+		},
+		{
+			id: "feed",
+			name: "Feed Instagram",
+			blurb: "Satu set postingan dengan gaya visual seragam.",
+			category: "design",
+			pricing_model: "flat",
+			unit_label: "",
+			price_from: 15e4,
+			min_price: 15e4,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: false,
+			days: 3,
+			sort: 3,
+			active: true,
+			price_note: "Harga per paket jumlah postingan, bukan per post.",
+			option_groups: [{
+				code: "paket",
+				label: "Jumlah postingan",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "3post",
+						label: "3 postingan",
+						price_delta: 0,
+						delta_basis: "order",
+						is_default: true
+					},
+					{
+						code: "6post",
+						label: "6 postingan",
+						price_delta: 15e4,
+						delta_basis: "order"
+					},
+					{
+						code: "9post",
+						label: "9 postingan",
+						price_delta: 3e5,
+						delta_basis: "order"
+					}
+				]
+			}, {
+				code: "tambahan",
+				label: "Tambahan",
+				select_type: "multi",
+				required: false,
+				options: [
+					{
+						code: "caption",
+						label: "Caption + hashtag",
+						price_delta: 5e4,
+						delta_basis: "order"
+					},
+					{
+						code: "story",
+						label: "Set story (3 slide)",
+						price_delta: 75e3,
+						delta_basis: "order"
+					},
+					{
+						code: "rush",
+						label: "Pengerjaan cepat 1 hari",
+						price_delta: 75e3,
+						delta_basis: "order"
+					}
+				]
+			}]
+		},
+		{
+			id: "kemasan",
+			name: "Kemasan dan label",
+			blurb: "Label produk, stiker, dan struktur desain kemasan.",
+			category: "design",
+			pricing_model: "flat",
+			unit_label: "",
+			price_from: 3e5,
+			min_price: 3e5,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: false,
+			days: 4,
+			sort: 4,
+			active: true,
+			price_note: "Harga desain kemasan. Cetak menyesuaikan bahan dan jumlah.",
+			option_groups: [{
+				code: "paket",
+				label: "Jumlah varian",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "1varian",
+						label: "1 varian",
+						price_delta: 0,
+						delta_basis: "order",
+						is_default: true
+					},
+					{
+						code: "3varian",
+						label: "3 varian",
+						price_delta: 25e4,
+						delta_basis: "order"
+					},
+					{
+						code: "5varian",
+						label: "5 varian",
+						price_delta: 45e4,
+						delta_basis: "order"
+					}
+				]
+			}, {
+				code: "tambahan",
+				label: "Tambahan",
+				select_type: "multi",
+				required: false,
+				options: [
+					{
+						code: "mockup",
+						label: "Mockup 3D",
+						price_delta: 1e5,
+						delta_basis: "order"
+					},
+					{
+						code: "dieline",
+						label: "Dieline siap cetak",
+						price_delta: 75e3,
+						delta_basis: "order"
+					},
+					{
+						code: "rush",
+						label: "Pengerjaan cepat 2 hari",
+						price_delta: 1e5,
+						delta_basis: "order"
+					}
+				]
+			}]
+		},
+		{
+			id: "thumbnail",
+			name: "Thumbnail dan cover",
+			blurb: "Thumbnail video, cover podcast, atau sampul publikasi.",
+			category: "design",
+			pricing_model: "flat",
+			unit_label: "",
+			price_from: 6e4,
+			min_price: 6e4,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: false,
+			days: 1,
+			sort: 5,
+			active: true,
+			price_note: "Harga desain thumbnail. File jadi dikirim lewat Drive / WhatsApp.",
+			option_groups: [{
+				code: "paket",
+				label: "Jumlah thumbnail",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "1buah",
+						label: "1 thumbnail",
+						price_delta: 0,
+						delta_basis: "order",
+						is_default: true
+					},
+					{
+						code: "3buah",
+						label: "3 thumbnail",
+						price_delta: 1e5,
+						delta_basis: "order"
+					},
+					{
+						code: "5buah",
+						label: "5 thumbnail",
+						price_delta: 18e4,
+						delta_basis: "order"
+					}
+				]
+			}, {
+				code: "tambahan",
+				label: "Tambahan",
+				select_type: "multi",
 				required: false,
 				options: [{
-					code: "pcs",
-					label: "Mata ayam",
-					price_delta: 2e3,
-					delta_basis: "unit",
-					free_qty: 4
+					code: "psd",
+					label: "File master PSD",
+					price_delta: 25e3,
+					delta_basis: "order"
+				}, {
+					code: "rush",
+					label: "Pengerjaan cepat 1 hari",
+					price_delta: 3e4,
+					delta_basis: "order"
 				}]
-			}
-		]
-	},
-	{
-		id: "poster-a3",
-		name: "Cetak Poster A3+",
-		blurb: "Cetak poster A3+ full color, art paper 150gr. Harga per lembar.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "lembar",
-		price_from: 5e3,
-		min_price: 5e3,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 1,
-		sort: 7,
-		active: true,
-		price_note: "Harga per lembar A3+, cetak full color satu sisi.",
-		option_groups: [{
-			code: "kertas",
-			label: "Kertas",
-			select_type: "single",
-			required: true,
-			options: [
+			}]
+		},
+		{
+			id: "spanduk-flexi",
+			name: "Spanduk Flexi",
+			blurb: "Cetak banner outdoor tahan cuaca. Harga per meter persegi.",
+			category: "print",
+			pricing_model: "area",
+			unit_label: "m²",
+			price_from: 25e3,
+			min_price: 3e4,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 1e3,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 2,
+			sort: 6,
+			active: true,
+			price_note: "Harga per m² (lebar × tinggi). Minimal 1 m², dibulatkan ke Rp1.000.",
+			option_groups: [
 				{
+					code: "bahan",
+					label: "Bahan",
+					help: "Bahan menentukan ketahanan di luar ruangan.",
+					select_type: "single",
+					required: true,
+					options: [{
+						code: "china280",
+						label: "Flexi China 280gr — standar",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					}, {
+						code: "korea440",
+						label: "Flexi Korea 440gr — lebih tebal",
+						price_delta: 7e3,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "finishing",
+					label: "Finishing",
+					help: "Opsional. Dihitung per m².",
+					select_type: "multi",
+					required: false,
+					options: [{
+						code: "selongsong",
+						label: "Selongsong atas–bawah",
+						price_delta: 3e3,
+						delta_basis: "unit"
+					}, {
+						code: "talang",
+						label: "Talang keliling",
+						price_delta: 2500,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "mata-ayam",
+					label: "Mata ayam",
+					help: "4 pcs pertama gratis di setiap pesanan. Pcs berikutnya Rp2.000/pcs.",
+					select_type: "count",
+					required: false,
+					options: [{
+						code: "pcs",
+						label: "Mata ayam",
+						price_delta: 2e3,
+						delta_basis: "unit",
+						free_qty: 4
+					}]
+				}
+			]
+		},
+		{
+			id: "poster-a3",
+			name: "Cetak Poster A3+",
+			blurb: "Cetak poster A3+ full color, art paper 150gr. Harga per lembar.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "lembar",
+			price_from: 5e3,
+			min_price: 5e3,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 1,
+			sort: 7,
+			active: true,
+			price_note: "Harga per lembar A3+, cetak full color satu sisi.",
+			option_groups: [{
+				code: "kertas",
+				label: "Kertas",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "artpaper150",
+						label: "Art Paper 150gr",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					},
+					{
+						code: "glossy",
+						label: "Glossy 200gr",
+						price_delta: 2e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "artcarton260",
+						label: "Art Carton 260gr",
+						price_delta: 3e3,
+						delta_basis: "unit"
+					}
+				]
+			}, {
+				code: "finishing",
+				label: "Finishing",
+				select_type: "multi",
+				required: false,
+				options: [
+					{
+						code: "laminasi-doff",
+						label: "Laminasi doff",
+						price_delta: 3e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "laminasi-glossy",
+						label: "Laminasi glossy",
+						price_delta: 3e3,
+						delta_basis: "unit"
+					},
+					{
+						code: "potong",
+						label: "Potong rapi",
+						price_delta: 1e3,
+						delta_basis: "unit"
+					}
+				]
+			}]
+		},
+		{
+			id: "kartu-nama",
+			name: "Cetak Kartu Nama",
+			blurb: "Kartu nama art carton, 1 box isi 100 lembar. Harga per box.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "box",
+			price_from: 3e4,
+			min_price: 3e4,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 2,
+			sort: 8,
+			active: true,
+			price_note: "Harga per box (100 lembar), sudah termasuk box kartu nama.",
+			option_groups: [
+				{
+					code: "sisi",
+					label: "Cetak sisi",
+					select_type: "single",
+					required: true,
+					options: [{
+						code: "1sisi",
+						label: "1 sisi",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					}, {
+						code: "2sisi",
+						label: "2 sisi",
+						price_delta: 1e4,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "bahan",
+					label: "Bahan",
+					select_type: "single",
+					required: true,
+					options: [{
+						code: "ac260",
+						label: "Art Carton 260gr",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					}, {
+						code: "ac310",
+						label: "Art Carton 310gr — lebih tebal",
+						price_delta: 1e4,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "finishing",
+					label: "Finishing",
+					select_type: "multi",
+					required: false,
+					options: [
+						{
+							code: "laminasi-doff",
+							label: "Laminasi doff",
+							price_delta: 15e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "laminasi-glossy",
+							label: "Laminasi glossy",
+							price_delta: 15e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "spot-uv",
+							label: "Spot UV",
+							price_delta: 3e4,
+							delta_basis: "unit"
+						}
+					]
+				}
+			]
+		},
+		{
+			id: "stiker-vinyl",
+			name: "Cetak Stiker Vinyl A3+",
+			blurb: "Stiker vinyl tahan air, ukuran A3+. Harga per lembar.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "lembar",
+			price_from: 1e4,
+			min_price: 1e4,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 2,
+			sort: 9,
+			active: true,
+			price_note: "Harga per lembar A3+, pilihan potong kiss cut atau die cut tersedia.",
+			option_groups: [
+				{
+					code: "bahan",
+					label: "Bahan",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "vinyl",
+							label: "Vinyl — tahan air",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "transparan",
+							label: "Vinyl transparan",
+							price_delta: 3e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "chrome",
+							label: "Vinyl chrome",
+							price_delta: 8e3,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "cutting",
+					label: "Potong",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "tanpa",
+							label: "Tanpa potong",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "kiss",
+							label: "Kiss cut",
+							price_delta: 5e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "die",
+							label: "Die cut sesuai bentuk",
+							price_delta: 1e4,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "finishing",
+					label: "Finishing",
+					select_type: "multi",
+					required: false,
+					options: [{
+						code: "laminasi",
+						label: "Laminasi doff/glossy",
+						price_delta: 3e3,
+						delta_basis: "unit"
+					}]
+				}
+			]
+		},
+		{
+			id: "kaos-dtf",
+			name: "Kaos Sablon DTF",
+			blurb: "Kaos cotton combed 30s, sablon DTF full color. Minimum 1 pcs.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "pcs",
+			price_from: 65e3,
+			min_price: 65e3,
+			min_qty: 1,
+			max_qty: 500,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 3,
+			sort: 10,
+			active: true,
+			price_note: "Harga per pcs sudah termasuk kaos cotton combed + sablon DTF 1 titik.",
+			option_groups: [
+				{
+					code: "jenis",
+					label: "Jenis kaos",
+					help: "Reguler: potongan standar. Oversized: lebih longgar dan lebih lebar.",
+					select_type: "single",
+					required: true,
+					options: [{
+						code: "reguler",
+						label: "Reguler",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					}, {
+						code: "oversized",
+						label: "Oversized",
+						price_delta: 1e4,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "warna",
+					label: "Warna kaos",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "putih",
+							label: "Putih",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "hitam",
+							label: "Hitam",
+							price_delta: 0,
+							delta_basis: "unit"
+						},
+						{
+							code: "navy",
+							label: "Navy",
+							price_delta: 0,
+							delta_basis: "unit"
+						},
+						{
+							code: "abu",
+							label: "Abu-abu",
+							price_delta: 0,
+							delta_basis: "unit"
+						},
+						{
+							code: "maroon",
+							label: "Maroon",
+							price_delta: 0,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "rincian",
+					label: "Rincian ukuran",
+					help: "Isi jumlah pcs per ukuran. Total harus sama dengan jumlah pesanan.",
+					select_type: "breakdown",
+					required: true,
+					options: [
+						{
+							code: "s",
+							label: "S",
+							price_delta: 0,
+							delta_basis: "unit"
+						},
+						{
+							code: "m",
+							label: "M",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "l",
+							label: "L",
+							price_delta: 0,
+							delta_basis: "unit"
+						},
+						{
+							code: "xl",
+							label: "XL",
+							price_delta: 0,
+							delta_basis: "unit"
+						},
+						{
+							code: "xxl",
+							label: "XXL",
+							price_delta: 5e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "xxxl",
+							label: "XXXL",
+							price_delta: 1e4,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "titik",
+					label: "Jumlah titik sablon",
+					help: "Titik tambahan dihitung per pcs.",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "1",
+							label: "1 titik (depan)",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "2",
+							label: "2 titik (depan + belakang)",
+							price_delta: 1e4,
+							delta_basis: "unit"
+						},
+						{
+							code: "3",
+							label: "3 titik (depan, belakang, lengan)",
+							price_delta: 2e4,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "bahan",
+					label: "Bahan kaos",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "combed30",
+							label: "Cotton Combed 30s",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "combed24",
+							label: "Cotton Combed 24s (lebih tebal)",
+							price_delta: 5e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "combed40",
+							label: "Cotton Combed 40s (premium)",
+							price_delta: 15e3,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "tambahan",
+					label: "Tambahan",
+					select_type: "multi",
+					required: false,
+					options: [{
+						code: "lengan-panjang",
+						label: "Lengan panjang",
+						price_delta: 2e4,
+						delta_basis: "unit"
+					}, {
+						code: "rush",
+						label: "Pengerjaan cepat 1 hari",
+						price_delta: 15e3,
+						delta_basis: "unit"
+					}]
+				}
+			]
+		},
+		{
+			id: "id-card",
+			name: "ID Card PVC",
+			blurb: "Kartu identitas CR80 sudut membulat, cetak UV dua sisi, plus slot tali.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "pcs",
+			price_from: 12e3,
+			min_price: 12e3,
+			min_qty: 1,
+			max_qty: 1e3,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 2,
+			sort: 8.5,
+			active: true,
+			price_note: "Harga per pcs. Ukuran CR80 8,6 × 5,4 cm, bahan PVC/PET 0,76 mm, sudut membulat. Sudah termasuk finishing standar.",
+			option_groups: [
+				{
+					code: "orientasi",
+					label: "Orientasi kartu",
+					help: "Potret menukar sisi CR80 menjadi 5,4 × 8,6 cm.",
+					select_type: "single",
+					required: true,
+					options: [{
+						code: "lanskap",
+						label: "Lanskap (8,6 × 5,4 cm)",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					}, {
+						code: "potret",
+						label: "Potret (5,4 × 8,6 cm)",
+						price_delta: 0,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "sisi",
+					label: "Cetak sisi",
+					help: "Pilih dua sisi untuk data atau desain di bagian belakang kartu.",
+					select_type: "single",
+					required: true,
+					options: [{
+						code: "1sisi",
+						label: "1 sisi",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					}, {
+						code: "2sisi",
+						label: "2 sisi — bolak-balik",
+						price_delta: 5e3,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "bahan",
+					label: "Bahan kartu",
+					select_type: "single",
+					required: true,
+					options: [{
+						code: "pvc",
+						label: "PVC 0,76 mm — standar",
+						price_delta: 0,
+						delta_basis: "unit",
+						is_default: true
+					}, {
+						code: "pet",
+						label: "PET 0,76 mm — lebih ramah lingkungan",
+						price_delta: 3e3,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "finishing",
+					label: "Finishing",
+					select_type: "multi",
+					required: false,
+					options: [
+						{
+							code: "laminasi-doff",
+							label: "Laminasi doff",
+							price_delta: 2e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "laminasi-glossy",
+							label: "Laminasi glossy",
+							price_delta: 2e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "spot-uv",
+							label: "Spot UV",
+							price_delta: 5e3,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "tambahan",
+					label: "Tambahan",
+					select_type: "multi",
+					required: false,
+					options: [{
+						code: "slot",
+						label: "Slot tali + lubang",
+						price_delta: 1500,
+						delta_basis: "unit"
+					}, {
+						code: "lanyard",
+						label: "Lanyard polos",
+						price_delta: 3500,
+						delta_basis: "unit"
+					}]
+				}
+			]
+		},
+		{
+			id: "x-banner",
+			name: "X-Banner",
+			blurb: "Banner portable dengan rangka X, ideal untuk pameran dan promo.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "unit",
+			price_from: 85e3,
+			min_price: 85e3,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 2,
+			sort: 11,
+			active: true,
+			price_note: "Harga per unit X-Banner lengkap dengan rangka.",
+			option_groups: [
+				{
+					code: "ukuran",
+					label: "Ukuran",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "kecil",
+							label: "60 × 160 cm",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "sedang",
+							label: "80 × 180 cm",
+							price_delta: 25e3,
+							delta_basis: "unit"
+						},
+						{
+							code: "besar",
+							label: "90 × 200 cm",
+							price_delta: 4e4,
+							delta_basis: "unit"
+						}
+					]
+				},
+				{
+					code: "finishing",
+					label: "Finishing",
+					select_type: "multi",
+					required: false,
+					options: [{
+						code: "laminasi",
+						label: "Laminasi anti air",
+						price_delta: 15e3,
+						delta_basis: "unit"
+					}, {
+						code: "talang",
+						label: "Talang bawah",
+						price_delta: 1e4,
+						delta_basis: "unit"
+					}]
+				},
+				{
+					code: "tambahan",
+					label: "Tambahan",
+					select_type: "multi",
+					required: false,
+					options: [{
+						code: "2sisi",
+						label: "Cetak dua sisi",
+						price_delta: 3e4,
+						delta_basis: "unit"
+					}]
+				}
+			]
+		},
+		{
+			id: "poster-a2",
+			name: "Cetak Poster A2",
+			blurb: "Poster A2 full color untuk display toko dan acara.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "lembar",
+			price_from: 15e3,
+			min_price: 15e3,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 1,
+			sort: 12,
+			active: true,
+			price_note: "Harga per lembar A2, cetak full color satu sisi.",
+			option_groups: [{
+				code: "kertas",
+				label: "Kertas",
+				select_type: "single",
+				required: true,
+				options: [{
 					code: "artpaper150",
 					label: "Art Paper 150gr",
 					price_delta: 0,
 					delta_basis: "unit",
 					is_default: true
-				},
-				{
+				}, {
 					code: "glossy",
 					label: "Glossy 200gr",
 					price_delta: 2e3,
 					delta_basis: "unit"
-				},
-				{
-					code: "artcarton260",
-					label: "Art Carton 260gr",
-					price_delta: 3e3,
+				}]
+			}, {
+				code: "finishing",
+				label: "Finishing",
+				select_type: "multi",
+				required: false,
+				options: [{
+					code: "laminasi",
+					label: "Laminasi doff/glossy",
+					price_delta: 4e3,
 					delta_basis: "unit"
-				}
-			]
-		}, {
-			code: "finishing",
-			label: "Finishing",
-			select_type: "multi",
-			required: false,
-			options: [
-				{
-					code: "laminasi-doff",
-					label: "Laminasi doff",
-					price_delta: 3e3,
-					delta_basis: "unit"
-				},
-				{
-					code: "laminasi-glossy",
-					label: "Laminasi glossy",
-					price_delta: 3e3,
-					delta_basis: "unit"
-				},
-				{
+				}, {
 					code: "potong",
 					label: "Potong rapi",
 					price_delta: 1e3,
 					delta_basis: "unit"
-				}
-			]
-		}]
-	},
-	{
-		id: "kartu-nama",
-		name: "Cetak Kartu Nama",
-		blurb: "Kartu nama art carton, 1 box isi 100 lembar. Harga per box.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "box",
-		price_from: 3e4,
-		min_price: 3e4,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 2,
-		sort: 8,
-		active: true,
-		price_note: "Harga per box (100 lembar), sudah termasuk box kartu nama.",
-		option_groups: [
-			{
-				code: "sisi",
-				label: "Cetak sisi",
-				select_type: "single",
-				required: true,
-				options: [{
-					code: "1sisi",
-					label: "1 sisi",
-					price_delta: 0,
-					delta_basis: "unit",
-					is_default: true
-				}, {
-					code: "2sisi",
-					label: "2 sisi",
-					price_delta: 1e4,
-					delta_basis: "unit"
 				}]
-			},
-			{
+			}]
+		},
+		{
+			id: "kartu-pos",
+			name: "Kartu Pos",
+			blurb: "Kartu pos cetak full color untuk undangan dan merchandising.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "lembar",
+			price_from: 3500,
+			min_price: 3500,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 2,
+			sort: 13,
+			active: true,
+			price_note: "Harga per lembar kartu pos, sudah termasuk cetak full color.",
+			option_groups: [{
 				code: "bahan",
 				label: "Bahan",
 				select_type: "single",
@@ -1558,1228 +2201,621 @@ var INITIAL_SERVICES = [
 					is_default: true
 				}, {
 					code: "ac310",
-					label: "Art Carton 310gr — lebih tebal",
-					price_delta: 1e4,
+					label: "Art Carton 310gr",
+					price_delta: 800,
 					delta_basis: "unit"
 				}]
-			},
-			{
-				code: "finishing",
-				label: "Finishing",
-				select_type: "multi",
-				required: false,
-				options: [
-					{
-						code: "laminasi-doff",
-						label: "Laminasi doff",
-						price_delta: 15e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "laminasi-glossy",
-						label: "Laminasi glossy",
-						price_delta: 15e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "spot-uv",
-						label: "Spot UV",
-						price_delta: 3e4,
-						delta_basis: "unit"
-					}
-				]
-			}
-		]
-	},
-	{
-		id: "stiker-vinyl",
-		name: "Cetak Stiker Vinyl A3+",
-		blurb: "Stiker vinyl tahan air, ukuran A3+. Harga per lembar.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "lembar",
-		price_from: 1e4,
-		min_price: 1e4,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 2,
-		sort: 9,
-		active: true,
-		price_note: "Harga per lembar A3+, pilihan potong kiss cut atau die cut tersedia.",
-		option_groups: [
-			{
-				code: "bahan",
-				label: "Bahan",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "vinyl",
-						label: "Vinyl — tahan air",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "transparan",
-						label: "Vinyl transparan",
-						price_delta: 3e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "chrome",
-						label: "Vinyl chrome",
-						price_delta: 8e3,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "cutting",
-				label: "Potong",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "tanpa",
-						label: "Tanpa potong",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "kiss",
-						label: "Kiss cut",
-						price_delta: 5e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "die",
-						label: "Die cut sesuai bentuk",
-						price_delta: 1e4,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
+			}, {
 				code: "finishing",
 				label: "Finishing",
 				select_type: "multi",
 				required: false,
 				options: [{
 					code: "laminasi",
-					label: "Laminasi doff/glossy",
-					price_delta: 3e3,
-					delta_basis: "unit"
-				}]
-			}
-		]
-	},
-	{
-		id: "kaos-dtf",
-		name: "Kaos Sablon DTF",
-		blurb: "Kaos cotton combed 30s, sablon DTF full color. Minimum 1 pcs.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "pcs",
-		price_from: 65e3,
-		min_price: 65e3,
-		min_qty: 1,
-		max_qty: 500,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 3,
-		sort: 10,
-		active: true,
-		price_note: "Harga per pcs sudah termasuk kaos cotton combed + sablon DTF 1 titik.",
-		option_groups: [
-			{
-				code: "jenis",
-				label: "Jenis kaos",
-				help: "Reguler: potongan standar. Oversized: lebih longgar dan lebih lebar.",
-				select_type: "single",
-				required: true,
-				options: [{
-					code: "reguler",
-					label: "Reguler",
-					price_delta: 0,
-					delta_basis: "unit",
-					is_default: true
-				}, {
-					code: "oversized",
-					label: "Oversized",
-					price_delta: 1e4,
-					delta_basis: "unit"
-				}]
-			},
-			{
-				code: "warna",
-				label: "Warna kaos",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "putih",
-						label: "Putih",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "hitam",
-						label: "Hitam",
-						price_delta: 0,
-						delta_basis: "unit"
-					},
-					{
-						code: "navy",
-						label: "Navy",
-						price_delta: 0,
-						delta_basis: "unit"
-					},
-					{
-						code: "abu",
-						label: "Abu-abu",
-						price_delta: 0,
-						delta_basis: "unit"
-					},
-					{
-						code: "maroon",
-						label: "Maroon",
-						price_delta: 0,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "rincian",
-				label: "Rincian ukuran",
-				help: "Isi jumlah pcs per ukuran. Total harus sama dengan jumlah pesanan.",
-				select_type: "breakdown",
-				required: true,
-				options: [
-					{
-						code: "s",
-						label: "S",
-						price_delta: 0,
-						delta_basis: "unit"
-					},
-					{
-						code: "m",
-						label: "M",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "l",
-						label: "L",
-						price_delta: 0,
-						delta_basis: "unit"
-					},
-					{
-						code: "xl",
-						label: "XL",
-						price_delta: 0,
-						delta_basis: "unit"
-					},
-					{
-						code: "xxl",
-						label: "XXL",
-						price_delta: 5e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "xxxl",
-						label: "XXXL",
-						price_delta: 1e4,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "titik",
-				label: "Jumlah titik sablon",
-				help: "Titik tambahan dihitung per pcs.",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "1",
-						label: "1 titik (depan)",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "2",
-						label: "2 titik (depan + belakang)",
-						price_delta: 1e4,
-						delta_basis: "unit"
-					},
-					{
-						code: "3",
-						label: "3 titik (depan, belakang, lengan)",
-						price_delta: 2e4,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "bahan",
-				label: "Bahan kaos",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "combed30",
-						label: "Cotton Combed 30s",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "combed24",
-						label: "Cotton Combed 24s (lebih tebal)",
-						price_delta: 5e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "combed40",
-						label: "Cotton Combed 40s (premium)",
-						price_delta: 15e3,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "tambahan",
-				label: "Tambahan",
-				select_type: "multi",
-				required: false,
-				options: [{
-					code: "lengan-panjang",
-					label: "Lengan panjang",
-					price_delta: 2e4,
+					label: "Laminasi doff",
+					price_delta: 700,
 					delta_basis: "unit"
 				}, {
-					code: "rush",
-					label: "Pengerjaan cepat 1 hari",
-					price_delta: 15e3,
+					code: "spot-uv",
+					label: "Spot UV",
+					price_delta: 1200,
 					delta_basis: "unit"
 				}]
-			}
-		]
-	},
-	{
-		id: "id-card",
-		name: "ID Card PVC",
-		blurb: "Kartu identitas CR80 sudut membulat, cetak UV dua sisi, plus slot tali.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "pcs",
-		price_from: 12e3,
-		min_price: 12e3,
-		min_qty: 1,
-		max_qty: 1e3,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 2,
-		sort: 8.5,
-		active: true,
-		price_note: "Harga per pcs. Ukuran CR80 8,6 × 5,4 cm, bahan PVC/PET 0,76 mm, sudut membulat. Sudah termasuk finishing standar.",
-		option_groups: [
-			{
-				code: "orientasi",
-				label: "Orientasi kartu",
-				help: "Potret menukar sisi CR80 menjadi 5,4 × 8,6 cm.",
-				select_type: "single",
-				required: true,
-				options: [{
-					code: "lanskap",
-					label: "Lanskap (8,6 × 5,4 cm)",
-					price_delta: 0,
-					delta_basis: "unit",
-					is_default: true
-				}, {
-					code: "potret",
-					label: "Potret (5,4 × 8,6 cm)",
-					price_delta: 0,
-					delta_basis: "unit"
-				}]
-			},
-			{
-				code: "sisi",
-				label: "Cetak sisi",
-				help: "Pilih dua sisi untuk data atau desain di bagian belakang kartu.",
-				select_type: "single",
-				required: true,
-				options: [{
-					code: "1sisi",
-					label: "1 sisi",
-					price_delta: 0,
-					delta_basis: "unit",
-					is_default: true
-				}, {
-					code: "2sisi",
-					label: "2 sisi — bolak-balik",
-					price_delta: 5e3,
-					delta_basis: "unit"
-				}]
-			},
-			{
-				code: "bahan",
-				label: "Bahan kartu",
-				select_type: "single",
-				required: true,
-				options: [{
-					code: "pvc",
-					label: "PVC 0,76 mm — standar",
-					price_delta: 0,
-					delta_basis: "unit",
-					is_default: true
-				}, {
-					code: "pet",
-					label: "PET 0,76 mm — lebih ramah lingkungan",
-					price_delta: 3e3,
-					delta_basis: "unit"
-				}]
-			},
-			{
-				code: "finishing",
-				label: "Finishing",
-				select_type: "multi",
-				required: false,
-				options: [
-					{
-						code: "laminasi-doff",
-						label: "Laminasi doff",
-						price_delta: 2e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "laminasi-glossy",
-						label: "Laminasi glossy",
-						price_delta: 2e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "spot-uv",
-						label: "Spot UV",
-						price_delta: 5e3,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "tambahan",
-				label: "Tambahan",
-				select_type: "multi",
-				required: false,
-				options: [{
-					code: "slot",
-					label: "Slot tali + lubang",
-					price_delta: 1500,
-					delta_basis: "unit"
-				}, {
-					code: "lanyard",
-					label: "Lanyard polos",
-					price_delta: 3500,
-					delta_basis: "unit"
-				}]
-			}
-		]
-	},
-	{
-		id: "x-banner",
-		name: "X-Banner",
-		blurb: "Banner portable dengan rangka X, ideal untuk pameran dan promo.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "unit",
-		price_from: 85e3,
-		min_price: 85e3,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 2,
-		sort: 11,
-		active: true,
-		price_note: "Harga per unit X-Banner lengkap dengan rangka.",
-		option_groups: [
-			{
-				code: "ukuran",
-				label: "Ukuran",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "kecil",
-						label: "60 × 160 cm",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "sedang",
-						label: "80 × 180 cm",
-						price_delta: 25e3,
-						delta_basis: "unit"
-					},
-					{
-						code: "besar",
-						label: "90 × 200 cm",
-						price_delta: 4e4,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "finishing",
-				label: "Finishing",
-				select_type: "multi",
-				required: false,
-				options: [{
-					code: "laminasi",
-					label: "Laminasi anti air",
-					price_delta: 15e3,
-					delta_basis: "unit"
-				}, {
-					code: "talang",
-					label: "Talang bawah",
-					price_delta: 1e4,
-					delta_basis: "unit"
-				}]
-			},
-			{
-				code: "tambahan",
-				label: "Tambahan",
-				select_type: "multi",
-				required: false,
-				options: [{
-					code: "2sisi",
-					label: "Cetak dua sisi",
-					price_delta: 3e4,
-					delta_basis: "unit"
-				}]
-			}
-		]
-	},
-	{
-		id: "poster-a2",
-		name: "Cetak Poster A2",
-		blurb: "Poster A2 full color untuk display toko dan acara.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "lembar",
-		price_from: 15e3,
-		min_price: 15e3,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 1,
-		sort: 12,
-		active: true,
-		price_note: "Harga per lembar A2, cetak full color satu sisi.",
-		option_groups: [{
-			code: "kertas",
-			label: "Kertas",
-			select_type: "single",
-			required: true,
-			options: [{
-				code: "artpaper150",
-				label: "Art Paper 150gr",
-				price_delta: 0,
-				delta_basis: "unit",
-				is_default: true
-			}, {
-				code: "glossy",
-				label: "Glossy 200gr",
-				price_delta: 2e3,
-				delta_basis: "unit"
 			}]
-		}, {
-			code: "finishing",
-			label: "Finishing",
-			select_type: "multi",
-			required: false,
-			options: [{
-				code: "laminasi",
-				label: "Laminasi doff/glossy",
-				price_delta: 4e3,
-				delta_basis: "unit"
-			}, {
-				code: "potong",
-				label: "Potong rapi",
-				price_delta: 1e3,
-				delta_basis: "unit"
-			}]
-		}]
-	},
-	{
-		id: "kartu-pos",
-		name: "Kartu Pos",
-		blurb: "Kartu pos cetak full color untuk undangan dan merchandising.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "lembar",
-		price_from: 3500,
-		min_price: 3500,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 2,
-		sort: 13,
-		active: true,
-		price_note: "Harga per lembar kartu pos, sudah termasuk cetak full color.",
-		option_groups: [{
-			code: "bahan",
-			label: "Bahan",
-			select_type: "single",
-			required: true,
-			options: [{
-				code: "ac260",
-				label: "Art Carton 260gr",
-				price_delta: 0,
-				delta_basis: "unit",
-				is_default: true
-			}, {
-				code: "ac310",
-				label: "Art Carton 310gr",
-				price_delta: 800,
-				delta_basis: "unit"
-			}]
-		}, {
-			code: "finishing",
-			label: "Finishing",
-			select_type: "multi",
-			required: false,
-			options: [{
-				code: "laminasi",
-				label: "Laminasi doff",
-				price_delta: 700,
-				delta_basis: "unit"
-			}, {
-				code: "spot-uv",
-				label: "Spot UV",
-				price_delta: 1200,
-				delta_basis: "unit"
-			}]
-		}]
-	},
-	{
-		id: "stiker-label",
-		name: "Stiker Label Produk",
-		blurb: "Stiker label kemasan dalam berbagai ukuran, siap tempel.",
-		category: "print",
-		pricing_model: "per_unit",
-		unit_label: "lembar",
-		price_from: 500,
-		min_price: 5e4,
-		min_qty: 100,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: true,
-		days: 2,
-		sort: 14,
-		active: true,
-		price_note: "Harga per lembar label. Minimum cetak 100 lembar per desain.",
-		option_groups: [
-			{
-				code: "bahan",
-				label: "Bahan",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "vinyl",
-						label: "Vinyl tahan air",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "kertas",
-						label: "Kertas stiker",
-						price_delta: 0,
-						delta_basis: "unit"
-					},
-					{
-						code: "transparan",
-						label: "Transparan",
-						price_delta: 200,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "bentuk",
-				label: "Bentuk potong",
-				select_type: "single",
-				required: true,
-				options: [
-					{
-						code: "kotak",
-						label: "Kotak / persegi",
-						price_delta: 0,
-						delta_basis: "unit",
-						is_default: true
-					},
-					{
-						code: "bundar",
-						label: "Bundar",
-						price_delta: 100,
-						delta_basis: "unit"
-					},
-					{
-						code: "custom",
-						label: "Die cut sesuai bentuk",
-						price_delta: 250,
-						delta_basis: "unit"
-					}
-				]
-			},
-			{
-				code: "finishing",
-				label: "Finishing",
-				select_type: "multi",
-				required: false,
-				options: [{
-					code: "laminasi",
-					label: "Laminasi",
-					price_delta: 150,
-					delta_basis: "unit"
-				}]
-			}
-		]
-	},
-	{
-		id: "foto-produk",
-		name: "Foto Produk",
-		blurb: "Pemotretan dan editing foto produk untuk katalog dan marketplace.",
-		category: "design",
-		pricing_model: "flat",
-		unit_label: "",
-		price_from: 15e4,
-		min_price: 15e4,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: false,
-		days: 3,
-		sort: 15,
-		active: true,
-		price_note: "Harga paket foto produk. Produk dikirim ke studio sebelum sesi.",
-		option_groups: [{
-			code: "paket",
-			label: "Jumlah foto",
-			select_type: "single",
-			required: true,
-			options: [
+		},
+		{
+			id: "stiker-label",
+			name: "Stiker Label Produk",
+			blurb: "Stiker label kemasan dalam berbagai ukuran, siap tempel.",
+			category: "print",
+			pricing_model: "per_unit",
+			unit_label: "lembar",
+			price_from: 500,
+			min_price: 5e4,
+			min_qty: 100,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: true,
+			days: 2,
+			sort: 14,
+			active: true,
+			price_note: "Harga per lembar label. Minimum cetak 100 lembar per desain.",
+			option_groups: [
 				{
-					code: "3foto",
-					label: "3 foto",
-					price_delta: 0,
-					delta_basis: "order",
-					is_default: true
+					code: "bahan",
+					label: "Bahan",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "vinyl",
+							label: "Vinyl tahan air",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "kertas",
+							label: "Kertas stiker",
+							price_delta: 0,
+							delta_basis: "unit"
+						},
+						{
+							code: "transparan",
+							label: "Transparan",
+							price_delta: 200,
+							delta_basis: "unit"
+						}
+					]
 				},
 				{
-					code: "5foto",
-					label: "5 foto",
-					price_delta: 8e4,
-					delta_basis: "order"
+					code: "bentuk",
+					label: "Bentuk potong",
+					select_type: "single",
+					required: true,
+					options: [
+						{
+							code: "kotak",
+							label: "Kotak / persegi",
+							price_delta: 0,
+							delta_basis: "unit",
+							is_default: true
+						},
+						{
+							code: "bundar",
+							label: "Bundar",
+							price_delta: 100,
+							delta_basis: "unit"
+						},
+						{
+							code: "custom",
+							label: "Die cut sesuai bentuk",
+							price_delta: 250,
+							delta_basis: "unit"
+						}
+					]
 				},
 				{
-					code: "10foto",
-					label: "10 foto",
-					price_delta: 18e4,
-					delta_basis: "order"
+					code: "finishing",
+					label: "Finishing",
+					select_type: "multi",
+					required: false,
+					options: [{
+						code: "laminasi",
+						label: "Laminasi",
+						price_delta: 150,
+						delta_basis: "unit"
+					}]
 				}
 			]
-		}, {
-			code: "tambahan",
-			label: "Tambahan",
-			select_type: "multi",
-			required: false,
-			options: [
-				{
-					code: "model",
-					label: "Model / props",
-					price_delta: 15e4,
-					delta_basis: "order"
-				},
-				{
-					code: "styling",
-					label: "Art direction & styling",
-					price_delta: 1e5,
-					delta_basis: "order"
-				},
-				{
-					code: "rush",
-					label: "Selesai 2 hari",
-					price_delta: 5e4,
-					delta_basis: "order"
-				}
-			]
-		}]
-	},
-	{
-		id: "lain",
-		name: "Belum tahu butuh apa",
-		blurb: "Ceritakan kebutuhanmu secara singkat, kami bantu susun spesifikasinya.",
-		category: "other",
-		pricing_model: "flat",
-		unit_label: "",
-		price_from: 0,
-		min_price: 0,
-		min_qty: 1,
-		max_qty: 1e4,
-		round_to: 0,
-		min_area_m2: 1,
-		requires_file: false,
-		days: 3,
-		sort: 18,
+		},
+		{
+			id: "foto-produk",
+			name: "Foto Produk",
+			blurb: "Pemotretan dan editing foto produk untuk katalog dan marketplace.",
+			category: "design",
+			pricing_model: "flat",
+			unit_label: "",
+			price_from: 15e4,
+			min_price: 15e4,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: false,
+			days: 3,
+			sort: 15,
+			active: true,
+			price_note: "Harga paket foto produk. Produk dikirim ke studio sebelum sesi.",
+			option_groups: [{
+				code: "paket",
+				label: "Jumlah foto",
+				select_type: "single",
+				required: true,
+				options: [
+					{
+						code: "3foto",
+						label: "3 foto",
+						price_delta: 0,
+						delta_basis: "order",
+						is_default: true
+					},
+					{
+						code: "5foto",
+						label: "5 foto",
+						price_delta: 8e4,
+						delta_basis: "order"
+					},
+					{
+						code: "10foto",
+						label: "10 foto",
+						price_delta: 18e4,
+						delta_basis: "order"
+					}
+				]
+			}, {
+				code: "tambahan",
+				label: "Tambahan",
+				select_type: "multi",
+				required: false,
+				options: [
+					{
+						code: "model",
+						label: "Model / props",
+						price_delta: 15e4,
+						delta_basis: "order"
+					},
+					{
+						code: "styling",
+						label: "Art direction & styling",
+						price_delta: 1e5,
+						delta_basis: "order"
+					},
+					{
+						code: "rush",
+						label: "Selesai 2 hari",
+						price_delta: 5e4,
+						delta_basis: "order"
+					}
+				]
+			}]
+		},
+		{
+			id: "lain",
+			name: "Belum tahu butuh apa",
+			blurb: "Ceritakan kebutuhanmu secara singkat, kami bantu susun spesifikasinya.",
+			category: "other",
+			pricing_model: "flat",
+			unit_label: "",
+			price_from: 0,
+			min_price: 0,
+			min_qty: 1,
+			max_qty: 1e4,
+			round_to: 0,
+			min_area_m2: 1,
+			requires_file: false,
+			days: 3,
+			sort: 18,
+			active: true,
+			price_note: "Kebutuhan khusus. Admin akan mengonfirmasi harga dan jadwal setelah brief masuk.",
+			option_groups: []
+		}
+	];
+	INITIAL_PROMOS = [{
+		id: "promo-1",
+		code: "HEMAT10",
+		description: "Diskon 10% untuk semua layanan desain dan cetak (maks. Rp75.000)",
+		type: "percent",
+		value: 10,
+		min_order: 1e5,
+		max_discount: 75e3,
 		active: true,
-		price_note: "Kebutuhan khusus. Admin akan mengonfirmasi harga dan jadwal setelah brief masuk.",
-		option_groups: []
-	}
-];
-var INITIAL_PROMOS = [{
-	id: "promo-1",
-	code: "HEMAT10",
-	description: "Diskon 10% untuk semua layanan desain dan cetak (maks. Rp75.000)",
-	type: "percent",
-	value: 10,
-	min_order: 1e5,
-	max_discount: 75e3,
-	active: true,
-	used_count: 14
-}, {
-	id: "promo-2",
-	code: "DESAIN50",
-	description: "Potongan langsung Rp50.000 untuk transaksi minimal Rp250.000",
-	type: "fixed",
-	value: 5e4,
-	min_order: 25e4,
-	max_discount: null,
-	active: true,
-	used_count: 6
-}];
-var INITIAL_REVIEWS = [
-	{
-		id: "rev-1",
-		order_code: "INT-281126001",
-		name: "Yogi D.",
-		role: "Pemilik Usaha Kuliner",
-		rating: 5,
-		comment: "Hasil rapi dan cepat, komunikasi enak dan spesifikasi cetak sesuai dengan hitungan di awal.",
-		approved: true,
-		created_at: "2026-11-28T10:15:00.000Z"
-	},
-	{
-		id: "rev-2",
-		order_code: "INT-291126002",
-		name: "Raka Pratama",
-		role: "Koordinator Event Kampus",
-		rating: 5,
-		comment: "Spanduk flexi dan X-Banner tepat waktu sebelum hari H. Warna hasil cetak akurat.",
-		approved: true,
-		created_at: "2026-11-29T14:20:00.000Z"
-	},
-	{
-		id: "rev-3",
-		order_code: "INT-301126001",
-		name: "Nadia Kusuma",
-		role: "Founder Brand Skincare Lokal",
-		rating: 5,
-		comment: "Desain kemasan dan stiker vinyl sangat presisi. Link pelacakan memudahkan tim memantau progres.",
-		approved: true,
-		created_at: "2026-11-30T09:40:00.000Z"
-	}
-];
-var INITIAL_ORDERS = [
-	{
-		id: 1,
-		code: "INT-011226001",
-		service_id: "logo",
-		service_label: "Logo dan identitas",
-		category: "design",
-		name: "Raka Pratama",
-		wa: "6281234567890",
-		brief: "Rebranding kedai kopi artisan bernama Kopi Sumbu. Nuansa monokrom bersih dengan aksen tembaga.",
-		file_link: "https://drive.google.com/drive/folders/kopi-sumbu-brief",
-		qty: 1,
-		width_cm: null,
-		height_cm: null,
-		unit_label: "paket",
-		unit_rate: 25e4,
-		subtotal: 6e5,
-		discount_amount: 6e4,
-		promo_code: "HEMAT10",
-		price: 54e4,
-		paid: true,
-		payment_status: "approved",
-		payment_proof_note: "BCA ref #88412 a.n. Raka Pratama",
-		status: "dikerjakan",
-		deadline_at: new Date(Date.now() + 1728e5).toISOString(),
-		production_tasks: seedProductionTasks("logo", "design", 2),
-		qc: emptyQcRecord("belum"),
-		workflow: emptyWorkflow("INT-011226001", {
-			designer: "Dinda",
-			design_stage: "desain",
-			design_note: "Konsep 1 monokrom + tembaga sedang difinalkan.",
-			folder_url: "https://drive.google.com/drive/folders/kopi-sumbu-kerja",
-			preflight_note: "Vektor AI, CMYK, teks sudah outline."
-		}),
-		admin_note: "Konsep 1 dan 2 sudah masuk tahap vektorisasi.",
-		snapshot: {
-			version: 1,
-			mode: "flat",
-			summary: "Paket desain: Standard — 3 konsep, 4× revisi\nTambahan: Panduan warna & tipografi",
-			qty: null,
-			unit: "unit",
+		used_count: 14
+	}, {
+		id: "promo-2",
+		code: "DESAIN50",
+		description: "Potongan langsung Rp50.000 untuk transaksi minimal Rp250.000",
+		type: "fixed",
+		value: 5e4,
+		min_order: 25e4,
+		max_discount: null,
+		active: true,
+		used_count: 6
+	}];
+	INITIAL_REVIEWS = [
+		{
+			id: "rev-1",
+			order_code: "INT-281126001",
+			name: "Yogi D.",
+			role: "Pemilik Usaha Kuliner",
+			rating: 5,
+			comment: "Hasil rapi dan cepat, komunikasi enak dan spesifikasi cetak sesuai dengan hitungan di awal.",
+			approved: true,
+			created_at: "2026-11-28T10:15:00.000Z"
+		},
+		{
+			id: "rev-2",
+			order_code: "INT-291126002",
+			name: "Raka Pratama",
+			role: "Koordinator Event Kampus",
+			rating: 5,
+			comment: "Spanduk flexi dan X-Banner tepat waktu sebelum hari H. Warna hasil cetak akurat.",
+			approved: true,
+			created_at: "2026-11-29T14:20:00.000Z"
+		},
+		{
+			id: "rev-3",
+			order_code: "INT-301126001",
+			name: "Nadia Kusuma",
+			role: "Founder Brand Skincare Lokal",
+			rating: 5,
+			comment: "Desain kemasan dan stiker vinyl sangat presisi. Link pelacakan memudahkan tim memantau progres.",
+			approved: true,
+			created_at: "2026-11-30T09:40:00.000Z"
+		}
+	];
+	INITIAL_ORDERS = [
+		{
+			id: 1,
+			code: "INT-011226001",
+			service_id: "logo",
+			service_label: "Logo dan identitas",
+			category: "design",
+			name: "Raka Pratama",
+			wa: "6281234567890",
+			brief: "Rebranding kedai kopi artisan bernama Kopi Sumbu. Nuansa monokrom bersih dengan aksen tembaga.",
+			file_link: "https://drive.google.com/drive/folders/kopi-sumbu-brief",
+			qty: 1,
 			width_cm: null,
 			height_cm: null,
-			area_m2: null,
-			rate: 25e4,
-			base_amount: 25e4,
-			lines: [
-				{
-					label: "Logo dan identitas",
-					detail: "Harga paket dasar",
-					amount: 25e4
-				},
-				{
-					label: "Paket desain: Standard — 3 konsep, 4× revisi",
-					detail: "+Rp200.000 sekali",
-					amount: 2e5
-				},
-				{
-					label: "Tambahan: Panduan warna & tipografi",
-					detail: "+Rp150.000 sekali",
-					amount: 15e4
-				}
-			],
-			options: [{
-				group: "paket",
-				group_label: "Paket desain",
-				code: "standard",
-				label: "Standard — 3 konsep, 4× revisi",
-				amount: 2e5
-			}, {
-				group: "tambahan",
-				group_label: "Tambahan",
-				code: "brandguide",
-				label: "Panduan warna & tipografi",
-				amount: 15e4
-			}],
+			unit_label: "paket",
+			unit_rate: 25e4,
 			subtotal: 6e5,
-			min_adjustment: 0,
-			rounding_adjustment: 0,
-			total: 6e5
+			discount_amount: 6e4,
+			promo_code: "HEMAT10",
+			price: 54e4,
+			paid: true,
+			payment_status: "approved",
+			payment_proof_note: "BCA ref #88412 a.n. Raka Pratama",
+			status: "dikerjakan",
+			deadline_at: new Date(Date.now() + 1728e5).toISOString(),
+			production_tasks: seedProductionTasks("logo", "design", 2),
+			qc: emptyQcRecord("belum"),
+			workflow: emptyWorkflow("INT-011226001", {
+				designer: "Dinda",
+				design_stage: "desain",
+				design_note: "Konsep 1 monokrom + tembaga sedang difinalkan.",
+				folder_url: "https://drive.google.com/drive/folders/kopi-sumbu-kerja",
+				preflight_note: "Vektor AI, CMYK, teks sudah outline."
+			}),
+			admin_note: "Konsep 1 dan 2 sudah masuk tahap vektorisasi.",
+			snapshot: {
+				version: 1,
+				mode: "flat",
+				summary: "Paket desain: Standard — 3 konsep, 4× revisi\nTambahan: Panduan warna & tipografi",
+				qty: null,
+				unit: "unit",
+				width_cm: null,
+				height_cm: null,
+				area_m2: null,
+				rate: 25e4,
+				base_amount: 25e4,
+				lines: [
+					{
+						label: "Logo dan identitas",
+						detail: "Harga paket dasar",
+						amount: 25e4
+					},
+					{
+						label: "Paket desain: Standard — 3 konsep, 4× revisi",
+						detail: "+Rp200.000 sekali",
+						amount: 2e5
+					},
+					{
+						label: "Tambahan: Panduan warna & tipografi",
+						detail: "+Rp150.000 sekali",
+						amount: 15e4
+					}
+				],
+				options: [{
+					group: "paket",
+					group_label: "Paket desain",
+					code: "standard",
+					label: "Standard — 3 konsep, 4× revisi",
+					amount: 2e5
+				}, {
+					group: "tambahan",
+					group_label: "Tambahan",
+					code: "brandguide",
+					label: "Panduan warna & tipografi",
+					amount: 15e4
+				}],
+				subtotal: 6e5,
+				min_adjustment: 0,
+				rounding_adjustment: 0,
+				total: 6e5
+			},
+			created_at: (/* @__PURE__ */ new Date(Date.now() - 2592e5)).toISOString(),
+			updated_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString()
 		},
-		created_at: (/* @__PURE__ */ new Date(Date.now() - 2592e5)).toISOString(),
-		updated_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString()
-	},
-	{
-		id: 2,
-		code: "INT-011226002",
-		service_id: "spanduk-flexi",
-		service_label: "Spanduk Flexi",
-		category: "print",
-		name: "Nadia Kusuma",
-		wa: "6281398765432",
-		brief: "Spanduk grand opening booth pameran. Mata ayam tiap 50 cm keliling.",
-		file_link: "https://drive.google.com/file/d/booth-banner-cmyk",
-		qty: 6,
-		width_cm: 300,
-		height_cm: 200,
-		unit_label: "m²",
-		unit_rate: 25e3,
-		subtotal: 204e3,
-		discount_amount: 0,
-		promo_code: "",
-		price: 204e3,
-		paid: false,
-		payment_status: "pending_review",
-		payment_proof_note: "Sudah transfer BCA Rp204.000 atas nama Nadia K.",
-		payment_proof_at: (/* @__PURE__ */ new Date(Date.now() - 108e5)).toISOString(),
-		status: "menunggu",
-		deadline_at: new Date(Date.now() + 18e6).toISOString(),
-		production_tasks: seedProductionTasks("spanduk-flexi", "print", 0),
-		qc: emptyQcRecord("belum"),
-		workflow: emptyWorkflow("INT-011226002", {
-			designer: "Bagas",
-			design_stage: "verifikasi",
-			design_note: "Layout 300x200 cm, mata ayam 50 cm sudah siap dicek.",
-			folder_url: "https://drive.google.com/drive/folders/booth-banner-kerja",
-			preflight_note: "Resolusi 150 dpi, bleed 2 cm, mode CMYK."
-		}),
-		admin_note: "Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.",
-		snapshot: {
-			version: 1,
-			mode: "area",
-			summary: "Ukuran: 300 × 200 cm (6 m², tagih 6 m²)\nBahan: Flexi Korea 440gr — lebih tebal\nFinishing: Mata ayam",
+		{
+			id: 2,
+			code: "INT-011226002",
+			service_id: "spanduk-flexi",
+			service_label: "Spanduk Flexi",
+			category: "print",
+			name: "Nadia Kusuma",
+			wa: "6281398765432",
+			brief: "Spanduk grand opening booth pameran. Mata ayam tiap 50 cm keliling.",
+			file_link: "https://drive.google.com/file/d/booth-banner-cmyk",
 			qty: 6,
-			unit: "m²",
 			width_cm: 300,
 			height_cm: 200,
-			area_m2: 6,
-			rate: 25e3,
-			base_amount: 15e4,
-			lines: [
-				{
-					label: "Spanduk Flexi",
-					detail: "6 m² × Rp25.000",
-					amount: 15e4
-				},
-				{
-					label: "Bahan: Flexi Korea 440gr — lebih tebal",
-					detail: "+Rp7.000/m²",
-					amount: 42e3
-				},
-				{
-					label: "Finishing: Mata ayam",
-					detail: "+Rp2.000/m²",
-					amount: 12e3
-				}
-			],
-			options: [{
-				group: "bahan",
-				group_label: "Bahan",
-				code: "korea440",
-				label: "Flexi Korea 440gr — lebih tebal",
-				amount: 42e3
-			}, {
-				group: "finishing",
-				group_label: "Finishing",
-				code: "mata-ayam",
-				label: "Mata ayam",
-				amount: 12e3
-			}],
+			unit_label: "m²",
+			unit_rate: 25e3,
 			subtotal: 204e3,
-			min_adjustment: 0,
-			rounding_adjustment: 0,
-			total: 204e3
+			discount_amount: 0,
+			promo_code: "",
+			price: 204e3,
+			paid: false,
+			payment_status: "pending_review",
+			payment_proof_note: "Sudah transfer BCA Rp204.000 atas nama Nadia K.",
+			payment_proof_at: (/* @__PURE__ */ new Date(Date.now() - 108e5)).toISOString(),
+			status: "menunggu",
+			deadline_at: new Date(Date.now() + 18e6).toISOString(),
+			production_tasks: seedProductionTasks("spanduk-flexi", "print", 0),
+			qc: emptyQcRecord("belum"),
+			workflow: emptyWorkflow("INT-011226002", {
+				designer: "Bagas",
+				design_stage: "verifikasi",
+				design_note: "Layout 300x200 cm, mata ayam 50 cm sudah siap dicek.",
+				folder_url: "https://drive.google.com/drive/folders/booth-banner-kerja",
+				preflight_note: "Resolusi 150 dpi, bleed 2 cm, mode CMYK."
+			}),
+			admin_note: "Menunggu verifikasi mutasi BCA sebelum masuk antrean mesin.",
+			snapshot: {
+				version: 1,
+				mode: "area",
+				summary: "Ukuran: 300 × 200 cm (6 m², tagih 6 m²)\nBahan: Flexi Korea 440gr — lebih tebal\nFinishing: Mata ayam",
+				qty: 6,
+				unit: "m²",
+				width_cm: 300,
+				height_cm: 200,
+				area_m2: 6,
+				rate: 25e3,
+				base_amount: 15e4,
+				lines: [
+					{
+						label: "Spanduk Flexi",
+						detail: "6 m² × Rp25.000",
+						amount: 15e4
+					},
+					{
+						label: "Bahan: Flexi Korea 440gr — lebih tebal",
+						detail: "+Rp7.000/m²",
+						amount: 42e3
+					},
+					{
+						label: "Finishing: Mata ayam",
+						detail: "+Rp2.000/m²",
+						amount: 12e3
+					}
+				],
+				options: [{
+					group: "bahan",
+					group_label: "Bahan",
+					code: "korea440",
+					label: "Flexi Korea 440gr — lebih tebal",
+					amount: 42e3
+				}, {
+					group: "finishing",
+					group_label: "Finishing",
+					code: "mata-ayam",
+					label: "Mata ayam",
+					amount: 12e3
+				}],
+				subtotal: 204e3,
+				min_adjustment: 0,
+				rounding_adjustment: 0,
+				total: 204e3
+			},
+			created_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString(),
+			updated_at: (/* @__PURE__ */ new Date(Date.now() - 108e5)).toISOString()
 		},
-		created_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString(),
-		updated_at: (/* @__PURE__ */ new Date(Date.now() - 108e5)).toISOString()
-	},
-	{
-		id: 3,
-		code: "INT-301126001",
-		service_id: "kaos-dtf",
-		service_label: "Kaos Sablon DTF",
-		category: "print",
-		name: "Dimas Wijaya",
-		wa: "6285711223344",
-		brief: "Kaos panitia seminar teknologi warna hitam pekat, logo depan kiri dan tipografi besar di punggung.",
-		file_link: "https://drive.google.com/drive/folders/kaos-panitia",
-		qty: 12,
-		width_cm: null,
-		height_cm: null,
-		unit_label: "pcs",
-		unit_rate: 65e3,
-		subtotal: 96e4,
-		discount_amount: 5e4,
-		promo_code: "DESAIN50",
-		price: 91e4,
-		paid: true,
-		payment_status: "approved",
-		status: "selesai",
-		deadline_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString(),
-		production_tasks: seedProductionTasks("kaos-dtf", "print", 7),
-		qc: {
-			...emptyQcRecord("lolos"),
-			note: "Warna, potong, dan mata ayam sudah diperiksa.",
-			checked_at: "2026-12-01T09:30:00.000Z"
-		},
-		workflow: emptyWorkflow("INT-301126001", {
-			designer: "Dinda",
-			design_stage: "siap",
-			design_note: "Mockup depan-belakang disetujui klien.",
-			folder_url: "https://drive.google.com/drive/folders/kaos-panitia-kerja",
-			preflight_note: "300 dpi, DTF mirror, ukuran cetak sesuai.",
-			verified_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString(),
-			verified_by: "Yogi"
-		}),
-		admin_note: "Sudah dipacking dan diambil kurir.",
-		snapshot: {
-			version: 1,
-			mode: "per_unit",
-			summary: "Jumlah: 12 pcs\nUkuran kaos: L\nPosisi sablon: Depan + belakang\nBahan kaos: Cotton Combed 24s (lebih tebal)",
+		{
+			id: 3,
+			code: "INT-301126001",
+			service_id: "kaos-dtf",
+			service_label: "Kaos Sablon DTF",
+			category: "print",
+			name: "Dimas Wijaya",
+			wa: "6285711223344",
+			brief: "Kaos panitia seminar teknologi warna hitam pekat, logo depan kiri dan tipografi besar di punggung.",
+			file_link: "https://drive.google.com/drive/folders/kaos-panitia",
 			qty: 12,
-			unit: "pcs",
 			width_cm: null,
 			height_cm: null,
-			area_m2: null,
-			rate: 65e3,
-			base_amount: 78e4,
-			lines: [
-				{
-					label: "Kaos Sablon DTF",
-					detail: "12 pcs × Rp65.000",
-					amount: 78e4
-				},
-				{
-					label: "Posisi sablon: Depan + belakang",
-					detail: "+Rp10.000/pcs",
-					amount: 12e4
-				},
-				{
-					label: "Bahan kaos: Cotton Combed 24s (lebih tebal)",
-					detail: "+Rp5.000/pcs",
-					amount: 6e4
-				}
-			],
-			options: [],
+			unit_label: "pcs",
+			unit_rate: 65e3,
 			subtotal: 96e4,
-			min_adjustment: 0,
-			rounding_adjustment: 0,
-			total: 96e4
+			discount_amount: 5e4,
+			promo_code: "DESAIN50",
+			price: 91e4,
+			paid: true,
+			payment_status: "approved",
+			status: "selesai",
+			deadline_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString(),
+			production_tasks: seedProductionTasks("kaos-dtf", "print", 7),
+			qc: {
+				...emptyQcRecord("lolos"),
+				note: "Warna, potong, dan mata ayam sudah diperiksa.",
+				checked_at: "2026-12-01T09:30:00.000Z"
+			},
+			workflow: emptyWorkflow("INT-301126001", {
+				designer: "Dinda",
+				design_stage: "siap",
+				design_note: "Mockup depan-belakang disetujui klien.",
+				folder_url: "https://drive.google.com/drive/folders/kaos-panitia-kerja",
+				preflight_note: "300 dpi, DTF mirror, ukuran cetak sesuai.",
+				verified_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString(),
+				verified_by: "Yogi"
+			}),
+			admin_note: "Sudah dipacking dan diambil kurir.",
+			snapshot: {
+				version: 1,
+				mode: "per_unit",
+				summary: "Jumlah: 12 pcs\nUkuran kaos: L\nPosisi sablon: Depan + belakang\nBahan kaos: Cotton Combed 24s (lebih tebal)",
+				qty: 12,
+				unit: "pcs",
+				width_cm: null,
+				height_cm: null,
+				area_m2: null,
+				rate: 65e3,
+				base_amount: 78e4,
+				lines: [
+					{
+						label: "Kaos Sablon DTF",
+						detail: "12 pcs × Rp65.000",
+						amount: 78e4
+					},
+					{
+						label: "Posisi sablon: Depan + belakang",
+						detail: "+Rp10.000/pcs",
+						amount: 12e4
+					},
+					{
+						label: "Bahan kaos: Cotton Combed 24s (lebih tebal)",
+						detail: "+Rp5.000/pcs",
+						amount: 6e4
+					}
+				],
+				options: [],
+				subtotal: 96e4,
+				min_adjustment: 0,
+				rounding_adjustment: 0,
+				total: 96e4
+			},
+			created_at: (/* @__PURE__ */ new Date(Date.now() - 432e6)).toISOString(),
+			updated_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString()
 		},
-		created_at: (/* @__PURE__ */ new Date(Date.now() - 432e6)).toISOString(),
-		updated_at: (/* @__PURE__ */ new Date(Date.now() - 864e5)).toISOString()
-	},
-	{
-		id: 4,
-		code: "INT-291126003",
-		service_id: "kartu-nama",
-		service_label: "Cetak Kartu Nama",
-		category: "print",
-		name: "Raka Pratama",
-		wa: "6281234567890",
-		brief: "Kartu nama tim sales dengan laminasi doff dan cetak bolak-balik.",
-		file_link: "https://drive.google.com/file/d/kartu-nama-raka",
-		qty: 4,
-		width_cm: null,
-		height_cm: null,
-		unit_label: "box",
-		unit_rate: 3e4,
-		subtotal: 22e4,
-		discount_amount: 0,
-		promo_code: "",
-		price: 22e4,
-		paid: true,
-		payment_status: "approved",
-		status: "revisi",
-		deadline_at: new Date(Date.now() + 864e5).toISOString(),
-		production_tasks: seedProductionTasks("kartu-nama", "print", 3),
-		qc: {
-			...emptyQcRecord("rework"),
-			note: "Margin QR terlalu mepet; layout perlu digeser 5 mm.",
-			waste_qty: 2,
-			waste_unit: "lembar",
-			checked_at: "2026-11-30T14:10:00.000Z",
-			rework_count: 1
-		},
-		workflow: emptyWorkflow("INT-291126003", {
-			designer: "Bagas",
-			design_stage: "revisi",
-			design_note: "Geser margin QR 5 mm dan kirim proof v2.",
-			folder_url: "https://drive.google.com/drive/folders/kartu-nama-kerja",
-			preflight_note: "Ukuran jadi 90x55 mm, bleed 3 mm."
-		}),
-		admin_note: "Klien minta penyesuaian margin QR pada sisi belakang.",
-		snapshot: {
-			version: 1,
-			mode: "per_unit",
-			summary: "Jumlah: 4 box\nCetak sisi: 2 sisi\nBahan: Art Carton 260gr\nFinishing: Laminasi doff",
+		{
+			id: 4,
+			code: "INT-291126003",
+			service_id: "kartu-nama",
+			service_label: "Cetak Kartu Nama",
+			category: "print",
+			name: "Raka Pratama",
+			wa: "6281234567890",
+			brief: "Kartu nama tim sales dengan laminasi doff dan cetak bolak-balik.",
+			file_link: "https://drive.google.com/file/d/kartu-nama-raka",
 			qty: 4,
-			unit: "box",
 			width_cm: null,
 			height_cm: null,
-			area_m2: null,
-			rate: 3e4,
-			base_amount: 12e4,
-			lines: [
-				{
-					label: "Cetak Kartu Nama",
-					detail: "4 box × Rp30.000",
-					amount: 12e4
-				},
-				{
-					label: "Cetak sisi: 2 sisi",
-					detail: "+Rp10.000/box",
-					amount: 4e4
-				},
-				{
-					label: "Finishing: Laminasi doff",
-					detail: "+Rp15.000/box",
-					amount: 6e4
-				}
-			],
-			options: [],
+			unit_label: "box",
+			unit_rate: 3e4,
 			subtotal: 22e4,
-			min_adjustment: 0,
-			rounding_adjustment: 0,
-			total: 22e4
+			discount_amount: 0,
+			promo_code: "",
+			price: 22e4,
+			paid: true,
+			payment_status: "approved",
+			status: "revisi",
+			deadline_at: new Date(Date.now() + 864e5).toISOString(),
+			production_tasks: seedProductionTasks("kartu-nama", "print", 3),
+			qc: {
+				...emptyQcRecord("rework"),
+				note: "Margin QR terlalu mepet; layout perlu digeser 5 mm.",
+				waste_qty: 2,
+				waste_unit: "lembar",
+				checked_at: "2026-11-30T14:10:00.000Z",
+				rework_count: 1
+			},
+			workflow: emptyWorkflow("INT-291126003", {
+				designer: "Bagas",
+				design_stage: "revisi",
+				design_note: "Geser margin QR 5 mm dan kirim proof v2.",
+				folder_url: "https://drive.google.com/drive/folders/kartu-nama-kerja",
+				preflight_note: "Ukuran jadi 90x55 mm, bleed 3 mm."
+			}),
+			admin_note: "Klien minta penyesuaian margin QR pada sisi belakang.",
+			snapshot: {
+				version: 1,
+				mode: "per_unit",
+				summary: "Jumlah: 4 box\nCetak sisi: 2 sisi\nBahan: Art Carton 260gr\nFinishing: Laminasi doff",
+				qty: 4,
+				unit: "box",
+				width_cm: null,
+				height_cm: null,
+				area_m2: null,
+				rate: 3e4,
+				base_amount: 12e4,
+				lines: [
+					{
+						label: "Cetak Kartu Nama",
+						detail: "4 box × Rp30.000",
+						amount: 12e4
+					},
+					{
+						label: "Cetak sisi: 2 sisi",
+						detail: "+Rp10.000/box",
+						amount: 4e4
+					},
+					{
+						label: "Finishing: Laminasi doff",
+						detail: "+Rp15.000/box",
+						amount: 6e4
+					}
+				],
+				options: [],
+				subtotal: 22e4,
+				min_adjustment: 0,
+				rounding_adjustment: 0,
+				total: 22e4
+			},
+			created_at: (/* @__PURE__ */ new Date(Date.now() - 3456e5)).toISOString(),
+			updated_at: (/* @__PURE__ */ new Date(Date.now() - 216e5)).toISOString()
 		},
-		created_at: (/* @__PURE__ */ new Date(Date.now() - 3456e5)).toISOString(),
-		updated_at: (/* @__PURE__ */ new Date(Date.now() - 216e5)).toISOString()
-	},
-	{
-		id: 5,
-		code: "INT-281126002",
-		service_id: "kemasan",
-		service_label: "Kemasan dan label",
-		category: "design",
-		name: "Sinta Maharani",
-		wa: "6287899001122",
-		brief: "Desain pouch kopi 250gr 3 varian rasa (Gayo, Toraja, Kintamani) dengan dieline cetak.",
-		file_link: "",
-		qty: 1,
-		width_cm: null,
-		height_cm: null,
-		unit_label: "paket",
-		unit_rate: 3e5,
-		subtotal: 625e3,
-		discount_amount: 0,
-		promo_code: "",
-		price: 625e3,
-		paid: true,
-		payment_status: "approved",
-		status: "selesai",
-		deadline_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString(),
-		production_tasks: seedProductionTasks("kemasan", "print", 7),
-		qc: emptyQcRecord("tidak_wajib"),
-		workflow: emptyWorkflow("INT-281126002", {
-			designer: "Dinda",
-			design_stage: "tidak_wajib",
-			design_note: "Master desain sudah diserahkan, tanpa produksi cetak.",
-			folder_url: "https://drive.google.com/drive/folders/kemasan-master",
-			preflight_note: "File master final, tidak perlu verifikasi produksi."
-		}),
-		admin_note: "Master PDF & AI dikirim via Drive.",
-		snapshot: null,
-		created_at: (/* @__PURE__ */ new Date(Date.now() - 5184e5)).toISOString(),
-		updated_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString()
-	}
-];
+		{
+			id: 5,
+			code: "INT-281126002",
+			service_id: "kemasan",
+			service_label: "Kemasan dan label",
+			category: "design",
+			name: "Sinta Maharani",
+			wa: "6287899001122",
+			brief: "Desain pouch kopi 250gr 3 varian rasa (Gayo, Toraja, Kintamani) dengan dieline cetak.",
+			file_link: "",
+			qty: 1,
+			width_cm: null,
+			height_cm: null,
+			unit_label: "paket",
+			unit_rate: 3e5,
+			subtotal: 625e3,
+			discount_amount: 0,
+			promo_code: "",
+			price: 625e3,
+			paid: true,
+			payment_status: "approved",
+			status: "selesai",
+			deadline_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString(),
+			production_tasks: seedProductionTasks("kemasan", "print", 7),
+			qc: emptyQcRecord("tidak_wajib"),
+			workflow: emptyWorkflow("INT-281126002", {
+				designer: "Dinda",
+				design_stage: "tidak_wajib",
+				design_note: "Master desain sudah diserahkan, tanpa produksi cetak.",
+				folder_url: "https://drive.google.com/drive/folders/kemasan-master",
+				preflight_note: "File master final, tidak perlu verifikasi produksi."
+			}),
+			admin_note: "Master PDF & AI dikirim via Drive.",
+			snapshot: null,
+			created_at: (/* @__PURE__ */ new Date(Date.now() - 5184e5)).toISOString(),
+			updated_at: (/* @__PURE__ */ new Date(Date.now() - 1728e5)).toISOString()
+		}
+	];
+}));
 // src/lib/quiet-hours.ts
-/**
-* Jam tenang (quiet hours) untuk notifikasi push.
-*
-* Aturannya sederhana tetapi mudah salah: rentang jam tenang boleh melewati
-* tengah malam (mis. 21:00 → 07:00), dan zona waktunya harus zona pengguna,
-* bukan zona server. Vercel berjalan di UTC, jadi memakai jam server akan
-* membuat "jam tenang" meleset 7 jam untuk pelanggan di WIB.
-*/
-var DEFAULT_TIMEZONE = "Asia/Jakarta";
-var HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 /** `HH:MM` 24 jam yang valid, atau `null`. */
 function parseClock(value) {
 	if (typeof value !== "string") return null;
@@ -2850,7 +2886,12 @@ function sanitizeQuietHours(patch) {
 	if (isValidTimezone(patch.timezone)) next.timezone = String(patch.timezone).trim();
 	return next;
 }
-var MESSAGE_BODY_MAX = 2e3;
+var DEFAULT_TIMEZONE, HHMM;
+var init_quiet_hours = __esmMin((() => {
+	DEFAULT_TIMEZONE = "Asia/Jakarta";
+	HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
+}));
+// src/lib/messages.ts
 /** Bersihkan input: normalisasi baris baru, buang karakter kontrol, rapikan spasi berlebih. */
 function normalizeMessageBody(value) {
 	return String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim();
@@ -2867,10 +2908,11 @@ function messageSnippet(value, maxLength = 90) {
 	if (!flat) return "";
 	return flat.length > maxLength ? `${flat.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…` : flat;
 }
+var MESSAGE_BODY_MAX;
+var init_messages = __esmMin((() => {
+	MESSAGE_BODY_MAX = 2e3;
+}));
 // src/lib/proofs.ts
-var PROOF_LINK_MAX = 2048;
-var PROOF_NOTE_MAX = 1200;
-var PROOF_FEEDBACK_MAX = 1e3;
 /** Rapikan URL proof: buang spasi/karakter kontrol dan tanda kurung pembungkus. */
 function normalizeProofLink(value) {
 	return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().replace(/^<|>$/g, "").trim();
@@ -2931,29 +2973,13 @@ function formatProofDecisionWhatsApp(input) {
 		`Buka panel admin: ${input.siteUrl}/admin`
 	].filter(Boolean).join("\n");
 }
+var PROOF_LINK_MAX, PROOF_NOTE_MAX, PROOF_FEEDBACK_MAX;
+var init_proofs = __esmMin((() => {
+	PROOF_LINK_MAX = 2048;
+	PROOF_NOTE_MAX = 1200;
+	PROOF_FEEDBACK_MAX = 1e3;
+}));
 // src/lib/inventory.ts
-var INVENTORY_CATEGORIES = [
-	{
-		value: "media",
-		label: "Media & bahan cetak"
-	},
-	{
-		value: "ink",
-		label: "Tinta"
-	},
-	{
-		value: "paper",
-		label: "Kertas"
-	},
-	{
-		value: "finishing",
-		label: "Finishing"
-	},
-	{
-		value: "other",
-		label: "Lainnya"
-	}
-];
 function calculateInventoryBalance(current, type, quantity) {
 	if (!Number.isFinite(current) || current < 0 || !Number.isFinite(quantity) || quantity <= 0) return null;
 	const next = current + (type === "in" ? quantity : -quantity);
@@ -2989,6 +3015,31 @@ function validateInventoryItemInput(input) {
 	if (!Number.isFinite(minimum) || minimum < 0 || minimum > 1e9) return "Batas stok minimum harus berupa angka nol atau lebih.";
 	return null;
 }
+var INVENTORY_CATEGORIES;
+var init_inventory = __esmMin((() => {
+	INVENTORY_CATEGORIES = [
+		{
+			value: "media",
+			label: "Media & bahan cetak"
+		},
+		{
+			value: "ink",
+			label: "Tinta"
+		},
+		{
+			value: "paper",
+			label: "Kertas"
+		},
+		{
+			value: "finishing",
+			label: "Finishing"
+		},
+		{
+			value: "other",
+			label: "Lainnya"
+		}
+	];
+}));
 // src/lib/procurement.ts
 function normalizeSupplierInput(input) {
 	const rawWa = String(input.wa ?? "").trim();
@@ -3164,11 +3215,13 @@ function validatePurchaseOrderInput(input) {
 	}
 	return null;
 }
+var init_procurement = __esmMin((() => {}));
 // server/store.ts
-var scryptAsync = promisify(crypto.scrypt);
-var SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
-var schemaReadyForUrl = null;
-var schemaInitPromise = null;
+var store_exports = /* @__PURE__ */ __exportAll({
+	ensureNeonSchema: () => ensureNeonSchema,
+	getPgSql: () => getPgSql,
+	storeRepo: () => storeRepo
+});
 function createPgSql(databaseUrl) {
 	const pool = new Pool({
 		connectionString: databaseUrl,
@@ -3827,18 +3880,6 @@ async function getReadySql() {
 	await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
 	return sql;
 }
-/**
-* Satu koneksi SQL bersama untuk modul di luar `storeRepo`.
-*
-* Kenapa perlu ada: `getReadySql()` membuat `new Pool(...)` SETIAP panggilan.
-* Modul seperti penyimpanan rate limit dipanggil pada setiap permintaan, jadi
-* memakai fungsi itu akan membocorkan koneksi sampai Postgres menolak
-* sambungan baru. Fungsi ini menyimpan satu instance per `DATABASE_URL` dan
-* mengembalikan `null` bila database belum dikonfigurasi, sehingga pemanggil
-* bisa jatuh ke perilaku cadangan (mis. MemoryStore untuk limiter).
-*/
-var sharedPgSql = null;
-var sharedPgSqlUrl = null;
 function getPgSql() {
 	const { databaseUrl } = getEnv();
 	if (!databaseUrl) return null;
@@ -3979,19 +4020,44 @@ function normalizePaymentReviewStatus(raw, paid) {
 	if (s === "rejected") return "rejected";
 	return "none";
 }
+function normalizeOrderType(value) {
+	const v = String(value ?? "").trim().toUpperCase();
+	if (v === "OFFLINE_STORE" || v === "OFFLINE_WHATSAPP" || v === "ONLINE") return v;
+	return "ONLINE";
+}
+function normalizeOrderFileStatus(value, fileLink) {
+	const v = String(value ?? "").trim().toLowerCase();
+	if (v === "belum_ada" || v === "link_dikirim" || v === "upload_web" || v === "perlu_follow_up" || v === "siap_cetak") return v;
+	return fileLink.trim() ? "link_dikirim" : "belum_ada";
+}
+function normalizeSpecSummary(value) {
+	return String(value ?? "").trim().slice(0, 2e3);
+}
+function normalizeLocalOrder(o) {
+	return {
+		...o,
+		order_type: normalizeOrderType(o.order_type),
+		file_status: normalizeOrderFileStatus(o.file_status, o.file_link || ""),
+		spec_summary: normalizeSpecSummary(o.spec_summary)
+	};
+}
 function mapPgOrder(row, unitLabel = "paket") {
 	const paid = Boolean(row.paid);
+	const fileLink = String(row.file_url ?? row.ref_link ?? "");
 	return {
 		id: Number(row.id),
 		code: String(row.code),
+		order_type: normalizeOrderType(row.order_type),
 		service_id: String(row.service_id ?? "lain"),
 		service_label: String(row.service_label ?? row.service_name ?? "Layanan Studio"),
 		category: row.category === "print" || row.category === "other" ? row.category : "design",
 		name: String(row.name ?? ""),
 		wa: String(row.wa ?? ""),
 		brief: String(row.brief ?? ""),
-		file_link: String(row.file_url ?? row.ref_link ?? ""),
+		file_link: fileLink,
 		file_name: row.file_name ? String(row.file_name) : void 0,
+		file_status: normalizeOrderFileStatus(row.file_status, fileLink),
+		spec_summary: normalizeSpecSummary(row.spec_summary),
 		qty: row.qty != null ? Number(row.qty) : null,
 		width_cm: row.width_cm != null ? Number(row.width_cm) : null,
 		height_cm: row.height_cm != null ? Number(row.height_cm) : null,
@@ -4211,72 +4277,91 @@ async function verifyScryptHash(password, stored) {
 	const derived = await scryptAsync(password, salt, 64);
 	return crypto.timingSafeEqual(expected, derived);
 }
-var storeRepo = {
-	async checkHealth() {
-		const started = Date.now();
-		const sql = await getReadySql();
-		if (!sql) {
-			readLocalStore();
-			return {
-				ok: true,
-				driver: "local-json",
-				latencyMs: Date.now() - started
+var scryptAsync, SCRYPT_HASH_RE, schemaReadyForUrl, schemaInitPromise, sharedPgSql, sharedPgSqlUrl, storeRepo;
+var init_store = __esmMin((() => {
+	init_env();
+	init_catalog_data();
+	init_quiet_hours();
+	init_messages();
+	init_status();
+	init_proofs();
+	init_production();
+	init_qc();
+	init_workflow();
+	init_inventory();
+	init_procurement();
+	scryptAsync = promisify(crypto.scrypt);
+	SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
+	schemaReadyForUrl = null;
+	schemaInitPromise = null;
+	sharedPgSql = null;
+	sharedPgSqlUrl = null;
+	storeRepo = {
+		async checkHealth() {
+			const started = Date.now();
+			const sql = await getReadySql();
+			if (!sql) {
+				readLocalStore();
+				return {
+					ok: true,
+					driver: "local-json",
+					latencyMs: Date.now() - started
+				};
+			}
+			try {
+				await sql.query("select 1");
+				return {
+					ok: true,
+					driver: "postgres",
+					latencyMs: Date.now() - started
+				};
+			} catch {
+				return {
+					ok: false,
+					driver: "postgres",
+					latencyMs: Date.now() - started
+				};
+			}
+		},
+		async needsAdminSetup() {
+			const env = getEnv();
+			if (env.adminPasswordEnabled && env.adminPassword) return {
+				needsSetup: false,
+				envPasswordConfigured: true
 			};
-		}
-		try {
-			await sql.query("select 1");
+			const sql = await getReadySql();
+			if (sql) try {
+				const rows = await sql.query("select count(*)::int as total from admin_accounts where active = true");
+				return {
+					needsSetup: Number(rows[0]?.total ?? 0) === 0,
+					envPasswordConfigured: false
+				};
+			} catch {
+				return {
+					needsSetup: true,
+					envPasswordConfigured: false
+				};
+			}
 			return {
-				ok: true,
-				driver: "postgres",
-				latencyMs: Date.now() - started
+				needsSetup: !readLocalStore().adminPasswordHash,
+				envPasswordConfigured: false
 			};
-		} catch {
-			return {
+		},
+		async claimInitialAdmin(password) {
+			if (!(await this.needsAdminSetup()).needsSetup) return {
 				ok: false,
-				driver: "postgres",
-				latencyMs: Date.now() - started
+				actor: "admin",
+				error: "Akses admin sudah dikonfigurasi."
 			};
-		}
-	},
-	async needsAdminSetup() {
-		const env = getEnv();
-		if (env.adminPasswordEnabled && env.adminPassword) return {
-			needsSetup: false,
-			envPasswordConfigured: true
-		};
-		const sql = await getReadySql();
-		if (sql) try {
-			const rows = await sql.query("select count(*)::int as total from admin_accounts where active = true");
-			return {
-				needsSetup: Number(rows[0]?.total ?? 0) === 0,
-				envPasswordConfigured: false
+			if (password.length < 8) return {
+				ok: false,
+				actor: "admin",
+				error: "Password minimal 8 karakter."
 			};
-		} catch {
-			return {
-				needsSetup: true,
-				envPasswordConfigured: false
-			};
-		}
-		return {
-			needsSetup: !readLocalStore().adminPasswordHash,
-			envPasswordConfigured: false
-		};
-	},
-	async claimInitialAdmin(password) {
-		if (!(await this.needsAdminSetup()).needsSetup) return {
-			ok: false,
-			actor: "admin",
-			error: "Akses admin sudah dikonfigurasi."
-		};
-		if (password.length < 8) return {
-			ok: false,
-			actor: "admin",
-			error: "Password minimal 8 karakter."
-		};
-		const passwordHash = await hashScryptPassword(password);
-		const sql = await getReadySql();
-		if (sql) {
-			await sql.query(`
+			const passwordHash = await hashScryptPassword(password);
+			const sql = await getReadySql();
+			if (sql) {
+				await sql.query(`
         create table if not exists admin_accounts (
           id serial primary key,
           username text unique not null,
@@ -4286,461 +4371,563 @@ var storeRepo = {
           created_at timestamptz not null default now()
         )
       `);
-			const existing = await sql.query("select count(*)::int as total from admin_accounts where active = true");
-			if (Number(existing[0]?.total ?? 0) > 0) return {
+				const existing = await sql.query("select count(*)::int as total from admin_accounts where active = true");
+				if (Number(existing[0]?.total ?? 0) > 0) return {
+					ok: false,
+					actor: "admin",
+					error: "Akun admin sudah terdaftar."
+				};
+				await sql.query(`insert into admin_accounts (username, password_hash, active, last_login_at)
+         values ($1, $2, true, now())`, ["admin", passwordHash]);
+				return {
+					ok: true,
+					actor: "admin"
+				};
+			}
+			const store = readLocalStore();
+			if (store.adminPasswordHash) return {
 				ok: false,
 				actor: "admin",
 				error: "Akun admin sudah terdaftar."
 			};
-			await sql.query(`insert into admin_accounts (username, password_hash, active, last_login_at)
-         values ($1, $2, true, now())`, ["admin", passwordHash]);
+			store.adminPasswordHash = passwordHash;
+			writeLocalStore(store);
 			return {
 				ok: true,
 				actor: "admin"
 			};
-		}
-		const store = readLocalStore();
-		if (store.adminPasswordHash) return {
-			ok: false,
-			actor: "admin",
-			error: "Akun admin sudah terdaftar."
-		};
-		store.adminPasswordHash = passwordHash;
-		writeLocalStore(store);
-		return {
-			ok: true,
-			actor: "admin"
-		};
-	},
-	async verifyAdminPassword(password) {
-		const env = getEnv();
-		if (!password) return {
-			ok: false,
-			actor: "admin"
-		};
-		if (env.adminPasswordEnabled && env.adminPassword) {
-			const a = crypto.createHash("sha256").update(password).digest();
-			const b = crypto.createHash("sha256").update(env.adminPassword).digest();
-			if (crypto.timingSafeEqual(a, b)) return {
-				ok: true,
-				actor: "admin (env)"
+		},
+		async verifyAdminPassword(password) {
+			const env = getEnv();
+			if (!password) return {
+				ok: false,
+				actor: "admin"
 			};
-		}
-		const sql = await getReadySql();
-		if (sql) try {
-			const rows = await sql.query("select id, username, password_hash from admin_accounts where active = true");
-			for (const row of rows) if (await verifyScryptHash(password, String(row.password_hash))) {
-				await sql.query("update admin_accounts set last_login_at = now() where id = $1", [row.id]).catch(() => void 0);
-				return {
+			if (env.adminPasswordEnabled && env.adminPassword) {
+				const a = crypto.createHash("sha256").update(password).digest();
+				const b = crypto.createHash("sha256").update(env.adminPassword).digest();
+				if (crypto.timingSafeEqual(a, b)) return {
 					ok: true,
-					actor: row.username
+					actor: "admin (env)"
 				};
 			}
-		} catch {}
-		else {
-			const local = readLocalStore();
-			if (local.adminPasswordHash && await verifyScryptHash(password, local.adminPasswordHash)) return {
-				ok: true,
+			const sql = await getReadySql();
+			if (sql) try {
+				const rows = await sql.query("select id, username, password_hash from admin_accounts where active = true");
+				for (const row of rows) if (await verifyScryptHash(password, String(row.password_hash))) {
+					await sql.query("update admin_accounts set last_login_at = now() where id = $1", [row.id]).catch(() => void 0);
+					return {
+						ok: true,
+						actor: row.username
+					};
+				}
+			} catch {}
+			else {
+				const local = readLocalStore();
+				if (local.adminPasswordHash && await verifyScryptHash(password, local.adminPasswordHash)) return {
+					ok: true,
+					actor: "admin"
+				};
+			}
+			return {
+				ok: false,
 				actor: "admin"
 			};
-		}
-		return {
-			ok: false,
-			actor: "admin"
-		};
-	},
-	/**
-	* Ubah kata sandi admin dari dalam aplikasi. Kata sandi yang berasal dari
-	* variabel ADMIN_PASSWORD tidak bisa diubah di sini karena nilainya di hosting.
-	*/
-	async changeAdminPassword(currentPassword, nextPassword) {
-		const current = String(currentPassword ?? "");
-		const next = String(nextPassword ?? "");
-		if (!current) return {
-			ok: false,
-			status: 400,
-			error: "Password saat ini wajib diisi."
-		};
-		if (next.length < 8) return {
-			ok: false,
-			status: 400,
-			error: "Password baru minimal 8 karakter."
-		};
-		if (next.length > 200) return {
-			ok: false,
-			status: 400,
-			error: "Password baru maksimal 200 karakter."
-		};
-		if (next === current) return {
-			ok: false,
-			status: 400,
-			error: "Password baru harus berbeda dari password saat ini."
-		};
-		const verified = await this.verifyAdminPassword(current);
-		if (!verified.ok) return {
-			ok: false,
-			status: 401,
-			error: "Password saat ini tidak sesuai."
-		};
-		if (verified.actor.endsWith("(env)")) return {
-			ok: false,
-			status: 409,
-			error: "Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi."
-		};
-		const passwordHash = await hashScryptPassword(next);
-		const sql = await getReadySql();
-		if (sql) {
-			if ((await sql.query("update admin_accounts set password_hash = $1 where username = $2 and active = true returning id", [passwordHash, verified.actor])).length === 0) return {
+		},
+		/**
+		* Ubah kata sandi admin dari dalam aplikasi. Kata sandi yang berasal dari
+		* variabel ADMIN_PASSWORD tidak bisa diubah di sini karena nilainya di hosting.
+		*/
+		async changeAdminPassword(currentPassword, nextPassword) {
+			const current = String(currentPassword ?? "");
+			const next = String(nextPassword ?? "");
+			if (!current) return {
+				ok: false,
+				status: 400,
+				error: "Password saat ini wajib diisi."
+			};
+			if (next.length < 8) return {
+				ok: false,
+				status: 400,
+				error: "Password baru minimal 8 karakter."
+			};
+			if (next.length > 200) return {
+				ok: false,
+				status: 400,
+				error: "Password baru maksimal 200 karakter."
+			};
+			if (next === current) return {
+				ok: false,
+				status: 400,
+				error: "Password baru harus berbeda dari password saat ini."
+			};
+			const verified = await this.verifyAdminPassword(current);
+			if (!verified.ok) return {
+				ok: false,
+				status: 401,
+				error: "Password saat ini tidak sesuai."
+			};
+			if (verified.actor.endsWith("(env)")) return {
+				ok: false,
+				status: 409,
+				error: "Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi."
+			};
+			const passwordHash = await hashScryptPassword(next);
+			const sql = await getReadySql();
+			if (sql) {
+				if ((await sql.query("update admin_accounts set password_hash = $1 where username = $2 and active = true returning id", [passwordHash, verified.actor])).length === 0) return {
+					ok: false,
+					status: 404,
+					error: "Akun admin tidak ditemukan."
+				};
+				return { ok: true };
+			}
+			const store = readLocalStore();
+			if (!store.adminPasswordHash) return {
 				ok: false,
 				status: 404,
-				error: "Akun admin tidak ditemukan."
+				error: "Akun admin belum dibuat."
 			};
-			return { ok: true };
-		}
-		const store = readLocalStore();
-		if (!store.adminPasswordHash) return {
-			ok: false,
-			status: 404,
-			error: "Akun admin belum dibuat."
-		};
-		store.adminPasswordHash = passwordHash;
-		writeLocalStore(store);
-		return { ok: true };
-	},
-	async getSettings() {
-		const env = getEnv();
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().settings;
-		try {
-			const rows = await sql.query("select key, value from app_settings");
-			const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-			return {
-				enabled: map.payment_enabled !== "0",
-				bankName: map.bank_name ?? INITIAL_PAYMENT_SETTINGS.bankName,
-				bankAccount: map.bank_account ?? INITIAL_PAYMENT_SETTINGS.bankAccount,
-				bankHolder: map.bank_holder ?? INITIAL_PAYMENT_SETTINGS.bankHolder,
-				note: map.payment_note ?? INITIAL_PAYMENT_SETTINGS.note,
-				waNumber: map.wa_number || env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
-				waDisplay: map.wa_display || INITIAL_PAYMENT_SETTINGS.waDisplay,
-				reminderEnabled: map.reminders_enabled === "1",
-				digestEnabled: map.admin_digest_enabled !== "0",
-				reorderEnabled: map.reorder_enabled !== "0"
-			};
-		} catch {
-			return {
-				...INITIAL_PAYMENT_SETTINGS,
-				waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
-			};
-		}
-	},
-	/**
-	* Ambil rahasia server; buat sekali lewat `factory` bila belum ada.
-	*
-	* Nilai yang dikembalikan selalu yang *tersimpan*, bukan yang baru dibuat.
-	* Di Postgres dipakai `on conflict do nothing` lalu dibaca ulang supaya dua
-	* instance serverless yang start bersamaan tetap sepakat pada satu nilai —
-	* kalau tidak, kunci VAPID bisa berbeda antar instance dan langganan push
-	* yang dibuat dengan kunci lama akan ditolak.
-	*/
-	async getOrCreateSecret(key, factory) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const existing = store.secrets?.[key];
-			if (existing) return existing;
-			const value = factory();
-			store.secrets = {
-				...store.secrets ?? {},
-				[key]: value
-			};
+			store.adminPasswordHash = passwordHash;
 			writeLocalStore(store);
-			return value;
-		}
-		const candidate = factory();
-		await sql.query(`insert into app_settings (key, value, updated_at)
+			return { ok: true };
+		},
+		/**
+		* Ambil role admin dari pemetaan DB (fase 1 RBAC).
+		* Kompatibilitas: bila tabel belum ada / akun lama belum dipetakan, kembalikan
+		* OWNER agar perilaku admin lama tidak berubah.
+		*/
+		async getAdminRoles(actor) {
+			const normalizedActor = String(actor || "").trim();
+			if (!normalizedActor) return [];
+			if (normalizedActor.endsWith("(env)")) return ["OWNER"];
+			const sql = await getReadySql();
+			if (sql) try {
+				const rows = await sql.query(`select r.role_key
+             from admin_account_roles r
+             join admin_accounts a on a.id = r.account_id
+            where a.username = $1 and a.active = true
+            order by r.role_key asc`, [normalizedActor]);
+				if (rows.length > 0) return rows.map((r) => String(r.role_key));
+				if ((await sql.query("select id from admin_accounts where username = $1 and active = true limit 1", [normalizedActor])).length > 0) return ["OWNER"];
+			} catch {}
+			return ["OWNER"];
+		},
+		async listAdminUsersWithRoles() {
+			const sql = await getReadySql();
+			if (sql) try {
+				const accounts = await sql.query(`select id, username, coalesce(label, '') as label, active, last_login_at
+             from admin_accounts
+            order by username asc`);
+				if (accounts.length === 0) return [];
+				let roleRows = [];
+				try {
+					roleRows = await sql.query("select account_id, role_key from admin_account_roles order by role_key asc");
+				} catch {}
+				const byId = /* @__PURE__ */ new Map();
+				for (const row of roleRows) {
+					const arr = byId.get(row.account_id) ?? [];
+					arr.push(String(row.role_key));
+					byId.set(row.account_id, arr);
+				}
+				return accounts.map((a) => ({
+					username: String(a.username),
+					label: String(a.label || ""),
+					active: Boolean(a.active),
+					roles: byId.get(a.id) ?? ["OWNER"],
+					lastLoginAt: a.last_login_at ? String(a.last_login_at) : null
+				}));
+			} catch {}
+			if (!readLocalStore().adminPasswordHash) return [];
+			return [{
+				username: "admin",
+				label: "Admin Lokal",
+				active: true,
+				roles: ["OWNER"],
+				lastLoginAt: null
+			}];
+		},
+		async setAdminAccountRoles(username, roles) {
+			const normalizedUsername = String(username || "").trim();
+			const allowed = /* @__PURE__ */ new Set([
+				"OWNER",
+				"ADMIN",
+				"DESIGNER",
+				"PRODUCTION",
+				"INVENTORY_QC"
+			]);
+			const nextRoles = Array.from(new Set((roles || []).map((r) => String(r).trim().toUpperCase()).filter((r) => allowed.has(r))));
+			if (!normalizedUsername) return {
+				ok: false,
+				error: "Username wajib diisi."
+			};
+			if (nextRoles.length === 0) return {
+				ok: false,
+				error: "Minimal satu role harus dipilih."
+			};
+			const sql = await getReadySql();
+			if (!sql) return {
+				ok: false,
+				error: "Pengaturan role akun hanya tersedia pada mode database."
+			};
+			try {
+				const account = (await sql.query("select id, active from admin_accounts where username = $1 limit 1", [normalizedUsername]))[0];
+				if (!account) return {
+					ok: false,
+					error: "Akun admin tidak ditemukan."
+				};
+				const ownerUsernames = (await sql.query(`select a.username
+           from admin_account_roles r
+           join admin_accounts a on a.id = r.account_id
+          where r.role_key = 'OWNER' and a.active = true`)).map((o) => String(o.username));
+				if (!nextRoles.includes("OWNER") && ownerUsernames.length === 1 && ownerUsernames[0] === normalizedUsername) return {
+					ok: false,
+					error: "Tidak bisa menghapus OWNER terakhir yang aktif."
+				};
+				await sql.query("delete from admin_account_roles where account_id = $1", [account.id]);
+				for (const role of nextRoles) await sql.query("insert into admin_account_roles (account_id, role_key) values ($1, $2) on conflict do nothing", [account.id, role]);
+				return { ok: true };
+			} catch (err) {
+				return {
+					ok: false,
+					error: err instanceof Error ? err.message : "Gagal menyimpan role akun."
+				};
+			}
+		},
+		async getSettings() {
+			const env = getEnv();
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().settings;
+			try {
+				const rows = await sql.query("select key, value from app_settings");
+				const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+				return {
+					enabled: map.payment_enabled !== "0",
+					bankName: map.bank_name ?? INITIAL_PAYMENT_SETTINGS.bankName,
+					bankAccount: map.bank_account ?? INITIAL_PAYMENT_SETTINGS.bankAccount,
+					bankHolder: map.bank_holder ?? INITIAL_PAYMENT_SETTINGS.bankHolder,
+					note: map.payment_note ?? INITIAL_PAYMENT_SETTINGS.note,
+					waNumber: map.wa_number || env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber,
+					waDisplay: map.wa_display || INITIAL_PAYMENT_SETTINGS.waDisplay,
+					reminderEnabled: map.reminders_enabled === "1",
+					digestEnabled: map.admin_digest_enabled !== "0",
+					reorderEnabled: map.reorder_enabled !== "0"
+				};
+			} catch {
+				return {
+					...INITIAL_PAYMENT_SETTINGS,
+					waNumber: env.waNumber || INITIAL_PAYMENT_SETTINGS.waNumber
+				};
+			}
+		},
+		/**
+		* Ambil rahasia server; buat sekali lewat `factory` bila belum ada.
+		*
+		* Nilai yang dikembalikan selalu yang *tersimpan*, bukan yang baru dibuat.
+		* Di Postgres dipakai `on conflict do nothing` lalu dibaca ulang supaya dua
+		* instance serverless yang start bersamaan tetap sepakat pada satu nilai —
+		* kalau tidak, kunci VAPID bisa berbeda antar instance dan langganan push
+		* yang dibuat dengan kunci lama akan ditolak.
+		*/
+		async getOrCreateSecret(key, factory) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const existing = store.secrets?.[key];
+				if (existing) return existing;
+				const value = factory();
+				store.secrets = {
+					...store.secrets ?? {},
+					[key]: value
+				};
+				writeLocalStore(store);
+				return value;
+			}
+			const candidate = factory();
+			await sql.query(`insert into app_settings (key, value, updated_at)
        values ($1, $2, now())
        on conflict (key) do nothing`, [key, candidate]);
-		const rows = await sql.query("select value from app_settings where key = $1", [key]);
-		return String(rows[0]?.value ?? candidate);
-	},
-	async updateSettings(patch) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			store.settings = {
-				...store.settings,
+			const rows = await sql.query("select value from app_settings where key = $1", [key]);
+			return String(rows[0]?.value ?? candidate);
+		},
+		async updateSettings(patch) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				store.settings = {
+					...store.settings,
+					...patch
+				};
+				writeLocalStore(store);
+				return store.settings;
+			}
+			const next = {
+				...await this.getSettings(),
 				...patch
 			};
-			writeLocalStore(store);
-			return store.settings;
-		}
-		const next = {
-			...await this.getSettings(),
-			...patch
-		};
-		const entries = [
-			["payment_enabled", next.enabled ? "1" : "0"],
-			["bank_name", next.bankName],
-			["bank_account", next.bankAccount],
-			["bank_holder", next.bankHolder],
-			["payment_note", next.note],
-			["wa_number", next.waNumber],
-			["wa_display", next.waDisplay],
-			["reminders_enabled", next.reminderEnabled ? "1" : "0"],
-			["admin_digest_enabled", next.digestEnabled ? "1" : "0"],
-			["reorder_enabled", next.reorderEnabled ? "1" : "0"]
-		];
-		for (const [key, value] of entries) await sql.query(`insert into app_settings (key, value, updated_at)
+			const entries = [
+				["payment_enabled", next.enabled ? "1" : "0"],
+				["bank_name", next.bankName],
+				["bank_account", next.bankAccount],
+				["bank_holder", next.bankHolder],
+				["payment_note", next.note],
+				["wa_number", next.waNumber],
+				["wa_display", next.waDisplay],
+				["reminders_enabled", next.reminderEnabled ? "1" : "0"],
+				["admin_digest_enabled", next.digestEnabled ? "1" : "0"],
+				["reorder_enabled", next.reorderEnabled ? "1" : "0"]
+			];
+			for (const [key, value] of entries) await sql.query(`insert into app_settings (key, value, updated_at)
          values ($1, $2, now())
          on conflict (key) do update set value = excluded.value, updated_at = now()`, [key, value]);
-		return next;
-	},
-	async getServices(includeInactive = false) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const list = readLocalStore().services;
-			return (includeInactive ? list : list.filter((s) => s.active)).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
-		}
-		try {
-			const rows = await sql.query(`select id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
+			return next;
+		},
+		async getServices(includeInactive = false) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const list = readLocalStore().services;
+				return (includeInactive ? list : list.filter((s) => s.active)).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name));
+			}
+			try {
+				const rows = await sql.query(`select id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
                 min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
                 requires_file, price_note
          from services
          ${includeInactive ? "" : "where active = true"}
          order by sort asc, name asc`);
-			if (!rows.length) return includeInactive ? INITIAL_SERVICES : INITIAL_SERVICES.filter((s) => s.active);
-			const ids = rows.map((r) => String(r.id));
-			const groups = await sql.query(`select id, service_id, code, label, help, select_type, required, sort, active
+				if (!rows.length) return includeInactive ? INITIAL_SERVICES : INITIAL_SERVICES.filter((s) => s.active);
+				const ids = rows.map((r) => String(r.id));
+				const groups = await sql.query(`select id, service_id, code, label, help, select_type, required, sort, active
          from service_option_groups
          where ${includeInactive ? "true" : "active = true"} and service_id = any($1::text[])
          order by sort asc, id asc`, [ids]);
-			const groupIds = groups.map((g) => Number(g.id));
-			const options = groupIds.length ? await sql.query(`select id, group_id, code, label, description, price_delta, delta_basis, is_default, free_qty, sort, active
+				const groupIds = groups.map((g) => Number(g.id));
+				const options = groupIds.length ? await sql.query(`select id, group_id, code, label, description, price_delta, delta_basis, is_default, free_qty, sort, active
              from service_options
              where ${includeInactive ? "true" : "active = true"} and group_id = any($1::int[])
              order by sort asc, id asc`, [groupIds]) : [];
-			const optByGroup = /* @__PURE__ */ new Map();
-			for (const o of options) {
-				const gid = Number(o.group_id);
-				const list = optByGroup.get(gid) ?? [];
-				list.push({
-					code: String(o.code),
-					label: String(o.label),
-					description: o.description ? String(o.description) : void 0,
-					price_delta: Number(o.price_delta ?? 0),
-					delta_basis: o.delta_basis === "order" ? "order" : "unit",
-					is_default: Boolean(o.is_default),
-					free_qty: Number(o.free_qty ?? 0),
-					active: o.active !== false
+				const optByGroup = /* @__PURE__ */ new Map();
+				for (const o of options) {
+					const gid = Number(o.group_id);
+					const list = optByGroup.get(gid) ?? [];
+					list.push({
+						code: String(o.code),
+						label: String(o.label),
+						description: o.description ? String(o.description) : void 0,
+						price_delta: Number(o.price_delta ?? 0),
+						delta_basis: o.delta_basis === "order" ? "order" : "unit",
+						is_default: Boolean(o.is_default),
+						free_qty: Number(o.free_qty ?? 0),
+						active: o.active !== false
+					});
+					optByGroup.set(gid, list);
+				}
+				const grpByService = /* @__PURE__ */ new Map();
+				for (const g of groups) {
+					const sid = String(g.service_id);
+					const list = grpByService.get(sid) ?? [];
+					list.push({
+						code: String(g.code),
+						label: String(g.label),
+						help: g.help ? String(g.help) : void 0,
+						select_type: g.select_type === "multi" || g.select_type === "count" ? g.select_type : "single",
+						required: Boolean(g.required),
+						options: optByGroup.get(Number(g.id)) ?? []
+					});
+					grpByService.set(sid, list);
+				}
+				return rows.map((r) => {
+					const id = String(r.id);
+					const modelRaw = String(r.pricing_model || r.pricing_mode || "flat");
+					const pricingModel = modelRaw === "area" || modelRaw === "per_unit" ? modelRaw : "flat";
+					return {
+						id,
+						name: String(r.name),
+						blurb: String(r.blurb ?? ""),
+						category: r.category === "print" || r.category === "other" ? r.category : "design",
+						pricing_model: pricingModel,
+						unit_label: String(r.unit_label ?? ""),
+						price_from: Number(r.price_from ?? 0),
+						min_price: Number(r.min_price ?? 0),
+						min_qty: Number(r.min_qty ?? 1),
+						max_qty: Number(r.max_qty ?? 1e4),
+						round_to: Number(r.round_to ?? 0),
+						min_area_m2: Number(r.min_area_m2 ?? 1),
+						requires_file: Boolean(r.requires_file),
+						days: Number(r.days ?? 3),
+						sort: Number(r.sort ?? 0),
+						active: Boolean(r.active),
+						price_note: String(r.price_note ?? ""),
+						option_groups: grpByService.get(id) ?? []
+					};
 				});
-				optByGroup.set(gid, list);
+			} catch {
+				return INITIAL_SERVICES.filter((s) => includeInactive || s.active);
 			}
-			const grpByService = /* @__PURE__ */ new Map();
-			for (const g of groups) {
-				const sid = String(g.service_id);
-				const list = grpByService.get(sid) ?? [];
-				list.push({
-					code: String(g.code),
-					label: String(g.label),
-					help: g.help ? String(g.help) : void 0,
-					select_type: g.select_type === "multi" || g.select_type === "count" ? g.select_type : "single",
-					required: Boolean(g.required),
-					options: optByGroup.get(Number(g.id)) ?? []
-				});
-				grpByService.set(sid, list);
+		},
+		async createService(service) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				if (store.services.some((s) => s.id === service.id)) throw new Error("Slug ID layanan sudah digunakan.");
+				store.services.push(service);
+				writeLocalStore(store);
+				return service;
 			}
-			return rows.map((r) => {
-				const id = String(r.id);
-				const modelRaw = String(r.pricing_model || r.pricing_mode || "flat");
-				const pricingModel = modelRaw === "area" || modelRaw === "per_unit" ? modelRaw : "flat";
-				return {
-					id,
-					name: String(r.name),
-					blurb: String(r.blurb ?? ""),
-					category: r.category === "print" || r.category === "other" ? r.category : "design",
-					pricing_model: pricingModel,
-					unit_label: String(r.unit_label ?? ""),
-					price_from: Number(r.price_from ?? 0),
-					min_price: Number(r.min_price ?? 0),
-					min_qty: Number(r.min_qty ?? 1),
-					max_qty: Number(r.max_qty ?? 1e4),
-					round_to: Number(r.round_to ?? 0),
-					min_area_m2: Number(r.min_area_m2 ?? 1),
-					requires_file: Boolean(r.requires_file),
-					days: Number(r.days ?? 3),
-					sort: Number(r.sort ?? 0),
-					active: Boolean(r.active),
-					price_note: String(r.price_note ?? ""),
-					option_groups: grpByService.get(id) ?? []
-				};
-			});
-		} catch {
-			return INITIAL_SERVICES.filter((s) => includeInactive || s.active);
-		}
-	},
-	async createService(service) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			if (store.services.some((s) => s.id === service.id)) throw new Error("Slug ID layanan sudah digunakan.");
-			store.services.push(service);
-			writeLocalStore(store);
-			return service;
-		}
-		await sql.query(`insert into services (
+			await sql.query(`insert into services (
          id, name, blurb, price_from, days, sort, active, pricing_mode, unit_label,
          min_qty, max_qty, category, pricing_model, min_price, round_to, min_area_m2,
          requires_file, price_note
        ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, [
-			service.id,
-			service.name,
-			service.blurb,
-			service.price_from,
-			service.days,
-			service.sort,
-			service.active,
-			service.pricing_model === "area" ? "per_unit" : service.pricing_model,
-			service.unit_label,
-			service.min_qty,
-			service.max_qty,
-			service.category,
-			service.pricing_model,
-			service.min_price,
-			service.round_to,
-			service.min_area_m2,
-			service.requires_file,
-			service.price_note
-		]);
-		return service;
-	},
-	async updateService(id, patch) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const svc = store.services.find((s) => s.id === id);
-			if (!svc) return null;
-			Object.assign(svc, patch);
-			writeLocalStore(store);
-			return svc;
-		}
-		const existing = (await this.getServices(true)).find((s) => s.id === id);
-		if (!existing) return null;
-		const next = {
-			...existing,
-			...patch
-		};
-		await sql.query(`update services set
+				service.id,
+				service.name,
+				service.blurb,
+				service.price_from,
+				service.days,
+				service.sort,
+				service.active,
+				service.pricing_model === "area" ? "per_unit" : service.pricing_model,
+				service.unit_label,
+				service.min_qty,
+				service.max_qty,
+				service.category,
+				service.pricing_model,
+				service.min_price,
+				service.round_to,
+				service.min_area_m2,
+				service.requires_file,
+				service.price_note
+			]);
+			return service;
+		},
+		async updateService(id, patch) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const svc = store.services.find((s) => s.id === id);
+				if (!svc) return null;
+				Object.assign(svc, patch);
+				writeLocalStore(store);
+				return svc;
+			}
+			const existing = (await this.getServices(true)).find((s) => s.id === id);
+			if (!existing) return null;
+			const next = {
+				...existing,
+				...patch
+			};
+			await sql.query(`update services set
          name = $2, blurb = $3, price_from = $4, min_price = $5, days = $6,
          active = $7, price_note = $8, category = $9, pricing_model = $10, unit_label = $11
        where id = $1`, [
-			id,
-			next.name,
-			next.blurb,
-			next.price_from,
-			next.min_price,
-			next.days,
-			next.active,
-			next.price_note,
-			next.category,
-			next.pricing_model,
-			next.unit_label
-		]);
-		return next;
-	},
-	async deleteService(id) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			store.services = store.services.filter((s) => s.id !== id);
-			writeLocalStore(store);
-			return;
-		}
-		await sql.query("update services set active = false where id = $1", [id]);
-	},
-	async getPromos(onlyActive = false) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const promos = readLocalStore().promos;
-			return onlyActive ? promos.filter((p) => p.active) : promos;
-		}
-		try {
-			return (await sql.query(`select id, code, type, value, min_order, max_discount, active, used_count
+				id,
+				next.name,
+				next.blurb,
+				next.price_from,
+				next.min_price,
+				next.days,
+				next.active,
+				next.price_note,
+				next.category,
+				next.pricing_model,
+				next.unit_label
+			]);
+			return next;
+		},
+		async deleteService(id) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				store.services = store.services.filter((s) => s.id !== id);
+				writeLocalStore(store);
+				return;
+			}
+			await sql.query("update services set active = false where id = $1", [id]);
+		},
+		async getPromos(onlyActive = false) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const promos = readLocalStore().promos;
+				return onlyActive ? promos.filter((p) => p.active) : promos;
+			}
+			try {
+				return (await sql.query(`select id, code, type, value, min_order, max_discount, active, used_count
          from promo_codes
          ${onlyActive ? "where active = true" : ""}
          order by id desc`)).map((r) => ({
-				id: String(r.id),
-				code: String(r.code),
-				description: `Diskon kode ${String(r.code)}`,
-				type: r.type === "fixed" ? "fixed" : "percent",
-				value: Number(r.value ?? 0),
-				min_order: Number(r.min_order ?? 0),
-				max_discount: r.max_discount != null ? Number(r.max_discount) : null,
-				active: Boolean(r.active),
-				used_count: Number(r.used_count ?? 0)
-			}));
-		} catch {
-			return INITIAL_PROMOS;
-		}
-	},
-	async findPromoByCode(code) {
-		const clean = code.trim().toUpperCase();
-		return (await this.getPromos(false)).find((p) => p.code.toUpperCase() === clean);
-	},
-	async createPromo(promo) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			if (store.promos.some((p) => p.code === promo.code)) throw new Error("Kode promo sudah ada.");
-			const created = {
-				...promo,
-				id: `promo-${Date.now()}`
-			};
-			store.promos.unshift(created);
-			writeLocalStore(store);
-			return created;
-		}
-		const rows = await sql.query(`insert into promo_codes (code, type, value, min_order, max_discount, active, used_count)
+					id: String(r.id),
+					code: String(r.code),
+					description: `Diskon kode ${String(r.code)}`,
+					type: r.type === "fixed" ? "fixed" : "percent",
+					value: Number(r.value ?? 0),
+					min_order: Number(r.min_order ?? 0),
+					max_discount: r.max_discount != null ? Number(r.max_discount) : null,
+					active: Boolean(r.active),
+					used_count: Number(r.used_count ?? 0)
+				}));
+			} catch {
+				return INITIAL_PROMOS;
+			}
+		},
+		async findPromoByCode(code) {
+			const clean = code.trim().toUpperCase();
+			return (await this.getPromos(false)).find((p) => p.code.toUpperCase() === clean);
+		},
+		async createPromo(promo) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				if (store.promos.some((p) => p.code === promo.code)) throw new Error("Kode promo sudah ada.");
+				const created = {
+					...promo,
+					id: `promo-${Date.now()}`
+				};
+				store.promos.unshift(created);
+				writeLocalStore(store);
+				return created;
+			}
+			const rows = await sql.query(`insert into promo_codes (code, type, value, min_order, max_discount, active, used_count)
        values ($1,$2,$3,$4,$5,$6,$7) returning id`, [
-			promo.code,
-			promo.type,
-			promo.value,
-			promo.min_order,
-			promo.max_discount,
-			promo.active,
-			0
-		]);
-		return {
-			...promo,
-			id: String(rows[0]?.id ?? Date.now())
-		};
-	},
-	async updatePromoActive(id, active) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const found = store.promos.find((p) => p.id === id);
-			if (!found) return null;
-			found.active = active;
-			writeLocalStore(store);
-			return found;
-		}
-		await sql.query("update promo_codes set active = $2 where id = $1", [Number(id), active]);
-		return (await this.getPromos(false)).find((p) => p.id === id) ?? null;
-	},
-	async deletePromo(id) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			store.promos = store.promos.filter((p) => p.id !== id);
-			writeLocalStore(store);
-			return;
-		}
-		await sql.query("delete from promo_codes where id = $1", [Number(id)]);
-	},
-	async getOrders(limit = 250) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().orders;
-		return (await sql.query(`select o.*, s.category, s.unit_label,
+				promo.code,
+				promo.type,
+				promo.value,
+				promo.min_order,
+				promo.max_discount,
+				promo.active,
+				0
+			]);
+			return {
+				...promo,
+				id: String(rows[0]?.id ?? Date.now())
+			};
+		},
+		async updatePromoActive(id, active) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const found = store.promos.find((p) => p.id === id);
+				if (!found) return null;
+				found.active = active;
+				writeLocalStore(store);
+				return found;
+			}
+			await sql.query("update promo_codes set active = $2 where id = $1", [Number(id), active]);
+			return (await this.getPromos(false)).find((p) => p.id === id) ?? null;
+		},
+		async deletePromo(id) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				store.promos = store.promos.filter((p) => p.id !== id);
+				writeLocalStore(store);
+				return;
+			}
+			await sql.query("delete from promo_codes where id = $1", [Number(id)]);
+		},
+		async getOrders(limit = 250) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().orders.map(normalizeLocalOrder);
+			return (await sql.query(`select o.*, s.category, s.unit_label,
               p.reference as payment_proof_note, p.created_at as payment_proof_at
        from orders o
        left join services s on s.id = o.service_id
@@ -4751,12 +4938,15 @@ var storeRepo = {
        ) p on true
        order by o.created_at desc
        limit $1`, [Math.max(1, Math.min(2e3, Math.floor(limit)))])).map((r) => mapPgOrder(r));
-	},
-	async getOrderByCode(rawCode) {
-		const code = normalizeCode(rawCode);
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().orders.find((o) => o.code === code) ?? null;
-		const rows = await sql.query(`select o.*, s.category, s.unit_label,
+		},
+		async getOrderByCode(rawCode) {
+			const code = normalizeCode(rawCode);
+			const sql = await getReadySql();
+			if (!sql) {
+				const found = readLocalStore().orders.find((o) => o.code === code);
+				return found ? normalizeLocalOrder(found) : null;
+			}
+			const rows = await sql.query(`select o.*, s.category, s.unit_label,
               p.reference as payment_proof_note, p.created_at as payment_proof_at
        from orders o
        left join services s on s.id = o.service_id
@@ -4767,471 +4957,563 @@ var storeRepo = {
        ) p on true
        where o.code = $1
        limit 1`, [code]);
-		return rows[0] ? mapPgOrder(rows[0]) : null;
-	},
-	async getOrdersByWa(wa) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().orders.filter((o) => o.wa === wa);
-		const legacy = wa.startsWith("62") ? `0${wa.slice(2)}` : wa;
-		return (await sql.query(`select o.*, s.category, s.unit_label
+			return rows[0] ? mapPgOrder(rows[0]) : null;
+		},
+		async getOrdersByWa(wa) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().orders.filter((o) => o.wa === wa).map(normalizeLocalOrder);
+			const legacy = wa.startsWith("62") ? `0${wa.slice(2)}` : wa;
+			return (await sql.query(`select o.*, s.category, s.unit_label
        from orders o
        left join services s on s.id = o.service_id
        where o.wa = $1 or o.wa = $2
        order by o.created_at desc
        limit 100`, [wa, legacy])).map((r) => mapPgOrder(r));
-	},
-	async getCustomerProfile(rawWa) {
-		const wa = normalizeWA(rawWa) || String(rawWa ?? "").trim();
-		if (!wa) return null;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const registered = store.customers.find((c) => c.wa === wa);
-			const orders = store.orders.filter((o) => o.wa === wa || normalizeWA(o.wa) === wa);
-			if (!registered && !orders.length) return null;
-			return summarizeCustomerProfile(wa, registered?.name, orders, registered?.first_at);
-		}
-		try {
-			const rows = await sql.query("select wa, name, first_seen_at from customers where wa = $1 limit 1", [wa]);
-			const orders = await this.getOrdersByWa(wa);
-			if (!rows[0] && !orders.length) return null;
-			return summarizeCustomerProfile(wa, rows[0]?.name, orders, rows[0]?.first_seen_at);
-		} catch {
-			return null;
-		}
-	},
-	async upsertCustomer(input) {
-		const wa = normalizeWA(String(input?.wa ?? ""));
-		if (!wa) return null;
-		const name = String(input?.name ?? "").trim().slice(0, 80);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			if (!Array.isArray(store.customers)) store.customers = [];
-			const existing = store.customers.find((c) => c.wa === wa);
-			if (!existing) store.customers.push({
-				wa,
-				name: name || "Pelanggan in.torma",
-				orders: 0,
-				first_at: (/* @__PURE__ */ new Date()).toISOString(),
-				last_at: (/* @__PURE__ */ new Date()).toISOString()
-			});
-			else if (name) existing.name = name;
-			writeLocalStore(store);
-			return this.getCustomerProfile(wa);
-		}
-		try {
-			await sql.query(`insert into customers (wa, name, first_seen_at, last_seen_at)
+		},
+		async getCustomerProfile(rawWa) {
+			const wa = normalizeWA(rawWa) || String(rawWa ?? "").trim();
+			if (!wa) return null;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const registered = store.customers.find((c) => c.wa === wa);
+				const orders = store.orders.filter((o) => o.wa === wa || normalizeWA(o.wa) === wa);
+				if (!registered && !orders.length) return null;
+				return summarizeCustomerProfile(wa, registered?.name, orders, registered?.first_at);
+			}
+			try {
+				const rows = await sql.query("select wa, name, first_seen_at from customers where wa = $1 limit 1", [wa]);
+				const orders = await this.getOrdersByWa(wa);
+				if (!rows[0] && !orders.length) return null;
+				return summarizeCustomerProfile(wa, rows[0]?.name, orders, rows[0]?.first_seen_at);
+			} catch {
+				return null;
+			}
+		},
+		async upsertCustomer(input) {
+			const wa = normalizeWA(String(input?.wa ?? ""));
+			if (!wa) return null;
+			const name = String(input?.name ?? "").trim().slice(0, 80);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				if (!Array.isArray(store.customers)) store.customers = [];
+				const existing = store.customers.find((c) => c.wa === wa);
+				if (!existing) store.customers.push({
+					wa,
+					name: name || "Pelanggan in.torma",
+					orders: 0,
+					first_at: (/* @__PURE__ */ new Date()).toISOString(),
+					last_at: (/* @__PURE__ */ new Date()).toISOString()
+				});
+				else if (name) existing.name = name;
+				writeLocalStore(store);
+				return this.getCustomerProfile(wa);
+			}
+			try {
+				await sql.query(`insert into customers (wa, name, first_seen_at, last_seen_at)
  values ($1, $2, now(), now())
  on conflict (wa) do update set
  name = case when excluded.name <> '' then excluded.name else customers.name end,
  last_seen_at = now(),
  updated_at = now()`, [wa, name]);
-		} catch {
-			return null;
-		}
-		return this.getCustomerProfile(wa);
-	},
-	async createOrder(input) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			const code = makeLocalOrderCode(store);
-			if (input.promoCode) {
-				const promo = store.promos.find((p) => p.code === input.promoCode);
-				if (promo) promo.used_count += 1;
+			} catch {
+				return null;
 			}
-			const order = {
-				id: store.nextOrderId++,
-				code,
-				service_id: input.service.id,
-				service_label: input.service.name,
-				category: input.service.category,
-				name: input.name,
-				wa: input.wa,
-				brief: input.brief,
-				file_link: input.fileLink,
-				file_name: input.fileName || void 0,
-				qty: input.qty,
-				width_cm: input.widthCm,
-				height_cm: input.heightCm,
-				unit_label: input.service.unit_label || (input.service.pricing_model === "area" ? "m²" : "paket"),
-				unit_rate: input.unitRate,
-				subtotal: input.subtotal,
-				discount_amount: input.discountAmount,
-				promo_code: input.promoCode,
-				price: input.total,
-				paid: false,
-				payment_status: "none",
-				status: "menunggu",
-				deadline_at: input.deadlineAt,
-				production_tasks: defaultProductionTasks(input.service.id, input.service.category),
-				qc: emptyQcRecord("belum"),
-				workflow: emptyWorkflow(code),
-				admin_note: "",
-				cancel_requested_at: null,
-				cancel_reason: "",
-				snapshot: input.snapshot,
-				created_at: now,
-				updated_at: now
-			};
-			store.orders.unshift(order);
-			writeLocalStore(store);
-			return order;
-		}
-		const parts = new Intl.DateTimeFormat("en-GB", {
-			timeZone: "Asia/Jakarta",
-			day: "2-digit",
-			month: "2-digit",
-			year: "2-digit"
-		}).formatToParts(/* @__PURE__ */ new Date());
-		const p = (t) => parts.find((x) => x.type === t)?.value ?? "00";
-		const dayKey = `${p("day")}${p("month")}${p("year")}`;
-		const counterRows = await sql.query(`insert into order_code_counters (day, last_seq) values ($1, 1)
+			return this.getCustomerProfile(wa);
+		},
+		async createOrder(input) {
+			const sql = await getReadySql();
+			const orderType = normalizeOrderType(input.orderType);
+			const fileStatus = normalizeOrderFileStatus(input.fileStatus, input.fileLink);
+			const specSummary = normalizeSpecSummary(input.specSummary);
+			if (!sql) {
+				const store = readLocalStore();
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				const code = makeLocalOrderCode(store);
+				if (input.promoCode) {
+					const promo = store.promos.find((p) => p.code === input.promoCode);
+					if (promo) promo.used_count += 1;
+				}
+				const order = {
+					id: store.nextOrderId++,
+					code,
+					order_type: normalizeOrderType(input.orderType),
+					service_id: input.service.id,
+					service_label: input.service.name,
+					category: input.service.category,
+					name: input.name,
+					wa: input.wa,
+					brief: input.brief,
+					file_link: input.fileLink,
+					file_name: input.fileName || void 0,
+					file_status: normalizeOrderFileStatus(input.fileStatus, input.fileLink),
+					spec_summary: normalizeSpecSummary(input.specSummary),
+					qty: input.qty,
+					width_cm: input.widthCm,
+					height_cm: input.heightCm,
+					unit_label: input.service.unit_label || (input.service.pricing_model === "area" ? "m²" : "paket"),
+					unit_rate: input.unitRate,
+					subtotal: input.subtotal,
+					discount_amount: input.discountAmount,
+					promo_code: input.promoCode,
+					price: input.total,
+					paid: false,
+					payment_status: "none",
+					status: "menunggu",
+					deadline_at: input.deadlineAt,
+					production_tasks: defaultProductionTasks(input.service.id, input.service.category),
+					qc: emptyQcRecord("belum"),
+					workflow: emptyWorkflow(code),
+					admin_note: "",
+					cancel_requested_at: null,
+					cancel_reason: "",
+					snapshot: input.snapshot,
+					created_at: now,
+					updated_at: now
+				};
+				store.orders.unshift(order);
+				writeLocalStore(store);
+				return order;
+			}
+			const parts = new Intl.DateTimeFormat("en-GB", {
+				timeZone: "Asia/Jakarta",
+				day: "2-digit",
+				month: "2-digit",
+				year: "2-digit"
+			}).formatToParts(/* @__PURE__ */ new Date());
+			const p = (t) => parts.find((x) => x.type === t)?.value ?? "00";
+			const dayKey = `${p("day")}${p("month")}${p("year")}`;
+			const counterRows = await sql.query(`insert into order_code_counters (day, last_seq) values ($1, 1)
        on conflict (day) do update set last_seq = order_code_counters.last_seq + 1
        returning last_seq`, [dayKey]);
-		const seq = Number(counterRows[0]?.last_seq ?? 1);
-		const code = `INT-${dayKey}${String(seq).padStart(3, "0")}`;
-		const accessToken = crypto.randomBytes(16).toString("hex");
-		if (input.promoCode) await sql.query("update promo_codes set used_count = used_count + 1 where upper(code) = $1", [input.promoCode.toUpperCase()]);
-		return mapPgOrder((await sql.query(`insert into orders (
-         code, name, wa, service_id, service_label, brief, ref_link, file_url,
-         deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
-         qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
-         production_tasks, qc, workflow
-       ) values (
-         $1,$2,$3,$4,$5,$6,$7,$7,
-         $8,$9,'menunggu',$10,$11,$12,$13,
-         $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22
-       ) returning *`, [
-			code,
-			input.name,
-			input.wa,
-			input.service.id,
-			input.service.name,
-			input.brief,
-			input.fileLink || null,
-			input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
-			input.deadlineAt,
-			input.total,
-			input.subtotal,
-			input.discountAmount,
-			input.promoCode || null,
-			input.qty,
-			input.widthCm,
-			input.heightCm,
-			input.unitRate,
-			input.snapshot ? JSON.stringify(input.snapshot) : null,
-			accessToken,
-			JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
-			JSON.stringify(emptyQcRecord("belum")),
-			JSON.stringify(emptyWorkflow(code))
-		]))[0], input.service.unit_label);
-	},
-	async saveManualPaymentProof(code, note) {
-		const clean = normalizeCode(code);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.orders.find((o) => o.code === clean);
-			if (!order) return null;
-			order.payment_status = "pending_review";
-			order.payment_proof_note = note;
-			order.payment_proof_at = (/* @__PURE__ */ new Date()).toISOString();
-			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			writeLocalStore(store);
-			return order;
-		}
-		const existing = await this.getOrderByCode(clean);
-		if (!existing) return null;
-		await sql.query(`insert into payments (order_id, provider, method, amount, status, reference)
+			const seq = Number(counterRows[0]?.last_seq ?? 1);
+			const code = `INT-${dayKey}${String(seq).padStart(3, "0")}`;
+			const accessToken = crypto.randomBytes(16).toString("hex");
+			if (input.promoCode) await sql.query("update promo_codes set used_count = used_count + 1 where upper(code) = $1", [input.promoCode.toUpperCase()]);
+			let rows;
+			try {
+				rows = await sql.query(`insert into orders (
+           code, name, wa, service_id, service_label, brief, ref_link, file_url,
+           deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
+           qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
+           production_tasks, qc, workflow, order_type, file_status, spec_summary
+         ) values (
+           $1,$2,$3,$4,$5,$6,$7,$7,
+           $8,$9,'menunggu',$10,$11,$12,$13,
+           $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22,$23,$24,$25
+         ) returning *`, [
+					code,
+					input.name,
+					input.wa,
+					input.service.id,
+					input.service.name,
+					input.brief,
+					input.fileLink || null,
+					input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
+					input.deadlineAt,
+					input.total,
+					input.subtotal,
+					input.discountAmount,
+					input.promoCode || null,
+					input.qty,
+					input.widthCm,
+					input.heightCm,
+					input.unitRate,
+					input.snapshot ? JSON.stringify(input.snapshot) : null,
+					accessToken,
+					JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
+					JSON.stringify(emptyQcRecord("belum")),
+					JSON.stringify(emptyWorkflow(code)),
+					orderType,
+					fileStatus,
+					specSummary
+				]);
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : String(err);
+				if (!(/(order_type|file_status|spec_summary)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg))) throw err;
+				rows = await sql.query(`insert into orders (
+           code, name, wa, service_id, service_label, brief, ref_link, file_url,
+           deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
+           qty, width_cm, height_cm, unit_rate, options, paid, payment_status, access_token,
+           production_tasks, qc, workflow
+         ) values (
+           $1,$2,$3,$4,$5,$6,$7,$7,
+           $8,$9,'menunggu',$10,$11,$12,$13,
+           $14,$15,$16,$17,$18,false,'unpaid',$19,$20,$21,$22
+         ) returning *`, [
+					code,
+					input.name,
+					input.wa,
+					input.service.id,
+					input.service.name,
+					input.brief,
+					input.fileLink || null,
+					input.deadlineAt ? input.deadlineAt.slice(0, 10) : null,
+					input.deadlineAt,
+					input.total,
+					input.subtotal,
+					input.discountAmount,
+					input.promoCode || null,
+					input.qty,
+					input.widthCm,
+					input.heightCm,
+					input.unitRate,
+					input.snapshot ? JSON.stringify(input.snapshot) : null,
+					accessToken,
+					JSON.stringify(defaultProductionTasks(input.service.id, input.service.category)),
+					JSON.stringify(emptyQcRecord("belum")),
+					JSON.stringify(emptyWorkflow(code))
+				]);
+			}
+			return mapPgOrder(rows[0], input.service.unit_label);
+		},
+		async saveManualPaymentProof(code, note) {
+			const clean = normalizeCode(code);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.orders.find((o) => o.code === clean);
+				if (!order) return null;
+				order.payment_status = "pending_review";
+				order.payment_proof_note = note;
+				order.payment_proof_at = (/* @__PURE__ */ new Date()).toISOString();
+				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+				writeLocalStore(store);
+				return order;
+			}
+			const existing = await this.getOrderByCode(clean);
+			if (!existing) return null;
+			await sql.query(`insert into payments (order_id, provider, method, amount, status, reference)
        values ($1, 'manual', 'transfer', $2, 'pending', $3)`, [
-			existing.id,
-			existing.price ?? 0,
-			note
-		]);
-		await sql.query(`update orders set payment_status = 'pending_review', updated_at = now() where id = $1`, [existing.id]);
-		return this.getOrderByCode(clean);
-	},
-	async saveCancelRequest(code, reason) {
-		const clean = normalizeCode(code);
-		const cleanReason = reason.trim().slice(0, 500);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.orders.find((o) => o.code === clean);
-			if (!order) return null;
-			order.cancel_requested_at = (/* @__PURE__ */ new Date()).toISOString();
-			order.cancel_reason = cleanReason;
-			order.updated_at = order.cancel_requested_at;
-			writeLocalStore(store);
-			return order;
-		}
-		await sql.query(`update orders set cancel_requested_at = now(), cancel_reason = $2, updated_at = now()
+				existing.id,
+				existing.price ?? 0,
+				note
+			]);
+			await sql.query(`update orders set payment_status = 'pending_review', updated_at = now() where id = $1`, [existing.id]);
+			return this.getOrderByCode(clean);
+		},
+		async saveCancelRequest(code, reason) {
+			const clean = normalizeCode(code);
+			const cleanReason = reason.trim().slice(0, 500);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.orders.find((o) => o.code === clean);
+				if (!order) return null;
+				order.cancel_requested_at = (/* @__PURE__ */ new Date()).toISOString();
+				order.cancel_reason = cleanReason;
+				order.updated_at = order.cancel_requested_at;
+				writeLocalStore(store);
+				return order;
+			}
+			await sql.query(`update orders set cancel_requested_at = now(), cancel_reason = $2, updated_at = now()
        where code = $1`, [clean, cleanReason]);
-		return this.getOrderByCode(clean);
-	},
-	async resolveCancelRequest(code, action) {
-		const clean = normalizeCode(code);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.orders.find((o) => o.code === clean);
-			if (!order) return null;
-			if (action === "approve") order.status = "batal";
-			order.cancel_requested_at = null;
-			order.cancel_reason = "";
-			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			writeLocalStore(store);
-			return order;
-		}
-		await sql.query(`update orders set
+			return this.getOrderByCode(clean);
+		},
+		async resolveCancelRequest(code, action) {
+			const clean = normalizeCode(code);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.orders.find((o) => o.code === clean);
+				if (!order) return null;
+				if (action === "approve") order.status = "batal";
+				order.cancel_requested_at = null;
+				order.cancel_reason = "";
+				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+				writeLocalStore(store);
+				return order;
+			}
+			await sql.query(`update orders set
          status = case when $2 = 'approve' then 'batal' else status end,
          cancel_requested_at = null,
          cancel_reason = '',
          updated_at = now()
        where code = $1`, [clean, action]);
-		return this.getOrderByCode(clean);
-	},
-	async updateOrder(code, patch) {
-		const clean = normalizeCode(code);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.orders.find((o) => o.code === clean);
+			return this.getOrderByCode(clean);
+		},
+		async updateOrder(code, patch) {
+			const clean = normalizeCode(code);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.orders.find((o) => o.code === clean);
+				if (!order) return null;
+				if (patch.status !== void 0) order.status = patch.status;
+				if (typeof patch.paid === "boolean") {
+					order.paid = patch.paid;
+					order.payment_status = patch.paid ? "approved" : order.payment_status === "approved" ? "none" : order.payment_status;
+				}
+				if (patch.payment_status !== void 0) {
+					order.payment_status = patch.payment_status;
+					if (patch.payment_status === "approved") order.paid = true;
+					if (patch.payment_status === "rejected") order.paid = false;
+				}
+				if (patch.price !== void 0) order.price = patch.price;
+				if (patch.admin_note !== void 0) order.admin_note = patch.admin_note;
+				if (patch.deadline_at !== void 0) order.deadline_at = patch.deadline_at;
+				if (patch.production_tasks !== void 0) order.production_tasks = patch.production_tasks;
+				if (patch.qc !== void 0) order.qc = patch.qc;
+				if (patch.workflow !== void 0) order.workflow = patch.workflow;
+				if (patch.order_type !== void 0) order.order_type = normalizeOrderType(patch.order_type);
+				if (patch.file_status !== void 0) order.file_status = normalizeOrderFileStatus(patch.file_status, order.file_link || "");
+				if (patch.spec_summary !== void 0) order.spec_summary = normalizeSpecSummary(patch.spec_summary);
+				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+				writeLocalStore(store);
+				return order;
+			}
+			const order = await this.getOrderByCode(clean);
 			if (!order) return null;
-			if (patch.status !== void 0) order.status = patch.status;
-			if (typeof patch.paid === "boolean") {
-				order.paid = patch.paid;
-				order.payment_status = patch.paid ? "approved" : order.payment_status === "approved" ? "none" : order.payment_status;
+			const nextStatus = patch.status ?? order.status;
+			let nextPaid = typeof patch.paid === "boolean" ? patch.paid : order.paid;
+			let nextPayStatus = patch.payment_status ?? order.payment_status;
+			if (nextPayStatus === "approved") nextPaid = true;
+			if (nextPayStatus === "rejected") nextPaid = false;
+			const nextPrice = patch.price !== void 0 ? patch.price : order.price;
+			const nextNote = patch.admin_note !== void 0 ? patch.admin_note : order.admin_note;
+			const nextDeadline = patch.deadline_at !== void 0 ? patch.deadline_at : order.deadline_at;
+			const nextTasks = patch.production_tasks !== void 0 ? patch.production_tasks : order.production_tasks ?? [];
+			const nextQc = patch.qc !== void 0 ? patch.qc : order.qc ?? normalizeQcRecord(null);
+			const nextWorkflow = patch.workflow !== void 0 ? patch.workflow : order.workflow;
+			const nextOrderType = patch.order_type !== void 0 ? normalizeOrderType(patch.order_type) : normalizeOrderType(order.order_type);
+			const nextFileStatus = patch.file_status !== void 0 ? normalizeOrderFileStatus(patch.file_status, order.file_link || "") : normalizeOrderFileStatus(order.file_status, order.file_link || "");
+			const nextSpecSummary = patch.spec_summary !== void 0 ? normalizeSpecSummary(patch.spec_summary) : normalizeSpecSummary(order.spec_summary);
+			try {
+				await sql.query(`update orders set
+           status = $2,
+           paid = $3,
+           paid_at = case when $3 and paid_at is null then now() else paid_at end,
+           payment_status = $4,
+           price = $5,
+           note = $6,
+           deadline_at = $7,
+           deadline = $8,
+           production_tasks = $9,
+           qc = $10,
+           workflow = $11,
+           order_type = $12,
+           file_status = $13,
+           spec_summary = $14,
+           updated_at = now()
+         where id = $1`, [
+					order.id,
+					nextStatus,
+					nextPaid,
+					nextPaid ? "paid" : nextPayStatus,
+					nextPrice,
+					nextNote,
+					nextDeadline,
+					nextDeadline ? nextDeadline.slice(0, 10) : null,
+					JSON.stringify(nextTasks),
+					JSON.stringify(nextQc),
+					JSON.stringify(nextWorkflow),
+					nextOrderType,
+					nextFileStatus,
+					nextSpecSummary
+				]);
+			} catch (err) {
+				const msg = err instanceof Error ? err.message : String(err);
+				if (!(/(order_type|file_status|spec_summary)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg))) throw err;
+				await sql.query(`update orders set
+           status = $2,
+           paid = $3,
+           paid_at = case when $3 and paid_at is null then now() else paid_at end,
+           payment_status = $4,
+           price = $5,
+           note = $6,
+           deadline_at = $7,
+           deadline = $8,
+           production_tasks = $9,
+           qc = $10,
+           workflow = $11,
+           updated_at = now()
+         where id = $1`, [
+					order.id,
+					nextStatus,
+					nextPaid,
+					nextPaid ? "paid" : nextPayStatus,
+					nextPrice,
+					nextNote,
+					nextDeadline,
+					nextDeadline ? nextDeadline.slice(0, 10) : null,
+					JSON.stringify(nextTasks),
+					JSON.stringify(nextQc),
+					JSON.stringify(nextWorkflow)
+				]);
 			}
-			if (patch.payment_status !== void 0) {
-				order.payment_status = patch.payment_status;
-				if (patch.payment_status === "approved") order.paid = true;
-				if (patch.payment_status === "rejected") order.paid = false;
+			return this.getOrderByCode(clean);
+		},
+		async bulkUpdateOrders(codes, payload) {
+			let count = 0;
+			for (const raw of codes) if (await this.updateOrder(raw, {
+				status: payload.status,
+				paid: payload.paid,
+				payment_status: payload.paid ? "approved" : void 0
+			})) count += 1;
+			return count;
+		},
+		async deleteOrder(code) {
+			const clean = normalizeCode(code);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const before = store.orders.length;
+				store.orders = store.orders.filter((o) => o.code !== clean);
+				writeLocalStore(store);
+				return store.orders.length < before;
 			}
-			if (patch.price !== void 0) order.price = patch.price;
-			if (patch.admin_note !== void 0) order.admin_note = patch.admin_note;
-			if (patch.deadline_at !== void 0) order.deadline_at = patch.deadline_at;
-			if (patch.production_tasks !== void 0) order.production_tasks = patch.production_tasks;
-			if (patch.qc !== void 0) order.qc = patch.qc;
-			if (patch.workflow !== void 0) order.workflow = patch.workflow;
-			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			writeLocalStore(store);
-			return order;
-		}
-		const order = await this.getOrderByCode(clean);
-		if (!order) return null;
-		const nextStatus = patch.status ?? order.status;
-		let nextPaid = typeof patch.paid === "boolean" ? patch.paid : order.paid;
-		let nextPayStatus = patch.payment_status ?? order.payment_status;
-		if (nextPayStatus === "approved") nextPaid = true;
-		if (nextPayStatus === "rejected") nextPaid = false;
-		const nextPrice = patch.price !== void 0 ? patch.price : order.price;
-		const nextNote = patch.admin_note !== void 0 ? patch.admin_note : order.admin_note;
-		const nextDeadline = patch.deadline_at !== void 0 ? patch.deadline_at : order.deadline_at;
-		const nextTasks = patch.production_tasks !== void 0 ? patch.production_tasks : order.production_tasks ?? [];
-		const nextQc = patch.qc !== void 0 ? patch.qc : order.qc ?? normalizeQcRecord(null);
-		const nextWorkflow = patch.workflow !== void 0 ? patch.workflow : order.workflow;
-		await sql.query(`update orders set
-         status = $2,
-         paid = $3,
-         paid_at = case when $3 and paid_at is null then now() else paid_at end,
-         payment_status = $4,
-         price = $5,
-         note = $6,
-         deadline_at = $7,
-         deadline = $8,
-         production_tasks = $9,
-         qc = $10,
-         workflow = $11,
-         updated_at = now()
-       where id = $1`, [
-			order.id,
-			nextStatus,
-			nextPaid,
-			nextPaid ? "paid" : nextPayStatus,
-			nextPrice,
-			nextNote,
-			nextDeadline,
-			nextDeadline ? nextDeadline.slice(0, 10) : null,
-			JSON.stringify(nextTasks),
-			JSON.stringify(nextQc),
-			JSON.stringify(nextWorkflow)
-		]);
-		return this.getOrderByCode(clean);
-	},
-	async bulkUpdateOrders(codes, payload) {
-		let count = 0;
-		for (const raw of codes) if (await this.updateOrder(raw, {
-			status: payload.status,
-			paid: payload.paid,
-			payment_status: payload.paid ? "approved" : void 0
-		})) count += 1;
-		return count;
-	},
-	async deleteOrder(code) {
-		const clean = normalizeCode(code);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const before = store.orders.length;
-			store.orders = store.orders.filter((o) => o.code !== clean);
-			writeLocalStore(store);
-			return store.orders.length < before;
-		}
-		return (await sql.query("delete from orders where code = $1 returning id", [clean])).length > 0;
-	},
-	async getReviews(onlyApproved = false) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const reviews = readLocalStore().reviews.map((review) => ({
-				...review,
-				reply: review.reply ?? "",
-				replied_at: review.replied_at ?? null
-			}));
-			return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
-		}
-		try {
-			return (await sql.query(`select r.*, o.code as order_code
+			return (await sql.query("delete from orders where code = $1 returning id", [clean])).length > 0;
+		},
+		async getReviews(onlyApproved = false) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const reviews = readLocalStore().reviews.map((review) => ({
+					...review,
+					reply: review.reply ?? "",
+					replied_at: review.replied_at ?? null
+				}));
+				return onlyApproved ? reviews.filter((r) => r.approved) : reviews;
+			}
+			try {
+				return (await sql.query(`select r.*, o.code as order_code
          from reviews r
          left join orders o on o.id = r.order_id
          ${onlyApproved ? "where r.approved = true" : ""}
          order by r.created_at desc
          limit 100`)).map((r) => ({
-				id: String(r.id),
-				order_code: r.order_code ? String(r.order_code) : void 0,
-				name: String(r.name),
-				role: "Pelanggan in.torma",
-				rating: Number(r.rating ?? 5),
-				comment: String(r.comment ?? ""),
-				approved: Boolean(r.approved),
-				reply: String(r.reply ?? ""),
-				replied_at: r.replied_at ? new Date(String(r.replied_at)).toISOString() : null,
-				created_at: new Date(String(r.created_at ?? Date.now())).toISOString()
-			}));
-		} catch {
-			return INITIAL_REVIEWS;
-		}
-	},
-	async createReview(input) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const review = {
-				id: `rev-${Date.now()}`,
+					id: String(r.id),
+					order_code: r.order_code ? String(r.order_code) : void 0,
+					name: String(r.name),
+					role: "Pelanggan in.torma",
+					rating: Number(r.rating ?? 5),
+					comment: String(r.comment ?? ""),
+					approved: Boolean(r.approved),
+					reply: String(r.reply ?? ""),
+					replied_at: r.replied_at ? new Date(String(r.replied_at)).toISOString() : null,
+					created_at: new Date(String(r.created_at ?? Date.now())).toISOString()
+				}));
+			} catch {
+				return INITIAL_REVIEWS;
+			}
+		},
+		async createReview(input) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const review = {
+					id: `rev-${Date.now()}`,
+					order_code: input.orderCode,
+					name: input.name,
+					role: input.role,
+					rating: input.rating,
+					comment: input.comment,
+					approved: input.orderCode ? false : true,
+					reply: "",
+					replied_at: null,
+					created_at: (/* @__PURE__ */ new Date()).toISOString()
+				};
+				store.reviews.unshift(review);
+				writeLocalStore(store);
+				return review;
+			}
+			let orderId = null;
+			if (input.orderCode) orderId = (await this.getOrderByCode(input.orderCode))?.id ?? null;
+			const rows = await sql.query(`insert into reviews (order_id, name, rating, comment, approved)
+       values ($1, $2, $3, $4, $5) returning id, created_at`, [
+				orderId,
+				input.name,
+				input.rating,
+				input.comment,
+				!input.orderCode
+			]);
+			return {
+				id: String(rows[0]?.id ?? Date.now()),
 				order_code: input.orderCode,
 				name: input.name,
 				role: input.role,
 				rating: input.rating,
 				comment: input.comment,
-				approved: input.orderCode ? false : true,
+				approved: !input.orderCode,
 				reply: "",
 				replied_at: null,
-				created_at: (/* @__PURE__ */ new Date()).toISOString()
+				created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString()
 			};
-			store.reviews.unshift(review);
-			writeLocalStore(store);
-			return review;
-		}
-		let orderId = null;
-		if (input.orderCode) orderId = (await this.getOrderByCode(input.orderCode))?.id ?? null;
-		const rows = await sql.query(`insert into reviews (order_id, name, rating, comment, approved)
-       values ($1, $2, $3, $4, $5) returning id, created_at`, [
-			orderId,
-			input.name,
-			input.rating,
-			input.comment,
-			!input.orderCode
-		]);
-		return {
-			id: String(rows[0]?.id ?? Date.now()),
-			order_code: input.orderCode,
-			name: input.name,
-			role: input.role,
-			rating: input.rating,
-			comment: input.comment,
-			approved: !input.orderCode,
-			reply: "",
-			replied_at: null,
-			created_at: new Date(rows[0]?.created_at ?? Date.now()).toISOString()
-		};
-	},
-	async moderateReview(id, approved) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const found = store.reviews.find((r) => r.id === id);
-			if (!found) return null;
-			found.approved = approved;
-			writeLocalStore(store);
-			return found;
-		}
-		await sql.query("update reviews set approved = $2 where id = $1", [Number(id), approved]);
-		return (await this.getReviews(false)).find((r) => r.id === id) ?? null;
-	},
-	async replyToReview(id, reply) {
-		const clean = reply.trim().slice(0, 1e3);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const found = store.reviews.find((review) => review.id === id);
-			if (!found) return null;
-			found.reply = clean;
-			found.replied_at = clean ? (/* @__PURE__ */ new Date()).toISOString() : null;
-			writeLocalStore(store);
-			return {
-				...found,
-				reply: clean,
-				replied_at: found.replied_at
-			};
-		}
-		const numericId = Number(id);
-		if (!Number.isInteger(numericId)) return null;
-		if ((await sql.query(`update reviews set reply = $2,
+		},
+		async moderateReview(id, approved) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const found = store.reviews.find((r) => r.id === id);
+				if (!found) return null;
+				found.approved = approved;
+				writeLocalStore(store);
+				return found;
+			}
+			await sql.query("update reviews set approved = $2 where id = $1", [Number(id), approved]);
+			return (await this.getReviews(false)).find((r) => r.id === id) ?? null;
+		},
+		async replyToReview(id, reply) {
+			const clean = reply.trim().slice(0, 1e3);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const found = store.reviews.find((review) => review.id === id);
+				if (!found) return null;
+				found.reply = clean;
+				found.replied_at = clean ? (/* @__PURE__ */ new Date()).toISOString() : null;
+				writeLocalStore(store);
+				return {
+					...found,
+					reply: clean,
+					replied_at: found.replied_at
+				};
+			}
+			const numericId = Number(id);
+			if (!Number.isInteger(numericId)) return null;
+			if ((await sql.query(`update reviews set reply = $2,
          replied_at = case when $2 = '' then null else now() end
        where id = $1 returning id`, [numericId, clean])).length === 0) return null;
-		return (await this.getReviews(false)).find((review) => review.id === id) ?? null;
-	},
-	/**
-	* Kotak masuk gabungan: satu baris per pesanan yang punya pesan, urut aktivitas
-	* terbaru. `studio` melihat semua pesanan; `customer` hanya pesanan miliknya.
-	* Keanggotaan ditegakkan di dalam query, bukan di pemanggil.
-	*/
-	async listInboxThreads(viewer, options = {}) {
-		const max = Math.max(1, Math.min(200, Math.floor(options.limit ?? 60)));
-		const wa = viewer === "customer" ? normalizeWA(String(options.wa ?? "")) : "";
-		if (viewer === "customer" && !wa) return [];
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const byCode = /* @__PURE__ */ new Map();
-			for (const message of store.orderMessages ?? []) {
-				const order = (store.orders ?? []).find((o) => o.code === message.order_code);
-				if (!order) continue;
-				if (viewer === "customer" && normalizeWA(order.wa) !== wa) continue;
-				const unread = viewer === "studio" ? message.sender === "customer" && !message.read_by_studio_at : message.sender === "studio" && !message.read_by_customer_at;
-				const prev = byCode.get(message.order_code);
-				const at = new Date(message.created_at).getTime();
-				if (!prev || at >= new Date(prev.last_at).getTime()) byCode.set(message.order_code, {
-					order_code: message.order_code,
-					customer_name: order.name,
-					service_label: order.service_label || order.service_id || "",
-					status: order.status,
-					last_body: message.body,
-					last_sender: message.sender,
-					last_at: message.created_at,
-					unread: (prev && at === new Date(prev.last_at).getTime() ? prev.unread : 0) + (unread ? 1 : 0)
-				});
-				else if (unread && prev) byCode.set(message.order_code, {
-					...prev,
-					unread: prev.unread + 1
-				});
+			return (await this.getReviews(false)).find((review) => review.id === id) ?? null;
+		},
+		/**
+		* Kotak masuk gabungan: satu baris per pesanan yang punya pesan, urut aktivitas
+		* terbaru. `studio` melihat semua pesanan; `customer` hanya pesanan miliknya.
+		* Keanggotaan ditegakkan di dalam query, bukan di pemanggil.
+		*/
+		async listInboxThreads(viewer, options = {}) {
+			const max = Math.max(1, Math.min(200, Math.floor(options.limit ?? 60)));
+			const wa = viewer === "customer" ? normalizeWA(String(options.wa ?? "")) : "";
+			if (viewer === "customer" && !wa) return [];
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const byCode = /* @__PURE__ */ new Map();
+				for (const message of store.orderMessages ?? []) {
+					const order = (store.orders ?? []).find((o) => o.code === message.order_code);
+					if (!order) continue;
+					if (viewer === "customer" && normalizeWA(order.wa) !== wa) continue;
+					const unread = viewer === "studio" ? message.sender === "customer" && !message.read_by_studio_at : message.sender === "studio" && !message.read_by_customer_at;
+					const prev = byCode.get(message.order_code);
+					const at = new Date(message.created_at).getTime();
+					if (!prev || at >= new Date(prev.last_at).getTime()) byCode.set(message.order_code, {
+						order_code: message.order_code,
+						customer_name: order.name,
+						service_label: order.service_label || order.service_id || "",
+						status: order.status,
+						last_body: message.body,
+						last_sender: message.sender,
+						last_at: message.created_at,
+						unread: (prev && at === new Date(prev.last_at).getTime() ? prev.unread : 0) + (unread ? 1 : 0)
+					});
+					else if (unread && prev) byCode.set(message.order_code, {
+						...prev,
+						unread: prev.unread + 1
+					});
+				}
+				return [...byCode.values()].sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()).slice(0, max);
 			}
-			return [...byCode.values()].sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime()).slice(0, max);
-		}
-		return (await sql.query(`with last as (
+			return (await sql.query(`with last as (
          select distinct on (order_code) order_code, sender, body, created_at
          from order_messages
          order by order_code, created_at desc
@@ -5251,392 +5533,392 @@ var storeRepo = {
        where ($1 = 'studio' or o.wa = $2)
        order by l.created_at desc
        limit $3`, [
-			viewer,
-			wa,
-			max
-		])).map((row) => ({
-			order_code: String(row.order_code),
-			customer_name: String(row.customer_name ?? ""),
-			service_label: String(row.service_label ?? ""),
-			status: String(row.status ?? ""),
-			last_body: String(row.last_body ?? ""),
-			last_sender: row.last_sender === "studio" ? "studio" : "customer",
-			last_at: new Date(String(row.last_at)).toISOString(),
-			unread: Number(row.unread ?? 0)
-		}));
-	},
-	/**
-	* Satu-satunya sumber kebenaran "ada berapa pesan yang belum saya baca".
-	*
-	* Sebelumnya dua endpoint menghitung hal berbeda: `/api/inbox` menghitung
-	* pesan pesanan (`order_messages`), sedangkan `/api/chat/unread` menghitung
-	* pesan chat (`chat_messages`). Akibatnya pelanggan yang jelas punya pesan
-	* belum dibaca melihat badge lonceng 0 di header.
-	*
-	* Keduanya kini memakai fungsi ini. Hasilnya = pesan chat belum dibaca +
-	* pesan pesanan belum dibaca; keduanya memang muncul di kotak masuk, jadi
-	* menjumlahkan bukan menghitung ganda.
-	*/
-	async getUnreadTotals(role, ref) {
-		const normalizedWa = role === "customer" ? normalizeWA(ref) : "";
-		const viewer = role === "admin" ? "studio" : "customer";
-		const [conversations, threads] = await Promise.all([role === "customer" && !normalizedWa ? Promise.resolve([]) : this.listChatConversations({
-			role,
-			ref: role === "admin" ? "studio" : normalizedWa
-		}).catch(() => []), (role === "admin" || normalizedWa ? this.listInboxThreads(viewer, {
-			wa: normalizedWa,
-			limit: 200
-		}) : Promise.resolve([])).catch(() => [])]);
-		const chat = conversations.reduce((sum, c) => sum + c.unread_count, 0);
-		const order = threads.reduce((sum, t) => sum + t.unread, 0);
-		return {
-			chat,
-			order,
-			total: chat + order
-		};
-	},
-	async getOrderMessages(rawCode, limit = 200) {
-		const code = normalizeCode(rawCode);
-		const max = Math.max(1, Math.min(500, Math.floor(limit)));
-		const sql = await getReadySql();
-		if (!sql) {
-			const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
-			messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-			return messages.slice(-max);
-		}
-		return (await sql.query(`select * from (
+				viewer,
+				wa,
+				max
+			])).map((row) => ({
+				order_code: String(row.order_code),
+				customer_name: String(row.customer_name ?? ""),
+				service_label: String(row.service_label ?? ""),
+				status: String(row.status ?? ""),
+				last_body: String(row.last_body ?? ""),
+				last_sender: row.last_sender === "studio" ? "studio" : "customer",
+				last_at: new Date(String(row.last_at)).toISOString(),
+				unread: Number(row.unread ?? 0)
+			}));
+		},
+		/**
+		* Satu-satunya sumber kebenaran "ada berapa pesan yang belum saya baca".
+		*
+		* Sebelumnya dua endpoint menghitung hal berbeda: `/api/inbox` menghitung
+		* pesan pesanan (`order_messages`), sedangkan `/api/chat/unread` menghitung
+		* pesan chat (`chat_messages`). Akibatnya pelanggan yang jelas punya pesan
+		* belum dibaca melihat badge lonceng 0 di header.
+		*
+		* Keduanya kini memakai fungsi ini. Hasilnya = pesan chat belum dibaca +
+		* pesan pesanan belum dibaca; keduanya memang muncul di kotak masuk, jadi
+		* menjumlahkan bukan menghitung ganda.
+		*/
+		async getUnreadTotals(role, ref) {
+			const normalizedWa = role === "customer" ? normalizeWA(ref) : "";
+			const viewer = role === "admin" ? "studio" : "customer";
+			const [conversations, threads] = await Promise.all([role === "customer" && !normalizedWa ? Promise.resolve([]) : this.listChatConversations({
+				role,
+				ref: role === "admin" ? "studio" : normalizedWa
+			}).catch(() => []), (role === "admin" || normalizedWa ? this.listInboxThreads(viewer, {
+				wa: normalizedWa,
+				limit: 200
+			}) : Promise.resolve([])).catch(() => [])]);
+			const chat = conversations.reduce((sum, c) => sum + c.unread_count, 0);
+			const order = threads.reduce((sum, t) => sum + t.unread, 0);
+			return {
+				chat,
+				order,
+				total: chat + order
+			};
+		},
+		async getOrderMessages(rawCode, limit = 200) {
+			const code = normalizeCode(rawCode);
+			const max = Math.max(1, Math.min(500, Math.floor(limit)));
+			const sql = await getReadySql();
+			if (!sql) {
+				const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+				messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+				return messages.slice(-max);
+			}
+			return (await sql.query(`select * from (
          select * from order_messages
          where order_code = $1
          order by created_at desc
          limit $2
        ) recent order by created_at asc`, [code, max])).map((row) => mapPgOrderMessage(row));
-	},
-	async getOrderMessageUnread(rawCode) {
-		const code = normalizeCode(rawCode);
-		const sql = await getReadySql();
-		if (!sql) {
-			const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
-			return {
-				customer: messages.filter((m) => m.sender === "studio" && !m.read_by_customer_at).length,
-				studio: messages.filter((m) => m.sender === "customer" && !m.read_by_studio_at).length
-			};
-		}
-		const rows = await sql.query(`select
+		},
+		async getOrderMessageUnread(rawCode) {
+			const code = normalizeCode(rawCode);
+			const sql = await getReadySql();
+			if (!sql) {
+				const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
+				return {
+					customer: messages.filter((m) => m.sender === "studio" && !m.read_by_customer_at).length,
+					studio: messages.filter((m) => m.sender === "customer" && !m.read_by_studio_at).length
+				};
+			}
+			const rows = await sql.query(`select
          count(*) filter (where sender = 'studio' and read_by_customer_at is null)::int as customer_unread,
          count(*) filter (where sender = 'customer' and read_by_studio_at is null)::int as studio_unread
        from order_messages where order_code = $1`, [code]);
-		return {
-			customer: Number(rows[0]?.customer_unread ?? 0),
-			studio: Number(rows[0]?.studio_unread ?? 0)
-		};
-	},
-	async getStudioUnreadMessageCounts() {
-		const sql = await getReadySql();
-		if (!sql) {
-			const counts = {};
-			for (const message of readLocalStore().orderMessages ?? []) if (message.sender === "customer" && !message.read_by_studio_at) counts[message.order_code] = (counts[message.order_code] ?? 0) + 1;
-			return counts;
-		}
-		try {
-			const rows = await sql.query(`select order_code, count(*)::int as total from order_messages
+			return {
+				customer: Number(rows[0]?.customer_unread ?? 0),
+				studio: Number(rows[0]?.studio_unread ?? 0)
+			};
+		},
+		async getStudioUnreadMessageCounts() {
+			const sql = await getReadySql();
+			if (!sql) {
+				const counts = {};
+				for (const message of readLocalStore().orderMessages ?? []) if (message.sender === "customer" && !message.read_by_studio_at) counts[message.order_code] = (counts[message.order_code] ?? 0) + 1;
+				return counts;
+			}
+			try {
+				const rows = await sql.query(`select order_code, count(*)::int as total from order_messages
          where sender = 'customer' and read_by_studio_at is null
          group by order_code`);
-			const counts = {};
-			for (const row of rows) counts[String(row.order_code)] = Number(row.total ?? 0);
-			return counts;
-		} catch {
-			return {};
-		}
-	},
-	async createOrderMessage(input) {
-		const code = normalizeCode(input.orderCode);
-		const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			const message = {
-				id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-				order_code: code,
-				sender: input.sender,
-				body,
-				read_by_customer_at: input.sender === "customer" ? now : null,
-				read_by_studio_at: input.sender === "studio" ? now : null,
-				created_at: now
-			};
-			store.orderMessages = [...store.orderMessages ?? [], message].slice(-5e3);
-			writeLocalStore(store);
-			return message;
-		}
-		return mapPgOrderMessage((await sql.query(`insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
+				const counts = {};
+				for (const row of rows) counts[String(row.order_code)] = Number(row.total ?? 0);
+				return counts;
+			} catch {
+				return {};
+			}
+		},
+		async createOrderMessage(input) {
+			const code = normalizeCode(input.orderCode);
+			const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				const message = {
+					id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+					order_code: code,
+					sender: input.sender,
+					body,
+					read_by_customer_at: input.sender === "customer" ? now : null,
+					read_by_studio_at: input.sender === "studio" ? now : null,
+					created_at: now
+				};
+				store.orderMessages = [...store.orderMessages ?? [], message].slice(-5e3);
+				writeLocalStore(store);
+				return message;
+			}
+			return mapPgOrderMessage((await sql.query(`insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
        values ($1, $2, $3,
          case when $2 = 'customer' then now() else null end,
          case when $2 = 'studio' then now() else null end)
        returning *`, [
-			code,
-			input.sender,
-			body
-		]))[0] ?? {});
-	},
-	async markOrderMessagesRead(rawCode, reader) {
-		const code = normalizeCode(rawCode);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			let updated = 0;
-			for (const message of store.orderMessages ?? []) {
-				if (message.order_code !== code) continue;
-				if (reader === "customer" && message.sender === "studio" && !message.read_by_customer_at) {
-					message.read_by_customer_at = now;
-					updated += 1;
+				code,
+				input.sender,
+				body
+			]))[0] ?? {});
+		},
+		async markOrderMessagesRead(rawCode, reader) {
+			const code = normalizeCode(rawCode);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				let updated = 0;
+				for (const message of store.orderMessages ?? []) {
+					if (message.order_code !== code) continue;
+					if (reader === "customer" && message.sender === "studio" && !message.read_by_customer_at) {
+						message.read_by_customer_at = now;
+						updated += 1;
+					}
+					if (reader === "studio" && message.sender === "customer" && !message.read_by_studio_at) {
+						message.read_by_studio_at = now;
+						updated += 1;
+					}
 				}
-				if (reader === "studio" && message.sender === "customer" && !message.read_by_studio_at) {
-					message.read_by_studio_at = now;
-					updated += 1;
-				}
+				if (updated > 0) writeLocalStore(store);
+				return updated;
 			}
-			if (updated > 0) writeLocalStore(store);
-			return updated;
-		}
-		return (await sql.query(reader === "customer" ? `update order_messages set read_by_customer_at = now()
+			return (await sql.query(reader === "customer" ? `update order_messages set read_by_customer_at = now()
            where order_code = $1 and sender = 'studio' and read_by_customer_at is null
            returning id` : `update order_messages set read_by_studio_at = now()
            where order_code = $1 and sender = 'customer' and read_by_studio_at is null
            returning id`, [code])).length;
-	},
-	async getOrderProofs(rawCode, limit = 50) {
-		const code = normalizeCode(rawCode);
-		const max = Math.max(1, Math.min(100, Math.floor(limit)));
-		const sql = await getReadySql();
-		if (!sql) return (readLocalStore().orderProofs ?? []).filter((proof) => proof.order_code === code).sort((a, b) => Number(a.version) - Number(b.version)).slice(-max);
-		return (await sql.query(`select * from (
+		},
+		async getOrderProofs(rawCode, limit = 50) {
+			const code = normalizeCode(rawCode);
+			const max = Math.max(1, Math.min(100, Math.floor(limit)));
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().orderProofs ?? []).filter((proof) => proof.order_code === code).sort((a, b) => Number(a.version) - Number(b.version)).slice(-max);
+			return (await sql.query(`select * from (
          select * from order_proofs
          where order_code = $1
          order by version desc
          limit $2
        ) recent order by version asc`, [code, max])).map((row) => mapPgOrderProof(row));
-	},
-	async createOrderProof(input) {
-		const code = normalizeCode(input.orderCode);
-		const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
-		const note = normalizeProofNote(input.note ?? "").slice(0, 1200);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const version = nextProofVersion((store.orderProofs ?? []).filter((proof) => proof.order_code === code));
-			const proof = {
-				id: `proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-				order_code: code,
-				version,
-				file_link: fileLink,
-				note,
-				status: "menunggu",
-				feedback: "",
-				decided_at: null,
-				created_at: (/* @__PURE__ */ new Date()).toISOString()
-			};
-			store.orderProofs = [...store.orderProofs ?? [], proof].slice(-5e3);
-			writeLocalStore(store);
-			return proof;
-		}
-		return mapPgOrderProof((await sql.query(`insert into order_proofs (id, order_code, version, file_link, note)
+		},
+		async createOrderProof(input) {
+			const code = normalizeCode(input.orderCode);
+			const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
+			const note = normalizeProofNote(input.note ?? "").slice(0, 1200);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const version = nextProofVersion((store.orderProofs ?? []).filter((proof) => proof.order_code === code));
+				const proof = {
+					id: `proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+					order_code: code,
+					version,
+					file_link: fileLink,
+					note,
+					status: "menunggu",
+					feedback: "",
+					decided_at: null,
+					created_at: (/* @__PURE__ */ new Date()).toISOString()
+				};
+				store.orderProofs = [...store.orderProofs ?? [], proof].slice(-5e3);
+				writeLocalStore(store);
+				return proof;
+			}
+			return mapPgOrderProof((await sql.query(`insert into order_proofs (id, order_code, version, file_link, note)
        select $1, $2, coalesce(max(version), 0) + 1, $3, $4
        from order_proofs where order_code = $2
        returning *`, [
-			`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-			code,
-			fileLink,
-			note
-		]))[0] ?? {});
-	},
-	async decideOrderProof(input) {
-		const code = normalizeCode(input.orderCode);
-		const proofId = String(input.proofId ?? "").trim();
-		if (!proofId) return null;
-		const feedback = input.decision === "revisi" ? normalizeProofFeedback(input.feedback ?? "").slice(0, 1e3) : "";
-		const status = input.decision === "approve" ? "disetujui" : "revisi";
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const found = (store.orderProofs ?? []).find((proof) => proof.order_code === code && proof.id === proofId && proof.status === "menunggu");
-			if (!found) return null;
-			found.status = status;
-			found.feedback = feedback;
-			found.decided_at = (/* @__PURE__ */ new Date()).toISOString();
-			writeLocalStore(store);
-			return found;
-		}
-		const rows = await sql.query(`update order_proofs set status = $3, feedback = $4, decided_at = now()
+				`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+				code,
+				fileLink,
+				note
+			]))[0] ?? {});
+		},
+		async decideOrderProof(input) {
+			const code = normalizeCode(input.orderCode);
+			const proofId = String(input.proofId ?? "").trim();
+			if (!proofId) return null;
+			const feedback = input.decision === "revisi" ? normalizeProofFeedback(input.feedback ?? "").slice(0, 1e3) : "";
+			const status = input.decision === "approve" ? "disetujui" : "revisi";
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const found = (store.orderProofs ?? []).find((proof) => proof.order_code === code && proof.id === proofId && proof.status === "menunggu");
+				if (!found) return null;
+				found.status = status;
+				found.feedback = feedback;
+				found.decided_at = (/* @__PURE__ */ new Date()).toISOString();
+				writeLocalStore(store);
+				return found;
+			}
+			const rows = await sql.query(`update order_proofs set status = $3, feedback = $4, decided_at = now()
        where order_code = $1 and id = $2 and status = 'menunggu'
        returning *`, [
-			code,
-			proofId,
-			status,
-			feedback
-		]);
-		return rows[0] ? mapPgOrderProof(rows[0]) : null;
-	},
-	async getLatestProofStatusByOrder() {
-		const sql = await getReadySql();
-		if (!sql) {
-			const latest = /* @__PURE__ */ new Map();
-			for (const proof of readLocalStore().orderProofs ?? []) {
-				const current = latest.get(proof.order_code);
-				if (!current || Number(proof.version) > Number(current.version)) latest.set(proof.order_code, proof);
+				code,
+				proofId,
+				status,
+				feedback
+			]);
+			return rows[0] ? mapPgOrderProof(rows[0]) : null;
+		},
+		async getLatestProofStatusByOrder() {
+			const sql = await getReadySql();
+			if (!sql) {
+				const latest = /* @__PURE__ */ new Map();
+				for (const proof of readLocalStore().orderProofs ?? []) {
+					const current = latest.get(proof.order_code);
+					if (!current || Number(proof.version) > Number(current.version)) latest.set(proof.order_code, proof);
+				}
+				return Object.fromEntries(Array.from(latest, ([code, proof]) => [code, proof.status]));
 			}
-			return Object.fromEntries(Array.from(latest, ([code, proof]) => [code, proof.status]));
-		}
-		try {
-			const rows = await sql.query(`select distinct on (order_code) order_code, status
+			try {
+				const rows = await sql.query(`select distinct on (order_code) order_code, status
          from order_proofs
          order by order_code, version desc`);
-			const statuses = {};
-			for (const row of rows) if (row.status === "disetujui" || row.status === "revisi" || row.status === "menunggu") statuses[String(row.order_code)] = row.status;
-			return statuses;
-		} catch {
-			return {};
-		}
-	},
-	async getInventoryItems() {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().inventoryItems.sort((a, b) => a.name.localeCompare(b.name, "id"));
-		return (await sql.query(`select id, name, category, unit, quantity, minimum_quantity, active, updated_at
+				const statuses = {};
+				for (const row of rows) if (row.status === "disetujui" || row.status === "revisi" || row.status === "menunggu") statuses[String(row.order_code)] = row.status;
+				return statuses;
+			} catch {
+				return {};
+			}
+		},
+		async getInventoryItems() {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().inventoryItems.sort((a, b) => a.name.localeCompare(b.name, "id"));
+			return (await sql.query(`select id, name, category, unit, quantity, minimum_quantity, active, updated_at
        from inventory_items order by active desc, lower(name) asc`)).map((row) => ({
-			id: String(row.id),
-			name: String(row.name),
-			category: row.category,
-			unit: String(row.unit),
-			quantity: Number(row.quantity),
-			minimum_quantity: Number(row.minimum_quantity),
-			active: Boolean(row.active),
-			updated_at: new Date(String(row.updated_at)).toISOString()
-		}));
-	},
-	async getInventoryMovements(limit = 100) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
-		return (await sql.query(`select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at
+				id: String(row.id),
+				name: String(row.name),
+				category: row.category,
+				unit: String(row.unit),
+				quantity: Number(row.quantity),
+				minimum_quantity: Number(row.minimum_quantity),
+				active: Boolean(row.active),
+				updated_at: new Date(String(row.updated_at)).toISOString()
+			}));
+		},
+		async getInventoryMovements(limit = 100) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().inventoryMovements.slice(0, limit);
+			return (await sql.query(`select id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at
        from inventory_movements order by created_at desc limit $1`, [limit])).map((row) => ({
-			id: String(row.id),
-			item_id: String(row.item_id),
-			item_name: String(row.item_name),
-			type: row.type,
-			quantity: Number(row.quantity),
-			previous_quantity: Number(row.previous_quantity),
-			new_quantity: Number(row.new_quantity),
-			note: String(row.note ?? ""),
-			actor: String(row.actor ?? "admin"),
-			order_code: row.order_code ? String(row.order_code) : null,
-			created_at: new Date(String(row.created_at)).toISOString()
-		}));
-	},
-	async createInventoryItem(input) {
-		const sql = await getReadySql();
-		const now = (/* @__PURE__ */ new Date()).toISOString();
-		const id = crypto.randomUUID();
-		if (!sql) {
-			const store = readLocalStore();
-			const item = {
-				...input,
-				id,
-				quantity: 0,
-				active: true,
-				updated_at: now
-			};
-			store.inventoryItems.push(item);
-			writeLocalStore(store);
-			return item;
-		}
-		const row = (await sql.query(`insert into inventory_items (id, name, category, unit, minimum_quantity)
+				id: String(row.id),
+				item_id: String(row.item_id),
+				item_name: String(row.item_name),
+				type: row.type,
+				quantity: Number(row.quantity),
+				previous_quantity: Number(row.previous_quantity),
+				new_quantity: Number(row.new_quantity),
+				note: String(row.note ?? ""),
+				actor: String(row.actor ?? "admin"),
+				order_code: row.order_code ? String(row.order_code) : null,
+				created_at: new Date(String(row.created_at)).toISOString()
+			}));
+		},
+		async createInventoryItem(input) {
+			const sql = await getReadySql();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const id = crypto.randomUUID();
+			if (!sql) {
+				const store = readLocalStore();
+				const item = {
+					...input,
+					id,
+					quantity: 0,
+					active: true,
+					updated_at: now
+				};
+				store.inventoryItems.push(item);
+				writeLocalStore(store);
+				return item;
+			}
+			const row = (await sql.query(`insert into inventory_items (id, name, category, unit, minimum_quantity)
        values ($1,$2,$3,$4,$5)
        returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`, [
-			id,
-			input.name,
-			input.category,
-			input.unit,
-			input.minimum_quantity
-		]))[0];
-		return {
-			id: String(row.id),
-			name: String(row.name),
-			category: row.category,
-			unit: String(row.unit),
-			quantity: Number(row.quantity),
-			minimum_quantity: Number(row.minimum_quantity),
-			active: Boolean(row.active),
-			updated_at: new Date(String(row.updated_at)).toISOString()
-		};
-	},
-	async updateInventoryItem(id, patch) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const index = store.inventoryItems.findIndex((item) => item.id === id);
-			if (index < 0) return null;
-			store.inventoryItems[index] = {
-				...store.inventoryItems[index],
-				...patch,
-				updated_at: (/* @__PURE__ */ new Date()).toISOString()
-			};
-			writeLocalStore(store);
-			return store.inventoryItems[index];
-		}
-		const row = (await sql.query(`update inventory_items set name=$2, category=$3, unit=$4, minimum_quantity=$5, active=$6, updated_at=now()
-       where id=$1 returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`, [
-			id,
-			patch.name,
-			patch.category,
-			patch.unit,
-			patch.minimum_quantity,
-			patch.active
-		]))[0];
-		if (!row) return null;
-		return {
-			id: String(row.id),
-			name: String(row.name),
-			category: row.category,
-			unit: String(row.unit),
-			quantity: Number(row.quantity),
-			minimum_quantity: Number(row.minimum_quantity),
-			active: Boolean(row.active),
-			updated_at: new Date(String(row.updated_at)).toISOString()
-		};
-	},
-	async adjustInventoryToCount(itemId, actualQuantity, note, actor) {
-		const sql = await getReadySql();
-		const id = crypto.randomUUID();
-		if (!sql) {
-			const store = readLocalStore();
-			const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
-			if (!item) return null;
-			const previous = item.quantity;
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			item.quantity = actualQuantity;
-			item.updated_at = now;
-			let movement = null;
-			if (actualQuantity !== previous) {
-				movement = {
-					id,
-					item_id: item.id,
-					item_name: item.name,
-					type: actualQuantity > previous ? "in" : "out",
-					quantity: Math.abs(actualQuantity - previous),
-					previous_quantity: previous,
-					new_quantity: actualQuantity,
-					note: `Stock opname: ${note}`,
-					actor,
-					created_at: now
-				};
-				store.inventoryMovements.unshift(movement);
-			}
-			writeLocalStore(store);
+				id,
+				input.name,
+				input.category,
+				input.unit,
+				input.minimum_quantity
+			]))[0];
 			return {
-				item,
-				movement
+				id: String(row.id),
+				name: String(row.name),
+				category: row.category,
+				unit: String(row.unit),
+				quantity: Number(row.quantity),
+				minimum_quantity: Number(row.minimum_quantity),
+				active: Boolean(row.active),
+				updated_at: new Date(String(row.updated_at)).toISOString()
 			};
-		}
-		const row = (await sql.query(`with target as (
+		},
+		async updateInventoryItem(id, patch) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const index = store.inventoryItems.findIndex((item) => item.id === id);
+				if (index < 0) return null;
+				store.inventoryItems[index] = {
+					...store.inventoryItems[index],
+					...patch,
+					updated_at: (/* @__PURE__ */ new Date()).toISOString()
+				};
+				writeLocalStore(store);
+				return store.inventoryItems[index];
+			}
+			const row = (await sql.query(`update inventory_items set name=$2, category=$3, unit=$4, minimum_quantity=$5, active=$6, updated_at=now()
+       where id=$1 returning id, name, category, unit, quantity, minimum_quantity, active, updated_at`, [
+				id,
+				patch.name,
+				patch.category,
+				patch.unit,
+				patch.minimum_quantity,
+				patch.active
+			]))[0];
+			if (!row) return null;
+			return {
+				id: String(row.id),
+				name: String(row.name),
+				category: row.category,
+				unit: String(row.unit),
+				quantity: Number(row.quantity),
+				minimum_quantity: Number(row.minimum_quantity),
+				active: Boolean(row.active),
+				updated_at: new Date(String(row.updated_at)).toISOString()
+			};
+		},
+		async adjustInventoryToCount(itemId, actualQuantity, note, actor) {
+			const sql = await getReadySql();
+			const id = crypto.randomUUID();
+			if (!sql) {
+				const store = readLocalStore();
+				const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+				if (!item) return null;
+				const previous = item.quantity;
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				item.quantity = actualQuantity;
+				item.updated_at = now;
+				let movement = null;
+				if (actualQuantity !== previous) {
+					movement = {
+						id,
+						item_id: item.id,
+						item_name: item.name,
+						type: actualQuantity > previous ? "in" : "out",
+						quantity: Math.abs(actualQuantity - previous),
+						previous_quantity: previous,
+						new_quantity: actualQuantity,
+						note: `Stock opname: ${note}`,
+						actor,
+						created_at: now
+					};
+					store.inventoryMovements.unshift(movement);
+				}
+				writeLocalStore(store);
+				return {
+					item,
+					movement
+				};
+			}
+			const row = (await sql.query(`with target as (
          select id, quantity as previous_quantity
          from inventory_items where id = $2 and active = true for update
        ), updated as (
@@ -5663,68 +5945,68 @@ var storeRepo = {
               inserted.new_quantity as movement_new_quantity, inserted.note as movement_note,
               inserted.actor as movement_actor, inserted.created_at as movement_created_at
        from updated left join inserted on inserted.item_id = updated.id`, [
-			actualQuantity,
-			itemId,
-			id,
-			`Stock opname: ${note}`,
-			actor
-		]))[0];
-		if (!row) return null;
-		return {
-			item: {
-				id: String(row.id),
-				name: String(row.name),
-				category: row.category,
-				unit: String(row.unit),
-				quantity: Number(row.quantity),
-				minimum_quantity: Number(row.minimum_quantity),
-				active: Boolean(row.active),
-				updated_at: new Date(String(row.updated_at)).toISOString()
-			},
-			movement: row.movement_id ? {
-				id: String(row.movement_id),
-				item_id: String(row.movement_item_id),
-				item_name: String(row.movement_item_name),
-				type: row.movement_type,
-				quantity: Number(row.movement_quantity),
-				previous_quantity: Number(row.movement_previous_quantity),
-				new_quantity: Number(row.movement_new_quantity),
-				note: String(row.movement_note),
-				actor: String(row.movement_actor),
-				created_at: new Date(String(row.movement_created_at)).toISOString()
-			} : null
-		};
-	},
-	async recordInventoryMovement(itemId, type, quantity, note, actor, orderCode = null) {
-		const sql = await getReadySql();
-		const id = crypto.randomUUID();
-		if (!sql) {
-			const store = readLocalStore();
-			const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
-			if (!item) return null;
-			const balance = calculateInventoryBalance(item.quantity, type, quantity);
-			if (!balance) return null;
-			const movement = {
+				actualQuantity,
+				itemId,
 				id,
-				item_id: item.id,
-				item_name: item.name,
-				type,
-				quantity,
-				previous_quantity: balance.previous,
-				new_quantity: balance.next,
-				note,
-				actor,
-				order_code: orderCode,
-				created_at: (/* @__PURE__ */ new Date()).toISOString()
+				`Stock opname: ${note}`,
+				actor
+			]))[0];
+			if (!row) return null;
+			return {
+				item: {
+					id: String(row.id),
+					name: String(row.name),
+					category: row.category,
+					unit: String(row.unit),
+					quantity: Number(row.quantity),
+					minimum_quantity: Number(row.minimum_quantity),
+					active: Boolean(row.active),
+					updated_at: new Date(String(row.updated_at)).toISOString()
+				},
+				movement: row.movement_id ? {
+					id: String(row.movement_id),
+					item_id: String(row.movement_item_id),
+					item_name: String(row.movement_item_name),
+					type: row.movement_type,
+					quantity: Number(row.movement_quantity),
+					previous_quantity: Number(row.movement_previous_quantity),
+					new_quantity: Number(row.movement_new_quantity),
+					note: String(row.movement_note),
+					actor: String(row.movement_actor),
+					created_at: new Date(String(row.movement_created_at)).toISOString()
+				} : null
 			};
-			item.quantity = balance.next;
-			item.updated_at = movement.created_at;
-			store.inventoryMovements.unshift(movement);
-			writeLocalStore(store);
-			return movement;
-		}
-		const delta = type === "in" ? quantity : -quantity;
-		const row = (await sql.query(`with updated as (
+		},
+		async recordInventoryMovement(itemId, type, quantity, note, actor, orderCode = null) {
+			const sql = await getReadySql();
+			const id = crypto.randomUUID();
+			if (!sql) {
+				const store = readLocalStore();
+				const item = store.inventoryItems.find((candidate) => candidate.id === itemId && candidate.active);
+				if (!item) return null;
+				const balance = calculateInventoryBalance(item.quantity, type, quantity);
+				if (!balance) return null;
+				const movement = {
+					id,
+					item_id: item.id,
+					item_name: item.name,
+					type,
+					quantity,
+					previous_quantity: balance.previous,
+					new_quantity: balance.next,
+					note,
+					actor,
+					order_code: orderCode,
+					created_at: (/* @__PURE__ */ new Date()).toISOString()
+				};
+				item.quantity = balance.next;
+				item.updated_at = movement.created_at;
+				store.inventoryMovements.unshift(movement);
+				writeLocalStore(store);
+				return movement;
+			}
+			const delta = type === "in" ? quantity : -quantity;
+			const row = (await sql.query(`with updated as (
          update inventory_items
          set quantity = quantity + $1, updated_at = now()
          where id = $2 and active = true and quantity + $1 >= 0
@@ -5733,518 +6015,518 @@ var storeRepo = {
        insert into inventory_movements (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code)
        select $3, id, name, $4, $5, previous_quantity, new_quantity, $6, $7, $8 from updated
        returning id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor, order_code, created_at`, [
-			delta,
-			itemId,
-			id,
-			type,
-			quantity,
-			note,
-			actor,
-			orderCode
-		]))[0];
-		if (!row) return null;
-		return {
-			id: String(row.id),
-			item_id: String(row.item_id),
-			item_name: String(row.item_name),
-			type: row.type,
-			quantity: Number(row.quantity),
-			previous_quantity: Number(row.previous_quantity),
-			new_quantity: Number(row.new_quantity),
-			note: String(row.note),
-			actor: String(row.actor),
-			order_code: row.order_code ? String(row.order_code) : null,
-			created_at: new Date(String(row.created_at)).toISOString()
-		};
-	},
-	async getSuppliers(includeInactive = false) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().suppliers.filter((supplier) => includeInactive || supplier.active).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "id"));
-		return (await sql.query(`select id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at
+				delta,
+				itemId,
+				id,
+				type,
+				quantity,
+				note,
+				actor,
+				orderCode
+			]))[0];
+			if (!row) return null;
+			return {
+				id: String(row.id),
+				item_id: String(row.item_id),
+				item_name: String(row.item_name),
+				type: row.type,
+				quantity: Number(row.quantity),
+				previous_quantity: Number(row.previous_quantity),
+				new_quantity: Number(row.new_quantity),
+				note: String(row.note),
+				actor: String(row.actor),
+				order_code: row.order_code ? String(row.order_code) : null,
+				created_at: new Date(String(row.created_at)).toISOString()
+			};
+		},
+		async getSuppliers(includeInactive = false) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().suppliers.filter((supplier) => includeInactive || supplier.active).sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, "id"));
+			return (await sql.query(`select id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at
        from suppliers ${includeInactive ? "" : "where active = true"}
        order by active desc, lower(name) asc`)).map(mapPgSupplier);
-	},
-	async createSupplier(input) {
-		const sql = await getReadySql();
-		const id = crypto.randomUUID();
-		const now = (/* @__PURE__ */ new Date()).toISOString();
-		if (!sql) {
-			const store = readLocalStore();
-			const supplier = {
-				...input,
-				id,
-				active: true,
-				created_at: now,
-				updated_at: now
-			};
-			store.suppliers.push(supplier);
-			writeLocalStore(store);
-			return supplier;
-		}
-		return mapPgSupplier((await sql.query(`insert into suppliers (id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes)
+		},
+		async createSupplier(input) {
+			const sql = await getReadySql();
+			const id = crypto.randomUUID();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			if (!sql) {
+				const store = readLocalStore();
+				const supplier = {
+					...input,
+					id,
+					active: true,
+					created_at: now,
+					updated_at: now
+				};
+				store.suppliers.push(supplier);
+				writeLocalStore(store);
+				return supplier;
+			}
+			return mapPgSupplier((await sql.query(`insert into suppliers (id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes)
        values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        returning id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at`, [
-			id,
-			input.name,
-			input.contact_name,
-			input.wa,
-			input.email,
-			input.address,
-			input.lead_days,
-			input.materials,
-			input.shop_url,
-			input.notes
-		]))[0]);
-	},
-	async updateSupplier(id, patch) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const index = store.suppliers.findIndex((supplier) => supplier.id === id);
-			if (index < 0) return null;
-			store.suppliers[index] = {
-				...store.suppliers[index],
-				...patch,
-				updated_at: (/* @__PURE__ */ new Date()).toISOString()
-			};
-			writeLocalStore(store);
-			return store.suppliers[index];
-		}
-		const rows = await sql.query(`update suppliers
+				id,
+				input.name,
+				input.contact_name,
+				input.wa,
+				input.email,
+				input.address,
+				input.lead_days,
+				input.materials,
+				input.shop_url,
+				input.notes
+			]))[0]);
+		},
+		async updateSupplier(id, patch) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const index = store.suppliers.findIndex((supplier) => supplier.id === id);
+				if (index < 0) return null;
+				store.suppliers[index] = {
+					...store.suppliers[index],
+					...patch,
+					updated_at: (/* @__PURE__ */ new Date()).toISOString()
+				};
+				writeLocalStore(store);
+				return store.suppliers[index];
+			}
+			const rows = await sql.query(`update suppliers
        set name=$2, contact_name=$3, wa=$4, email=$5, address=$6, lead_days=$7, materials=$8, shop_url=$9, notes=$10, active=$11, updated_at=now()
        where id=$1
        returning id, name, contact_name, wa, email, address, lead_days, materials, shop_url, notes, active, created_at, updated_at`, [
-			id,
-			patch.name,
-			patch.contact_name,
-			patch.wa,
-			patch.email,
-			patch.address,
-			patch.lead_days,
-			patch.materials,
-			patch.shop_url,
-			patch.notes,
-			patch.active
-		]);
-		return rows[0] ? mapPgSupplier(rows[0]) : null;
-	},
-	async getPurchaseOrders(limit = 100) {
-		const sql = await getReadySql();
-		if (!sql) return [...readLocalStore().purchaseOrders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, limit);
-		return (await sql.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+				id,
+				patch.name,
+				patch.contact_name,
+				patch.wa,
+				patch.email,
+				patch.address,
+				patch.lead_days,
+				patch.materials,
+				patch.shop_url,
+				patch.notes,
+				patch.active
+			]);
+			return rows[0] ? mapPgSupplier(rows[0]) : null;
+		},
+		async getPurchaseOrders(limit = 100) {
+			const sql = await getReadySql();
+			if (!sql) return [...readLocalStore().purchaseOrders].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, limit);
+			return (await sql.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
               created_by, received_at, received_by, created_at, updated_at
        from purchase_orders order by created_at desc limit $1`, [limit])).map(mapPgPurchaseOrder);
-	},
-	async getPurchaseOrder(id) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().purchaseOrders.find((order) => order.id === id) ?? null;
-		const rows = await sql.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+		},
+		async getPurchaseOrder(id) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().purchaseOrders.find((order) => order.id === id) ?? null;
+			const rows = await sql.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
               created_by, received_at, received_by, created_at, updated_at
        from purchase_orders where id=$1`, [id]);
-		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-	},
-	async createPurchaseOrder(input) {
-		const sql = await getReadySql();
-		const id = crypto.randomUUID();
-		const code = makePurchaseOrderCode();
-		const now = (/* @__PURE__ */ new Date()).toISOString();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = {
-				id,
-				code,
-				supplier_id: input.supplier_id,
-				supplier_name: input.supplier_name,
-				status: "draft",
-				expected_at: input.expected_at,
-				note: input.note,
-				lines: input.lines,
-				total: input.total,
-				created_by: input.actor,
-				received_at: null,
-				received_by: null,
-				created_at: now,
-				updated_at: now
-			};
-			store.purchaseOrders.unshift(order);
-			writeLocalStore(store);
-			return order;
-		}
-		return mapPgPurchaseOrder((await sql.query(`insert into purchase_orders
+			return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+		},
+		async createPurchaseOrder(input) {
+			const sql = await getReadySql();
+			const id = crypto.randomUUID();
+			const code = makePurchaseOrderCode();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = {
+					id,
+					code,
+					supplier_id: input.supplier_id,
+					supplier_name: input.supplier_name,
+					status: "draft",
+					expected_at: input.expected_at,
+					note: input.note,
+					lines: input.lines,
+					total: input.total,
+					created_by: input.actor,
+					received_at: null,
+					received_by: null,
+					created_at: now,
+					updated_at: now
+				};
+				store.purchaseOrders.unshift(order);
+				writeLocalStore(store);
+				return order;
+			}
+			return mapPgPurchaseOrder((await sql.query(`insert into purchase_orders
          (id, code, supplier_id, supplier_name, expected_at, note, lines, total, created_by)
        values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
                  created_by, received_at, received_by, created_at, updated_at`, [
-			id,
-			code,
-			input.supplier_id,
-			input.supplier_name,
-			input.expected_at,
-			input.note,
-			JSON.stringify(input.lines),
-			input.total,
-			input.actor
-		]))[0]);
-	},
-	async updatePurchaseOrder(id, patch) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
-			if (!order) return null;
-			Object.assign(order, {
-				supplier_id: patch.supplier_id,
-				supplier_name: patch.supplier_name,
-				expected_at: patch.expected_at,
-				note: patch.note,
-				lines: patch.lines,
-				total: patch.total,
-				updated_at: (/* @__PURE__ */ new Date()).toISOString()
-			});
-			writeLocalStore(store);
-			return order;
-		}
-		const rows = await sql.query(`update purchase_orders
+				id,
+				code,
+				input.supplier_id,
+				input.supplier_name,
+				input.expected_at,
+				input.note,
+				JSON.stringify(input.lines),
+				input.total,
+				input.actor
+			]))[0]);
+		},
+		async updatePurchaseOrder(id, patch) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
+				if (!order) return null;
+				Object.assign(order, {
+					supplier_id: patch.supplier_id,
+					supplier_name: patch.supplier_name,
+					expected_at: patch.expected_at,
+					note: patch.note,
+					lines: patch.lines,
+					total: patch.total,
+					updated_at: (/* @__PURE__ */ new Date()).toISOString()
+				});
+				writeLocalStore(store);
+				return order;
+			}
+			const rows = await sql.query(`update purchase_orders
        set supplier_id=$2, supplier_name=$3, expected_at=$4, note=$5, lines=$6::jsonb, total=$7, updated_at=now()
        where id=$1 and status='draft'
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
                  created_by, received_at, received_by, created_at, updated_at`, [
-			id,
-			patch.supplier_id,
-			patch.supplier_name,
-			patch.expected_at,
-			patch.note,
-			JSON.stringify(patch.lines),
-			patch.total
-		]);
-		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-	},
-	async markPurchaseOrderOrdered(id) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
-			if (!order) return null;
-			order.status = "dipesan";
-			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			writeLocalStore(store);
-			return order;
-		}
-		const rows = await sql.query(`update purchase_orders set status='dipesan', updated_at=now()
+				id,
+				patch.supplier_id,
+				patch.supplier_name,
+				patch.expected_at,
+				patch.note,
+				JSON.stringify(patch.lines),
+				patch.total
+			]);
+			return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+		},
+		async markPurchaseOrderOrdered(id) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.purchaseOrders.find((entry) => entry.id === id && entry.status === "draft");
+				if (!order) return null;
+				order.status = "dipesan";
+				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+				writeLocalStore(store);
+				return order;
+			}
+			const rows = await sql.query(`update purchase_orders set status='dipesan', updated_at=now()
        where id=$1 and status='draft'
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
                  created_by, received_at, received_by, created_at, updated_at`, [id]);
-		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-	},
-	async cancelPurchaseOrder(id) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.purchaseOrders.find((entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan"));
-			if (!order) return null;
-			order.status = "dibatalkan";
-			order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			writeLocalStore(store);
-			return order;
-		}
-		const rows = await sql.query(`update purchase_orders set status='dibatalkan', updated_at=now()
+			return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+		},
+		async cancelPurchaseOrder(id) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.purchaseOrders.find((entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan"));
+				if (!order) return null;
+				order.status = "dibatalkan";
+				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
+				writeLocalStore(store);
+				return order;
+			}
+			const rows = await sql.query(`update purchase_orders set status='dibatalkan', updated_at=now()
        where id=$1 and status in ('draft', 'dipesan')
        returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
                  created_by, received_at, received_by, created_at, updated_at`, [id]);
-		return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-	},
-	async receivePurchaseOrder(id, actor, rawReceipts) {
-		const sql = await getReadySql();
-		const now = (/* @__PURE__ */ new Date()).toISOString();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.purchaseOrders.find((entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan"));
-			if (!order) return null;
-			const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
-			if (parsed.error) return null;
-			const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
-			if (parsed.receipts.some((receipt) => !items.has(receipt.item_id))) return null;
-			const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
-			const complete = order.lines.every((line) => roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)) >= line.quantity);
-			const lineByItem = new Map(order.lines.map((line) => [line.item_id, line]));
-			if (parsed.receipts.some((receipt) => !lineByItem.has(receipt.item_id))) return null;
-			const movements = [];
-			for (const receipt of parsed.receipts) {
-				const item = items.get(receipt.item_id);
-				const line = lineByItem.get(receipt.item_id);
-				if (!item || !line) throw new Error("Bahan penerimaan PO tidak konsisten.");
-				const movement = {
-					id: crypto.randomUUID(),
-					item_id: item.id,
-					item_name: item.name,
-					type: "in",
-					quantity: receipt.quantity,
-					previous_quantity: item.quantity,
-					new_quantity: roundQuantity(item.quantity + receipt.quantity),
-					note: complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
-					actor,
-					order_code: null,
-					created_at: now
-				};
-				item.quantity = movement.new_quantity;
-				item.updated_at = now;
-				line.received_quantity = roundQuantity((line.received_quantity ?? 0) + receipt.quantity);
-				movements.push(movement);
+			return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+		},
+		async receivePurchaseOrder(id, actor, rawReceipts) {
+			const sql = await getReadySql();
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.purchaseOrders.find((entry) => entry.id === id && (entry.status === "draft" || entry.status === "dipesan"));
+				if (!order) return null;
+				const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+				if (parsed.error) return null;
+				const items = new Map(store.inventoryItems.filter((item) => item.active).map((item) => [item.id, item]));
+				if (parsed.receipts.some((receipt) => !items.has(receipt.item_id))) return null;
+				const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+				const complete = order.lines.every((line) => roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0)) >= line.quantity);
+				const lineByItem = new Map(order.lines.map((line) => [line.item_id, line]));
+				if (parsed.receipts.some((receipt) => !lineByItem.has(receipt.item_id))) return null;
+				const movements = [];
+				for (const receipt of parsed.receipts) {
+					const item = items.get(receipt.item_id);
+					const line = lineByItem.get(receipt.item_id);
+					if (!item || !line) throw new Error("Bahan penerimaan PO tidak konsisten.");
+					const movement = {
+						id: crypto.randomUUID(),
+						item_id: item.id,
+						item_name: item.name,
+						type: "in",
+						quantity: receipt.quantity,
+						previous_quantity: item.quantity,
+						new_quantity: roundQuantity(item.quantity + receipt.quantity),
+						note: complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
+						actor,
+						order_code: null,
+						created_at: now
+					};
+					item.quantity = movement.new_quantity;
+					item.updated_at = now;
+					line.received_quantity = roundQuantity((line.received_quantity ?? 0) + receipt.quantity);
+					movements.push(movement);
+				}
+				order.status = complete ? "diterima" : "dipesan";
+				order.received_at = complete ? now : null;
+				order.received_by = complete ? actor : null;
+				order.updated_at = now;
+				store.inventoryMovements.unshift(...movements);
+				writeLocalStore(store);
+				return order;
 			}
-			order.status = complete ? "diterima" : "dipesan";
-			order.received_at = complete ? now : null;
-			order.received_by = complete ? actor : null;
-			order.updated_at = now;
-			store.inventoryMovements.unshift(...movements);
-			writeLocalStore(store);
-			return order;
-		}
-		return sql.transaction(async (tx) => {
-			const orderRows = await tx.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
+			return sql.transaction(async (tx) => {
+				const orderRows = await tx.query(`select id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
                 created_by, received_at, received_by, created_at, updated_at
          from purchase_orders where id=$1 and status in ('draft', 'dipesan') for update`, [id]);
-			if (!orderRows[0]) return null;
-			const order = mapPgPurchaseOrder(orderRows[0]);
-			const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
-			if (parsed.error) return null;
-			const itemIds = [...new Set(parsed.receipts.map((receipt) => receipt.item_id))];
-			const itemRows = await tx.query(`select id, name, quantity from inventory_items
+				if (!orderRows[0]) return null;
+				const order = mapPgPurchaseOrder(orderRows[0]);
+				const parsed = normalizePurchaseOrderReceipts(order, rawReceipts);
+				if (parsed.error) return null;
+				const itemIds = [...new Set(parsed.receipts.map((receipt) => receipt.item_id))];
+				const itemRows = await tx.query(`select id, name, quantity from inventory_items
          where id = any($1::text[]) and active = true for update`, [itemIds]);
-			if (itemRows.length !== itemIds.length) return null;
-			const items = new Map(itemRows.map((row) => [String(row.id), {
-				id: String(row.id),
-				name: String(row.name),
-				quantity: Number(row.quantity)
-			}]));
-			const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
-			const nextLines = order.lines.map((line) => ({
-				...line,
-				received_quantity: roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0))
-			}));
-			const complete = nextLines.every((line) => remainingPurchaseOrderQuantity(line) <= 0);
-			for (const receipt of parsed.receipts) {
-				const item = items.get(receipt.item_id);
-				if (!item) throw new Error("Bahan penerimaan PO tidak konsisten.");
-				const previousQuantity = item.quantity;
-				const newQuantity = roundQuantity(previousQuantity + receipt.quantity);
-				await tx.query(`update inventory_items set quantity=$2, updated_at=now() where id=$1`, [item.id, newQuantity]);
-				await tx.query(`insert into inventory_movements
+				if (itemRows.length !== itemIds.length) return null;
+				const items = new Map(itemRows.map((row) => [String(row.id), {
+					id: String(row.id),
+					name: String(row.name),
+					quantity: Number(row.quantity)
+				}]));
+				const additions = new Map(parsed.receipts.map((receipt) => [receipt.item_id, receipt.quantity]));
+				const nextLines = order.lines.map((line) => ({
+					...line,
+					received_quantity: roundQuantity((line.received_quantity ?? 0) + (additions.get(line.item_id) ?? 0))
+				}));
+				const complete = nextLines.every((line) => remainingPurchaseOrderQuantity(line) <= 0);
+				for (const receipt of parsed.receipts) {
+					const item = items.get(receipt.item_id);
+					if (!item) throw new Error("Bahan penerimaan PO tidak konsisten.");
+					const previousQuantity = item.quantity;
+					const newQuantity = roundQuantity(previousQuantity + receipt.quantity);
+					await tx.query(`update inventory_items set quantity=$2, updated_at=now() where id=$1`, [item.id, newQuantity]);
+					await tx.query(`insert into inventory_movements
              (id, item_id, item_name, type, quantity, previous_quantity, new_quantity, note, actor)
            values ($1,$2,$3,'in',$4,$5,$6,$7,$8)`, [
-					crypto.randomUUID(),
-					item.id,
-					item.name,
-					receipt.quantity,
-					previousQuantity,
-					newQuantity,
-					complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
-					actor
-				]);
-				item.quantity = newQuantity;
-			}
-			const rows = await tx.query(`update purchase_orders
+						crypto.randomUUID(),
+						item.id,
+						item.name,
+						receipt.quantity,
+						previousQuantity,
+						newQuantity,
+						complete ? `Penerimaan PO ${order.code}` : `Penerimaan bertahap PO ${order.code}`,
+						actor
+					]);
+					item.quantity = newQuantity;
+				}
+				const rows = await tx.query(`update purchase_orders
          set status=$2, lines=$3::jsonb, received_at=$4, received_by=$5, updated_at=now()
          where id=$1
          returning id, code, supplier_id, supplier_name, status, expected_at, note, lines, total,
                    created_by, received_at, received_by, created_at, updated_at`, [
-				id,
-				complete ? "diterima" : "dipesan",
-				JSON.stringify(nextLines),
-				complete ? now : null,
-				complete ? actor : null
-			]);
-			return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
-		});
-	},
-	async addAudit(actor, action, target, detail) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			store.audits.unshift({
-				id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+					id,
+					complete ? "diterima" : "dipesan",
+					JSON.stringify(nextLines),
+					complete ? now : null,
+					complete ? actor : null
+				]);
+				return rows[0] ? mapPgPurchaseOrder(rows[0]) : null;
+			});
+		},
+		async addAudit(actor, action, target, detail) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				store.audits.unshift({
+					id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+					actor,
+					action,
+					target,
+					detail,
+					created_at: (/* @__PURE__ */ new Date()).toISOString()
+				});
+				if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
+				writeLocalStore(store);
+				return;
+			}
+			await sql.query(`insert into audit_log (actor, action, entity, entity_id, meta)
+         values ($1, $2, $3, $4, $5::jsonb)`, [
 				actor,
 				action,
 				target,
-				detail,
-				created_at: (/* @__PURE__ */ new Date()).toISOString()
-			});
-			if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
-			writeLocalStore(store);
-			return;
-		}
-		await sql.query(`insert into audit_log (actor, action, entity, entity_id, meta)
-         values ($1, $2, $3, $4, $5::jsonb)`, [
-			actor,
-			action,
-			target,
-			target,
-			JSON.stringify({ detail })
-		]).catch(() => void 0);
-	},
-	async getAudits(limit = 60) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().audits.slice(0, limit);
-		try {
-			return (await sql.query(`select id, actor, action, entity, entity_id, meta, created_at
+				target,
+				JSON.stringify({ detail })
+			]).catch(() => void 0);
+		},
+		async getAudits(limit = 60) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().audits.slice(0, limit);
+			try {
+				return (await sql.query(`select id, actor, action, entity, entity_id, meta, created_at
          from audit_log order by created_at desc limit $1`, [limit])).map((r) => {
-				const meta = r.meta;
-				return {
-					id: String(r.id),
-					actor: String(r.actor ?? "admin"),
-					action: String(r.action),
-					target: String(r.entity_id ?? r.entity ?? ""),
-					detail: meta?.detail || JSON.stringify(r.meta ?? ""),
-					created_at: new Date(String(r.created_at)).toISOString()
+					const meta = r.meta;
+					return {
+						id: String(r.id),
+						actor: String(r.actor ?? "admin"),
+						action: String(r.action),
+						target: String(r.entity_id ?? r.entity ?? ""),
+						detail: meta?.detail || JSON.stringify(r.meta ?? ""),
+						created_at: new Date(String(r.created_at)).toISOString()
+					};
+				});
+			} catch {
+				return [];
+			}
+		},
+		async recordUpload(rec) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const created = {
+					...rec,
+					created_at: rec.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),
+					id: store.uploads.length + 1
 				};
-			});
-		} catch {
-			return [];
-		}
-	},
-	async recordUpload(rec) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const created = {
-				...rec,
-				created_at: rec.created_at ?? (/* @__PURE__ */ new Date()).toISOString(),
-				id: store.uploads.length + 1
-			};
-			store.uploads.unshift(created);
-			writeLocalStore(store);
-			return created;
-		}
-		const rows = await sql.query(`insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link, owner_wa, claimable_until)
+				store.uploads.unshift(created);
+				writeLocalStore(store);
+				return created;
+			}
+			const rows = await sql.query(`insert into uploads (code, file_name, mime, size, storage, drive_file_id, drive_web_link, owner_wa, claimable_until)
        values ($1,$2,$3,$4,'drive',$5,$6,$7,$8) returning id`, [
-			rec.code,
-			rec.file_name,
-			rec.mime,
-			rec.size,
-			rec.drive_file_id,
-			rec.drive_web_link,
-			rec.owner_wa ?? null,
-			rec.claimable_until ?? null
-		]);
-		return {
-			...rec,
-			id: Number(rows[0]?.id ?? 0)
-		};
-	},
-	/**
-	* Tandai berkas boleh dipakai pada pesanan BARU sampai `until` (ISO).
-	* Dipakai untuk menutup jeda antara "pelanggan memilih berkas" dan
-	* "pelanggan menekan Kirim Pesanan" — pada pesanan pertama, pesanan belum
-	* ada saat berkas diunggah, jadi tidak ada baris pesanan yang bisa
-	* dijadikan bukti kepemilikan.
-	*/
-	async markUploadClaimable(code, until) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const target = store.uploads.find((u) => u.code === code);
-			if (!target) return;
-			target.claimable_until = until;
-			writeLocalStore(store);
-			return;
-		}
-		await sql.query("update uploads set claimable_until = $2 where code = $1", [code, until]);
-	},
-	/**
-	* Pakai (claim) berkas untuk sebuah pesanan. Atomik: hanya berhasil bila
-	* berkas ada, belum kedaluwarsa, dan BELUM pernah diklaim. Mengembalikan
-	* true bila berhasil. Pengklaiman ganda ditolak agar satu berkas tidak bisa
-	* dipakai berulang untuk banyak pesanan oleh orang luar.
-	*/
-	async claimUpload(code, orderCode, now = /* @__PURE__ */ new Date()) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const target = store.uploads.find((u) => u.code === code);
-			if (!target) return false;
-			if (target.claimed_by_order) return false;
-			if (!target.claimable_until) return false;
-			if (new Date(target.claimable_until).getTime() < now.getTime()) return false;
-			target.claimed_by_order = orderCode;
-			writeLocalStore(store);
-			return true;
-		}
-		return (await sql.query(`update uploads
+				rec.code,
+				rec.file_name,
+				rec.mime,
+				rec.size,
+				rec.drive_file_id,
+				rec.drive_web_link,
+				rec.owner_wa ?? null,
+				rec.claimable_until ?? null
+			]);
+			return {
+				...rec,
+				id: Number(rows[0]?.id ?? 0)
+			};
+		},
+		/**
+		* Tandai berkas boleh dipakai pada pesanan BARU sampai `until` (ISO).
+		* Dipakai untuk menutup jeda antara "pelanggan memilih berkas" dan
+		* "pelanggan menekan Kirim Pesanan" — pada pesanan pertama, pesanan belum
+		* ada saat berkas diunggah, jadi tidak ada baris pesanan yang bisa
+		* dijadikan bukti kepemilikan.
+		*/
+		async markUploadClaimable(code, until) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const target = store.uploads.find((u) => u.code === code);
+				if (!target) return;
+				target.claimable_until = until;
+				writeLocalStore(store);
+				return;
+			}
+			await sql.query("update uploads set claimable_until = $2 where code = $1", [code, until]);
+		},
+		/**
+		* Pakai (claim) berkas untuk sebuah pesanan. Atomik: hanya berhasil bila
+		* berkas ada, belum kedaluwarsa, dan BELUM pernah diklaim. Mengembalikan
+		* true bila berhasil. Pengklaiman ganda ditolak agar satu berkas tidak bisa
+		* dipakai berulang untuk banyak pesanan oleh orang luar.
+		*/
+		async claimUpload(code, orderCode, now = /* @__PURE__ */ new Date()) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const target = store.uploads.find((u) => u.code === code);
+				if (!target) return false;
+				if (target.claimed_by_order) return false;
+				if (!target.claimable_until) return false;
+				if (new Date(target.claimable_until).getTime() < now.getTime()) return false;
+				target.claimed_by_order = orderCode;
+				writeLocalStore(store);
+				return true;
+			}
+			return (await sql.query(`update uploads
           set claimed_by_order = $2
         where code = $1
           and claimed_by_order is null
           and claimable_until is not null
           and claimable_until >= $3
         returning code`, [
-			code,
-			orderCode,
-			now.toISOString()
-		])).length > 0;
-	},
-	/**
-	* Hitung pemakaian kuota unggahan satu pemilik sejak `since` (ISO).
-	* Mengembalikan jumlah berkas dan total byte. Dipakai untuk membatasi
-	* penyalahgunaan Drive studio sebagai tempat penyimpanan gratis.
-	*/
-	async getUploadUsage(ownerWa, since) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const rows = readLocalStore().uploads.filter((u) => u.owner_wa === ownerWa && String(u.created_at ?? "") >= since);
-			return {
-				count: rows.length,
-				bytes: rows.reduce((sum, u) => sum + Number(u.size ?? 0), 0)
-			};
-		}
-		const rows = await sql.query(`select count(*)::int as count, coalesce(sum(size), 0)::bigint as bytes
+				code,
+				orderCode,
+				now.toISOString()
+			])).length > 0;
+		},
+		/**
+		* Hitung pemakaian kuota unggahan satu pemilik sejak `since` (ISO).
+		* Mengembalikan jumlah berkas dan total byte. Dipakai untuk membatasi
+		* penyalahgunaan Drive studio sebagai tempat penyimpanan gratis.
+		*/
+		async getUploadUsage(ownerWa, since) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const rows = readLocalStore().uploads.filter((u) => u.owner_wa === ownerWa && String(u.created_at ?? "") >= since);
+				return {
+					count: rows.length,
+					bytes: rows.reduce((sum, u) => sum + Number(u.size ?? 0), 0)
+				};
+			}
+			const rows = await sql.query(`select count(*)::int as count, coalesce(sum(size), 0)::bigint as bytes
          from uploads where owner_wa = $1 and created_at >= $2`, [ownerWa, since]);
-		return {
-			count: Number(rows[0]?.count ?? 0),
-			bytes: Number(rows[0]?.bytes ?? 0)
-		};
-	},
-	async getUploadByCode(code) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().uploads.find((u) => u.code === code) ?? null;
-		const r = (await sql.query("select id, code, file_name, mime, size, drive_file_id, drive_web_link, claimable_until, claimed_by_order from uploads where code = $1 limit 1", [code]))[0];
-		if (!r) return null;
-		return {
-			id: Number(r.id),
-			code: String(r.code),
-			file_name: String(r.file_name),
-			mime: String(r.mime),
-			size: Number(r.size),
-			drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
-			drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null
-		};
-	},
-	async saveMidtransCharge(orderId, charge) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			store.payments = [charge, ...store.payments.filter((p) => !(p.order_code === charge.order_code && p.provider === "midtrans" && p.status === "pending"))];
-			writeLocalStore(store);
-			return;
-		}
-		await sql.query(`update payments set status = 'failed'
+			return {
+				count: Number(rows[0]?.count ?? 0),
+				bytes: Number(rows[0]?.bytes ?? 0)
+			};
+		},
+		async getUploadByCode(code) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().uploads.find((u) => u.code === code) ?? null;
+			const r = (await sql.query("select id, code, file_name, mime, size, drive_file_id, drive_web_link, claimable_until, claimed_by_order from uploads where code = $1 limit 1", [code]))[0];
+			if (!r) return null;
+			return {
+				id: Number(r.id),
+				code: String(r.code),
+				file_name: String(r.file_name),
+				mime: String(r.mime),
+				size: Number(r.size),
+				drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
+				drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null
+			};
+		},
+		async saveMidtransCharge(orderId, charge) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				store.payments = [charge, ...store.payments.filter((p) => !(p.order_code === charge.order_code && p.provider === "midtrans" && p.status === "pending"))];
+				writeLocalStore(store);
+				return;
+			}
+			await sql.query(`update payments set status = 'failed'
        where order_id = $1 and provider = 'midtrans' and status = 'pending'`, [orderId]);
-		await sql.query(`insert into payments (order_id, provider, method, amount, status, reference, raw)
+			await sql.query(`insert into payments (order_id, provider, method, amount, status, reference, raw)
        values ($1, 'midtrans', $2, $3, 'pending', $4, $5::jsonb)`, [
-			orderId,
-			charge.method,
-			charge.amount,
-			charge.order_id_used,
-			JSON.stringify({
-				order_id_used: charge.order_id_used,
-				expires_at: charge.expires_at,
-				qr_string: charge.qr_string,
-				va_number: charge.va_number,
-				bank: charge.bank
-			})
-		]);
-	},
-	async getPendingMidtransCharge(order) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().payments.find((p) => p.order_code === order.code && p.provider === "midtrans" && p.status === "pending") ?? null;
-		const r = (await sql.query(`select method, amount, status,
+				orderId,
+				charge.method,
+				charge.amount,
+				charge.order_id_used,
+				JSON.stringify({
+					order_id_used: charge.order_id_used,
+					expires_at: charge.expires_at,
+					qr_string: charge.qr_string,
+					va_number: charge.va_number,
+					bank: charge.bank
+				})
+			]);
+		},
+		async getPendingMidtransCharge(order) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().payments.find((p) => p.order_code === order.code && p.provider === "midtrans" && p.status === "pending") ?? null;
+			const r = (await sql.query(`select method, amount, status,
               coalesce(raw->>'order_id_used', reference) as order_id_used,
               raw->>'expires_at' as expires_at,
               raw->>'qr_string' as qr_string,
@@ -6253,144 +6535,145 @@ var storeRepo = {
        from payments
        where order_id = $1 and provider = 'midtrans' and status = 'pending'
        order by created_at desc limit 1`, [order.id]))[0];
-		if (!r) return null;
-		return {
-			order_code: order.code,
-			provider: "midtrans",
-			method: String(r.method),
-			amount: Number(r.amount),
-			status: String(r.status),
-			order_id_used: String(r.order_id_used ?? ""),
-			expires_at: r.expires_at ? String(r.expires_at) : null,
-			qr_string: r.qr_string ? String(r.qr_string) : void 0,
-			va_number: r.va_number ? String(r.va_number) : void 0,
-			bank: r.bank ? String(r.bank) : void 0
-		};
-	},
-	async settleMidtransOrder(orderCode, orderIdUsed) {
-		const clean = normalizeCode(orderCode);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const order = store.orders.find((o) => o.code === clean);
-			const payment = order && store.payments.find((candidate) => candidate.order_code === clean && candidate.provider === "midtrans" && candidate.order_id_used === orderIdUsed);
-			if (!order || !payment || payment.amount !== order.price || payment.status !== "pending" && payment.status !== "paid") return null;
-			const newlySettled = !order.paid;
-			if (newlySettled) {
-				order.paid = true;
-				order.payment_status = "approved";
-				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
-			}
-			payment.status = "paid";
-			writeLocalStore(store);
+			if (!r) return null;
 			return {
-				order,
-				newlySettled
+				order_code: order.code,
+				provider: "midtrans",
+				method: String(r.method),
+				amount: Number(r.amount),
+				status: String(r.status),
+				order_id_used: String(r.order_id_used ?? ""),
+				expires_at: r.expires_at ? String(r.expires_at) : null,
+				qr_string: r.qr_string ? String(r.qr_string) : void 0,
+				va_number: r.va_number ? String(r.va_number) : void 0,
+				bank: r.bank ? String(r.bank) : void 0
 			};
-		}
-		const settled = await sql.transaction(async (tx) => {
-			const payments = await tx.query(`update payments p set status = 'paid', paid_at = coalesce(paid_at, now())
+		},
+		async settleMidtransOrder(orderCode, orderIdUsed) {
+			const clean = normalizeCode(orderCode);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const order = store.orders.find((o) => o.code === clean);
+				const payment = order && store.payments.find((candidate) => candidate.order_code === clean && candidate.provider === "midtrans" && candidate.order_id_used === orderIdUsed);
+				if (!order || !payment || payment.amount !== order.price || payment.status !== "pending" && payment.status !== "paid") return null;
+				const newlySettled = !order.paid;
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				if (newlySettled) {
+					order.paid = true;
+					order.payment_status = "approved";
+					order.updated_at = now;
+				}
+				payment.status = "paid";
+				writeLocalStore(store);
+				return {
+					order,
+					newlySettled
+				};
+			}
+			const settled = await sql.transaction(async (tx) => {
+				const payments = await tx.query(`update payments p set status = 'paid', paid_at = coalesce(paid_at, now())
          from orders o
          where p.order_id = o.id and o.code = $1
            and p.provider = 'midtrans' and p.status = 'pending' and p.amount = o.price
            and (p.reference = $2 or p.raw->>'order_id_used' = $2)
          returning p.order_id`, [clean, orderIdUsed]);
-			if (payments.length) {
-				if ((await tx.query(`update orders set paid = true, paid_at = coalesce(paid_at, now()),
+				if (payments.length) {
+					if ((await tx.query(`update orders set paid = true, paid_at = coalesce(paid_at, now()),
              payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
            where id = $1 and paid = false returning id`, [payments[0].order_id])).length) return "new";
-			}
-			return (await tx.query(`select o.id from orders o
+				}
+				return (await tx.query(`select o.id from orders o
          join payments p on p.order_id = o.id
          where o.code = $1 and o.paid = true and p.provider = 'midtrans' and p.status = 'paid'
            and p.amount = o.price and (p.reference = $2 or p.raw->>'order_id_used' = $2)
          limit 1`, [clean, orderIdUsed])).length ? "already" : null;
-		});
-		if (!settled) return null;
-		const order = await this.getOrderByCode(clean);
-		return order ? {
-			order,
-			newlySettled: settled === "new"
-		} : null;
-	},
-	async getOrCreateChatConversation(input) {
-		const wa = normalizeWA(input.customerWa);
-		if (!wa) throw new Error("Nomor WhatsApp tidak valid.");
-		const name = String(input.customerName ?? "").trim().slice(0, 80);
-		const subject = String(input.subject ?? "").trim().slice(0, 120);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			let conversation = store.chatConversations.find((item) => item.customer_wa === wa);
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			if (!conversation) {
-				conversation = {
-					id: crypto.randomUUID(),
-					customer_wa: wa,
-					customer_name: name,
-					subject,
-					status: "open",
-					last_message_at: now,
-					created_at: now,
-					updated_at: now
-				};
-				store.chatConversations.push(conversation);
-			} else if (name) {
-				conversation.customer_name = name;
-				conversation.updated_at = now;
-			}
-			for (const member of [{
-				member_type: "customer",
-				member_ref: wa
-			}, {
-				member_type: "studio",
-				member_ref: "studio"
-			}]) if (!store.chatMembers.some((row) => row.conversation_id === conversation.id && row.member_type === member.member_type && row.member_ref === member.member_ref)) store.chatMembers.push({
-				conversation_id: conversation.id,
-				...member,
-				last_read_at: now,
-				joined_at: now
 			});
-			writeLocalStore(store);
-			return conversation;
-		}
-		const conversation = mapChatConversationRow((await sql.query(`insert into chat_conversations (id, customer_wa, customer_name, subject)
+			if (!settled) return null;
+			const order = await this.getOrderByCode(clean);
+			return order ? {
+				order,
+				newlySettled: settled === "new"
+			} : null;
+		},
+		async getOrCreateChatConversation(input) {
+			const wa = normalizeWA(input.customerWa);
+			if (!wa) throw new Error("Nomor WhatsApp tidak valid.");
+			const name = String(input.customerName ?? "").trim().slice(0, 80);
+			const subject = String(input.subject ?? "").trim().slice(0, 120);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				let conversation = store.chatConversations.find((item) => item.customer_wa === wa);
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				if (!conversation) {
+					conversation = {
+						id: crypto.randomUUID(),
+						customer_wa: wa,
+						customer_name: name,
+						subject,
+						status: "open",
+						last_message_at: now,
+						created_at: now,
+						updated_at: now
+					};
+					store.chatConversations.push(conversation);
+				} else if (name) {
+					conversation.customer_name = name;
+					conversation.updated_at = now;
+				}
+				for (const member of [{
+					member_type: "customer",
+					member_ref: wa
+				}, {
+					member_type: "studio",
+					member_ref: "studio"
+				}]) if (!store.chatMembers.some((row) => row.conversation_id === conversation.id && row.member_type === member.member_type && row.member_ref === member.member_ref)) store.chatMembers.push({
+					conversation_id: conversation.id,
+					...member,
+					last_read_at: now,
+					joined_at: now
+				});
+				writeLocalStore(store);
+				return conversation;
+			}
+			const conversation = mapChatConversationRow((await sql.query(`insert into chat_conversations (id, customer_wa, customer_name, subject)
        values ($1, $2, $3, $4)
        on conflict (customer_wa) do update set
          customer_name = case when excluded.customer_name <> '' then excluded.customer_name else chat_conversations.customer_name end,
          subject = case when excluded.subject <> '' then excluded.subject else chat_conversations.subject end,
          updated_at = now()
        returning *`, [
-			crypto.randomUUID(),
-			wa,
-			name,
-			subject
-		]))[0] ?? {});
-		await sql.query(`insert into chat_conversation_members (conversation_id, member_type, member_ref)
+				crypto.randomUUID(),
+				wa,
+				name,
+				subject
+			]))[0] ?? {});
+			await sql.query(`insert into chat_conversation_members (conversation_id, member_type, member_ref)
        values ($1, 'customer', $2), ($1, 'studio', 'studio')
        on conflict (conversation_id, member_type, member_ref) do nothing`, [conversation.id, wa]);
-		return conversation;
-	},
-	async getChatConversation(id) {
-		const clean = String(id ?? "").trim();
-		if (!clean) return null;
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().chatConversations.find((row) => row.id === clean) ?? null;
-		const rows = await sql.query("select * from chat_conversations where id = $1", [clean]);
-		return rows[0] ? mapChatConversationRow(rows[0]) : null;
-	},
-	async getChatUnreadCount(conversationId, viewer) {
-		const memberType = viewer.role === "admin" ? "studio" : "customer";
-		const sender = chatSenderFor(viewer);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const member = store.chatMembers.find((row) => row.conversation_id === conversationId && row.member_type === memberType && row.member_ref === viewer.ref);
-			const conversation = store.chatConversations.find((row) => row.id === conversationId);
-			const since = member?.last_read_at ?? conversation?.created_at ?? "";
-			return store.chatMessages.filter((message) => message.conversation_id === conversationId && message.sender !== sender && message.created_at > since).length;
-		}
-		const rows = await sql.query(`select count(*)::int as total
+			return conversation;
+		},
+		async getChatConversation(id) {
+			const clean = String(id ?? "").trim();
+			if (!clean) return null;
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().chatConversations.find((row) => row.id === clean) ?? null;
+			const rows = await sql.query("select * from chat_conversations where id = $1", [clean]);
+			return rows[0] ? mapChatConversationRow(rows[0]) : null;
+		},
+		async getChatUnreadCount(conversationId, viewer) {
+			const memberType = viewer.role === "admin" ? "studio" : "customer";
+			const sender = chatSenderFor(viewer);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const member = store.chatMembers.find((row) => row.conversation_id === conversationId && row.member_type === memberType && row.member_ref === viewer.ref);
+				const conversation = store.chatConversations.find((row) => row.id === conversationId);
+				const since = member?.last_read_at ?? conversation?.created_at ?? "";
+				return store.chatMessages.filter((message) => message.conversation_id === conversationId && message.sender !== sender && message.created_at > since).length;
+			}
+			const rows = await sql.query(`select count(*)::int as total
        from chat_messages m
        where m.conversation_id = $1
          and m.sender <> $2
@@ -6399,62 +6682,62 @@ var storeRepo = {
             where conversation_id = $1 and member_type = $3 and member_ref = $4),
            (select created_at from chat_conversations where id = $1)
          )`, [
-			conversationId,
-			sender,
-			memberType,
-			viewer.ref
-		]);
-		return Number(rows[0]?.total ?? 0);
-	},
-	async getChatConversationSummary(id, viewer) {
-		const conversation = await this.getChatConversation(id);
-		if (!conversation) return null;
-		const sql = await getReadySql();
-		let lastMessage = "";
-		let lastSender = null;
-		if (!sql) {
-			const messages = readLocalStore().chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-			const last = messages[messages.length - 1];
-			lastMessage = chatLastMessageLabel(last?.body ?? "", last?.attachment ?? null);
-			lastSender = last?.sender ?? null;
-		} else {
-			const rows = await sql.query(`select body, sender, attachment_code, attachment_name from chat_messages
-         where conversation_id = $1 order by id desc limit 1`, [conversation.id]);
-			lastMessage = chatLastMessageLabel(String(rows[0]?.body ?? ""), rows[0]?.attachment_code ? {
-				code: String(rows[0].attachment_code),
-				name: String(rows[0].attachment_name ?? "lampiran"),
-				mime: "",
-				size: 0
-			} : null);
-			lastSender = rows[0]?.sender === "studio" ? "studio" : rows[0] ? "customer" : null;
-		}
-		return {
-			...conversation,
-			unread_count: await this.getChatUnreadCount(conversation.id, viewer),
-			last_message: lastMessage,
-			last_sender: lastSender
-		};
-	},
-	async listChatConversations(viewer, limit = 100) {
-		const max = Math.max(1, Math.min(200, Math.floor(limit)));
-		const memberType = viewer.role === "admin" ? "studio" : "customer";
-		const sender = chatSenderFor(viewer);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			return store.chatConversations.filter((conversation) => viewer.role === "admin" || conversation.customer_wa === viewer.ref).sort((a, b) => b.last_message_at.localeCompare(a.last_message_at)).slice(0, max).map((conversation) => {
-				const messages = store.chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+				conversationId,
+				sender,
+				memberType,
+				viewer.ref
+			]);
+			return Number(rows[0]?.total ?? 0);
+		},
+		async getChatConversationSummary(id, viewer) {
+			const conversation = await this.getChatConversation(id);
+			if (!conversation) return null;
+			const sql = await getReadySql();
+			let lastMessage = "";
+			let lastSender = null;
+			if (!sql) {
+				const messages = readLocalStore().chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
 				const last = messages[messages.length - 1];
-				const since = store.chatMembers.find((row) => row.conversation_id === conversation.id && row.member_type === memberType && row.member_ref === viewer.ref)?.last_read_at ?? conversation.created_at;
-				return {
-					...conversation,
-					unread_count: messages.filter((message) => message.sender !== sender && message.created_at > since).length,
-					last_message: chatLastMessageLabel(last?.body ?? "", last?.attachment ?? null),
-					last_sender: last?.sender ?? null
-				};
-			});
-		}
-		return (await sql.query(`select c.*,
+				lastMessage = chatLastMessageLabel(last?.body ?? "", last?.attachment ?? null);
+				lastSender = last?.sender ?? null;
+			} else {
+				const rows = await sql.query(`select body, sender, attachment_code, attachment_name from chat_messages
+         where conversation_id = $1 order by id desc limit 1`, [conversation.id]);
+				lastMessage = chatLastMessageLabel(String(rows[0]?.body ?? ""), rows[0]?.attachment_code ? {
+					code: String(rows[0].attachment_code),
+					name: String(rows[0].attachment_name ?? "lampiran"),
+					mime: "",
+					size: 0
+				} : null);
+				lastSender = rows[0]?.sender === "studio" ? "studio" : rows[0] ? "customer" : null;
+			}
+			return {
+				...conversation,
+				unread_count: await this.getChatUnreadCount(conversation.id, viewer),
+				last_message: lastMessage,
+				last_sender: lastSender
+			};
+		},
+		async listChatConversations(viewer, limit = 100) {
+			const max = Math.max(1, Math.min(200, Math.floor(limit)));
+			const memberType = viewer.role === "admin" ? "studio" : "customer";
+			const sender = chatSenderFor(viewer);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				return store.chatConversations.filter((conversation) => viewer.role === "admin" || conversation.customer_wa === viewer.ref).sort((a, b) => b.last_message_at.localeCompare(a.last_message_at)).slice(0, max).map((conversation) => {
+					const messages = store.chatMessages.filter((message) => message.conversation_id === conversation.id).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+					const last = messages[messages.length - 1];
+					const since = store.chatMembers.find((row) => row.conversation_id === conversation.id && row.member_type === memberType && row.member_ref === viewer.ref)?.last_read_at ?? conversation.created_at;
+					return {
+						...conversation,
+						unread_count: messages.filter((message) => message.sender !== sender && message.created_at > since).length,
+						last_message: chatLastMessageLabel(last?.body ?? "", last?.attachment ?? null),
+						last_sender: last?.sender ?? null
+					};
+				});
+			}
+			return (await sql.query(`select c.*,
          coalesce((
            select count(*) from chat_messages m
            where m.conversation_id = c.id
@@ -6476,393 +6759,393 @@ var storeRepo = {
        where ($4 = '' or c.customer_wa = $4)
        order by c.last_message_at desc
        limit $5`, [
-			sender,
-			memberType,
-			viewer.ref,
-			viewer.role === "customer" ? viewer.ref : "",
-			max
-		])).map((row) => ({
-			...mapChatConversationRow(row),
-			unread_count: Number(row.unread_count ?? 0),
-			last_message: chatLastMessageLabel(String(row.last_message ?? ""), String(row.last_attachment_code ?? "") ? {
-				code: String(row.last_attachment_code),
-				name: String(row.last_attachment_name ?? "lampiran"),
-				mime: "",
-				size: 0
-			} : null),
-			last_sender: row.last_sender === "studio" ? "studio" : row.last_sender ? "customer" : null
-		}));
-	},
-	async listChatMessages(conversationId, viewer, options = {}) {
-		const conversation = await this.getChatConversationSummary(conversationId, viewer);
-		if (!conversation) return null;
-		const max = Math.max(1, Math.min(60, Math.floor(options.limit ?? 30)));
-		const before = String(options.beforeId ?? "").trim();
-		const sql = await getReadySql();
-		if (!sql) {
-			const ordered = readLocalStore().chatMessages.filter((message) => message.conversation_id === conversationId).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
-			const endIndex = before ? ordered.findIndex((message) => message.id === before) : ordered.length;
-			const cutoff = endIndex < 0 ? ordered.length : endIndex;
-			const start = Math.max(0, cutoff - max);
-			const messages = ordered.slice(start, cutoff);
+				sender,
+				memberType,
+				viewer.ref,
+				viewer.role === "customer" ? viewer.ref : "",
+				max
+			])).map((row) => ({
+				...mapChatConversationRow(row),
+				unread_count: Number(row.unread_count ?? 0),
+				last_message: chatLastMessageLabel(String(row.last_message ?? ""), String(row.last_attachment_code ?? "") ? {
+					code: String(row.last_attachment_code),
+					name: String(row.last_attachment_name ?? "lampiran"),
+					mime: "",
+					size: 0
+				} : null),
+				last_sender: row.last_sender === "studio" ? "studio" : row.last_sender ? "customer" : null
+			}));
+		},
+		async listChatMessages(conversationId, viewer, options = {}) {
+			const conversation = await this.getChatConversationSummary(conversationId, viewer);
+			if (!conversation) return null;
+			const max = Math.max(1, Math.min(60, Math.floor(options.limit ?? 30)));
+			const before = String(options.beforeId ?? "").trim();
+			const sql = await getReadySql();
+			if (!sql) {
+				const ordered = readLocalStore().chatMessages.filter((message) => message.conversation_id === conversationId).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+				const endIndex = before ? ordered.findIndex((message) => message.id === before) : ordered.length;
+				const cutoff = endIndex < 0 ? ordered.length : endIndex;
+				const start = Math.max(0, cutoff - max);
+				const messages = ordered.slice(start, cutoff);
+				return {
+					conversation,
+					messages,
+					next_cursor: start > 0 ? messages[0]?.id ?? null : null,
+					has_more: start > 0
+				};
+			}
+			const beforeNumeric = /^\d+$/.test(before) ? before : null;
+			const rows = await sql.query(`select * from chat_messages
+       where conversation_id = $1 and ($2::bigint is null or id < $2::bigint)
+       order by id desc limit $3`, [
+				conversationId,
+				beforeNumeric,
+				max + 1
+			]);
+			const hasMore = rows.length > max;
+			const messages = rows.slice(0, max).reverse().map((row) => mapChatMessageRow(row));
 			return {
 				conversation,
 				messages,
-				next_cursor: start > 0 ? messages[0]?.id ?? null : null,
-				has_more: start > 0
+				next_cursor: hasMore ? messages[0]?.id ?? null : null,
+				has_more: hasMore
 			};
-		}
-		const beforeNumeric = /^\d+$/.test(before) ? before : null;
-		const rows = await sql.query(`select * from chat_messages
-       where conversation_id = $1 and ($2::bigint is null or id < $2::bigint)
-       order by id desc limit $3`, [
-			conversationId,
-			beforeNumeric,
-			max + 1
-		]);
-		const hasMore = rows.length > max;
-		const messages = rows.slice(0, max).reverse().map((row) => mapChatMessageRow(row));
-		return {
-			conversation,
-			messages,
-			next_cursor: hasMore ? messages[0]?.id ?? null : null,
-			has_more: hasMore
-		};
-	},
-	async createChatMessage(input) {
-		const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
-		const clientMessageId = String(input.clientMessageId ?? "").trim().slice(0, 80) || null;
-		const attachment = input.attachment && input.attachment.code ? {
-			code: String(input.attachment.code).slice(0, 64),
-			name: String(input.attachment.name ?? "lampiran").slice(0, 160),
-			mime: String(input.attachment.mime ?? "application/octet-stream").slice(0, 120),
-			size: Math.max(0, Math.floor(Number(input.attachment.size ?? 0) || 0))
-		} : null;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			if (clientMessageId) {
-				const existing = store.chatMessages.find((message) => message.conversation_id === input.conversationId && message.client_message_id === clientMessageId);
-				if (existing) return {
-					message: existing,
-					created: false
+		},
+		async createChatMessage(input) {
+			const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+			const clientMessageId = String(input.clientMessageId ?? "").trim().slice(0, 80) || null;
+			const attachment = input.attachment && input.attachment.code ? {
+				code: String(input.attachment.code).slice(0, 64),
+				name: String(input.attachment.name ?? "lampiran").slice(0, 160),
+				mime: String(input.attachment.mime ?? "application/octet-stream").slice(0, 120),
+				size: Math.max(0, Math.floor(Number(input.attachment.size ?? 0) || 0))
+			} : null;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				if (clientMessageId) {
+					const existing = store.chatMessages.find((message) => message.conversation_id === input.conversationId && message.client_message_id === clientMessageId);
+					if (existing) return {
+						message: existing,
+						created: false
+					};
+				}
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				const message = {
+					id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+					conversation_id: input.conversationId,
+					sender: input.sender,
+					sender_name: String(input.senderName ?? "").trim().slice(0, 80),
+					body,
+					client_message_id: clientMessageId,
+					created_at: now,
+					attachment
+				};
+				store.chatMessages = [...store.chatMessages, message].slice(-2e4);
+				const conversation = store.chatConversations.find((row) => row.id === input.conversationId);
+				if (conversation) {
+					conversation.last_message_at = now;
+					conversation.updated_at = now;
+				}
+				writeLocalStore(store);
+				return {
+					message,
+					created: true
 				};
 			}
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			const message = {
-				id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-				conversation_id: input.conversationId,
-				sender: input.sender,
-				sender_name: String(input.senderName ?? "").trim().slice(0, 80),
-				body,
-				client_message_id: clientMessageId,
-				created_at: now,
-				attachment
-			};
-			store.chatMessages = [...store.chatMessages, message].slice(-2e4);
-			const conversation = store.chatConversations.find((row) => row.id === input.conversationId);
-			if (conversation) {
-				conversation.last_message_at = now;
-				conversation.updated_at = now;
-			}
-			writeLocalStore(store);
-			return {
-				message,
-				created: true
-			};
-		}
-		return sql.transaction(async (tx) => {
-			const rows = await tx.query(`insert into chat_messages
+			return sql.transaction(async (tx) => {
+				const rows = await tx.query(`insert into chat_messages
            (conversation_id, sender, sender_name, body, client_message_id,
             attachment_code, attachment_name, attachment_mime, attachment_size)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          on conflict (conversation_id, client_message_id)
            where client_message_id is not null do nothing
          returning *`, [
-				input.conversationId,
-				input.sender,
-				String(input.senderName ?? "").trim().slice(0, 80),
-				body,
-				clientMessageId,
-				attachment?.code ?? null,
-				attachment?.name ?? null,
-				attachment?.mime ?? null,
-				attachment?.size ?? null
-			]);
-			if (!rows[0]) return {
-				message: mapChatMessageRow((await tx.query(`select * from chat_messages
+					input.conversationId,
+					input.sender,
+					String(input.senderName ?? "").trim().slice(0, 80),
+					body,
+					clientMessageId,
+					attachment?.code ?? null,
+					attachment?.name ?? null,
+					attachment?.mime ?? null,
+					attachment?.size ?? null
+				]);
+				if (!rows[0]) return {
+					message: mapChatMessageRow((await tx.query(`select * from chat_messages
            where conversation_id = $1 and client_message_id = $2 limit 1`, [input.conversationId, clientMessageId]))[0] ?? {}),
-				created: false
-			};
-			await tx.query(`update chat_conversations
+					created: false
+				};
+				await tx.query(`update chat_conversations
          set last_message_at = now(), updated_at = now()
          where id = $1`, [input.conversationId]);
-			return {
-				message: mapChatMessageRow(rows[0]),
-				created: true
-			};
-		});
-	},
-	async markChatConversationRead(conversationId, viewer) {
-		const memberType = viewer.role === "admin" ? "studio" : "customer";
-		const before = await this.getChatUnreadCount(conversationId, viewer);
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			const member = store.chatMembers.find((row) => row.conversation_id === conversationId && row.member_type === memberType && row.member_ref === viewer.ref);
-			if (member) member.last_read_at = now;
-			else store.chatMembers.push({
-				conversation_id: conversationId,
-				member_type: memberType,
-				member_ref: viewer.ref,
-				last_read_at: now,
-				joined_at: now
+				return {
+					message: mapChatMessageRow(rows[0]),
+					created: true
+				};
 			});
-			writeLocalStore(store);
-			return before;
-		}
-		await sql.query(`insert into chat_conversation_members
+		},
+		async markChatConversationRead(conversationId, viewer) {
+			const memberType = viewer.role === "admin" ? "studio" : "customer";
+			const before = await this.getChatUnreadCount(conversationId, viewer);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				const member = store.chatMembers.find((row) => row.conversation_id === conversationId && row.member_type === memberType && row.member_ref === viewer.ref);
+				if (member) member.last_read_at = now;
+				else store.chatMembers.push({
+					conversation_id: conversationId,
+					member_type: memberType,
+					member_ref: viewer.ref,
+					last_read_at: now,
+					joined_at: now
+				});
+				writeLocalStore(store);
+				return before;
+			}
+			await sql.query(`insert into chat_conversation_members
          (conversation_id, member_type, member_ref, last_read_at)
        values ($1, $2, $3, now())
        on conflict (conversation_id, member_type, member_ref)
        do update set last_read_at = now()`, [
-			conversationId,
-			memberType,
-			viewer.ref
-		]);
-		return before;
-	},
-	async createNotification(input) {
-		const recipientRef = input.recipientType === "customer" ? normalizeWA(input.recipientRef) : input.recipientRef;
-		const title = String(input.title ?? "").trim().slice(0, 160);
-		const body = String(input.body ?? "").trim().slice(0, 500);
-		const dedupeKey = String(input.dedupeKey ?? "").trim().slice(0, 200) || null;
-		if (!recipientRef || !title) throw new Error("Notifikasi membutuhkan penerima dan judul.");
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			if (dedupeKey) {
-				const existing = store.notifications.find((row) => row.dedupe_key === dedupeKey);
-				if (existing) return {
-					notification: existing,
-					created: false
+				conversationId,
+				memberType,
+				viewer.ref
+			]);
+			return before;
+		},
+		async createNotification(input) {
+			const recipientRef = input.recipientType === "customer" ? normalizeWA(input.recipientRef) : input.recipientRef;
+			const title = String(input.title ?? "").trim().slice(0, 160);
+			const body = String(input.body ?? "").trim().slice(0, 500);
+			const dedupeKey = String(input.dedupeKey ?? "").trim().slice(0, 200) || null;
+			if (!recipientRef || !title) throw new Error("Notifikasi membutuhkan penerima dan judul.");
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				if (dedupeKey) {
+					const existing = store.notifications.find((row) => row.dedupe_key === dedupeKey);
+					if (existing) return {
+						notification: existing,
+						created: false
+					};
+				}
+				const notification = {
+					id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+					recipient_type: input.recipientType,
+					recipient_ref: recipientRef,
+					kind: input.kind,
+					title,
+					body,
+					resource_type: input.resourceType ?? null,
+					resource_id: input.resourceId ?? null,
+					dedupe_key: dedupeKey,
+					read_at: null,
+					created_at: (/* @__PURE__ */ new Date()).toISOString()
+				};
+				store.notifications = [notification, ...store.notifications].slice(0, 2e4);
+				writeLocalStore(store);
+				return {
+					notification,
+					created: true
 				};
 			}
-			const notification = {
-				id: `ntf-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-				recipient_type: input.recipientType,
-				recipient_ref: recipientRef,
-				kind: input.kind,
-				title,
-				body,
-				resource_type: input.resourceType ?? null,
-				resource_id: input.resourceId ?? null,
-				dedupe_key: dedupeKey,
-				read_at: null,
-				created_at: (/* @__PURE__ */ new Date()).toISOString()
-			};
-			store.notifications = [notification, ...store.notifications].slice(0, 2e4);
-			writeLocalStore(store);
-			return {
-				notification,
-				created: true
-			};
-		}
-		const rows = await sql.query(`insert into notifications
+			const rows = await sql.query(`insert into notifications
          (recipient_type, recipient_ref, kind, title, body, resource_type, resource_id, dedupe_key)
        values ($1, $2, $3, $4, $5, $6, $7, $8)
        on conflict (dedupe_key) where dedupe_key is not null do nothing
        returning *`, [
-			input.recipientType,
-			recipientRef,
-			input.kind,
-			title,
-			body,
-			input.resourceType ?? null,
-			input.resourceId ?? null,
-			dedupeKey
-		]);
-		if (rows[0]) return {
-			notification: mapNotificationRow(rows[0]),
-			created: true
-		};
-		return {
-			notification: mapNotificationRow((await sql.query("select * from notifications where dedupe_key = $1 limit 1", [dedupeKey]))[0] ?? {}),
-			created: false
-		};
-	},
-	async listNotifications(recipientType, recipientRef, options = {}) {
-		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
-		const max = Math.max(1, Math.min(50, Math.floor(options.limit ?? 20)));
-		const before = String(options.beforeId ?? "").trim();
-		const sql = await getReadySql();
-		if (!sql) {
-			const ordered = readLocalStore().notifications.filter((row) => row.recipient_type === recipientType && row.recipient_ref === ref).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
-			const start = before ? (() => {
-				const index = ordered.findIndex((row) => row.id === before);
-				return index < 0 ? ordered.length : index + 1;
-			})() : 0;
-			const items = ordered.slice(start, start + max);
-			return {
-				items,
-				next_cursor: start + max < ordered.length ? items[items.length - 1]?.id ?? null : null,
-				has_more: start + max < ordered.length,
-				unread: ordered.filter((row) => !row.read_at).length
+				input.recipientType,
+				recipientRef,
+				input.kind,
+				title,
+				body,
+				input.resourceType ?? null,
+				input.resourceId ?? null,
+				dedupeKey
+			]);
+			if (rows[0]) return {
+				notification: mapNotificationRow(rows[0]),
+				created: true
 			};
-		}
-		const beforeNumeric = /^\d+$/.test(before) ? before : null;
-		const rows = await sql.query(`select * from notifications
+			return {
+				notification: mapNotificationRow((await sql.query("select * from notifications where dedupe_key = $1 limit 1", [dedupeKey]))[0] ?? {}),
+				created: false
+			};
+		},
+		async listNotifications(recipientType, recipientRef, options = {}) {
+			const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+			const max = Math.max(1, Math.min(50, Math.floor(options.limit ?? 20)));
+			const before = String(options.beforeId ?? "").trim();
+			const sql = await getReadySql();
+			if (!sql) {
+				const ordered = readLocalStore().notifications.filter((row) => row.recipient_type === recipientType && row.recipient_ref === ref).sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+				const start = before ? (() => {
+					const index = ordered.findIndex((row) => row.id === before);
+					return index < 0 ? ordered.length : index + 1;
+				})() : 0;
+				const items = ordered.slice(start, start + max);
+				return {
+					items,
+					next_cursor: start + max < ordered.length ? items[items.length - 1]?.id ?? null : null,
+					has_more: start + max < ordered.length,
+					unread: ordered.filter((row) => !row.read_at).length
+				};
+			}
+			const beforeNumeric = /^\d+$/.test(before) ? before : null;
+			const rows = await sql.query(`select * from notifications
        where recipient_type = $1 and recipient_ref = $2
          and ($3::bigint is null or id < $3::bigint)
        order by id desc limit $4`, [
-			recipientType,
-			ref,
-			beforeNumeric,
-			max + 1
-		]);
-		const unreadRows = await sql.query(`select count(*)::int as total from notifications
+				recipientType,
+				ref,
+				beforeNumeric,
+				max + 1
+			]);
+			const unreadRows = await sql.query(`select count(*)::int as total from notifications
        where recipient_type = $1 and recipient_ref = $2 and read_at is null`, [recipientType, ref]);
-		const hasMore = rows.length > max;
-		const items = rows.slice(0, max).map((row) => mapNotificationRow(row));
-		return {
-			items,
-			next_cursor: hasMore ? items[items.length - 1]?.id ?? null : null,
-			has_more: hasMore,
-			unread: Number(unreadRows[0]?.total ?? 0)
-		};
-	},
-	async getUnreadNotificationCount(recipientType, recipientRef) {
-		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().notifications.filter((row) => row.recipient_type === recipientType && row.recipient_ref === ref && !row.read_at).length;
-		const rows = await sql.query(`select count(*)::int as total from notifications
+			const hasMore = rows.length > max;
+			const items = rows.slice(0, max).map((row) => mapNotificationRow(row));
+			return {
+				items,
+				next_cursor: hasMore ? items[items.length - 1]?.id ?? null : null,
+				has_more: hasMore,
+				unread: Number(unreadRows[0]?.total ?? 0)
+			};
+		},
+		async getUnreadNotificationCount(recipientType, recipientRef) {
+			const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().notifications.filter((row) => row.recipient_type === recipientType && row.recipient_ref === ref && !row.read_at).length;
+			const rows = await sql.query(`select count(*)::int as total from notifications
        where recipient_type = $1 and recipient_ref = $2 and read_at is null`, [recipientType, ref]);
-		return Number(rows[0]?.total ?? 0);
-	},
-	async markNotificationRead(id, recipientType, recipientRef) {
-		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const found = store.notifications.find((row) => row.id === id && row.recipient_type === recipientType && row.recipient_ref === ref);
-			if (!found) return false;
-			if (!found.read_at) {
-				found.read_at = (/* @__PURE__ */ new Date()).toISOString();
-				writeLocalStore(store);
+			return Number(rows[0]?.total ?? 0);
+		},
+		async markNotificationRead(id, recipientType, recipientRef) {
+			const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const found = store.notifications.find((row) => row.id === id && row.recipient_type === recipientType && row.recipient_ref === ref);
+				if (!found) return false;
+				if (!found.read_at) {
+					found.read_at = (/* @__PURE__ */ new Date()).toISOString();
+					writeLocalStore(store);
+				}
+				return true;
 			}
-			return true;
-		}
-		return (await sql.query(`update notifications set read_at = coalesce(read_at, now())
+			return (await sql.query(`update notifications set read_at = coalesce(read_at, now())
        where id = $1 and recipient_type = $2 and recipient_ref = $3
        returning id`, [
-			id,
-			recipientType,
-			ref
-		])).length > 0;
-	},
-	async markAllNotificationsRead(recipientType, recipientRef) {
-		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			let updated = 0;
-			for (const row of store.notifications) if (row.recipient_type === recipientType && row.recipient_ref === ref && !row.read_at) {
-				row.read_at = now;
-				updated += 1;
+				id,
+				recipientType,
+				ref
+			])).length > 0;
+		},
+		async markAllNotificationsRead(recipientType, recipientRef) {
+			const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				let updated = 0;
+				for (const row of store.notifications) if (row.recipient_type === recipientType && row.recipient_ref === ref && !row.read_at) {
+					row.read_at = now;
+					updated += 1;
+				}
+				if (updated > 0) writeLocalStore(store);
+				return updated;
 			}
-			if (updated > 0) writeLocalStore(store);
-			return updated;
-		}
-		return (await sql.query(`update notifications set read_at = now()
+			return (await sql.query(`update notifications set read_at = now()
        where recipient_type = $1 and recipient_ref = $2 and read_at is null
        returning id`, [recipientType, ref])).length;
-	},
-	async markChatNotificationsRead(conversationId, recipientType, recipientRef) {
-		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const now = (/* @__PURE__ */ new Date()).toISOString();
-			let updated = 0;
-			for (const row of store.notifications) if (row.recipient_type === recipientType && row.recipient_ref === ref && row.resource_type === "chat" && row.resource_id === conversationId && !row.read_at) {
-				row.read_at = now;
-				updated += 1;
+		},
+		async markChatNotificationsRead(conversationId, recipientType, recipientRef) {
+			const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const now = (/* @__PURE__ */ new Date()).toISOString();
+				let updated = 0;
+				for (const row of store.notifications) if (row.recipient_type === recipientType && row.recipient_ref === ref && row.resource_type === "chat" && row.resource_id === conversationId && !row.read_at) {
+					row.read_at = now;
+					updated += 1;
+				}
+				if (updated > 0) writeLocalStore(store);
+				return updated;
 			}
-			if (updated > 0) writeLocalStore(store);
-			return updated;
-		}
-		return (await sql.query(`update notifications set read_at = now()
+			return (await sql.query(`update notifications set read_at = now()
        where recipient_type = $1 and recipient_ref = $2
          and resource_type = 'chat' and resource_id = $3 and read_at is null
        returning id`, [
-			recipientType,
-			ref,
-			conversationId
-		])).length;
-	},
-	async getNotificationPreferences(recipientType, recipientRef) {
-		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
-		const defaults = {
-			in_app_enabled: true,
-			push_enabled: true,
-			quiet_hours_enabled: false,
-			quiet_start: "21:00",
-			quiet_end: "07:00",
-			timezone: "Asia/Jakarta"
-		};
-		const sql = await getReadySql();
-		if (!sql) {
-			const found = readLocalStore().notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
-			return {
-				in_app_enabled: found?.in_app_enabled ?? defaults.in_app_enabled,
-				push_enabled: found?.push_enabled ?? defaults.push_enabled,
-				quiet_hours_enabled: found?.quiet_hours_enabled ?? defaults.quiet_hours_enabled,
-				quiet_start: found?.quiet_start ?? defaults.quiet_start,
-				quiet_end: found?.quiet_end ?? defaults.quiet_end,
-				timezone: found?.timezone ?? defaults.timezone
+				recipientType,
+				ref,
+				conversationId
+			])).length;
+		},
+		async getNotificationPreferences(recipientType, recipientRef) {
+			const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+			const defaults = {
+				in_app_enabled: true,
+				push_enabled: true,
+				quiet_hours_enabled: false,
+				quiet_start: "21:00",
+				quiet_end: "07:00",
+				timezone: "Asia/Jakarta"
 			};
-		}
-		const row = (await sql.query(`select in_app_enabled, push_enabled,
+			const sql = await getReadySql();
+			if (!sql) {
+				const found = readLocalStore().notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
+				return {
+					in_app_enabled: found?.in_app_enabled ?? defaults.in_app_enabled,
+					push_enabled: found?.push_enabled ?? defaults.push_enabled,
+					quiet_hours_enabled: found?.quiet_hours_enabled ?? defaults.quiet_hours_enabled,
+					quiet_start: found?.quiet_start ?? defaults.quiet_start,
+					quiet_end: found?.quiet_end ?? defaults.quiet_end,
+					timezone: found?.timezone ?? defaults.timezone
+				};
+			}
+			const row = (await sql.query(`select in_app_enabled, push_enabled,
               quiet_hours_enabled, quiet_start, quiet_end, timezone
        from notification_preferences
        where recipient_type = $1 and recipient_ref = $2`, [recipientType, ref]))[0];
-		return {
-			in_app_enabled: row?.in_app_enabled ?? defaults.in_app_enabled,
-			push_enabled: row?.push_enabled ?? defaults.push_enabled,
-			quiet_hours_enabled: row?.quiet_hours_enabled ?? defaults.quiet_hours_enabled,
-			quiet_start: String(row?.quiet_start ?? defaults.quiet_start),
-			quiet_end: String(row?.quiet_end ?? defaults.quiet_end),
-			timezone: String(row?.timezone ?? defaults.timezone)
-		};
-	},
-	async saveNotificationPreferences(recipientType, recipientRef, preferences) {
-		const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
-		const previous = await this.getNotificationPreferences(recipientType, recipientRef);
-		const next = {
-			in_app_enabled: Boolean(preferences.in_app_enabled),
-			push_enabled: Boolean(preferences.push_enabled),
-			quiet_hours_enabled: Boolean(preferences.quiet_hours_enabled),
-			quiet_start: parseClock(preferences.quiet_start) ? preferences.quiet_start : previous.quiet_start,
-			quiet_end: parseClock(preferences.quiet_end) ? preferences.quiet_end : previous.quiet_end,
-			timezone: isValidTimezone(preferences.timezone) ? preferences.timezone : previous.timezone
-		};
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const existing = store.notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
-			if (existing) Object.assign(existing, next, { updated_at: (/* @__PURE__ */ new Date()).toISOString() });
-			else store.notificationPreferences.push({
-				recipient_type: recipientType,
-				recipient_ref: ref,
-				...next,
-				updated_at: (/* @__PURE__ */ new Date()).toISOString()
-			});
-			writeLocalStore(store);
-			return next;
-		}
-		await sql.query(`insert into notification_preferences
+			return {
+				in_app_enabled: row?.in_app_enabled ?? defaults.in_app_enabled,
+				push_enabled: row?.push_enabled ?? defaults.push_enabled,
+				quiet_hours_enabled: row?.quiet_hours_enabled ?? defaults.quiet_hours_enabled,
+				quiet_start: String(row?.quiet_start ?? defaults.quiet_start),
+				quiet_end: String(row?.quiet_end ?? defaults.quiet_end),
+				timezone: String(row?.timezone ?? defaults.timezone)
+			};
+		},
+		async saveNotificationPreferences(recipientType, recipientRef, preferences) {
+			const ref = recipientType === "customer" ? normalizeWA(recipientRef) : recipientRef;
+			const previous = await this.getNotificationPreferences(recipientType, recipientRef);
+			const next = {
+				in_app_enabled: Boolean(preferences.in_app_enabled),
+				push_enabled: Boolean(preferences.push_enabled),
+				quiet_hours_enabled: Boolean(preferences.quiet_hours_enabled),
+				quiet_start: parseClock(preferences.quiet_start) ? preferences.quiet_start : previous.quiet_start,
+				quiet_end: parseClock(preferences.quiet_end) ? preferences.quiet_end : previous.quiet_end,
+				timezone: isValidTimezone(preferences.timezone) ? preferences.timezone : previous.timezone
+			};
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const existing = store.notificationPreferences.find((row) => row.recipient_type === recipientType && row.recipient_ref === ref);
+				if (existing) Object.assign(existing, next, { updated_at: (/* @__PURE__ */ new Date()).toISOString() });
+				else store.notificationPreferences.push({
+					recipient_type: recipientType,
+					recipient_ref: ref,
+					...next,
+					updated_at: (/* @__PURE__ */ new Date()).toISOString()
+				});
+				writeLocalStore(store);
+				return next;
+			}
+			await sql.query(`insert into notification_preferences
          (recipient_type, recipient_ref, in_app_enabled, push_enabled,
           quiet_hours_enabled, quiet_start, quiet_end, timezone, updated_at)
        values ($1, $2, $3, $4, $5, $6, $7, $8, now())
@@ -6874,39 +7157,39 @@ var storeRepo = {
          quiet_end = excluded.quiet_end,
          timezone = excluded.timezone,
          updated_at = now()`, [
-			recipientType,
-			ref,
-			next.in_app_enabled,
-			next.push_enabled,
-			next.quiet_hours_enabled,
-			next.quiet_start,
-			next.quiet_end,
-			next.timezone
-		]);
-		return next;
-	},
-	async savePushSubscription(input) {
-		const now = (/* @__PURE__ */ new Date()).toISOString();
-		const customerWa = input.role === "customer" ? normalizeWA(input.customerWa ?? "") || null : null;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const existing = store.pushSubscriptions.find((s) => s.endpoint === input.endpoint);
-			const record = {
-				endpoint: input.endpoint,
-				p256dh: input.p256dh,
-				auth: input.auth,
-				role: input.role,
-				customer_wa: customerWa,
-				user_agent: String(input.userAgent ?? "").slice(0, 300),
-				created_at: existing?.created_at ?? now,
-				updated_at: now
-			};
-			store.pushSubscriptions = [record, ...store.pushSubscriptions.filter((s) => s.endpoint !== input.endpoint)].slice(0, 2e3);
-			writeLocalStore(store);
-			return record;
-		}
-		await sql.query(`insert into push_subscriptions (endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at)
+				recipientType,
+				ref,
+				next.in_app_enabled,
+				next.push_enabled,
+				next.quiet_hours_enabled,
+				next.quiet_start,
+				next.quiet_end,
+				next.timezone
+			]);
+			return next;
+		},
+		async savePushSubscription(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const customerWa = input.role === "customer" ? normalizeWA(input.customerWa ?? "") || null : null;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const existing = store.pushSubscriptions.find((s) => s.endpoint === input.endpoint);
+				const record = {
+					endpoint: input.endpoint,
+					p256dh: input.p256dh,
+					auth: input.auth,
+					role: input.role,
+					customer_wa: customerWa,
+					user_agent: String(input.userAgent ?? "").slice(0, 300),
+					created_at: existing?.created_at ?? now,
+					updated_at: now
+				};
+				store.pushSubscriptions = [record, ...store.pushSubscriptions.filter((s) => s.endpoint !== input.endpoint)].slice(0, 2e3);
+				writeLocalStore(store);
+				return record;
+			}
+			await sql.query(`insert into push_subscriptions (endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at)
        values ($1, $2, $3, $4, $5, $6, now(), now())
        on conflict (endpoint) do update set
          p256dh = excluded.p256dh,
@@ -6915,108 +7198,108 @@ var storeRepo = {
          customer_wa = excluded.customer_wa,
          user_agent = excluded.user_agent,
          updated_at = now()`, [
-			input.endpoint,
-			input.p256dh,
-			input.auth,
-			input.role,
-			customerWa,
-			String(input.userAgent ?? "").slice(0, 300)
-		]);
-		return {
-			endpoint: input.endpoint,
-			p256dh: input.p256dh,
-			auth: input.auth,
-			role: input.role,
-			customer_wa: customerWa,
-			user_agent: String(input.userAgent ?? "").slice(0, 300),
-			created_at: now,
-			updated_at: now
-		};
-	},
-	async getPushSubscriptions(role, customerWa) {
-		const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
-		if (role === "customer" && !cleanWa) return [];
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role && (role === "admin" || s.customer_wa === cleanWa));
-		return (await sql.query(role === "customer" ? `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
+				input.endpoint,
+				input.p256dh,
+				input.auth,
+				input.role,
+				customerWa,
+				String(input.userAgent ?? "").slice(0, 300)
+			]);
+			return {
+				endpoint: input.endpoint,
+				p256dh: input.p256dh,
+				auth: input.auth,
+				role: input.role,
+				customer_wa: customerWa,
+				user_agent: String(input.userAgent ?? "").slice(0, 300),
+				created_at: now,
+				updated_at: now
+			};
+		},
+		async getPushSubscriptions(role, customerWa) {
+			const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
+			if (role === "customer" && !cleanWa) return [];
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role && (role === "admin" || s.customer_wa === cleanWa));
+			return (await sql.query(role === "customer" ? `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
            from push_subscriptions where role = $1 and customer_wa = $2
            order by updated_at desc limit 2000` : `select endpoint, p256dh, auth, role, customer_wa, user_agent, created_at, updated_at
            from push_subscriptions where role = $1 order by updated_at desc limit 2000`, role === "customer" ? [role, cleanWa] : [role])).map((row) => ({
-			endpoint: String(row.endpoint),
-			p256dh: String(row.p256dh),
-			auth: String(row.auth),
-			role: row.role === "admin" ? "admin" : "customer",
-			customer_wa: row.customer_wa ? String(row.customer_wa) : null,
-			user_agent: String(row.user_agent ?? ""),
-			created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-			updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
-		}));
-	},
-	async deletePushSubscription(endpoint, role, customerWa) {
-		const cleanEndpoint = String(endpoint ?? "").trim();
-		if (!cleanEndpoint) return 0;
-		const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
-		if (role === "customer" && !cleanWa) return 0;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const before = store.pushSubscriptions.length;
-			store.pushSubscriptions = store.pushSubscriptions.filter((s) => {
-				if (s.endpoint !== cleanEndpoint) return true;
-				if (role && s.role !== role) return true;
-				if (role === "customer" && s.customer_wa !== cleanWa) return true;
-				return false;
-			});
-			const removed = before - store.pushSubscriptions.length;
-			if (removed > 0) writeLocalStore(store);
-			return removed;
-		}
-		const clauses = ["endpoint = $1"];
-		const params = [cleanEndpoint];
-		if (role) {
-			params.push(role);
-			clauses.push(`role = $${params.length}`);
-		}
-		if (role === "customer") {
-			params.push(cleanWa);
-			clauses.push(`customer_wa = $${params.length}`);
-		}
-		return (await sql.query(`delete from push_subscriptions where ${clauses.join(" and ")} returning endpoint`, params)).length;
-	},
-	async countPushSubscriptions(role) {
-		const sql = await getReadySql();
-		if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role).length;
-		const rows = await sql.query(`select count(*)::int as total from push_subscriptions where role = $1`, [role]);
-		return Number(rows[0]?.total ?? 0);
-	},
-	async enqueueWaOutbox(to, content, idempotencyKey, ok, err) {
-		const sql = await getReadySql();
-		if (!sql) return;
-		await sql.query(`insert into wa_outbox (to_number, content, status, attempts, last_error, idempotency_key, sent_at)
+				endpoint: String(row.endpoint),
+				p256dh: String(row.p256dh),
+				auth: String(row.auth),
+				role: row.role === "admin" ? "admin" : "customer",
+				customer_wa: row.customer_wa ? String(row.customer_wa) : null,
+				user_agent: String(row.user_agent ?? ""),
+				created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+				updated_at: new Date(String(row.updated_at ?? Date.now())).toISOString()
+			}));
+		},
+		async deletePushSubscription(endpoint, role, customerWa) {
+			const cleanEndpoint = String(endpoint ?? "").trim();
+			if (!cleanEndpoint) return 0;
+			const cleanWa = role === "customer" ? normalizeWA(customerWa ?? "") : "";
+			if (role === "customer" && !cleanWa) return 0;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const before = store.pushSubscriptions.length;
+				store.pushSubscriptions = store.pushSubscriptions.filter((s) => {
+					if (s.endpoint !== cleanEndpoint) return true;
+					if (role && s.role !== role) return true;
+					if (role === "customer" && s.customer_wa !== cleanWa) return true;
+					return false;
+				});
+				const removed = before - store.pushSubscriptions.length;
+				if (removed > 0) writeLocalStore(store);
+				return removed;
+			}
+			const clauses = ["endpoint = $1"];
+			const params = [cleanEndpoint];
+			if (role) {
+				params.push(role);
+				clauses.push(`role = $${params.length}`);
+			}
+			if (role === "customer") {
+				params.push(cleanWa);
+				clauses.push(`customer_wa = $${params.length}`);
+			}
+			return (await sql.query(`delete from push_subscriptions where ${clauses.join(" and ")} returning endpoint`, params)).length;
+		},
+		async countPushSubscriptions(role) {
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().pushSubscriptions.filter((s) => s.role === role).length;
+			const rows = await sql.query(`select count(*)::int as total from push_subscriptions where role = $1`, [role]);
+			return Number(rows[0]?.total ?? 0);
+		},
+		async enqueueWaOutbox(to, content, idempotencyKey, ok, err) {
+			const sql = await getReadySql();
+			if (!sql) return;
+			await sql.query(`insert into wa_outbox (to_number, content, status, attempts, last_error, idempotency_key, sent_at)
          values ($1, $2, $3, 1, $4, $5, $6)
          on conflict (idempotency_key) where idempotency_key is not null do nothing`, [
-			to,
-			content.slice(0, 4e3),
-			ok ? "sent" : "pending",
-			err ? err.slice(0, 500) : null,
-			idempotencyKey,
-			ok ? (/* @__PURE__ */ new Date()).toISOString() : null
-		]).catch(() => void 0);
-	},
-	async enqueueQuietPush(record) {
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const queue = store.quietPushQueue ?? [];
-			const previous = queue.find((r) => r.recipient_type === record.recipient_type && r.recipient_ref === record.recipient_ref && r.tag === record.tag);
-			store.quietPushQueue = [...queue.filter((r) => !(r.recipient_type === record.recipient_type && r.recipient_ref === record.recipient_ref && r.tag === record.tag)), {
-				...record,
-				suppressed_count: (previous?.suppressed_count ?? 0) + record.suppressed_count
-			}].slice(-500);
-			writeLocalStore(store);
-			return;
-		}
-		await sql.query(`insert into quiet_push_queue
+				to,
+				content.slice(0, 4e3),
+				ok ? "sent" : "pending",
+				err ? err.slice(0, 500) : null,
+				idempotencyKey,
+				ok ? (/* @__PURE__ */ new Date()).toISOString() : null
+			]).catch(() => void 0);
+		},
+		async enqueueQuietPush(record) {
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const queue = store.quietPushQueue ?? [];
+				const previous = queue.find((r) => r.recipient_type === record.recipient_type && r.recipient_ref === record.recipient_ref && r.tag === record.tag);
+				store.quietPushQueue = [...queue.filter((r) => !(r.recipient_type === record.recipient_type && r.recipient_ref === record.recipient_ref && r.tag === record.tag)), {
+					...record,
+					suppressed_count: (previous?.suppressed_count ?? 0) + record.suppressed_count
+				}].slice(-500);
+				writeLocalStore(store);
+				return;
+			}
+			await sql.query(`insert into quiet_push_queue
            (recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at)
          values ($1, $2, $3, $4, $5, $6, 1, $7)
          on conflict (recipient_type, recipient_ref, tag) do update set
@@ -7025,134 +7308,135 @@ var storeRepo = {
            url = excluded.url,
            suppressed_count = quiet_push_queue.suppressed_count + 1,
            next_attempt_at = excluded.next_attempt_at`, [
-			record.recipient_type,
-			record.recipient_ref,
-			record.title.slice(0, 120),
-			record.body.slice(0, 500),
-			record.url.slice(0, 300),
-			record.tag,
-			record.next_attempt_at
-		]).catch(() => void 0);
-	},
-	/**
-	* Tunda entri yang sudah ada tanpa mengubah isi atau `suppressed_count`.
-	* Dipakai saat jam tenang ternyata belum berakhir.
-	*/
-	async deferQuietPush(entries, nextAttemptAt) {
-		if (entries.length === 0) return 0;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
+				record.recipient_type,
+				record.recipient_ref,
+				record.title.slice(0, 120),
+				record.body.slice(0, 500),
+				record.url.slice(0, 300),
+				record.tag,
+				record.next_attempt_at
+			]).catch(() => void 0);
+		},
+		/**
+		* Tunda entri yang sudah ada tanpa mengubah isi atau `suppressed_count`.
+		* Dipakai saat jam tenang ternyata belum berakhir.
+		*/
+		async deferQuietPush(entries, nextAttemptAt) {
+			if (entries.length === 0) return 0;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				let changed = 0;
+				store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
+					if (!entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag)) return r;
+					changed += 1;
+					return {
+						...r,
+						next_attempt_at: nextAttemptAt
+					};
+				});
+				if (changed > 0) writeLocalStore(store);
+				return changed;
+			}
 			let changed = 0;
-			store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
-				if (!entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag)) return r;
-				changed += 1;
-				return {
-					...r,
-					next_attempt_at: nextAttemptAt
-				};
-			});
-			if (changed > 0) writeLocalStore(store);
-			return changed;
-		}
-		let changed = 0;
-		for (const entry of entries) {
-			const rows = await sql.query(`update quiet_push_queue
+			for (const entry of entries) {
+				const rows = await sql.query(`update quiet_push_queue
             set next_attempt_at = $4
           where recipient_type = $1 and recipient_ref = $2 and tag = $3
           returning id`, [
-				entry.recipient_type,
-				entry.recipient_ref,
-				entry.tag,
-				nextAttemptAt
-			]);
-			changed += rows.length;
-		}
-		return changed;
-	},
-	async listDueQuietPush(now, limit = 50) {
-		const sql = await getReadySql();
-		if (!sql) return (readLocalStore().quietPushQueue ?? []).filter((r) => new Date(r.next_attempt_at).getTime() <= now.getTime()).sort((a, b) => a.next_attempt_at.localeCompare(b.next_attempt_at)).slice(0, limit);
-		return (await sql.query(`select recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at
+					entry.recipient_type,
+					entry.recipient_ref,
+					entry.tag,
+					nextAttemptAt
+				]);
+				changed += rows.length;
+			}
+			return changed;
+		},
+		async listDueQuietPush(now, limit = 50) {
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().quietPushQueue ?? []).filter((r) => new Date(r.next_attempt_at).getTime() <= now.getTime()).sort((a, b) => a.next_attempt_at.localeCompare(b.next_attempt_at)).slice(0, limit);
+			return (await sql.query(`select recipient_type, recipient_ref, title, body, url, tag, suppressed_count, next_attempt_at
          from quiet_push_queue
         where next_attempt_at <= $1
         order by next_attempt_at asc
         limit $2`, [now.toISOString(), limit])).map((row) => ({
-			recipient_type: row.recipient_type === "admin" ? "admin" : "customer",
-			recipient_ref: String(row.recipient_ref),
-			title: String(row.title),
-			body: String(row.body),
-			url: String(row.url),
-			tag: String(row.tag),
-			suppressed_count: Number(row.suppressed_count ?? 1),
-			attempts: Number(row.attempts ?? 0),
-			next_attempt_at: new Date(String(row.next_attempt_at)).toISOString()
-		}));
-	},
-	/**
-	* Catat percobaan kirim yang gagal. Entri tetap disimpan supaya bisa dicoba
-	* lagi, tetapi `attempts` dinaikkan agar antrean tidak berputar tanpa akhir
-	* ketika endpoint-nya memang mati permanen (`drainQuietQueue` membuangnya
-	* setelah beberapa percobaan).
-	*/
-	async markQuietPushFailed(entries, retryAt) {
-		if (entries.length === 0) return 0;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
+				recipient_type: row.recipient_type === "admin" ? "admin" : "customer",
+				recipient_ref: String(row.recipient_ref),
+				title: String(row.title),
+				body: String(row.body),
+				url: String(row.url),
+				tag: String(row.tag),
+				suppressed_count: Number(row.suppressed_count ?? 1),
+				attempts: Number(row.attempts ?? 0),
+				next_attempt_at: new Date(String(row.next_attempt_at)).toISOString()
+			}));
+		},
+		/**
+		* Catat percobaan kirim yang gagal. Entri tetap disimpan supaya bisa dicoba
+		* lagi, tetapi `attempts` dinaikkan agar antrean tidak berputar tanpa akhir
+		* ketika endpoint-nya memang mati permanen (`drainQuietQueue` membuangnya
+		* setelah beberapa percobaan).
+		*/
+		async markQuietPushFailed(entries, retryAt) {
+			if (entries.length === 0) return 0;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				let changed = 0;
+				store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
+					if (!entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag)) return r;
+					changed += 1;
+					return {
+						...r,
+						attempts: (r.attempts ?? 0) + 1,
+						next_attempt_at: retryAt
+					};
+				});
+				if (changed > 0) writeLocalStore(store);
+				return changed;
+			}
 			let changed = 0;
-			store.quietPushQueue = (store.quietPushQueue ?? []).map((r) => {
-				if (!entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag)) return r;
-				changed += 1;
-				return {
-					...r,
-					attempts: (r.attempts ?? 0) + 1,
-					next_attempt_at: retryAt
-				};
-			});
-			if (changed > 0) writeLocalStore(store);
-			return changed;
-		}
-		let changed = 0;
-		for (const entry of entries) {
-			const rows = await sql.query(`update quiet_push_queue
+			for (const entry of entries) {
+				const rows = await sql.query(`update quiet_push_queue
             set attempts = attempts + 1, next_attempt_at = $4
           where recipient_type = $1 and recipient_ref = $2 and tag = $3
           returning id`, [
-				entry.recipient_type,
-				entry.recipient_ref,
-				entry.tag,
-				retryAt
-			]);
-			changed += rows.length;
-		}
-		return changed;
-	},
-	async deleteQuietPush(entries) {
-		if (entries.length === 0) return 0;
-		const sql = await getReadySql();
-		if (!sql) {
-			const store = readLocalStore();
-			const before = (store.quietPushQueue ?? []).length;
-			store.quietPushQueue = (store.quietPushQueue ?? []).filter((r) => !entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag));
-			const removed = before - store.quietPushQueue.length;
-			if (removed > 0) writeLocalStore(store);
-			return removed;
-		}
-		let removed = 0;
-		for (const entry of entries) {
-			const rows = await sql.query(`delete from quiet_push_queue
+					entry.recipient_type,
+					entry.recipient_ref,
+					entry.tag,
+					retryAt
+				]);
+				changed += rows.length;
+			}
+			return changed;
+		},
+		async deleteQuietPush(entries) {
+			if (entries.length === 0) return 0;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const before = (store.quietPushQueue ?? []).length;
+				store.quietPushQueue = (store.quietPushQueue ?? []).filter((r) => !entries.some((e) => e.recipient_type === r.recipient_type && e.recipient_ref === r.recipient_ref && e.tag === r.tag));
+				const removed = before - store.quietPushQueue.length;
+				if (removed > 0) writeLocalStore(store);
+				return removed;
+			}
+			let removed = 0;
+			for (const entry of entries) {
+				const rows = await sql.query(`delete from quiet_push_queue
           where recipient_type = $1 and recipient_ref = $2 and tag = $3
           returning tag`, [
-				entry.recipient_type,
-				entry.recipient_ref,
-				entry.tag
-			]);
-			removed += rows.length;
+					entry.recipient_type,
+					entry.recipient_ref,
+					entry.tag
+				]);
+				removed += rows.length;
+			}
+			return removed;
 		}
-		return removed;
-	}
-};
+	};
+}));
 // server/lib/vapid.ts
 /**
 * Kunci VAPID untuk Web Push.
@@ -7170,6 +7454,8 @@ var storeRepo = {
 *
 * Kunci privat tidak pernah keluar dari server.
 */
+init_env();
+init_store();
 var SECRET_KEY = "vapid_keys";
 var cached = null;
 var inflight = null;
@@ -7443,7 +7729,6 @@ function studioCapacity(orders, options = {}) {
 		updatedAt: now.toISOString()
 	};
 }
-// src/lib/pricing.ts
 var MAX_COUNT_PIECES = 1e4;
 /** Opsi tarif untuk grup select_type 'count' (opsi aktif pertama). */
 function countGroupOption(group) {
@@ -7830,6 +8115,7 @@ function calculatePromoDiscount(promo, subtotal) {
 *   limiter jatuh kembali ke MemoryStore. Rate limiting tidak boleh membuat
 *   endpoint gagal total hanya karena database bermasalah.
 */
+init_store();
 /** 1 dari sekian permintaan melakukan pembersihan baris kedaluwarsa. */
 var CLEANUP_EVERY = 50;
 /**
@@ -8100,13 +8386,15 @@ function webhookLimiter() {
 	});
 }
 // server/routes/public.ts
+init_env();
+init_store();
 /** Metadata artefak yang sedang berjalan; konstanta diisi plugin Vite. */
 function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "897245e8",
-		builtAt: "2026-12-18T14:38:28.388Z",
+		commit: "6fc972e6",
+		builtAt: "2026-12-19T03:53:05.174Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -8211,6 +8499,7 @@ function mountPublicRoutes(app) {
 	});
 }
 // server/gateways/whatsapp.ts
+init_env();
 var FONNTE_BASE = "https://api.fonnte.com";
 var META_GRAPH_BASE = "https://graph.facebook.com";
 var MAX_LENGTH = 4e3;
@@ -8439,17 +8728,7 @@ function verifyMetaSignature(rawBody, signatureHeader) {
 	return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 // src/lib/quiet-hours-window.ts
-/**
-* Kapan jam tenang *berakhir* — dipakai UI dan antrean kirim ulang.
-*
-* `isWithinQuietHours` hanya menjawab "sekarang di dalam atau di luar". UI perlu
-* kalimat yang lebih manusiawi ("Push ditahan sampai 07.00"), dan antrean perlu
-* tahu kapan harus mengirim ulang. Keduanya butuh perhitungan yang sama, jadi
-* ditaruh di satu tempat alih-alih diduplikasi dan menyimpang.
-*
-* Zona waktu adalah zona penerima, bukan zona server (lihat catatan di
-* `quiet-hours.ts`). Vercel berjalan di UTC.
-*/
+init_quiet_hours();
 /** Bagian tanggal/jam pada zona tertentu. */
 function partsInZone(now, timeZone) {
 	try {
@@ -8514,6 +8793,8 @@ function quietHoursEnd(now, prefs, isInside) {
 * Jembatan event pesanan -> Web Push. Semua kegagalan notifikasi ditelan
 * agar alur utama pesanan/pembayaran tidak pernah ikut gagal.
 */
+init_store();
+init_quiet_hours();
 var EMPTY$1 = {
 	configured: false,
 	sent: 0,
@@ -8654,7 +8935,6 @@ function cancelRequestBlocker(order) {
 	if (order.cancel_requested_at) return "Permintaan pembatalan sedang menunggu tinjauan admin.";
 	return null;
 }
-// src/lib/customer.ts
 var WA_SHAPE_RE = /^\+?[\d\s().-]{6,}$/;
 /**
 * Membaca input bebas dari pelanggan: kode pesanan, nomor WA, atau nama.
@@ -8760,35 +9040,7 @@ function toCustomerPortalOrder(order) {
 	};
 }
 // server/lib/admin-sessions.ts
-/**
-* Pencabutan sesi admin — membuat logout benar-benar mengakhiri sesi.
-*
-* MASALAH YANG DIPERBAIKI (terbukti di server lokal, bukan dugaan):
-*   login -> token dipakai /api/admin/integrations (200) -> POST logout ->
-*   token yang SAMA masih 200. Token HMAC stateless berlaku 7 hari, jadi token
-*   yang bocor dari perangkat yang lupa logout tetap berguna sepekan penuh.
-*
-* DESAIN — kenapa ada cache di memori:
-* `verifyAdminHeader()` dipanggil di 62 tempat dan semuanya SINKRON. Mengubah
-* semua pemanggil menjadi async berarti menyentuh hampir setiap rute sekaligus
-* — risiko besar untuk manfaat yang tidak sepadan. Jadi:
-*
-*   - Setiap token membawa `jti` (penanda unik) yang ikut ditandatangani.
-*   - Saat logout, `jti` dicatat sebagai dicabut di tabel `admin_sessions`
-*     (migrasi 0008) DAN dimasukkan ke cache memori proses ini.
-*   - `isTokenRevoked()` sinkron dan memeriksa cache itu.
-*
-* Konsekuensi yang harus jujur disebut: di lingkungan serverless, proses lain
-* yang tidak menerima request logout tidak otomatis tahu. Untuk menutup celah
-* itu, cache diisi ulang dari database secara berkala (lihat
-* `refreshRevokedFromDatabase`), sehingga pencabutan menyebar dalam hitungan
-* detik, bukan seketika. Untuk penyebaran seketika, dibutuhkan pub/sub yang
-* butuh ABLY_API_KEY (terblokir pemilik). Jeda singkat ini jauh lebih baik
-* daripada tidak bisa logout sama sekali.
-*
-* Token LAMA tanpa `jti` tetap berlaku: tidak ada pengguna yang terkunci saat
-* pembaruan ini dipasang, dan token semacam itu tidak bisa dicabut.
-*/
+init_store();
 var cache = {
 	jtis: /* @__PURE__ */ new Set(),
 	loadedAt: 0
@@ -8877,6 +9129,7 @@ function notFound(res, error = "Sumber tidak ditemukan.") {
 * Token TIDAK memuat data pribadi: yang ditandatangani adalah hash nomor,
 * bukan nomor itu sendiri.
 */
+init_env();
 /** Umur sesi pelanggan. Cukup panjang untuk satu kunjungan, cukup pendek untuk dicabut. */
 var CUSTOMER_SESSION_TTL_MS = 432e5;
 var CUSTOMER_SESSION_COOKIE = "intorma_customer";
@@ -8996,11 +9249,100 @@ function customerSessionCookie(token) {
 	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
 	return `${CUSTOMER_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
+// src/lib/rbac.ts
+/**
+* Fondasi RBAC (Phase 1 roadmap PMS).
+*
+* Role berasal dari server/database. Konstanta ini hanya definisi stabil
+* untuk dipakai UI + server; tidak memberi akses dengan sendirinya.
+*/
+var ROLE_KEYS = [
+	"OWNER",
+	"ADMIN",
+	"DESIGNER",
+	"PRODUCTION",
+	"INVENTORY_QC"
+];
+var ROLE_PERMISSIONS = {
+	OWNER: [
+		"dashboard:own",
+		"dashboard:all",
+		"tools:creative",
+		"spk:draft",
+		"spk:submit",
+		"order:review",
+		"payment:confirm",
+		"design:final_check",
+		"production:view_queue",
+		"production:update",
+		"inventory:manage",
+		"qc:manage",
+		"pickup:manage",
+		"whatsapp:send",
+		"reviews:manage",
+		"users:manage",
+		"settings:manage"
+	],
+	ADMIN: [
+		"dashboard:own",
+		"order:review",
+		"payment:confirm",
+		"production:view_queue",
+		"whatsapp:send",
+		"reviews:manage"
+	],
+	DESIGNER: [
+		"dashboard:own",
+		"tools:creative",
+		"spk:draft",
+		"spk:submit",
+		"design:final_check",
+		"production:view_queue"
+	],
+	PRODUCTION: [
+		"dashboard:own",
+		"production:view_queue",
+		"production:update"
+	],
+	INVENTORY_QC: [
+		"dashboard:own",
+		"production:view_queue",
+		"inventory:manage",
+		"qc:manage",
+		"pickup:manage",
+		"whatsapp:send"
+	]
+};
+function isRoleKey(value) {
+	return typeof value === "string" && ROLE_KEYS.includes(value);
+}
+function roleHasPermission(role, permission) {
+	return ROLE_PERMISSIONS[role].includes(permission);
+}
+function rolesHavePermission(roles, permission) {
+	return roles.some((r) => roleHasPermission(r, permission));
+}
+function getPermissionsForRoles(roles) {
+	const normalized = roles.map((r) => normalizeRole(r)).filter((r) => Boolean(r));
+	const set = /* @__PURE__ */ new Set();
+	for (const role of normalized) for (const p of ROLE_PERMISSIONS[role]) set.add(p);
+	return Array.from(set);
+}
+/** Normalisasi role legacy (admin token lama / string bebas) ke RoleKey. */
+function normalizeRole(value) {
+	if (typeof value !== "string") return null;
+	const upper = value.trim().toUpperCase();
+	if (isRoleKey(upper)) return upper;
+	if (upper === "ADMIN" || upper === "STAFF") return "ADMIN";
+	if (upper === "OWNER" || upper === "PEMILIK") return "OWNER";
+	return null;
+}
 // server/lib/middleware.ts
 /**
 * Express middleware bersama: admin auth check, customer ownership check,
 * request body shape validation.
 */
+init_env();
 function timingSafeEqualStr(a, b) {
 	const ab = Buffer.from(a);
 	const bb = Buffer.from(b);
@@ -9069,6 +9411,54 @@ function verifyAdminHeader(req) {
 		ok: true,
 		actor,
 		jti
+	};
+}
+/**
+* Resolusi role untuk request admin.
+*
+* Prioritas:
+* 1. req.adminRoles (sudah dimuat middleware)
+* 2. pemetaan role di store (DB)
+* 3. fallback OWNER untuk kompatibilitas admin lama
+*/
+async function resolveAdminRoles(req) {
+	const actor = req.adminActor;
+	const explicit = req.adminRoles;
+	if (Array.isArray(explicit)) {
+		const roles = explicit.map(normalizeRole).filter((r) => Boolean(r));
+		if (roles.length > 0) {
+			req.adminRoles = roles;
+			return roles;
+		}
+	}
+	if (!actor) return [];
+	try {
+		const { storeRepo } = await Promise.resolve().then(() => (init_store(), store_exports));
+		const roles = (await storeRepo.getAdminRoles(actor)).map(normalizeRole).filter((r) => Boolean(r));
+		const resolved = roles.length > 0 ? roles : ["OWNER"];
+		req.adminRoles = resolved;
+		return resolved;
+	} catch {
+		return ["OWNER"];
+	}
+}
+/** Helper inline untuk handler yang belum memakai middleware chain. */
+async function checkAdminPermission(req, res, permission) {
+	const auth = verifyAdminHeader(req);
+	if (!auth.ok) {
+		unauthorized(res, "Token admin tidak valid atau kedaluwarsa.");
+		return null;
+	}
+	req.adminActor = auth.actor;
+	req.adminJti = auth.jti;
+	const roles = await resolveAdminRoles(req);
+	if (!rolesHavePermission(roles, permission)) {
+		forbidden(res, "Akses ditolak: role Anda tidak memiliki izin untuk tindakan ini.");
+		return null;
+	}
+	return {
+		...auth,
+		roles
 	};
 }
 // server/lib/request-schemas.ts
@@ -9144,6 +9534,11 @@ var driveUploadInitRequestSchema = z.object({
 });
 var driveUploadFinalizeRequestSchema = z.object({ driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "ID file Google Drive tidak valid.") });
 // server/routes/orders.ts
+init_env();
+init_store();
+init_gateway_config();
+init_proofs();
+init_messages();
 function mountOrderRoutes(app) {
 	app.post("/api/orders", writeLimiter(), async (req, res) => {
 		const parsedBody = createOrderRequestSchema.safeParse(req.body);
@@ -9569,7 +9964,19 @@ function mountOrderRoutes(app) {
 	});
 }
 // server/gateways/midtrans.ts
+init_env();
+init_gateway_config();
 var EXPIRY_MINUTES = 60;
+/** Parse waktu kedaluwarsa Midtrans ("yyyy-MM-dd HH:mm:ss" WIB) dengan aman. */
+function parseMidtransExpiry(raw, nowMs = Date.now()) {
+	if (raw) {
+		const normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
+		const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized);
+		const parsed = Date.parse(hasZone ? normalized : `${normalized}+07:00`);
+		if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+	}
+	return new Date(nowMs + EXPIRY_MINUTES * 6e4).toISOString();
+}
 function midtransBaseUrl() {
 	return getEnv().midtrans.environment === "production" ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com";
 }
@@ -9627,7 +10034,10 @@ async function createMidtransCharge(order, method, attempt = 1) {
 		signal: AbortSignal.timeout(2e4)
 	});
 	const data = await response.json().catch(() => null);
-	if (!response.ok || !data?.transaction_id || !data.transaction_status) throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
+	if (!response.ok || !data?.transaction_id || !data.transaction_status) {
+		const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
+		throw new Error(`Midtrans menolak permintaan: ${detail}`);
+	}
 	const qrString = data.qr_string;
 	let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
 	if (!qrDataUrl && method === "qris") {
@@ -9644,7 +10054,7 @@ async function createMidtransCharge(order, method, attempt = 1) {
 		}
 	}
 	const va = data.va_numbers?.[0];
-	const expiresAt = data.expiry_time ? (/* @__PURE__ */ new Date(data.expiry_time.replace(" ", "T") + "+07:00")).toISOString() : new Date(Date.now() + EXPIRY_MINUTES * 6e4).toISOString();
+	const expiresAt = parseMidtransExpiry(data.expiry_time);
 	return {
 		method,
 		transactionId: data.transaction_id,
@@ -9688,10 +10098,18 @@ function verifyMidtransSignature(orderId, statusCode, grossAmount, given) {
 		return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 	});
 }
-function isMidtransSettled(status) {
-	return status === "settlement" || status === "capture";
+function isMidtransSettled(status, fraudStatus) {
+	if (status === "settlement") return true;
+	if (status === "capture") return !fraudStatus || fraudStatus === "accept";
+	return false;
+}
+function isMidtransFailed(status) {
+	return status === "deny" || status === "cancel" || status === "expire" || status === "failure";
 }
 // server/routes/payment.ts
+init_env();
+init_store();
+init_gateway_config();
 function mountPaymentRoutes(app) {
 	app.post("/api/payment/charge", writeLimiter(), async (req, res) => {
 		if (!getEnv().midtrans.enabled) return res.status(503).json({ error: "Payment gateway Midtrans belum diaktifkan." });
@@ -9780,7 +10198,7 @@ function mountPaymentRoutes(app) {
 			invoiceAmount: pending.amount,
 			orderAmount: order.price
 		}));
-		if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
+		if (status && amountMatches && isMidtransSettled(status.transactionStatus, status.fraudStatus)) {
 			const settlement = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
 			if (!settlement) return res.status(409).json({
 				ok: false,
@@ -9805,13 +10223,29 @@ function mountPaymentRoutes(app) {
 				status: settlement.order.status
 			});
 		}
+		const transactionStatus = status?.transactionStatus ?? "pending";
+		const expired = Boolean(isMidtransFailed(transactionStatus) || pending.expires_at && Date.parse(pending.expires_at) <= Date.now());
+		const pendingCharge = {
+			method: pending.method,
+			transactionId: pending.order_id_used,
+			orderIdUsed: pending.order_id_used,
+			status: transactionStatus,
+			expiresAt: pending.expires_at,
+			qrString: pending.qr_string,
+			qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : void 0,
+			vaNumber: pending.va_number,
+			bank: pending.bank
+		};
 		res.json({
 			ok: true,
 			paid: false,
-			pending: true,
+			pending: !expired,
+			expired,
+			status: order.status,
+			transactionStatus,
+			charge: pendingCharge,
 			method: pending.method,
-			expiresAt: pending.expires_at,
-			transactionStatus: status?.transactionStatus ?? "pending"
+			expiresAt: pending.expires_at
 		});
 	});
 	app.post("/api/payment/webhook", webhookLimiter(), async (req, res) => {
@@ -9856,7 +10290,7 @@ function mountPaymentRoutes(app) {
 			invoiceAmount: pending.amount,
 			orderAmount: order.price
 		}));
-		if (isMidtransSettled(txStatus) && invoiceMatches) {
+		if (isMidtransSettled(txStatus, fresh.fraudStatus) && invoiceMatches) {
 			const settlement = await storeRepo.settleMidtransOrder(orderCode, orderId);
 			if (settlement?.newlySettled) {
 				await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
@@ -9871,7 +10305,14 @@ function mountPaymentRoutes(app) {
 					}
 				});
 			}
-		}
+		} else if (isMidtransSettled(txStatus, fresh.fraudStatus) && !invoiceMatches) logger.warn("midtrans webhook settled but invoice mismatch", {
+			orderCode,
+			txId: orderId,
+			expectedAmount,
+			freshAmount,
+			pendingAmount: pending?.amount ?? null,
+			orderAmount: order?.price ?? null
+		});
 		res.json({
 			ok: true,
 			code: orderCode,
@@ -9899,6 +10340,7 @@ function isPlainObject(value) {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 // server/routes/quote.ts
+init_store();
 /** Terima hanya skalar dari body; object/array diabaikan alih-alih dikonversi diam-diam. */
 function scalarInput(value) {
 	if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -9959,6 +10401,7 @@ function mountQuoteRoutes(app) {
 	});
 }
 // server/gateways/drive.ts
+init_env();
 var cachedToken = null;
 /**
 * Token sesi upload.
@@ -10207,6 +10650,9 @@ async function streamDriveFile(fileId, range) {
 *   pesanan terkait, atau memegang tautan bertanda tangan (`t=`). Kode upload
 *   sengaja TIDAK dianggap rahasia: dibuat dari bagian sesi + timestamp.
 */
+init_env();
+init_store();
+init_gateway_config();
 /** Jendela di mana berkas unggahan pelanggan boleh dipakai pada pesanan baru. */
 var UPLOAD_CLAIM_WINDOW_MS = 36e5;
 /** Batas total byte per nomor per jam. */
@@ -10380,6 +10826,8 @@ function mountDriveRoutes(app) {
 * - `push_enabled` yang dimatikan penerima membuang entri — ia sudah memilih
 *   untuk tidak menerima push.
 */
+init_store();
+init_quiet_hours();
 var EMPTY = {
 	configured: false,
 	due: 0,
@@ -10492,6 +10940,9 @@ async function drainQuietQueue(now = /* @__PURE__ */ new Date()) {
 	return result;
 }
 // server/routes/wa.ts
+init_env();
+init_store();
+init_gateway_config();
 function mountWaRoutes(app) {
 	const handleWaWebhookGet = (req, res) => {
 		const env = getEnv();
@@ -10577,6 +11028,7 @@ function mountWaRoutes(app) {
 	app.post("/api/cron/reminders", handleCronReminders);
 }
 // server/routes/customers.ts
+init_store();
 function mountCustomerRoutes(app) {
 	app.post("/api/customers/lookup", customerLookupLimiter(), async (req, res) => {
 		const raw = String(req.body?.query ?? "").trim();
@@ -10644,6 +11096,7 @@ function mountCustomerRoutes(app) {
 	});
 }
 // server/routes/reviews.ts
+init_store();
 function mountReviewRoutes(app) {
 	app.post("/api/reviews", writeLimiter(), async (req, res) => {
 		const { orderCode, name, role, rating, comment } = req.body ?? {};
@@ -10703,7 +11156,6 @@ function buildCustomerSummaries(orders) {
 	}
 	return Array.from(byWa.values()).sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime());
 }
-// src/lib/payment-reminder.ts
 function isPaymentReminderEligible(order) {
 	return Boolean(!order.paid && order.status !== "selesai" && order.status !== "batal" && order.payment_status !== "pending_review" && typeof order.price === "number" && Number.isFinite(order.price) && order.price > 0);
 }
@@ -10721,6 +11173,15 @@ function buildPaymentReminderMessage(input) {
 	return lines.join("\n");
 }
 // server/routes/admin.ts
+init_env();
+init_store();
+init_gateway_config();
+init_status();
+init_production();
+init_qc();
+init_workflow();
+init_inventory();
+init_procurement();
 function mountAdminRoutes(app) {
 	app.get("/api/admin/auth-status", async (_req, res) => {
 		const status = await storeRepo.needsAdminSetup();
@@ -10747,10 +11208,14 @@ function mountAdminRoutes(app) {
 		const signed = signAdminTokenWithJti(claimed.actor);
 		await recordAdminSession(signed.jti, claimed.actor, signed.expiresAt);
 		const token = signed.token;
+		const roles = await storeRepo.getAdminRoles(claimed.actor).catch(() => ["OWNER"]);
+		const permissions = getPermissionsForRoles(roles);
 		await storeRepo.addAudit(claimed.actor, "ADMIN_BOOTSTRAP", "auth", "Setup password admin awal");
 		res.status(201).json({
 			token,
-			actor: claimed.actor
+			actor: claimed.actor,
+			roles,
+			permissions
 		});
 	});
 	app.post("/api/admin/login", authLimiter(), async (req, res) => {
@@ -10769,10 +11234,44 @@ function mountAdminRoutes(app) {
 		}
 		const signed = signAdminTokenWithJti(verified.actor);
 		await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
+		const roles = await storeRepo.getAdminRoles(verified.actor).catch(() => ["OWNER"]);
+		const permissions = getPermissionsForRoles(roles);
 		await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin");
 		res.json({
 			token: signed.token,
-			actor: verified.actor
+			actor: verified.actor,
+			roles,
+			permissions
+		});
+	});
+	app.get("/api/admin/me", async (req, res) => {
+		const auth = verifyAdminHeader(req);
+		if (!auth.ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
+		const roles = await storeRepo.getAdminRoles(auth.actor).catch(() => ["OWNER"]);
+		const permissions = getPermissionsForRoles(roles);
+		res.json({
+			actor: auth.actor,
+			roles,
+			permissions
+		});
+	});
+	app.get("/api/admin/users", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "users:manage")) return;
+		const users = await storeRepo.listAdminUsersWithRoles();
+		res.json({ users });
+	});
+	app.put("/api/admin/users/:username/roles", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "users:manage");
+		if (!auth) return;
+		const username = String(req.params.username ?? "").trim();
+		const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r) => String(r)) : [];
+		const result = await storeRepo.setAdminAccountRoles(username, roles);
+		if (!result.ok) return res.status(400).json({ error: result.error || "Gagal menyimpan role." });
+		await storeRepo.addAudit(auth.actor, "ADMIN_ROLES_UPDATED", username, roles.join(", "));
+		res.json({
+			ok: true,
+			username,
+			roles
 		});
 	});
 	app.post("/api/admin/password", authLimiter(), async (req, res) => {
@@ -10811,7 +11310,7 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.get("/api/admin/integrations", async (req, res) => {
-		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		if (!await checkAdminPermission(req, res, "settings:manage")) return;
 		const env = getEnv();
 		const [dbHealth, waStatus, pushSubscriptions, pushConfigured] = await Promise.all([
 			storeRepo.checkHealth(),
@@ -10871,8 +11370,8 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.post("/api/admin/orders/:code/payment-reminder", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "payment:confirm");
+		if (!auth) return;
 		const code = normalizeCode(String(req.params.code ?? ""));
 		const order = await storeRepo.getOrderByCode(code);
 		if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
@@ -10903,8 +11402,8 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.post("/api/admin/inventory/items", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const input = {
 			name: req.body?.name,
 			category: req.body?.category,
@@ -10925,8 +11424,8 @@ function mountAdminRoutes(app) {
 		res.status(201).json({ item });
 	});
 	app.patch("/api/admin/inventory/items/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const id = String(req.params.id ?? "");
 		const current = (await storeRepo.getInventoryItems()).find((item) => item.id === id);
 		if (!current) return res.status(404).json({ error: "Bahan tidak ditemukan." });
@@ -10953,8 +11452,8 @@ function mountAdminRoutes(app) {
 		res.json({ item });
 	});
 	app.post("/api/admin/inventory/items/:id/stocktake", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const rawQuantity = req.body?.quantity;
 		const quantity = Number(rawQuantity);
 		const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
@@ -10978,8 +11477,8 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.post("/api/admin/inventory/items/:id/movements", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const type = req.body?.type;
 		const quantity = Number(req.body?.quantity);
 		const note = typeof req.body?.note === "string" ? req.body.note.trim() : "";
@@ -11006,8 +11505,8 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.post("/api/admin/suppliers", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const raw = {
 			name: req.body?.name,
 			contact_name: req.body?.contact_name,
@@ -11026,8 +11525,8 @@ function mountAdminRoutes(app) {
 		res.status(201).json({ supplier });
 	});
 	app.patch("/api/admin/suppliers/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const id = String(req.params.id ?? "");
 		const current = (await storeRepo.getSuppliers(true)).find((supplier) => supplier.id === id);
 		if (!current) return res.status(404).json({ error: "Pemasok tidak ditemukan." });
@@ -11059,8 +11558,8 @@ function mountAdminRoutes(app) {
 		res.json({ supplier });
 	});
 	app.post("/api/admin/purchase-orders", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const header = {
 			supplier_id: req.body?.supplier_id,
 			expected_at: req.body?.expected_at ?? "",
@@ -11089,8 +11588,8 @@ function mountAdminRoutes(app) {
 		res.status(201).json({ purchaseOrder });
 	});
 	app.patch("/api/admin/purchase-orders/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const id = String(req.params.id ?? "");
 		const current = await storeRepo.getPurchaseOrder(id);
 		if (!current) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
@@ -11123,16 +11622,16 @@ function mountAdminRoutes(app) {
 		res.json({ purchaseOrder });
 	});
 	app.post("/api/admin/purchase-orders/:id/order", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const purchaseOrder = await storeRepo.markPurchaseOrderOrdered(String(req.params.id ?? ""));
 		if (!purchaseOrder) return res.status(409).json({ error: "Hanya PO draft yang dapat ditandai dipesan." });
 		await storeRepo.addAudit(auth.actor, "PURCHASE_ORDER_ORDERED", purchaseOrder.id, `${purchaseOrder.code} ditandai dipesan ke ${purchaseOrder.supplier_name}.`);
 		res.json({ purchaseOrder });
 	});
 	app.post("/api/admin/purchase-orders/:id/receive", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const id = String(req.params.id ?? "");
 		const existing = await storeRepo.getPurchaseOrder(id);
 		if (!existing) return res.status(404).json({ error: "Pesanan pembelian tidak ditemukan." });
@@ -11146,12 +11645,70 @@ function mountAdminRoutes(app) {
 		res.json({ purchaseOrder });
 	});
 	app.post("/api/admin/purchase-orders/:id/cancel", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
 		const purchaseOrder = await storeRepo.cancelPurchaseOrder(String(req.params.id ?? ""));
 		if (!purchaseOrder) return res.status(409).json({ error: "PO ini tidak dapat dibatalkan lagi." });
 		await storeRepo.addAudit(auth.actor, "PURCHASE_ORDER_CANCELLED", purchaseOrder.id, `${purchaseOrder.code} dibatalkan.`);
 		res.json({ purchaseOrder });
+	});
+	app.post("/api/admin/orders", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "order:review");
+		if (!auth) return;
+		const body = req.body ?? {};
+		const name = String(body.name ?? "").trim();
+		const wa = normalizeWA(String(body.wa ?? ""));
+		const brief = String(body.brief ?? "").trim();
+		const fileLink = String(body.fileLink ?? body.file_link ?? "").trim();
+		const fileName = String(body.fileName ?? body.file_name ?? "").trim();
+		const serviceId = String(body.serviceId ?? body.service_id ?? "").trim();
+		const orderTypeRaw = String(body.orderType ?? body.order_type ?? "OFFLINE_STORE").trim().toUpperCase();
+		const orderType = [
+			"ONLINE",
+			"OFFLINE_STORE",
+			"OFFLINE_WHATSAPP"
+		].includes(orderTypeRaw) ? orderTypeRaw : "OFFLINE_STORE";
+		const fileStatusRaw = String(body.fileStatus ?? body.file_status ?? "").trim().toLowerCase();
+		const specSummary = String(body.specSummary ?? body.spec_summary ?? "").trim();
+		const deadlineAt = body.deadlineAt || body.deadline_at ? String(body.deadlineAt || body.deadline_at) : null;
+		const qty = body.qty === "" || body.qty == null ? null : Number(body.qty);
+		const widthCm = body.widthCm === "" || body.widthCm == null ? null : Number(body.widthCm);
+		const heightCm = body.heightCm === "" || body.heightCm == null ? null : Number(body.heightCm);
+		const price = body.price === "" || body.price == null ? null : Math.max(0, Number(body.price));
+		if (name.length < 2) return res.status(400).json({ error: "Nama pelanggan minimal 2 karakter." });
+		if (!wa) return res.status(400).json({ error: "Nomor WhatsApp tidak valid." });
+		if (brief.length < 3) return res.status(400).json({ error: "Catatan/brief minimal 3 karakter." });
+		const services = await storeRepo.getServices(true);
+		const service = services.find((s) => s.id === serviceId) ?? services.find((s) => s.id === "lain") ?? services[0];
+		if (!service) return res.status(400).json({ error: "Layanan belum tersedia. Tambahkan layanan dulu." });
+		const normalizedQty = Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : null;
+		const normalizedWidth = Number.isFinite(widthCm) && widthCm > 0 ? Number(widthCm) : null;
+		const normalizedHeight = Number.isFinite(heightCm) && heightCm > 0 ? Number(heightCm) : null;
+		const normalizedPrice = Number.isFinite(price) ? Number(price) : null;
+		const normalizedDeadline = deadlineAt && !Number.isNaN(new Date(deadlineAt).getTime()) ? new Date(deadlineAt).toISOString() : null;
+		const order = await storeRepo.createOrder({
+			service,
+			name,
+			wa,
+			brief,
+			fileLink,
+			fileName: fileName || void 0,
+			qty: normalizedQty,
+			widthCm: normalizedWidth,
+			heightCm: normalizedHeight,
+			unitRate: null,
+			subtotal: normalizedPrice,
+			discountAmount: 0,
+			promoCode: "",
+			total: normalizedPrice,
+			deadlineAt: normalizedDeadline,
+			snapshot: null,
+			orderType,
+			fileStatus: fileStatusRaw || void 0,
+			specSummary
+		});
+		await storeRepo.addAudit(auth.actor, "ORDER_CREATED_MANUAL", order.code, `Manual ${orderType} ${service.name}`);
+		res.status(201).json({ order });
 	});
 	app.patch("/api/admin/orders/:code", async (req, res) => {
 		const auth = verifyAdminHeader(req);
@@ -11203,6 +11760,9 @@ function mountAdminRoutes(app) {
 				qcStatus: effectiveQc.status
 			});
 		}
+		const nextOrderType = body.order_type !== void 0 ? String(body.order_type) : void 0;
+		const nextFileStatus = body.file_status !== void 0 ? String(body.file_status) : void 0;
+		const nextSpecSummary = body.spec_summary !== void 0 ? String(body.spec_summary) : void 0;
 		const updated = await storeRepo.updateOrder(code, {
 			status: body.status ? asStatus(String(body.status)) : void 0,
 			paid: typeof body.paid === "boolean" ? body.paid : void 0,
@@ -11212,7 +11772,10 @@ function mountAdminRoutes(app) {
 			deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0,
 			production_tasks: nextProductionTasks,
 			qc: nextQc,
-			workflow: nextWorkflow
+			workflow: nextWorkflow,
+			order_type: nextOrderType,
+			file_status: nextFileStatus,
+			spec_summary: nextSpecSummary
 		});
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}, qc=${updated.qc.status}, desain=${updated.workflow.design_stage}`);
@@ -11249,8 +11812,8 @@ function mountAdminRoutes(app) {
 		res.json({ order: updated });
 	});
 	app.patch("/api/admin/orders/:code/cancel-request", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "order:review");
+		if (!auth) return;
 		const code = normalizeCode(String(req.params.code ?? ""));
 		const action = String(req.body?.action ?? "");
 		if (action !== "approve" && action !== "reject") return res.status(400).json({ error: "Aksi pembatalan tidak valid." });
@@ -11278,9 +11841,68 @@ function mountAdminRoutes(app) {
 		});
 		res.json({ order });
 	});
-	app.post("/api/admin/orders/bulk", async (req, res) => {
+	app.patch("/api/admin/orders/:code/production", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "production:update");
+		if (!auth) return;
+		const code = normalizeCode(req.params.code);
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		const body = req.body ?? {};
+		let nextProductionTasks = existing.production_tasks ?? [];
+		if (body.production_tasks !== void 0) {
+			const sanitized = sanitizeProductionTasks(body.production_tasks, existing.production_tasks ?? []);
+			if (!sanitized) return res.status(400).json({ error: "Checklist produksi tidak valid." });
+			nextProductionTasks = sanitized;
+		}
+		const requestedStatus = body.status ? asStatus(String(body.status)) : void 0;
+		if (requestedStatus && ![
+			"menunggu",
+			"dikerjakan",
+			"revisi"
+		].includes(requestedStatus)) return res.status(400).json({ error: "Produksi hanya dapat mengubah status ke menunggu/dikerjakan/revisi." });
+		const updated = await storeRepo.updateOrder(code, {
+			production_tasks: nextProductionTasks,
+			...requestedStatus ? { status: requestedStatus } : {}
+		});
+		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "ORDER_PRODUCTION_UPDATED", code, `checklist=${updated.production_tasks?.length ?? 0}${requestedStatus ? ` status=${requestedStatus}` : ""}`);
+		res.json({ order: updated });
+	});
+	app.patch("/api/admin/orders/:code/qc", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "qc:manage");
+		if (!auth) return;
+		const code = normalizeCode(req.params.code);
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		const currentQc = normalizeQcRecord(existing.qc);
+		const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc);
+		if (typeof parsed === "string") return res.status(400).json({ error: parsed });
+		const updated = await storeRepo.updateOrder(code, { qc: parsed });
+		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "ORDER_QC_UPDATED", code, `qc=${updated.qc.status}`);
+		res.json({ order: updated });
+	});
+	app.patch("/api/admin/orders/:code/design", async (req, res) => {
 		const auth = verifyAdminHeader(req);
 		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		if (!(await storeRepo.getAdminRoles(auth.actor).catch(() => ["OWNER"])).some((r) => [
+			"OWNER",
+			"ADMIN",
+			"DESIGNER"
+		].includes(String(r).toUpperCase()))) return res.status(403).json({ error: "Akses ditolak." });
+		const code = normalizeCode(req.params.code);
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		const parsed = sanitizeWorkflowPatch(req.body?.workflow ?? {}, existing.workflow, auth.actor, code);
+		if (typeof parsed === "string") return res.status(400).json({ error: parsed });
+		const updated = await storeRepo.updateOrder(code, { workflow: parsed });
+		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "ORDER_DESIGN_UPDATED", code, `desain=${updated.workflow.design_stage}`);
+		res.json({ order: updated });
+	});
+	app.post("/api/admin/orders/bulk", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "order:review");
+		if (!auth) return;
 		const { codes, status, paid } = req.body ?? {};
 		if (!Array.isArray(codes) || codes.length === 0) return res.status(400).json({ error: "Pilih minimal satu pesanan." });
 		const requestedStatus = status ? asStatus(String(status)) : void 0;
@@ -11303,22 +11925,22 @@ function mountAdminRoutes(app) {
 		res.json({ updated });
 	});
 	app.delete("/api/admin/orders/:code", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "order:review");
+		if (!auth) return;
 		const code = normalizeCode(req.params.code);
 		if (!await storeRepo.deleteOrder(code)) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		await storeRepo.addAudit(auth.actor, "ORDER_DELETED", code, "Pesanan dihapus");
 		res.json({ ok: true });
 	});
 	app.get("/api/admin/pricing-audit", async (req, res) => {
-		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		if (!await checkAdminPermission(req, res, "settings:manage")) return;
 		const services = await storeRepo.getServices(true);
 		const warnings = auditServicePricing(services);
 		res.json(summarizePricingAudit(warnings, services.length));
 	});
 	app.post("/api/admin/services", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "settings:manage");
+		if (!auth) return;
 		const body = req.body ?? {};
 		const name = String(body.name ?? "").trim();
 		if (name.length < 2) return res.status(400).json({ error: "Nama layanan wajib diisi." });
@@ -11353,8 +11975,8 @@ function mountAdminRoutes(app) {
 		}
 	});
 	app.patch("/api/admin/services/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "settings:manage");
+		if (!auth) return;
 		const body = req.body ?? {};
 		const updated = await storeRepo.updateService(req.params.id, {
 			...body.name !== void 0 ? { name: String(body.name).trim() } : {},
@@ -11373,15 +11995,15 @@ function mountAdminRoutes(app) {
 		res.json({ service: updated });
 	});
 	app.delete("/api/admin/services/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "settings:manage");
+		if (!auth) return;
 		await storeRepo.deleteService(req.params.id);
 		await storeRepo.addAudit(auth.actor, "SERVICE_DELETED", req.params.id, "Layanan dinonaktifkan/dihapus");
 		res.json({ ok: true });
 	});
 	app.post("/api/admin/promos", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "settings:manage");
+		if (!auth) return;
 		const body = req.body ?? {};
 		const code = String(body.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
 		if (code.length < 3) return res.status(400).json({ error: "Kode promo minimal 3 karakter." });
@@ -11403,31 +12025,31 @@ function mountAdminRoutes(app) {
 		}
 	});
 	app.patch("/api/admin/promos/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "settings:manage");
+		if (!auth) return;
 		const promo = await storeRepo.updatePromoActive(req.params.id, Boolean(req.body?.active));
 		if (!promo) return res.status(404).json({ error: "Promo tidak ditemukan." });
 		await storeRepo.addAudit(auth.actor, "PROMO_UPDATED", promo.code, `aktif=${String(promo.active)}`);
 		res.json({ promo });
 	});
 	app.delete("/api/admin/promos/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "settings:manage");
+		if (!auth) return;
 		await storeRepo.deletePromo(req.params.id);
 		await storeRepo.addAudit(auth.actor, "PROMO_DELETED", req.params.id, "Promo dihapus");
 		res.json({ ok: true });
 	});
 	app.patch("/api/admin/reviews/:id", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "reviews:manage");
+		if (!auth) return;
 		const review = await storeRepo.moderateReview(req.params.id, Boolean(req.body?.approved));
 		if (!review) return res.status(404).json({ error: "Ulasan tidak ditemukan." });
 		await storeRepo.addAudit(auth.actor, "REVIEW_MODERATED", review.name, `tampil=${String(review.approved)}`);
 		res.json({ review });
 	});
 	app.patch("/api/admin/reviews/:id/reply", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "reviews:manage");
+		if (!auth) return;
 		const reply = String(req.body?.reply ?? "").trim();
 		if (reply.length > 1e3) return res.status(400).json({ error: "Balasan maksimal 1000 karakter." });
 		const review = await storeRepo.replyToReview(String(req.params.id ?? ""), reply);
@@ -11436,8 +12058,8 @@ function mountAdminRoutes(app) {
 		res.json({ review });
 	});
 	app.put("/api/admin/settings", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "settings:manage");
+		if (!auth) return;
 		const body = req.body ?? {};
 		const updated = await storeRepo.updateSettings({
 			...body.enabled !== void 0 ? { enabled: Boolean(body.enabled) } : {},
@@ -11455,8 +12077,8 @@ function mountAdminRoutes(app) {
 		res.json({ settings: updated });
 	});
 	app.post("/api/admin/drive/verify", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "order:review");
+		if (!auth) return;
 		const env = getEnv();
 		if (!env.driveEnabled) return res.status(503).json({ error: "Google Drive belum diaktifkan. Atur kredensial & folder Drive terlebih dahulu." });
 		const body = req.body ?? {};
@@ -11603,6 +12225,8 @@ function formatTimeAgo(ms) {
 	return `${Math.floor(months / 12)} tahun`;
 }
 // server/routes/push.ts
+init_env();
+init_store();
 function asRecord(raw) {
 	return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : null;
 }
@@ -11736,6 +12360,7 @@ function pushRoutes(app) {
 	});
 }
 // server/routes/inbox.ts
+init_store();
 function mountInboxRoutes(app) {
 	app.get("/api/inbox", customerLookupLimiter(), async (req, res) => {
 		const isAdmin = verifyAdminHeader(req).ok;
@@ -11758,7 +12383,6 @@ function mountInboxRoutes(app) {
 		});
 	});
 }
-// server/lib/chat-auth.ts
 function resolveChatCaller(req) {
 	const admin = verifyAdminHeader(req);
 	if (admin.ok) return {
@@ -11779,7 +12403,8 @@ function resolveChatCaller(req) {
 function isConversationId(value) {
 	return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value ?? ""));
 }
-// server/routes/chat.ts
+init_messages();
+init_store();
 var MAX_CLIENT_MESSAGE_ID = 80;
 /** Pola kode upload (lihat routes/drive.ts: `u` + sesi + timestamp base36). */
 var ATTACHMENT_CODE_PATTERN = /^[A-Za-z0-9_-]{2,64}$/;
@@ -12009,6 +12634,8 @@ function mountChatRoutes(app) {
 	});
 }
 // server/routes/notifications.ts
+init_quiet_hours();
+init_store();
 function parseLimit(raw, fallback) {
 	const value = Number(raw);
 	return Number.isFinite(value) ? Math.max(1, Math.min(50, Math.floor(value))) : fallback;

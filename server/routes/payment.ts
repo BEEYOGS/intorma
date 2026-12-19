@@ -12,6 +12,7 @@ import { notifyCustomer } from '../gateways/notifications';
 import {
   createMidtransCharge,
   getMidtransStatus,
+  isMidtransFailed,
   isMidtransSettled,
   qrDataUrlFromString,
   verifyMidtransSignature,
@@ -134,7 +135,7 @@ export function mountPaymentRoutes(app: express.Express): void {
       invoiceAmount: pending.amount,
       orderAmount: order.price,
     }));
-    if (status && amountMatches && isMidtransSettled(status.transactionStatus)) {
+    if (status && amountMatches && isMidtransSettled(status.transactionStatus, status.fraudStatus)) {
       const settlement = await storeRepo.settleMidtransOrder(order.code, pending.order_id_used);
       if (!settlement) return res.status(409).json({ ok: false, error: 'Invoice tidak lagi cocok dengan pesanan.' });
       if (settlement.newlySettled) {
@@ -150,13 +151,35 @@ export function mountPaymentRoutes(app: express.Express): void {
       return res.json({ ok: true, paid: true, status: settlement.order.status });
     }
 
+    const transactionStatus = status?.transactionStatus ?? 'pending';
+    const expired = Boolean(
+      isMidtransFailed(transactionStatus) ||
+      (pending.expires_at && Date.parse(pending.expires_at) <= Date.now()),
+    );
+
+    // Sertakan detail tagihan agar halaman pelacakan bisa memulihkan QR/VA setelah reload.
+    const pendingCharge = {
+      method: pending.method,
+      transactionId: pending.order_id_used,
+      orderIdUsed: pending.order_id_used,
+      status: transactionStatus,
+      expiresAt: pending.expires_at,
+      qrString: pending.qr_string,
+      qrDataUrl: pending.qr_string ? await qrDataUrlFromString(pending.qr_string) : undefined,
+      vaNumber: pending.va_number,
+      bank: pending.bank,
+    };
+
     res.json({
       ok: true,
       paid: false,
-      pending: true,
+      pending: !expired,
+      expired,
+      status: order.status,
+      transactionStatus,
+      charge: pendingCharge,
       method: pending.method,
       expiresAt: pending.expires_at,
-      transactionStatus: status?.transactionStatus ?? 'pending',
     });
   });
 
@@ -195,7 +218,7 @@ export function mountPaymentRoutes(app: express.Express): void {
       invoiceAmount: pending.amount,
       orderAmount: order.price,
     }));
-    if (isMidtransSettled(txStatus) && invoiceMatches) {
+    if (isMidtransSettled(txStatus, fresh.fraudStatus) && invoiceMatches) {
       const settlement = await storeRepo.settleMidtransOrder(orderCode, orderId);
       if (settlement?.newlySettled) {
         await storeRepo.addAudit('midtrans', 'WEBHOOK_SETTLED', orderCode, orderId);
@@ -207,6 +230,15 @@ export function mountPaymentRoutes(app: express.Express): void {
           data: { kind: 'payment-settled', orderCode },
         });
       }
+    } else if (isMidtransSettled(txStatus, fresh.fraudStatus) && !invoiceMatches) {
+      logger.warn('midtrans webhook settled but invoice mismatch', {
+        orderCode,
+        txId: orderId,
+        expectedAmount,
+        freshAmount,
+        pendingAmount: pending?.amount ?? null,
+        orderAmount: order?.price ?? null,
+      });
     }
     res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
   });

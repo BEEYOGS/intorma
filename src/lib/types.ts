@@ -271,6 +271,17 @@ export type DesignStage =
   | 'siap'
   | 'tidak_wajib';
 
+/** Sumber order (Phase 2 roadmap). Default ONLINE untuk alur web existing. */
+export type OrderType = 'ONLINE' | 'OFFLINE_STORE' | 'OFFLINE_WHATSAPP';
+
+/** Status kesiapan file order (Phase 2 roadmap). */
+export type OrderFileStatus =
+  | 'belum_ada'
+  | 'link_dikirim'
+  | 'upload_web'
+  | 'perlu_follow_up'
+  | 'siap_cetak';
+
 /** Status pekerjaan tim lapangan (instalasi/pemasangan). */
 export type FieldStatus =
   | 'belum'
@@ -314,6 +325,8 @@ export interface OrderWorkflow {
 export interface Order {
   id: number;
   code: string;
+  /** Sumber order. Default ONLINE; offline diisi admin (Phase 2). */
+  order_type?: OrderType;
   service_id: string;
   service_label: string;
   category: ServiceCategory;
@@ -322,6 +335,10 @@ export interface Order {
   brief: string;
   file_link: string;
   file_name?: string;
+  /** Status kesiapan file kerja (Phase 2). */
+  file_status?: OrderFileStatus;
+  /** Ringkasan spesifikasi internal (ukuran/bahan/finishing/jumlah) untuk SPK (Phase 2). */
+  spec_summary?: string;
   qty: number | null;
   width_cm: number | null;
   height_cm: number | null;

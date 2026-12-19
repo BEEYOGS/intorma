@@ -14,10 +14,12 @@ import {
 } from 'lucide-react';
 import { InboxButtons } from './InboxButtons';
 import { AppLink, useApp } from '../../lib/router';
-import { api, setAdminToken } from '../../lib/api';
+import { api, getAdminToken, setAdminToken } from '../../lib/api';
 import { BrandLogo } from '../ui/BrandLogo';
 import { ADMIN_NAV, ADMIN_NAV_GROUPS, type AdminNavKey } from './admin-nav';
 import { CommandPalette } from './CommandPalette';
+import { canAccessNavKey, getEffectiveWorkspaceRole, setActiveWorkspaceRole, setServerWorkspaceRoles } from '../../lib/workspace-session';
+import { ROLE_LABELS } from '../../lib/rbac';
 
 export type { AdminNavKey } from './admin-nav';
 
@@ -36,6 +38,7 @@ export function AdminShell({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const workspaceRole = getEffectiveWorkspaceRole();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -48,10 +51,27 @@ export function AdminShell({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  useEffect(() => {
+    const token = getAdminToken();
+    if (!token) return;
+    try {
+      if (window.localStorage.getItem('intorma-admin-roles')) return;
+    } catch {
+      return;
+    }
+    api.adminMe().then((me) => {
+      if (Array.isArray(me.roles) && me.roles.length > 0) {
+        setServerWorkspaceRoles(me.roles);
+      }
+    }).catch(() => {});
+  }, []);
+
   const handleLogout = async () => {
     try {
       await api.adminLogout();
     } catch {}
+    setServerWorkspaceRoles(null);
+    setActiveWorkspaceRole(null);
     setAdminToken(null);
     navigate('/admin/login');
   };
@@ -72,14 +92,27 @@ export function AdminShell({
           <AppLink href="/admin" aria-label="in.torma admin console" className="relative inline-flex items-center before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']">
             <BrandLogo className="h-5 w-auto" />
           </AppLink>
-          <span className="font-mono text-[11px] text-[var(--text-muted)]">Console</span>
+          <AppLink
+            href="/workspace"
+            onClick={() => setSidebarOpen(false)}
+            className="font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            title="Ganti workspace"
+          >
+            {ROLE_LABELS[workspaceRole]}
+          </AppLink>
         </div>
 
         <nav aria-label="Navigasi admin" className="space-y-5">
-          {ADMIN_NAV_GROUPS.map((group) => (
+          {ADMIN_NAV_GROUPS.map((group) => {
+            const items = ADMIN_NAV.filter((item) => {
+              if (item.group !== group) return false;
+              return canAccessNavKey(workspaceRole, item.key);
+            });
+            if (items.length === 0) return null;
+            return (
             <div key={group} className="space-y-1">
               <p className="px-2.5 text-[11px] font-medium text-[var(--text-muted)]">{group}</p>
-              {ADMIN_NAV.filter((item) => item.group === group).map((item) => {
+              {items.map((item) => {
                 const Icon = item.icon;
                 const isActive = item.key === active;
                 return (
@@ -100,7 +133,8 @@ export function AdminShell({
                 );
               })}
             </div>
-          ))}
+            );
+          })}
         </nav>
       </div>
 

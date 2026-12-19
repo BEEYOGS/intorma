@@ -27,7 +27,7 @@ test('rute /admin/konversi-data dirender, tertaut di menu Produksi, dan memakai 
     app,
     /const AdminDataConvertPage = lazy\(\(\) =>\s*import\('\.\/pages\/admin\/AdminDataConvertPage'\)\.then\(\(m\) => \(\{ default: m\.AdminDataConvertPage \}\)\),\s*\);/,
   );
-  assert.match(app, /if \(path === '\/admin\/konversi-data'\) return <AdminDataConvertPage \/>;/);
+  assert.match(app, /if \(path === '\/admin\/konversi-data'\) return .*<AdminDataConvertPage \/>/);
 
   const entriNav = nav.match(
     /\{\s*key: 'data',\s*href: '\/admin\/konversi-data',\s*label: 'Konversi Data',\s*group: 'Produksi',[\s\S]*?\n  \},/,

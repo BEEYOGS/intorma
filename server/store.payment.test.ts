@@ -52,8 +52,10 @@ test('Midtrans settlement accepts only the matching pending charge and is idempo
   const first = await storeRepo.settleMidtransOrder(order.code, transactionId);
   assert.equal(first?.newlySettled, true);
   assert.equal(first?.order.paid, true);
+  assert.equal(first?.order.payment_status, 'approved');
 
   const replay = await storeRepo.settleMidtransOrder(order.code, transactionId);
   assert.equal(replay?.newlySettled, false);
   assert.equal(replay?.order.paid, true);
+  assert.equal(replay?.order.payment_status, 'approved');
 });

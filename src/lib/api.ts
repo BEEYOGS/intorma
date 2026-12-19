@@ -354,9 +354,12 @@ export const api = {
       ok: boolean;
       paid: boolean;
       pending?: boolean;
+      expired?: boolean;
       status: OrderStatus;
       expiresAt?: string;
       transactionStatus?: string;
+      method?: MidtransChargeResult['method'];
+      charge?: MidtransChargeResult;
     }>(`/api/payment/status?code=${encodeURIComponent(code)}`, {
       headers: { 'x-customer-wa': customerWa },
     }),
@@ -453,15 +456,20 @@ export const api = {
     }>('/api/admin/auth-status'),
 
   adminBootstrap: (password: string) =>
-    requestJson<{ token: string; actor: string }>('/api/admin/bootstrap', {
+    requestJson<{ token: string; actor: string; roles?: string[] }>('/api/admin/bootstrap', {
       method: 'POST',
       body: JSON.stringify({ password }),
     }),
 
   adminLogin: (password: string) =>
-    requestJson<{ token: string; actor?: string }>('/api/admin/login', {
+    requestJson<{ token: string; actor?: string; roles?: string[] }>('/api/admin/login', {
       method: 'POST',
       body: JSON.stringify({ password }),
+    }),
+
+  adminMe: () =>
+    requestJson<{ actor: string; roles: string[] }>('/api/admin/me', {
+      headers: adminHeaders(),
     }),
 
   adminChangePassword: (current: string, next: string) =>
@@ -481,6 +489,28 @@ export const api = {
       headers: adminHeaders(),
     }),
 
+  adminCreateOrder: (payload: {
+    name: string;
+    wa: string;
+    serviceId: string;
+    brief: string;
+    fileLink?: string;
+    fileName?: string;
+    orderType?: string;
+    fileStatus?: string;
+    specSummary?: string;
+    deadlineAt?: string | null;
+    qty?: number | null;
+    widthCm?: number | null;
+    heightCm?: number | null;
+    price?: number | null;
+  }) =>
+    requestJson<{ order: Order }>('/api/admin/orders', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
   adminUpdateOrder: (
     code: string,
     payload: {
@@ -493,10 +523,34 @@ export const api = {
       production_tasks?: ProductionTask[];
       qc?: Partial<QcRecord>;
       workflow?: Partial<OrderWorkflow>;
+      order_type?: string;
+      file_status?: string;
+      spec_summary?: string;
       forceStatus?: boolean;
     },
   ) =>
     requestJson<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateOrderProduction: (code: string, payload: { production_tasks?: ProductionTask[]; status?: OrderStatus }) =>
+    requestJson<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}/production`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateOrderQc: (code: string, payload: { qc: Partial<QcRecord> }) =>
+    requestJson<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}/qc`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+  adminUpdateOrderDesign: (code: string, payload: { workflow: Partial<OrderWorkflow> }) =>
+    requestJson<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}/design`, {
       method: 'PATCH',
       headers: adminHeaders(),
       body: JSON.stringify(payload),
@@ -653,6 +707,18 @@ export const api = {
   adminIntegrations: () =>
     requestJson<AdminIntegrationsStatus>('/api/admin/integrations', {
       headers: adminHeaders(),
+    }),
+
+  adminUsers: () =>
+    requestJson<{ users: Array<{ username: string; label: string; active: boolean; roles: string[]; lastLoginAt: string | null }> }>('/api/admin/users', {
+      headers: adminHeaders(),
+    }),
+
+  adminSetUserRoles: (username: string, roles: string[]) =>
+    requestJson<{ ok: boolean; username: string; roles: string[] }>(`/api/admin/users/${encodeURIComponent(username)}/roles`, {
+      method: 'PUT',
+      headers: adminHeaders(),
+      body: JSON.stringify({ roles }),
     }),
 
   adminVerifyDriveFile: (payload: {

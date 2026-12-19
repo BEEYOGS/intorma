@@ -133,6 +133,11 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
     description: 'Kabar pesanan dan balasan studio in.torma.',
     noindex: true,
   },
+  '/workspace': {
+    title: `Pilih Workspace — ${SITE_NAME}`,
+    description: 'Pilih workspace sesuai peran kerja admin in.torma.',
+    noindex: true,
+  },
 };
 
 const ADMIN_ROUTES: Record<string, RouteMeta> = {

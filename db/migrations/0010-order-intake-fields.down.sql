@@ -1,0 +1,3 @@
+ALTER TABLE orders DROP COLUMN IF EXISTS spec_summary;
+ALTER TABLE orders DROP COLUMN IF EXISTS file_status;
+ALTER TABLE orders DROP COLUMN IF EXISTS order_type;

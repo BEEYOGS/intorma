@@ -28,6 +28,18 @@ export interface MidtransStatusOutput {
 
 const EXPIRY_MINUTES = 60;
 
+/** Parse waktu kedaluwarsa Midtrans ("yyyy-MM-dd HH:mm:ss" WIB) dengan aman. */
+export function parseMidtransExpiry(raw: string | undefined, nowMs = Date.now()): string {
+  if (raw) {
+    const normalized = raw.includes('T') ? raw : raw.replace(' ', 'T');
+    // Midtrans mengembalikan waktu WIB tanpa zona; asumsikan +07:00 bila zona tidak ada.
+    const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized);
+    const parsed = Date.parse(hasZone ? normalized : `${normalized}+07:00`);
+    if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+  }
+  return new Date(nowMs + EXPIRY_MINUTES * 60_000).toISOString();
+}
+
 function midtransBaseUrl(): string {
   const env = getEnv();
   return env.midtrans.environment === 'production'
@@ -128,10 +140,12 @@ export async function createMidtransCharge(
     va_numbers?: Array<{ bank: string; va_number: string }>;
     permata_va_number?: string;
     status_message?: string;
+    status_code?: string;
   } | null;
 
   if (!response.ok || !data?.transaction_id || !data.transaction_status) {
-    throw new Error(data?.status_message || `Midtrans menolak permintaan (HTTP ${response.status}).`);
+    const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
+    throw new Error(`Midtrans menolak permintaan: ${detail}`);
   }
 
   const qrString = data.qr_string;
@@ -155,9 +169,7 @@ export async function createMidtransCharge(
   }
 
   const va = data.va_numbers?.[0];
-  const expiresAt = data.expiry_time
-    ? new Date(data.expiry_time.replace(' ', 'T') + '+07:00').toISOString()
-    : new Date(Date.now() + EXPIRY_MINUTES * 60_000).toISOString();
+  const expiresAt = parseMidtransExpiry(data.expiry_time);
 
   return {
     method,
@@ -224,6 +236,12 @@ export function verifyMidtransSignature(
   });
 }
 
-export function isMidtransSettled(status: string): boolean {
-  return status === 'settlement' || status === 'capture';
+export function isMidtransSettled(status: string, fraudStatus?: string): boolean {
+  if (status === 'settlement') return true;
+  if (status === 'capture') return !fraudStatus || fraudStatus === 'accept';
+  return false;
+}
+
+export function isMidtransFailed(status: string): boolean {
+  return status === 'deny' || status === 'cancel' || status === 'expire' || status === 'failure';
 }

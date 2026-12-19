@@ -8,6 +8,7 @@ import {
   FileCheck2,
   ListChecks,
   PenTool,
+  Plus,
   Receipt,
   Search,
   ShieldCheck,
@@ -189,6 +190,8 @@ export function AdminOrdersPage() {
   const [dateTo, setDateTo] = useState('');
   const [serviceFilter, setServiceFilter] = useState('semua');
   const [picFilter, setPicFilter] = useState('semua');
+  const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'ONLINE' | 'OFFLINE_STORE' | 'OFFLINE_WHATSAPP'>('all');
+  const [fileStatusFilter, setFileStatusFilter] = useState<'all' | 'belum_ada' | 'link_dikirim' | 'upload_web' | 'perlu_follow_up' | 'siap_cetak'>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
@@ -200,12 +203,30 @@ export function AdminOrdersPage() {
   const [editPrice, setEditPrice] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
   const [editNote, setEditNote] = useState('');
+  const [editOrderType, setEditOrderType] = useState<string>('ONLINE');
+  const [editFileStatus, setEditFileStatus] = useState<string>('belum_ada');
+  const [editSpecSummary, setEditSpecSummary] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
   const [cancelSaving, setCancelSaving] = useState<'' | 'approve' | 'reject'>('');
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [exportFrom, setExportFrom] = useState('');
   const [exportTo, setExportTo] = useState('');
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newOrder, setNewOrder] = useState({
+    name: '',
+    wa: '',
+    serviceId: '',
+    brief: '',
+    fileLink: '',
+    orderType: 'OFFLINE_STORE',
+    fileStatus: 'belum_ada',
+    specSummary: '',
+    deadlineAt: '',
+    price: '',
+  });
 
   const liveNow = useLiveNow(30_000);
   const orders = data?.orders ?? [];
@@ -247,6 +268,9 @@ export function AdminOrdersPage() {
     setEditPrice(order.price != null ? String(order.price) : '');
     setEditDeadline(deadlineInputValue(order.deadline_at));
     setEditNote(order.admin_note || '');
+    setEditOrderType(order.order_type || 'ONLINE');
+    setEditFileStatus(order.file_status || (order.file_link ? 'link_dikirim' : 'belum_ada'));
+    setEditSpecSummary(order.spec_summary || '');
   };
 
   /** Hitungan live untuk pita fokus: terlambat dan yang mendekati tenggat. */
@@ -324,6 +348,8 @@ export function AdminOrdersPage() {
       }
       if (serviceFilter !== 'semua' && o.service_label !== serviceFilter) return false;
       if (picFilter !== 'semua' && (o.workflow.designer.trim() || 'Belum ada PIC') !== picFilter) return false;
+      if (orderTypeFilter !== 'all' && (o.order_type || 'ONLINE') !== orderTypeFilter) return false;
+      if (fileStatusFilter !== 'all' && (o.file_status || (o.file_link ? 'link_dikirim' : 'belum_ada')) !== fileStatusFilter) return false;
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
@@ -340,12 +366,12 @@ export function AdminOrdersPage() {
         return false;
       }
       if (q) {
-        const hay = `${o.code} ${o.name} ${o.wa} ${o.service_label} ${o.brief} ${o.workflow.designer} ${o.workflow.spk_no}`.toLowerCase();
+        const hay = `${o.code} ${o.name} ${o.wa} ${o.service_label} ${o.brief} ${o.workflow.designer} ${o.workflow.spk_no} ${o.order_type || ''} ${o.file_status || ''} ${o.spec_summary || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow, serviceFilter, picFilter]);
+  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow, serviceFilter, picFilter, orderTypeFilter, fileStatusFilter]);
 
   const filteredOrders = useMemo(
     () => filterByDateRange(searchedOrders, dateFrom, dateTo, (order) => order.created_at),
@@ -442,6 +468,9 @@ export function AdminOrdersPage() {
         price: editPrice === '' ? null : Number(editPrice),
         admin_note: editNote,
         deadline_at: editDeadlineIso,
+        order_type: editOrderType,
+        file_status: editFileStatus,
+        spec_summary: editSpecSummary,
         forceStatus: true,
       });
       showToast(`Pesanan ${activeOrder.code} diperbarui.`, 'success');
@@ -451,6 +480,37 @@ export function AdminOrdersPage() {
       showToast(err instanceof Error ? err.message : 'Gagal memperbarui pesanan.', 'error');
     } finally {
       setSavingOrder(false);
+    }
+  };
+
+  const handleCreateOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const serviceId = newOrder.serviceId || (data?.services?.[0]?.id ?? 'lain');
+      const res = await api.adminCreateOrder({
+        name: newOrder.name.trim(),
+        wa: newOrder.wa.trim(),
+        serviceId,
+        brief: newOrder.brief.trim(),
+        fileLink: newOrder.fileLink.trim() || undefined,
+        orderType: newOrder.orderType,
+        fileStatus: newOrder.fileStatus,
+        specSummary: newOrder.specSummary.trim(),
+        deadlineAt: newOrder.deadlineAt ? new Date(newOrder.deadlineAt).toISOString() : null,
+        price: newOrder.price === '' ? null : Number(newOrder.price),
+      });
+      showToast(`Order ${res.order.code} dibuat.`, 'success');
+      setShowCreate(false);
+      setNewOrder({
+        name: '', wa: '', serviceId: '', brief: '', fileLink: '',
+        orderType: 'OFFLINE_STORE', fileStatus: 'belum_ada', specSummary: '', deadlineAt: '', price: '',
+      });
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal membuat order.', 'error');
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -561,7 +621,13 @@ export function AdminOrdersPage() {
       active="orders"
       title="Pesanan & Produksi"
       actions={
-        <div className="flex items-center gap-1 rounded-md border border-[var(--border)] p-0.5 bg-[var(--bg)]">
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => setShowCreate(true)}>
+            <Plus className="size-3.5" />
+            <span className="hidden sm:inline">Order Manual</span>
+            <span className="sm:hidden">Baru</span>
+          </Button>
+          <div className="flex items-center gap-1 rounded-md border border-[var(--border)] p-0.5 bg-[var(--bg)]">
           <button
             type="button"
             onClick={() => setViewMode('table')}
@@ -587,6 +653,7 @@ export function AdminOrdersPage() {
             <span className="hidden sm:inline">Papan Produksi</span>
             <span className="sm:hidden">Papan</span>
           </button>
+        </div>
         </div>
       }
     >
@@ -804,6 +871,30 @@ export function AdminOrdersPage() {
                   ))}
                 </Select>
                 <Select
+                  value={orderTypeFilter}
+                  onChange={(e) => setOrderTypeFilter(e.target.value as any)}
+                  aria-label="Filter sumber order"
+                  className="h-9 w-36 text-xs"
+                >
+                  <option value="all">Semua sumber</option>
+                  <option value="ONLINE">Online</option>
+                  <option value="OFFLINE_STORE">Offline Toko</option>
+                  <option value="OFFLINE_WHATSAPP">Offline WA</option>
+                </Select>
+                <Select
+                  value={fileStatusFilter}
+                  onChange={(e) => setFileStatusFilter(e.target.value as any)}
+                  aria-label="Filter status file"
+                  className="h-9 w-36 text-xs"
+                >
+                  <option value="all">Semua file</option>
+                  <option value="belum_ada">File belum ada</option>
+                  <option value="link_dikirim">Link dikirim</option>
+                  <option value="upload_web">Upload web</option>
+                  <option value="perlu_follow_up">Perlu follow-up</option>
+                  <option value="siap_cetak">Siap cetak</option>
+                </Select>
+                <Select
                   value={datePreset}
                   onChange={(e) => {
                     const next = e.target.value as '' | DatePreset;
@@ -1013,6 +1104,18 @@ export function AdminOrdersPage() {
                             Minta batal
                           </p>
                         )}
+                        <div className="flex flex-wrap gap-1.5">
+                          {(o.order_type && o.order_type !== 'ONLINE') && (
+                            <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+                              {o.order_type === 'OFFLINE_STORE' ? 'Offline Toko' : 'Offline WA'}
+                            </span>
+                          )}
+                          {o.file_status && o.file_status !== 'link_dikirim' && o.file_status !== 'siap_cetak' && (
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] ${o.file_status === 'belum_ada' || o.file_status === 'perlu_follow_up' ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]'}`}>
+                              {({ belum_ada: 'File belum ada', link_dikirim: 'Link file', upload_web: 'Upload web', perlu_follow_up: 'Perlu follow-up', siap_cetak: 'Siap cetak' } as Record<string,string>)[o.file_status] || o.file_status}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
@@ -1120,6 +1223,18 @@ export function AdminOrdersPage() {
                                 {sla.label}
                               </p>
                             )}
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {(o.order_type && o.order_type !== 'ONLINE') && (
+                                <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
+                                  {o.order_type === 'OFFLINE_STORE' ? 'Toko' : 'WA'}
+                                </span>
+                              )}
+                              {o.file_status && o.file_status !== 'siap_cetak' && (o.file_status === 'belum_ada' || o.file_status === 'perlu_follow_up') && (
+                                <span className="inline-flex items-center rounded-full bg-[var(--warning)]/10 px-1.5 py-0.5 font-mono text-[9px] text-[var(--warning)]">
+                                  {o.file_status === 'belum_ada' ? 'File belum ada' : 'Perlu follow-up'}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-3 py-3 whitespace-nowrap">
                             <StatusBadge status={o.status} compact />
@@ -1252,6 +1367,96 @@ export function AdminOrdersPage() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {showCreate && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/65 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="drawer-create-order-title"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowCreate(false); }}
+        >
+          <div className="w-full max-w-2xl overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] p-5 sm:p-6 shadow-2xl animate-fade-in-up">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">Order Manual / Offline</p>
+                <h2 id="drawer-create-order-title" className="text-lg font-semibold tracking-tight">Buat Pesanan Baru</h2>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">Untuk order WhatsApp / datang ke toko. Tetap masuk ke alur tracking yang sama.</p>
+              </div>
+              <button type="button" onClick={() => setShowCreate(false)} className="rounded-md border border-[var(--border)] p-2 hover:bg-[var(--surface-hover)] cursor-pointer" aria-label="Tutup">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateOrder} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField id="new-order-type" label="Sumber Order">
+                  <Select id="new-order-type" value={newOrder.orderType} onChange={(e) => setNewOrder((p) => ({ ...p, orderType: e.target.value }))} options={[
+                    { value: 'OFFLINE_STORE', label: 'Offline (datang ke toko)' },
+                    { value: 'OFFLINE_WHATSAPP', label: 'Offline (WhatsApp)' },
+                    { value: 'ONLINE', label: 'Online (web)' },
+                  ]} />
+                </FormField>
+                <FormField id="new-service" label="Layanan">
+                  <Select id="new-service" value={newOrder.serviceId} onChange={(e) => setNewOrder((p) => ({ ...p, serviceId: e.target.value }))} options={[
+                    { value: '', label: 'Pilih layanan...' },
+                    ...(data?.services ?? []).map((s) => ({ value: s.id, label: s.name })),
+                  ]} />
+                </FormField>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField id="new-name" label="Nama Pelanggan">
+                  <Input id="new-name" value={newOrder.name} onChange={(e) => setNewOrder((p) => ({ ...p, name: e.target.value }))} placeholder="Nama pelanggan" required />
+                </FormField>
+                <FormField id="new-wa" label="WhatsApp">
+                  <Input id="new-wa" value={newOrder.wa} onChange={(e) => setNewOrder((p) => ({ ...p, wa: e.target.value }))} placeholder="08..." required />
+                </FormField>
+              </div>
+
+              <FormField id="new-brief" label="Brief / Catatan Order">
+                <Textarea id="new-brief" value={newOrder.brief} onChange={(e) => setNewOrder((p) => ({ ...p, brief: e.target.value }))} placeholder="Contoh: banner toko ukuran 3x1m, minta desain simple..." required />
+              </FormField>
+
+              <FormField id="new-spec" label="Ringkasan Spesifikasi / SPK">
+                <Textarea id="new-spec" value={newOrder.specSummary} onChange={(e) => setNewOrder((p) => ({ ...p, specSummary: e.target.value }))} placeholder="Ukuran, bahan, finishing, jumlah, catatan produksi..." />
+              </FormField>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField id="new-file-status" label="Status File">
+                  <Select id="new-file-status" value={newOrder.fileStatus} onChange={(e) => setNewOrder((p) => ({ ...p, fileStatus: e.target.value }))} options={[
+                    { value: 'belum_ada', label: 'Belum ada file' },
+                    { value: 'link_dikirim', label: 'Link dikirim' },
+                    { value: 'upload_web', label: 'Upload web' },
+                    { value: 'perlu_follow_up', label: 'Perlu follow-up' },
+                    { value: 'siap_cetak', label: 'Siap cetak' },
+                  ]} />
+                </FormField>
+                <FormField id="new-file-link" label="Link File (opsional)">
+                  <Input id="new-file-link" value={newOrder.fileLink} onChange={(e) => setNewOrder((p) => ({ ...p, fileLink: e.target.value }))} placeholder="https://drive.google.com/..." />
+                </FormField>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField id="new-deadline" label="Deadline (opsional)">
+                  <DateTimePicker id="new-deadline" value={newOrder.deadlineAt} onChange={(v) => setNewOrder((p) => ({ ...p, deadlineAt: v }))} />
+                </FormField>
+                <FormField id="new-price" label="Harga Kesepakatan (opsional)">
+                  <Input id="new-price" type="number" min="0" value={newOrder.price} onChange={(e) => setNewOrder((p) => ({ ...p, price: e.target.value }))} placeholder="contoh: 150000" />
+                </FormField>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+                <Button type="button" variant="secondary" onClick={() => setShowCreate(false)}>Batal</Button>
+                <Button type="submit" loading={creating}>
+                  <Check className="size-4" />
+                  <span>Buat Order</span>
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -1546,6 +1751,44 @@ export function AdminOrdersPage() {
                   />
                 </label>
               </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField id="edit-order-type" label="Sumber Order">
+                  <Select
+                    id="edit-order-type"
+                    value={editOrderType}
+                    onChange={(e) => setEditOrderType(e.target.value)}
+                    options={[
+                      { value: 'ONLINE', label: 'Online (web)' },
+                      { value: 'OFFLINE_STORE', label: 'Offline (datang ke toko)' },
+                      { value: 'OFFLINE_WHATSAPP', label: 'Offline (WhatsApp)' },
+                    ]}
+                  />
+                </FormField>
+                <FormField id="edit-file-status" label="Status File">
+                  <Select
+                    id="edit-file-status"
+                    value={editFileStatus}
+                    onChange={(e) => setEditFileStatus(e.target.value)}
+                    options={[
+                      { value: 'belum_ada', label: 'Belum ada file' },
+                      { value: 'link_dikirim', label: 'Link dikirim' },
+                      { value: 'upload_web', label: 'Upload web' },
+                      { value: 'perlu_follow_up', label: 'Perlu follow-up' },
+                      { value: 'siap_cetak', label: 'Siap cetak' },
+                    ]}
+                  />
+                </FormField>
+              </div>
+
+              <FormField id="edit-spec-summary" label="Ringkasan Spesifikasi / SPK (internal)">
+                <Textarea
+                  id="edit-spec-summary"
+                  value={editSpecSummary}
+                  onChange={(e) => setEditSpecSummary(e.target.value)}
+                  placeholder="Contoh: Banner X 280x160cm, flexi 280gsm, finishing mata ayam 4 sudut, qty 1. Catatan bahan/finishing..."
+                />
+              </FormField>
 
               <FormField id="edit-note" label="Catatan Studio (terlihat di halaman lacak)">
                 <Textarea

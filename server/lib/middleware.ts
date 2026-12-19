@@ -8,6 +8,7 @@ import { getEnv } from '../env';
 import { isTokenRevoked, refreshRevokedFromDatabase } from './admin-sessions';
 import { badRequest, forbidden, unauthorized } from './responses';
 import { resolveCustomerCaller } from './customer-session';
+import { normalizeRole, rolesHavePermission, type PermissionKey, type RoleKey } from '../../src/lib/rbac';
 
 export interface AdminVerifyResult {
   ok: boolean;
@@ -140,4 +141,74 @@ export function customerOrAdmin(req: express.Request, res: express.Response, nex
     return;
   }
   next();
+}
+
+/**
+ * Resolusi role untuk request admin.
+ *
+ * Prioritas:
+ * 1. req.adminRoles (sudah dimuat middleware)
+ * 2. pemetaan role di store (DB)
+ * 3. fallback OWNER untuk kompatibilitas admin lama
+ */
+export async function resolveAdminRoles(req: express.Request): Promise<RoleKey[]> {
+  const actor = (req as express.Request & { adminActor?: string }).adminActor;
+  const explicit = (req as express.Request & { adminRoles?: unknown }).adminRoles;
+  if (Array.isArray(explicit)) {
+    const roles = explicit.map(normalizeRole).filter((r): r is RoleKey => Boolean(r));
+    if (roles.length > 0) {
+      (req as express.Request & { adminRoles?: RoleKey[] }).adminRoles = roles;
+      return roles;
+    }
+  }
+  if (!actor) return [];
+  try {
+    const { storeRepo } = await import('../store');
+    const raw = await storeRepo.getAdminRoles(actor);
+    const roles = raw.map(normalizeRole).filter((r): r is RoleKey => Boolean(r));
+    const resolved = roles.length > 0 ? roles : (['OWNER'] as RoleKey[]);
+    (req as express.Request & { adminRoles?: RoleKey[] }).adminRoles = resolved;
+    return resolved;
+  } catch {
+    return ['OWNER'];
+  }
+}
+
+export function requirePermission(permission: PermissionKey) {
+  return async (req: express.Request, res: express.Response, next: express.NextFunction): Promise<void> => {
+    const auth = verifyAdminHeader(req);
+    if (!auth.ok) {
+      unauthorized(res, 'Token admin tidak valid atau kedaluwarsa.');
+      return;
+    }
+    (req as express.Request & { adminActor?: string; adminJti?: string }).adminActor = auth.actor;
+    (req as express.Request & { adminJti?: string }).adminJti = auth.jti;
+    const roles = await resolveAdminRoles(req);
+    if (!rolesHavePermission(roles, permission)) {
+      forbidden(res, 'Akses ditolak: role Anda tidak memiliki izin untuk tindakan ini.');
+      return;
+    }
+    next();
+  };
+}
+
+/** Helper inline untuk handler yang belum memakai middleware chain. */
+export async function checkAdminPermission(
+  req: express.Request,
+  res: express.Response,
+  permission: PermissionKey,
+): Promise<(AdminVerifyResult & { roles: RoleKey[] }) | null> {
+  const auth = verifyAdminHeader(req);
+  if (!auth.ok) {
+    unauthorized(res, 'Token admin tidak valid atau kedaluwarsa.');
+    return null;
+  }
+  (req as express.Request & { adminActor?: string; adminJti?: string }).adminActor = auth.actor;
+  (req as express.Request & { adminJti?: string }).adminJti = auth.jti;
+  const roles = await resolveAdminRoles(req);
+  if (!rolesHavePermission(roles, permission)) {
+    forbidden(res, 'Akses ditolak: role Anda tidak memiliki izin untuk tindakan ini.');
+    return null;
+  }
+  return { ...auth, roles };
 }

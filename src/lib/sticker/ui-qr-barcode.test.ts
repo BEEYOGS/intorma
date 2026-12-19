@@ -22,7 +22,7 @@ const nav = baca('src/components/layout/admin-nav.ts');
 const meta = baca('src/lib/route-meta.ts');
 
 test('rute /admin/qr terdaftar di App, admin-nav, dan route-meta', () => {
-  assert.match(app, /if \(path === '\/admin\/qr'\) return <AdminQrBarcodePage \/>/);
+  assert.match(app, /if \(path === '\/admin\/qr'\) return .*<AdminQrBarcodePage \/>/);
   assert.match(app, /import\('\.\/pages\/admin\/AdminQrBarcodePage'\)/);
   assert.match(nav, /href: '\/admin\/qr'/);
   assert.match(meta, /'\/admin\/qr':/);
