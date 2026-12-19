@@ -71,7 +71,7 @@ test('tombol utama memakai token aksen, bukan warna teks', () => {
   const awal = css.indexOf('.btn-primary {');
   assert.ok(awal > 0, '.btn-primary tidak ditemukan');
   const blok = css.slice(awal, css.indexOf('\n  }', awal));
-  assert.match(blok, /background:\s*var\(--accent\)/, '.btn-primary harus berlatar --accent');
+  assert.match(blok, /background:\s*var\(--gradient-brand\)/, ".btn-primary harus berlatar gradient brand");
   assert.match(blok, /color:\s*var\(--on-accent\)/, '.btn-primary harus berteks --on-accent');
   assert.doesNotMatch(blok, /var\(--text-primary\)/, '--text-primary bukan aksen');
 });

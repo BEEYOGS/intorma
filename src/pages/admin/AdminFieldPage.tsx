@@ -29,8 +29,8 @@ type RangeFilter = 'semua' | 'hari-ini' | 'minggu-ini' | 'lewat';
 
 const STATUS_TONE: Record<FieldStatus, string> = {
   belum: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-  dijadwalkan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
-  berangkat: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+  dijadwalkan: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+  berangkat: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   dikerjakan: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
   selesai: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
   batal: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
@@ -218,7 +218,7 @@ export function AdminFieldPage() {
                   className={cx(
                     'rounded-md border px-2 py-1.5 font-mono text-[10px] font-semibold',
                     statusFilter === value
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                      ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                   )}
                 >

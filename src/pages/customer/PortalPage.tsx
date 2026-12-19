@@ -240,7 +240,7 @@ export function PortalPage() {
                       <MessageSquare className="size-3.5" />
                       <span>Pesan studio</span>
                       {chatUnread > 0 && (
-                        <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
+                        <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
                           {chatUnread > 99 ? '99+' : chatUnread}
                         </span>
                       )}

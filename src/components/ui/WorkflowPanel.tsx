@@ -195,7 +195,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
             <ShieldCheck aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -224,7 +224,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               onClick={() => setStage(entry.value)}
               className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors disabled:opacity-50 ${
                 active
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                  ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -244,7 +244,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
                   ? 'border-[var(--danger)]/30 bg-[var(--danger)]/5 text-[var(--danger-fg)]'
                   : alert.level === 'peringatan'
                     ? 'border-[var(--warning)]/30 bg-[var(--warning)]/5 text-[var(--warning-fg)]'
-                    : 'border-[var(--accent)]/30 bg-[var(--accent)]/5 text-[var(--accent)] dark:text-[var(--accent)]'
+                    : 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/5 text-[var(--accent)] dark:text-[var(--accent)]'
               }`}
             >
               <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />

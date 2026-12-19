@@ -95,7 +95,7 @@ export function AdminShell({
           <AppLink
             href="/workspace"
             onClick={() => setSidebarOpen(false)}
-            className="font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            className="inline-flex items-center gap-1 rounded-full bg-[image:var(--gradient-brand)] px-2.5 py-1 font-mono text-[11px] font-semibold text-[var(--on-accent)] shadow-[var(--shadow-brand)] hover:opacity-90"
             title="Ganti workspace"
           >
             {ROLE_LABELS[workspaceRole]}

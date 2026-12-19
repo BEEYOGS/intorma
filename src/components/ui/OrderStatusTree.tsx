@@ -105,7 +105,7 @@ function Step({
       <div
         className={`rounded-lg border p-3 transition-colors ${
           state === 'active'
-            ? 'border-[var(--accent)]/40 bg-[var(--accent)]/[0.05] dark:bg-[var(--accent)]/[0.1]'
+            ? 'border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/[0.05] dark:bg-[image:var(--gradient-brand)]/[0.1]'
             : state === 'cancelled'
               ? 'border-[var(--danger)]/30 bg-[var(--danger)]/[0.05]'
               : 'border-[var(--border)] bg-[var(--bg)]'
@@ -149,7 +149,7 @@ function Branch({
     <section className="bg-[var(--bg)] p-4 sm:p-5">
       <header className="mb-4 flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
+          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
             {icon}
           </span>
           <span className="truncate text-xs font-semibold text-[var(--text-primary)]">{title}</span>

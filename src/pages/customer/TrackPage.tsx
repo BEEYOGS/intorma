@@ -590,7 +590,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       'Nota PDF siap diunduh',
                     ].map((item) => (
                       <li key={item} className="flex items-start gap-2.5">
-                        <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)]">
+                        <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)]">
                           <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />
                         </span>
                         <span>{item}</span>
@@ -643,7 +643,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  <div className="min-w-0">
  <div className="flex flex-wrap items-center gap-2">
  <span className="font-mono text-sm font-semibold tabular-nums">{m.code}</span>
- <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+ <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
  <UserRound className="size-3 shrink-0" aria-hidden="true" />
  <span className="truncate">{m.customer_name}</span>
  </span>
@@ -769,12 +769,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         <StatusBadge status={order.status} />
  <span
  title={`${customer?.name || order.name}${customer?.wa ? ` · ${formatWaDisplay(customer.wa)}` : ''}`}
- className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
+ className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
  >
  <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
  <span className="truncate">{customer?.name || order.name}</span>
  {customer && customer.orders > 1 && (
- <span className="rounded-full bg-[var(--accent)] px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-[var(--on-accent)]">
+ <span className="rounded-full bg-[image:var(--gradient-brand)] px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-[var(--on-accent)]">
  {customer.orders}×
  </span>
  )}
@@ -1002,7 +1002,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                 onClick={() => setPayTab('gateway')}
                                 className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                                   payTab === 'gateway'
-                                    ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 }`}
                               >
@@ -1014,7 +1014,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                                 onClick={() => setPayTab('manual')}
                                 className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
                                   payTab === 'manual'
-                                    ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                                 }`}
                               >

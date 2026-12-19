@@ -144,7 +144,7 @@ export function AdminReviewsPage() {
                   <p className="text-[11px] text-[var(--text-muted)]">{tanggal(rev.created_at)}</p>
 
                   {rev.reply && replyTarget !== rev.id && (
-                    <div className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/[0.05] p-3.5 space-y-1">
+                    <div className="rounded-md border border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/[0.05] p-3.5 space-y-1">
                       <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] dark:text-[var(--accent)]">
                         Balasan studio
                       </p>
@@ -155,7 +155,7 @@ export function AdminReviewsPage() {
                   )}
 
                   {replyTarget === rev.id && (
-                    <div className="rounded-md border border-[var(--accent)]/30 bg-[var(--accent)]/[0.04] p-3.5 space-y-2.5">
+                    <div className="rounded-md border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/[0.04] p-3.5 space-y-2.5">
                       <label
                         htmlFor={`review-reply-${rev.id}`}
                         className="block text-xs font-medium text-[var(--text-primary)]"

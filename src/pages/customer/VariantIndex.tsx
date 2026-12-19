@@ -58,7 +58,7 @@ export function VariantIndex() {
                 className={
                   'rounded-full px-3 py-1 text-xs font-medium transition-colors ' +
                   (ukuran === u
-                    ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
                     : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]')
                 }
               >

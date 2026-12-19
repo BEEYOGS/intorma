@@ -253,13 +253,13 @@ function ArtFace({
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-[var(--accent)]/25"
+              className="pointer-events-none absolute left-1/2 top-0 h-full w-px bg-[image:var(--gradient-brand)]/25"
             />
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[var(--accent)]/25"
+              className="pointer-events-none absolute left-0 top-1/2 h-px w-full bg-[image:var(--gradient-brand)]/25"
             />
-            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-[var(--accent)]/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-[var(--on-accent)]">
+            <span className="pointer-events-none absolute left-[5%] top-[5%] rounded-sm bg-[image:var(--gradient-brand)]/90 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wider text-[var(--on-accent)]">
               Area aman
             </span>
           </>
@@ -1241,7 +1241,7 @@ const selectClass =
 function chipClass(active: boolean): string {
   return `rounded-md border px-2.5 py-1.5 text-xs transition-colors ${
     active
-      ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]'
+      ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/10 text-[var(--text-primary)]'
       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
   }`;
 }

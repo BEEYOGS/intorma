@@ -241,7 +241,7 @@ export function AdminPaymentsPage() {
               onClick={() => setTab(item.id)}
               className={`whitespace-nowrap shrink-0 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                 tab === item.id
-                  ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                  ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >

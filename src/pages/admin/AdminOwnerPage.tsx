@@ -219,7 +219,7 @@ export function AdminOwnerPage() {
                   {focus.map((item) => (
                     <li key={item.title + item.detail}>
                       <AppLink href={item.href} className="flex items-start gap-2.5 px-4 py-2.5 hover:bg-[var(--surface-hover)]">
-                        <span className={cx('mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md', item.tone === 'danger' ? 'bg-[var(--danger)]/10 text-[var(--danger)]' : item.tone === 'warn' ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : 'bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]')}>
+                        <span className={cx('mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md', item.tone === 'danger' ? 'bg-[var(--danger)]/10 text-[var(--danger)]' : item.tone === 'warn' ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : 'bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]')}>
                           <AlertTriangle aria-hidden="true" className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">

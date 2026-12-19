@@ -202,7 +202,7 @@ var init_status = __esmMin((() => {
 			short: "Dikerjakan",
 			color: "var(--accent)",
 			printColor: "#0a0a0a",
-			bgClass: "bg-[var(--accent)]/10",
+			bgClass: "bg-[image:var(--gradient-brand)]/10",
 			textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
 			borderClass: "border-[var(--accent)]/30",
 			icon: "hammer",
@@ -213,7 +213,7 @@ var init_status = __esmMin((() => {
 			short: "Revisi",
 			color: "var(--accent)",
 			printColor: "#0a0a0a",
-			bgClass: "bg-[var(--accent)]/10",
+			bgClass: "bg-[image:var(--gradient-brand)]/10",
 			textClass: "text-[var(--accent)] dark:text-[var(--accent)]",
 			borderClass: "border-[var(--accent)]/30",
 			icon: "rotate",
@@ -8393,8 +8393,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "6fc972e6",
-		builtAt: "2026-12-19T03:53:05.174Z",
+		commit: "893cf80d",
+		builtAt: "2026-12-19T04:11:28.222Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

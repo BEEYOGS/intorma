@@ -69,7 +69,7 @@ const CATEGORY_LABELS = Object.fromEntries(
 
 const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
   draft: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-  dipesan: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+  dipesan: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   diterima: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
   dibatalkan: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
 };

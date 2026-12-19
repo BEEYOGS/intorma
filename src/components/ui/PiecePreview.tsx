@@ -30,7 +30,7 @@ export function PiecePreview({ qty, unit, presets, onPick }: PiecePreviewProps) 
               onClick={() => onPick(n)}
               className={`comfort-target cursor-pointer rounded-md border px-2.5 py-1 text-left transition-colors ${
                 active
-                  ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]'
+                  ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/10 text-[var(--text-primary)]'
                   : 'border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
               }`}
             >

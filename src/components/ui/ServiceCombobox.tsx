@@ -21,12 +21,12 @@ const CATEGORY_TABS: Array<{
   {
     key: 'all',
     label: 'Semua',
-    activeClass: 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]',
+    activeClass: 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] border-[var(--accent)]',
   },
   {
     key: 'design',
     label: 'Desain',
-    activeClass: 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]',
+    activeClass: 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] border-[var(--accent)]',
   },
   {
     key: 'print',
@@ -36,7 +36,7 @@ const CATEGORY_TABS: Array<{
   {
     key: 'other',
     label: 'Konsultasi',
-    activeClass: 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)]',
+    activeClass: 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] border-[var(--accent)]',
   },
 ];
 
@@ -52,8 +52,8 @@ const CATEGORY_META: Record<
   design: {
     title: 'Desain & Kreatif',
     shortBadge: 'Desain',
-    badgeClass: 'border-[var(--accent)]/30 bg-[var(--accent)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
-    iconBoxClass: 'border-[var(--accent)]/25 bg-[var(--accent)]/8',
+    badgeClass: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
+    iconBoxClass: 'border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/8',
   },
   print: {
     title: 'Cetak & Produksi',
@@ -64,8 +64,8 @@ const CATEGORY_META: Record<
   other: {
     title: 'Konsultasi',
     shortBadge: 'Konsultasi',
-    badgeClass: 'border-[var(--accent)]/30 bg-[var(--accent)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
-    iconBoxClass: 'border-[var(--accent)]/25 bg-[var(--accent)]/8',
+    badgeClass: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
+    iconBoxClass: 'border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/8',
   },
 };
 
@@ -302,7 +302,7 @@ export function ServiceCombobox({
                     onClick={() => setCatFilter(tab.key)}
                     className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
+                        ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
                         : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -361,7 +361,7 @@ export function ServiceCombobox({
                         onClick={() => handleSelect(svc.id)}
                         className={`flex w-full items-center justify-between gap-3 rounded-md border px-2.5 py-2 text-left transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-[var(--accent)]/45 bg-[var(--accent)]/10 text-[var(--text-primary)]'
+                            ? 'border-[var(--accent)]/45 bg-[image:var(--gradient-brand)]/10 text-[var(--text-primary)]'
                             : isHighlighted
                               ? 'border-[var(--border)] bg-[var(--surface-hover)] text-[var(--text-primary)]'
                               : 'border-transparent text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'

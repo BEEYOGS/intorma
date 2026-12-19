@@ -601,7 +601,7 @@ export function ChatWorkspace({
                   type="submit"
                   disabled={opening || !newWa.trim()}
                   aria-label="Buka percakapan pelanggan"
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] disabled:opacity-40"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)] disabled:opacity-40"
                 >
                   {opening ? (
                     <Loader2 aria-hidden="true" className="size-4 animate-spin" />
@@ -665,7 +665,7 @@ export function ChatWorkspace({
                           aria-hidden="true"
                           className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full font-mono text-[10px] font-semibold ${
                             active
-                              ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                              ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
                               : 'border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
                           }`}
                         >
@@ -683,7 +683,7 @@ export function ChatWorkspace({
                               {conversation.last_message || 'Belum ada pesan'}
                             </span>
                             {conversation.unread_count > 0 && (
-                              <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
+                              <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
                                 {conversation.unread_count > 99
                                   ? '99+'
                                   : conversation.unread_count}
@@ -721,7 +721,7 @@ export function ChatWorkspace({
                 >
                   <ArrowLeft aria-hidden="true" className="size-4" />
                 </button>
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent)] font-mono text-[10px] font-semibold text-[var(--on-accent)]">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[image:var(--gradient-brand)] font-mono text-[10px] font-semibold text-[var(--on-accent)]">
                   {initials(
                     mode === 'admin'
                       ? activeConversation.customer_name || activeConversation.customer_wa
@@ -817,7 +817,7 @@ export function ChatWorkspace({
                                   <div
                                     className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 sm:max-w-[72%] ${
                                       own
-                                        ? 'rounded-br-md bg-[var(--accent)] text-[var(--on-accent)]'
+                                        ? 'rounded-br-md bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
                                         : 'rounded-bl-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                                     }`}
                                   >
@@ -952,7 +952,7 @@ export function ChatWorkspace({
                         type="submit"
                         disabled={(!composer.trim() && !attachment) || sending || attaching}
                         aria-label="Kirim pesan"
-                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
+                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-35"
                       >
                         {sending ? (
                           <Loader2 aria-hidden="true" className="size-4 animate-spin" />

@@ -309,7 +309,7 @@ html.dark {
   }
 
   ::selection {
-    background: var(--accent);
+    background: var(--gradient-brand);
     color: #ffffff;
   }
 
@@ -656,7 +656,7 @@ html.dark {
    * aksen gelap #fe500d di atas teks putih hanya 3.16:1.
    */
   .btn-primary {
-    background: var(--accent);
+    background: var(--gradient-brand);
     color: var(--on-accent);
     border-color: transparent;
     box-shadow: var(--shadow-brand);

@@ -160,7 +160,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
 function ProofOrderBadge({ status }: { status?: ProofStatus }) {
   if (status === 'revisi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[image:var(--gradient-brand)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
         <FileCheck2 aria-hidden="true" className="size-3" />
         Minta revisi desain
       </p>
@@ -633,7 +633,7 @@ export function AdminOrdersPage() {
             onClick={() => setViewMode('table')}
             className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
               viewMode === 'table'
-                ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -645,7 +645,7 @@ export function AdminOrdersPage() {
             onClick={() => setViewMode('board')}
             className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
               viewMode === 'board'
-                ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -739,7 +739,7 @@ export function AdminOrdersPage() {
             <div className="detail-rise rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
                     <ListChecks aria-hidden="true" className="size-4" />
                   </span>
                   <div>
@@ -771,7 +771,7 @@ export function AdminOrdersPage() {
               >
                 <div
                   className={`h-full rounded-full transition-[width] duration-500 ${
-                    checklistWatch.percent === 100 ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'
+                    checklistWatch.percent === 100 ? 'bg-[var(--success)]' : 'bg-[image:var(--gradient-brand)]'
                   }`}
                   style={{ width: `${checklistWatch.percent}%` }}
                 />
@@ -829,7 +829,7 @@ export function AdminOrdersPage() {
                   onClick={() => setFilter(t.key)}
                   className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     filter === t.key
-                      ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                      ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                       : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                   }`}
                 >
@@ -947,7 +947,7 @@ export function AdminOrdersPage() {
 
           {/* Bulk Selection Toolbar */}
           {selectedCodes.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-4 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/10 px-4 py-2.5 text-xs">
               <span className="font-medium font-mono tabular-nums">
                 {selectedCodes.length} pesanan dipilih
               </span>
@@ -1019,7 +1019,7 @@ export function AdminOrdersPage() {
                       key={o.code}
                       className={`rounded-lg border p-4 space-y-3 transition-colors ${
                         isSelected
-                          ? 'border-[var(--accent)]/60 bg-[var(--accent)]/5 dark:bg-[var(--accent)]/10'
+                          ? 'border-[var(--accent)]/60 bg-[image:var(--gradient-brand)]/5 dark:bg-[image:var(--gradient-brand)]/10'
                           : 'border-[var(--border)] bg-[var(--bg)]'
                       }`}
                     >
@@ -1501,7 +1501,7 @@ export function AdminOrdersPage() {
                   href={activeOrder.file_link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] dark:text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)] transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] dark:text-[var(--accent)] hover:bg-[image:var(--gradient-brand)] hover:text-[var(--on-accent)] transition-colors"
                 >
                   <ExternalLink className="size-3.5" />
                   <span>Buka Google Drive File</span>

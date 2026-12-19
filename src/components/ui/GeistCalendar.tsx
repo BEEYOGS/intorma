@@ -131,25 +131,25 @@ export function GeistCalendar({
       {
         label: 'Kilat · Besok',
         days: 1,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: `Estimasi (±${recommendedDays} hari)`,
         days: recommendedDays,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: '7 Hari',
         days: 7,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
       {
         label: '14 Hari',
         days: 14,
-        activeClass: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
+        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
         idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
       },
     ],
@@ -325,7 +325,7 @@ export function GeistCalendar({
                     cell.isDisabled
                       ? 'cursor-not-allowed text-[var(--border-strong)]'
                       : isSelected
-                        ? 'bg-[var(--accent)] text-[var(--on-accent)] font-semibold cursor-pointer shadow-[var(--shadow-brand)]'
+                        ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold cursor-pointer shadow-[var(--shadow-brand)]'
                         : isRecommended
                           ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] cursor-pointer'
                           : cell.inMonth
@@ -338,7 +338,7 @@ export function GeistCalendar({
                     <span
                       aria-hidden="true"
                       className={`absolute bottom-1 h-[2px] w-3 ${
-                        isSelected ? 'bg-white dark:bg-black' : 'bg-[var(--accent)]'
+                        isSelected ? 'bg-white dark:bg-black' : 'bg-[image:var(--gradient-brand)]'
                       }`}
                     />
                   )}
@@ -350,7 +350,7 @@ export function GeistCalendar({
           {/* Legend */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-muted)]">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-[2px] w-3 bg-[var(--accent)]" />
+              <span aria-hidden="true" className="h-[2px] w-3 bg-[image:var(--gradient-brand)]" />
               Hari ini
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -396,7 +396,7 @@ export function GeistCalendar({
                           onClick={() => onTimeChange(slot)}
                           className={`rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                             active
-                              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]'
+                              ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]'
                               : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                           }`}
                         >

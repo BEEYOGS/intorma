@@ -10,7 +10,7 @@ export function StudioReply({ reply, repliedAt }: { reply?: string; repliedAt?: 
   return (
     <section
       aria-label="Balasan studio"
-      className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/[0.05] p-3.5 space-y-1.5"
+      className="rounded-md border border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/[0.05] p-3.5 space-y-1.5"
     >
       <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] dark:text-[var(--accent)]">
         <MessageSquare aria-hidden="true" className="size-3" />

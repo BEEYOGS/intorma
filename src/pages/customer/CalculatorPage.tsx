@@ -379,7 +379,7 @@ export function CalculatorPage() {
                                 key={opt.code}
                                 className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
                                   isChecked
-                                    ? 'border-[var(--accent)] bg-[var(--accent)]/8 text-[var(--text-primary)]'
+                                    ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/8 text-[var(--text-primary)]'
                                     : 'border-[var(--border)] hover:border-[var(--border-strong)]'
                                 }`}
                               >

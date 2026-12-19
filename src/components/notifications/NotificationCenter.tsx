@@ -92,7 +92,7 @@ function PreferenceSwitch({
         disabled={disabled}
         className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors before:absolute before:-inset-2.5 before:content-[''] disabled:opacity-50 ${
           checked
-            ? 'border-[var(--accent)] bg-[var(--accent)]'
+            ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]'
             : 'border-[var(--border-strong)] bg-[var(--surface-hover)]'
         }`}
       >
@@ -257,7 +257,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                   aria-pressed={filter === item.key}
                   className={`relative rounded-full px-3 py-2 text-[11px] font-medium transition-colors before:absolute before:-inset-1.5 before:content-[''] ${
                     filter === item.key
-                      ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                      ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -338,7 +338,7 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                         {!item.read_at && (
                           <span
                             aria-label="Belum dibaca"
-                            className="size-1.5 rounded-full bg-[var(--accent)]"
+                            className="size-1.5 rounded-full bg-[image:var(--gradient-brand)]"
                           />
                         )}
                       </span>

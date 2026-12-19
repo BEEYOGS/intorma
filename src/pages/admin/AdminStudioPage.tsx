@@ -47,7 +47,7 @@ const NEXT_STAGE: Partial<Record<DesignStage, { to: DesignStage; label: string }
 function StageBadge({ stage }: { stage: DesignStage }) {
   const tone: Record<DesignStage, string> = {
     brief: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-    desain: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+    desain: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
     verifikasi: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
     revisi: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
     siap: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
@@ -292,7 +292,7 @@ export function AdminStudioPage() {
                   onClick={() => setDesignerFilter(name)}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-[10px] ${
                     designerFilter === name
-                      ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]'
+                      ? 'border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]'
                       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >

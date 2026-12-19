@@ -20,7 +20,7 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
             <ListChecks aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -56,7 +56,7 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
           className={`h-full rounded-full transition-[width] duration-700 ease-out ${
             progress.complete
               ? 'bg-[var(--success)]'
-              : 'bg-[var(--accent)] dark:bg-[var(--accent)]'
+              : 'bg-[image:var(--gradient-brand)] dark:bg-[image:var(--gradient-brand)]'
           }`}
           style={{ width: `${progress.percent}%` }}
         />

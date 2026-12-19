@@ -63,7 +63,7 @@ export function AdminAnalyticsPage() {
                 onClick={() => setRange(r)}
                 className={`rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                   range === r
-                    ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -149,7 +149,7 @@ export function AdminAnalyticsPage() {
                     <div
                       className={`w-full rounded-t-xs transition-colors ${
                         pt.revenue > 0
-                          ? 'bg-[var(--accent)] group-hover:bg-[var(--accent)]'
+                          ? 'bg-[image:var(--gradient-brand)] group-hover:bg-[image:var(--gradient-brand)]'
                           : 'bg-[var(--accent-soft)]'
                       }`}
                       style={{ height: `${pt.revenue > 0 ? pct : 4}%` }}

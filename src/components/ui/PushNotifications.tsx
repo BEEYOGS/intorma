@@ -174,7 +174,7 @@ export function PushNotifications({
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute -right-10 -top-16 size-40 rounded-full blur-2xl ${
-          subscribed ? 'bg-[var(--success)]/10' : 'bg-[var(--accent)]/10'
+          subscribed ? 'bg-[var(--success)]/10' : 'bg-[image:var(--gradient-brand)]/10'
         }`}
       />
       <div
@@ -189,7 +189,7 @@ export function PushNotifications({
               ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]'
               : status.state === 'denied'
                 ? 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]'
-                : 'border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]'
+                : 'border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)]'
           }`}
         >
           {subscribed ? <BellRing className="size-4" /> : <BellOff className={compact ? 'size-3.5' : 'size-4'} />}

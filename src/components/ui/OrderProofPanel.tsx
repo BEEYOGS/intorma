@@ -56,9 +56,9 @@ const TONE_STYLES = {
     icon: 'bg-[var(--success)]/10 text-[var(--success-fg)]',
   },
   revise: {
-    pill: 'border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+    pill: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
     border: 'border-[var(--accent)]/25',
-    icon: 'bg-[var(--accent)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+    icon: 'bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
   },
 } as const;
 
@@ -325,7 +325,7 @@ export function OrderProofPanel({
                 </p>
               )}
               {current.status === 'revisi' && current.feedback && (
-                <div className="mt-3 rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/[0.06] p-3">
+                <div className="mt-3 rounded-md border border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/[0.06] p-3">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
                     <MessageSquareWarning aria-hidden="true" className="size-3.5" />
                     <span>Catatan revisi pelanggan</span>
@@ -456,7 +456,7 @@ export function OrderProofPanel({
             )}
 
             {current.status === 'revisi' && viewer === 'customer' && (
-              <p className="rounded-md border border-[var(--accent)]/20 bg-[var(--accent)]/[0.05] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+              <p className="rounded-md border border-[var(--accent)]/20 bg-[image:var(--gradient-brand)]/[0.05] px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]">
                 Studio sudah menerima catatan Anda. Versi proof berikutnya akan muncul di sini dan dikirim lewat WhatsApp.
               </p>
             )}
