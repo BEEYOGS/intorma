@@ -4681,6 +4681,92 @@ var init_store = __esmMin((() => {
 				};
 			}
 		},
+		async createAdminAccount(input) {
+			const username = String(input?.username ?? "").trim();
+			const password = String(input?.password ?? "");
+			const label = String(input?.label ?? "").trim();
+			const allowed = /* @__PURE__ */ new Set([
+				"OWNER",
+				"ADMIN",
+				"DESIGNER",
+				"PRODUCTION",
+				"INVENTORY_QC"
+			]);
+			const nextRoles = Array.from(new Set((input?.roles && input.roles.length ? input.roles : ["ADMIN"]).map((r) => String(r).trim().toUpperCase()).filter((r) => allowed.has(r))));
+			if (!username) return {
+				ok: false,
+				status: 400,
+				error: "Username wajib diisi."
+			};
+			if (username.length > 60) return {
+				ok: false,
+				status: 400,
+				error: "Username maksimal 60 karakter."
+			};
+			if (password.length < 8) return {
+				ok: false,
+				status: 400,
+				error: "Password minimal 8 karakter."
+			};
+			if (password.length > 200) return {
+				ok: false,
+				status: 400,
+				error: "Password maksimal 200 karakter."
+			};
+			if (nextRoles.length === 0) return {
+				ok: false,
+				status: 400,
+				error: "Minimal satu role harus dipilih."
+			};
+			const sql = await getReadySql();
+			if (!sql) return {
+				ok: false,
+				status: 409,
+				error: "Pembuatan akun hanya tersedia pada mode database."
+			};
+			try {
+				await sql.query(`create table if not exists admin_accounts (
+        id serial primary key,
+        username text unique not null,
+        password_hash text not null,
+        active boolean not null default true,
+        label text not null default '',
+        last_login_at timestamptz,
+        created_at timestamptz not null default now()
+      )`);
+				await sql.query(`create table if not exists admin_account_roles (
+        account_id int not null references admin_accounts(id) on delete cascade,
+        role_key text not null,
+        primary key (account_id, role_key)
+      )`);
+				if ((await sql.query("select id from admin_accounts where username = $1 limit 1", [username])).length > 0) return {
+					ok: false,
+					status: 409,
+					error: "Username sudah dipakai."
+				};
+				const passwordHash = await hashScryptPassword(password);
+				const accountId = (await sql.query(`insert into admin_accounts (username, password_hash, active, label)
+         values ($1, $2, true, $3)
+         returning id`, [
+					username,
+					passwordHash,
+					label
+				]))[0]?.id;
+				if (!accountId) return {
+					ok: false,
+					status: 500,
+					error: "Gagal membuat akun."
+				};
+				for (const role of nextRoles) await sql.query("insert into admin_account_roles (account_id, role_key) values ($1, $2) on conflict do nothing", [accountId, role]);
+				return { ok: true };
+			} catch (err) {
+				return {
+					ok: false,
+					status: 500,
+					error: err instanceof Error ? err.message : "Gagal membuat akun."
+				};
+			}
+		},
 		async getSettings() {
 			const env = getEnv();
 			const sql = await getReadySql();
@@ -8494,8 +8580,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "45058f30",
-		builtAt: "2026-12-19T09:31:32.463Z",
+		commit: "d34d4084",
+		builtAt: "2026-12-19T16:53:41.613Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11433,6 +11519,26 @@ function mountAdminRoutes(app) {
 			ok: true,
 			username,
 			roles
+		});
+	});
+	app.post("/api/admin/users", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "users:manage");
+		if (!auth) return;
+		const username = String(req.body?.username ?? "").trim();
+		const password = String(req.body?.password ?? "");
+		const label = String(req.body?.label ?? "").trim();
+		const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r) => String(r)) : void 0;
+		const result = await storeRepo.createAdminAccount({
+			username,
+			password,
+			label,
+			roles
+		});
+		if (!result.ok) return res.status(result.status ?? 400).json({ error: result.error || "Gagal membuat akun." });
+		await storeRepo.addAudit(auth.actor, "ADMIN_ACCOUNT_CREATED", username, (roles ?? []).join(", "));
+		res.status(201).json({
+			ok: true,
+			username
 		});
 	});
 	app.post("/api/admin/password", authLimiter(), async (req, res) => {
