@@ -526,6 +526,7 @@ export const api = {
       order_type?: string;
       file_status?: string;
       spec_summary?: string;
+      priority?: 'normal' | 'urgent';
       customer_notified?: boolean;
       forceStatus?: boolean;
     },

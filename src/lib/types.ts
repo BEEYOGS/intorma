@@ -273,6 +273,7 @@ export type DesignStage =
 
 /** Sumber order (Phase 2 roadmap). Default ONLINE untuk alur web existing. */
 export type OrderType = 'ONLINE' | 'OFFLINE_STORE' | 'OFFLINE_WHATSAPP';
+export type OrderPriority = 'normal' | 'urgent';
 
 /** Status kesiapan file order (Phase 2 roadmap). */
 export type OrderFileStatus =
@@ -339,6 +340,7 @@ export interface Order {
   file_status?: OrderFileStatus;
   /** Ringkasan spesifikasi internal (ukuran/bahan/finishing/jumlah) untuk SPK (Phase 2). */
   spec_summary?: string;
+  priority?: OrderPriority;
   customer_notified_at?: string | null;
   customer_notified_by?: string | null;
   qty: number | null;

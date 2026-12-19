@@ -206,6 +206,7 @@ export function AdminOrdersPage() {
   const [editOrderType, setEditOrderType] = useState<string>('ONLINE');
   const [editFileStatus, setEditFileStatus] = useState<string>('belum_ada');
   const [editSpecSummary, setEditSpecSummary] = useState('');
+  const [editPriority, setEditPriority] = useState<'normal'|'urgent'>('normal');
   const [savingOrder, setSavingOrder] = useState(false);
   const [cancelSaving, setCancelSaving] = useState<'' | 'approve' | 'reject'>('');
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
@@ -271,6 +272,7 @@ export function AdminOrdersPage() {
     setEditOrderType(order.order_type || 'ONLINE');
     setEditFileStatus(order.file_status || (order.file_link ? 'link_dikirim' : 'belum_ada'));
     setEditSpecSummary(order.spec_summary || '');
+      setEditPriority((order.priority as 'normal' | 'urgent') || 'normal');
   };
 
   /** Hitungan live untuk pita fokus: terlambat dan yang mendekati tenggat. */
@@ -471,6 +473,7 @@ export function AdminOrdersPage() {
         order_type: editOrderType,
         file_status: editFileStatus,
         spec_summary: editSpecSummary,
+        priority: editPriority,
         forceStatus: true,
       });
       showToast(`Pesanan ${activeOrder.code} diperbarui.`, 'success');
@@ -1087,6 +1090,7 @@ export function AdminOrdersPage() {
                         <div className="flex flex-col items-end gap-1 shrink-0">
                           <StatusBadge status={o.status} compact />
                           {o.customer_notified_at ? <span className="inline-flex items-center rounded-full bg-[image:var(--gradient-brand)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">Diberitahu</span> : null}
+                          {o.priority === "urgent" ? <span className="inline-flex items-center rounded-full bg-[var(--danger)] px-2 py-0.5 font-mono text-[10px] font-semibold text-white">Urgent</span> : null}
                           <span
                             className={`font-mono text-[11px] font-medium ${
                               o.paid
@@ -1808,6 +1812,13 @@ export function AdminOrdersPage() {
                   />
                 </FormField>
               </div>
+
+              <FormField id="edit-priority" label="Prioritas">
+                <select id="edit-priority" value={editPriority} onChange={(e) => setEditPriority(e.target.value as "normal" | "urgent")} className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm">
+                  <option value="normal">Normal</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </FormField>
 
               <FormField id="edit-spec-summary" label="Ringkasan Spesifikasi / SPK (internal)">
                 <Textarea

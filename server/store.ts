@@ -1255,12 +1255,18 @@ function normalizeSpecSummary(value: unknown): string {
   return String(value ?? '').trim().slice(0, 2000);
 }
 
+function normalizePriority(value: unknown): Order['priority'] {
+  const v = String(value ?? '').trim().toLowerCase();
+  return v === 'urgent' ? 'urgent' : 'normal';
+}
+
 function normalizeLocalOrder(o: Order): Order {
   return {
     ...o,
     order_type: normalizeOrderType(o.order_type),
     file_status: normalizeOrderFileStatus(o.file_status, o.file_link || ''),
     spec_summary: normalizeSpecSummary(o.spec_summary),
+    priority: normalizePriority(o.priority),
     customer_notified_at: o.customer_notified_at ?? null,
     customer_notified_by: o.customer_notified_by ?? null,
   };
@@ -1286,6 +1292,7 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
     file_name: row.file_name ? String(row.file_name) : undefined,
     file_status: normalizeOrderFileStatus(row.file_status, fileLink),
     spec_summary: normalizeSpecSummary(row.spec_summary),
+    priority: normalizePriority(row.priority),
     customer_notified_at: row.customer_notified_at ? String(row.customer_notified_at) : null,
     customer_notified_by: row.customer_notified_by ? String(row.customer_notified_by) : null,
     qty: row.qty != null ? Number(row.qty) : null,
@@ -2655,6 +2662,7 @@ export const storeRepo = {
       order_type?: Order['order_type'];
       file_status?: Order['file_status'];
       spec_summary?: string;
+      priority?: Order['priority'];
       customer_notified_at?: string | null;
       customer_notified_by?: string | null;
     },
@@ -2684,6 +2692,7 @@ export const storeRepo = {
       if (patch.order_type !== undefined) order.order_type = normalizeOrderType(patch.order_type);
       if (patch.file_status !== undefined) order.file_status = normalizeOrderFileStatus(patch.file_status, order.file_link || '');
       if (patch.spec_summary !== undefined) order.spec_summary = normalizeSpecSummary(patch.spec_summary);
+      if (patch.priority !== undefined) order.priority = normalizePriority(patch.priority);
       if (patch.customer_notified_at !== undefined) order.customer_notified_at = patch.customer_notified_at;
       if (patch.customer_notified_by !== undefined) order.customer_notified_by = patch.customer_notified_by;
       order.updated_at = new Date().toISOString();
@@ -2707,6 +2716,7 @@ export const storeRepo = {
     const nextOrderType = patch.order_type !== undefined ? normalizeOrderType(patch.order_type) : normalizeOrderType(order.order_type);
     const nextFileStatus = patch.file_status !== undefined ? normalizeOrderFileStatus(patch.file_status, order.file_link || '') : normalizeOrderFileStatus(order.file_status, order.file_link || '');
     const nextSpecSummary = patch.spec_summary !== undefined ? normalizeSpecSummary(patch.spec_summary) : normalizeSpecSummary(order.spec_summary);
+    const nextPriority = patch.priority !== undefined ? normalizePriority(patch.priority) : normalizePriority(order.priority);
 
     try {
       await sql.query(
@@ -2727,6 +2737,7 @@ export const storeRepo = {
            spec_summary = $14,
            customer_notified_at = $15,
            customer_notified_by = $16,
+           priority = $17,
            updated_at = now()
          where id = $1`,
         [
@@ -2746,6 +2757,7 @@ export const storeRepo = {
           nextSpecSummary,
           patch.customer_notified_at !== undefined ? patch.customer_notified_at : order.customer_notified_at,
           patch.customer_notified_by !== undefined ? patch.customer_notified_by : order.customer_notified_by,
+          nextPriority,
         ],
       );
     } catch (err) {

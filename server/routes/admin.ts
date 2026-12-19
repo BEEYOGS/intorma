@@ -842,6 +842,7 @@ export function mountAdminRoutes(app: express.Express): void {
       order_type: nextOrderType as any,
       file_status: nextFileStatus as any,
       spec_summary: nextSpecSummary,
+      priority: body.priority !== undefined ? (String(body.priority) === 'urgent' ? 'urgent' : 'normal') : undefined,
       customer_notified_at: body.customer_notified === true ? new Date().toISOString() : undefined,
       customer_notified_by: body.customer_notified === true ? auth.actor : undefined,
     });

@@ -4039,12 +4039,16 @@ function normalizeOrderFileStatus(value, fileLink) {
 function normalizeSpecSummary(value) {
 	return String(value ?? "").trim().slice(0, 2e3);
 }
+function normalizePriority(value) {
+	return String(value ?? "").trim().toLowerCase() === "urgent" ? "urgent" : "normal";
+}
 function normalizeLocalOrder(o) {
 	return {
 		...o,
 		order_type: normalizeOrderType(o.order_type),
 		file_status: normalizeOrderFileStatus(o.file_status, o.file_link || ""),
 		spec_summary: normalizeSpecSummary(o.spec_summary),
+		priority: normalizePriority(o.priority),
 		customer_notified_at: o.customer_notified_at ?? null,
 		customer_notified_by: o.customer_notified_by ?? null
 	};
@@ -4066,6 +4070,7 @@ function mapPgOrder(row, unitLabel = "paket") {
 		file_name: row.file_name ? String(row.file_name) : void 0,
 		file_status: normalizeOrderFileStatus(row.file_status, fileLink),
 		spec_summary: normalizeSpecSummary(row.spec_summary),
+		priority: normalizePriority(row.priority),
 		customer_notified_at: row.customer_notified_at ? String(row.customer_notified_at) : null,
 		customer_notified_by: row.customer_notified_by ? String(row.customer_notified_by) : null,
 		qty: row.qty != null ? Number(row.qty) : null,
@@ -5269,6 +5274,7 @@ var init_store = __esmMin((() => {
 				if (patch.order_type !== void 0) order.order_type = normalizeOrderType(patch.order_type);
 				if (patch.file_status !== void 0) order.file_status = normalizeOrderFileStatus(patch.file_status, order.file_link || "");
 				if (patch.spec_summary !== void 0) order.spec_summary = normalizeSpecSummary(patch.spec_summary);
+				if (patch.priority !== void 0) order.priority = normalizePriority(patch.priority);
 				if (patch.customer_notified_at !== void 0) order.customer_notified_at = patch.customer_notified_at;
 				if (patch.customer_notified_by !== void 0) order.customer_notified_by = patch.customer_notified_by;
 				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
@@ -5291,6 +5297,7 @@ var init_store = __esmMin((() => {
 			const nextOrderType = patch.order_type !== void 0 ? normalizeOrderType(patch.order_type) : normalizeOrderType(order.order_type);
 			const nextFileStatus = patch.file_status !== void 0 ? normalizeOrderFileStatus(patch.file_status, order.file_link || "") : normalizeOrderFileStatus(order.file_status, order.file_link || "");
 			const nextSpecSummary = patch.spec_summary !== void 0 ? normalizeSpecSummary(patch.spec_summary) : normalizeSpecSummary(order.spec_summary);
+			const nextPriority = patch.priority !== void 0 ? normalizePriority(patch.priority) : normalizePriority(order.priority);
 			try {
 				await sql.query(`update orders set
            status = $2,
@@ -5309,6 +5316,7 @@ var init_store = __esmMin((() => {
            spec_summary = $14,
            customer_notified_at = $15,
            customer_notified_by = $16,
+           priority = $17,
            updated_at = now()
          where id = $1`, [
 					order.id,
@@ -5326,7 +5334,8 @@ var init_store = __esmMin((() => {
 					nextFileStatus,
 					nextSpecSummary,
 					patch.customer_notified_at !== void 0 ? patch.customer_notified_at : order.customer_notified_at,
-					patch.customer_notified_by !== void 0 ? patch.customer_notified_by : order.customer_notified_by
+					patch.customer_notified_by !== void 0 ? patch.customer_notified_by : order.customer_notified_by,
+					nextPriority
 				]);
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err);
@@ -8409,8 +8418,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "51cbfdfd",
-		builtAt: "2026-12-19T05:09:03.156Z",
+		commit: "11c164ae",
+		builtAt: "2026-12-19T05:19:25.028Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11853,6 +11862,7 @@ function mountAdminRoutes(app) {
 			order_type: nextOrderType,
 			file_status: nextFileStatus,
 			spec_summary: nextSpecSummary,
+			priority: body.priority !== void 0 ? String(body.priority) === "urgent" ? "urgent" : "normal" : void 0,
 			customer_notified_at: body.customer_notified === true ? (/* @__PURE__ */ new Date()).toISOString() : void 0,
 			customer_notified_by: body.customer_notified === true ? auth.actor : void 0
 		});
