@@ -108,7 +108,7 @@ export function AdminShell({
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
       <div className="space-y-6">
-        <div className="flex items-center justify-between px-2">
+        <div className="flex items-center justify-between px-2 pr-12 lg:pr-2">
           <AppLink href="/admin" aria-label="in.torma admin console" className="relative inline-flex items-center before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']">
             <BrandLogo className="h-5 w-auto" />
           </AppLink>
