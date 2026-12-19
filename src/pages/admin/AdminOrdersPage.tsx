@@ -1086,6 +1086,7 @@ export function AdminOrdersPage() {
 
                         <div className="flex flex-col items-end gap-1 shrink-0">
                           <StatusBadge status={o.status} compact />
+                          {o.customer_notified_at ? <span className="inline-flex items-center rounded-full bg-[image:var(--gradient-brand)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">Diberitahu</span> : null}
                           <span
                             className={`font-mono text-[11px] font-medium ${
                               o.paid
