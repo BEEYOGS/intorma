@@ -54,6 +54,19 @@ kotak pencarian ada, dan delapan label pintasan (4 judul + 4 keterangan) ter-ren
   dan tombol header lama, bukan bagian baru); belum diaudit ulang satu per satu.
 - Perubahan belum diverifikasi di produksi pada putaran ini.
 
+### Lanjutan: lencana peran sidebar jadi ikon
+
+Pemilik: "di sidebar kan ada bagde owner/pemilik nah untuk semua bagde ganti dengan icon aja".
+
+- `AdminShell.tsx`: lencana teks `ROLE_LABELS[workspaceRole]` diganti ikon per peran
+  (`ROLE_ICONS`: mahkota, perisai, pena, printer, kotak), lingkaran 32px dengan area sentuh
+  `::before` 44px. Nama peran tetap di `title` dan `aria-label`, jadi ikon tidak menjadi
+  satu-satunya pembawa makna.
+- `src/lib/admin-sidebar-badge.test.ts` (1 tes) mengunci: teks peran tidak dirender langsung,
+  ikon dipilih dari peta, aria-label memuat nama peran, dan area sentuh tetap ada.
+- Mutasi M130: `ROLE_ICONS[workspaceRole]` → `ROLE_ICONS.OWNER` → MENGGIGIT, pulih byte-identik.
+- Verifikasi: lint 0, `npm test` 824/824 lulus, build 0.
+
 ---
 
 ## Fitur — Template desain, Konversi Data, Alat Stiker multi-format + audit browser (`2096898`..`897245e`, 2026-12-18)
