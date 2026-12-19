@@ -1850,6 +1850,24 @@ export function AdminOrdersPage() {
                 />
               </FormField>
 
+              {(() => {
+                const entries = (data?.audits ?? []).filter((a) => a.target === activeOrder.code).slice(0, 8);
+                if (entries.length === 0) return null;
+                return (
+                  <div className="space-y-2 border-t border-[var(--border)] pt-4">
+                    <p className="text-xs font-medium text-[var(--text-muted)]">Riwayat order</p>
+                    <ul className="space-y-1">
+                      {entries.map((e) => (
+                        <li key={e.id} className="flex items-start justify-between gap-3 text-xs">
+                          <span className="text-[var(--text-secondary)]">{e.action} · {e.actor}</span>
+                          <span className="font-mono text-[var(--text-muted)]">{tanggal(e.created_at)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })()}
+
               <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
                 <Button
                   type="button"
