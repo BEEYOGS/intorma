@@ -4,7 +4,7 @@ import { normalizeWA } from '../../src/lib/format';
 
 export interface WaSendResult {
   ok: boolean;
-  provider: 'fonnte' | 'cloud' | 'openwa';
+  provider: 'fonnte' | 'cloud' | 'openwa' | 'gowa';
   configured: boolean;
   status: number;
   error?: string;
@@ -12,7 +12,7 @@ export interface WaSendResult {
 
 export interface WaStatusResult {
   configured: boolean;
-  provider: 'fonnte' | 'cloud' | 'openwa';
+  provider: 'fonnte' | 'cloud' | 'openwa' | 'gowa';
   reachable: boolean;
   sessionStatus: string | null;
   device: string | null;
@@ -124,6 +124,39 @@ export async function sendWhatsAppMessage(to: string, message: string): Promise<
         configured: true,
         status: 0,
         error: err instanceof Error ? err.message : 'Gagal menghubungi Meta Cloud API.',
+      };
+    }
+  }
+
+  if (env.waProvider === 'gowa') {
+    try {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (env.gowaUsername && env.gowaPassword) {
+        headers.Authorization = 'Basic ' + Buffer.from(env.gowaUsername + ':' + env.gowaPassword).toString('base64');
+      }
+      if (env.gowaDeviceId) headers['X-Device-Id'] = env.gowaDeviceId;
+      const response = await fetch(env.gowaBaseUrl + '/send/message', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ phone: recipient, message: message.slice(0, MAX_LENGTH) }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const data = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+      const ok = response.ok && (data?.code === 'SUCCESS' || data?.code === 'success' || response.status === 200);
+      return {
+        ok,
+        provider: 'gowa',
+        configured: true,
+        status: response.status,
+        error: ok ? undefined : data?.message || `HTTP ${response.status}`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        provider: 'gowa',
+        configured: true,
+        status: 0,
+        error: err instanceof Error ? err.message : 'Gagal menghubungi GoWA.',
       };
     }
   }
@@ -253,6 +286,36 @@ export async function lookupWhatsAppStatus(): Promise<WaStatusResult> {
         device: env.metaWaPhoneId,
         latencyMs: Date.now() - startedAt,
         error: err instanceof Error ? err.message : 'Meta Cloud tidak terjangkau.',
+      };
+    }
+  }
+
+  if (env.waProvider === 'gowa') {
+    try {
+      const headers: Record<string, string> = {};
+      if (env.gowaUsername && env.gowaPassword) {
+        headers.Authorization = 'Basic ' + Buffer.from(env.gowaUsername + ':' + env.gowaPassword).toString('base64');
+      }
+      if (env.gowaDeviceId) headers['X-Device-Id'] = env.gowaDeviceId;
+      const response = await fetch(env.gowaBaseUrl + '/health', { headers, signal: AbortSignal.timeout(5000) });
+      return {
+        configured: true,
+        provider: 'gowa',
+        reachable: response.ok,
+        sessionStatus: response.ok ? 'ready' : null,
+        device: env.gowaDeviceId || 'gowa',
+        latencyMs: Date.now() - startedAt,
+        error: response.ok ? undefined : 'HTTP ' + response.status,
+      };
+    } catch (err) {
+      return {
+        configured: true,
+        provider: 'gowa',
+        reachable: false,
+        sessionStatus: null,
+        device: env.gowaDeviceId || 'gowa',
+        latencyMs: Date.now() - startedAt,
+        error: err instanceof Error ? err.message : 'GoWA tidak terjangkau.',
       };
     }
   }

@@ -2,7 +2,7 @@ import { normalizeWA, rupiah, tanggalJam } from './format';
 import { STATUS_META } from './status';
 import type { OrderStatus } from './types';
 
-export type WAProvider = 'fonnte' | 'cloud' | 'openwa';
+export type WAProvider = 'fonnte' | 'cloud' | 'openwa' | 'gowa';
 export type MidtransEnvironment = 'production' | 'sandbox';
 export type MidtransKeyEnvironment = MidtransEnvironment | 'unknown' | 'missing';
 export type GatewayPaymentMethod = 'qris' | 'bca_va' | 'bni_va' | 'bri_va' | 'permata_va';
@@ -117,13 +117,17 @@ export function resolveWaProvider(env: {
   metaPhoneId?: string;
   openwaBaseUrl?: string;
   openwaApiKey?: string;
+  gowaBaseUrl?: string;
+  gowaUsername?: string;
+  gowaPassword?: string;
 }): WAProvider {
   const configured = (env.waProvider || '').trim().toLowerCase();
-  if (configured === 'cloud' || configured === 'fonnte' || configured === 'openwa') {
+  if (configured === 'cloud' || configured === 'fonnte' || configured === 'openwa' || configured === 'gowa') {
     return configured;
   }
   if (env.fonnteToken?.trim()) return 'fonnte';
   if (env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim()) return 'openwa';
+  if (env.gowaBaseUrl?.trim() && env.gowaUsername?.trim() && env.gowaPassword?.trim()) return 'gowa';
   if (env.metaToken?.trim() && env.metaPhoneId?.trim()) return 'cloud';
   return 'fonnte';
 }
@@ -135,10 +139,14 @@ export function isWaConfigured(env: {
   metaPhoneId?: string;
   openwaBaseUrl?: string;
   openwaApiKey?: string;
+  gowaBaseUrl?: string;
+  gowaUsername?: string;
+  gowaPassword?: string;
 }): boolean {
   const provider = resolveWaProvider(env);
   if (provider === 'fonnte') return Boolean(env.fonnteToken?.trim());
   if (provider === 'cloud') return Boolean(env.metaToken?.trim() && env.metaPhoneId?.trim());
+  if (provider === 'gowa') return Boolean(env.gowaBaseUrl?.trim() && env.gowaUsername?.trim() && env.gowaPassword?.trim());
   return Boolean(env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim());
 }
 

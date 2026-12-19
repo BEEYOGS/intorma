@@ -291,9 +291,10 @@ function trustedUploadOrigin(originHeader, siteUrl, isProduction) {
 }
 function resolveWaProvider(env) {
 	const configured = (env.waProvider || "").trim().toLowerCase();
-	if (configured === "cloud" || configured === "fonnte" || configured === "openwa") return configured;
+	if (configured === "cloud" || configured === "fonnte" || configured === "openwa" || configured === "gowa") return configured;
 	if (env.fonnteToken?.trim()) return "fonnte";
 	if (env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim()) return "openwa";
+	if (env.gowaBaseUrl?.trim() && env.gowaUsername?.trim() && env.gowaPassword?.trim()) return "gowa";
 	if (env.metaToken?.trim() && env.metaPhoneId?.trim()) return "cloud";
 	return "fonnte";
 }
@@ -301,6 +302,7 @@ function isWaConfigured(env) {
 	const provider = resolveWaProvider(env);
 	if (provider === "fonnte") return Boolean(env.fonnteToken?.trim());
 	if (provider === "cloud") return Boolean(env.metaToken?.trim() && env.metaPhoneId?.trim());
+	if (provider === "gowa") return Boolean(env.gowaBaseUrl?.trim() && env.gowaUsername?.trim() && env.gowaPassword?.trim());
 	return Boolean(env.openwaBaseUrl?.trim() && env.openwaApiKey?.trim());
 }
 function midtransConfiguration(serverKey, productionFlag) {
@@ -511,6 +513,10 @@ function getEnv() {
 		openwaBaseUrl: (process.env.OPENWA_BASE_URL || process.env.OPENWA_URL || "").trim().replace(/\/+$/, ""),
 		openwaApiKey: (process.env.OPENWA_API_KEY || process.env.OPENWA_KEY || "").trim(),
 		openwaSession: (process.env.OPENWA_SESSION || "intorma").trim(),
+		gowaBaseUrl: (process.env.GOWA_BASE_URL || process.env.GOWA_URL || "").trim().replace(/\/+$/, ""),
+		gowaUsername: (process.env.GOWA_USERNAME || process.env.GOWA_USER || "").trim(),
+		gowaPassword: (process.env.GOWA_PASSWORD || process.env.GOWA_PASS || "").trim(),
+		gowaDeviceId: (process.env.GOWA_DEVICE_ID || "").trim(),
 		midtrans,
 		midtransClientKey,
 		midtransClientKeyConfigured: Boolean(midtransClientKey),
@@ -8393,8 +8399,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "33898c41",
-		builtAt: "2026-12-19T04:15:50.975Z",
+		commit: "cc488586",
+		builtAt: "2026-12-19T04:27:18.130Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -8588,6 +8594,37 @@ async function sendWhatsAppMessage(to, message) {
 			error: err instanceof Error ? err.message : "Gagal menghubungi Meta Cloud API."
 		};
 	}
+	if (env.waProvider === "gowa") try {
+		const headers = { "content-type": "application/json" };
+		if (env.gowaUsername && env.gowaPassword) headers.Authorization = "Basic " + Buffer.from(env.gowaUsername + ":" + env.gowaPassword).toString("base64");
+		if (env.gowaDeviceId) headers["X-Device-Id"] = env.gowaDeviceId;
+		const response = await fetch(env.gowaBaseUrl + "/send/message", {
+			method: "POST",
+			headers,
+			body: JSON.stringify({
+				phone: recipient,
+				message: message.slice(0, MAX_LENGTH)
+			}),
+			signal: AbortSignal.timeout(15e3)
+		});
+		const data = await response.json().catch(() => null);
+		const ok = response.ok && (data?.code === "SUCCESS" || data?.code === "success" || response.status === 200);
+		return {
+			ok,
+			provider: "gowa",
+			configured: true,
+			status: response.status,
+			error: ok ? void 0 : data?.message || `HTTP ${response.status}`
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			provider: "gowa",
+			configured: true,
+			status: 0,
+			error: err instanceof Error ? err.message : "Gagal menghubungi GoWA."
+		};
+	}
 	try {
 		const response = await fetch(`${env.openwaBaseUrl}/api/sessions/${encodeURIComponent(env.openwaSession)}/messages/send-text`, {
 			method: "POST",
@@ -8683,6 +8720,34 @@ async function lookupWhatsAppStatus() {
 			device: env.metaWaPhoneId,
 			latencyMs: Date.now() - startedAt,
 			error: err instanceof Error ? err.message : "Meta Cloud tidak terjangkau."
+		};
+	}
+	if (env.waProvider === "gowa") try {
+		const headers = {};
+		if (env.gowaUsername && env.gowaPassword) headers.Authorization = "Basic " + Buffer.from(env.gowaUsername + ":" + env.gowaPassword).toString("base64");
+		if (env.gowaDeviceId) headers["X-Device-Id"] = env.gowaDeviceId;
+		const response = await fetch(env.gowaBaseUrl + "/health", {
+			headers,
+			signal: AbortSignal.timeout(5e3)
+		});
+		return {
+			configured: true,
+			provider: "gowa",
+			reachable: response.ok,
+			sessionStatus: response.ok ? "ready" : null,
+			device: env.gowaDeviceId || "gowa",
+			latencyMs: Date.now() - startedAt,
+			error: response.ok ? void 0 : "HTTP " + response.status
+		};
+	} catch (err) {
+		return {
+			configured: true,
+			provider: "gowa",
+			reachable: false,
+			sessionStatus: null,
+			device: env.gowaDeviceId || "gowa",
+			latencyMs: Date.now() - startedAt,
+			error: err instanceof Error ? err.message : "GoWA tidak terjangkau."
 		};
 	}
 	try {
