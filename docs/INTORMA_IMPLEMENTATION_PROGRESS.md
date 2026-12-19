@@ -2538,3 +2538,35 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - **Belum diuji di CorelDRAW** — SVG hanya diperiksa isinya (path, viewBox,
   ukuran mm), belum dibuka di aplikasi.
 
+
+---
+
+## Putaran: Customer Vault Phase 4 (ed07b58)
+
+### Berubah
+
+- `src/pages/admin/AdminCustomersPage.tsx`: pencarian pelanggan didebounce
+  250 ms, hasil dibatasi 20 dengan tombol "Tampilkan semua", peringatan nomor
+  WhatsApp duplikat (digrup lewat `normalizeWA`), dan tautan "Pesan Lagi"
+  per riwayat pesanan (memakai `buildReorderHref`, hanya bila
+  `settings.reorderEnabled` dan layanan masih ada).
+- `src/lib/customer-vault.test.ts`: 3 penjaga membaca sumber halaman.
+- `docs/INTORMA-PRINT-MANAGEMENT-SYSTEM-ROADMAP.md`: roadmap pemilik masuk repo.
+
+### Dijalankan
+
+- `npm run lint` -> 0 kesalahan.
+- `npm test` -> 827 lulus, 0 gagal (sebelumnya 824; +3 dari penjaga baru).
+- `npm run build` -> 0 (dist/ dan api/index.js).
+- Uji mutasi: `Pesan Lagi` diganti penanda -> tes gagal (menggigit), lalu
+  berkas dipulihkan. Catatan jujur: pemulihan lewat `git checkout` sempat
+  membuang perubahan lain; dikerjakan ulang dan gerbang diulang setelahnya.
+- `/api/health` produksi -> `commit: ed07b589`.
+
+### Belum terbukti
+
+- Perubahan ini belum dibuka di browser nyata (mobile/desktop); hanya gerbang
+  tipe, tes, dan build.
+- Item roadmap lain (state machine SPK, papan produksi, mutasi stok teraudit,
+  pengambilan parsial, audit performa before/after, backup/restore) belum
+  dikerjakan.
