@@ -772,6 +772,10 @@ export function mountAdminRoutes(app: express.Express): void {
       if (!canTransition(existing.status, requestedStatus) && !body.forceStatus) {
         return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
       }
+      // Payment gate (roadmap): produksi/penyelesaian butuh pembayaran terkonfirmasi.
+      if (!body.forceStatus && (requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(existing.paid === true || existing.payment_status === "approved")) {
+        return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
+      }
       if (requestedStatus === 'selesai') {
         const [latestProof] = await storeRepo.getOrderProofs(code, 1);
         if (latestProof && latestProof.status !== 'disetujui') {
