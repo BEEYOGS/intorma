@@ -530,6 +530,17 @@ export function AdminOrdersPage() {
     setShowCreate(true);
   };
 
+  const handleNotifyCustomer = async (order: Order) => {
+    try {
+      await api.adminUpdateOrder(order.code, { customer_notified: true });
+      showToast(order.code + ': pelanggan ditandai sudah diberitahu.', 'success');
+      await reload();
+      setActiveOrder(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menandai notifikasi.', 'error');
+    }
+  };
+
   const handleQuickStatus = async (order: Order, nextStatus: OrderStatus) => {
     try {
       await api.adminUpdateOrder(order.code, { status: nextStatus, forceStatus: true });
@@ -1825,6 +1836,16 @@ export function AdminOrdersPage() {
                   <Copy className="size-3.5" />
                   <span>Buat Serupa</span>
                 </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => { if (activeOrder) handleNotifyCustomer(activeOrder); }}
+                  disabled={Boolean(activeOrder?.customer_notified_at)}
+                >
+                  <span>{activeOrder?.customer_notified_at ? 'Sudah Diberitahu' : 'Tandai Diberitahu'}</span>
+                </Button>
+
 
                 <Button
                   type="button"

@@ -842,6 +842,8 @@ export function mountAdminRoutes(app: express.Express): void {
       order_type: nextOrderType as any,
       file_status: nextFileStatus as any,
       spec_summary: nextSpecSummary,
+      customer_notified_at: body.customer_notified === true ? new Date().toISOString() : undefined,
+      customer_notified_by: body.customer_notified === true ? auth.actor : undefined,
     });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 

@@ -1261,6 +1261,8 @@ function normalizeLocalOrder(o: Order): Order {
     order_type: normalizeOrderType(o.order_type),
     file_status: normalizeOrderFileStatus(o.file_status, o.file_link || ''),
     spec_summary: normalizeSpecSummary(o.spec_summary),
+    customer_notified_at: o.customer_notified_at ?? null,
+    customer_notified_by: o.customer_notified_by ?? null,
   };
 }
 
@@ -1284,6 +1286,8 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
     file_name: row.file_name ? String(row.file_name) : undefined,
     file_status: normalizeOrderFileStatus(row.file_status, fileLink),
     spec_summary: normalizeSpecSummary(row.spec_summary),
+    customer_notified_at: row.customer_notified_at ? String(row.customer_notified_at) : null,
+    customer_notified_by: row.customer_notified_by ? String(row.customer_notified_by) : null,
     qty: row.qty != null ? Number(row.qty) : null,
     width_cm: row.width_cm != null ? Number(row.width_cm) : null,
     height_cm: row.height_cm != null ? Number(row.height_cm) : null,
@@ -2514,7 +2518,7 @@ export const storeRepo = {
     } catch (err) {
       // Fallback aman bila migration 0010 (order_type/file_status/spec_summary) belum dijalankan.
       const msg = err instanceof Error ? err.message : String(err);
-      const missingNewColumn = /(order_type|file_status|spec_summary)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg);
+      const missingNewColumn = /(order_type|file_status|spec_summary|customer_notified)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg);
       if (!missingNewColumn) throw err;
       rows = (await sql.query(
         `insert into orders (
@@ -2651,6 +2655,8 @@ export const storeRepo = {
       order_type?: Order['order_type'];
       file_status?: Order['file_status'];
       spec_summary?: string;
+      customer_notified_at?: string | null;
+      customer_notified_by?: string | null;
     },
   ): Promise<Order | null> {
     const clean = normalizeCode(code);
@@ -2678,6 +2684,8 @@ export const storeRepo = {
       if (patch.order_type !== undefined) order.order_type = normalizeOrderType(patch.order_type);
       if (patch.file_status !== undefined) order.file_status = normalizeOrderFileStatus(patch.file_status, order.file_link || '');
       if (patch.spec_summary !== undefined) order.spec_summary = normalizeSpecSummary(patch.spec_summary);
+      if (patch.customer_notified_at !== undefined) order.customer_notified_at = patch.customer_notified_at;
+      if (patch.customer_notified_by !== undefined) order.customer_notified_by = patch.customer_notified_by;
       order.updated_at = new Date().toISOString();
       writeLocalStore(store);
       return order;
@@ -2717,6 +2725,8 @@ export const storeRepo = {
            order_type = $12,
            file_status = $13,
            spec_summary = $14,
+           customer_notified_at = $15,
+           customer_notified_by = $16,
            updated_at = now()
          where id = $1`,
         [
@@ -2734,6 +2744,8 @@ export const storeRepo = {
           nextOrderType,
           nextFileStatus,
           nextSpecSummary,
+          patch.customer_notified_at !== undefined ? patch.customer_notified_at : order.customer_notified_at,
+          patch.customer_notified_by !== undefined ? patch.customer_notified_by : order.customer_notified_by,
         ],
       );
     } catch (err) {

@@ -339,6 +339,8 @@ export interface Order {
   file_status?: OrderFileStatus;
   /** Ringkasan spesifikasi internal (ukuran/bahan/finishing/jumlah) untuk SPK (Phase 2). */
   spec_summary?: string;
+  customer_notified_at?: string | null;
+  customer_notified_by?: string | null;
   qty: number | null;
   width_cm: number | null;
   height_cm: number | null;

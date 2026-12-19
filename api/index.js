@@ -4044,7 +4044,9 @@ function normalizeLocalOrder(o) {
 		...o,
 		order_type: normalizeOrderType(o.order_type),
 		file_status: normalizeOrderFileStatus(o.file_status, o.file_link || ""),
-		spec_summary: normalizeSpecSummary(o.spec_summary)
+		spec_summary: normalizeSpecSummary(o.spec_summary),
+		customer_notified_at: o.customer_notified_at ?? null,
+		customer_notified_by: o.customer_notified_by ?? null
 	};
 }
 function mapPgOrder(row, unitLabel = "paket") {
@@ -4064,6 +4066,8 @@ function mapPgOrder(row, unitLabel = "paket") {
 		file_name: row.file_name ? String(row.file_name) : void 0,
 		file_status: normalizeOrderFileStatus(row.file_status, fileLink),
 		spec_summary: normalizeSpecSummary(row.spec_summary),
+		customer_notified_at: row.customer_notified_at ? String(row.customer_notified_at) : null,
+		customer_notified_by: row.customer_notified_by ? String(row.customer_notified_by) : null,
 		qty: row.qty != null ? Number(row.qty) : null,
 		width_cm: row.width_cm != null ? Number(row.width_cm) : null,
 		height_cm: row.height_cm != null ? Number(row.height_cm) : null,
@@ -5137,7 +5141,7 @@ var init_store = __esmMin((() => {
 				]);
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err);
-				if (!(/(order_type|file_status|spec_summary)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg))) throw err;
+				if (!(/(order_type|file_status|spec_summary|customer_notified)/i.test(msg) && /(column|does not exist|undefined)/i.test(msg))) throw err;
 				rows = await sql.query(`insert into orders (
            code, name, wa, service_id, service_label, brief, ref_link, file_url,
            deadline, deadline_at, status, price, subtotal, discount_amount, promo_code,
@@ -5265,6 +5269,8 @@ var init_store = __esmMin((() => {
 				if (patch.order_type !== void 0) order.order_type = normalizeOrderType(patch.order_type);
 				if (patch.file_status !== void 0) order.file_status = normalizeOrderFileStatus(patch.file_status, order.file_link || "");
 				if (patch.spec_summary !== void 0) order.spec_summary = normalizeSpecSummary(patch.spec_summary);
+				if (patch.customer_notified_at !== void 0) order.customer_notified_at = patch.customer_notified_at;
+				if (patch.customer_notified_by !== void 0) order.customer_notified_by = patch.customer_notified_by;
 				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
 				writeLocalStore(store);
 				return order;
@@ -5301,6 +5307,8 @@ var init_store = __esmMin((() => {
            order_type = $12,
            file_status = $13,
            spec_summary = $14,
+           customer_notified_at = $15,
+           customer_notified_by = $16,
            updated_at = now()
          where id = $1`, [
 					order.id,
@@ -5316,7 +5324,9 @@ var init_store = __esmMin((() => {
 					JSON.stringify(nextWorkflow),
 					nextOrderType,
 					nextFileStatus,
-					nextSpecSummary
+					nextSpecSummary,
+					patch.customer_notified_at !== void 0 ? patch.customer_notified_at : order.customer_notified_at,
+					patch.customer_notified_by !== void 0 ? patch.customer_notified_by : order.customer_notified_by
 				]);
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err);
@@ -8399,8 +8409,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "d52a774e",
-		builtAt: "2026-12-19T04:52:23.472Z",
+		commit: "af518ad9",
+		builtAt: "2026-12-19T05:05:37.556Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11842,7 +11852,9 @@ function mountAdminRoutes(app) {
 			workflow: nextWorkflow,
 			order_type: nextOrderType,
 			file_status: nextFileStatus,
-			spec_summary: nextSpecSummary
+			spec_summary: nextSpecSummary,
+			customer_notified_at: body.customer_notified === true ? (/* @__PURE__ */ new Date()).toISOString() : void 0,
+			customer_notified_by: body.customer_notified === true ? auth.actor : void 0
 		});
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}, qc=${updated.qc.status}, desain=${updated.workflow.design_stage}`);
