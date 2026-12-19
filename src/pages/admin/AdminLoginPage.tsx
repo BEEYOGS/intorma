@@ -1,12 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, Eye, EyeOff, Lock, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Boxes, Crown, Eye, EyeOff, Lock, PenTool, Printer, ShieldCheck } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
 import { setServerWorkspaceRoles, setActiveWorkspaceRole, getWorkspaceHome } from '../../lib/workspace-session';
-import { normalizeRole, type RoleKey } from '../../lib/rbac';
+import { normalizeRole, ROLE_DESCRIPTIONS, ROLE_LABELS, type RoleKey } from '../../lib/rbac';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input } from '../../components/ui/Input';
 import { BrandLogo } from '../../components/ui/BrandLogo';
+
+const ROLE_ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> = {
+  OWNER: Crown,
+  ADMIN: ShieldCheck,
+  DESIGNER: PenTool,
+  PRODUCTION: Printer,
+  INVENTORY_QC: Boxes,
+};
+
+const ROLE_ORDER: RoleKey[] = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC'];
 
 export function AdminLoginPage() {
   const { navigate } = useApp();
@@ -119,6 +129,23 @@ export function AdminLoginPage() {
                 ? 'Atur password admin pertama kali untuk mengamankan konsol operasional studio.'
                 : 'Kelola pesanan, layanan, pembayaran, dan laporan operasional studio.'}
             </p>
+            {!needsSetup && (
+              <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Divisi yang dapat masuk">
+                {ROLE_ORDER.map((role) => {
+                  const Icon = ROLE_ICONS[role];
+                  return (
+                    <span
+                      key={role}
+                      title={ROLE_DESCRIPTIONS[role]}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]"
+                    >
+                      <Icon className="size-3.5" aria-hidden="true" />
+                      {ROLE_LABELS[role]}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {secretRequired && (
