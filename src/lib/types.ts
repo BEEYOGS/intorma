@@ -1,3 +1,5 @@
+import type { PickupRecord } from './pickup';
+
 export type PricingMode = 'flat' | 'per_unit' | 'area';
 export type ServiceCategory = 'design' | 'print' | 'other';
 export type OrderStatus = 'menunggu' | 'dikerjakan' | 'revisi' | 'selesai' | 'batal';
@@ -362,6 +364,8 @@ export interface Order {
   production_tasks?: ProductionTask[];
   /** Gerbang QC akhir + catatan waste. Pesanan baru wajib lolos sebelum selesai. */
   qc: QcRecord;
+  /** Riwayat serah terima (pengambilan) parsial: berapa item sudah diserahkan. */
+  pickup?: PickupRecord;
   /** SPK desain, verifikasi, folder bersama, dan tugas lapangan. */
   workflow: OrderWorkflow;
   admin_note: string;

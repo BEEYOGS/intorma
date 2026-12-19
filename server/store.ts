@@ -20,6 +20,8 @@ import { normalizeProofFeedback, normalizeProofLink, normalizeProofNote, nextPro
 import { defaultProductionTasks, sanitizeProductionTasks } from '../src/lib/production';
 import { emptyQcRecord, normalizeQcRecord } from '../src/lib/qc';
 import { emptyWorkflow, normalizeWorkflow } from '../src/lib/workflow';
+import { emptyPickup, normalizePickup } from '../src/lib/pickup';
+import type { PickupRecord } from '../src/lib/pickup';
 import { calculateInventoryBalance } from '../src/lib/inventory';
 import {
   normalizePurchaseOrderReceipts,
@@ -398,6 +400,7 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
           production_tasks jsonb not null default '[]'::jsonb,
           qc jsonb not null default '{}'::jsonb,
           workflow jsonb not null default '{}'::jsonb,
+          pickup jsonb not null default '{}'::jsonb,
           status text not null default 'menunggu',
           cancel_requested_at timestamptz,
           cancel_reason text not null default '',
@@ -627,6 +630,7 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
       await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
       await sql.query(`alter table orders add column if not exists qc jsonb not null default '{}'::jsonb`);
       await sql.query(`alter table orders add column if not exists workflow jsonb not null default '{}'::jsonb`);
+      await sql.query(`alter table orders add column if not exists pickup jsonb not null default '{}'::jsonb`);
 
       await sql.query(`create table if not exists push_subscriptions (
         endpoint text primary key,
@@ -1269,6 +1273,7 @@ function normalizeLocalOrder(o: Order): Order {
     priority: normalizePriority(o.priority),
     customer_notified_at: o.customer_notified_at ?? null,
     customer_notified_by: o.customer_notified_by ?? null,
+    pickup: normalizePickup(o.pickup),
   };
 }
 
@@ -1321,6 +1326,7 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
     production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
     qc: normalizeQcRecord(row.qc),
     workflow: normalizeWorkflow(row.workflow, String(row.code ?? '')),
+    pickup: normalizePickup(row.pickup),
     admin_note: String(row.note ?? ''),
     snapshot: (row.options as QuoteSnapshot | null) ?? null,
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -2665,6 +2671,7 @@ export const storeRepo = {
       priority?: Order['priority'];
       customer_notified_at?: string | null;
       customer_notified_by?: string | null;
+      pickup?: PickupRecord;
     },
   ): Promise<Order | null> {
     const clean = normalizeCode(code);
@@ -2695,6 +2702,7 @@ export const storeRepo = {
       if (patch.priority !== undefined) order.priority = normalizePriority(patch.priority);
       if (patch.customer_notified_at !== undefined) order.customer_notified_at = patch.customer_notified_at;
       if (patch.customer_notified_by !== undefined) order.customer_notified_by = patch.customer_notified_by;
+      if (patch.pickup !== undefined) order.pickup = normalizePickup(patch.pickup);
       order.updated_at = new Date().toISOString();
       writeLocalStore(store);
       return order;
@@ -2717,6 +2725,7 @@ export const storeRepo = {
     const nextFileStatus = patch.file_status !== undefined ? normalizeOrderFileStatus(patch.file_status, order.file_link || '') : normalizeOrderFileStatus(order.file_status, order.file_link || '');
     const nextSpecSummary = patch.spec_summary !== undefined ? normalizeSpecSummary(patch.spec_summary) : normalizeSpecSummary(order.spec_summary);
     const nextPriority = patch.priority !== undefined ? normalizePriority(patch.priority) : normalizePriority(order.priority);
+    const nextPickup = patch.pickup !== undefined ? normalizePickup(patch.pickup) : normalizePickup(order.pickup);
 
     try {
       await sql.query(
@@ -2738,6 +2747,7 @@ export const storeRepo = {
            customer_notified_at = $15,
            customer_notified_by = $16,
            priority = $17,
+           pickup = $18,
            updated_at = now()
          where id = $1`,
         [
@@ -2758,6 +2768,7 @@ export const storeRepo = {
           patch.customer_notified_at !== undefined ? patch.customer_notified_at : order.customer_notified_at,
           patch.customer_notified_by !== undefined ? patch.customer_notified_by : order.customer_notified_by,
           nextPriority,
+          JSON.stringify(nextPickup),
         ],
       );
     } catch (err) {

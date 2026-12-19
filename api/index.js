@@ -2985,6 +2985,73 @@ var init_proofs = __esmMin((() => {
 	PROOF_NOTE_MAX = 1200;
 	PROOF_FEEDBACK_MAX = 1e3;
 }));
+// src/lib/pickup.ts
+function toPositiveInt(value) {
+	const n = Math.floor(Number(value));
+	return Number.isFinite(n) && n > 0 ? n : 0;
+}
+function cleanNote(value) {
+	return String(value ?? "").trim().slice(0, 300);
+}
+/** Normalisasi data lama/rusak tanpa melempar. */
+function normalizePickup(raw) {
+	const source = raw && typeof raw === "object" ? raw : {};
+	const historyRaw = Array.isArray(source.history) ? source.history : [];
+	const history = [];
+	for (const item of historyRaw) {
+		if (!item || typeof item !== "object") continue;
+		const entry = item;
+		const qty = toPositiveInt(entry.qty);
+		if (qty === 0) continue;
+		history.push({
+			qty,
+			at: String(entry.at ?? ""),
+			by: String(entry.by ?? ""),
+			note: cleanNote(entry.note)
+		});
+	}
+	const summed = history.reduce((total, entry) => total + entry.qty, 0);
+	return {
+		handed: Math.max(toPositiveInt(source.handed), summed),
+		history
+	};
+}
+/** Sisa item yang belum diserahkan (tidak pernah negatif). */
+function remainingPickup(pickup, totalQty) {
+	const total = Math.max(0, Math.floor(Number(totalQty) || 0));
+	const handed = normalizePickup(pickup).handed;
+	return Math.max(0, total - handed);
+}
+/** Pesan kesalahan bila penyerahan tidak boleh dilakukan. */
+function pickupError(pickup, qty, totalQty, actor) {
+	const add = Math.floor(Number(qty));
+	if (!Number.isFinite(add) || add <= 0) return "Jumlah yang diserahkan harus lebih dari 0.";
+	if (!String(actor ?? "").trim()) return "Petugas penyerahan wajib diketahui.";
+	const remaining = remainingPickup(pickup, Math.max(0, Math.floor(Number(totalQty) || 0)));
+	if (remaining === 0) return "Semua item pesanan ini sudah diserahkan.";
+	if (add > remaining) return `Jumlah melebihi sisa: hanya ${remaining} item yang belum diserahkan.`;
+	return null;
+}
+/**
+* Tambahkan penyerahan baru. Mengembalikan record baru atau pesan kesalahan.
+* Tidak pernah memutasi input.
+*/
+function applyPickup(pickup, qty, totalQty, actor, note, at = (/* @__PURE__ */ new Date()).toISOString()) {
+	const error = pickupError(pickup, qty, totalQty, actor);
+	if (error) return error;
+	const current = normalizePickup(pickup);
+	const entry = {
+		qty: Math.floor(Number(qty)),
+		at,
+		by: String(actor).trim(),
+		note: cleanNote(note)
+	};
+	return {
+		handed: current.handed + entry.qty,
+		history: [entry, ...current.history]
+	};
+}
+var init_pickup = __esmMin((() => {}));
 // src/lib/inventory.ts
 function calculateInventoryBalance(current, type, quantity) {
 	if (!Number.isFinite(current) || current < 0 || !Number.isFinite(quantity) || quantity <= 0) return null;
@@ -3363,6 +3430,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
           production_tasks jsonb not null default '[]'::jsonb,
           qc jsonb not null default '{}'::jsonb,
           workflow jsonb not null default '{}'::jsonb,
+          pickup jsonb not null default '{}'::jsonb,
           status text not null default 'menunggu',
           cancel_requested_at timestamptz,
           cancel_reason text not null default '',
@@ -3555,6 +3623,7 @@ async function ensureNeonSchema(sql, databaseUrl) {
 			await sql.query(`alter table orders add column if not exists production_tasks jsonb not null default '[]'::jsonb`);
 			await sql.query(`alter table orders add column if not exists qc jsonb not null default '{}'::jsonb`);
 			await sql.query(`alter table orders add column if not exists workflow jsonb not null default '{}'::jsonb`);
+			await sql.query(`alter table orders add column if not exists pickup jsonb not null default '{}'::jsonb`);
 			await sql.query(`create table if not exists push_subscriptions (
         endpoint text primary key,
         p256dh text not null,
@@ -4050,7 +4119,8 @@ function normalizeLocalOrder(o) {
 		spec_summary: normalizeSpecSummary(o.spec_summary),
 		priority: normalizePriority(o.priority),
 		customer_notified_at: o.customer_notified_at ?? null,
-		customer_notified_by: o.customer_notified_by ?? null
+		customer_notified_by: o.customer_notified_by ?? null,
+		pickup: normalizePickup(o.pickup)
 	};
 }
 function mapPgOrder(row, unitLabel = "paket") {
@@ -4093,6 +4163,7 @@ function mapPgOrder(row, unitLabel = "paket") {
 		production_tasks: sanitizeProductionTasks(row.production_tasks ?? [], [], Date.now()) ?? [],
 		qc: normalizeQcRecord(row.qc),
 		workflow: normalizeWorkflow(row.workflow, String(row.code ?? "")),
+		pickup: normalizePickup(row.pickup),
 		admin_note: String(row.note ?? ""),
 		snapshot: row.options ?? null,
 		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
@@ -4303,6 +4374,7 @@ var init_store = __esmMin((() => {
 	init_production();
 	init_qc();
 	init_workflow();
+	init_pickup();
 	init_inventory();
 	init_procurement();
 	scryptAsync = promisify(crypto.scrypt);
@@ -5277,6 +5349,7 @@ var init_store = __esmMin((() => {
 				if (patch.priority !== void 0) order.priority = normalizePriority(patch.priority);
 				if (patch.customer_notified_at !== void 0) order.customer_notified_at = patch.customer_notified_at;
 				if (patch.customer_notified_by !== void 0) order.customer_notified_by = patch.customer_notified_by;
+				if (patch.pickup !== void 0) order.pickup = normalizePickup(patch.pickup);
 				order.updated_at = (/* @__PURE__ */ new Date()).toISOString();
 				writeLocalStore(store);
 				return order;
@@ -5298,6 +5371,7 @@ var init_store = __esmMin((() => {
 			const nextFileStatus = patch.file_status !== void 0 ? normalizeOrderFileStatus(patch.file_status, order.file_link || "") : normalizeOrderFileStatus(order.file_status, order.file_link || "");
 			const nextSpecSummary = patch.spec_summary !== void 0 ? normalizeSpecSummary(patch.spec_summary) : normalizeSpecSummary(order.spec_summary);
 			const nextPriority = patch.priority !== void 0 ? normalizePriority(patch.priority) : normalizePriority(order.priority);
+			const nextPickup = patch.pickup !== void 0 ? normalizePickup(patch.pickup) : normalizePickup(order.pickup);
 			try {
 				await sql.query(`update orders set
            status = $2,
@@ -5317,6 +5391,7 @@ var init_store = __esmMin((() => {
            customer_notified_at = $15,
            customer_notified_by = $16,
            priority = $17,
+           pickup = $18,
            updated_at = now()
          where id = $1`, [
 					order.id,
@@ -5335,7 +5410,8 @@ var init_store = __esmMin((() => {
 					nextSpecSummary,
 					patch.customer_notified_at !== void 0 ? patch.customer_notified_at : order.customer_notified_at,
 					patch.customer_notified_by !== void 0 ? patch.customer_notified_by : order.customer_notified_by,
-					nextPriority
+					nextPriority,
+					JSON.stringify(nextPickup)
 				]);
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err);
@@ -8418,8 +8494,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "60ff6dab",
-		builtAt: "2026-12-19T09:08:09.382Z",
+		commit: "45058f30",
+		builtAt: "2026-12-19T09:31:32.463Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11264,6 +11340,7 @@ init_status();
 init_production();
 init_qc();
 init_workflow();
+init_pickup();
 init_inventory();
 init_procurement();
 function mountAdminRoutes(app) {
@@ -11970,6 +12047,24 @@ function mountAdminRoutes(app) {
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		await storeRepo.addAudit(auth.actor, "ORDER_QC_UPDATED", code, `qc=${updated.qc.status}`);
 		res.json({ order: updated });
+	});
+	app.patch("/api/admin/orders/:code/pickup", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "pickup:manage");
+		if (!auth) return;
+		const code = normalizeCode(req.params.code);
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		if (existing.status === "batal") return res.status(409).json({ error: "Pesanan dibatalkan tidak bisa diserahkan." });
+		const total = existing.qty != null && existing.qty > 0 ? existing.qty : 1;
+		const result = applyPickup(existing.pickup, req.body?.qty, total, auth.actor, req.body?.note);
+		if (typeof result === "string") return res.status(400).json({ error: result });
+		const updated = await storeRepo.updateOrder(code, { pickup: result });
+		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "ORDER_PICKUP", code, `diserahkan=${result.handed}/${total}`);
+		res.json({
+			order: updated,
+			pickup: updated.pickup
+		});
 	});
 	app.patch("/api/admin/orders/:code/design", async (req, res) => {
 		const auth = verifyAdminHeader(req);

@@ -72,6 +72,7 @@ import { OrderConversation } from '../../components/ui/OrderConversation';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import { ProductionChecklist } from '../../components/ui/ProductionChecklist';
 import { QcPanel } from '../../components/ui/QcPanel';
+import { PickupPanel } from '../../components/ui/PickupPanel';
 import { WorkflowPanel } from '../../components/ui/WorkflowPanel';
 import type { Order, OrderStatus, ProductionTask, ProofStatus } from '../../lib/types';
 
@@ -1654,6 +1655,16 @@ export function AdminOrdersPage() {
               key={activeOrder.code}
               order={activeOrder}
               latestProofStatus={proofByCode[activeOrder.code]}
+              onOrderChange={(updated) => {
+                setActiveOrder(updated);
+                void reload();
+              }}
+            />
+
+            {/* Serah terima parsial: catat pengambilan sebagian tanpa kehilangan sisa. */}
+            <PickupPanel
+              key={`pickup-${activeOrder.code}`}
+              order={activeOrder}
               onOrderChange={(updated) => {
                 setActiveOrder(updated);
                 void reload();

@@ -17,6 +17,7 @@ import { buildCustomerSummaries } from '../../src/lib/analytics';
 import { sanitizeProductionTasks } from '../../src/lib/production';
 import { normalizeQcRecord, qcCompletionBlocker, sanitizeQcPatch } from '../../src/lib/qc';
 import { sanitizeWorkflowPatch, workflowCompletionBlocker } from '../../src/lib/workflow';
+import { applyPickup } from '../../src/lib/pickup';
 import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
 import { auditServicePricing, summarizePricingAudit } from '../../src/lib/pricing';
 import { validateInventoryItemInput, validateInventoryOrderReference } from '../../src/lib/inventory';
@@ -980,6 +981,35 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
     await storeRepo.addAudit(auth.actor, 'ORDER_QC_UPDATED', code, `qc=${updated.qc.status}`);
     res.json({ order: updated });
+  });
+
+  app.patch('/api/admin/orders/:code/pickup', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'pickup:manage');
+    if (!auth) return;
+    const code = normalizeCode(req.params.code);
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    if (existing.status === 'batal') {
+      return res.status(409).json({ error: 'Pesanan dibatalkan tidak bisa diserahkan.' });
+    }
+    const total = existing.qty != null && existing.qty > 0 ? existing.qty : 1;
+    const result = applyPickup(
+      existing.pickup,
+      req.body?.qty,
+      total,
+      auth.actor,
+      req.body?.note,
+    );
+    if (typeof result === 'string') return res.status(400).json({ error: result });
+    const updated = await storeRepo.updateOrder(code, { pickup: result });
+    if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(
+      auth.actor,
+      'ORDER_PICKUP',
+      code,
+      `diserahkan=${result.handed}/${total}`,
+    );
+    res.json({ order: updated, pickup: updated.pickup });
   });
 
   app.patch('/api/admin/orders/:code/design', async (req, res) => {

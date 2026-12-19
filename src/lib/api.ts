@@ -551,6 +551,16 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  adminUpdateOrderPickup: (code: string, payload: { qty: number; note?: string }) =>
+    requestJson<{ order: Order; pickup: Order['pickup'] }>(
+      `/api/admin/orders/${encodeURIComponent(code)}/pickup`,
+      {
+        method: 'PATCH',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
   adminUpdateOrderDesign: (code: string, payload: { workflow: Partial<OrderWorkflow> }) =>
     requestJson<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}/design`, {
       method: 'PATCH',
