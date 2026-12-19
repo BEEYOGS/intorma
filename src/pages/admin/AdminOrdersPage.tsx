@@ -192,6 +192,7 @@ export function AdminOrdersPage() {
   const [picFilter, setPicFilter] = useState('semua');
   const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'ONLINE' | 'OFFLINE_STORE' | 'OFFLINE_WHATSAPP'>('all');
   const [fileStatusFilter, setFileStatusFilter] = useState<'all' | 'belum_ada' | 'link_dikirim' | 'upload_web' | 'perlu_follow_up' | 'siap_cetak'>('all');
+  const [priorityFilter, setPriorityFilter] = useState<'all' | 'normal' | 'urgent'>('all');
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
@@ -352,6 +353,7 @@ export function AdminOrdersPage() {
       if (picFilter !== 'semua' && (o.workflow.designer.trim() || 'Belum ada PIC') !== picFilter) return false;
       if (orderTypeFilter !== 'all' && (o.order_type || 'ONLINE') !== orderTypeFilter) return false;
       if (fileStatusFilter !== 'all' && (o.file_status || (o.file_link ? 'link_dikirim' : 'belum_ada')) !== fileStatusFilter) return false;
+      if (priorityFilter !== 'all' && (o.priority || 'normal') !== priorityFilter) return false;
       if (
         filter !== 'all' &&
         filter !== 'unpaid' &&
@@ -373,7 +375,7 @@ export function AdminOrdersPage() {
       }
       return true;
     });
-  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow, serviceFilter, picFilter, orderTypeFilter, fileStatusFilter]);
+  }, [orders, filter, query, messageUnread, readOverrides, proofByCode, liveNow, serviceFilter, picFilter, orderTypeFilter, fileStatusFilter, priorityFilter]);
 
   const filteredOrders = useMemo(
     () => filterByDateRange(searchedOrders, dateFrom, dateTo, (order) => order.created_at),
@@ -923,6 +925,16 @@ export function AdminOrdersPage() {
                   <option value="upload_web">Upload web</option>
                   <option value="perlu_follow_up">Perlu follow-up</option>
                   <option value="siap_cetak">Siap cetak</option>
+                </Select>
+                <Select
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value as any)}
+                  aria-label="Filter prioritas"
+                  className="h-9 w-32 text-xs"
+                >
+                  <option value="all">Semua prioritas</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="normal">Normal</option>
                 </Select>
                 <Select
                   value={datePreset}
