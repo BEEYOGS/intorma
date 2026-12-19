@@ -1,21 +1,30 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Search, X } from 'lucide-react';
+import { ExternalLink, RotateCw, Search, X } from 'lucide-react';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { AppLink } from '../../lib/router';
-import { rupiah, tanggal, waHref } from '../../lib/format';
+import { rupiah, tanggal, waHref, normalizeWA } from '../../lib/format';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import type { CustomerSummary } from '../../lib/types';
 import { BADGE_TONE_CLASS, evaluateCustomerBadges } from '../../lib/customer-badges';
+import { buildReorderHref } from '../../lib/reorder';
 
 export function AdminCustomersPage() {
   const { data, loading, error, reload } = useAdminData();
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary | null>(null);
 
   const customers = data?.customers ?? [];
+  const services = data?.services ?? [];
   const settings = data?.settings;
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [query]);
 
   useEffect(() => {
     if (!selectedCustomer) return;
@@ -27,10 +36,27 @@ export function AdminCustomersPage() {
   }, [selectedCustomer]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.toLowerCase();
     if (!q) return customers;
     return customers.filter((c) => `${c.name} ${c.wa}`.toLowerCase().includes(q));
-  }, [customers, query]);
+  }, [customers, debouncedQuery]);
+
+  const visible = useMemo(() => {
+    if (showAll || filtered.length <= 20) return filtered;
+    return filtered.slice(0, 20);
+  }, [filtered, showAll]);
+
+  const duplicates = useMemo(() => {
+    const groups = new Map<string, CustomerSummary[]>();
+    for (const c of customers) {
+      const key = normalizeWA(c.wa) || c.wa;
+      if (!key) continue;
+      const list = groups.get(key) ?? [];
+      list.push(c);
+      groups.set(key, list);
+    }
+    return [...groups.entries()].filter(([, list]) => list.length > 1);
+  }, [customers]);
 
   const kpis = useMemo(() => {
     const repeatCount = customers.filter((c) => c.orders >= 2).length;
@@ -43,6 +69,12 @@ export function AdminCustomersPage() {
       totalDue,
     };
   }, [customers]);
+
+  const reorderLinkFor = (order: CustomerSummary['history'][number]) => {
+    if (!settings?.reorderEnabled) return null;
+    const service = services.find((s) => s.id === order.service_id);
+    return service ? buildReorderHref(service, order) : null;
+  };
 
   return (
     <AdminShell active="customers" title="Pelanggan">
@@ -92,6 +124,22 @@ export function AdminCustomersPage() {
           </div>
         </div>
 
+        {/* Duplikat nomor WA */}
+        {duplicates.length > 0 && (
+          <div className="rounded-md border border-[var(--warning-fg)]/40 bg-[var(--warning-fg)]/5 p-3 text-xs text-[var(--text-secondary)]">
+            <p className="font-medium text-[var(--warning-fg)]">
+              Peringatan: {duplicates.length} nomor WhatsApp terdeteksi duplikat.
+            </p>
+            <ul className="mt-1.5 space-y-0.5">
+              {duplicates.slice(0, 5).map(([wa, list]) => (
+                <li key={wa} className="font-mono">
+                  {wa} — {list.map((c) => c.name).join(', ')}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {/* Customers Table */}
         {loading ? (
           <LoadingSkeleton rows={5} />
@@ -106,7 +154,7 @@ export function AdminCustomersPage() {
           <>
             {/* Mobile Customer Cards */}
             <div className="md:hidden space-y-3">
-              {filtered.map((cust) => (
+              {visible.map((cust) => (
                 <button
                   key={cust.wa}
                   type="button"
@@ -159,7 +207,7 @@ export function AdminCustomersPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)] text-sm">
-                  {filtered.map((cust) => (
+                  {visible.map((cust) => (
                     <tr
                       key={cust.wa}
                       onClick={() => setSelectedCustomer(cust)}
@@ -220,6 +268,17 @@ export function AdminCustomersPage() {
                 </tbody>
               </table>
             </div>
+            {filtered.length > 20 && !showAll && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAll(true)}
+                  className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Tampilkan semua ({filtered.length})
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -319,6 +378,15 @@ export function AdminCustomersPage() {
                       >
                         Nota
                       </AppLink>
+                      {reorderLinkFor(o) && (
+                        <AppLink
+                          href={reorderLinkFor(o)!}
+                          className="text-[var(--text-secondary)] hover:underline inline-flex items-center gap-1"
+                        >
+                          <RotateCw className="size-3" />
+                          Pesan Lagi
+                        </AppLink>
+                      )}
                     </div>
                   </div>
                 ))}
