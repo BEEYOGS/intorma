@@ -92,7 +92,7 @@ function Step({
         className={`absolute left-0 top-0 inline-flex size-8 items-center justify-center rounded-full border-2 ${markerCls(state)}`}
       >
         {state === 'active' && (
-          <span className="absolute inset-0 rounded-full border-2 border-[var(--accent)] opacity-40 motion-safe:animate-ping" />
+          <span className="absolute inset-0 rounded-full border-2 border-[var(--success)] opacity-40 motion-safe:animate-ping" />
         )}
         {state === 'done' ? (
           <CheckCircle2 className="size-4" />
