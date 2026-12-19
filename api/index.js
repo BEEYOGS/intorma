@@ -8399,8 +8399,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "48a6f33d",
-		builtAt: "2026-12-19T04:38:39.829Z",
+		commit: "8de8d8b2",
+		builtAt: "2026-12-19T04:46:57.161Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11808,6 +11808,7 @@ function mountAdminRoutes(app) {
 		if (statusChanges) {
 			if (!canTransition(existing.status, requestedStatus) && !body.forceStatus) return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
 			if (!body.forceStatus && (requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(existing.paid === true || existing.payment_status === "approved")) return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
+			await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, existing.status + " -> " + requestedStatus);
 			if (requestedStatus === "selesai") {
 				const [latestProof] = await storeRepo.getOrderProofs(code, 1);
 				if (latestProof && latestProof.status !== "disetujui") return res.status(409).json({ error: latestProof.status === "menunggu" ? "Proof desain terbaru masih menunggu persetujuan pelanggan." : "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan." });

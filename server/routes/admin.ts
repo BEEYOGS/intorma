@@ -776,6 +776,7 @@ export function mountAdminRoutes(app: express.Express): void {
       if (!body.forceStatus && (requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(existing.paid === true || existing.payment_status === "approved")) {
         return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
       }
+      await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, existing.status + " -> " + requestedStatus);
       if (requestedStatus === 'selesai') {
         const [latestProof] = await storeRepo.getOrderProofs(code, 1);
         if (latestProof && latestProof.status !== 'disetujui') {
