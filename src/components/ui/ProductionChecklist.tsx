@@ -56,7 +56,7 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
     setTasks(next);
     setSaving(true);
     try {
-      const res = await api.adminUpdateOrder(order.code, { production_tasks: next });
+      const res = await api.adminUpdateOrderProduction(order.code, { production_tasks: next });
       setTasks(res.order.production_tasks ?? []);
       onOrderChange(res.order);
       if (successMessage) showToast(successMessage, 'success');

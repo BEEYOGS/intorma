@@ -154,7 +154,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
           ...(patch?.field ?? {}),
         };
       }
-      const res = await api.adminUpdateOrder(order.code, { workflow });
+      const res = await api.adminUpdateOrderDesign(order.code, { workflow });
       onOrderChange(res.order);
       showToast(
         res.order.workflow.design_stage === 'siap'

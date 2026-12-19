@@ -172,7 +172,7 @@ export function AdminStudioPage() {
         if (!order.workflow.designer.trim()) throw new Error('Isi nama desainer dulu di panel detail.');
         if (!order.workflow.folder_url.trim()) throw new Error('Isi folder kerja dulu di panel detail.');
       }
-      const res = await api.adminUpdateOrder(order.code, { workflow: { design_stage: to } });
+      const res = await api.adminUpdateOrderDesign(order.code, { workflow: { design_stage: to } });
       showToast(`${order.code} → ${designStageLabel(to)}.`, 'success');
       setSelected(res.order.code);
       await reload();

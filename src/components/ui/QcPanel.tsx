@@ -116,7 +116,7 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
     }
     setSaving(true);
     try {
-      const res = await api.adminUpdateOrder(order.code, {
+      const res = await api.adminUpdateOrderQc(order.code, {
         qc: {
           status,
           note,
