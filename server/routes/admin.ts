@@ -132,6 +132,21 @@ export function mountAdminRoutes(app: express.Express): void {
     res.json({ ok: true, username, roles });
   });
 
+  // Buat akun admin baru (OWNER-only via users:manage).
+  app.post('/api/admin/users', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'users:manage');
+    if (!auth) return;
+    const username = String(req.body?.username ?? '').trim();
+    const password = String(req.body?.password ?? '');
+    const label = String(req.body?.label ?? '').trim();
+    const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r: unknown) => String(r)) : undefined;
+    const result = await storeRepo.createAdminAccount({ username, password, label, roles });
+    if (!result.ok) return res.status(result.status ?? 400).json({ error: result.error || 'Gagal membuat akun.' });
+    await storeRepo.addAudit(auth.actor, 'ADMIN_ACCOUNT_CREATED', username, (roles ?? []).join(', '));
+    res.status(201).json({ ok: true, username });
+  });
+
+
   // Ganti kata sandi admin dari dalam aplikasi.
   app.post('/api/admin/password', authLimiter(), async (req, res) => {
     const auth = verifyAdminHeader(req);

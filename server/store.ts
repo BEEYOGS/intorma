@@ -1880,6 +1880,77 @@ export const storeRepo = {
     }
   },
 
+  async createAdminAccount(input: {
+    username: string;
+    password: string;
+    label?: string;
+    roles?: string[];
+  }): Promise<{ ok: boolean; error?: string; status?: number }> {
+    const username = String(input?.username ?? '').trim();
+    const password = String(input?.password ?? '');
+    const label = String(input?.label ?? '').trim();
+    const allowed = new Set(['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC']);
+    const nextRoles = Array.from(
+      new Set(
+        (input?.roles && input.roles.length ? input.roles : ['ADMIN'])
+          .map((r) => String(r).trim().toUpperCase())
+          .filter((r) => allowed.has(r)),
+      ),
+    );
+    if (!username) return { ok: false, status: 400, error: 'Username wajib diisi.' };
+    if (username.length > 60) return { ok: false, status: 400, error: 'Username maksimal 60 karakter.' };
+    if (password.length < 8) return { ok: false, status: 400, error: 'Password minimal 8 karakter.' };
+    if (password.length > 200) return { ok: false, status: 400, error: 'Password maksimal 200 karakter.' };
+    if (nextRoles.length === 0) return { ok: false, status: 400, error: 'Minimal satu role harus dipilih.' };
+
+    const sql = await getReadySql();
+    if (!sql) {
+      return { ok: false, status: 409, error: 'Pembuatan akun hanya tersedia pada mode database.' };
+    }
+    try {
+      await sql.query(`create table if not exists admin_accounts (
+        id serial primary key,
+        username text unique not null,
+        password_hash text not null,
+        active boolean not null default true,
+        label text not null default '',
+        last_login_at timestamptz,
+        created_at timestamptz not null default now()
+      )`);
+      await sql.query(`create table if not exists admin_account_roles (
+        account_id int not null references admin_accounts(id) on delete cascade,
+        role_key text not null,
+        primary key (account_id, role_key)
+      )`);
+      const existing = (await sql.query(
+        'select id from admin_accounts where username = $1 limit 1',
+        [username],
+      )) as Array<{ id: number }>;
+      if (existing.length > 0) {
+        return { ok: false, status: 409, error: 'Username sudah dipakai.' };
+      }
+      const passwordHash = await hashScryptPassword(password);
+      const inserted = (await sql.query(
+        `insert into admin_accounts (username, password_hash, active, label)
+         values ($1, $2, true, $3)
+         returning id`,
+        [username, passwordHash, label],
+      )) as Array<{ id: number }>;
+      const accountId = inserted[0]?.id;
+      if (!accountId) return { ok: false, status: 500, error: 'Gagal membuat akun.' };
+      for (const role of nextRoles) {
+        await sql.query(
+          'insert into admin_account_roles (account_id, role_key) values ($1, $2) on conflict do nothing',
+          [accountId, role],
+        );
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, status: 500, error: err instanceof Error ? err.message : 'Gagal membuat akun.' };
+    }
+  },
+
+
   async getSettings(): Promise<PaymentSettings> {
     const env = getEnv();
     const sql = await getReadySql();
