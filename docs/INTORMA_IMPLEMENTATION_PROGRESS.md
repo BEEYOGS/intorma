@@ -2814,3 +2814,5 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Perubahan perilaku: admin UI yang mengirim `forceStatus:true` (quick status/simpan) kini **akan ditolak** bila memindahkan order belum-bayar ke `dikerjakan/selesai` tanpa menyertakan konfirmasi bayar efektif. Ini sesuai roadmap ("belum memenuhi aturan pembayaran tidak dapat masuk produksi"), tetapi belum diuji di browser admin produksi.
 - Belum ada tes integrasi khusus endpoint bulk untuk kasus "bulk dikerjakan tanpa bayar ditolak" (gate sudah ditambah, tapi belum di-pin tes terpisah).
 - `payment_status` yang dihitung "terkonfirmasi" oleh gate ini masih `paid===true || payment_status==='approved'` (bukan `dp`); modul `payment-guard.ts` punya model lain — belum disatukan.
+
+**Addendum (tes bulk):** tambah tes integrasi `gerbang pembayaran bulk memblokir produksi tanpa bayar dan menerima bayar+satu-kali` (bulk dikerjakan tanpa bayar -> 409; bulk paid+dikerjakan satu request -> 200). Mutasi: `if (!paidOk)` dilemahkan -> tes gagal (200 bukan 409), dipulihkan. `npm run lint` 0, `npm test` 925/0, `npm run build` 0.

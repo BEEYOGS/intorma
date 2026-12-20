@@ -562,3 +562,44 @@ test('simpan satu-kali: tandai lunas dan mulai produksi dalam satu request tetap
   assert.equal(body.order.status, 'dikerjakan');
   assert.equal(body.order.paid, true);
 });
+
+test('gerbang pembayaran bulk memblokir produksi tanpa bayar dan menerima bayar+satu-kali', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Bulk Bayar',
+      wa: '081234567896',
+      brief: 'Pesanan uji gate pembayaran bulk.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  // Bulk ke dikerjakan tanpa bayar -> ditolak.
+  const blocked = await call('/api/admin/orders/bulk', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ codes: [order.code], status: 'dikerjakan' }),
+  });
+  assert.equal(blocked.status, 409);
+  assert.match((blocked.body as ApiError).error ?? '', /pembayaran belum terkonfirmasi/i);
+
+  // Bulk bayar+lunas+dikerjakan satu-kali -> diterima (pola efektif body).
+  const ok = await call('/api/admin/orders/bulk', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ codes: [order.code], status: 'dikerjakan', paid: true }),
+  });
+  assert.equal(ok.status, 200);
+  assert.equal((ok.body as { updated: number }).updated, 1);
+});
