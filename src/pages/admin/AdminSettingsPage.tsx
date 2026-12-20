@@ -143,6 +143,11 @@ function AdminUserRolesCard() {
   const [loading, setLoading] = useState(true);
   const [savingUser, setSavingUser] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newLabel, setNewLabel] = useState('');
+  const [newRole, setNewRole] = useState<'ADMIN' | 'DESIGNER' | 'PRODUCTION' | 'INVENTORY_QC'>('ADMIN');
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,6 +179,27 @@ function AdminUserRolesCard() {
     }
   };
 
+
+  const createUser = async () => {
+    if (!newUsername.trim() || newPassword.length < 8) {
+      showToast('Username dan password (min 8 karakter) wajib diisi.', 'error');
+      return;
+    }
+    setCreating(true);
+    try {
+      await api.adminCreateUser({ username: newUsername.trim(), password: newPassword, label: newLabel.trim(), roles: [newRole] });
+      showToast(`Akun ${newUsername.trim()} dibuat.`, 'success');
+      setNewUsername('');
+      setNewPassword('');
+      setNewLabel('');
+      setNewRole('ADMIN');
+      await load();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal membuat akun.', 'error');
+    } finally {
+      setCreating(false);
+    }
+  };
   const roleOptions = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC'] as const;
 
   return (
@@ -187,6 +213,27 @@ function AdminUserRolesCard() {
           Muat Ulang
         </Button>
       </div>
+      <div className="mt-4 rounded-md border border-[var(--border)] p-3">
+        <p className="text-xs font-medium text-[var(--text-primary)]">Tambah akun divisi</p>
+        <p className="mt-1 text-[11px] text-[var(--text-muted)]">Hanya mode database. Password diisi pemilik, tidak disimpan di repo.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <input aria-label="Label akun" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label (mis. Desainer)" className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+          <input aria-label="Username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="Username" className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+          <input aria-label="Password akun baru" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="Password (min 8)" className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
+          <select aria-label="Role akun" value={newRole} onChange={(e) => setNewRole(e.target.value as any)} className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]">
+            <option value="ADMIN">ADMIN</option>
+            <option value="DESIGNER">DESIGNER</option>
+            <option value="PRODUCTION">PRODUCTION</option>
+            <option value="INVENTORY_QC">INVENTORY_QC</option>
+          </select>
+        </div>
+        <div className="mt-3">
+          <Button type="button" variant="secondary" size="sm" onClick={() => void createUser()} disabled={creating}>
+            {creating ? 'Membuat...' : 'Buat akun'}
+          </Button>
+        </div>
+      </div>
+
       {loading ? (
         <p className="py-4 text-xs text-[var(--text-muted)]">Memuat akun admin...</p>
       ) : error ? (

@@ -733,7 +733,15 @@ export const api = {
       body: JSON.stringify({ roles }),
     }),
 
-  adminVerifyDriveFile: (payload: {
+  
+  adminCreateUser: (payload: { username: string; password: string; label?: string; roles?: string[] }) =>
+    requestJson<{ ok: boolean; username: string }>('/api/admin/users', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
+adminVerifyDriveFile: (payload: {
     url?: string;
     fileId?: string;
     orderCode?: string;

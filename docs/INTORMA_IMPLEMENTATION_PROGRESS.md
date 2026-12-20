@@ -2645,3 +2645,28 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Dampak nyata pada waktu install SW / first-load perangkat mobile pelanggan **belum diukur** di perangkat nyata (hanya ukuran precache build).
 - Chunk `index` 777 kB masih besar; belum ada analisis komposisi/before-after untuk main bundle.
 - Perilaku offline untuk halaman admin yang chunk-nya tidak dipre-cache **belum diuji** (secara desain masih bisa dimuat saat online; offline admin butuh API sehingga tradeoff diterima, tapi belum dibuktikan).
+
+---
+
+## Putaran: form UI tambah akun divisi di Pengaturan Admin (lanjutan ecc8249)
+
+### Berubah
+
+- `src/lib/api.ts`: tambah `api.adminCreateUser(...)` -> `POST /api/admin/users` (Bearer admin).
+- `src/pages/admin/AdminSettingsPage.tsx`: form "Tambah akun divisi" di kartu `AdminUserRolesCard` (label, username, password awal, role ADMIN/DESIGNER/PRODUCTION/INVENTORY_QC). Submit memanggil `api.adminCreateUser`, reset form, reload daftar user. Akses server-side tetap dijaga `users:manage` (OWNER) di route `POST /api/admin/users` (commit `ecc8249`).
+- `src/lib/admin-create-user-ui.test.ts`: 2 tes penjaga sumber (API client expose endpoint + halaman memuat form & memanggil `api.adminCreateUser`).
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih.
+- `npm run lint` -> 0.
+- `npm test` -> 919 lulus, 0 gagal (+2 tes).
+- `npm run build` -> 0 (api/index.js ikut diregenerasi oleh build).
+- Uji mutasi: `api.adminCreateUser(` di `AdminSettingsPage.tsx` diganti `api.adminCreateUserX(` (cp+restore dalam satu blok perintah) -> `src/lib/admin-create-user-ui.test.ts` gagal (1 fail) -> dipulihkan, tes hijau lagi (2 pass).
+
+### Belum terbukti
+
+- Form belum diuji di browser nyata / perangkat nyata (hanya lint+test+build+uji mutasi sumber).
+- Pembuatan akun belum diuji melawan database Neon/Postgres produksi (butuh sesi OWNER nyata dan DB). Mode lokal (tanpa DB) memang menolak dengan 409 sesuai desain (`createAdminAccount`).
+- Tidak ada validasi UX lanjutan (mis. indikator kekuatan password, konfirmasi) — sengaja minimal agar tidak menambah permukaan.
+- `api/index.js` berubah karena regenerasi build; tidak ada perubahan perilaku server pada putaran ini.
