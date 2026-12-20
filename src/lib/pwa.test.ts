@@ -30,3 +30,12 @@ test('getPlatformInstallGuide returns non-empty instructions for each platform',
     assert.ok(guide.steps.length >= 3);
   }
 });
+
+test('service worker tidak mem-precache chunk admin berat', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const config = await readFile('vite.config.ts', 'utf8');
+  assert.match(config, /globIgnores/);
+  assert.match(config, /AdminStickerToolPage-\*\.js/);
+  assert.match(config, /Mockup3D-\*\.js/);
+  assert.match(config, /xlsx-\*\.js/);
+});
