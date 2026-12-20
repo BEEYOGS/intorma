@@ -1057,6 +1057,9 @@ export function mountAdminRoutes(app: express.Express): void {
     if (!Array.isArray(codes) || codes.length === 0) {
       return res.status(400).json({ error: 'Pilih minimal satu pesanan.' });
     }
+    if (codes.length > 100) {
+      return res.status(400).json({ error: 'Maksimal 100 pesanan per aksi massal.' });
+    }
     const requestedStatus = status ? asStatus(String(status)) : undefined;
     if (requestedStatus === 'dikerjakan' || requestedStatus === 'selesai') {
       // Gate pembayaran (aturan uang): tidak bisa di-force/bulk. Hormati paid efektif dari body.

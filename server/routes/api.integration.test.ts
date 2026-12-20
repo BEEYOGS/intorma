@@ -716,3 +716,22 @@ test('forceStatus tetap tidak melewati gate pembayaran untuk target dikerjakan',
   assert.equal(forced.status, 409);
   assert.match(String((forced.body as { error?: string }).error ?? ''), /Pembayaran belum terkonfirmasi/);
 });
+
+test('bulk order menolak lebih dari 100 kode (batas aman)', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const codes = Array.from({ length: 101 }, (_, i) => `INT-000000${String(i).padStart(3, '0')}`);
+  const res = await call('/api/admin/orders/bulk', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ codes, paid: true }),
+  });
+  assert.equal(res.status, 400);
+  assert.match(String((res.body as { error?: string }).error ?? ''), /Maksimal 100/);
+});

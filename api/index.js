@@ -8626,8 +8626,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "5d9defec",
-		builtAt: "2026-12-20T04:33:50.459Z",
+		commit: "f0fd89c3",
+		builtAt: "2026-12-20T04:40:26.833Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -12247,6 +12247,7 @@ function mountAdminRoutes(app) {
 		if (!auth) return;
 		const { codes, status, paid } = req.body ?? {};
 		if (!Array.isArray(codes) || codes.length === 0) return res.status(400).json({ error: "Pilih minimal satu pesanan." });
+		if (codes.length > 100) return res.status(400).json({ error: "Maksimal 100 pesanan per aksi massal." });
 		const requestedStatus = status ? asStatus(String(status)) : void 0;
 		if (requestedStatus === "dikerjakan" || requestedStatus === "selesai") {
 			const effectivePaidForBulk = typeof paid === "boolean" ? paid : void 0;
