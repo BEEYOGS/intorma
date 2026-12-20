@@ -642,3 +642,77 @@ test('gerbang pembayaran menerima order lunas legacy (paid=true, payment_status 
   assert.equal(allowWork.status, 200);
   assert.equal((allowWork.body as { order: { status: string } }).order.status, 'dikerjakan');
 });
+
+test('forceStatus boleh melewati transisi status tidak valid (escape hatch), tapi status tetap tercatat', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Force Transisi',
+      wa: '081234567898',
+      brief: 'Pesanan uji escape hatch transisi status.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string; status: string } };
+  assert.equal(order.status, 'menunggu');
+
+  // menunggu -> revisi tidak valid menurut transisi normal.
+  const blocked = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'revisi' }),
+  });
+  assert.equal(blocked.status, 400);
+  assert.match(String((blocked.body as { error?: string }).error ?? ''), /Transisi .* tidak valid/);
+
+  // forceStatus adalah escape hatch transisi (bukan bypass pembayaran).
+  const forced = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'revisi', forceStatus: true }),
+  });
+  assert.equal(forced.status, 200);
+  assert.equal((forced.body as { order: { status: string } }).order.status, 'revisi');
+});
+
+test('forceStatus tetap tidak melewati gate pembayaran untuk target dikerjakan', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Force Bayar',
+      wa: '081234567897',
+      brief: 'Pesanan uji forceStatus tetap kena gate bayar.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  // Transisi langsung menunggu->dikerjakan memang butuh force, tapi pembayaran tetap wajib.
+  const forced = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan', forceStatus: true }),
+  });
+  assert.equal(forced.status, 409);
+  assert.match(String((forced.body as { error?: string }).error ?? ''), /Pembayaran belum terkonfirmasi/);
+});

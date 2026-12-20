@@ -2843,3 +2843,5 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Masih ada kemungkinan row produksi lama dengan `payment_status='paid'`; guard menerima karena `paid===true` (diverifikasi lewat tes), tapi normalisasi data lama belum dilakukan.
 
 **Addendum (log drive):** `server/routes/drive.ts` masih punya `console.error` mentah di catch streaming upload (padahal logger sudah ada). Diganti ke `logger.error` dengan field terstruktur. Tes sumber `navigation-guards.test.ts` diperbarui untuk mem-pin pola logger (mutasi: kembalikan console.error -> tes gagal, dipulihkan). `npm run lint` 0, `npm test` 928/0, `npm run build` 0.
+
+**Addendum (kontrak forceStatus):** Dua tes integrasi baru mem-pin batas `forceStatus`: (1) `forceStatus` **boleh** melewati transisi status tidak valid (escape hatch) dan status tetap tercatat; (2) `forceStatus` **tidak** melewati gerbang pembayaran untuk target `dikerjakan`. Mutasi: hapus `&& !body.forceStatus` -> tes (1) gagal; tambah `!body.forceStatus &&` ke gate pembayaran -> tes (2) gagal; keduanya dipulihkan. Gerbang: lint 0, test 930/0, build 0.
