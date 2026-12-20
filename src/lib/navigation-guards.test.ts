@@ -46,11 +46,14 @@ test('berkas lampiran yang tidak bisa diambil menghormati kondisi Drive belum di
 });
 
 test('kegagalan streaming berkas dicatat alasannya, bukan ditelan', () => {
-  const catchBlock = driveSource.slice(driveSource.indexOf('[upload] gagal streaming'));
-  assert.ok(catchBlock.length > 0, 'kegagalan streaming harus dicatat dengan console.error');
+  const marker = "logger.error('upload gagal streaming dari Drive'";
+  const idx = driveSource.indexOf(marker);
+  assert.ok(idx > 0, 'kegagalan streaming harus dicatat lewat logger');
+  const catchBlock = driveSource.slice(idx, idx + 320);
+  assert.doesNotMatch(catchBlock, /console\.error/, 'jangan pakai console.error mentah');
   assert.match(
     catchBlock,
-    /err instanceof Error \? err\.message : err/,
+    /err instanceof Error \? err\.message : String\(err\)/,
     'log harus memuat pesan error aslinya',
   );
 });

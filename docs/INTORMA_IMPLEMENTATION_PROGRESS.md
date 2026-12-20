@@ -2841,3 +2841,5 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Tes idempotensi settlement berjalan di mode lokal (JSON store), **bukan** jalur Postgres/Neon produksi. Perubahan `'paid' -> 'approved'` pada jalur DB adalah penyelarasan tipe/konstanta satu kata dan belum diuji terhadap DB nyata.
 - Belum ada tes integrasi HTTP webhook Midtrans end-to-end (signature + fetch status Midtrans perlu mock/kondisi khusus).
 - Masih ada kemungkinan row produksi lama dengan `payment_status='paid'`; guard menerima karena `paid===true` (diverifikasi lewat tes), tapi normalisasi data lama belum dilakukan.
+
+**Addendum (log drive):** `server/routes/drive.ts` masih punya `console.error` mentah di catch streaming upload (padahal logger sudah ada). Diganti ke `logger.error` dengan field terstruktur. Tes sumber `navigation-guards.test.ts` diperbarui untuk mem-pin pola logger (mutasi: kembalikan console.error -> tes gagal, dipulihkan). `npm run lint` 0, `npm test` 928/0, `npm run build` 0.

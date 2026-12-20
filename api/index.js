@@ -8626,8 +8626,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "ebe11e8f",
-		builtAt: "2026-12-20T04:10:36.908Z",
+		commit: "60a9ed23",
+		builtAt: "2026-12-20T04:20:09.228Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11096,7 +11096,11 @@ function mountDriveRoutes(app) {
 			const buf = Buffer.from(await upstream.arrayBuffer());
 			res.send(buf);
 		} catch (err) {
-			console.error(`[upload] gagal streaming ${code} (drive_file_id=${upload.drive_file_id}):`, err instanceof Error ? err.message : err);
+			logger.error("upload gagal streaming dari Drive", { fields: {
+				code,
+				drive_file_id: upload.drive_file_id,
+				error: err instanceof Error ? err.message : String(err)
+			} });
 			res.status(502).send("Gagal mengambil file dari Google Drive.");
 		}
 	});

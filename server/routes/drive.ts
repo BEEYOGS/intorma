@@ -254,10 +254,13 @@ export function mountDriveRoutes(app: express.Express): void {
     } catch (err) {
       // Jangan telan alasannya: tanpa log ini, 502 di produksi tidak bisa
       // dibedakan antara Drive mati, file dicabut izinnya, atau konfigurasi salah.
-      console.error(
-        `[upload] gagal streaming ${code} (drive_file_id=${upload.drive_file_id}):`,
-        err instanceof Error ? err.message : err,
-      );
+      logger.error('upload gagal streaming dari Drive', {
+        fields: {
+          code,
+          drive_file_id: upload.drive_file_id,
+          error: err instanceof Error ? err.message : String(err),
+        },
+      });
       res.status(502).send('Gagal mengambil file dari Google Drive.');
     }
   });
