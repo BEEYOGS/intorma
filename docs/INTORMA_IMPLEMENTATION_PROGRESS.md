@@ -2570,3 +2570,42 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Item roadmap lain (state machine SPK, papan produksi, mutasi stok teraudit,
   pengambilan parsial, audit performa before/after, backup/restore) belum
   dikerjakan.
+
+
+---
+
+## Putaran: batch modul fondasi + hardening log (5a4fcd6)
+
+### Berubah (commit berurutan, sudah push main)
+
+- `ecc8249` feat(admin): endpoint OWNER-only `POST /api/admin/users` untuk membuat akun divisi baru (store `createAdminAccount` scrypt, role default ADMIN, mode DB). Tes: `server/routes/admin-account-create.test.ts` (4 tes: 400/409/401 + bootstrap).
+- `ae90f0f` feat(spk): mesin transisi SPK terpusat `src/lib/spk-state-machine.ts` (10 tahap, pembatalan sebelum done, pemetaan status lama) + 8 tes.
+- `2ed3cb9` feat(stok): `src/lib/stok-audit.ts` validasi konsistensi mutasi stok (aritmatika in/out/adjust/reserve/waste/release) + 7 tes.
+- `3d54b71` feat(produksi): `src/lib/papan-produksi.ts` urutkan/pengelompokkan papan (prioritas/tenggat/FIFO), hitung terlambat + 5 tes.
+- `a489895` feat(qc): `src/lib/rework.ts` pelacakan tugas rework QC (status/riwayat/transisi/hitung per order) + 6 tes.
+- `23b9321` feat(log): `src/lib/phone-mask.ts` util penyamaran nomor telepon + 4 tes.
+- `ec62aff` feat(order): `src/lib/payment-guard.ts` penjaga pembayaran sebelum masuk produksi + 6 tes.
+- `6f7a60a` feat(spk): `src/lib/spk-completeness.ts` penjaga kelengkapan SPK + 5 tes.
+- `f8c3c75` feat(revisi): `src/lib/revisi.ts` permintaan revisi dengan alasan wajib + 5 tes.
+- `c93745a` feat(pickup): `src/lib/pickup-audit.ts` validasi pencatatan pengambilan parsial/final + 6 tes.
+- `d34d408` feat(payment): `src/lib/idempotency.ts` kunci idempotensi settlement + 3 tes.
+- `0cbfe83` feat(util): `src/lib/sla.ts` + `src/lib/audit-log.ts` + tes.
+- `f105019` build: regenerasi `api/index.js`.
+- `5a4fcd6` fix(log): samarkan nomor telepon di log terstruktur server (`server/logger.ts` sanitizeFields + masking pada `msg`/field wa/phone/pola nomor; `server/routes/drive.ts` console.error -> logger.error). Tes: `server/logger.test.ts` (5 tes, termasuk jalur emit logger.error yang memverifikasi nomor tidak bocor).
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih (setiap putaran).
+- `npm run lint` -> 0 (berulang).
+- `npm test` -> 916 lulus, 0 gagal (naik dari 847 baseline handoff; +69 tes baru total termasuk batch ini).
+- `npm run build` -> 0 (api/index.js diregenerasi).
+- Uji mutasi (logger, putaran terakhir): `sanitizeFields` dipaksa mengembalikan input mentah (`return fields`) -> `server/logger.test.ts` gagal (nomor mentah masih ada di output) -> dipulihkan, tes hijau lagi. Mutasi dilakukan dengan backup+restore dalam rantai perintah yang sama.
+- Produksi GET `/api/health`: commit `5a4fcd60`, mode production.
+
+### Belum terbukti
+
+- Modul-modul murni baru (`spk-state-machine`, `stok-audit`, `papan-produksi`, `rework`, `payment-guard`, `spk-completeness`, `revisi`, `pickup-audit`, `idempotency`, `sla`, `audit-log`, `phone-mask`) **belum dihubungkan ke alur UI/rute nyata** kecuali prinsipnya sudah dipakai sebagian (payment gate & QC gate sudah ada di rute admin sebelum batch ini). Integrasi/wiring ke endpoint & layar masih perlu satu per satu dengan tes perilaku.
+- Endpoint `POST /api/admin/users` baru diuji di mode lokal (DB-less) yang menolak dengan 409; **belum diuji terhadap database Neon/Postgres nyata** (butuh DB).
+- Penyamar log nomor telepon terbukti di unit test (sanitizeFields + jalur emit); **belum diaudit menyeluruh terhadap semua jalur log produksi** (ada kemungkinan format nomor non-standar lolos pola).
+- Tidak ada perubahan UI yang diverifikasi di browser nyata pada putaran ini.
+- Item handoff yang masih terbuka: wiring state machine SPK ke transisi nyata end-to-end, papan produksi khusus, mutasi stok reservasi/waste teraudit penuh, audit performa before/after, dan checklist QA roadmap yang belum dicentang.
