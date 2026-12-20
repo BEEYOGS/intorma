@@ -2670,3 +2670,32 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Pembuatan akun belum diuji melawan database Neon/Postgres produksi (butuh sesi OWNER nyata dan DB). Mode lokal (tanpa DB) memang menolak dengan 409 sesuai desain (`createAdminAccount`).
 - Tidak ada validasi UX lanjutan (mis. indikator kekuatan password, konfirmasi) — sengaja minimal agar tidak menambah permukaan.
 - `api/index.js` berubah karena regenerasi build; tidak ada perubahan perilaku server pada putaran ini.
+
+---
+
+## Putaran: pecah gsap/motion dari bundel awal (lazy MotionEffects + BcaBankCard)
+
+### Berubah
+
+- `src/App.tsx`: `MotionEffects` diubah dari impor statis menjadi `React.lazy` di dalam `Suspense fallback={null}` (komponen ini hanya efek, render `null`).
+- `src/pages/customer/HomePage.tsx`: `BcaBankCard` di-lazy dengan `Suspense` fallback slot berukuran sama (`.bca-card-slot`) agar tidak ada pergeseran layout.
+- Tujuan: modul efek gerak (gsap + plugin, motion) tidak lagi berada di jalur impor awal.
+
+### Hasil terukur (build lokal)
+
+- `index` sebelum: 777.74 kB (gzip 253.64 kB). Sesudah: **618.5 kB** (gzip ~) — turun ~159 kB (-20%).
+- Chunk terpisah baru: `gsap-*.js` 68.3 kB, `motion-*.js` 55.7 kB.
+- Precache SW: 166 -> 175 entri, 3220.60 KiB (praktis sama; chunk baru tetap dipre-cache).
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih (tidak ada mutasi tersisa).
+- `npm run lint` -> 0.
+- `npm test` -> 919 lulus, 0 gagal.
+- `npm run build` -> 0 (api/index.js diregenerasi).
+
+### Belum terbukti
+
+- Belum diuji di browser/perangkat nyata: animasi hero/reveal dan kartu BCA setelah dimuat lazy (secara desain tetap muncul setelah chunk selesai; fallback kartu berukuran sama).
+- Waktu muat awal nyata (field/LCP) belum diukur; angka di atas hanya ukuran bundel build.
+- `motion` masih dimuat melalui `BlurFade` yang dipakai hero HomePage (eager), jadi penghematan utama berasal dari gsap + plugin MotionEffects.

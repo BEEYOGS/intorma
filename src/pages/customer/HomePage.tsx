@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -20,7 +20,9 @@ import { formatWaDisplay, waHref } from '../../lib/format';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { ServiceIllustration } from '../../components/ui/ServiceIllustration';
-import { BcaBankCard } from '../../components/ui/BcaBankCard';
+const BcaBankCard = lazy(() =>
+  import('../../components/ui/BcaBankCard').then((m) => ({ default: m.BcaBankCard })),
+);
 import { Marquee } from '../../components/ui/magic/marquee';
 import { NumberTicker } from '../../components/ui/magic/number-ticker';
 import { MagicCard } from '../../components/ui/magic/magic-card';
@@ -644,11 +646,13 @@ export function HomePage() {
         {/* ---------------- Pembayaran ---------------- */}
         <section className="shell grid items-center gap-10 py-16 md:py-24 lg:grid-cols-2 lg:gap-16">
           <div className="order-2 lg:order-1">
-            <BcaBankCard
-              bankName={settings.bankName}
-              bankAccount={settings.bankAccount}
-              bankHolder={settings.bankHolder}
-            />
+            <Suspense fallback={<div className="bca-card-slot" aria-hidden="true" />}>
+              <BcaBankCard
+                bankName={settings.bankName}
+                bankAccount={settings.bankAccount}
+                bankHolder={settings.bankHolder}
+              />
+            </Suspense>
           </div>
           <div className="order-1 lg:order-2">
             <p className="eyebrow">Pembayaran</p>

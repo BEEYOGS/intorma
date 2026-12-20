@@ -6,12 +6,16 @@ import React, { Suspense, lazy } from 'react';
 import { AppProvider, AppLink, useApp } from './lib/router';
 import { ToastProvider } from './components/ui/Toast';
 import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
-import { MotionEffects } from './components/ui/MotionEffects';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { HomePage } from './pages/customer/HomePage';
 import { useOnlineStatus } from './lib/pwa';
 import { useRouteMeta } from './lib/seo';
 import { canRoleUseCreativeTools, getEffectiveWorkspaceRole } from './lib/workspace-session';
+
+// Efek gerak dimuat belakangan (enhancement) agar gsap tidak masuk bundel awal.
+const MotionEffects = lazy(() =>
+  import('./components/ui/MotionEffects').then((m) => ({ default: m.MotionEffects })),
+);
 
 // Halaman selain beranda dimuat sesuai rute agar bundel awal tetap ringan.
 const CatalogPage = lazy(() =>
@@ -325,7 +329,9 @@ function AppShell() {
 
   return (
     <>
-      <MotionEffects />
+      <Suspense fallback={null}>
+        <MotionEffects />
+      </Suspense>
       <Suspense fallback={<RouteFallback />}>
         <div key={rawPath} className="route-enter">
           <RouteSwitch />
