@@ -793,7 +793,8 @@ export function mountAdminRoutes(app: express.Express): void {
       // (body bila dikirim, kalau tidak nilai existing) agar simpan satu-kali tetap sah.
       const effectivePaid = typeof body.paid === 'boolean' ? body.paid : existing.paid;
       const effectivePaymentStatus = body.payment_status ?? existing.payment_status;
-      if ((requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(effectivePaid === true || effectivePaymentStatus === "approved")) {
+      const paymentConfirmed = effectivePaid === true || effectivePaymentStatus === 'approved';
+      if ((requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !paymentConfirmed) {
         return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
       }
       await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, existing.status + " -> " + requestedStatus);
@@ -1064,7 +1065,10 @@ export function mountAdminRoutes(app: express.Express): void {
         const code = normalizeCode(raw);
         const order = await storeRepo.getOrderByCode(code);
         if (!order) continue;
-        const paidOk = effectivePaidForBulk === true ? true : (order.paid === true || order.payment_status === 'approved');
+        const paidOk =
+          effectivePaidForBulk === true
+            ? true
+            : order.paid === true || order.payment_status === 'approved';
         if (!paidOk) {
           return res.status(409).json({ error: `Pesanan ${code}: pembayaran belum terkonfirmasi.` });
         }

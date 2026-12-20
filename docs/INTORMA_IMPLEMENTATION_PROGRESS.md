@@ -2816,3 +2816,28 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - `payment_status` yang dihitung "terkonfirmasi" oleh gate ini masih `paid===true || payment_status==='approved'` (bukan `dp`); modul `payment-guard.ts` punya model lain — belum disatukan.
 
 **Addendum (tes bulk):** tambah tes integrasi `gerbang pembayaran bulk memblokir produksi tanpa bayar dan menerima bayar+satu-kali` (bulk dikerjakan tanpa bayar -> 409; bulk paid+dikerjakan satu request -> 200). Mutasi: `if (!paidOk)` dilemahkan -> tes gagal (200 bukan 409), dipulihkan. `npm run lint` 0, `npm test` 925/0, `npm run build` 0.
+
+---
+
+## Putaran: idempotensi settlement Midtrans + konsistensi status bayar
+
+### Berubah
+
+- `server/store.payment-idempotency.test.ts` (baru): pin idempotensi `storeRepo.settleMidtransOrder` (local mode) — settle pertama `newlySettled=true` + order lunas; settle ulang `newlySettled=false` dan status tetap lunas. Juga pin penolakan settlement saat nominal tagihan tidak cocok (`amount` mismatch -> `null`, order tetap belum bayar).
+- `server/store.ts`: settlement jalur DB menulis `payment_status='approved'` (sebelumnya `'paid'`, tidak cocok dengan tipe `PaymentReviewStatus` dan tidak konsisten dengan jalur lokal yang sudah menulis `'approved'`). Nilai `paid=true` tetap diset; query idempotensi existing tidak bergantung pada `payment_status`.
+- `server/routes/api.integration.test.ts`: tambah tes order lunas legacy (`paid=true, payment_status='paid'`) tetap boleh masuk produksi.
+
+### Dijalankan
+
+- `npx tsx --test server/store.payment-idempotency.test.ts server/routes/api.integration.test.ts` -> 16 pass.
+- Uji mutasi: `newlySettled` dipaksa `true` di jalur lokal `settleMidtransOrder` (cp+restore) -> tes idempotensi gagal (true !== false), dipulihkan.
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih.
+- `npm run lint` -> 0.
+- `npm test` -> 928 lulus, 0 gagal.
+- `npm run build` -> 0.
+
+### Belum terbukti
+
+- Tes idempotensi settlement berjalan di mode lokal (JSON store), **bukan** jalur Postgres/Neon produksi. Perubahan `'paid' -> 'approved'` pada jalur DB adalah penyelarasan tipe/konstanta satu kata dan belum diuji terhadap DB nyata.
+- Belum ada tes integrasi HTTP webhook Midtrans end-to-end (signature + fetch status Midtrans perlu mock/kondisi khusus).
+- Masih ada kemungkinan row produksi lama dengan `payment_status='paid'`; guard menerima karena `paid===true` (diverifikasi lewat tes), tapi normalisasi data lama belum dilakukan.

@@ -6813,7 +6813,7 @@ var init_store = __esmMin((() => {
          returning p.order_id`, [clean, orderIdUsed]);
 				if (payments.length) {
 					if ((await tx.query(`update orders set paid = true, paid_at = coalesce(paid_at, now()),
-             payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
+             payment_status = 'approved', payment_method = 'midtrans', updated_at = now()
            where id = $1 and paid = false returning id`, [payments[0].order_id])).length) return "new";
 				}
 				return (await tx.query(`select o.id from orders o
@@ -8626,8 +8626,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "27340e6a",
-		builtAt: "2026-12-20T03:58:08.288Z",
+		commit: "ebe11e8f",
+		builtAt: "2026-12-20T04:10:36.908Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

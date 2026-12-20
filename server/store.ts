@@ -4338,7 +4338,7 @@ export const storeRepo = {
       if (payments.length) {
         const rows = await tx.query(
           `update orders set paid = true, paid_at = coalesce(paid_at, now()),
-             payment_status = 'paid', payment_method = 'midtrans', updated_at = now()
+             payment_status = 'approved', payment_method = 'midtrans', updated_at = now()
            where id = $1 and paid = false returning id`,
           [payments[0].order_id],
         );

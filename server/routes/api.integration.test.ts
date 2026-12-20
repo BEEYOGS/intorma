@@ -603,3 +603,42 @@ test('gerbang pembayaran bulk memblokir produksi tanpa bayar dan menerima bayar+
   assert.equal(ok.status, 200);
   assert.equal((ok.body as { updated: number }).updated, 1);
 });
+
+test('gerbang pembayaran menerima order lunas legacy (paid=true, payment_status paid)', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Legacy Paid',
+      wa: '081234567899',
+      brief: 'Pesanan uji kompatibilitas payment_status paid.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  // Simulasikan row lama/DB yang menyimpan payment_status='paid' (bukan 'approved').
+  const markPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'paid' }),
+  });
+  assert.equal(markPaid.status, 200);
+
+  const allowWork = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(allowWork.status, 200);
+  assert.equal((allowWork.body as { order: { status: string } }).order.status, 'dikerjakan');
+});
