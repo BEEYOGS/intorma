@@ -2765,3 +2765,26 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Hanya mem-pin jalur `menunggu -> dikerjakan` (transisi valid yang kena guard pembayaran). Jalur `dikerjakan -> selesai` saat belum bayar tidak diuji end-to-end di test ini (diblok juga oleh guard yang sama di kode, tapi belum ada tes terpisah yang memaksanya lewat jalur status valid tanpa bayar).
 - `forceStatus` melewati guard pembayaran (sesuai kode saat ini) — perilaku ini sengaja ada, tapi belum ada tes yang mem-pin batas/risikonya.
 - Belum diverifikasi terhadap order nyata produksi.
+
+---
+
+## Putaran: tes integrasi gerbang proof (persetujuan desain)
+
+### Berubah
+
+- `server/routes/api.integration.test.ts`: tambah tes `gerbang proof memblokir selesai saat proof menunggu atau diminta revisi`. Skenario: order dibayar + masuk `dikerjakan` + workflow desain `siap` + proof dikirim (menunggu) -> `selesai` ditolak 409 "menunggu persetujuan pelanggan"; pelanggan memutuskan `revisi` dengan catatan -> `selesai` ditolak 409 "masih meminta revisi".
+
+### Dijalankan
+
+- `npx tsx --test server/routes/api.integration.test.ts` -> 10 pass (termasuk tes baru).
+- Uji mutasi: guard proof di `server/routes/admin.ts` (`if (latestProof && latestProof.status !== 'disetujui')`) dilemahkan jadi `false && ...` (cp+restore satu blok) -> tes gagal (pesan jadi gate workflow, bukan pesan proof) -> dipulihkan, hijau.
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih.
+- `npm run lint` -> 0.
+- `npm test` -> 922 lulus, 0 gagal.
+- `npm run build` -> 0 (regenerasi `api/index.js` metadata build).
+
+### Belum terbukti
+
+- Jalur "proof disetujui lalu selesai" belum diuji end-to-end di test ini (akan tetap kena gate QC karena QC default belum); gate proof-nya sendiri sudah ter-pin untuk cabang menunggu & revisi.
+- Belum diuji dengan browser/sesi pelanggan nyata (keputusan proof dipanggil via header identitas di test lokal).
+- `forceStatus` masih melewati gate pembayaran (perilaku kode saat ini, belum diputuskan apakah ini risiko yang harus ditutup).

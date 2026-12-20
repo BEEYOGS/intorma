@@ -387,3 +387,96 @@ test('gerbang pembayaran memblokir produksi sebelum pembayaran terkonfirmasi', a
   assert.equal(worked.status, 'dikerjakan');
   assert.equal(worked.paid, true);
 });
+
+test('gerbang proof memblokir selesai saat proof menunggu atau diminta revisi', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+  const wa = '081234567893';
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Gerbang Proof',
+      wa,
+      brief: 'Pesanan untuk menguji gerbang proof.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  // Bayar dulu, baru ubah status: gate pembayaran membaca status existing (bukan body yang sama).
+  const markPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+  });
+  assert.equal(markPaid.status, 200);
+  const toWork = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(toWork.status, 200);
+
+  // Siapkan workflow desain agar gate proof yang diuji, bukan gate workflow.
+  const designReady = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      workflow: {
+        design_stage: 'siap',
+        designer: 'Dinda',
+        folder_url: 'https://drive.google.com/drive/folders/uji-proof',
+        preflight_note: 'File 300 DPI, bleed 3 mm',
+      },
+    }),
+  });
+  assert.equal(designReady.status, 200);
+
+  // Studio kirim proof.
+  const proofRes = await call(`/api/orders/${order.code}/proofs`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      fileLink: 'https://drive.google.com/file/d/proof-uji-1/view',
+      note: 'Proof versi pertama',
+    }),
+  });
+  assert.equal(proofRes.status, 201);
+  const proofBody = proofRes.body as { proof: { id: string; status: string; version: number } };
+  assert.equal(proofBody.proof.status, 'menunggu');
+  assert.equal(proofBody.proof.version, 1);
+
+  // Proof masih menunggu -> tidak boleh selesai.
+  const blockedPending = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'selesai' }),
+  });
+  assert.equal(blockedPending.status, 409);
+  assert.match((blockedPending.body as ApiError).error ?? '', /menunggu persetujuan pelanggan/i);
+
+  // Pelanggan minta revisi.
+  const revise = await call(`/api/orders/${order.code}/proofs/${proofBody.proof.id}/decision`, {
+    method: 'POST',
+    headers: { 'x-customer-wa': wa },
+    body: JSON.stringify({ decision: 'revisi', feedback: 'Tolong perbaiki warna logo.' }),
+  });
+  assert.equal(revise.status, 200);
+
+  // Proof revisi -> tetap tidak boleh selesai.
+  const blockedRevision = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'selesai' }),
+  });
+  assert.equal(blockedRevision.status, 409);
+  assert.match((blockedRevision.body as ApiError).error ?? '', /masih meminta revisi/i);
+});
