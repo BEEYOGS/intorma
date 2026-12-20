@@ -338,3 +338,52 @@ test('gerbang QC memblokir penyelesaian, mencatat rework/waste, dan tidak bisa d
   assert.equal(bulk.status, 409);
   assert.match((bulk.body as ApiError).error ?? '', /QC/i);
 });
+
+test('gerbang pembayaran memblokir produksi sebelum pembayaran terkonfirmasi', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Gerbang Bayar',
+      wa: '081234567892',
+      brief: 'Pesanan untuk menguji gerbang pembayaran.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string; paid: boolean; payment_status: string } };
+  assert.equal(order.paid, false);
+
+  const blockedWork = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(blockedWork.status, 409);
+  assert.match((blockedWork.body as ApiError).error ?? '', /Pembayaran belum terkonfirmasi/i);
+
+  const markPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+  });
+  assert.equal(markPaid.status, 200);
+
+  const allowWork = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(allowWork.status, 200);
+  const worked = (allowWork.body as { order: { status: string; paid: boolean } }).order;
+  assert.equal(worked.status, 'dikerjakan');
+  assert.equal(worked.paid, true);
+});

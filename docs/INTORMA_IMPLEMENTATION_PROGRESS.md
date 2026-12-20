@@ -2742,3 +2742,26 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 
 - Format file memang sengaja tidak dibatasi (produk menerima "berkas apa pun"); checklist roadmap "format/ukuran tidak valid" baru tertutup untuk ukuran/nama, bukan pembatasan format.
 - Belum diuji dengan upload nyata lewat UI browser ke endpoint Drive produksi.
+
+---
+
+## Putaran: tes integrasi penjaga pembayaran (gerbang produksi)
+
+### Berubah
+
+- `server/routes/api.integration.test.ts`: tambah tes `gerbang pembayaran memblokir produksi sebelum pembayaran terkonfirmasi`. Skenario: order baru (belum bayar) -> PATCH status `dikerjakan` ditolak 409 dengan pesan "Pembayaran belum terkonfirmasi"; setelah ditandai `paid:true, payment_status:'approved'` -> transisi ke `dikerjakan` diterima.
+
+### Dijalankan
+
+- `npx tsx --test server/routes/api.integration.test.ts` -> 9 pass (termasuk tes baru).
+- Uji mutasi: guard pembayaran di `server/routes/admin.ts` dilemahkan (`if (false && ... )`, cp+restore satu blok) -> tes gagal (expected 409, actual 200) -> dipulihkan, hijau.
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih.
+- `npm run lint` -> 0.
+- `npm test` -> 921 lulus, 0 gagal.
+- `npm run build` -> 0 (regenerasi `api/index.js` metadata build).
+
+### Belum terbukti
+
+- Hanya mem-pin jalur `menunggu -> dikerjakan` (transisi valid yang kena guard pembayaran). Jalur `dikerjakan -> selesai` saat belum bayar tidak diuji end-to-end di test ini (diblok juga oleh guard yang sama di kode, tapi belum ada tes terpisah yang memaksanya lewat jalur status valid tanpa bayar).
+- `forceStatus` melewati guard pembayaran (sesuai kode saat ini) — perilaku ini sengaja ada, tapi belum ada tes yang mem-pin batas/risikonya.
+- Belum diverifikasi terhadap order nyata produksi.
