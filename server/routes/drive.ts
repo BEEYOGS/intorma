@@ -32,6 +32,7 @@ import { normalizeWA } from '../../src/lib/format';
 import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
 import { driveUploadFinalizeRequestSchema, driveUploadInitRequestSchema } from '../lib/request-schemas';
+import { logger } from '../logger';
 
 /** Jendela di mana berkas unggahan pelanggan boleh dipakai pada pesanan baru. */
 export const UPLOAD_CLAIM_WINDOW_MS = 60 * 60 * 1000;

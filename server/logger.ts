@@ -23,13 +23,63 @@ function resolveMinLevel(): number {
 const MIN_LEVEL = resolveMinLevel();
 const PRETTY = process.env.LOG_PRETTY === '1' || process.env.NODE_ENV !== 'production';
 
+const PHONE_FIELD_KEYS = new Set([
+  'wa', 'phone', 'whatsapp', 'customer_wa', 'customerWa', 'to', 'from', 'recipient',
+]);
+
+function maskPhoneString(value: string): string {
+  // Hanya angka yang tampak seperti nomor telepon Indonesia (08..., 628..., +628..., 021...)
+  if (!/(?<!\d)(?:\+?62|0)\d{8,13}\b/.test(value)) return value;
+  return value.replace(/(?<!\d)(?:\+?62|0)\d{8,13}\b/g, (m) => {
+    const d = m.replace(/\D/g, '');
+    if (d.length <= 4) return '****';
+    return `***${d.slice(-4)}`;
+  });
+}
+
+function sanitizeValue(value: unknown, keyHint?: string, seen?: WeakSet<object>): unknown {
+  if (typeof value === 'string') {
+    if (keyHint && PHONE_FIELD_KEYS.has(keyHint)) return maskPhoneString(value);
+    return maskPhoneString(value);
+  }
+  if (value instanceof Error) {
+    return { name: value.name, message: maskPhoneString(value.message), stack: value.stack };
+  }
+  if (Array.isArray(value)) return value.map((v) => sanitizeValue(v, undefined, seen));
+  if (value && typeof value === 'object') {
+    const obj = value as Record<string, unknown>;
+    const s = seen ?? new WeakSet<object>();
+    if (s.has(obj)) return '[Circular]';
+    s.add(obj);
+    return sanitizeFields(obj, s);
+  }
+  return value;
+}
+
+export function sanitizeFields(fields: Record<string, unknown>, seen?: WeakSet<object>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    out[k] = sanitizeValue(v, k, seen);
+  }
+  return out;
+}
+
+function replaceError(_key: string, value: unknown): unknown {
+  if (value instanceof Error) {
+    return { name: value.name, message: value.message, stack: value.stack };
+  }
+  return value;
+}
+
 function emit(level: LogLevel, msg: string, fields?: Record<string, unknown>): void {
   if (LEVEL_ORDER[level] < MIN_LEVEL) return;
-  const payload = { ts: new Date().toISOString(), level, msg, ...fields };
+  const safeFields = fields ? sanitizeFields(fields) : undefined;
+  const safeMsg = maskPhoneString(msg);
+  const payload = { ts: new Date().toISOString(), level, msg: safeMsg, ...(safeFields ?? {}) };
   const line = PRETTY
-    ? `${payload.ts} ${level.toUpperCase().padEnd(5)} ${msg}` +
-      (fields && Object.keys(fields).length
-        ? ' ' + JSON.stringify(fields, replaceError)
+    ? `${payload.ts} ${level.toUpperCase().padEnd(5)} ${safeMsg}` +
+      (safeFields && Object.keys(safeFields).length
+        ? ' ' + JSON.stringify(safeFields, replaceError)
         : '')
     : JSON.stringify(payload, replaceError);
   // Pakai stderr untuk warn/error, stdout untuk debug/info agar konsisten
@@ -41,13 +91,6 @@ function emit(level: LogLevel, msg: string, fields?: Record<string, unknown>): v
   }
 }
 
-function replaceError(_key: string, value: unknown): unknown {
-  if (value instanceof Error) {
-    return { name: value.name, message: value.message, stack: value.stack };
-  }
-  return value;
-}
-
 export const logger = {
   debug: (msg: string, fields?: Record<string, unknown>) => emit('debug', msg, fields),
   info: (msg: string, fields?: Record<string, unknown>) => emit('info', msg, fields),
@@ -57,8 +100,9 @@ export const logger = {
    * Buat child logger dengan request ID tetap untuk correlation antar log.
    */
   child: (bindings: Record<string, unknown>) => {
+    const safeBindings = sanitizeFields(bindings);
     const log = (level: LogLevel) => (msg: string, fields?: Record<string, unknown>) =>
-      emit(level, msg, { ...bindings, ...fields });
+      emit(level, msg, { ...safeBindings, ...fields });
     return {
       debug: log('debug'),
       info: log('info'),

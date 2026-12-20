@@ -53,17 +53,48 @@ function resolveMinLevel() {
 }
 var MIN_LEVEL = resolveMinLevel();
 var PRETTY = process.env.LOG_PRETTY === "1" || process.env.NODE_ENV !== "production";
-function emit(level, msg, fields) {
-	if (LEVEL_ORDER[level] < MIN_LEVEL) return;
-	const payload = {
-		ts: (/* @__PURE__ */ new Date()).toISOString(),
-		level,
-		msg,
-		...fields
+var PHONE_FIELD_KEYS = /* @__PURE__ */ new Set([
+	"wa",
+	"phone",
+	"whatsapp",
+	"customer_wa",
+	"customerWa",
+	"to",
+	"from",
+	"recipient"
+]);
+function maskPhoneString(value) {
+	if (!/(?<!\d)(?:\+?62|0)\d{8,13}\b/.test(value)) return value;
+	return value.replace(/(?<!\d)(?:\+?62|0)\d{8,13}\b/g, (m) => {
+		const d = m.replace(/\D/g, "");
+		if (d.length <= 4) return "****";
+		return `***${d.slice(-4)}`;
+	});
+}
+function sanitizeValue(value, keyHint, seen) {
+	if (typeof value === "string") {
+		if (keyHint && PHONE_FIELD_KEYS.has(keyHint)) return maskPhoneString(value);
+		return maskPhoneString(value);
+	}
+	if (value instanceof Error) return {
+		name: value.name,
+		message: maskPhoneString(value.message),
+		stack: value.stack
 	};
-	const line = PRETTY ? `${payload.ts} ${level.toUpperCase().padEnd(5)} ${msg}` + (fields && Object.keys(fields).length ? " " + JSON.stringify(fields, replaceError) : "") : JSON.stringify(payload, replaceError);
-	if (level === "warn" || level === "error") process.stderr.write(line + "\n");
-	else process.stdout.write(line + "\n");
+	if (Array.isArray(value)) return value.map((v) => sanitizeValue(v, void 0, seen));
+	if (value && typeof value === "object") {
+		const obj = value;
+		const s = seen ?? /* @__PURE__ */ new WeakSet();
+		if (s.has(obj)) return "[Circular]";
+		s.add(obj);
+		return sanitizeFields(obj, s);
+	}
+	return value;
+}
+function sanitizeFields(fields, seen) {
+	const out = {};
+	for (const [k, v] of Object.entries(fields)) out[k] = sanitizeValue(v, k, seen);
+	return out;
 }
 function replaceError(_key, value) {
 	if (value instanceof Error) return {
@@ -72,6 +103,20 @@ function replaceError(_key, value) {
 		stack: value.stack
 	};
 	return value;
+}
+function emit(level, msg, fields) {
+	if (LEVEL_ORDER[level] < MIN_LEVEL) return;
+	const safeFields = fields ? sanitizeFields(fields) : void 0;
+	const safeMsg = maskPhoneString(msg);
+	const payload = {
+		ts: (/* @__PURE__ */ new Date()).toISOString(),
+		level,
+		msg: safeMsg,
+		...safeFields ?? {}
+	};
+	const line = PRETTY ? `${payload.ts} ${level.toUpperCase().padEnd(5)} ${safeMsg}` + (safeFields && Object.keys(safeFields).length ? " " + JSON.stringify(safeFields, replaceError) : "") : JSON.stringify(payload, replaceError);
+	if (level === "warn" || level === "error") process.stderr.write(line + "\n");
+	else process.stdout.write(line + "\n");
 }
 var logger = {
 	debug: (msg, fields) => emit("debug", msg, fields),
@@ -82,8 +127,9 @@ var logger = {
 	* Buat child logger dengan request ID tetap untuk correlation antar log.
 	*/
 	child: (bindings) => {
+		const safeBindings = sanitizeFields(bindings);
 		const log = (level) => (msg, fields) => emit(level, msg, {
-			...bindings,
+			...safeBindings,
 			...fields
 		});
 		return {
@@ -8580,8 +8626,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "d34d4084",
-		builtAt: "2026-12-19T16:53:41.613Z",
+		commit: "f1050193",
+		builtAt: "2026-12-20T02:13:36.237Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
