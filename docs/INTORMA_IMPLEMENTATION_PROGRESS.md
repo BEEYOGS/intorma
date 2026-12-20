@@ -2847,3 +2847,5 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 **Addendum (kontrak forceStatus):** Dua tes integrasi baru mem-pin batas `forceStatus`: (1) `forceStatus` **boleh** melewati transisi status tidak valid (escape hatch) dan status tetap tercatat; (2) `forceStatus` **tidak** melewati gerbang pembayaran untuk target `dikerjakan`. Mutasi: hapus `&& !body.forceStatus` -> tes (1) gagal; tambah `!body.forceStatus &&` ke gate pembayaran -> tes (2) gagal; keduanya dipulihkan. Gerbang: lint 0, test 930/0, build 0.
 
 **Addendum (bulk limit):** `POST /api/admin/orders/bulk` sekarang menolak payload >100 kode (400 "Maksimal 100 pesanan per aksi massal") sebelum lookup DB. Tes integrasi baru + mutasi (kondisi dimatikan -> 200 lolos, dipulihkan). Gerbang: lint 0, test 931/0, build 0.
+
+**Addendum (bulk workflow gate):** Tes integrasi baru mem-pin bahwa bulk `selesai` ditolak bila workflow/desain belum siap (409, pesan menyebut kode+alasan). Mutasi: gate workflow bulk dimatikan -> pesan berubah jadi blocker QC (tes gagal), dipulihkan. Gerbang: lint 0, test 932/0, build 0.

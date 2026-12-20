@@ -735,3 +735,44 @@ test('bulk order menolak lebih dari 100 kode (batas aman)', async () => {
   assert.equal(res.status, 400);
   assert.match(String((res.body as { error?: string }).error ?? ''), /Maksimal 100/);
 });
+
+test('bulk selesai menolak order yang workflow desainnya belum siap', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Bulk Workflow',
+      wa: '081234567896',
+      brief: 'Pesanan uji bulk workflow gate.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  // Tandai lunas dulu agar gate pembayaran lolos, lalu bulk ke selesai.
+  const markPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+  });
+  assert.equal(markPaid.status, 200);
+
+  const bulk = await call('/api/admin/orders/bulk', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ codes: [order.code], status: 'selesai' }),
+  });
+  assert.equal(bulk.status, 409);
+  const msg = String((bulk.body as { error?: string }).error ?? '');
+  assert.match(msg, new RegExp(order.code));
+  assert.match(msg, /Desain|Workflow|Verifikasi|lapangan/);
+});
