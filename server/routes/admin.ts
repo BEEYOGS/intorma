@@ -789,7 +789,11 @@ export function mountAdminRoutes(app: express.Express): void {
         return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
       }
       // Payment gate (roadmap): produksi/penyelesaian butuh pembayaran terkonfirmasi.
-      if (!body.forceStatus && (requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(existing.paid === true || existing.payment_status === "approved")) {
+      // Sengaja TIDAK bisa dilewati forceStatus (aturan uang). Pakai status bayar efektif
+      // (body bila dikirim, kalau tidak nilai existing) agar simpan satu-kali tetap sah.
+      const effectivePaid = typeof body.paid === 'boolean' ? body.paid : existing.paid;
+      const effectivePaymentStatus = body.payment_status ?? existing.payment_status;
+      if ((requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(effectivePaid === true || effectivePaymentStatus === "approved")) {
         return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
       }
       await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, existing.status + " -> " + requestedStatus);
@@ -1053,6 +1057,19 @@ export function mountAdminRoutes(app: express.Express): void {
       return res.status(400).json({ error: 'Pilih minimal satu pesanan.' });
     }
     const requestedStatus = status ? asStatus(String(status)) : undefined;
+    if (requestedStatus === 'dikerjakan' || requestedStatus === 'selesai') {
+      // Gate pembayaran (aturan uang): tidak bisa di-force/bulk. Hormati paid efektif dari body.
+      const effectivePaidForBulk = typeof paid === 'boolean' ? paid : undefined;
+      for (const raw of codes.map(String)) {
+        const code = normalizeCode(raw);
+        const order = await storeRepo.getOrderByCode(code);
+        if (!order) continue;
+        const paidOk = effectivePaidForBulk === true ? true : (order.paid === true || order.payment_status === 'approved');
+        if (!paidOk) {
+          return res.status(409).json({ error: `Pesanan ${code}: pembayaran belum terkonfirmasi.` });
+        }
+      }
+    }
     if (requestedStatus === 'selesai') {
       // Aksi massal tidak boleh melewati gerbang proof & QC yang berlaku di update satuan.
       for (const raw of codes.map(String)) {

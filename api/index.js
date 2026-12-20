@@ -8626,8 +8626,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "d9bddf93",
-		builtAt: "2026-12-20T03:42:43.171Z",
+		commit: "d0fa016c",
+		builtAt: "2026-12-20T03:53:12.168Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -12055,7 +12055,9 @@ function mountAdminRoutes(app) {
 		const statusChanges = Boolean(body.status && requestedStatus !== existing.status);
 		if (statusChanges) {
 			if (!canTransition(existing.status, requestedStatus) && !body.forceStatus) return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
-			if (!body.forceStatus && (requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(existing.paid === true || existing.payment_status === "approved")) return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
+			const effectivePaid = typeof body.paid === "boolean" ? body.paid : existing.paid;
+			const effectivePaymentStatus = body.payment_status ?? existing.payment_status;
+			if ((requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(effectivePaid === true || effectivePaymentStatus === "approved")) return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
 			await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, existing.status + " -> " + requestedStatus);
 			if (requestedStatus === "selesai") {
 				const [latestProof] = await storeRepo.getOrderProofs(code, 1);
@@ -12242,6 +12244,15 @@ function mountAdminRoutes(app) {
 		const { codes, status, paid } = req.body ?? {};
 		if (!Array.isArray(codes) || codes.length === 0) return res.status(400).json({ error: "Pilih minimal satu pesanan." });
 		const requestedStatus = status ? asStatus(String(status)) : void 0;
+		if (requestedStatus === "dikerjakan" || requestedStatus === "selesai") {
+			const effectivePaidForBulk = typeof paid === "boolean" ? paid : void 0;
+			for (const raw of codes.map(String)) {
+				const code = normalizeCode(raw);
+				const order = await storeRepo.getOrderByCode(code);
+				if (!order) continue;
+				if (!(effectivePaidForBulk === true ? true : order.paid === true || order.payment_status === "approved")) return res.status(409).json({ error: `Pesanan ${code}: pembayaran belum terkonfirmasi.` });
+			}
+		}
 		if (requestedStatus === "selesai") for (const raw of codes.map(String)) {
 			const code = normalizeCode(raw);
 			const order = await storeRepo.getOrderByCode(code);

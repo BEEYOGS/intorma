@@ -233,6 +233,15 @@ test('gerbang QC memblokir penyelesaian, mencatat rework/waste, dan tidak bisa d
   });
   assert.equal(designReady.status, 200);
 
+  // Gate pembayaran adalah aturan uang (tidak bisa di-force). Tandai lunas dulu agar
+  // tes ini fokus menguji gate QC, bukan gate pembayaran.
+  const markPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+  });
+  assert.equal(markPaid.status, 200);
+
   const earlyFinish = await call(`/api/admin/orders/${order.code}`, {
     method: 'PATCH',
     headers: adminHeaders,
@@ -329,6 +338,14 @@ test('gerbang QC memblokir penyelesaian, mencatat rework/waste, dan tidak bisa d
     }),
   });
   assert.equal(secondDesignReady.status, 200);
+
+  // Gate pembayaran berlaku juga di bulk; tandai lunas agar kasus ini menguji gate QC.
+  const secondPaid = await call(`/api/admin/orders/${secondOrder.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+  });
+  assert.equal(secondPaid.status, 200);
 
   const bulk = await call('/api/admin/orders/bulk', {
     method: 'POST',
@@ -479,4 +496,69 @@ test('gerbang proof memblokir selesai saat proof menunggu atau diminta revisi', 
   });
   assert.equal(blockedRevision.status, 409);
   assert.match((blockedRevision.body as ApiError).error ?? '', /masih meminta revisi/i);
+});
+
+test('gerbang pembayaran tidak bisa dilewati forceStatus', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Force Bayar',
+      wa: '081234567894',
+      brief: 'Pesanan uji forceStatus tidak boleh lewati pembayaran.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  const forced = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan', forceStatus: true }),
+  });
+  assert.equal(forced.status, 409);
+  assert.match((forced.body as ApiError).error ?? '', /Pembayaran belum terkonfirmasi/i);
+});
+
+test('simpan satu-kali: tandai lunas dan mulai produksi dalam satu request tetap sah', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Satu Kali',
+      wa: '081234567895',
+      brief: 'Pesanan uji bayar+status sekaligus.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  // Pola UI simpan: paid+status dikirim bersamaan. Gate harus pakai nilai efektif body.
+  const result = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved', status: 'dikerjakan' }),
+  });
+  assert.equal(result.status, 200);
+  const body = result.body as { order: { status: string; paid: boolean } };
+  assert.equal(body.order.status, 'dikerjakan');
+  assert.equal(body.order.paid, true);
 });

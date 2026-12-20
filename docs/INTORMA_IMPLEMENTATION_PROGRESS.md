@@ -2788,3 +2788,29 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Jalur "proof disetujui lalu selesai" belum diuji end-to-end di test ini (akan tetap kena gate QC karena QC default belum); gate proof-nya sendiri sudah ter-pin untuk cabang menunggu & revisi.
 - Belum diuji dengan browser/sesi pelanggan nyata (keputusan proof dipanggil via header identitas di test lokal).
 - `forceStatus` masih melewati gate pembayaran (perilaku kode saat ini, belum diputuskan apakah ini risiko yang harus ditutup).
+
+---
+
+## Putaran: hardening gerbang pembayaran (forceStatus & bulk)
+
+### Berubah
+
+- `server/routes/admin.ts` (PATCH satuan): gerbang pembayaran **tidak lagi bisa dilewati `forceStatus`** (aturan uang). Gate membaca status bayar *efektif* (`body.paid`/`body.payment_status` bila dikirim, kalau tidak nilai existing) sehingga pola simpan satu-kali admin (tandai lunas + ubah status sekaligus) tetap sah.
+- `server/routes/admin.ts` (bulk `/api/admin/orders/bulk`): tambah gerbang pembayaran untuk `dikerjakan`/`selesai` (sebelumnya hanya proof/workflow/QC untuk `selesai`). Menghormati `paid:true` efektif dari body bulk.
+- `server/routes/api.integration.test.ts`: tambah 2 tes — (1) `forceStatus` tidak bisa melewati gerbang pembayaran (409), (2) simpan satu-kali lunas+`dikerjakan` dalam satu request tetap sah (200). Tes QC disesuaikan prasyarat bayar (karena gate pembayaran kini aturan keras); maksud tes QC tetap sama.
+
+### Dijalankan
+
+- `npx tsx --test server/routes/api.integration.test.ts` -> 12 pass.
+- Uji mutasi 1: kembalikan bypass `!body.forceStatus &&` pada gate pembayaran -> tes forceStatus gagal (200 bukan 409), dipulihkan.
+- Uji mutasi 2: paksa gate baca `existing.paid` saja (abaikan body) -> tes simpan-satu-kali gagal (409 bukan 200), dipulihkan.
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih.
+- `npm run lint` -> 0.
+- `npm test` -> 924 lulus, 0 gagal.
+- `npm run build` -> 0 (regenerasi `api/index.js` metadata build).
+
+### Belum terbukti
+
+- Perubahan perilaku: admin UI yang mengirim `forceStatus:true` (quick status/simpan) kini **akan ditolak** bila memindahkan order belum-bayar ke `dikerjakan/selesai` tanpa menyertakan konfirmasi bayar efektif. Ini sesuai roadmap ("belum memenuhi aturan pembayaran tidak dapat masuk produksi"), tetapi belum diuji di browser admin produksi.
+- Belum ada tes integrasi khusus endpoint bulk untuk kasus "bulk dikerjakan tanpa bayar ditolak" (gate sudah ditambah, tapi belum di-pin tes terpisah).
+- `payment_status` yang dihitung "terkonfirmasi" oleh gate ini masih `paid===true || payment_status==='approved'` (bukan `dp`); modul `payment-guard.ts` punya model lain — belum disatukan.
