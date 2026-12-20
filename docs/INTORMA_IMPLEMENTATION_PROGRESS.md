@@ -2609,3 +2609,39 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Penyamar log nomor telepon terbukti di unit test (sanitizeFields + jalur emit); **belum diaudit menyeluruh terhadap semua jalur log produksi** (ada kemungkinan format nomor non-standar lolos pola).
 - Tidak ada perubahan UI yang diverifikasi di browser nyata pada putaran ini.
 - Item handoff yang masih terbuka: wiring state machine SPK ke transisi nyata end-to-end, papan produksi khusus, mutasi stok reservasi/waste teraudit penuh, audit performa before/after, dan checklist QA roadmap yang belum dicentang.
+
+
+---
+
+## Putaran: audit performa baseline + kurangi precache SW (a2a61f6)
+
+### Baseline build (diukur)
+
+- `index` 777.65 kB (gzip 253.64 kB)
+- `AdminStickerToolPage` 1,232.58 kB (gzip 532.16 kB) — lazy admin
+- `Mockup3D` 626.03 kB (gzip 158.20 kB) — lazy
+- `xlsx` 488.37 kB (gzip 159.82 kB) — lazy
+- SW precache sebelum: **169 entri / 5510.27 KiB**
+
+### Berubah
+
+- `vite.config.ts`: tambah `workbox.globIgnores` untuk `AdminStickerToolPage-*.js`, `Mockup3D-*.js`, `xlsx-*.js` agar chunk admin berat tidak dipre-cache saat install SW pelanggan.
+- `src/lib/pwa.test.ts`: tes penjaga konfigurasi globIgnores.
+
+### Hasil sesudah
+
+- SW precache sesudah: **166 entri / 3218.28 KiB** (turun ~2292 KiB, -41%).
+
+### Dijalankan
+
+- `npm run lint` -> 0.
+- `npm test` -> 917 lulus, 0 gagal.
+- `npm run build` -> 0 (dua kali; angka precache diambil dari output build).
+- Uji mutasi: hapus `globIgnores` dari `vite.config.ts` -> `src/lib/pwa.test.ts` gagal (tidak match) -> dipulihkan (cp+restore dalam rantai perintah sama).
+- Produksi GET `/api/health`: commit `a2a61f6c`, mode production.
+
+### Belum terbukti
+
+- Dampak nyata pada waktu install SW / first-load perangkat mobile pelanggan **belum diukur** di perangkat nyata (hanya ukuran precache build).
+- Chunk `index` 777 kB masih besar; belum ada analisis komposisi/before-after untuk main bundle.
+- Perilaku offline untuk halaman admin yang chunk-nya tidak dipre-cache **belum diuji** (secara desain masih bisa dimuat saat online; offline admin butuh API sehingga tradeoff diterima, tapi belum dibuktikan).
