@@ -73,9 +73,14 @@ export const midtransWebhookRequestSchema = z
   .passthrough();
 
 export const driveUploadInitRequestSchema = z.object({
-  fileName: z.string().trim().min(1, 'Nama file wajib diisi.').max(200),
+  fileName: z.string().trim().min(1, 'Nama file wajib diisi.').max(200, 'Nama file terlalu panjang (maks 200 karakter).'),
   mimeType: z.string().trim().max(150).optional().default('application/octet-stream'),
-  fileSize: z.coerce.number().finite().int().positive().max(200 * 1024 * 1024),
+  fileSize: z.coerce
+    .number('Ukuran file tidak valid.')
+    .finite('Ukuran file tidak valid.')
+    .int('Ukuran file tidak valid.')
+    .positive('Ukuran file tidak valid.')
+    .max(200 * 1024 * 1024, 'Ukuran file terlalu besar (maks 200 MB).'),
 });
 
 export const driveUploadFinalizeRequestSchema = z.object({

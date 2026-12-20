@@ -2720,3 +2720,25 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 
 - Belum diuji dengan sesi admin non-OWNER nyata di browser/produksi.
 - Deteksi forbidden berbasis pesan error (`/akses ditolak|forbidden|403/i`); bila format error berubah, fallbacknya hanya menampilkan error biasa (tetap aman karena server menolak).
+
+---
+
+## Putaran: pesan error upload Drive lebih jelas (ukuran/nama)
+
+### Berubah
+
+- `server/lib/request-schemas.ts`: `driveUploadInitRequestSchema` memberi pesan Indonesia yang jelas untuk ukuran tidak valid / terlalu besar (`maks 200 MB`) dan nama file terlalu panjang.
+- `server/routes/request-schemas.test.ts`: tes diperkuat untuk mem-pin pesan error (bukan hanya boolean gagal).
+
+### Dijalankan
+
+- `npm run lint` -> 0.
+- `npx tsx --test server/routes/request-schemas.test.ts` -> 7 pass.
+- `npm test` -> 920 lulus, 0 gagal.
+- `npm run build` -> 0.
+- Uji mutasi: pesan `maks 200 MB` diubah jadi `Too big.` (cp+restore satu blok) -> tes schema gagal (1 fail) -> dipulihkan, hijau.
+
+### Belum terbukti
+
+- Format file memang sengaja tidak dibatasi (produk menerima "berkas apa pun"); checklist roadmap "format/ukuran tidak valid" baru tertutup untuk ukuran/nama, bukan pembatasan format.
+- Belum diuji dengan upload nyata lewat UI browser ke endpoint Drive produksi.

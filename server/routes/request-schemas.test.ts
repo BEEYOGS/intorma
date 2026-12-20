@@ -85,7 +85,25 @@ test('Midtrans webhook schema validates signed payload field shapes', () => {
 
 test('Drive upload schemas enforce size and opaque file ID boundaries', () => {
   assert.equal(driveUploadInitRequestSchema.safeParse({ fileName: 'file.pdf', fileSize: 1024 }).success, true);
-  assert.equal(driveUploadInitRequestSchema.safeParse({ fileName: 'file.pdf', fileSize: 200 * 1024 * 1024 + 1 }).success, false);
+
+  const tooBig = driveUploadInitRequestSchema.safeParse({ fileName: 'file.pdf', fileSize: 200 * 1024 * 1024 + 1 });
+  assert.equal(tooBig.success, false);
+  if (!tooBig.success) {
+    assert.match(tooBig.error.issues[0]?.message ?? '', /maks 200 MB/i);
+  }
+
+  const badName = driveUploadInitRequestSchema.safeParse({ fileName: '', fileSize: 1024 });
+  assert.equal(badName.success, false);
+  if (!badName.success) {
+    assert.match(badName.error.issues[0]?.message ?? '', /nama file wajib/i);
+  }
+
+  const badSize = driveUploadInitRequestSchema.safeParse({ fileName: 'a.pdf', fileSize: -1 });
+  assert.equal(badSize.success, false);
+  if (!badSize.success) {
+    assert.match(badSize.error.issues[0]?.message ?? '', /ukuran file tidak valid/i);
+  }
+
   assert.equal(driveUploadFinalizeRequestSchema.safeParse({ driveFileId: 'valid_drive-id_123' }).success, true);
   assert.equal(driveUploadFinalizeRequestSchema.safeParse({ driveFileId: '../private' }).success, false);
 });
