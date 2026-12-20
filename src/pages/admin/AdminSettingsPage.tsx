@@ -143,6 +143,7 @@ function AdminUserRolesCard() {
   const [loading, setLoading] = useState(true);
   const [savingUser, setSavingUser] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [forbidden, setForbidden] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newLabel, setNewLabel] = useState('');
@@ -155,8 +156,11 @@ function AdminUserRolesCard() {
     try {
       const res = await api.adminUsers();
       setUsers(res.users || []);
+      setForbidden(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat user admin.');
+      const msg = err instanceof Error ? err.message : 'Gagal memuat user admin.';
+      setError(msg);
+      if (/akses ditolak|forbidden|403/i.test(msg)) setForbidden(true);
     } finally {
       setLoading(false);
     }
@@ -213,6 +217,12 @@ function AdminUserRolesCard() {
           Muat Ulang
         </Button>
       </div>
+      {forbidden ? (
+        <p role="status" className="mt-4 rounded-md border border-[var(--border)] p-3 text-xs text-[var(--text-muted)]">
+          Hanya OWNER yang dapat mengelola akun dan role admin.
+        </p>
+      ) : (
+      <>
       <div className="mt-4 rounded-md border border-[var(--border)] p-3">
         <p className="text-xs font-medium text-[var(--text-primary)]">Tambah akun divisi</p>
         <p className="mt-1 text-[11px] text-[var(--text-muted)]">Hanya mode database. Password diisi pemilik, tidak disimpan di repo.</p>
@@ -274,6 +284,8 @@ function AdminUserRolesCard() {
             </div>
           ))}
         </div>
+      )}
+      </>
       )}
     </section>
   );

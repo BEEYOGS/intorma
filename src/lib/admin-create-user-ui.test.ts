@@ -22,3 +22,10 @@ test('halaman pengaturan admin punya form tambah akun divisi dan memanggil api.a
   assert.match(src, /aria-label="Password akun baru"/);
   assert.match(src, /aria-label="Role akun"/);
 });
+
+test('form tambah akun disembunyikan bila bukan OWNER (forbidden)', () => {
+  const src = fs.readFileSync(path.join(root, 'src', 'pages', 'admin', 'AdminSettingsPage.tsx'), 'utf8');
+  assert.match(src, /const \[forbidden, setForbidden\] = useState\(false\)/);
+  assert.match(src, /Hanya OWNER yang dapat mengelola akun dan role admin/);
+  assert.match(src, /forbidden \? \(/);
+});

@@ -2699,3 +2699,24 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Belum diuji di browser/perangkat nyata: animasi hero/reveal dan kartu BCA setelah dimuat lazy (secara desain tetap muncul setelah chunk selesai; fallback kartu berukuran sama).
 - Waktu muat awal nyata (field/LCP) belum diukur; angka di atas hanya ukuran bundel build.
 - `motion` masih dimuat melalui `BlurFade` yang dipakai hero HomePage (eager), jadi penghematan utama berasal dari gsap + plugin MotionEffects.
+
+---
+
+## Putaran: sembunyikan form tambah akun bila bukan OWNER
+
+### Berubah
+
+- `src/pages/admin/AdminSettingsPage.tsx`: saat `GET /api/admin/users` ditolak (403 / akses ditolak), kartu menampilkan pesan "Hanya OWNER..." dan menyembunyikan form tambah akun + daftar role. Ini UX guard; penegakan tetap di server (`users:manage`).
+- `src/lib/admin-create-user-ui.test.ts`: tambah 1 tes penjaga (flag `forbidden` + pesan + cabang render).
+
+### Dijalankan
+
+- `npm run lint` -> 0.
+- `npm test` -> 920 lulus, 0 gagal (+1).
+- `npm run build` -> 0.
+- Uji mutasi: hapus pesan guard di `AdminSettingsPage.tsx` (cp+restore satu blok) -> tes gagal (1 fail) -> dipulihkan, hijau.
+
+### Belum terbukti
+
+- Belum diuji dengan sesi admin non-OWNER nyata di browser/produksi.
+- Deteksi forbidden berbasis pesan error (`/akses ditolak|forbidden|403/i`); bila format error berubah, fallbacknya hanya menampilkan error biasa (tetap aman karena server menolak).
