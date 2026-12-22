@@ -391,7 +391,7 @@ export function AdminStudioPage() {
                       <button
                         type="button"
                         onClick={() => setSelected(item.orderCode)}
-                        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
+                        className="flex min-h-11 w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
                       >
                         <RiskPill tingkat={item.tingkat} risiko={item.risiko} />
                         <span className="font-mono text-[11px] font-semibold">{order.code}</span>
@@ -514,7 +514,7 @@ export function AdminStudioPage() {
           ) : filtered.length === 0 ? (
             <EmptyState title="Tidak ada SPK di tahap ini" description="Ubah filter atau tunggu pesanan baru masuk." />
           ) : (
-            <div className="grid gap-3 p-3 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 p-3 lg:grid-cols-2">
               {filtered.map((order) => {
                 const deadline = deadlineBadgeInfo(order.deadline_at, order.status);
                 const next = NEXT_STAGE[order.workflow.design_stage];
@@ -527,7 +527,7 @@ export function AdminStudioPage() {
                     ? insight.saranDesainer
                     : null;
                 return (
-                  <article key={order.code} className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+                  <article key={order.code} className="min-w-0 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">

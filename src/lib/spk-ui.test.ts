@@ -50,6 +50,20 @@ test('WorkflowPanel menampilkan saran cerdas, gerbang tahap, dan riwayat tahap',
   );
 });
 
+test('daftar SPK memakai track grid yang boleh menyusut (tanpa overflow horizontal)', () => {
+  const studio = baca('src/pages/admin/AdminStudioPage.tsx');
+  assert.match(
+    studio,
+    /grid grid-cols-1 gap-3 p-3 lg:grid-cols-2/,
+    'grid tanpa kolom dasar memakai track auto = min-content dan meluber di 320/390px',
+  );
+  assert.match(
+    studio,
+    /<article key=\{order\.code\} className="min-w-0 /,
+    'kartu SPK harus boleh menyusut di bawah min-content isinya',
+  );
+});
+
 test('tidak ada h1 tambahan di halaman Studio & SPK', () => {
   const studio = baca('src/pages/admin/AdminStudioPage.tsx');
   assert.equal(/<h1(?:\s|>)/.test(studio), false);
