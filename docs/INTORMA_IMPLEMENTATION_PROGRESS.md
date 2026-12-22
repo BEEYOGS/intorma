@@ -3029,3 +3029,13 @@ Membuat sistem SPK di Studio & SPK lebih cerdas dan dapat diaudit tanpa menambah
 - Sinkronisasi dua admin yang mengubah SPK bersamaan belum diuji sebagai uji balapan nyata; riwayat mengandalkan baca-ubah-tulis workflow yang sudah ada.
 - Belum ada notifikasi push/WA otomatis dari saran cerdas; saran hanya tampil di UI.
 - Push ke `main` dan bukti deploy produksi (commit di `/api/health`, aset HTML/chunk) dicatat di addendum setelah verifikasi.
+
+### Addendum: bukti deploy produksi `935ca5e8`
+
+- Commit fitur `935ca5e` di-push ke `origin/main` (setelah `git fetch origin main`, `HEAD` di depan 3 commit dan tidak tertinggal). Vercel auto-deploy dari `main`.
+- `GET https://in-torma.vercel.app/api/health?cb=...` (tanpa cache, GET-only) mengembalikan `ok:true`, `db:"postgres"`, `gateways.midtrans:true`, `gateways.wa:true`, `gateways.drive:true`, `build.commit:"935ca5e8"`, `build.builtAt:"2026-12-22T13:03:29.095Z"`, `build.mode:"production"`, `node:"v26.15.1"`.
+- `GET /` -> HTTP 200, `<title>in.torma - Studio Desain &amp; Cetak</title>`, memuat `assets/index-BeCfeLwS.js` (637.842 byte) dan `assets/index-DiwjGa3V.css` (133.905 byte; hash CSS sama dengan build lokal, memuat `.grid-cols-1`, `.min-w-0`, `.min-h-11`).
+- `GET /admin/login` -> HTTP 200; `GET /admin` -> HTTP 200 (cangkang SPA).
+- Chunk produksi `assets/AdminStudioPage-CCxNulQ8.js` (27.018 byte) memuat fitur baru: `SPK Cerdas`, `Prioritas penanganan`, `Analisis SPK Cerdas`, `Urut: Cerdas`, `Tugaskan `, dan kelas `grid-cols-1 gap-3`. Chunk `assets/WorkflowPanel-mQ7jOkGf.js` (28.671 byte) memuat `Saran cerdas`, `Riwayat tahap`, `Riwayat tahap SPK`, `Belum ada perubahan tahap`, dan pesan gerbang `Folder kerja wajib diisi sebelum verifikasi.`
+- Semua verifikasi produksi di atas hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render interaktif Studio di produksi dengan sesi admin nyata belum dilakukan (butuh kredensial produksi); bukti interaksi berasal dari browser lokal dengan salinan data.
+- Setelah addendum ini di-commit dan di-push, `GET /api/health` diverifikasi ulang agar commit dokumentasi juga terkonfirmasi ter-deploy.
