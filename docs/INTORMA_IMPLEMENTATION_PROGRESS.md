@@ -2962,4 +2962,70 @@ Memilih divisi **Produksi** (atau divisi lain selain Owner) di halaman login lal
 - `GET /` -> 200 memuat `assets/index-Dh68yCLw.js` dan `assets/index-Drl12TQl.css`; `GET /admin/login` -> 200.
 - Chunk produksi `assets/AdminLoginPage-gh9pZ3_0.js` (6.804 byte) memuat pesan penolakan baru (`tidak memiliki akses ke workspace`, `Divisi yang tersedia untuk akun ini`); `assets/WorkspaceSelectorPage-Dpb7ETDp.js` (3.642 byte) memuat catatan baru (`Owner dapat membuka semua workspace divisi`) dan pemanggilan `adminMe`.
 - Verifikasi browser produksi (GET-only, tanpa kredensial produksi): awalnya service worker lama masih menyajikan app shell lama `assets/index-CNZXbTwr.js` walau URL memakai `?cb=`; setelah cache/SW dibersihkan di tab uji, halaman memuat `assets/index-Dh68yCLw.js`. Simulasi respons `/api/admin/login` distub di klien (`roles:["OWNER"]`, tanpa POST ke server produksi), pilih chip "Produksi" lalu submit -> URL `/admin`, `<h1>Pesanan & Produksi</h1>`, `localStorage['intorma-admin-workspace'] = "PRODUCTION"`, `intorma-admin-roles = ["OWNER"]`, judul tombol peran "Ganti workspace (sekarang: Produksi)", sidebar terfilter (Pesanan, Inventaris, Pesan pelanggan, Operasional/Notifikasi); `scrollWidth === clientWidth` (800). Semua permintaan lanjutan diblokir di stub (503) agar tidak ada data produksi tersentuh; konsol menampilkan dua 401 dari token uji palsu.
-- Belum terbukti di produksi: login nyata dengan akun non-OWNER (butuh kredensial), pengujian Safari/Firefox/perangkat fisik, dan perilaku service worker terhadap tab pengguna lama — tab yang sudah terpasang SW sebelumnya bisa tetap memuat app shell lama sampai reload kedua/cache dibersihkan; tidak diubah pada putaran ini.
+- Belum terbukti di produksi: login nyata dengan akun non-OWNER (butuh kredensial), pengujian Safari/Firefox/perangkat fisik, dan perilaku service worker terhadap tab pengguna lama - tab yang sudah terpasang SW sebelumnya bisa tetap memuat app shell lama sampai reload kedua/cache dibersihkan; tidak diubah pada putaran ini.
+
+---
+
+## Putaran: SPK Cerdas - triage risiko, aksi cerdas, dan riwayat tahap server
+
+### Tujuan
+
+Membuat sistem SPK di Studio & SPK lebih cerdas dan dapat diaudit tanpa menambah ketergantungan AI eksternal: mesin aturan deterministik murni untuk menilai risiko SPK, merekomendasikan aksi berikutnya, memilih desainer paling longgar, dan mencatat riwayat perpindahan tahap desain di server. URL, alur pesanan/pembayaran, tema gelap default, dan kontrak API lama tidak diubah.
+
+### Berubah
+
+- `src/lib/spk-intelligence.ts` (baru, murni tanpa I/O): mesin SPK Cerdas deterministik.
+  - `faktorRisikoSpk` / `nilaiRisikoSpk`: skor 0-100 dari tenggat (terlambat/mepet), tahap desain (revisi, menunggu verifikasi), proof, pembayaran belum terkonfirmasi, QC rework berulang, file follow-up, tanpa PIC, prioritas urgent, dan tanpa tenggat; ambang `kritis >= 70`, `waspada >= 40`, `aman` di bawahnya.
+  - `pembayaranTerkonfirmasi` menerima `paid === true` atau `payment_status === 'approved'`; `sisaJamSpk`, `kekuranganDasarSpk`, `kekuranganSpk`, `langkahSpk` (checklist SPK).
+  - `cekGerbangTahapSpk`: blocker (mis. desainer/folder kosong) dan peringatan pre-flight/proof/pembayaran sebelum tahap `siap`.
+  - `rekomendasiAksiSpk`: aksi berikutnya sesuai tahap, proof, pembayaran, QC, dan lapangan.
+  - `hitungBebanDesainer` + `rekomendasiDesainer`: memilih desainer dengan beban paling longgar dari order aktif (revisi dan keterlambatan diberi bobot), mengecualikan order target.
+  - `analisisSpk`, `analisisAntreanSpk` (pengurutan risiko + ringkasan antrean), dan checklist langkah SPK.
+- `src/lib/types.ts`: tipe `SpkHistoryEvent` (`at`, `actor`, `from`, `to`, `note`) dan field wajib `history` pada `OrderWorkflow`.
+- `src/lib/workflow.ts`: riwayat tahap milik server.
+  - `normalizeHistory` membuang entri rusak, memberi default aktor `admin`, membatasi panjang aktor/catatan, dan memotong ke `SPK_HISTORY_MAX = 40`; workflow lama dinormalisasi dengan `history: []`.
+  - `sanitizeWorkflowPatch` **mengabaikan** `history` kiriman klien dan menambahkan event hanya saat `design_stage` benar-benar berubah, memakai aktor + waktu server + catatan; kedua endpoint `PATCH /api/admin/orders/:code` dan `PATCH /api/admin/orders/:code/design` sudah meneruskan `auth.actor`.
+  - `spkText` diperluas dengan Prioritas, status Bayar, Spesifikasi, File, dan bagian `RIWAYAT TAHAP` (10 event terakhir).
+- `src/pages/admin/AdminStudioPage.tsx`: pusat komando "SPK Cerdas" (6 statistik ringkasan: kritis, waspada, terlambat, mepet <=72 jam, tanpa PIC, siap produksi), daftar prioritas penanganan (4 teratas), pil risiko + saran cerdas di kartu SPK, aksi utama cerdas (`Tugaskan <nama>` / aksi tahap) dengan tombol tahap lama tetap tersedia sebagai fallback, pengurutan default `Urut: Cerdas` dengan opsi `Urut: Tahap`, chip beban desainer, dan bagian "Analisis SPK Cerdas" di drawer detail (faktor risiko, checklist SPK, aksi cepat). Perbaikan responsif: grid daftar kartu memakai `grid-cols-1` (bukan track auto min-content) + `min-w-0` pada artikel + `min-h-11` pada tombol prioritas.
+- `src/components/ui/WorkflowPanel.tsx`: kotak "Saran cerdas", peringatan/blocker gerbang tahap, bagian "Riwayat tahap" (dari -> ke, aktor, waktu, catatan), dan sinkronisasi form saat `order.workflow?.updated_at` berubah dari luar panel (mis. aksi cepat Studio).
+- Tes baru: `src/lib/spk-intelligence.test.ts` (11 tes), `src/lib/spk-ui.test.ts` (4 tes), 3 tes tambahan di `src/lib/workflow.test.ts`, dan 1 tes integrasi di `server/routes/api.integration.test.ts` (kedua endpoint mencatat riwayat dengan aktor sesi, riwayat palsu klien diabaikan, patch non-tahap tidak menambah event, data tersimpan di dashboard). `src/lib/customer-projection.test.ts` menyesuaikan literal workflow dengan `history: []`. Total tes naik 19 (948 -> 967). `api/index.js` diregenerasi lewat `npm run build`.
+
+### Dijalankan
+
+- `npm run lint` -> exit 0.
+- `npm test` -> **967 lulus, 0 gagal** (948 + 19 tes baru).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`).
+- Browser lokal (Chromium, dev server `localhost:3311` dengan salinan data lokal terisolasi di folder temp, `ADMIN_PASSWORD` lokal; bukan data produksi):
+  - `/admin/studio` merender panel SPK Cerdas, ringkasan risiko rata-rata 42/100, 3 kartu SPK, urutan cerdas, aksi cerdas, dan chip beban desainer.
+  - Drawer detail menampilkan "Analisis SPK Cerdas" (faktor risiko, checklist SPK, tombol aksi) dan tombol "Kirim ulang hasil revisi" berhasil memindahkan `INT-291126003` dari **Revisi desain** ke **Menunggu verifikasi**; toast muncul, panel workflow ikut tersinkron (tahap menjadi "Menunggu verifikasi", saran berubah menjadi "Verifikasi & siap produksi"), dan bagian "Riwayat tahap" menampilkan event `Revisi desain -> Menunggu verifikasi` dengan aktor `admin (env)`, waktu, dan catatan `Geser margin QR 5 mm dan kirim proof v2.`
+  - Overflow kartu SPK: **sebelum perbaikan** diukur 320px `scrollWidth 426` vs `clientWidth 320` (overflow 106) dan 390px `scrollWidth 426` vs `clientWidth 390` (overflow 36) akibat track grid auto = min-content artikel 397px. **Sesudah perbaikan**: 320/390/768/1280 px `scrollWidth === clientWidth`, drawer detail `scrollWidth === clientWidth` di 320/390 px.
+  - Konsol browser: 0 error aplikasi. Pesan error WebSocket HMR Vite muncul karena port HMR 24678 bentrok dengan dev server lain di mesin yang sama; tidak ada di build produksi.
+- Uji mutasi (semua lewat `scripts/recovery/run-mutation.mjs`, spesifikasi JSON di folder temp luar repo, tiap mutasi dipulihkan otomatis dan dicatat `pulih: ...`; `git status` bersih dan `restore-mutations.mjs --check` bersih sebelum/sesudah):
+  - M106 faktor terlambat tidak pernah aktif (`sisa < 0` -> `sisa < -1e9`) -> `spk-intelligence.test.ts` gagal (menggigit, 2 gagal).
+  - M107 ambang kritis dinaikkan di atas 100 -> gagal (2 gagal).
+  - M108 pembayaran `approved` diabaikan bila `paid=false` -> gagal (1 gagal).
+  - M109 gerbang siap tidak memblokir folder kerja kosong -> gagal (2 gagal).
+  - M110 proof `menunggu` tidak lagi diprioritaskan -> gagal (1 gagal).
+  - M111 skor beban desainer mengabaikan bobot revisi/terlambat -> gagal (1 gagal).
+  - M112 rekomendasi desainer ikut menghitung order target -> gagal (1 gagal).
+  - M113 antrean diurutkan risiko terendah lebih dulu -> gagal (1 gagal).
+  - M114 data dasar tanpa brief tidak dilaporkan -> gagal (1 gagal).
+  - M115 riwayat tahap tidak dicatat saat tahap berubah -> `workflow.test.ts` gagal (2 gagal).
+  - M116 `sanitizeWorkflowPatch` memakai patch klien sebagai workflow sebelumnya (riwayat bisa dipalsukan) -> gagal (3 gagal).
+  - M117 batas 40 riwayat dihapus -> gagal (1 gagal).
+  - M118 SPK teks tidak lagi memuat riwayat tahap -> gagal (1 gagal).
+  - M119 form WorkflowPanel tidak sinkron saat workflow diubah dari luar -> `spk-ui.test.ts` gagal (1 gagal).
+  - M120 urutan cerdas tidak lagi memakai skor risiko -> `spk-ui.test.ts` gagal (1 gagal).
+  - M121 endpoint desain mencatat aktor tetap `admin` -> `api.integration.test.ts` gagal (1 gagal, 18 lulus).
+  - M122 grid kartu SPK kembali tanpa `grid-cols-1` -> `spk-ui.test.ts` gagal (1 gagal, 3 lulus).
+  - Semua mutasi diverifikasi menggigit lewat tes, bukan error sintaks/runtime.
+- Setelah pemulihan mutasi, seluruh gerbang dijalankan ulang: `npm run lint` exit 0, `npm test` 967/0, `npm run build` exit 0.
+
+### Belum terbukti
+
+- Mesin SPK Cerdas adalah **aturan heuristik deterministik**, bukan model AI/ML yang dilatih data; bobot risiko (mis. tenggat 24 jam = 24, revisi = 18) belum divalidasi terhadap data historis produksi atau keputusan operator nyata.
+- Browser baru diuji di Chromium lokal dengan data salinan local-json (bukan Postgres/Neon produksi); belum diuji di Safari/Firefox, HP fisik, atau pembaca layar. Pengukuran responsif memakai iframe Chromium, bukan viewport perangkat nyata.
+- Aksi cepat yang ditulis di browser hanya menyentuh salinan data lokal sementara; belum ada pembuktian alur yang sama di produksi (verifikasi produksi tetap GET-only).
+- Sinkronisasi dua admin yang mengubah SPK bersamaan belum diuji sebagai uji balapan nyata; riwayat mengandalkan baca-ubah-tulis workflow yang sudah ada.
+- Belum ada notifikasi push/WA otomatis dari saran cerdas; saran hanya tampil di UI.
+- Push ke `main` dan bukti deploy produksi (commit di `/api/health`, aset HTML/chunk) dicatat di addendum setelah verifikasi.
