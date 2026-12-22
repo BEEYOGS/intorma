@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BrainCircuit,
   CheckCircle2,
   ClipboardCopy,
   Clock3,
@@ -12,6 +13,8 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
+  UserPlus,
   UsersRound,
   X,
 } from 'lucide-react';
@@ -34,6 +37,12 @@ import {
   workflowCompletionBlocker,
   workflowMetrics,
 } from '../../lib/workflow';
+import {
+  analisisAntreanSpk,
+  analisisSpk,
+  type SpkInsight,
+  type SpkTingkatRisiko,
+} from '../../lib/spk-intelligence';
 import type { DesignStage, Order } from '../../lib/types';
 import { useAdminData } from './useAdminData';
 
@@ -89,22 +98,88 @@ function MetricCard({
   );
 }
 
+const RISK_TONE: Record<SpkTingkatRisiko, string> = {
+  kritis: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+  waspada: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+  aman: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
+};
+
+const RISK_LABEL: Record<SpkTingkatRisiko, string> = {
+  kritis: 'Kritis',
+  waspada: 'Waspada',
+  aman: 'Aman',
+};
+
+function RiskPill({ tingkat, risiko }: { tingkat: SpkTingkatRisiko; risiko: number }) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${RISK_TONE[tingkat]}`}
+      title={`Skor risiko ${risiko} dari 100`}
+    >
+      <BrainCircuit aria-hidden="true" className="size-3" />
+      {RISK_LABEL[tingkat]} · {risiko}
+    </span>
+  );
+}
+
+function SmartStat({
+  label,
+  value,
+  tone = 'default',
+}: {
+  label: string;
+  value: number;
+  tone?: 'default' | 'warn' | 'danger' | 'ok';
+}) {
+  const toneClass =
+    tone === 'danger'
+      ? 'text-[var(--danger-fg)]'
+      : tone === 'warn'
+        ? 'text-[var(--warning-fg)]'
+        : tone === 'ok'
+          ? 'text-[var(--success-fg)]'
+          : 'text-[var(--text-primary)]';
+  return (
+    <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2">
+      <dt className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">{label}</dt>
+      <dd className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${toneClass}`}>{value}</dd>
+    </div>
+  );
+}
+
+function aksiBisaLangsung(insight: SpkInsight): boolean {
+  return Boolean(
+    (insight.aksi.bolehLanjut && insight.aksi.targetStage) ||
+      (insight.aksi.jenis === 'tugaskan' && insight.saranDesainer),
+  );
+}
+
 export function AdminStudioPage() {
   const { data, loading, error, reload } = useAdminData();
   const { showToast } = useToast();
   const [query, setQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<'aktif' | DesignStage | 'semua'>('aktif');
   const [designerFilter, setDesignerFilter] = useState('semua');
+  const [sortMode, setSortMode] = useState<'cerdas' | 'tahap'>('cerdas');
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const orders = data?.orders ?? [];
+  const proofStatusByCode = data?.proofStatus;
   const activeOrders = useMemo(
     () => orders.filter((order) => order.status !== 'selesai' && order.status !== 'batal'),
     [orders],
   );
   const metrics = useMemo(() => workflowMetrics(orders), [orders]);
   const alerts = useMemo(() => workflowAlerts(orders), [orders]);
+  const analisis = useMemo(
+    () => analisisAntreanSpk(orders, { proofStatusByCode: proofStatusByCode ?? {} }),
+    [orders, proofStatusByCode],
+  );
+  const insightByCode = useMemo(
+    () => new Map(analisis.items.map((item) => [item.orderCode, item])),
+    [analisis],
+  );
 
   const designers = useMemo(() => {
     const set = new Set<string>();
@@ -148,6 +223,13 @@ export function AdminStudioPage() {
         return true;
       })
       .sort((a, b) => {
+        const deadlineDiff =
+          new Date(a.deadline_at ?? '9999').getTime() - new Date(b.deadline_at ?? '9999').getTime();
+        if (sortMode === 'cerdas') {
+          const riskDiff =
+            (insightByCode.get(b.code)?.risiko ?? 0) - (insightByCode.get(a.code)?.risiko ?? 0);
+          return riskDiff !== 0 ? riskDiff : deadlineDiff;
+        }
         const stageRank = (stage: DesignStage) => {
           if (stage === 'revisi') return 0;
           if (stage === 'verifikasi') return 1;
@@ -157,12 +239,21 @@ export function AdminStudioPage() {
           return 5;
         };
         const rankDiff = stageRank(a.workflow.design_stage) - stageRank(b.workflow.design_stage);
-        if (rankDiff !== 0) return rankDiff;
-        return new Date(a.deadline_at ?? '9999').getTime() - new Date(b.deadline_at ?? '9999').getTime();
+        return rankDiff !== 0 ? rankDiff : deadlineDiff;
       });
-  }, [activeOrders, query, stageFilter, designerFilter]);
+  }, [activeOrders, query, stageFilter, designerFilter, sortMode, insightByCode]);
 
   const selectedOrder = selected ? orders.find((order) => order.code === selected) ?? null : null;
+  const selectedInsight = useMemo(
+    () =>
+      selectedOrder
+        ? analisisSpk(selectedOrder, {
+            proofStatus: proofStatusByCode?.[selectedOrder.code],
+            semuaOrder: orders,
+          })
+        : null,
+    [selectedOrder, proofStatusByCode, orders],
+  );
 
   const advance = async (order: Order, to: DesignStage) => {
     if (busy) return;
@@ -181,6 +272,32 @@ export function AdminStudioPage() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const assignDesigner = async (order: Order, designer: string) => {
+    if (busy) return;
+    setBusy(order.code);
+    try {
+      await api.adminUpdateOrderDesign(order.code, { workflow: { designer } });
+      showToast(`${order.code} ditugaskan ke ${designer}.`, 'success');
+      await reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menugaskan desainer.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const jalankanAksiCerdas = (order: Order, insight: SpkInsight) => {
+    if (insight.aksi.jenis === 'tugaskan' && insight.saranDesainer) {
+      void assignDesigner(order, insight.saranDesainer.nama);
+      return;
+    }
+    if (insight.aksi.bolehLanjut && insight.aksi.targetStage) {
+      void advance(order, insight.aksi.targetStage);
+      return;
+    }
+    setSelected(order.code);
   };
 
   const copySpk = async (order: Order) => {
@@ -222,6 +339,82 @@ export function AdminStudioPage() {
           <MetricCard label="Siap produksi" value={metrics.siap} hint="Sudah diverifikasi" tone="ok" />
           <MetricCard label="Tanpa PIC" value={metrics.belumAdaDesainer} hint="Belum ada desainer" tone={metrics.belumAdaDesainer > 0 ? 'warn' : 'default'} />
         </div>
+
+        <section
+          aria-labelledby="spk-cerdas-title"
+          className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
+                <Sparkles aria-hidden="true" className="size-4" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="spk-cerdas-title" className="text-sm font-semibold">SPK Cerdas</h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                  Triage risiko dari tenggat, tahap desain, proof, pembayaran, QC, dan beban desainer.
+                </p>
+              </div>
+            </div>
+            <p className="font-mono text-[10px] leading-relaxed text-[var(--text-muted)]">
+              Risiko rata-rata{' '}
+              <span className="font-semibold text-[var(--text-primary)]">{analisis.ringkasan.risikoRataRata}</span>/100
+              {analisis.ringkasan.menungguPembayaran > 0
+                ? ` · Bayar tertunda ${analisis.ringkasan.menungguPembayaran}`
+                : ''}
+              {analisis.ringkasan.desainerPalingLonggar
+                ? ` · Paling longgar: ${analisis.ringkasan.desainerPalingLonggar}`
+                : ''}
+            </p>
+          </div>
+
+          <dl className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            <SmartStat label="Kritis" value={analisis.ringkasan.kritis} tone={analisis.ringkasan.kritis > 0 ? 'danger' : 'default'} />
+            <SmartStat label="Waspada" value={analisis.ringkasan.waspada} tone={analisis.ringkasan.waspada > 0 ? 'warn' : 'default'} />
+            <SmartStat label="Terlambat" value={analisis.ringkasan.terlambat} tone={analisis.ringkasan.terlambat > 0 ? 'danger' : 'default'} />
+            <SmartStat label="Mepet ≤72 jam" value={analisis.ringkasan.mepet72Jam} tone={analisis.ringkasan.mepet72Jam > 0 ? 'warn' : 'default'} />
+            <SmartStat label="Tanpa PIC" value={analisis.ringkasan.tanpaPic} tone={analisis.ringkasan.tanpaPic > 0 ? 'warn' : 'default'} />
+            <SmartStat label="Siap produksi" value={analisis.ringkasan.siapProduksi} tone={analisis.ringkasan.siapProduksi > 0 ? 'ok' : 'default'} />
+          </dl>
+
+          {analisis.items.length > 0 ? (
+            <div className="mt-3">
+              <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                Prioritas penanganan
+              </p>
+              <ol className="mt-1.5 grid gap-1.5">
+                {analisis.items.slice(0, 4).map((item) => {
+                  const order = orders.find((row) => row.code === item.orderCode);
+                  if (!order) return null;
+                  return (
+                    <li key={item.orderCode}>
+                      <button
+                        type="button"
+                        onClick={() => setSelected(item.orderCode)}
+                        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
+                      >
+                        <RiskPill tingkat={item.tingkat} risiko={item.risiko} />
+                        <span className="font-mono text-[11px] font-semibold">{order.code}</span>
+                        <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-secondary)]">
+                          {order.name} · {order.service_label}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)]">{item.alasanUtama}</span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--accent)]">
+                          {item.aksi.label}
+                          <ArrowRight aria-hidden="true" className="size-3" />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          ) : (
+            <p className="mt-3 rounded-md border border-dashed border-[var(--border)] px-3 py-2 text-xs text-[var(--text-muted)]">
+              Tidak ada SPK aktif untuk dianalisis.
+            </p>
+          )}
+        </section>
 
         {alerts.length > 0 && (
           <section className="rounded-lg border border-[var(--warning)]/30 bg-[var(--warning)]/5 p-3.5">
@@ -280,6 +473,16 @@ export function AdminStudioPage() {
               className="w-full sm:w-44"
               aria-label="Filter desainer"
             />
+            <Select
+              value={sortMode}
+              onValueChange={(value) => setSortMode(value as typeof sortMode)}
+              options={[
+                { value: 'cerdas', label: 'Urut: Cerdas' },
+                { value: 'tahap', label: 'Urut: Tahap' },
+              ]}
+              className="w-full sm:w-36"
+              aria-label="Urutkan SPK"
+            />
             <span className="ml-auto font-mono text-[11px] text-[var(--text-muted)]">{filtered.length} SPK</span>
           </div>
 
@@ -317,12 +520,21 @@ export function AdminStudioPage() {
                 const next = NEXT_STAGE[order.workflow.design_stage];
                 const blocker = workflowCompletionBlocker(order.workflow);
                 const folder = folderHref(order.workflow.folder_url);
+                const insight = insightByCode.get(order.code) ?? null;
+                const smartDirect = insight ? aksiBisaLangsung(insight) : false;
+                const smartAssign =
+                  insight?.aksi.jenis === 'tugaskan' && insight.saranDesainer
+                    ? insight.saranDesainer
+                    : null;
                 return (
                   <article key={order.code} className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <StageBadge stage={order.workflow.design_stage} />
+                          {insight && (
+                            <RiskPill tingkat={insight.tingkat} risiko={insight.risiko} />
+                          )}
                           {deadline && (
                             <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
                               deadline.tone === 'overdue'
@@ -354,6 +566,26 @@ export function AdminStudioPage() {
                         {order.workflow.design_note}
                       </p>
                     )}
+                    {insight && (
+                      <div className="mt-2.5 space-y-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2">
+                        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                          <BrainCircuit aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--accent)]" />
+                          <span>
+                            {!smartDirect && (
+                              <span className="font-medium text-[var(--text-primary)]">
+                                Saran: {insight.aksi.label}.{' '}
+                              </span>
+                            )}
+                            {insight.aksi.alasan}
+                          </span>
+                        </p>
+                        {insight.faktor.length > 1 && (
+                          <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">
+                            Pemicu: {insight.faktor.slice(0, 3).map((faktor) => faktor.label).join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    )}
                     {blocker && order.workflow.design_stage === 'verifikasi' && (
                       <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-[var(--warning-fg)]">
                         <AlertTriangle aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
@@ -362,10 +594,25 @@ export function AdminStudioPage() {
                     )}
 
                     <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-2.5">
-                      {next && (
+                      {insight && smartDirect && (
                         <Button
                           size="sm"
                           loading={busy === order.code}
+                          disabled={busy !== null}
+                          onClick={() => jalankanAksiCerdas(order, insight)}
+                        >
+                          {smartAssign ? (
+                            <UserPlus aria-hidden="true" className="size-3.5" />
+                          ) : null}
+                          {smartAssign ? `Tugaskan ${smartAssign.nama}` : insight.aksi.label}
+                          {!smartAssign && <ArrowRight aria-hidden="true" className="size-3.5" />}
+                        </Button>
+                      )}
+                      {next && (!smartDirect || smartAssign || insight?.aksi.targetStage !== next.to) && (
+                        <Button
+                          size="sm"
+                          variant={smartDirect ? 'secondary' : 'primary'}
+                          loading={!smartDirect && busy === order.code}
                           disabled={busy !== null}
                           onClick={() => void advance(order, next.to)}
                         >
@@ -447,6 +694,115 @@ export function AdminStudioPage() {
                   </AppLink>
                 </div>
               </section>
+
+              {selectedInsight && (
+                <section
+                  aria-labelledby="spk-insight-title"
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <BrainCircuit aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                    <h3 id="spk-insight-title" className="text-sm font-semibold">
+                      Analisis SPK Cerdas
+                    </h3>
+                    <span className="ml-auto">
+                      <RiskPill tingkat={selectedInsight.tingkat} risiko={selectedInsight.risiko} />
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {selectedInsight.aksi.label}
+                    </span>{' '}
+                    — {selectedInsight.aksi.alasan}
+                  </p>
+                  {aksiBisaLangsung(selectedInsight) && (
+                    <Button
+                      size="sm"
+                      loading={busy === selectedOrder.code}
+                      disabled={busy !== null}
+                      onClick={() => jalankanAksiCerdas(selectedOrder, selectedInsight)}
+                    >
+                      {selectedInsight.aksi.jenis === 'tugaskan' && selectedInsight.saranDesainer ? (
+                        <>
+                          <UserPlus aria-hidden="true" className="size-3.5" />
+                          Tugaskan {selectedInsight.saranDesainer.nama}
+                        </>
+                      ) : (
+                        <>
+                          {selectedInsight.aksi.label}
+                          <ArrowRight aria-hidden="true" className="size-3.5" />
+                        </>
+                      )}
+                    </Button>
+                  )}
+                  {selectedInsight.faktor.length > 0 && (
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                        Faktor risiko
+                      </p>
+                      <ul className="mt-1 space-y-1">
+                        {selectedInsight.faktor.slice(0, 5).map((faktor) => (
+                          <li
+                            key={faktor.kode}
+                            className="flex items-start justify-between gap-2 text-[11px] leading-relaxed"
+                          >
+                            <span className="text-[var(--text-secondary)]">{faktor.label}</span>
+                            <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">
+                              +{faktor.bobot}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                      Checklist SPK
+                    </p>
+                    <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+                      {selectedInsight.langkah.map((langkah) => (
+                        <li
+                          key={langkah.kode}
+                          className="flex items-start gap-1.5 text-[11px] leading-relaxed"
+                        >
+                          {langkah.selesai ? (
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="mt-0.5 size-3.5 shrink-0 text-[var(--success-fg)]"
+                            />
+                          ) : (
+                            <AlertTriangle
+                              aria-hidden="true"
+                              className={`mt-0.5 size-3.5 shrink-0 ${
+                                langkah.wajib
+                                  ? 'text-[var(--warning-fg)]'
+                                  : 'text-[var(--text-muted)]'
+                              }`}
+                            />
+                          )}
+                          <span
+                            className={
+                              langkah.selesai
+                                ? 'text-[var(--text-secondary)]'
+                                : langkah.wajib
+                                  ? 'text-[var(--warning-fg)]'
+                                  : 'text-[var(--text-muted)]'
+                            }
+                          >
+                            {langkah.label}
+                            {!langkah.selesai && !langkah.wajib ? ' (opsional)' : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {selectedInsight.kurang.length > 0 && (
+                    <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
+                      Kurang: {selectedInsight.kurang.join(', ')}
+                    </p>
+                  )}
+                </section>
+              )}
 
               <WorkflowPanel
                 key={`studio-${selectedOrder.code}`}

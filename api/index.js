@@ -925,9 +925,32 @@ function emptyWorkflow(code, overrides = {}) {
 		verified_at: null,
 		verified_by: "",
 		field: emptyFieldTask(),
+		history: [],
 		updated_at: null,
 		...overrides
 	};
+}
+function normalizeHistory(raw) {
+	if (!Array.isArray(raw)) return [];
+	const out = [];
+	for (const item of raw) {
+		if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+		const row = item;
+		const at = normalizeIso(row.at);
+		const to = asDesignStage(row.to);
+		if (!at || !to) continue;
+		const fromRaw = row.from;
+		const from = fromRaw === null || fromRaw === void 0 ? null : asDesignStage(fromRaw);
+		if (fromRaw !== null && fromRaw !== void 0 && !from) continue;
+		out.push({
+			at,
+			actor: clean(row.actor, 80) || "admin",
+			from,
+			to,
+			note: clean(row.note, 200)
+		});
+	}
+	return out.slice(-40);
 }
 function normalizeField(raw) {
 	const row = raw && typeof raw === "object" ? raw : {};
@@ -962,6 +985,7 @@ function normalizeWorkflow(raw, code) {
 		verified_at: normalizeIso(row.verified_at),
 		verified_by: clean(row.verified_by, 80),
 		field: normalizeField(row.field),
+		history: normalizeHistory(row.history),
 		updated_at: normalizeIso(row.updated_at)
 	};
 }
@@ -1002,6 +1026,7 @@ function sanitizeWorkflowPatch(input, previous, actor, code, now = Date.now()) {
 	if (!input || typeof input !== "object" || Array.isArray(input)) return "Data workflow tidak valid.";
 	const row = input;
 	const next = normalizeWorkflow(previous, code);
+	const previousStage = next.design_stage;
 	if (row.designer !== void 0) next.designer = clean(row.designer, 80);
 	if (row.design_note !== void 0) next.design_note = clean(row.design_note, 600);
 	if (row.preflight_note !== void 0) next.preflight_note = clean(row.preflight_note, 500);
@@ -1029,6 +1054,13 @@ function sanitizeWorkflowPatch(input, previous, actor, code, now = Date.now()) {
 		if (typeof field === "string") return field;
 		next.field = field;
 	}
+	if (next.design_stage !== previousStage) next.history = [...next.history ?? [], {
+		at: new Date(now).toISOString(),
+		actor: clean(actor, 80) || "admin",
+		from: previousStage,
+		to: next.design_stage,
+		note: clean(row.design_note !== void 0 ? row.design_note : next.design_note, 200)
+	}].slice(-40);
 	next.updated_at = new Date(now).toISOString();
 	return next;
 }
@@ -8626,8 +8658,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "3b812dbb",
-		builtAt: "2026-12-22T12:16:56.932Z",
+		commit: "b6c65532",
+		builtAt: "2026-12-22T12:51:26.425Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

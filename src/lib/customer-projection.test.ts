@@ -62,6 +62,7 @@ function makeOrder(): Order {
       preflight_note: 'cek bahan',
       verified_by: 'admin',
       verified_at: '2026-01-03T00:00:00.000Z',
+      history: [],
       updated_at: '2026-01-03T00:00:00.000Z',
       field: {
         enabled: true,

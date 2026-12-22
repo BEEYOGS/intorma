@@ -6,8 +6,10 @@ import {
   Download,
   ExternalLink,
   FolderOpen,
+  History,
   MapPin,
   ShieldCheck,
+  Sparkles,
   Truck,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -26,6 +28,7 @@ import {
   workflowAlerts,
   workflowCompletionBlocker,
 } from '../../lib/workflow';
+import { analisisSpk, cekGerbangTahapSpk } from '../../lib/spk-intelligence';
 import { tanggalJam } from '../../lib/format';
 import { Button } from './Button';
 import { FormField, Input, Select, Textarea } from './Input';
@@ -90,11 +93,25 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
     setAfterUrl(next.field.after_url);
     setSignature(next.field.signature);
     setError('');
-  }, [order.code]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Sinkron ulang saat workflow diubah dari luar panel (mis. aksi cepat SPK
+    // Cerdas di Studio): updated_at server berubah, draf lokal harus mengikuti.
+  }, [order.code, order.workflow?.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const locked = order.status === 'selesai' || order.status === 'batal';
   const completionBlocker = workflowCompletionBlocker(saved);
   const alerts = useMemo(() => workflowAlerts([order]), [order]);
+  const insight = useMemo(
+    () => analisisSpk(order, { proofStatus: latestProofStatus }),
+    [order, latestProofStatus],
+  );
+  const stageGate = useMemo(
+    () => cekGerbangTahapSpk(order, stage, { proofStatus: latestProofStatus }),
+    [order, stage, latestProofStatus],
+  );
+  const riwayat = useMemo(
+    () => [...(order.workflow?.history ?? [])].slice(-10).reverse(),
+    [order.workflow?.history],
+  );
   const folderLink = folderHref(folderUrl);
   const dirty =
     designer !== saved.designer ||
@@ -259,6 +276,45 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
           <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           Proof pelanggan belum disetujui. Verifikasi internal boleh jalan, tetapi jangan cetak massal sebelum ACC.
         </p>
+      )}
+
+      <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2">
+        <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-[var(--text-primary)]">
+          <Sparkles aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-[var(--accent)]" />
+          <span>
+            <span className="font-medium">Saran cerdas: {insight.aksi.label}</span>
+            <span className="block text-[var(--text-secondary)]">{insight.aksi.alasan}</span>
+          </span>
+        </p>
+        {insight.faktor.length > 0 && (
+          <p className="mt-1 pl-5 text-[10px] leading-relaxed text-[var(--text-muted)]">
+            Risiko {insight.risiko}/100 ({insight.tingkat}):{' '}
+            {insight.faktor.slice(0, 3).map((faktor) => faktor.label).join(' · ')}
+          </p>
+        )}
+      </div>
+
+      {(stageGate.blockers.length > 0 || stageGate.warnings.length > 0) && (
+        <div className="space-y-1.5">
+          {stageGate.blockers.map((blocker) => (
+            <p
+              key={blocker}
+              className="flex items-start gap-1.5 rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--danger-fg)]"
+            >
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              {blocker}
+            </p>
+          ))}
+          {stageGate.warnings.map((warning) => (
+            <p
+              key={warning}
+              className="flex items-start gap-1.5 rounded-md border border-[var(--warning)]/30 bg-[var(--warning)]/5 px-2.5 py-1.5 text-[11px] leading-relaxed text-[var(--warning-fg)]"
+            >
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              {warning}
+            </p>
+          ))}
+        </div>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -494,6 +550,53 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
           )}
         </Button>
       </div>
+
+      <section aria-label="Riwayat tahap SPK" className="border-t border-[var(--border)] pt-3">
+        <h4 className="flex items-center gap-1.5 text-xs font-semibold">
+          <History aria-hidden="true" className="size-3.5 text-[var(--text-muted)]" />
+          Riwayat tahap
+          {(order.workflow?.history?.length ?? 0) > 0 && (
+            <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+              {order.workflow?.history?.length ?? 0}
+            </span>
+          )}
+        </h4>
+        {riwayat.length === 0 ? (
+          <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+            Belum ada perubahan tahap yang tercatat. Setiap perpindahan tahap dicatat server dengan aktor dan waktu.
+          </p>
+        ) : (
+          <ol className="mt-2 space-y-2">
+            {riwayat.map((event, index) => (
+              <li
+                key={`${event.at}-${event.to}-${index}`}
+                className="flex items-start gap-2 text-[11px] leading-relaxed"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[var(--accent)]"
+                />
+                <div className="min-w-0">
+                  <p className="text-[var(--text-secondary)]">
+                    {event.from && event.from !== event.to
+                      ? `${designStageLabel(event.from)} → `
+                      : ''}
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {designStageLabel(event.to)}
+                    </span>
+                  </p>
+                  <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                    {event.actor} · {tanggalJam(event.at)}
+                  </p>
+                  {event.note && (
+                    <p className="mt-0.5 text-[var(--text-secondary)]">{event.note}</p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </section>
   );
 }

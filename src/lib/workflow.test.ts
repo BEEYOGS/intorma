@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  SPK_HISTORY_MAX,
   emptyWorkflow,
   normalizeWorkflow,
   sanitizeWorkflowPatch,
@@ -169,4 +170,177 @@ test('SPK teks memuat identitas kerja dan checklist', () => {
   assert.match(text, /SURAT PERINTAH KERJA/);
   assert.match(text, /SPK-051226001/);
   assert.match(text, /Dinda/);
+  assert.doesNotMatch(text, /RIWAYAT TAHAP/);
+});
+
+test('perubahan tahap mencatat riwayat server dengan aktor, waktu, dan alasan', () => {
+  const t0 = new Date('2026-12-05T10:00:00.000Z').getTime();
+  const t1 = new Date('2026-12-05T11:00:00.000Z').getTime();
+  const awal = emptyWorkflow('INT-051226001', {
+    designer: 'Dinda',
+    design_stage: 'brief',
+  });
+
+  const keDesain = sanitizeWorkflowPatch(
+    { design_stage: 'desain' },
+    awal,
+    'Yogi',
+    'INT-051226001',
+    t0,
+  );
+  assert.equal(typeof keDesain, 'object');
+  const wf1 = keDesain as ReturnType<typeof emptyWorkflow>;
+  assert.equal(wf1.history.length, 1);
+  assert.deepEqual(wf1.history[0], {
+    at: '2026-12-05T10:00:00.000Z',
+    actor: 'Yogi',
+    from: 'brief',
+    to: 'desain',
+    note: '',
+  });
+
+  // Patch tanpa perubahan tahap tidak menambah riwayat.
+  const tanpaPindah = sanitizeWorkflowPatch(
+    { designer: 'Bagas', design_note: 'Konsep awal' },
+    wf1,
+    'Yogi',
+    'INT-051226001',
+    t0 + 1_000,
+  );
+  assert.equal(typeof tanpaPindah, 'object');
+  const wf2 = tanpaPindah as ReturnType<typeof emptyWorkflow>;
+  assert.equal(wf2.history.length, 1);
+  assert.equal(wf2.designer, 'Bagas');
+
+  const keRevisi = sanitizeWorkflowPatch(
+    { design_stage: 'revisi', design_note: 'Ganti warna latar' },
+    wf2,
+    'Rina',
+    'INT-051226001',
+    t1,
+  );
+  assert.equal(typeof keRevisi, 'object');
+  const wf3 = keRevisi as ReturnType<typeof emptyWorkflow>;
+  assert.equal(wf3.history.length, 2);
+  assert.deepEqual(wf3.history[1], {
+    at: '2026-12-05T11:00:00.000Z',
+    actor: 'Rina',
+    from: 'desain',
+    to: 'revisi',
+    note: 'Ganti warna latar',
+  });
+});
+
+test('riwayat tidak bisa dipalsukan klien dan dinormalisasi aman', () => {
+  const previous = emptyWorkflow('INT-051226001', {
+    design_stage: 'desain',
+    designer: 'Dinda',
+    history: [
+      {
+        at: '2026-12-05T10:00:00.000Z',
+        actor: 'Yogi',
+        from: 'brief',
+        to: 'desain',
+        note: '',
+      },
+    ],
+  });
+  const palsu = sanitizeWorkflowPatch(
+    {
+      designer: 'Bagas',
+      history: [
+        { at: '2026-12-01T00:00:00.000Z', actor: 'Palsu', from: 'brief', to: 'siap', note: 'x' },
+      ],
+    },
+    previous,
+    'Yogi',
+    'INT-051226001',
+    new Date('2026-12-05T12:00:00.000Z').getTime(),
+  );
+  assert.equal(typeof palsu, 'object');
+  const wf = palsu as ReturnType<typeof emptyWorkflow>;
+  assert.equal(wf.history.length, 1);
+  assert.equal(wf.history[0].actor, 'Yogi');
+  assert.equal(wf.history[0].to, 'desain');
+
+  const normalized = normalizeWorkflow(
+    {
+      design_stage: 'revisi',
+      history: [
+        'rusak',
+        null,
+        { at: 'bukan-tanggal', actor: 'A', from: 'brief', to: 'desain' },
+        { at: '2026-12-05T10:00:00.000Z', actor: '', from: null, to: 'brief', note: 'Awal' },
+        { at: '2026-12-05T11:00:00.000Z', actor: 'Yogi', from: 'brief', to: 'tidak-ada' },
+        { at: '2026-12-05T12:00:00.000Z', actor: 'Yogi', from: 'brief', to: 'desain', extra: 'buang' },
+      ],
+    },
+    'INT-051226001',
+  );
+  assert.equal(normalized.history.length, 2);
+  assert.equal(normalized.history[0].actor, 'admin');
+  assert.equal(normalized.history[0].from, null);
+  assert.equal(normalized.history[0].note, 'Awal');
+  assert.deepEqual(normalized.history[1], {
+    at: '2026-12-05T12:00:00.000Z',
+    actor: 'Yogi',
+    from: 'brief',
+    to: 'desain',
+    note: '',
+  });
+
+  const banyak = normalizeWorkflow(
+    {
+      history: Array.from({ length: SPK_HISTORY_MAX + 5 }, (_, index) => ({
+        at: new Date(Date.UTC(2026, 11, 1, 0, index)).toISOString(),
+        actor: 'Yogi',
+        from: 'brief',
+        to: 'desain',
+        note: `event-${index}`,
+      })),
+    },
+    'INT-051226001',
+  );
+  assert.equal(banyak.history.length, SPK_HISTORY_MAX);
+  assert.equal(banyak.history[0].note, 'event-5');
+  assert.equal(banyak.history[banyak.history.length - 1].note, `event-${SPK_HISTORY_MAX + 4}`);
+});
+
+test('SPK teks memuat prioritas, status bayar, dan riwayat tahap terbaru', () => {
+  const wf = emptyWorkflow('INT-051226001', {
+    designer: 'Dinda',
+    design_stage: 'verifikasi',
+    history: [
+      {
+        at: '2026-12-05T10:00:00.000Z',
+        actor: 'Yogi',
+        from: 'brief',
+        to: 'desain',
+        note: '',
+      },
+      {
+        at: '2026-12-05T11:00:00.000Z',
+        actor: 'Dinda',
+        from: 'desain',
+        to: 'verifikasi',
+        note: 'Konsep siap dicek',
+      },
+    ],
+  });
+  const text = spkText(
+    order({
+      priority: 'urgent',
+      paid: false,
+      payment_status: 'pending_review',
+      spec_summary: 'Bahan flexi 280gsm',
+      file_link: 'https://drive.example/file',
+      workflow: wf,
+    }),
+  );
+  assert.match(text, /Prioritas : URGENT/);
+  assert.match(text, /Bayar     : Menunggu verifikasi bukti/);
+  assert.match(text, /Spesifikasi: Bahan flexi 280gsm/);
+  assert.match(text, /RIWAYAT TAHAP/);
+  assert.match(text, /Brief masuk → Desain \(Yogi,/);
+  assert.match(text, /Desain → Menunggu verifikasi \(Dinda,.*\) — Konsep siap dicek/);
 });

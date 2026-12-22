@@ -776,3 +776,116 @@ test('bulk selesai menolak order yang workflow desainnya belum siap', async () =
   assert.match(msg, new RegExp(order.code));
   assert.match(msg, /Desain|Workflow|Verifikasi|lapangan/);
 });
+
+test('riwayat tahap SPK dicatat server di kedua endpoint dan tidak bisa dipalsukan klien', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token, actor } = login.body as { token: string; actor: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Riwayat SPK',
+      wa: '081234567895',
+      brief: 'Pesanan uji riwayat tahap SPK.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as {
+    order: { code: string; workflow: { history?: unknown[] } };
+  };
+  assert.deepEqual(order.workflow.history ?? [], []);
+
+  type HistoryOrder = {
+    order: {
+      id: number;
+      code: string;
+      workflow: {
+        design_stage: string;
+        designer: string;
+        history: Array<{
+          at: string;
+          actor: string;
+          from: string | null;
+          to: string;
+          note: string;
+        }>;
+      };
+    };
+  };
+
+  // Endpoint desain (WorkflowPanel): brief -> desain, dengan upaya memalsukan riwayat.
+  const keDesain = await call(`/api/admin/orders/${order.code}/design`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      workflow: {
+        design_stage: 'desain',
+        designer: 'Dinda',
+        design_note: 'Konsep awal',
+        history: [
+          {
+            at: '2020-01-01T00:00:00.000Z',
+            actor: 'Palsu',
+            from: 'brief',
+            to: 'siap',
+            note: 'Palsu',
+          },
+        ],
+      },
+    }),
+  });
+  assert.equal(keDesain.status, 200);
+  const first = (keDesain.body as HistoryOrder).order.workflow.history;
+  assert.equal(first.length, 1);
+  assert.equal(first[0].actor, actor);
+  assert.equal(first[0].from, 'brief');
+  assert.equal(first[0].to, 'desain');
+  assert.equal(first[0].note, 'Konsep awal');
+  assert.ok(!Number.isNaN(new Date(first[0].at).getTime()));
+
+  // Endpoint pesanan (AdminOrdersPage): desain -> verifikasi.
+  const keVerifikasi = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      workflow: {
+        design_stage: 'verifikasi',
+        folder_url: 'https://drive.google.com/drive/folders/uji-riwayat',
+      },
+    }),
+  });
+  assert.equal(keVerifikasi.status, 200);
+  const second = (keVerifikasi.body as HistoryOrder).order.workflow.history;
+  assert.equal(second.length, 2);
+  assert.equal(second[1].from, 'desain');
+  assert.equal(second[1].to, 'verifikasi');
+  assert.equal(second[1].actor, actor);
+
+  // Patch tanpa perubahan tahap tidak menambah riwayat.
+  const gantiDesainer = await call(`/api/admin/orders/${order.code}/design`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ workflow: { designer: 'Bagas' } }),
+  });
+  assert.equal(gantiDesainer.status, 200);
+  const third = (gantiDesainer.body as HistoryOrder).order.workflow.history;
+  assert.equal(third.length, 2);
+
+  // Riwayat tersimpan di store dan ikut terbaca ulang dari dashboard.
+  const dashboard = await call('/api/admin/dashboard', { headers: adminHeaders });
+  assert.equal(dashboard.status, 200);
+  const orders = (dashboard.body as { orders: HistoryOrder['order'][] }).orders;
+  const persisted = orders.find((row) => row.code === order.code);
+  assert.ok(persisted, 'order hasil uji harus ada di dashboard');
+  assert.equal(persisted!.workflow.history.length, 2);
+  assert.equal(persisted!.workflow.designer, 'Bagas');
+  assert.equal(persisted!.workflow.history[0].to, 'desain');
+  assert.equal(persisted!.workflow.history[1].to, 'verifikasi');
+});

@@ -308,6 +308,15 @@ export interface FieldTask {
   completed_at: string | null;
 }
 
+/** Satu perubahan tahap desain/SPK yang dicatat server secara aditif. */
+export interface SpkHistoryEvent {
+  at: string;
+  actor: string;
+  from: DesignStage | null;
+  to: DesignStage;
+  note: string;
+}
+
 /**
  * Workflow internal satu pesanan: SPK desain, verifikasi pre-flight, folder
  * kerja bersama, dan tugas lapangan. Disimpan di kolom orders.workflow.
@@ -322,6 +331,8 @@ export interface OrderWorkflow {
   verified_at: string | null;
   verified_by: string;
   field: FieldTask;
+  /** Riwayat perubahan tahap; hanya ditambahkan server, bukan dari patch klien. */
+  history: SpkHistoryEvent[];
   updated_at: string | null;
 }
 

@@ -8,12 +8,17 @@ import type {
   FieldTask,
   Order,
   OrderWorkflow,
+  SpkHistoryEvent,
 } from './types';
 
 export const DESIGN_NOTE_MAX = 600;
 export const PREFLIGHT_NOTE_MAX = 500;
 export const VENDOR_NOTE_MAX = 300;
 export const FOLDER_URL_MAX = 500;
+export const SPK_HISTORY_MAX = 40;
+export const SPK_HISTORY_NOTE_MAX = 200;
+export const SPK_HISTORY_ACTOR_MAX = 80;
+export const SPK_TEXT_HISTORY_LIMIT = 10;
 
 export const DESIGN_STAGES = [
   { value: 'brief', label: 'Brief masuk', tone: 'neutral' },
@@ -107,9 +112,36 @@ export function emptyWorkflow(code: string, overrides: Partial<OrderWorkflow> = 
     verified_at: null,
     verified_by: '',
     field: emptyFieldTask(),
+    history: [],
     updated_at: null,
     ...overrides,
   };
+}
+
+function normalizeHistory(raw: unknown): SpkHistoryEvent[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SpkHistoryEvent[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const at = normalizeIso(row.at);
+    const to = asDesignStage(row.to);
+    if (!at || !to) continue;
+    const fromRaw = row.from;
+    const from =
+      fromRaw === null || fromRaw === undefined
+        ? null
+        : asDesignStage(fromRaw);
+    if (fromRaw !== null && fromRaw !== undefined && !from) continue;
+    out.push({
+      at,
+      actor: clean(row.actor, SPK_HISTORY_ACTOR_MAX) || 'admin',
+      from,
+      to,
+      note: clean(row.note, SPK_HISTORY_NOTE_MAX),
+    });
+  }
+  return out.slice(-SPK_HISTORY_MAX);
 }
 
 function normalizeField(raw: unknown): FieldTask {
@@ -147,6 +179,7 @@ export function normalizeWorkflow(raw: unknown, code: string): OrderWorkflow {
     verified_at: normalizeIso(row.verified_at),
     verified_by: clean(row.verified_by, 80),
     field: normalizeField(row.field),
+    history: normalizeHistory(row.history),
     updated_at: normalizeIso(row.updated_at),
   };
 }
@@ -210,6 +243,7 @@ export function sanitizeWorkflowPatch(
   }
   const row = input as Record<string, unknown>;
   const next = normalizeWorkflow(previous, code);
+  const previousStage = next.design_stage;
 
   if (row.designer !== undefined) next.designer = clean(row.designer, 80);
   if (row.design_note !== undefined) next.design_note = clean(row.design_note, DESIGN_NOTE_MAX);
@@ -244,6 +278,24 @@ export function sanitizeWorkflowPatch(
     const field = fieldPatch(row.field as Record<string, unknown>, next.field, now);
     if (typeof field === 'string') return field;
     next.field = field;
+  }
+
+  // Riwayat tahap dikendalikan server: patch klien tidak boleh memalsukan riwayat.
+  // Setiap perubahan tahap menambah satu event dengan aktor dan waktu server.
+  if (next.design_stage !== previousStage) {
+    next.history = [
+      ...(next.history ?? []),
+      {
+        at: new Date(now).toISOString(),
+        actor: clean(actor, SPK_HISTORY_ACTOR_MAX) || 'admin',
+        from: previousStage,
+        to: next.design_stage,
+        note: clean(
+          row.design_note !== undefined ? row.design_note : next.design_note,
+          SPK_HISTORY_NOTE_MAX,
+        ),
+      },
+    ].slice(-SPK_HISTORY_MAX);
   }
 
   next.updated_at = new Date(now).toISOString();
@@ -358,15 +410,42 @@ function sizeText(order: Order): string {
   return '-';
 }
 
+function paymentText(order: Order): string {
+  if (order.paid || order.payment_status === 'approved') return 'Terkonfirmasi';
+  if (order.payment_status === 'pending_review') return 'Menunggu verifikasi bukti';
+  if (order.payment_status === 'rejected') return 'Ditolak';
+  return 'Belum dikonfirmasi';
+}
+
 /** Lembar SPK teks polos; bisa diunduh/ditempel ke folder kerja. */
 export function spkText(order: Order): string {
   const wf = order.workflow;
+  const history = wf.history ?? [];
+  const historyLines =
+    history.length > 0
+      ? [
+          '',
+          'RIWAYAT TAHAP',
+          ...history.slice(-SPK_TEXT_HISTORY_LIMIT).map((event) => {
+            const perpindahan =
+              event.from && event.from !== event.to
+                ? `${designStageLabel(event.from)} → ${designStageLabel(event.to)}`
+                : designStageLabel(event.to);
+            const waktu = new Date(event.at).toLocaleString('id-ID');
+            return `- ${perpindahan} (${event.actor}, ${waktu})${event.note ? ` — ${event.note}` : ''}`;
+          }),
+        ]
+      : [];
   return [
     'IN.TORMA — SURAT PERINTAH KERJA',
     `SPK       : ${wf.spk_no}`,
     `Pesanan   : ${order.code}`,
     `Layanan   : ${order.service_label}`,
     `Pelanggan : ${order.name} (${order.wa})`,
+    `Prioritas : ${order.priority === 'urgent' ? 'URGENT' : 'Normal'}`,
+    `Bayar     : ${paymentText(order)}`,
+    `Spesifikasi: ${order.spec_summary || '-'}`,
+    `File      : ${order.file_link || '-'}`,
     `Ukuran    : ${sizeText(order)}`,
     `Deadline  : ${order.deadline_at ? new Date(order.deadline_at).toLocaleString('id-ID') : '-'}`,
     `Desainer  : ${wf.designer || '-'}`,
@@ -385,5 +464,6 @@ export function spkText(order: Order): string {
     '',
     'QC',
     `Status: ${order.qc.status} — ${order.qc.note || '-'}`,
+    ...historyLines,
   ].join('\n');
 }
