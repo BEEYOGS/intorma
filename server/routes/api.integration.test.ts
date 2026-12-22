@@ -889,3 +889,388 @@ test('riwayat tahap SPK dicatat server di kedua endpoint dan tidak bisa dipalsuk
   assert.equal(persisted!.workflow.history[0].to, 'desain');
   assert.equal(persisted!.workflow.history[1].to, 'verifikasi');
 });
+
+test('endpoint produksi menegakkan transisi dan gerbang pembayaran', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Produksi Gate',
+      wa: '081234567881',
+      brief: 'Pesanan uji gerbang endpoint produksi.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  // Sebelum fix, endpoint produksi bisa memindahkan status tanpa cek bayar/transisi.
+  const blocked = await call(`/api/admin/orders/${order.code}/production`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(blocked.status, 409);
+  assert.match((blocked.body as ApiError).error ?? '', /Pembayaran belum terkonfirmasi/i);
+
+  const markPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+  });
+  assert.equal(markPaid.status, 200);
+
+  const started = await call(`/api/admin/orders/${order.code}/production`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(started.status, 200);
+  assert.equal((started.body as { order: { status: string } }).order.status, 'dikerjakan');
+
+  const cancel = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'batal' }),
+  });
+  assert.equal(cancel.status, 200);
+
+  const invalid = await call(`/api/admin/orders/${order.code}/production`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(invalid.status, 400);
+  assert.match((invalid.body as ApiError).error ?? '', /Transisi .* tidak valid/);
+});
+
+test('endpoint QC menolak membuka ulang QC pesanan yang sudah selesai', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji QC Endpoint',
+      wa: '081234567882',
+      brief: 'Pesanan uji gerbang endpoint QC.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  const designReady = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      paid: true,
+      payment_status: 'approved',
+      workflow: {
+        design_stage: 'siap',
+        designer: 'Dinda',
+        folder_url: 'https://drive.google.com/drive/folders/uji-qc-endpoint',
+        preflight_note: 'File 300 DPI, bleed 3 mm',
+      },
+    }),
+  });
+  assert.equal(designReady.status, 200);
+
+  const qcPassed = await call(`/api/admin/orders/${order.code}/qc`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ qc: { status: 'lolos', note: 'Sudah dicek ulang' } }),
+  });
+  assert.equal(qcPassed.status, 200);
+  assert.equal((qcPassed.body as { order: { qc: { status: string } } }).order.qc.status, 'lolos');
+
+  const working = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(working.status, 200);
+  const finished = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'selesai' }),
+  });
+  assert.equal(finished.status, 200);
+
+  const reopen = await call(`/api/admin/orders/${order.code}/qc`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ qc: { status: 'rework', note: 'Coba buka ulang setelah selesai' } }),
+  });
+  assert.equal(reopen.status, 409);
+  assert.match((reopen.body as ApiError).error ?? '', /Ubah status ke Dikerjakan/);
+
+  const stillAllowed = await call(`/api/admin/orders/${order.code}/qc`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ qc: { status: 'lolos', note: 'Catatan final' } }),
+  });
+  assert.equal(stillAllowed.status, 200);
+});
+
+test('GET /api/admin/spk/engine memproyeksikan tahap kanonik dan membaca proof', async () => {
+  const unauthorized = await call('/api/admin/spk/engine');
+  assert.equal(unauthorized.status, 401);
+
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Mesin SPK',
+      wa: '081234567883',
+      brief: 'Pesanan untuk menguji endpoint mesin SPK.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  type EngineResponse = {
+    generatedAt: string;
+    items: Array<{
+      orderCode: string;
+      spkNo: string;
+      tahap: string;
+      tahapLabel: string;
+      progres: number;
+      transisiSah: string[];
+      risiko: number;
+      gerbang: Array<{ kode: string; label: string; lolos: boolean; pesan: string }>;
+      blocker: string[];
+    }>;
+    ringkasan: {
+      total: number;
+      terblokir: number;
+      siapProduksi: number;
+      perTahap: Record<string, number>;
+    };
+  };
+
+  const awal = await call('/api/admin/spk/engine', { headers: adminHeaders });
+  assert.equal(awal.status, 200);
+  const bodyAwal = awal.body as EngineResponse;
+  assert.ok(!Number.isNaN(new Date(bodyAwal.generatedAt).getTime()));
+  const itemAwal = bodyAwal.items.find((item) => item.orderCode === order.code);
+  assert.ok(itemAwal, 'pesanan baru harus muncul di antrean mesin SPK');
+  assert.equal(itemAwal!.tahap, 'draft');
+  assert.equal(itemAwal!.spkNo, `SPK-${order.code.replace(/^INT-/, '')}`);
+  assert.equal(itemAwal!.progres, 5);
+  assert.equal(itemAwal!.gerbang.length, 5);
+  const gateAwal = (kode: string) =>
+    itemAwal!.gerbang.find((entry) => entry.kode === kode)!;
+  assert.equal(gateAwal('pembayaran').lolos, false);
+  assert.equal(gateAwal('desain').lolos, false);
+  assert.equal(gateAwal('qc').lolos, false);
+  assert.ok(bodyAwal.ringkasan.perTahap.draft >= 1);
+  for (let i = 1; i < bodyAwal.items.length; i += 1) {
+    assert.ok(
+      bodyAwal.items[i - 1].risiko >= bodyAwal.items[i].risiko,
+      'antrean mesin harus terurut risiko menurun',
+    );
+  }
+
+  const readyPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      paid: true,
+      payment_status: 'approved',
+      workflow: {
+        design_stage: 'siap',
+        designer: 'Dinda',
+        folder_url: 'https://drive.google.com/drive/folders/uji-engine',
+        preflight_note: 'CMYK 300 dpi, bleed 3 mm',
+      },
+    }),
+  });
+  assert.equal(readyPaid.status, 200);
+
+  const afterReady = (await call('/api/admin/spk/engine', { headers: adminHeaders }))
+    .body as EngineResponse;
+  const itemSiap = afterReady.items.find((entry) => entry.orderCode === order.code)!;
+  assert.equal(itemSiap.tahap, 'paid');
+  assert.equal(itemSiap.progres, 45);
+  const gateSiap = (kode: string) =>
+    itemSiap.gerbang.find((entry) => entry.kode === kode)!;
+  assert.equal(gateSiap('pembayaran').lolos, true);
+  assert.equal(gateSiap('desain').lolos, true);
+  assert.equal(gateSiap('proof').lolos, true);
+
+  const proofRes = await call(`/api/orders/${order.code}/proofs`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      fileLink: 'https://drive.google.com/file/d/proof-engine-uji/view',
+      note: 'Proof uji engine',
+    }),
+  });
+  assert.equal(proofRes.status, 201);
+
+  const afterProof = (await call('/api/admin/spk/engine', { headers: adminHeaders }))
+    .body as EngineResponse;
+  const itemProof = afterProof.items.find((entry) => entry.orderCode === order.code)!;
+  const proofGate = itemProof.gerbang.find((entry) => entry.kode === 'proof')!;
+  assert.equal(proofGate.lolos, false);
+  assert.match(proofGate.pesan, /menunggu persetujuan pelanggan/);
+
+  const startWork = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(startWork.status, 200);
+
+  const afterWork = (await call('/api/admin/spk/engine', { headers: adminHeaders }))
+    .body as EngineResponse;
+  const itemWork = afterWork.items.find((entry) => entry.orderCode === order.code)!;
+  assert.equal(itemWork.tahap, 'production');
+  assert.equal(itemWork.progres, 70);
+});
+
+test('audit ORDER_STATUS_CHANGED hanya dicatat setelah transisi benar-benar tersimpan', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Audit Transisi',
+      wa: '081234567884',
+      brief: 'Pesanan uji audit transisi status.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  const markPaid = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ paid: true, payment_status: 'approved' }),
+  });
+  assert.equal(markPaid.status, 200);
+
+  // Gagal karena workflow/QC belum siap; forceStatus hanya melewati transisi, bukan gerbang selesai.
+  const failed = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'selesai', forceStatus: true }),
+  });
+  assert.equal(failed.status, 409);
+
+  type AuditRow = { actor: string; action: string; target: string; detail: string };
+  const dash1 = await call('/api/admin/dashboard', { headers: adminHeaders });
+  const audits1 = (dash1.body as { audits: AuditRow[] }).audits;
+  assert.equal(
+    audits1.some((row) => row.action === 'ORDER_STATUS_CHANGED' && row.target === order.code),
+    false,
+    'percobaan yang ditolak tidak boleh meninggalkan audit transisi palsu',
+  );
+
+  const ok = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ status: 'dikerjakan' }),
+  });
+  assert.equal(ok.status, 200);
+
+  const dash2 = await call('/api/admin/dashboard', { headers: adminHeaders });
+  const audits2 = (dash2.body as { audits: AuditRow[] }).audits;
+  const logged = audits2.find(
+    (row) => row.action === 'ORDER_STATUS_CHANGED' && row.target === order.code,
+  );
+  assert.ok(logged, 'transisi yang tersimpan wajib tercatat di audit');
+  assert.match(logged!.detail, /menunggu -> dikerjakan/);
+});
+
+test('aksi massal selesai menolak proof yang belum disetujui', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Bulk Proof',
+      wa: '081234567885',
+      brief: 'Pesanan uji gerbang proof aksi massal.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  const ready = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      paid: true,
+      payment_status: 'approved',
+      workflow: {
+        design_stage: 'siap',
+        designer: 'Dinda',
+        folder_url: 'https://drive.google.com/drive/folders/uji-bulk-proof',
+        preflight_note: 'File siap',
+      },
+    }),
+  });
+  assert.equal(ready.status, 200);
+
+  const proofRes = await call(`/api/orders/${order.code}/proofs`, {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      fileLink: 'https://drive.google.com/file/d/proof-bulk-uji/view',
+      note: 'Proof menunggu',
+    }),
+  });
+  assert.equal(proofRes.status, 201);
+
+  const bulk = await call('/api/admin/orders/bulk', {
+    method: 'POST',
+    headers: adminHeaders,
+    body: JSON.stringify({ codes: [order.code], status: 'selesai' }),
+  });
+  assert.equal(bulk.status, 409);
+  const msg = String((bulk.body as ApiError).error ?? '');
+  assert.match(msg, new RegExp(order.code));
+  assert.match(msg, /menunggu persetujuan pelanggan/);
+});

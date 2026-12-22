@@ -29,6 +29,7 @@ import {
   workflowCompletionBlocker,
 } from '../../lib/workflow';
 import { analisisSpk, cekGerbangTahapSpk } from '../../lib/spk-intelligence';
+import { SPK_STAGE_LABEL, susunItemMesinSpk } from '../../lib/spk-engine';
 import { tanggalJam } from '../../lib/format';
 import { Button } from './Button';
 import { FormField, Input, Select, Textarea } from './Input';
@@ -103,6 +104,10 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
   const insight = useMemo(
     () => analisisSpk(order, { proofStatus: latestProofStatus }),
     [order, latestProofStatus],
+  );
+  const mesin = useMemo(
+    () => susunItemMesinSpk(order, insight, latestProofStatus),
+    [order, insight, latestProofStatus],
   );
   const stageGate = useMemo(
     () => cekGerbangTahapSpk(order, stage, { proofStatus: latestProofStatus }),
@@ -227,6 +232,59 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
         <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
           {saved.spk_no}
         </span>
+      </div>
+
+      <div
+        className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2"
+        aria-label="Tahap SPK kanonik"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+          <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+            Tahap SPK
+          </p>
+          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+            {mesin.progres}%
+          </span>
+        </div>
+        <p className="mt-0.5 text-xs font-medium">{SPK_STAGE_LABEL[mesin.tahap]}</p>
+        <div
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--surface-hover)]"
+          role="progressbar"
+          aria-label="Progres tahap SPK"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={mesin.progres}
+        >
+          <div
+            className="h-full rounded-full bg-[image:var(--gradient-brand)]"
+            style={{ width: `${mesin.progres}%` }}
+          />
+        </div>
+        <ul className="mt-2 flex flex-wrap gap-1" aria-label="Gerbang SPK">
+          {mesin.gerbang.map((gate) => (
+            <li
+              key={gate.kode}
+              title={gate.pesan}
+              className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[10px] ${
+                gate.lolos
+                  ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]'
+                  : 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]'
+              }`}
+            >
+              {gate.lolos ? (
+                <CheckCircle2 aria-hidden="true" className="size-3" />
+              ) : (
+                <AlertTriangle aria-hidden="true" className="size-3" />
+              )}
+              {gate.label}
+            </li>
+          ))}
+        </ul>
+        {mesin.blocker.length > 0 && (
+          <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--warning-fg)]">
+            Gerbang belum lolos: {mesin.blocker[0]}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-1.5" aria-label="Tahap desain">

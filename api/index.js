@@ -8658,8 +8658,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "497e0568",
-		builtAt: "2026-12-22T13:00:47.319Z",
+		commit: "922f64cb",
+		builtAt: "2026-12-22T13:32:03.474Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -11484,6 +11484,807 @@ function buildCustomerSummaries(orders) {
 	}
 	return Array.from(byWa.values()).sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime());
 }
+// src/lib/spk-state-machine.ts
+/**
+* Mesin transisi SPK (Surat Perintah Kerja) terpusat.
+*
+* Sebelumnya `canTransition` di `src/lib/status.ts` hanya mengenal 5 status
+* kasar (menunggu/dikerjakan/revisi/selesai/batal). Modul ini menambahkan
+* tahap-tahap SPK yang lebih rinci agar semua rute (admin, desainer, produksi,
+* QC, pengambilan) memakai SATU mesin transisi yang sama, dan setiap transisi
+* bisa dicatat sebagai event/timeline.
+*
+* Prinsip: transisi hanya boleh maju sesuai jalur, kecuali pembatalan dan
+* revisi yang memang mundur satu langkah. Tahap `cancelled` bisa dicapai dari
+* tahap mana pun sebelum `done`.
+*/
+var SPK_STAGES = [
+	"draft",
+	"admin_review",
+	"invoiced",
+	"paid",
+	"designer_final_check",
+	"production",
+	"qc",
+	"pickup",
+	"done",
+	"cancelled"
+];
+function isSpkStage(value) {
+	return SPK_STAGES.includes(value);
+}
+var SPK_TRANSITIONS = {
+	draft: ["admin_review", "cancelled"],
+	admin_review: [
+		"invoiced",
+		"draft",
+		"cancelled"
+	],
+	invoiced: [
+		"paid",
+		"admin_review",
+		"cancelled"
+	],
+	paid: ["designer_final_check", "cancelled"],
+	designer_final_check: [
+		"production",
+		"invoiced",
+		"cancelled"
+	],
+	production: [
+		"qc",
+		"designer_final_check",
+		"cancelled"
+	],
+	qc: [
+		"pickup",
+		"production",
+		"cancelled"
+	],
+	pickup: [
+		"done",
+		"qc",
+		"cancelled"
+	],
+	done: [],
+	cancelled: ["draft"]
+};
+function allowedSpkStages(current) {
+	if (!isSpkStage(current)) return SPK_STAGES;
+	return [current, ...SPK_TRANSITIONS[current].filter((s) => s !== current)];
+}
+// src/lib/spk-completeness.ts
+function cekKelengkapanSpk(spk) {
+	const kurang = [];
+	if (!spk.code || !spk.code.trim()) kurang.push("kode SPK");
+	if (!spk.customerName || !spk.customerName.trim()) kurang.push("nama pelanggan");
+	if (!Array.isArray(spk.items) || spk.items.length === 0) kurang.push("daftar item");
+	else for (const it of spk.items) {
+		if (!it.name || !it.name.trim()) kurang.push("nama item");
+		if (!Number.isFinite(it.qty) || it.qty <= 0) kurang.push("jumlah item");
+	}
+	if (!spk.deadline) kurang.push("tenggat");
+	return {
+		lengkap: kurang.length === 0,
+		kurang: Array.from(new Set(kurang))
+	};
+}
+// src/lib/spk-intelligence.ts
+init_workflow();
+init_qc();
+var JAM_MS = 36e5;
+24 * JAM_MS;
+function orderAktif$1(order) {
+	return order.status !== "selesai" && order.status !== "batal";
+}
+function pembayaranTerkonfirmasi(order) {
+	return order.paid === true || order.payment_status === "approved";
+}
+function deadlineMs(order) {
+	if (!order.deadline_at) return null;
+	const ms = new Date(order.deadline_at).getTime();
+	return Number.isNaN(ms) ? null : ms;
+}
+/** Sisa waktu dalam jam; negatif berarti sudah lewat tenggat. */
+function sisaJamSpk(order, now = Date.now()) {
+	const ms = deadlineMs(order);
+	return ms === null ? null : (ms - now) / JAM_MS;
+}
+/** Kelengkapan field dasar SPK (kode, pelanggan, item, qty, tenggat, brief). */
+function kekuranganDasarSpk(order) {
+	const wf = order.workflow;
+	const qty = order.qty != null && order.qty > 0 ? order.qty : 1;
+	const kurang = [...cekKelengkapanSpk({
+		code: wf.spk_no,
+		customerName: order.name,
+		items: [{
+			name: order.service_label,
+			qty
+		}],
+		deadline: order.deadline_at
+	}).kurang];
+	if (!String(order.brief ?? "").trim()) kurang.push("brief");
+	return Array.from(new Set(kurang));
+}
+/** Kelengkapan SPK sesuai tahap: data dasar + syarat desain/verifikasi. */
+function kekuranganSpk(order) {
+	const kurang = [...kekuranganDasarSpk(order)];
+	const wf = order.workflow;
+	const stage = wf.design_stage;
+	if (stage !== "tidak_wajib") {
+		if (!wf.designer.trim()) kurang.push("desainer/PIC");
+		if ((stage === "verifikasi" || stage === "siap") && !wf.folder_url.trim()) kurang.push("folder kerja");
+		if (stage === "siap") {
+			if (!wf.preflight_note.trim()) kurang.push("catatan pre-flight");
+			if (!wf.verified_at) kurang.push("verifikasi desain");
+		}
+	}
+	return Array.from(new Set(kurang));
+}
+function faktorRisiko(order, proofStatus, now) {
+	const faktor = [];
+	const wf = order.workflow;
+	const stage = wf.design_stage;
+	const sisa = sisaJamSpk(order, now);
+	if (sisa !== null) {
+		if (sisa < 0) {
+			const jamTerlambat = Math.abs(sisa);
+			if (jamTerlambat < 24) faktor.push({
+				kode: "terlambat",
+				label: "Lewat tenggat kurang dari 24 jam",
+				bobot: 36
+			});
+			else {
+				const hari = Math.ceil(jamTerlambat / 24);
+				faktor.push({
+					kode: "terlambat",
+					label: `Lewat tenggat ${hari} hari`,
+					bobot: Math.min(52, 36 + hari * 3)
+				});
+			}
+		} else if (sisa <= 6) faktor.push({
+			kode: "deadline-6j",
+			label: "Tenggat kurang dari 6 jam",
+			bobot: 30
+		});
+		else if (sisa <= 24) faktor.push({
+			kode: "deadline-24j",
+			label: "Tenggat kurang dari 24 jam",
+			bobot: 24
+		});
+		else if (sisa <= 72) faktor.push({
+			kode: "deadline-72j",
+			label: "Tenggat kurang dari 3 hari",
+			bobot: 12
+		});
+	} else faktor.push({
+		kode: "tanpa-tenggat",
+		label: "Belum ada tenggat",
+		bobot: 6
+	});
+	const bobotTahap = {
+		brief: 10,
+		desain: 4,
+		verifikasi: 12,
+		revisi: 18,
+		siap: 0,
+		tidak_wajib: 0
+	};
+	const labelTahap = {
+		brief: "Desain belum dimulai",
+		desain: "Desain masih dikerjakan",
+		verifikasi: "Menunggu verifikasi desain",
+		revisi: "Revisi desain terbuka",
+		siap: "",
+		tidak_wajib: ""
+	};
+	if (bobotTahap[stage] > 0) faktor.push({
+		kode: `tahap-${stage}`,
+		label: labelTahap[stage],
+		bobot: bobotTahap[stage]
+	});
+	if (stage !== "tidak_wajib" && !wf.designer.trim()) faktor.push({
+		kode: "tanpa-pic",
+		label: "Belum ada desainer/PIC",
+		bobot: 12
+	});
+	if ((stage === "verifikasi" || stage === "siap") && !wf.folder_url.trim()) faktor.push({
+		kode: "tanpa-folder",
+		label: "Folder kerja belum diisi",
+		bobot: 8
+	});
+	if (stage === "siap" && !wf.preflight_note.trim()) faktor.push({
+		kode: "tanpa-preflight",
+		label: "Catatan pre-flight belum diisi",
+		bobot: 5
+	});
+	if (order.priority === "urgent") faktor.push({
+		kode: "urgent",
+		label: "Prioritas urgent",
+		bobot: 10
+	});
+	if (!pembayaranTerkonfirmasi(order)) {
+		const siapProduksi = stage === "siap" || stage === "tidak_wajib";
+		const label = order.payment_status === "pending_review" ? "Bukti pembayaran menunggu verifikasi" : order.payment_status === "rejected" ? "Pembayaran ditolak, perlu tindak lanjut" : "Pembayaran belum dikonfirmasi";
+		faktor.push({
+			kode: "pembayaran",
+			label,
+			bobot: siapProduksi ? 26 : 14
+		});
+	}
+	if (proofStatus === "revisi") faktor.push({
+		kode: "proof-revisi",
+		label: "Pelanggan meminta revisi proof",
+		bobot: 16
+	});
+	else if (proofStatus === "menunggu") faktor.push({
+		kode: "proof-menunggu",
+		label: "Proof menunggu persetujuan pelanggan",
+		bobot: 8
+	});
+	if (order.file_status === "perlu_follow_up") faktor.push({
+		kode: "file-followup",
+		label: "File perlu follow-up",
+		bobot: 10
+	});
+	else if (order.file_status === "belum_ada") faktor.push({
+		kode: "file-kosong",
+		label: "File belum ada",
+		bobot: 8
+	});
+	const qc = order.qc;
+	if (qc?.status === "rework") {
+		const berulang = Math.max(0, (qc.rework_count ?? 1) - 1);
+		faktor.push({
+			kode: "qc-rework",
+			label: `QC rework${qc.rework_count > 1 ? ` (${qc.rework_count}×)` : ""}`,
+			bobot: 18 + Math.min(12, berulang * 4)
+		});
+	} else if ((qc?.rework_count ?? 0) >= 2) faktor.push({
+		kode: "qc-berulang",
+		label: `Riwayat rework berulang (${qc.rework_count}×)`,
+		bobot: 8
+	});
+	if (wf.field?.enabled && wf.field.status !== "selesai" && wf.field.status !== "batal") {
+		const jadwal = wf.field.scheduled_at ? new Date(wf.field.scheduled_at).getTime() : NaN;
+		const terlewat = Number.isFinite(jadwal) && jadwal < now;
+		faktor.push({
+			kode: "lapangan",
+			label: terlewat ? "Jadwal lapangan terlewat" : "Tugas lapangan belum selesai",
+			bobot: terlewat ? 14 : 8
+		});
+	}
+	if (stage !== "siap" && stage !== "tidak_wajib") {
+		const sentuhWorkflow = wf.updated_at ? new Date(wf.updated_at).getTime() : 0;
+		const sentuhOrder = order.updated_at ? new Date(order.updated_at).getTime() : 0;
+		const sentuh = Math.max(Number.isFinite(sentuhWorkflow) ? sentuhWorkflow : 0, Number.isFinite(sentuhOrder) ? sentuhOrder : 0);
+		if (sentuh > 0 && now - sentuh > 2592e5) faktor.push({
+			kode: "basi",
+			label: "Tidak ada pembaruan lebih dari 3 hari",
+			bobot: 6
+		});
+	}
+	const kurangDasar = kekuranganDasarSpk(order).filter((item) => item !== "tenggat");
+	if (kurangDasar.length > 0) faktor.push({
+		kode: "data-dasar",
+		label: `Data dasar SPK belum lengkap: ${kurangDasar.join(", ")}`,
+		bobot: Math.min(9, kurangDasar.length * 3)
+	});
+	return faktor.sort((a, b) => b.bobot - a.bobot || a.label.localeCompare(b.label, "id"));
+}
+function nilaiRisikoSpk(order, ctx = {}) {
+	if (!orderAktif$1(order)) return {
+		risiko: 0,
+		tingkat: "aman",
+		faktor: []
+	};
+	const now = ctx.now ?? Date.now();
+	const faktor = faktorRisiko(order, ctx.proofStatus, now);
+	const total = Math.min(100, faktor.reduce((sum, item) => sum + item.bobot, 0));
+	return {
+		risiko: total,
+		tingkat: total >= 70 ? "kritis" : total >= 40 ? "waspada" : "aman",
+		faktor
+	};
+}
+function langkahSpk(order, proofStatus) {
+	const wf = order.workflow;
+	const stage = wf.design_stage;
+	const langkah = [{
+		kode: "data",
+		label: "Data dasar SPK lengkap",
+		selesai: kekuranganDasarSpk(order).length === 0,
+		wajib: true
+	}];
+	if (stage !== "tidak_wajib") {
+		langkah.push({
+			kode: "desainer",
+			label: "Desainer/PIC ditugaskan",
+			selesai: Boolean(wf.designer.trim()),
+			wajib: true
+		});
+		langkah.push({
+			kode: "folder",
+			label: "Folder kerja tersedia",
+			selesai: Boolean(wf.folder_url.trim()),
+			wajib: stage === "verifikasi" || stage === "siap"
+		});
+		langkah.push({
+			kode: "preflight",
+			label: "Catatan pre-flight diisi",
+			selesai: Boolean(wf.preflight_note.trim()),
+			wajib: stage === "siap"
+		});
+	}
+	if (proofStatus !== void 0) langkah.push({
+		kode: "proof",
+		label: "Proof disetujui pelanggan",
+		selesai: proofStatus === "disetujui",
+		wajib: false
+	});
+	langkah.push({
+		kode: "pembayaran",
+		label: "Pembayaran terkonfirmasi",
+		selesai: pembayaranTerkonfirmasi(order),
+		wajib: stage === "siap" || stage === "tidak_wajib"
+	});
+	if (wf.field?.enabled) langkah.push({
+		kode: "lapangan",
+		label: "Tugas lapangan selesai",
+		selesai: wf.field.status === "selesai",
+		wajib: true
+	});
+	if (stage === "siap" || stage === "tidak_wajib") {
+		langkah.push({
+			kode: "verifikasi",
+			label: "Verifikasi desain terkunci",
+			selesai: Boolean(wf.verified_at) || stage === "tidak_wajib",
+			wajib: stage === "siap"
+		});
+		if (order.qc && order.qc.status !== "tidak_wajib") langkah.push({
+			kode: "qc",
+			label: "QC akhir lolos",
+			selesai: order.qc.status === "lolos",
+			wajib: order.status === "dikerjakan"
+		});
+	}
+	return langkah;
+}
+function cekGerbangTahapSpk(order, target, ctx = {}) {
+	const blockers = [];
+	const warnings = [];
+	if (!orderAktif$1(order)) return {
+		boleh: false,
+		blockers: ["Pesanan sudah ditutup."],
+		warnings
+	};
+	const wf = order.workflow;
+	if (target === wf.design_stage) return {
+		boleh: true,
+		blockers: [],
+		warnings: []
+	};
+	if (target === "siap") {
+		if (!wf.designer.trim()) blockers.push("Nama desainer wajib diisi sebelum verifikasi.");
+		if (!wf.folder_url.trim()) blockers.push("Folder kerja wajib diisi sebelum verifikasi.");
+		if (!wf.preflight_note.trim()) warnings.push("Catatan pre-flight belum diisi.");
+		if (ctx.proofStatus === "revisi") warnings.push("Pelanggan meminta revisi proof desain.");
+		else if (ctx.proofStatus === "menunggu") warnings.push("Proof belum disetujui pelanggan.");
+		if (!pembayaranTerkonfirmasi(order)) warnings.push("Pembayaran belum terkonfirmasi; produksi tetap tertahan.");
+		if (wf.field?.enabled && wf.field.status !== "selesai") warnings.push("Tugas lapangan belum selesai.");
+	}
+	if (target === "revisi" && wf.design_note.trim().length < 3) blockers.push("Alasan revisi wajib diisi minimal 3 karakter.");
+	return {
+		boleh: blockers.length === 0,
+		blockers,
+		warnings
+	};
+}
+function rekomendasiAksiSpk(order, ctx = {}) {
+	const wf = order.workflow;
+	const stage = wf.design_stage;
+	const proof = ctx.proofStatus;
+	if (!orderAktif$1(order)) return {
+		jenis: "tutup",
+		label: order.status === "batal" ? "Pesanan dibatalkan" : "Pesanan selesai",
+		alasan: "Tidak ada tindakan lanjutan yang diperlukan.",
+		bolehLanjut: false
+	};
+	if (stage !== "tidak_wajib" && !wf.designer.trim()) {
+		const saran = ctx.saranDesainer;
+		return {
+			jenis: "tugaskan",
+			label: saran ? `Tugaskan ${saran.nama} sebagai desainer` : "Tentukan desainer/PIC",
+			alasan: saran ? saran.alasan : "SPK belum memiliki penanggung jawab desain.",
+			bolehLanjut: false
+		};
+	}
+	switch (stage) {
+		case "brief": return {
+			jenis: "mulai",
+			label: "Mulai desain",
+			alasan: "Brief sudah masuk dan desainer siap mengerjakan.",
+			targetStage: "desain",
+			bolehLanjut: true
+		};
+		case "desain": return {
+			jenis: "kerjakan",
+			label: "Ajukan verifikasi desain",
+			alasan: "Ajukan hasil desain ke verifikasi setelah konsep siap.",
+			targetStage: "verifikasi",
+			bolehLanjut: true
+		};
+		case "revisi": return {
+			jenis: "revisi",
+			label: "Kirim ulang hasil revisi",
+			alasan: "Revisi desain terbuka dan perlu dikirim ulang untuk verifikasi.",
+			targetStage: "verifikasi",
+			bolehLanjut: true
+		};
+		case "verifikasi": {
+			if (proof === "revisi") return {
+				jenis: "proof",
+				label: "Tindak lanjuti revisi proof pelanggan",
+				alasan: "Pelanggan meminta revisi proof sebelum produksi.",
+				bolehLanjut: false
+			};
+			if (proof === "menunggu") return {
+				jenis: "proof",
+				label: "Kejar persetujuan proof pelanggan",
+				alasan: "Proof sudah dikirim dan menunggu ACC pelanggan.",
+				bolehLanjut: false
+			};
+			const gate = cekGerbangTahapSpk(order, "siap", { proofStatus: proof });
+			if (!gate.boleh) return {
+				jenis: "lengkapi",
+				label: "Lengkapi data verifikasi",
+				alasan: gate.blockers.join(" "),
+				bolehLanjut: false
+			};
+			return {
+				jenis: "verifikasi",
+				label: "Verifikasi & siap produksi",
+				alasan: "Syarat verifikasi lengkap; kunci SPK agar siap produksi.",
+				targetStage: "siap",
+				bolehLanjut: true
+			};
+		}
+		case "siap":
+		case "tidak_wajib": {
+			if (!pembayaranTerkonfirmasi(order)) return {
+				jenis: "pembayaran",
+				label: order.payment_status === "pending_review" ? "Verifikasi bukti pembayaran" : "Konfirmasi pembayaran sebelum produksi",
+				alasan: "SPK siap, tetapi produksi tertahan sampai pembayaran terkonfirmasi.",
+				bolehLanjut: false
+			};
+			if (order.status === "menunggu") return {
+				jenis: "produksi",
+				label: "Lepas ke produksi",
+				alasan: "Pembayaran terkonfirmasi dan SPK sudah siap produksi.",
+				bolehLanjut: false
+			};
+			const qcBlocker = qcCompletionBlocker(order.qc);
+			if (qcBlocker) return {
+				jenis: "qc",
+				label: order.qc.status === "rework" ? "Selesaikan rework QC" : "Catat hasil QC akhir",
+				alasan: qcBlocker,
+				bolehLanjut: false
+			};
+			if (wf.field?.enabled && wf.field.status !== "selesai") return {
+				jenis: "lapangan",
+				label: "Selesaikan tugas lapangan",
+				alasan: "Instalasi/lapangan belum selesai.",
+				bolehLanjut: false
+			};
+			const blocker = workflowCompletionBlocker(wf);
+			if (blocker) return {
+				jenis: "lengkapi",
+				label: "Lengkapi verifikasi SPK",
+				alasan: blocker,
+				bolehLanjut: false
+			};
+			return {
+				jenis: "selesai",
+				label: "Tandai pesanan selesai",
+				alasan: "SPK, pembayaran, QC, dan lapangan sudah beres.",
+				bolehLanjut: false
+			};
+		}
+	}
+}
+/** Beban kerja tiap desainer untuk SPK aktif; urut dari yang paling longgar. */
+function hitungBebanDesainer(orders, now = Date.now()) {
+	const peta = /* @__PURE__ */ new Map();
+	for (const order of orders) {
+		if (!orderAktif$1(order)) continue;
+		const nama = order.workflow.designer.trim();
+		if (!nama) continue;
+		const entry = peta.get(nama) ?? {
+			aktif: 0,
+			revisi: 0,
+			mepet: 0,
+			terlambat: 0
+		};
+		entry.aktif += 1;
+		if (order.workflow.design_stage === "revisi") entry.revisi += 1;
+		const sisa = sisaJamSpk(order, now);
+		if (sisa !== null) {
+			if (sisa < 0) entry.terlambat += 1;
+			else if (sisa <= 72) entry.mepet += 1;
+		}
+		peta.set(nama, entry);
+	}
+	return [...peta.entries()].map(([nama, beban]) => {
+		const skorBeban = beban.aktif + beban.revisi * 2 + beban.mepet + beban.terlambat * 2;
+		return {
+			nama,
+			...beban,
+			skorBeban,
+			alasan: `Beban ${beban.aktif} SPK aktif, ${beban.revisi} revisi, ${beban.mepet} mepet tenggat`
+		};
+	}).sort((a, b) => a.skorBeban - b.skorBeban || a.aktif - b.aktif || a.nama.localeCompare(b.nama, "id"));
+}
+/** Desainer paling longgar untuk order target (order target tidak dihitung bebannya). */
+function rekomendasiDesainer(orders, target, now = Date.now()) {
+	return hitungBebanDesainer(target ? orders.filter((order) => order.code !== target.code) : orders, now);
+}
+function analisisSpk(order, ctx = {}) {
+	const now = ctx.now ?? Date.now();
+	const risiko = nilaiRisikoSpk(order, {
+		now,
+		proofStatus: ctx.proofStatus
+	});
+	const aktif = orderAktif$1(order);
+	const tanpaPic = order.workflow.design_stage !== "tidak_wajib" && !order.workflow.designer.trim();
+	const saranDesainer = aktif && tanpaPic && ctx.semuaOrder ? rekomendasiDesainer(ctx.semuaOrder, order, now)[0] ?? null : null;
+	const aksi = rekomendasiAksiSpk(order, {
+		proofStatus: ctx.proofStatus,
+		saranDesainer
+	});
+	const sisa = orderAktif$1(order) ? sisaJamSpk(order, now) : null;
+	return {
+		orderCode: order.code,
+		spkNo: order.workflow.spk_no,
+		tahap: order.workflow.design_stage,
+		risiko: risiko.risiko,
+		tingkat: risiko.tingkat,
+		faktor: risiko.faktor,
+		alasanUtama: risiko.faktor[0]?.label ?? "Tidak ada pemicu risiko",
+		aksi,
+		langkah: langkahSpk(order, ctx.proofStatus),
+		kurang: orderAktif$1(order) ? kekuranganSpk(order) : [],
+		sisaJam: sisa === null ? null : Math.round(sisa * 10) / 10,
+		terlambat: sisa !== null && sisa < 0,
+		tanpaPic: aktif && tanpaPic,
+		saranDesainer
+	};
+}
+function analisisAntreanSpk(orders, ctx = {}) {
+	const now = ctx.now ?? Date.now();
+	const proofByCode = ctx.proofStatusByCode ?? {};
+	const aktif = orders.filter(orderAktif$1);
+	const byCode = new Map(orders.map((order) => [order.code, order]));
+	const bebanDesainer = hitungBebanDesainer(orders, now);
+	const items = aktif.map((order) => analisisSpk(order, {
+		now,
+		proofStatus: proofByCode[order.code],
+		semuaOrder: orders
+	})).sort((a, b) => {
+		if (b.risiko !== a.risiko) return b.risiko - a.risiko;
+		const deadlineA = byCode.get(a.orderCode) ? deadlineMs(byCode.get(a.orderCode)) : null;
+		const deadlineB = byCode.get(b.orderCode) ? deadlineMs(byCode.get(b.orderCode)) : null;
+		const da = deadlineA ?? Number.POSITIVE_INFINITY;
+		const db = deadlineB ?? Number.POSITIVE_INFINITY;
+		if (da !== db) return da - db;
+		return a.orderCode.localeCompare(b.orderCode, "id");
+	});
+	const jumlah = (predicate) => items.filter(predicate).length;
+	const totalRisiko = items.reduce((sum, item) => sum + item.risiko, 0);
+	return {
+		items,
+		ringkasan: {
+			total: items.length,
+			kritis: jumlah((item) => item.tingkat === "kritis"),
+			waspada: jumlah((item) => item.tingkat === "waspada"),
+			aman: jumlah((item) => item.tingkat === "aman"),
+			terlambat: jumlah((item) => item.terlambat),
+			mepet72Jam: jumlah((item) => item.sisaJam !== null && item.sisaJam >= 0 && item.sisaJam <= 72),
+			tanpaPic: jumlah((item) => item.tanpaPic),
+			siapProduksi: jumlah((item) => item.tahap === "siap" || item.tahap === "tidak_wajib"),
+			menungguPembayaran: aktif.filter((order) => !pembayaranTerkonfirmasi(order)).length,
+			risikoRataRata: items.length === 0 ? 0 : Math.round(totalRisiko / items.length),
+			desainerPalingLonggar: bebanDesainer[0]?.nama ?? null
+		},
+		bebanDesainer
+	};
+}
+// src/lib/spk-engine.ts
+init_workflow();
+init_qc();
+var SPK_STAGE_LABEL = {
+	draft: "Draft / brief masuk",
+	admin_review: "Peninjauan admin",
+	invoiced: "Menunggu pembayaran",
+	paid: "Sudah dibayar, siap produksi",
+	designer_final_check: "Desain & verifikasi",
+	production: "Produksi",
+	qc: "Quality control",
+	pickup: "Serah terima",
+	done: "Selesai",
+	cancelled: "Dibatalkan"
+};
+var SPK_STAGE_PROGRESS = {
+	draft: 5,
+	admin_review: 15,
+	invoiced: 30,
+	paid: 45,
+	designer_final_check: 55,
+	production: 70,
+	qc: 85,
+	pickup: 95,
+	done: 100,
+	cancelled: 0
+};
+function orderAktif(order) {
+	return order.status !== "selesai" && order.status !== "batal";
+}
+/**
+* Proyeksikan data pesanan nyata (status, tahap desain, pembayaran, checklist
+* produksi, QC) menjadi satu tahap SPK kanonik.
+*/
+function proyeksiTahapSpk(order) {
+	if (order.status === "batal") return "cancelled";
+	if (order.status === "selesai") return "done";
+	const wf = order.workflow;
+	const designReady = wf.design_stage === "siap" && Boolean(wf.verified_at) || wf.design_stage === "tidak_wajib";
+	const bayar = pembayaranTerkonfirmasi(order);
+	if (order.status === "revisi") return "designer_final_check";
+	if (order.status === "dikerjakan") {
+		if (!designReady) return "designer_final_check";
+		const qcStatus = order.qc?.status ?? "tidak_wajib";
+		if (qcStatus === "rework") return "production";
+		const tasks = order.production_tasks ?? [];
+		const semuaTugasSelesai = tasks.length > 0 && tasks.every((task) => task.done);
+		if (qcStatus === "belum") return semuaTugasSelesai ? "qc" : "production";
+		if (tasks.length > 0 && !semuaTugasSelesai) return "production";
+		return "pickup";
+	}
+	if (designReady) return bayar ? "paid" : "invoiced";
+	if (wf.design_stage === "brief") return wf.designer.trim() ? "admin_review" : "draft";
+	return "designer_final_check";
+}
+/** Lima gerbang utama SPK; pesan mengikuti aturan yang ditegakkan server. */
+function gerbangSpk(order, ctx = {}) {
+	const wf = order.workflow;
+	const wfStage = wf.design_stage;
+	const bayarLolos = pembayaranTerkonfirmasi(order);
+	const desainLolos = wfStage === "tidak_wajib" || wfStage === "siap" && Boolean(wf.verified_at);
+	const desainPesan = desainLolos ? wfStage === "tidak_wajib" ? "Tanpa desain." : "Desain siap dan terverifikasi." : wfStage === "siap" ? "Verifikasi desain belum dikunci." : `Desain belum siap produksi (tahap: ${designStageLabel(wfStage)}).`;
+	const proof = ctx.proofStatus;
+	const proofLolos = proof !== "menunggu" && proof !== "revisi";
+	const proofPesan = proof === "menunggu" ? "Proof desain terbaru masih menunggu persetujuan pelanggan." : proof === "revisi" ? "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan." : "Tidak ada proof tertunda.";
+	const qcBlocker = qcCompletionBlocker(order.qc);
+	const fieldLolos = !(wf.field?.enabled && wf.field?.status !== "selesai");
+	return [
+		{
+			kode: "pembayaran",
+			label: "Pembayaran",
+			lolos: bayarLolos,
+			pesan: bayarLolos ? "Pembayaran terkonfirmasi." : "Pembayaran belum terkonfirmasi."
+		},
+		{
+			kode: "desain",
+			label: "Desain & verifikasi",
+			lolos: desainLolos,
+			pesan: desainPesan
+		},
+		{
+			kode: "proof",
+			label: "Proof pelanggan",
+			lolos: proofLolos,
+			pesan: proofPesan
+		},
+		{
+			kode: "qc",
+			label: "Quality control",
+			lolos: qcBlocker === null,
+			pesan: qcBlocker ?? "QC lolos atau tidak wajib."
+		},
+		{
+			kode: "lapangan",
+			label: "Tim lapangan",
+			lolos: fieldLolos,
+			pesan: fieldLolos ? "Tidak ada tugas lapangan tertunda." : "Tim lapangan belum menyelesaikan pekerjaan."
+		}
+	];
+}
+/** Blocker bila pesanan belum boleh masuk produksi (aturan uang). */
+function blokirMulaiProduksi(order) {
+	return pembayaranTerkonfirmasi(order) ? null : "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi.";
+}
+/** Blocker penyelesaian pesanan: proof, workflow/desain/lapangan, lalu QC. */
+function blokirPenyelesaianSpk(order, ctx = {}) {
+	if (ctx.proofStatus === "menunggu") return "Proof desain terbaru masih menunggu persetujuan pelanggan.";
+	if (ctx.proofStatus === "revisi") return "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan.";
+	const workflowBlocker = workflowCompletionBlocker(order.workflow);
+	if (workflowBlocker) return workflowBlocker;
+	return qcCompletionBlocker(order.qc);
+}
+/**
+* Pesanan selesai hanya boleh diubah QC-nya bila hasilnya tetap lolos/tidak
+* wajib; membuka kembali ke rework/belum harus lewat status Dikerjakan dulu.
+*/
+function blokirPerubahanQc(order, nextQc) {
+	if (order.status === "selesai" && nextQc && nextQc.status !== "lolos" && nextQc.status !== "tidak_wajib") return "Pesanan sudah selesai. Ubah status ke Dikerjakan dulu sebelum mencatat QC ulang.";
+	return null;
+}
+/**
+* Susun item mesin dari insight risiko yang sudah dihitung. Dipakai UI agar
+* tidak menghitung analisis risiko dua kali untuk pesanan yang sama.
+*/
+function susunItemMesinSpk(order, insight, proofStatus) {
+	const tahap = proyeksiTahapSpk(order);
+	const aktif = orderAktif(order);
+	const gerbang = gerbangSpk(order, { proofStatus });
+	const peringatan = [];
+	if (aktif && order.workflow.design_stage === "siap" && !order.workflow.preflight_note.trim()) peringatan.push("Catatan pre-flight belum diisi.");
+	return {
+		orderCode: order.code,
+		spkNo: order.workflow.spk_no,
+		tahap,
+		tahapLabel: SPK_STAGE_LABEL[tahap],
+		progres: SPK_STAGE_PROGRESS[tahap],
+		transisiSah: allowedSpkStages(tahap).filter((stage) => stage !== tahap),
+		gerbang,
+		blocker: aktif ? gerbang.filter((item) => !item.lolos).map((item) => item.pesan) : [],
+		peringatan,
+		aksi: insight.aksi,
+		risiko: insight.risiko,
+		tingkat: insight.tingkat
+	};
+}
+/**
+* Antrean SPK aktif diurutkan risiko (sama dengan analisis SPK Cerdas),
+* dilengkapi tahap kanonik, gerbang, dan ringkasan per tahap.
+*/
+function evaluasiAntreanSpk(orders, ctx = {}) {
+	const now = ctx.now ?? Date.now();
+	const proofStatusByCode = ctx.proofStatusByCode ?? {};
+	const antrean = analisisAntreanSpk(orders, {
+		now,
+		proofStatusByCode
+	});
+	const byCode = new Map(orders.map((order) => [order.code, order]));
+	const items = [];
+	for (const insight of antrean.items) {
+		const order = byCode.get(insight.orderCode);
+		if (!order) continue;
+		items.push(susunItemMesinSpk(order, insight, proofStatusByCode[order.code]));
+	}
+	const perTahap = {
+		draft: 0,
+		admin_review: 0,
+		invoiced: 0,
+		paid: 0,
+		designer_final_check: 0,
+		production: 0,
+		qc: 0,
+		pickup: 0,
+		done: 0,
+		cancelled: 0
+	};
+	for (const item of items) perTahap[item.tahap] += 1;
+	return {
+		generatedAt: new Date(now).toISOString(),
+		items,
+		ringkasan: {
+			total: items.length,
+			perTahap,
+			terblokir: items.filter((item) => item.blocker.length > 0).length,
+			siapProduksi: perTahap.paid
+		}
+	};
+}
 function isPaymentReminderEligible(order) {
 	return Boolean(!order.paid && order.status !== "selesai" && order.status !== "batal" && order.payment_status !== "pending_review" && typeof order.price === "number" && Number.isFinite(order.price) && order.price > 0);
 }
@@ -11717,6 +12518,11 @@ function mountAdminRoutes(app) {
 			messageUnread,
 			proofStatus
 		});
+	});
+	app.get("/api/admin/spk/engine", async (req, res) => {
+		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
+		const [orders, proofStatus] = await Promise.all([storeRepo.getOrders(), storeRepo.getLatestProofStatusByOrder()]);
+		res.json(evaluasiAntreanSpk(orders, { proofStatusByCode: proofStatus }));
 	});
 	app.post("/api/admin/orders/:code/payment-reminder", async (req, res) => {
 		const auth = await checkAdminPermission(req, res, "payment:confirm");
@@ -12093,25 +12899,33 @@ function mountAdminRoutes(app) {
 			if (!canTransition(existing.status, requestedStatus) && !body.forceStatus) return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
 			const effectivePaid = typeof body.paid === "boolean" ? body.paid : existing.paid;
 			const effectivePaymentStatus = body.payment_status ?? existing.payment_status;
-			if ((requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !(effectivePaid === true || effectivePaymentStatus === "approved")) return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
-			await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, existing.status + " -> " + requestedStatus);
-			if (requestedStatus === "selesai") {
-				const [latestProof] = await storeRepo.getOrderProofs(code, 1);
-				if (latestProof && latestProof.status !== "disetujui") return res.status(409).json({ error: latestProof.status === "menunggu" ? "Proof desain terbaru masih menunggu persetujuan pelanggan." : "Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan." });
-			}
+			const paymentBlocker = requestedStatus === "dikerjakan" || requestedStatus === "selesai" ? blokirMulaiProduksi({
+				paid: effectivePaid,
+				payment_status: effectivePaymentStatus
+			}) : null;
+			if (paymentBlocker) return res.status(409).json({ error: paymentBlocker });
 		}
-		if (existing.status === "selesai" && !statusChanges && nextQc && nextQc.status !== "lolos" && nextQc.status !== "tidak_wajib") return res.status(409).json({ error: "Pesanan sudah selesai. Ubah status ke Dikerjakan dulu sebelum mencatat QC ulang." });
+		if (existing.status === "selesai" && !statusChanges && nextQc) {
+			const qcEditBlocker = blokirPerubahanQc(existing, nextQc);
+			if (qcEditBlocker) return res.status(409).json({ error: qcEditBlocker });
+		}
 		if (requestedStatus === "selesai") {
-			const workflowBlocker = workflowCompletionBlocker(effectiveWorkflow);
-			if (workflowBlocker) return res.status(409).json({
-				error: workflowBlocker,
-				designStage: effectiveWorkflow.design_stage
-			});
-			const qcBlocker = qcCompletionBlocker(effectiveQc);
-			if (qcBlocker) return res.status(409).json({
-				error: qcBlocker,
-				qcStatus: effectiveQc.status
-			});
+			const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+			const completionBlocker = blokirPenyelesaianSpk({
+				workflow: effectiveWorkflow,
+				qc: effectiveQc
+			}, { proofStatus: latestProof?.status });
+			if (completionBlocker) {
+				if (workflowCompletionBlocker(effectiveWorkflow)) return res.status(409).json({
+					error: completionBlocker,
+					designStage: effectiveWorkflow.design_stage
+				});
+				if (qcCompletionBlocker(effectiveQc)) return res.status(409).json({
+					error: completionBlocker,
+					qcStatus: effectiveQc.status
+				});
+				return res.status(409).json({ error: completionBlocker });
+			}
 		}
 		const nextOrderType = body.order_type !== void 0 ? String(body.order_type) : void 0;
 		const nextFileStatus = body.file_status !== void 0 ? String(body.file_status) : void 0;
@@ -12134,6 +12948,7 @@ function mountAdminRoutes(app) {
 			customer_notified_by: body.customer_notified === true ? auth.actor : void 0
 		});
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		if (statusChanges) await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, `${existing.status} -> ${updated.status}`);
 		await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}, qc=${updated.qc.status}, desain=${updated.workflow.design_stage}`);
 		const env = getEnv();
 		if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
@@ -12216,6 +13031,13 @@ function mountAdminRoutes(app) {
 			"dikerjakan",
 			"revisi"
 		].includes(requestedStatus)) return res.status(400).json({ error: "Produksi hanya dapat mengubah status ke menunggu/dikerjakan/revisi." });
+		if (requestedStatus && requestedStatus !== existing.status) {
+			if (!canTransition(existing.status, requestedStatus)) return res.status(400).json({ error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.` });
+			if (requestedStatus === "dikerjakan") {
+				const paymentBlocker = blokirMulaiProduksi(existing);
+				if (paymentBlocker) return res.status(409).json({ error: paymentBlocker });
+			}
+		}
 		const updated = await storeRepo.updateOrder(code, {
 			production_tasks: nextProductionTasks,
 			...requestedStatus ? { status: requestedStatus } : {}
@@ -12233,6 +13055,8 @@ function mountAdminRoutes(app) {
 		const currentQc = normalizeQcRecord(existing.qc);
 		const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc);
 		if (typeof parsed === "string") return res.status(400).json({ error: parsed });
+		const qcEditBlocker = blokirPerubahanQc(existing, parsed);
+		if (qcEditBlocker) return res.status(409).json({ error: qcEditBlocker });
 		const updated = await storeRepo.updateOrder(code, { qc: parsed });
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		await storeRepo.addAudit(auth.actor, "ORDER_QC_UPDATED", code, `qc=${updated.qc.status}`);
@@ -12287,7 +13111,10 @@ function mountAdminRoutes(app) {
 				const code = normalizeCode(raw);
 				const order = await storeRepo.getOrderByCode(code);
 				if (!order) continue;
-				if (!(effectivePaidForBulk === true ? true : order.paid === true || order.payment_status === "approved")) return res.status(409).json({ error: `Pesanan ${code}: pembayaran belum terkonfirmasi.` });
+				if (blokirMulaiProduksi(effectivePaidForBulk === true ? {
+					...order,
+					paid: true
+				} : order)) return res.status(409).json({ error: `Pesanan ${code}: pembayaran belum terkonfirmasi.` });
 			}
 		}
 		if (requestedStatus === "selesai") for (const raw of codes.map(String)) {
@@ -12295,11 +13122,8 @@ function mountAdminRoutes(app) {
 			const order = await storeRepo.getOrderByCode(code);
 			if (!order) continue;
 			const [latestProof] = await storeRepo.getOrderProofs(code, 1);
-			if (latestProof && latestProof.status !== "disetujui") return res.status(409).json({ error: `Pesanan ${code}: proof desain belum disetujui pelanggan.` });
-			const workflowBlocker = workflowCompletionBlocker(order.workflow);
-			if (workflowBlocker) return res.status(409).json({ error: `Pesanan ${code}: ${workflowBlocker}` });
-			const qcBlocker = qcCompletionBlocker(order.qc);
-			if (qcBlocker) return res.status(409).json({ error: `Pesanan ${code}: ${qcBlocker}` });
+			const completionBlocker = blokirPenyelesaianSpk(order, { proofStatus: latestProof?.status });
+			if (completionBlocker) return res.status(409).json({ error: `Pesanan ${code}: ${completionBlocker}` });
 		}
 		const updated = await storeRepo.bulkUpdateOrders(codes.map(String), {
 			status: requestedStatus,

@@ -17,6 +17,12 @@ import { buildCustomerSummaries } from '../../src/lib/analytics';
 import { sanitizeProductionTasks } from '../../src/lib/production';
 import { normalizeQcRecord, qcCompletionBlocker, sanitizeQcPatch } from '../../src/lib/qc';
 import { sanitizeWorkflowPatch, workflowCompletionBlocker } from '../../src/lib/workflow';
+import {
+  blokirMulaiProduksi,
+  blokirPenyelesaianSpk,
+  blokirPerubahanQc,
+  evaluasiAntreanSpk,
+} from '../../src/lib/spk-engine';
 import { applyPickup } from '../../src/lib/pickup';
 import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
 import { auditServicePricing, summarizePricingAudit } from '../../src/lib/pricing';
@@ -253,6 +259,18 @@ export function mountAdminRoutes(app: express.Express): void {
     ]);
     const customers = buildCustomerSummaries(orders);
     res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
+  });
+
+  // Mesin SPK: proyeksi tahap kanonik, gerbang, dan prioritas seluruh antrean.
+  app.get('/api/admin/spk/engine', async (req, res) => {
+    if (!verifyAdminHeader(req).ok) {
+      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
+    }
+    const [orders, proofStatus] = await Promise.all([
+      storeRepo.getOrders(),
+      storeRepo.getLatestProofStatusByOrder(),
+    ]);
+    res.json(evaluasiAntreanSpk(orders, { proofStatusByCode: proofStatus }));
   });
 
   // Send one-off payment reminders through the configured WhatsApp gateway.
@@ -793,46 +811,42 @@ export function mountAdminRoutes(app: express.Express): void {
       // (body bila dikirim, kalau tidak nilai existing) agar simpan satu-kali tetap sah.
       const effectivePaid = typeof body.paid === 'boolean' ? body.paid : existing.paid;
       const effectivePaymentStatus = body.payment_status ?? existing.payment_status;
-      const paymentConfirmed = effectivePaid === true || effectivePaymentStatus === 'approved';
-      if ((requestedStatus === "dikerjakan" || requestedStatus === "selesai") && !paymentConfirmed) {
-        return res.status(409).json({ error: "Pembayaran belum terkonfirmasi. Konfirmasi pembayaran/DP dulu sebelum lanjut produksi." });
-      }
-      await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, existing.status + " -> " + requestedStatus);
-      if (requestedStatus === 'selesai') {
-        const [latestProof] = await storeRepo.getOrderProofs(code, 1);
-        if (latestProof && latestProof.status !== 'disetujui') {
-          return res.status(409).json({
-            error:
-              latestProof.status === 'menunggu'
-                ? 'Proof desain terbaru masih menunggu persetujuan pelanggan.'
-                : 'Pelanggan masih meminta revisi proof desain. Selesaikan proof dulu sebelum menutup pesanan.',
-          });
-        }
+      const paymentBlocker =
+        requestedStatus === 'dikerjakan' || requestedStatus === 'selesai'
+          ? blokirMulaiProduksi({ paid: effectivePaid, payment_status: effectivePaymentStatus })
+          : null;
+      if (paymentBlocker) {
+        return res.status(409).json({ error: paymentBlocker });
       }
     }
 
     // QC adalah gerbang terakhir: pesanan hanya boleh selesai dengan hasil lolos
     // (atau tidak wajib untuk data lama). Pesanan yang sudah selesai harus dibuka
     // kembali sebelum hasil QC bisa diubah menjadi belum/rework.
-    if (
-      existing.status === 'selesai' &&
-      !statusChanges &&
-      nextQc &&
-      nextQc.status !== 'lolos' &&
-      nextQc.status !== 'tidak_wajib'
-    ) {
-      return res.status(409).json({
-        error: 'Pesanan sudah selesai. Ubah status ke Dikerjakan dulu sebelum mencatat QC ulang.',
-      });
+    if (existing.status === 'selesai' && !statusChanges && nextQc) {
+      const qcEditBlocker = blokirPerubahanQc(existing, nextQc);
+      if (qcEditBlocker) {
+        return res.status(409).json({ error: qcEditBlocker });
+      }
     }
     if (requestedStatus === 'selesai') {
-      const workflowBlocker = workflowCompletionBlocker(effectiveWorkflow);
-      if (workflowBlocker) {
-        return res.status(409).json({ error: workflowBlocker, designStage: effectiveWorkflow.design_stage });
-      }
-      const qcBlocker = qcCompletionBlocker(effectiveQc);
-      if (qcBlocker) {
-        return res.status(409).json({ error: qcBlocker, qcStatus: effectiveQc.status });
+      const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+      const completionBlocker = blokirPenyelesaianSpk(
+        { workflow: effectiveWorkflow, qc: effectiveQc },
+        { proofStatus: latestProof?.status },
+      );
+      if (completionBlocker) {
+        // Pertahankan field diagnostik lama agar klien yang membacanya tidak patah.
+        if (workflowCompletionBlocker(effectiveWorkflow)) {
+          return res.status(409).json({
+            error: completionBlocker,
+            designStage: effectiveWorkflow.design_stage,
+          });
+        }
+        if (qcCompletionBlocker(effectiveQc)) {
+          return res.status(409).json({ error: completionBlocker, qcStatus: effectiveQc.status });
+        }
+        return res.status(409).json({ error: completionBlocker });
       }
     }
 
@@ -869,6 +883,14 @@ export function mountAdminRoutes(app: express.Express): void {
     });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 
+    if (statusChanges) {
+      await storeRepo.addAudit(
+        auth.actor,
+        'ORDER_STATUS_CHANGED',
+        code,
+        `${existing.status} -> ${updated.status}`,
+      );
+    }
     await storeRepo.addAudit(
       auth.actor,
       'ORDER_UPDATED',
@@ -979,6 +1001,19 @@ export function mountAdminRoutes(app: express.Express): void {
     if (requestedStatus && !['menunggu', 'dikerjakan', 'revisi'].includes(requestedStatus)) {
       return res.status(400).json({ error: 'Produksi hanya dapat mengubah status ke menunggu/dikerjakan/revisi.' });
     }
+    if (requestedStatus && requestedStatus !== existing.status) {
+      // Endpoint produksi tidak boleh menjadi pintu belakang untuk melewati
+      // transisi status atau gerbang pembayaran yang ditegakkan di PATCH utama.
+      if (!canTransition(existing.status, requestedStatus)) {
+        return res.status(400).json({
+          error: `Transisi dari ${existing.status} ke ${requestedStatus} tidak valid.`,
+        });
+      }
+      if (requestedStatus === 'dikerjakan') {
+        const paymentBlocker = blokirMulaiProduksi(existing);
+        if (paymentBlocker) return res.status(409).json({ error: paymentBlocker });
+      }
+    }
     const updated = await storeRepo.updateOrder(code, {
       production_tasks: nextProductionTasks,
       ...(requestedStatus ? { status: requestedStatus } : {}),
@@ -997,6 +1032,8 @@ export function mountAdminRoutes(app: express.Express): void {
     const currentQc = normalizeQcRecord(existing.qc);
     const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc);
     if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
+    const qcEditBlocker = blokirPerubahanQc(existing, parsed);
+    if (qcEditBlocker) return res.status(409).json({ error: qcEditBlocker });
     const updated = await storeRepo.updateOrder(code, { qc: parsed });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
     await storeRepo.addAudit(auth.actor, 'ORDER_QC_UPDATED', code, `qc=${updated.qc.status}`);
@@ -1068,11 +1105,9 @@ export function mountAdminRoutes(app: express.Express): void {
         const code = normalizeCode(raw);
         const order = await storeRepo.getOrderByCode(code);
         if (!order) continue;
-        const paidOk =
-          effectivePaidForBulk === true
-            ? true
-            : order.paid === true || order.payment_status === 'approved';
-        if (!paidOk) {
+        const effectivePaidOrder =
+          effectivePaidForBulk === true ? { ...order, paid: true } : order;
+        if (blokirMulaiProduksi(effectivePaidOrder)) {
           return res.status(409).json({ error: `Pesanan ${code}: pembayaran belum terkonfirmasi.` });
         }
       }
@@ -1084,18 +1119,11 @@ export function mountAdminRoutes(app: express.Express): void {
         const order = await storeRepo.getOrderByCode(code);
         if (!order) continue;
         const [latestProof] = await storeRepo.getOrderProofs(code, 1);
-        if (latestProof && latestProof.status !== 'disetujui') {
-          return res.status(409).json({
-            error: `Pesanan ${code}: proof desain belum disetujui pelanggan.`,
-          });
-        }
-        const workflowBlocker = workflowCompletionBlocker(order.workflow);
-        if (workflowBlocker) {
-          return res.status(409).json({ error: `Pesanan ${code}: ${workflowBlocker}` });
-        }
-        const qcBlocker = qcCompletionBlocker(order.qc);
-        if (qcBlocker) {
-          return res.status(409).json({ error: `Pesanan ${code}: ${qcBlocker}` });
+        const completionBlocker = blokirPenyelesaianSpk(order, {
+          proofStatus: latestProof?.status,
+        });
+        if (completionBlocker) {
+          return res.status(409).json({ error: `Pesanan ${code}: ${completionBlocker}` });
         }
       }
     }

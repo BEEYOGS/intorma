@@ -50,6 +50,23 @@ test('WorkflowPanel menampilkan saran cerdas, gerbang tahap, dan riwayat tahap',
   );
 });
 
+test('mesin SPK terpasang di kartu Studio, panel detail, dan WorkflowPanel', () => {
+  const studio = baca('src/pages/admin/AdminStudioPage.tsx');
+  assert.match(studio, /susunItemMesinSpk\(/);
+  assert.match(studio, /SPK_STAGE_LABEL\[mesin\.tahap\]/);
+  assert.match(studio, /Tahap SPK/);
+  assert.match(studio, /Mesin SPK/);
+  assert.match(studio, /Gerbang SPK/);
+  assert.match(studio, /role="progressbar"/);
+
+  const panel = baca('src/components/ui/WorkflowPanel.tsx');
+  assert.match(panel, /susunItemMesinSpk\(/);
+  assert.match(panel, /SPK_STAGE_LABEL\[mesin\.tahap\]/);
+  assert.match(panel, /Tahap SPK kanonik/);
+  assert.match(panel, /Gerbang SPK/);
+  assert.match(panel, /role="progressbar"/);
+});
+
 test('daftar SPK memakai track grid yang boleh menyusut (tanpa overflow horizontal)', () => {
   const studio = baca('src/pages/admin/AdminStudioPage.tsx');
   assert.match(

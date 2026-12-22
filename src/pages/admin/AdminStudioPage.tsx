@@ -43,6 +43,11 @@ import {
   type SpkInsight,
   type SpkTingkatRisiko,
 } from '../../lib/spk-intelligence';
+import {
+  SPK_STAGE_LABEL,
+  susunItemMesinSpk,
+  type MesinSpkOrder,
+} from '../../lib/spk-engine';
 import type { DesignStage, Order } from '../../lib/types';
 import { useAdminData } from './useAdminData';
 
@@ -180,6 +185,18 @@ export function AdminStudioPage() {
     () => new Map(analisis.items.map((item) => [item.orderCode, item])),
     [analisis],
   );
+  const mesinByCode = useMemo(() => {
+    const map = new Map<string, MesinSpkOrder>();
+    for (const order of activeOrders) {
+      const insight = insightByCode.get(order.code);
+      if (!insight) continue;
+      map.set(
+        order.code,
+        susunItemMesinSpk(order, insight, proofStatusByCode?.[order.code]),
+      );
+    }
+    return map;
+  }, [activeOrders, insightByCode, proofStatusByCode]);
 
   const designers = useMemo(() => {
     const set = new Set<string>();
@@ -253,6 +270,17 @@ export function AdminStudioPage() {
           })
         : null,
     [selectedOrder, proofStatusByCode, orders],
+  );
+  const selectedMesin = useMemo(
+    () =>
+      selectedOrder && selectedInsight
+        ? susunItemMesinSpk(
+            selectedOrder,
+            selectedInsight,
+            proofStatusByCode?.[selectedOrder.code],
+          )
+        : null,
+    [selectedOrder, selectedInsight, proofStatusByCode],
   );
 
   const advance = async (order: Order, to: DesignStage) => {
@@ -521,6 +549,7 @@ export function AdminStudioPage() {
                 const blocker = workflowCompletionBlocker(order.workflow);
                 const folder = folderHref(order.workflow.folder_url);
                 const insight = insightByCode.get(order.code) ?? null;
+                const mesin = mesinByCode.get(order.code) ?? null;
                 const smartDirect = insight ? aksiBisaLangsung(insight) : false;
                 const smartAssign =
                   insight?.aksi.jenis === 'tugaskan' && insight.saranDesainer
@@ -584,6 +613,45 @@ export function AdminStudioPage() {
                             Pemicu: {insight.faktor.slice(0, 3).map((faktor) => faktor.label).join(' · ')}
                           </p>
                         )}
+                      </div>
+                    )}
+                    {mesin && (
+                      <div className="mt-2 min-w-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                          <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                            Tahap SPK
+                          </span>
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                            {mesin.progres}%
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] font-medium">
+                          {SPK_STAGE_LABEL[mesin.tahap]}
+                        </p>
+                        <div
+                          className="mt-1 h-1 overflow-hidden rounded-full bg-[var(--surface-hover)]"
+                          role="progressbar"
+                          aria-label={`Progres SPK ${order.code}`}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={mesin.progres}
+                        >
+                          <div
+                            className="h-full rounded-full bg-[image:var(--gradient-brand)]"
+                            style={{ width: `${mesin.progres}%` }}
+                          />
+                        </div>
+                        <p
+                          className={`mt-1 text-[10px] leading-relaxed ${
+                            mesin.blocker.length > 0
+                              ? 'text-[var(--warning-fg)]'
+                              : 'text-[var(--success-fg)]'
+                          }`}
+                        >
+                          {mesin.blocker.length > 0
+                            ? `${mesin.blocker.length} gerbang belum lolos: ${mesin.blocker[0]}`
+                            : 'Semua gerbang SPK lolos.'}
+                        </p>
                       </div>
                     )}
                     {blocker && order.workflow.design_stage === 'verifikasi' && (
@@ -799,6 +867,77 @@ export function AdminStudioPage() {
                   {selectedInsight.kurang.length > 0 && (
                     <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
                       Kurang: {selectedInsight.kurang.join(', ')}
+                    </p>
+                  )}
+                </section>
+              )}
+
+              {selectedMesin && (
+                <section
+                  aria-labelledby="spk-engine-title"
+                  className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ShieldCheck aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                    <h3 id="spk-engine-title" className="text-sm font-semibold">
+                      Mesin SPK
+                    </h3>
+                    <span className="ml-auto font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      {selectedMesin.progres}% - {SPK_STAGE_LABEL[selectedMesin.tahap]}
+                    </span>
+                  </div>
+                  <div
+                    className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]"
+                    role="progressbar"
+                    aria-label={`Progres SPK ${selectedOrder.code}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={selectedMesin.progres}
+                  >
+                    <div
+                      className="h-full rounded-full bg-[image:var(--gradient-brand)]"
+                      style={{ width: `${selectedMesin.progres}%` }}
+                    />
+                  </div>
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                      Gerbang SPK
+                    </p>
+                    <ul className="mt-1 grid gap-1 sm:grid-cols-2">
+                      {selectedMesin.gerbang.map((gate) => (
+                        <li key={gate.kode} className="flex items-start gap-1.5 text-[11px] leading-relaxed">
+                          {gate.lolos ? (
+                            <CheckCircle2
+                              aria-hidden="true"
+                              className="mt-0.5 size-3.5 shrink-0 text-[var(--success-fg)]"
+                            />
+                          ) : (
+                            <AlertTriangle
+                              aria-hidden="true"
+                              className="mt-0.5 size-3.5 shrink-0 text-[var(--warning-fg)]"
+                            />
+                          )}
+                          <span
+                            className={
+                              gate.lolos
+                                ? 'text-[var(--text-secondary)]'
+                                : 'text-[var(--warning-fg)]'
+                            }
+                          >
+                            <span className="font-medium">{gate.label}:</span> {gate.pesan}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {selectedMesin.transisiSah.length > 0 && (
+                    <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                      Transisi sah: {selectedMesin.transisiSah.map((stage) => SPK_STAGE_LABEL[stage]).join(', ')}
+                    </p>
+                  )}
+                  {selectedMesin.peringatan.length > 0 && (
+                    <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
+                      Peringatan: {selectedMesin.peringatan.join(' ')}
                     </p>
                   )}
                 </section>
