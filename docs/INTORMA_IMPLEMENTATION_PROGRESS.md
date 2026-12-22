@@ -3039,3 +3039,74 @@ Membuat sistem SPK di Studio & SPK lebih cerdas dan dapat diaudit tanpa menambah
 - Chunk produksi `assets/AdminStudioPage-CCxNulQ8.js` (27.018 byte) memuat fitur baru: `SPK Cerdas`, `Prioritas penanganan`, `Analisis SPK Cerdas`, `Urut: Cerdas`, `Tugaskan `, dan kelas `grid-cols-1 gap-3`. Chunk `assets/WorkflowPanel-mQ7jOkGf.js` (28.671 byte) memuat `Saran cerdas`, `Riwayat tahap`, `Riwayat tahap SPK`, `Belum ada perubahan tahap`, dan pesan gerbang `Folder kerja wajib diisi sebelum verifikasi.`
 - Semua verifikasi produksi di atas hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render interaktif Studio di produksi dengan sesi admin nyata belum dilakukan (butuh kredensial produksi); bukti interaksi berasal dari browser lokal dengan salinan data.
 - Setelah addendum ini di-commit dan di-push, `GET /api/health` diverifikasi ulang agar commit dokumentasi juga terkonfirmasi ter-deploy.
+
+---
+
+## Putaran: Mesin SPK terpadu - proyeksi tahap kanonik dan penegakan gerbang di server
+
+### Tujuan
+
+Menyatukan potongan mesin SPK yang selama ini terpisah dan sebagian tidak terpakai (`spk-state-machine.ts`, `spk-intelligence.ts`, `workflow.ts`, `qc.ts`) menjadi satu mesin deterministik `src/lib/spk-engine.ts`, lalu memakai fungsi yang SAMA di UI dan server agar definisi "boleh lanjut" tidak bisa saling bertentangan. Sekaligus menutup tiga celah penegakan yang ditemukan saat pemetaan: endpoint produksi bisa memindahkan status tanpa cek transisi/pembayaran, endpoint QC bisa membuka ulang QC pesanan selesai, dan audit `ORDER_STATUS_CHANGED` dicatat sebelum validasi selesai (audit palsu saat request ditolak).
+
+### Berubah
+
+- `src/lib/spk-engine.ts` (baru, murni tanpa I/O): mesin SPK terpadu.
+  - `proyeksiTahapSpk(order)`: satu tahap kanonik dari data nyata (status, tahap desain + kunci verifikasi, pembayaran, checklist produksi, QC) dengan label dan progres (`SPK_STAGE_LABEL`, `SPK_STAGE_PROGRESS`).
+  - `gerbangSpk(order, { proofStatus })`: lima gerbang (`pembayaran | desain | proof | qc | lapangan`) yang memakai aturan penegakan server (`workflowCompletionBlocker`, `qcCompletionBlocker`, status proof).
+  - `blokirMulaiProduksi` (aturan uang), `blokirPenyelesaianSpk` (proof -> workflow -> QC), `blokirPerubahanQc` (pesanan selesai hanya boleh diubah ke lolos/tidak wajib).
+  - `susunItemMesinSpk`, `evaluasiSpk`, `evaluasiAntreanSpk`: item per pesanan (tahap, transisi sah dari state machine, gerbang, blocker, peringatan pre-flight, aksi cerdas, risiko) dan ringkasan antrean per tahap (`terblokir`, `siapProduksi`).
+- `server/routes/admin.ts`:
+  - `PATCH /api/admin/orders/:code`: gerbang pembayaran dan gerbang penyelesaian memakai `blokirMulaiProduksi`/`blokirPenyelesaianSpk` dengan nilai body efektif (simpan satu-kali tetap sah); audit `ORDER_STATUS_CHANGED` dipindah ke SETELAH update berhasil; field diagnostik lama (`designStage`, `qcStatus`) dipertahankan.
+  - `PATCH /api/admin/orders/:code/production`: perubahan status kini melewati `canTransition` dan gerbang pembayaran `blokirMulaiProduksi` (sebelumnya pintu belakang tanpa cek).
+  - `PATCH /api/admin/orders/:code/qc`: memakai `blokirPerubahanQc` sehingga QC pesanan selesai tidak bisa dibuka ulang dari endpoint ini.
+  - Aksi massal `selesai`/produksi memakai `blokirPenyelesaianSpk`/`blokirMulaiProduksi` dengan format pesan lama (`Pesanan <kode>: ...`).
+  - `GET /api/admin/spk/engine` (baru, `verifyAdminHeader`): mengembalikan `evaluasiAntreanSpk(orders, { proofStatusByCode })` - antrean aktif terurut risiko lengkap dengan tahap kanonik, gerbang, blocker, dan ringkasan.
+- `src/pages/admin/AdminStudioPage.tsx`: peta `mesinByCode` + blok "Tahap SPK" (label, progres bar ARIA, gerbang pertama yang gagal) di setiap kartu SPK, dan bagian "Mesin SPK" di drawer detail (progres, lima gerbang lolos/gagal, transisi sah, peringatan).
+- `src/components/ui/WorkflowPanel.tsx`: blok "Tahap SPK" kanonik (label, progres, chip lima gerbang, blocker pertama) di atas pemilih tahap desain.
+- Tes baru: `src/lib/spk-engine.test.ts` (7 tes: proyeksi tahap, lima gerbang, blokir*, transisi dari state machine, evaluasi satuan, evaluasi antrean) dan 1 tes source-guard di `src/lib/spk-ui.test.ts`; 5 tes integrasi baru di `server/routes/api.integration.test.ts` (endpoint produksi menegakkan transisi + pembayaran, endpoint QC menolak buka ulang pesanan selesai, `GET /api/admin/spk/engine` 401 tanpa sesi lalu proyeksi tahap/gerbang/proof sebelum dan sesudah kerja, audit transisi tidak palsu saat ditolak dan tercatat saat sukses, aksi massal `selesai` menolak proof yang belum disetujui). Total tes naik 13 (967 -> 980). `api/index.js` diregenerasi lewat `npm run build`.
+
+### Dijalankan
+
+- `npm run lint` -> exit 0.
+- `npm test` -> **980 lulus, 0 gagal** (967 + 13 tes baru).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`).
+- Uji mutasi M123-M141 (19 mutasi; semua lewat `scripts/recovery/run-mutation.mjs`, spesifikasi JSON di folder temp luar repo, tiap mutasi dipulihkan otomatis di blok yang sama, `restore-mutations.mjs --check` bersih sebelum/sesudah):
+  - M123 proyeksi tahap menganggap desain siap tanpa kunci verifikasi -> `spk-engine.test.ts` gagal (menggigit).
+  - M124 gerbang proof mengabaikan status revisi pelanggan -> gagal.
+  - M125 `blokirMulaiProduksi` selalu meloloskan -> gagal.
+  - M126 `blokirPenyelesaianSpk` mengabaikan proof menunggu -> gagal.
+  - M127 `blokirPerubahanQc` meloloskan rework pada pesanan selesai -> gagal.
+  - M128 checklist selesai tidak memindahkan tahap ke QC -> gagal (2 gagal).
+  - M129 ringkasan antrean tidak menghitung siap produksi -> gagal.
+  - M130 transisi sah ikut memuat tahap sendiri -> gagal.
+  - M131 endpoint produksi tidak memblokir mulai kerja sebelum bayar -> `api.integration.test.ts` gagal (1 gagal, 23 lulus).
+  - M132 endpoint produksi tidak menolak transisi tidak sah -> gagal.
+  - M133 endpoint QC tidak menolak buka ulang QC pesanan selesai -> gagal.
+  - M134 audit `ORDER_STATUS_CHANGED` dicatat sebelum validasi -> gagal.
+  - M135 endpoint mesin SPK mengabaikan status proof -> gagal.
+  - M136 aksi massal `selesai` mengabaikan gerbang proof -> gagal.
+  - M137 transisi status sukses tidak menulis audit -> gagal.
+  - M138 kartu Studio tidak memakai label tahap kanonik -> `spk-ui.test.ts` gagal.
+  - M139 WorkflowPanel tidak menampilkan blok tahap SPK kanonik -> gagal.
+  - M140 simpan satu-kali lunas+produksi memakai status bayar lama -> `api.integration.test.ts` gagal.
+  - M141 update satuan `selesai` mengabaikan gerbang proof -> gagal.
+  - Semua mutasi diverifikasi menggigit lewat tes, bukan error sintaks/runtime.
+- Setelah pemulihan mutasi, seluruh gerbang dijalankan ulang: `npm run lint` exit 0, `npm test` 980/0, `npm run build` exit 0.
+
+### Belum terbukti
+
+- Mesin SPK adalah **aturan deterministik**, bukan model AI/ML terlatih; bobot risiko tetap warisan SPK Cerdas dan belum divalidasi terhadap data historis produksi.
+- Proyeksi tahap adalah pemetaan heuristik dari status/tahap desain/checklist/QC yang ada; belum ada kolom tahap SPK tersimpan di database (sengaja aditif nol migrasi), jadi kalau data lama tidak konsisten, proyeksinya mengikuti data apa adanya.
+- Endpoint `GET /api/admin/spk/engine` belum dipanggil oleh UI (UI menghitung mesin di klien dari data dashboard yang sama); kontraknya baru diuji lewat integrasi HTTP.
+- Uji integrasi memakai store lokal sementara (bukan Postgres/Neon produksi); perilaku sama diharapkan karena logika murni, tetapi tidak dijalankan terhadap data produksi.
+- Belum diuji di Safari/Firefox, HP fisik, atau pembaca layar; tata letak baru hanya dijaga tes source-guard, bukan E2E browser.
+- Push ke `main` dan bukti deploy produksi (commit di `/api/health`, aset HTML/chunk) dicatat di addendum setelah verifikasi.
+
+### Addendum: bukti deploy produksi `de6a9343`
+
+- Commit fitur `e9335bb` dan commit build `de6a934` (regenerasi `api/index.js`) di-push ke `origin/main` setelah `git fetch origin main` (`922f64c..de6a934`, `PUSH_EXIT=0`). Vercel auto-deploy dari `main`.
+- `GET https://in-torma.vercel.app/api/health?cb=...` (tanpa cache, GET-only) mengembalikan `ok:true`, `db:"postgres"`, `build.commit:"de6a9343"`, `build.builtAt:"2026-12-22T14:33:32.781Z"`, `build.mode:"production"`. Commit tersebut adalah keturunan langsung `e9335bb`, jadi fitur mesin SPK ikut ter-deploy.
+- `GET /` -> HTTP 200, memuat `assets/index-D88fDV6z.js` dan `assets/index-DiwjGa3V.css`; `GET /admin` dan `GET /admin/login` -> HTTP 200.
+- Chunk produksi `assets/AdminStudioPage-jMoovLKt.js` memuat `Tahap SPK`, `Mesin SPK`, `Gerbang SPK`, dan `Transisi sah`; `assets/WorkflowPanel-DDz0MR_h.js` memuat `Tahap SPK kanonik`, `Gerbang SPK`, dan `Tahap SPK`.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render interaktif Studio di produksi dengan sesi admin nyata belum dilakukan (butuh kredensial produksi); bukti interaksi tetap dari tes/integrasi lokal.
+- Setelah addendum ini di-commit dan di-push, `GET /api/health` diverifikasi ulang agar commit dokumentasi juga terkonfirmasi ter-deploy.
