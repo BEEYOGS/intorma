@@ -8658,8 +8658,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "922f64cb",
-		builtAt: "2026-12-22T13:32:03.474Z",
+		commit: "e9335bb6",
+		builtAt: "2026-12-22T14:06:54.743Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
