@@ -2904,3 +2904,10 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Tombol "Tutup menu" `sr-only` di drawer sengaja 1x1px (hanya muncul saat fokus keyboard), bukan target sentuh visual.
 - Perubahan di-commit dan di-push ke `main`; bukti deploy produksi (commit di `/api/health`, aset HTML, GET halaman) dicatat pada addendum setelah verifikasi.
 - Preferensi lipat grup hanya tersimpan di `localStorage` peramban (tidak disinkronkan lintas perangkat).
+
+**Addendum (bukti commit & deploy produksi):** Perubahan di-commit sebagai `5f22566` (`feat(nav): redesain sidebar admin & drawer pelanggan ala YouTube + perbaikan overflow /admin`) dan di-push ke `origin/main`. Vercel auto-deploy dari `main`; `GET https://in-torma.vercel.app/api/health` membalas `ok:true`, `db:"postgres"`, `build.commit:"5f225663"`, `builtAt:"2026-12-22T12:00:31.453Z"`, `mode:"production"`, seluruh gateway `true`. Bukti GET produksi (tanpa menulis data):
+- `/` HTTP 200, `<title>in.torma — Studio Desain & Cetak</title>`, render browser 1296px tanpa overflow (`scrollWidth === clientWidth === 1296`), 0 console error.
+- CSS produksi `assets/index-Drl12TQl.css` (133.819 byte) identik dengan build lokal dan memuat `link-underline-tight`.
+- Chunk `assets/AdminShell-BgU8oFKv.js` (28.072 byte, ukuran sama dengan build lokal `AdminShell-8yGDdqP9.js`) memuat `intorma-admin-nav-groups`, "Cari halaman atau alat", dan seluruh nama grup; bundle utama memuat `intorma-customer-nav-groups`, "Belanja & hitung", "Pesanan & bantuan".
+- `/admin` tanpa sesi mengarah ke `/admin/login` (HTTP 200, `<h1>Masuk Admin</h1>`), 0 console error.
+- Aset utama produksi `assets/index-CNZXbTwr.js` (636.808 byte) berbeda hash dari build lokal (`index-IvC50wXQ.js`) karena pipeline build Vercel; ukuran setara dan fitur baru terverifikasi ada di chunk terkait.
