@@ -2,7 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, Boxes, Crown, Eye, EyeOff, Lock, PenTool, Printer, ShieldCheck } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
-import { setServerWorkspaceRoles, setActiveWorkspaceRole, getWorkspaceHome } from '../../lib/workspace-session';
+import {
+  resolveLoginWorkspace,
+  setServerWorkspaceRoles,
+  setActiveWorkspaceRole,
+  getWorkspaceHome,
+} from '../../lib/workspace-session';
 import { normalizeRole, ROLE_DESCRIPTIONS, ROLE_LABELS, type RoleKey } from '../../lib/rbac';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input } from '../../components/ui/Input';
@@ -72,30 +77,41 @@ export function AdminLoginPage() {
       const res = needsSetup
         ? await api.adminBootstrap(password)
         : await api.adminLogin(password);
-      setAdminToken(res.token);
       const roles = Array.isArray((res as { roles?: unknown }).roles)
         ? ((res as { roles?: unknown[] }).roles || [])
             .map((r) => normalizeRole(r))
             .filter((r): r is RoleKey => Boolean(r))
         : [];
       if (roles.length > 0) {
+        const decision = resolveLoginWorkspace(selectedRole, roles);
+        if (decision.status === 'denied') {
+          // Jangan simpan token / masuk diam-diam ke role lain. Pilihan divisi
+          // harus cocok dengan role akun; tampilkan role yang tersedia.
+          setError(
+            `Akun ini tidak memiliki akses ke workspace ${ROLE_LABELS[decision.selected]}. ` +
+              `Divisi yang tersedia untuk akun ini: ${decision.allowed.map((r) => ROLE_LABELS[r]).join(', ')}.`,
+          );
+          return;
+        }
+        setAdminToken(res.token);
         setServerWorkspaceRoles(roles);
-        // Divisi yang dipilih diutamakan bila akun memang memilikinya;
-        // akun multi-role tetap bisa berpindah dari /workspace.
-        if (selectedRole && roles.includes(selectedRole)) {
-          setActiveWorkspaceRole(selectedRole);
-          navigate(getWorkspaceHome(selectedRole));
-        } else if (roles.length === 1) {
-          setActiveWorkspaceRole(roles[0]);
-          navigate(getWorkspaceHome(roles[0]));
+        if (decision.status === 'enter') {
+          setActiveWorkspaceRole(decision.role);
+          navigate(decision.href);
         } else {
           setActiveWorkspaceRole(null);
-          navigate('/workspace');
+          navigate(decision.href);
         }
       } else {
         // Compat: server lama belum kirim roles.
+        setAdminToken(res.token);
         setServerWorkspaceRoles(null);
-        navigate('/admin');
+        if (selectedRole) {
+          setActiveWorkspaceRole(selectedRole);
+          navigate(getWorkspaceHome(selectedRole));
+        } else {
+          navigate('/admin');
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Password tidak valid.');

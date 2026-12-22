@@ -68,20 +68,73 @@ export function setServerWorkspaceRoles(roles: string[] | null) {
 
 /**
  * Role efektif untuk UI.
- * Prioritas: workspace aktif (jika masih diizinkan) -> role server pertama -> OWNER (compat).
+ * Prioritas: workspace aktif (jika masih diizinkan) -> workspace pertama yang
+ * diizinkan -> OWNER (compat).
  */
 export function getEffectiveWorkspaceRole(): WorkspaceKey {
   const active = getActiveWorkspaceRole();
   const serverRoles = getServerWorkspaceRoles();
-  if (active && (serverRoles.length === 0 || serverRoles.includes(active))) return active;
-  if (serverRoles.length > 0) return serverRoles[0];
-  return 'OWNER';
+  const allowed = getAllowedWorkspaceRoles(serverRoles);
+  if (active && (serverRoles.length === 0 || allowed.includes(active))) return active;
+  return allowed[0] ?? 'OWNER';
 }
 
-/** Role yang diizinkan server untuk akun ini (fallback OWNER untuk admin lama). */
-export function getAllowedWorkspaceRoles(): RoleKey[] {
-  const serverRoles = getServerWorkspaceRoles();
-  return serverRoles.length > 0 ? serverRoles : ['OWNER'];
+/**
+ * Workspace yang boleh dimasuki akun.
+ *
+ * - OWNER di server boleh membuka semua workspace divisi. Workspace hanya
+ *   lensa UI (menu & istilah); izin data tetap berasal dari role server dan
+ *   setiap API tetap dijaga server. Ini juga membuat pilihan divisi di
+ *   halaman login berfungsi untuk akun admin lama (role server OWNER).
+ * - Role lain hanya boleh membuka workspace yang benar-benar dimilikinya.
+ *   Memilih "Owner" di UI tidak pernah memberi role OWNER.
+ * - Tanpa role server (kompatibilitas admin lama) dianggap OWNER saja sampai
+ *   `/api/admin/me` mengisi daftar role.
+ */
+export function getAllowedWorkspaceRoles(
+  serverRoles: readonly RoleKey[] = getServerWorkspaceRoles(),
+): RoleKey[] {
+  if (serverRoles.length === 0) return ['OWNER'];
+  if (serverRoles.includes('OWNER')) return [...ROLE_KEYS];
+  const owned = new Set(serverRoles);
+  return ROLE_KEYS.filter((role) => owned.has(role));
+}
+
+export type LoginWorkspaceDecision =
+  | { status: 'enter'; role: WorkspaceKey; href: string }
+  | { status: 'choose'; href: '/workspace' }
+  | { status: 'denied'; selected: WorkspaceKey; allowed: WorkspaceKey[]; href: '/admin/login' };
+
+/**
+ * Tentukan tujuan setelah login berdasarkan divisi yang dipilih pengguna dan
+ * role yang dikembalikan server.
+ *
+ * Pilihan divisi tidak pernah menjadi bukti akses: bila tidak cocok dengan
+ * role akun, hasilnya `denied` agar halaman login menampilkan pesan jelas —
+ * bukan diam-diam mengarahkan ke halaman Owner.
+ */
+export function resolveLoginWorkspace(
+  selectedRole: WorkspaceKey | null,
+  rawServerRoles: readonly (string | null | undefined)[],
+): LoginWorkspaceDecision {
+  const serverRoles = rawServerRoles
+    .map((role) => normalizeRole(role))
+    .filter((role): role is RoleKey => Boolean(role));
+  const allowed = getAllowedWorkspaceRoles(serverRoles);
+  if (selectedRole) {
+    if (!allowed.includes(selectedRole)) {
+      return { status: 'denied', selected: selectedRole, allowed, href: '/admin/login' };
+    }
+    return { status: 'enter', role: selectedRole, href: getWorkspaceHome(selectedRole) };
+  }
+  // Setup awal/bootstrap tidak menampilkan pilihan divisi.
+  if (serverRoles.length === 1) {
+    return { status: 'enter', role: serverRoles[0], href: getWorkspaceHome(serverRoles[0]) };
+  }
+  if (serverRoles.length > 1) {
+    return { status: 'choose', href: '/workspace' };
+  }
+  return { status: 'enter', role: 'OWNER', href: getWorkspaceHome('OWNER') };
 }
 
 export function getAvailableWorkspaces(roles?: readonly RoleKey[]): WorkspaceOption[] {

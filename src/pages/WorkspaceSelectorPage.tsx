@@ -1,14 +1,15 @@
 import React from 'react';
 import { ArrowRight, Briefcase, Palette, PackageCheck, Shield, Wrench } from 'lucide-react';
 import { AppLink, useApp } from '../lib/router';
-import { getAdminToken } from '../lib/api';
+import { api, getAdminToken } from '../lib/api';
 import { BrandLogo } from '../components/ui/BrandLogo';
-import { ROLE_LABELS, type RoleKey } from '../lib/rbac';
+import { normalizeRole, ROLE_LABELS, type RoleKey } from '../lib/rbac';
 import {
   getActiveWorkspaceRole,
   getAvailableWorkspaces,
   getAllowedWorkspaceRoles,
   setActiveWorkspaceRole,
+  setServerWorkspaceRoles,
 } from '../lib/workspace-session';
 
 const ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> = {
@@ -23,13 +24,34 @@ export function WorkspaceSelectorPage() {
   const { navigate } = useApp();
   const token = getAdminToken();
   const active = getActiveWorkspaceRole();
+  const [allowedRoles, setAllowedRoles] = React.useState<RoleKey[]>(() => getAllowedWorkspaceRoles());
 
   React.useEffect(() => {
-    if (!token) navigate('/admin/login');
+    if (!token) {
+      navigate('/admin/login');
+      return;
+    }
+    let alive = true;
+    // Segarkan role dari server agar daftar workspace tidak bergantung pada
+    // cache localStorage (mis. setelah role diubah Owner lain).
+    api
+      .adminMe()
+      .then((me) => {
+        if (!alive) return;
+        const roles = (Array.isArray(me.roles) ? me.roles : [])
+          .map((role) => normalizeRole(role))
+          .filter((role): role is RoleKey => Boolean(role));
+        if (roles.length > 0) {
+          setServerWorkspaceRoles(roles);
+          setAllowedRoles(getAllowedWorkspaceRoles(roles));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
   }, [token, navigate]);
 
-  // Daftar workspace berasal dari role server (fallback OWNER untuk kompatibilitas lama).
-  const allowedRoles = getAllowedWorkspaceRoles();
   const available = getAvailableWorkspaces(allowedRoles);
 
   const choose = (role: RoleKey, href: string) => {
@@ -92,8 +114,8 @@ export function WorkspaceSelectorPage() {
         </div>
 
         <p className="mt-6 text-xs text-[var(--text-muted)]">
-          Catatan fase 1: assignment role server-side masih memakai kompatibilitas admin lama (OWNER).
-          Pembatasan final akan aktif setelah membership role di database dihubungkan ke akun.
+          Owner dapat membuka semua workspace divisi; role lain hanya workspace yang dimilikinya.
+          Pilihan workspace hanya mengatur menu yang tampil — izin data tetap divalidasi server.
         </p>
       </div>
     </div>
