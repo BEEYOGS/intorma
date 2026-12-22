@@ -859,6 +859,17 @@ html.dark {
   }
 
   /*
+   * Varian untuk teks tautan lebih kecil (12-16px), mis. tautan bantuan
+   * WhatsApp di footer drawer pelanggan. -12px hanya memberi 16 + 24 = 40px
+   * (diukur 39,5px di Chromium). -16px memberi 16 + 32 = 48px (>= 44px)
+   * tanpa menggeser tata letak karena hanya memperluas ::before.
+   */
+  .link-underline-tight::before {
+    top: -16px;
+    bottom: -16px;
+  }
+
+  /*
    * HIG "Comfortable touch targets" menghitung SATU target per baris pilihan,
    * bukan per kotak 17x17. Label paket di /order sudah 439x41 dan seluruh
    * baris itu memang bisa diketuk, jadi 44px tinggal kurang 3px tinggi.

@@ -3,13 +3,21 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  Calculator,
+  ChevronDown,
+  CircleHelp,
   Heart,
+  Home,
+  LayoutGrid,
   Menu,
   MessageSquare,
   Minus,
   Moon,
+  PackageSearch,
   Plus,
+  PlusSquare,
   ShoppingBag,
+  Star,
   Sun,
   Trash2,
   X,
@@ -20,6 +28,7 @@ import { InboxButtons } from './InboxButtons';
 import { BrandLogo } from '../ui/BrandLogo';
 import { formatWaDisplay, rupiah, waHref } from '../../lib/format';
 import { CART_MAX_QTY } from '../../lib/cart';
+import { useCollapsedGroups } from '../../lib/use-collapsed-groups';
 import {
   Dialog,
   DialogClose,
@@ -38,14 +47,45 @@ const NAV_LINKS = [
   { href: '/faq', label: 'FAQ' },
 ] as const;
 
-const MOBILE_LINKS = [
-  { href: '/katalog', label: 'Katalog layanan', hint: 'Semua layanan siap dipesan' },
-  { href: '/order', label: 'Buat pesanan', hint: 'Spesifikasi & estimasi otomatis' },
-  { href: '/kalkulator', label: 'Kalkulator cetak', hint: 'Hitung per m² dan per lembar' },
-  { href: '/lacak', label: 'Lacak pesanan', hint: 'Status produksi & pembayaran' },
-  { href: '/ulasan', label: 'Ulasan klien', hint: 'Cerita dari pelanggan' },
-  { href: '/faq', label: 'Pertanyaan umum', hint: 'Harga, file, pembayaran' },
+/**
+ * Drawer seluler dikelompokkan seperti sidebar YouTube: "Beranda" sebagai
+ * pill utama, lalu grup yang bisa dilipat dengan ikon berwarna + chevron dan
+ * garis konektor vertikal untuk anak-anaknya.
+ */
+const MOBILE_SECTIONS = [
+  {
+    id: 'belanja',
+    label: 'Belanja & hitung',
+    icon: LayoutGrid,
+    color: 'var(--accent)',
+    soft: 'color-mix(in srgb, var(--accent) 16%, transparent)',
+    links: [
+      { href: '/katalog', label: 'Katalog layanan', hint: 'Semua layanan siap dipesan', icon: LayoutGrid },
+      { href: '/order', label: 'Buat pesanan', hint: 'Spesifikasi & estimasi otomatis', icon: PlusSquare },
+      { href: '/kalkulator', label: 'Kalkulator cetak', hint: 'Hitung per m² dan per lembar', icon: Calculator },
+    ],
+  },
+  {
+    id: 'bantuan',
+    label: 'Pesanan & bantuan',
+    icon: PackageSearch,
+    color: 'var(--info)',
+    soft: 'color-mix(in srgb, var(--info) 16%, transparent)',
+    links: [
+      { href: '/lacak', label: 'Lacak pesanan', hint: 'Status produksi & pembayaran', icon: PackageSearch },
+      { href: '/ulasan', label: 'Ulasan klien', hint: 'Cerita dari pelanggan', icon: Star },
+      { href: '/faq', label: 'Pertanyaan umum', hint: 'Harga, file, pembayaran', icon: CircleHelp },
+    ],
+  },
 ] as const;
+
+const MOBILE_SECTION_IDS = MOBILE_SECTIONS.map((section) => section.id);
+const CUSTOMER_NAV_STORAGE_KEY = 'intorma-customer-nav-groups';
+
+function isMobileLinkActive(pathname: string, href: string) {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(href + '/');
+}
 
 function cx(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(' ');
@@ -66,6 +106,15 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const activeMobileSection =
+    MOBILE_SECTIONS.find((section) =>
+      section.links.some((link) => isMobileLinkActive(location.pathname, link.href)),
+    )?.id ?? null;
+  const {
+    toggle: toggleMobileGroup,
+    isCollapsed: isMobileGroupCollapsed,
+  } = useCollapsedGroups(CUSTOMER_NAV_STORAGE_KEY, MOBILE_SECTION_IDS, activeMobileSection);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -386,40 +435,100 @@ export function Header() {
         <DialogDescription className="sr-only">
           Navigasi utama in.torma untuk perangkat seluler.
         </DialogDescription>
-          <div className="shell flex min-h-full flex-col py-6">
-            <nav aria-label="Navigasi seluler" className="flex flex-col">
-              {MOBILE_LINKS.map((item, index) => {
-                const active =
-                  location.pathname === item.href ||
-                  location.pathname.startsWith(item.href + '/');
-                return (
-                  <AppLink
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    aria-current={active ? 'page' : undefined}
-                    className="group flex items-center justify-between gap-4 border-b border-[var(--border)] py-5"
-                  >
-                    <span className="flex min-w-0 items-baseline gap-4">
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--accent)]">
-                        {String(index + 1).padStart(2, '0')}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block font-display text-2xl font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
-                          {item.label}
+          <div className="shell flex min-h-full flex-col py-5">
+            <nav aria-label="Navigasi seluler" className="space-y-3">
+              <AppLink
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                aria-current={location.pathname === '/' ? 'page' : undefined}
+                className={cx(
+                  'relative flex items-center gap-3 rounded-full px-3 py-2.5 text-sm transition-colors before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[\'\']',
+                  location.pathname === '/'
+                    ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg)] shadow-[var(--shadow-soft)]'
+                    : 'font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]',
+                )}
+              >
+                <Home aria-hidden="true" className="size-[18px] shrink-0" />
+                <span>Beranda</span>
+              </AppLink>
+
+              <div className="space-y-2 border-t border-[var(--border)] pt-3">
+                {MOBILE_SECTIONS.map((section) => {
+                  const SectionIcon = section.icon;
+                  const expanded = !isMobileGroupCollapsed(section.id);
+                  const panelId = `navigasi-mobile-${section.id}`;
+                  const containsActive = section.links.some((link) =>
+                    isMobileLinkActive(location.pathname, link.href),
+                  );
+                  return (
+                    <div key={section.id} className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleMobileGroup(section.id)}
+                        aria-expanded={expanded}
+                        aria-controls={panelId}
+                        className="flex w-full items-center gap-3 rounded-full px-2.5 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full"
+                          style={{ backgroundColor: section.soft, color: section.color }}
+                        >
+                          <SectionIcon className="size-4" />
                         </span>
-                        <span className="mt-1 block text-xs text-[var(--text-secondary)]">
-                          {item.hint}
-                        </span>
-                      </span>
-                    </span>
-                    <ArrowUpRight
-                      aria-hidden="true"
-                      className="size-5 shrink-0 text-[var(--text-muted)] transition-[transform,color] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--accent)]"
-                    />
-                  </AppLink>
-                );
-              })}
+                        <span className="min-w-0 flex-1 truncate">{section.label}</span>
+                        {!expanded && containsActive ? (
+                          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+                        ) : null}
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`size-4 shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${
+                            expanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      <div id={panelId} hidden={!expanded} className="relative ml-6 space-y-0.5 pl-4">
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute bottom-2 left-0 top-2 w-px bg-[var(--border)]"
+                        />
+                        {section.links.map((item) => {
+                          const Icon = item.icon;
+                          const active = isMobileLinkActive(location.pathname, item.href);
+                          return (
+                            <AppLink
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setMobileOpen(false)}
+                              aria-current={active ? 'page' : undefined}
+                              className={`relative flex items-center gap-3 rounded-full px-3 py-2 transition-colors ${
+                                active
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
+                                  : 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                              }`}
+                            >
+                              {active && (
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -left-4 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg)]"
+                                />
+                              )}
+                              <Icon aria-hidden="true" className="size-[18px] shrink-0" />
+                              <span className="min-w-0">
+                                <span className="block text-sm font-medium">{item.label}</span>
+                                <span className="mt-0.5 block text-[11px] text-[var(--text-secondary)]">
+                                  {item.hint}
+                                </span>
+                              </span>
+                            </AppLink>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </nav>
 
             <div className="mt-6 grid grid-cols-2 gap-2">
@@ -490,7 +599,7 @@ export function Header() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="link-underline font-medium text-[var(--text-primary)]"
+                  className="link-underline link-underline-tight font-medium text-[var(--text-primary)]"
                 >
                   WhatsApp {formatWaDisplay(bootstrap.settings.waNumber)}
                 </a>

@@ -76,6 +76,19 @@ test('.link-underline memberi area 44px untuk teks 20px', () => {
   assert.ok(/left:\s*-8px/.test(blok), 'perluasan horizontal harus tetap -8px agar tidak menabrak tetangga');
 });
 
+test('.link-underline-tight memberi area 44px untuk teks kecil (16px)', () => {
+  /*
+   * Tautan bantuan WhatsApp di footer drawer pelanggan memakai `text-xs`
+   * (line-height 16px). Diukur di Chromium: `.link-underline` saja hanya
+   * 39,5px area tangkap (16 + 2x12). Varian ketat memakai -16px -> 48px.
+   */
+  const blok = aturan('.link-underline-tight::before');
+  const perluas = insetVertikal(blok);
+  const tinggiTeks = 16;
+  const area = tinggiTeks + 2 * perluas;
+  assert.ok(area >= 44, `.link-underline-tight: ${tinggiTeks} + 2x${perluas} = ${area}px < 44px`);
+});
+
 test('.btn-sm memberi area 44px untuk tinggi terukur 40px', () => {
   /*
    * `.btn-sm` menetapkan height 2.25rem (36px), tetapi kelas `h-10` di

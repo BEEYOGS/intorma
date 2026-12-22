@@ -2849,3 +2849,58 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 **Addendum (bulk limit):** `POST /api/admin/orders/bulk` sekarang menolak payload >100 kode (400 "Maksimal 100 pesanan per aksi massal") sebelum lookup DB. Tes integrasi baru + mutasi (kondisi dimatikan -> 200 lolos, dipulihkan). Gerbang: lint 0, test 931/0, build 0.
 
 **Addendum (bulk workflow gate):** Tes integrasi baru mem-pin bahwa bulk `selesai` ditolak bila workflow/desain belum siap (409, pesan menyebut kode+alasan). Mutasi: gate workflow bulk dimatikan -> pesan berubah jadi blocker QC (tes gagal), dipulihkan. Gerbang: lint 0, test 932/0, build 0.
+
+---
+
+## Putaran: redesain navigasi bergaya sidebar YouTube + perbaikan overflow `/admin`
+
+### Berubah
+
+- `src/components/layout/admin-nav.ts`: tambah `ADMIN_PRIMARY_NAV_KEYS` (empat pill utama: Pesanan, Pembayaran, Inventaris, Pesan pelanggan — sejajar bottom nav) dan `ADMIN_NAV_GROUP_META` (ikon + warna token per grup: Pemilik `--warning`, Produksi `--accent`, Operasional `--info`, Pertumbuhan `--success`, Pengelolaan `--text-secondary`; latar ikon `color-mix` lembut). `ADMIN_NAV` dan `ADMIN_NAV_GROUPS` tidak berubah; semua key/href lama tetap ada. Tipe `icon` diperlebar menerima `strokeWidth`.
+- `src/lib/nav-groups.ts` (baru): helper murni status lipat `parseCollapsedGroups`, `toggleCollapsedGroup`, `withGroupExpanded`, `isGroupCollapsed`, `readCollapsedGroups`, `writeCollapsedGroups`. Semantik peta: `{ [grup]: true }` = dilipat; grup absen = terbuka (default). Aman terhadap JSON rusak, nilai non-boolean, dan `localStorage` yang melempar.
+- `src/lib/use-collapsed-groups.ts` (baru): hook `useCollapsedGroups(storageKey, groups, activeGroup?)` — persistensi localStorage + auto-buka grup yang memuat halaman aktif.
+- `src/components/layout/AdminShell.tsx`: sidebar admin ditata ulang mengikuti referensi gaya YouTube — tombol cari pill "Cari halaman atau alat" (Ctrl K), empat pill utama `rounded-full` (aktif = pill terang `bg-[var(--text-primary)] text-[var(--bg)]` di tema gelap), lima grup lipat dengan ikon berwarna + chevron berputar + `aria-expanded`/`aria-controls`, anak grup menjorok dengan **garis konektor vertikal** + titik aktif `bg-[var(--accent)]` dan pill `bg-[var(--accent-soft)]`. Status lipat tersimpan di `localStorage['intorma-admin-nav-groups']`. Avatar peran dipertahankan (tautan `/workspace`) dan diberi titik status biru `bg-[var(--info)]` ala live dot. Aksi bawah (tema, Lihat Toko, Keluar), header, dan bottom nav portal tidak berubah kontraknya.
+- `src/components/layout/Header.tsx`: drawer pelanggan seluler kini punya pill utama "Beranda" + dua grup lipat ("Belanja & hitung": `/katalog`, `/order`, `/kalkulator`; "Pesanan & bantuan": `/lacak`, `/ulasan`, `/faq`) dengan ikon, chevron, garis konektor, status tersimpan di `localStorage['intorma-customer-nav-groups']`, auto-buka grup aktif, dan tombol grup tertutup menampilkan titik penanda bila memuat halaman aktif. Keenam URL lama tetap; CTA/aksi/tema tidak diubah; nav desktop (`NAV_LINKS`) tidak disentuh. Tautan bantuan WhatsApp di footer drawer (`text-xs`) diberi varian `link-underline-tight` agar area sentuhnya >= 44px (sebelumnya 39,5px).
+- `src/index.css`: tambah modifier `.link-underline-tight::before` (`top/bottom: -16px`) untuk tautan teks kecil; memberi area tangkap 16 + 32 = 48px tanpa menggeser tata letak. `.link-underline` untuk teks 20px tidak berubah.
+- `src/pages/admin/AdminOrdersPage.tsx`: **perbaikan overflow nyata `/admin`**. Sebelumnya delapan filter + pencarian dipaksa dalam satu baris `flex` tanpa wrap; diukur di 1296x888 `documentElement.scrollWidth = 1626` vs `clientWidth = 1296`. Kini filter memakai grid membungkus `grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6` dengan tiap kontrol `w-full min-w-0`; pencarian di baris sendiri (`sm:max-w-sm`); tombol hapus rentang tanggal `col-span-2 sm:col-span-1`; toggle Tabel/Papan menyembunyikan label di layar sempit, punya `aria-label`/`aria-pressed`/`title`; padding header admin `px-3 sm:px-6` + jarak `gap-2 sm:gap-3` (memperbaiki sisa overflow 20px di 320px).
+- Tes baru: `src/lib/nav-groups.test.ts` (4 tes), `src/lib/nav-redesign.test.ts` (4 tes), dan 1 tes tambahan di `src/lib/touch-target-44.test.ts` untuk `.link-underline-tight`; assertion guard tautan WA ditambah di `nav-redesign.test.ts`. `api/index.js` diregenerasi lewat `npm run build` (hanya metadata build + `builtAt`).
+
+### Dijalankan
+
+- `npm run lint` -> exit 0.
+- `npm test` -> **941 lulus, 0 gagal** (sebelumnya 932; +9 tes baru).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`).
+- Browser lokal (Chromium via tab OpenCode, pengukuran di iframe `/admin` dan `/`):
+  - Overflow `/admin`: `scrollWidth === clientWidth` di 320, 390, 768, 1024, 1280, 1296, 1440 (sebelum perbaikan di 1296: 1626 vs 1296; di 320 sempat 340 vs 320 lalu diperbaiki).
+  - Sidebar admin di 1280: pill utama aktif "Pesanan" berlatar `rgb(250, 250, 250)`, teks `rgb(9, 9, 11)`, radius pill; 5 tombol grup masing-masing 44px; uji 35 elemen interaktif `aside` (termasuk `::before`) -> 0 di bawah 44px.
+  - Lipat/buka: klik grup "Produksi" -> `aria-expanded="false"`, panel `hidden`, `localStorage` `{"Produksi":true}`; isi `localStorage` dengan `{"Produksi":true}` lalu buka `/admin/studio` -> grup auto-buka, anak aktif "Studio & SPK" (`aria-current="page"`, latar `rgba(254, 80, 13, 0.16)`, teks `rgb(255, 115, 51)`), konektor `1px` tinggi ~300px, titik aktif 8px. Navigasi SPA klik "Studio & SPK" -> URL `/admin/studio`, `<h1>Studio & SPK</h1>`, grup tetap terbuka.
+  - Drawer pelanggan di 390 & 320: `scrollWidth === clientWidth`; "Beranda" `aria-current="page"`; dua grup punya `aria-expanded`/`aria-controls` dengan panel ada; konektor 1px; lipat "Belanja & hitung" -> `{"belanja":true}`; `/faq` dengan `bantuan` tersimpan terlipat -> grup auto-buka, "Pertanyaan umum" aktif `rgba(254, 80, 13, 0.16)`; klik tautan FAQ di drawer -> navigasi SPA ke `/faq`, drawer tertutup.
+  - Tema terang di `/admin/studio`: `aside` `rgb(244, 244, 245)`, teks utama `rgb(9, 9, 11)`, anak aktif `rgb(154, 52, 18)` di atas `rgba(194, 65, 12, 0.1)`; tanpa overflow di 1280.
+  - Area sentuh tautan bantuan WhatsApp di drawer (390px): `::before` terhitung `top/bottom: -16px`; `elementFromPoint` menangkap tautan pada -15..+17px di sekitar kotak teks 16px (area efektif 48px). Satu-satunya kontrol terukur < 44px yang tersisa hanyalah tombol `sr-only` "Tutup menu" (1px, hanya tampil saat fokus keyboard).
+  - Console error tab browser: 0.
+- Uji mutasi (semua lewat `scripts/recovery/run-mutation.mjs`, spesifikasi di folder temp di luar repo, pulih otomatis + hash 5 berkas sumber dibandingkan sebelum/sesudah = identik):
+  - M87 `parseCollapsedGroups` menerima nilai truthy non-boolean -> `nav-groups.test.ts` gagal (menggigit).
+  - M88 `toggleCollapsedGroup` memutasi objek lama -> gagal (menggigit).
+  - M89 `withGroupExpanded` selalu membuat objek baru -> gagal (menggigit).
+  - M90 `readCollapsedGroups` tidak menangkap `localStorage` melempar -> gagal (menggigit).
+  - M91 `AdminShell` berhenti auto-buka grup aktif -> `nav-redesign.test.ts` gagal (menggigit).
+  - M92 pill utama aktif admin kembali ke aksen oranye -> gagal (menggigit).
+  - M93 garis konektor anak grup admin dihapus -> gagal (menggigit).
+  - M94 href `/faq` di drawer pelanggan diubah -> gagal (menggigit).
+  - M95 drawer pelanggan berhenti auto-buka grup aktif -> gagal (menggigit).
+  - M96 toolbar filter `/admin` kembali flex satu baris -> gagal (menggigit).
+  - M97 `ADMIN_PRIMARY_NAV_KEYS` kehilangan Inventaris & Pesan -> gagal (menggigit).
+  - M98 area sentuh 44px (`before:h-11`) anak grup admin dihapus -> `touch-target-44.test.ts` gagal (menggigit).
+  - M99 tautan bantuan WhatsApp kembali tanpa `link-underline-tight` -> `nav-redesign.test.ts` gagal (menggigit).
+  - M100 `.link-underline-tight` dilemahkan ke -8px (32px < 44px) -> `touch-target-44.test.ts` gagal (menggigit).
+- `node scripts/recovery/restore-mutations.mjs --check` -> "tidak ada sisa mutasi".
+- Regresi penjaga lama ikut dijalankan dan hijau: `touch-target-44`, `admin-sidebar-badge`, `admin-sidebar-overlap`, `ui-nav-scrollbar`, `ui-ux-hardening`, `admin-headings`, `mobile-bottom-nav`, `accent-repo-guard`, `gambar/ui-gambar`.
+
+### Belum terbukti
+
+- **Hanya diuji di Chromium lokal** (iframe probe di dalam tab OpenCode). Belum diuji di Safari/Firefox, HP fisik, atau pembaca layar nyata (NVDA/VoiceOver/TalkBack).
+- Audit aksesibilitas otomatis (axe/Lighthouse) belum dijalankan; kontras mengandalkan tes token yang ada + pembacaan computed style, bukan audit WCAG menyeluruh.
+- Peran selain `OWNER` (ADMIN/DESIGNER/PRODUCTION/INVENTORY_QC) belum diuji visual di browser; logika `canAccessNavKey` tidak diubah, hanya pemisahan pill utama vs anak grup.
+- Tombol "Tutup menu" `sr-only` di drawer sengaja 1x1px (hanya muncul saat fokus keyboard), bukan target sentuh visual.
+- Perubahan di-commit dan di-push ke `main`; bukti deploy produksi (commit di `/api/health`, aset HTML, GET halaman) dicatat pada addendum setelah verifikasi.
+- Preferensi lipat grup hanya tersimpan di `localStorage` peramban (tidak disinkronkan lintas perangkat).

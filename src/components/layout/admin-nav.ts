@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ClipboardList,
   Crown,
+  Factory,
   FileSpreadsheet,
   FlaskConical,
   Layers3,
@@ -21,6 +22,7 @@ import {
   Sticker,
   Store,
   Tag,
+  TrendingUp,
   UsersRound,
   Wallet,
   Wand2,
@@ -58,12 +60,60 @@ export interface AdminNavItem {
   href: string;
   label: string;
   group: string;
-  icon: ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
   /** Kata kunci untuk command palette. */
   keywords?: string[];
 }
 
 export const ADMIN_NAV_GROUPS = ['Pemilik', 'Produksi', 'Operasional', 'Pertumbuhan', 'Pengelolaan'] as const;
+export type AdminNavGroup = (typeof ADMIN_NAV_GROUPS)[number];
+
+/**
+ * Empat halaman operasional harian yang tampil sebagai pill utama di puncak
+ * sidebar (padanan "Beranda / Shorts" pada sidebar YouTube). Sisanya masuk ke
+ * grup yang bisa dilipat di bawahnya. Urutan mengikuti bottom nav seluler.
+ */
+export const ADMIN_PRIMARY_NAV_KEYS = ['orders', 'payments', 'inventory', 'messages'] as const;
+
+export interface AdminNavGroupMeta {
+  icon: ComponentType<{ className?: string; strokeWidth?: number }>;
+  /** Warna ikon grup (token tema agar kontras di terang & gelap). */
+  color: string;
+  /** Latar lembut di belakang ikon grup. */
+  soft: string;
+}
+
+/**
+ * Ikon + warna per grup. Sebagian grup memakai warna merek (seperti ikon
+ * berwarna di sidebar YouTube), bukan semuanya monokrom.
+ */
+export const ADMIN_NAV_GROUP_META: Record<AdminNavGroup, AdminNavGroupMeta> = {
+  Pemilik: {
+    icon: Crown,
+    color: 'var(--warning)',
+    soft: 'color-mix(in srgb, var(--warning) 16%, transparent)',
+  },
+  Produksi: {
+    icon: Factory,
+    color: 'var(--accent)',
+    soft: 'color-mix(in srgb, var(--accent) 16%, transparent)',
+  },
+  Operasional: {
+    icon: ClipboardList,
+    color: 'var(--info)',
+    soft: 'color-mix(in srgb, var(--info) 16%, transparent)',
+  },
+  Pertumbuhan: {
+    icon: TrendingUp,
+    color: 'var(--success)',
+    soft: 'color-mix(in srgb, var(--success) 16%, transparent)',
+  },
+  Pengelolaan: {
+    icon: Settings2,
+    color: 'var(--text-secondary)',
+    soft: 'color-mix(in srgb, var(--text-secondary) 14%, transparent)',
+  },
+};
 
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   {

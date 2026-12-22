@@ -675,19 +675,25 @@ export function AdminOrdersPage() {
           <button
             type="button"
             onClick={() => setViewMode('table')}
-            className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+            aria-label="Tampilan tabel"
+            title="Tampilan tabel"
+            aria-pressed={viewMode === 'table'}
+            className={`inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors sm:px-2.5 ${
               viewMode === 'table'
                 ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Table2 className="size-3.5" />
-            <span>Tabel</span>
+            <span className="hidden sm:inline">Tabel</span>
           </button>
           <button
             type="button"
             onClick={() => setViewMode('board')}
-            className={`inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+            aria-label="Tampilan papan produksi"
+            title="Tampilan papan produksi"
+            aria-pressed={viewMode === 'board'}
+            className={`inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors sm:px-2.5 ${
               viewMode === 'board'
                 ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -695,7 +701,6 @@ export function AdminOrdersPage() {
           >
             <Columns3 className="size-3.5" />
             <span className="hidden sm:inline">Papan Produksi</span>
-            <span className="sm:hidden">Papan</span>
           </button>
         </div>
         </div>
@@ -864,8 +869,8 @@ export function AdminOrdersPage() {
           )}
 
           {/* Filter & Search Bar */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-1 overflow-x-auto pb-1">
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-1">
               {filterTabs.map((t) => (
                 <button
                   key={t.key}
@@ -882,21 +887,27 @@ export function AdminOrdersPage() {
               ))}
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-2">
+            <div className="min-w-0 space-y-2">
+              {/*
+                Sebelumnya delapan filter + pencarian dipaksa dalam satu baris
+                flex tanpa wrap. Di 1296px (sidebar 240px) baris itu melebar
+                ke 1342px dan mendorong seluruh halaman jadi 1626px. Grid yang
+                membungkus membuat tiap kontrol menyusut/bertumpuk rapi.
+              */}
+              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
                 <Input
                   value={dateQuery}
                   onChange={(e) => applyDateQuery(e.target.value)}
                   placeholder="Tanggal 051226"
                   aria-label="Filter tanggal, contoh 051226"
                   hasError={dateInvalid}
-                  className="h-9 w-32 font-mono text-xs"
+                  className="h-9 w-full min-w-0 font-mono text-xs"
                 />
                 <Select
                   value={serviceFilter}
                   onChange={(e) => setServiceFilter(e.target.value)}
                   aria-label="Filter layanan"
-                  className="h-9 w-36 text-xs"
+                  className="h-9 w-full min-w-0 text-xs"
                 >
                   <option value="semua">Semua item</option>
                   {serviceOptions.map((service) => (
@@ -907,7 +918,7 @@ export function AdminOrdersPage() {
                   value={picFilter}
                   onChange={(e) => setPicFilter(e.target.value)}
                   aria-label="Filter desainer"
-                  className="h-9 w-32 text-xs"
+                  className="h-9 w-full min-w-0 text-xs"
                 >
                   <option value="semua">Semua PIC</option>
                   {picOptions.map((pic) => (
@@ -918,7 +929,7 @@ export function AdminOrdersPage() {
                   value={orderTypeFilter}
                   onChange={(e) => setOrderTypeFilter(e.target.value as any)}
                   aria-label="Filter sumber order"
-                  className="h-9 w-36 text-xs"
+                  className="h-9 w-full min-w-0 text-xs"
                 >
                   <option value="all">Semua sumber</option>
                   <option value="ONLINE">Online</option>
@@ -929,7 +940,7 @@ export function AdminOrdersPage() {
                   value={fileStatusFilter}
                   onChange={(e) => setFileStatusFilter(e.target.value as any)}
                   aria-label="Filter status file"
-                  className="h-9 w-36 text-xs"
+                  className="h-9 w-full min-w-0 text-xs"
                 >
                   <option value="all">Semua file</option>
                   <option value="belum_ada">File belum ada</option>
@@ -942,7 +953,7 @@ export function AdminOrdersPage() {
                   value={priorityFilter}
                   onChange={(e) => setPriorityFilter(e.target.value as any)}
                   aria-label="Filter prioritas"
-                  className="h-9 w-32 text-xs"
+                  className="h-9 w-full min-w-0 text-xs"
                 >
                   <option value="all">Semua prioritas</option>
                   <option value="urgent">Urgent</option>
@@ -952,7 +963,7 @@ export function AdminOrdersPage() {
                   value={paymentStatusFilter}
                   onChange={(e) => setPaymentStatusFilter(e.target.value as any)}
                   aria-label="Filter status pembayaran"
-                  className="h-9 w-36 text-xs"
+                  className="h-9 w-full min-w-0 text-xs"
                 >
                   <option value="all">Semua pembayaran</option>
                   <option value="lunas">Lunas</option>
@@ -968,7 +979,7 @@ export function AdminOrdersPage() {
                     else applyDatePreset(next);
                   }}
                   aria-label="Pilih rentang tanggal cepat"
-                  className="h-9 w-32 text-xs"
+                  className="h-9 w-full min-w-0 text-xs"
                 >
                   <option value="">Tanggal</option>
                   {DATE_PRESETS.map((preset) => (
@@ -981,21 +992,21 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={clearDateFilter}
-                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border)] px-2 py-1.5 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+                    className="col-span-2 inline-flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-[var(--border)] px-2 py-1.5 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] sm:col-span-1"
                     title="Hapus filter tanggal"
                   >
-                    <X className="size-3" />
-                    {rangeLabel(dateFrom, dateTo)}
+                    <X className="size-3 shrink-0" />
+                    <span className="truncate">{rangeLabel(dateFrom, dateTo)}</span>
                   </button>
                 )}
               </div>
-              <div className="relative w-full lg:w-72">
+              <div className="relative w-full min-w-0 sm:max-w-sm">
                 <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[var(--text-muted)]" />
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Cari kode, nama, atau WA..."
-                  className="pl-9 h-9 text-xs"
+                  className="pl-9 h-9 w-full text-xs"
                 />
               </div>
             </div>

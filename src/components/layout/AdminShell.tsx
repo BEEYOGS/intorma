@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Boxes,
+  ChevronDown,
   ClipboardList,
   Crown,
   ExternalLink,
@@ -21,10 +22,19 @@ import { InboxButtons } from './InboxButtons';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getAdminToken, setAdminToken } from '../../lib/api';
 import { BrandLogo } from '../ui/BrandLogo';
-import { ADMIN_NAV, ADMIN_NAV_GROUPS, type AdminNavKey } from './admin-nav';
+import {
+  ADMIN_NAV,
+  ADMIN_NAV_GROUPS,
+  ADMIN_NAV_GROUP_META,
+  ADMIN_PRIMARY_NAV_KEYS,
+  type AdminNavGroup,
+  type AdminNavItem,
+  type AdminNavKey,
+} from './admin-nav';
 import { CommandPalette } from './CommandPalette';
 import { canAccessNavKey, getEffectiveWorkspaceRole, setActiveWorkspaceRole, setServerWorkspaceRoles } from '../../lib/workspace-session';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, type RoleKey } from '../../lib/rbac';
+import { useCollapsedGroups } from '../../lib/use-collapsed-groups';
 
 /**
  * Ikon per peran workspace menggantikan lencana teks "Owner / Pemilik" dkk.
@@ -41,6 +51,126 @@ const ROLE_ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> =
   PRODUCTION: Printer,
   INVENTORY_QC: Boxes,
 };
+
+const ADMIN_NAV_STORAGE_KEY = 'intorma-admin-nav-groups';
+
+/**
+ * Baris judul grup yang bisa dilipat (gaya "Anda / Subscription / Lainnya"
+ * di sidebar YouTube): ikon berwarna + nama grup + chevron.
+ */
+function NavGroupHeader({
+  group,
+  expanded,
+  containsActive,
+  onToggle,
+  panelId,
+}: {
+  group: AdminNavGroup;
+  expanded: boolean;
+  containsActive: boolean;
+  onToggle: () => void;
+  panelId: string;
+}) {
+  const meta = ADMIN_NAV_GROUP_META[group];
+  const GroupIcon = meta.icon;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={expanded}
+      aria-controls={panelId}
+      className="relative flex w-full items-center gap-3 rounded-full px-2.5 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+    >
+      <span
+        aria-hidden="true"
+        className="inline-flex size-7 shrink-0 items-center justify-center rounded-full"
+        style={{ backgroundColor: meta.soft, color: meta.color }}
+      >
+        <GroupIcon className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1 truncate">{group}</span>
+      {!expanded && containsActive ? (
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+      ) : null}
+      <ChevronDown
+        aria-hidden="true"
+        className={`size-4 shrink-0 text-[var(--text-muted)] transition-transform duration-200 ${
+          expanded ? 'rotate-180' : ''
+        }`}
+      />
+    </button>
+  );
+}
+
+function AdminNavGroupSection({
+  group,
+  active,
+  workspaceRole,
+  collapsed,
+  onToggle,
+  onNavigate,
+  showDivider,
+}: {
+  group: AdminNavGroup;
+  active: AdminNavKey;
+  workspaceRole: RoleKey;
+  collapsed: boolean;
+  onToggle: () => void;
+  onNavigate: () => void;
+  showDivider: boolean;
+}) {
+  const items = ADMIN_NAV.filter((item) => {
+    if (item.group !== group) return false;
+    if ((ADMIN_PRIMARY_NAV_KEYS as readonly string[]).includes(item.key)) return false;
+    return canAccessNavKey(workspaceRole, item.key);
+  });
+  if (items.length === 0) return null;
+  const panelId = `admin-nav-group-${group.toLowerCase()}`;
+  const expanded = !collapsed;
+  return (
+    <div className={`space-y-1 ${showDivider ? 'border-t border-[var(--border)] pt-2' : ''}`}>
+      <NavGroupHeader
+        group={group}
+        expanded={expanded}
+        containsActive={items.some((item) => item.key === active)}
+        onToggle={onToggle}
+        panelId={panelId}
+      />
+      <div id={panelId} hidden={!expanded} className="relative ml-5 space-y-1 pl-4">
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-1 left-0 top-1 w-px bg-[var(--border)]"
+        />
+        {items.map((item) => {
+          const Icon = item.icon;
+          const isActive = item.key === active;
+          return (
+            <AppLink
+              key={item.key}
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex items-center gap-2.5 rounded-full px-3 py-2 text-[13px] transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
+                isActive
+                  ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-on-soft)]'
+                  : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-4 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--bg-subtle)]"
+                />
+              )}
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </AppLink>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export type { AdminNavKey } from './admin-nav';
 
@@ -60,6 +190,13 @@ export function AdminShell({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
   const workspaceRole = getEffectiveWorkspaceRole();
+
+  const activeGroup = ADMIN_NAV.find((item) => item.key === active)?.group ?? null;
+  const { toggle: toggleGroup, isCollapsed } = useCollapsedGroups(
+    ADMIN_NAV_STORAGE_KEY,
+    ADMIN_NAV_GROUPS,
+    activeGroup,
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -106,38 +243,59 @@ export function AdminShell({
    */
   const menuActive = !['orders', 'payments', 'inventory', 'messages'].includes(active);
 
-  const navContent = (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-6">
-        <div className="flex items-center justify-between px-2 pr-12 lg:pr-2">
-          <AppLink href="/admin" aria-label="in.torma admin console" className="relative inline-flex items-center before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']">
-            <BrandLogo className="h-5 w-auto" />
-          </AppLink>
-          <AppLink
-            href="/workspace"
-            onClick={() => setSidebarOpen(false)}
-            className="relative inline-flex size-8 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)] before:absolute before:-inset-1.5 before:content-[''] hover:opacity-90"
-            title={`Ganti workspace (sekarang: ${ROLE_LABELS[workspaceRole]})`}
-            aria-label={`Ganti workspace, sekarang ${ROLE_LABELS[workspaceRole]} — ${ROLE_DESCRIPTIONS[workspaceRole]}`}
-          >
-            {(() => {
-              const RoleIcon = ROLE_ICONS[workspaceRole];
-              return <RoleIcon className="size-4" />;
-            })()}
-          </AppLink>
-        </div>
+  /* Empat halaman operasional harian selalu tampil di puncak sidebar. */
+  const primaryItems = ADMIN_PRIMARY_NAV_KEYS
+    .map((key) => ADMIN_NAV.find((item) => item.key === key))
+    .filter((item): item is AdminNavItem =>
+      Boolean(item) && canAccessNavKey(workspaceRole, item!.key),
+    );
 
-        <nav aria-label="Navigasi admin" className="space-y-5">
-          {ADMIN_NAV_GROUPS.map((group) => {
-            const items = ADMIN_NAV.filter((item) => {
-              if (item.group !== group) return false;
-              return canAccessNavKey(workspaceRole, item.key);
-            });
-            if (items.length === 0) return null;
-            return (
-            <div key={group} className="space-y-1">
-              <p className="px-2.5 text-[11px] font-medium text-[var(--text-muted)]">{group}</p>
-              {items.map((item) => {
+  const navContent = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between px-2 pr-12 lg:pr-2 pt-3 pb-3">
+        <AppLink href="/admin" aria-label="in.torma admin console" className="relative inline-flex items-center before:absolute before:inset-x-0 before:-inset-y-3 before:content-['']">
+          <BrandLogo className="h-5 w-auto" />
+        </AppLink>
+        <AppLink
+          href="/workspace"
+          onClick={() => setSidebarOpen(false)}
+          className="relative inline-flex size-8 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)] before:absolute before:-inset-1.5 before:content-[''] hover:opacity-90"
+          title={`Ganti workspace (sekarang: ${ROLE_LABELS[workspaceRole]})`}
+          aria-label={`Ganti workspace, sekarang ${ROLE_LABELS[workspaceRole]} — ${ROLE_DESCRIPTIONS[workspaceRole]}`}
+        >
+          {(() => {
+            const RoleIcon = ROLE_ICONS[workspaceRole];
+            return <RoleIcon className="size-4" />;
+          })()}
+          {/* Titik status biru seperti avatar kanal dengan live dot di YouTube. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[var(--bg-subtle)] bg-[var(--info)]"
+          />
+        </AppLink>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-2 pb-3">
+        <button
+          type="button"
+          onClick={() => {
+            setSidebarOpen(false);
+            setPaletteOpen(true);
+          }}
+          aria-label="Cari halaman atau alat admin"
+          className="relative flex w-full items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left text-[13px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+        >
+          <Search aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">Cari halaman atau alat</span>
+          <kbd className="hidden shrink-0 rounded-full border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline-block">
+            Ctrl K
+          </kbd>
+        </button>
+
+        <nav aria-label="Navigasi admin" className="space-y-3">
+          {primaryItems.length > 0 && (
+            <div className="space-y-1">
+              {primaryItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = item.key === active;
                 return (
@@ -146,45 +304,63 @@ export function AdminShell({
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
+                    className={`relative flex items-center gap-3 rounded-full px-3 py-2.5 text-sm transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
                       isActive
-                        ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                        ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg)] shadow-[var(--shadow-soft)]'
+                        : 'font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
-                    <Icon className="size-4 shrink-0" />
+                    <Icon
+                      aria-hidden="true"
+                      className="size-[18px] shrink-0"
+                      strokeWidth={isActive ? 2.25 : 1.75}
+                    />
                     <span className="truncate">{item.label}</span>
                   </AppLink>
                 );
               })}
             </div>
-            );
-          })}
+          )}
+
+          <div className="space-y-2">
+            {ADMIN_NAV_GROUPS.map((group, groupIndex) => (
+              <AdminNavGroupSection
+                key={group}
+                group={group}
+                active={active}
+                workspaceRole={workspaceRole}
+                collapsed={isCollapsed(group)}
+                onToggle={() => toggleGroup(group)}
+                onNavigate={() => setSidebarOpen(false)}
+                showDivider={groupIndex > 0}
+              />
+            ))}
+          </div>
         </nav>
       </div>
 
-      <div className="space-y-1 border-t border-[var(--border)] pt-4">
+      <div className="space-y-1 border-t border-[var(--border)] p-2">
         <button
           type="button"
           onClick={toggleTheme}
-          className="relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
-          {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          {theme === 'dark' ? <Sun aria-hidden="true" className="size-4" /> : <Moon aria-hidden="true" className="size-4" />}
           <span>{theme === 'dark' ? 'Tema Terang' : 'Tema Gelap'}</span>
         </button>
         <AppLink
           href="/"
-          className="relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
-          <ExternalLink className="size-4" />
+          <ExternalLink aria-hidden="true" className="size-4" />
           <span>Lihat Toko</span>
         </AppLink>
         <button
           type="button"
           onClick={handleLogout}
-          className="relative flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
-          <LogOut className="size-4" />
+          <LogOut aria-hidden="true" className="size-4" />
           <span>Keluar</span>
         </button>
       </div>
@@ -194,7 +370,7 @@ export function AdminShell({
   return (
     <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex">
       {/* Desktop Sidebar */}
-      <aside className="relative hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-y-auto">
+      <aside className="relative hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-hidden">
         {navContent}
       </aside>
 
@@ -205,12 +381,12 @@ export function AdminShell({
             className="fixed inset-0 bg-black/70"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-10 w-64 bg-[var(--bg-subtle)] border-r border-[var(--border)] h-full overflow-y-auto">
+          <aside className="relative z-10 w-64 bg-[var(--bg-subtle)] border-r border-[var(--border)] h-full overflow-hidden">
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Tutup menu admin"
-              className="absolute right-3 top-3 inline-flex size-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-2 before:content-['']"
+              className="absolute right-3 top-3 z-10 inline-flex size-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-2 before:content-['']"
             >
               <X className="size-4" />
             </button>
@@ -221,7 +397,7 @@ export function AdminShell({
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg)]/85 px-4 sm:px-6 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg)]/85 px-3 backdrop-blur-md sm:gap-3 sm:px-6">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
