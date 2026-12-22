@@ -2911,3 +2911,47 @@ ukuran, lalu ekspor SVG vektor per lembar (ZIP bila lebih dari satu).
 - Chunk `assets/AdminShell-BgU8oFKv.js` (28.072 byte, ukuran sama dengan build lokal `AdminShell-8yGDdqP9.js`) memuat `intorma-admin-nav-groups`, "Cari halaman atau alat", dan seluruh nama grup; bundle utama memuat `intorma-customer-nav-groups`, "Belanja & hitung", "Pesanan & bantuan".
 - `/admin` tanpa sesi mengarah ke `/admin/login` (HTTP 200, `<h1>Masuk Admin</h1>`), 0 console error.
 - Aset utama produksi `assets/index-CNZXbTwr.js` (636.808 byte) berbeda hash dari build lokal (`index-IvC50wXQ.js`) karena pipeline build Vercel; ukuran setara dan fitur baru terverifikasi ada di chunk terkait.
+
+---
+
+## Putaran: perbaikan logika pilihan divisi saat login admin
+
+### Masalah
+
+Memilih divisi **Produksi** (atau divisi lain selain Owner) di halaman login lalu masuk dengan akun admin lama (`roles: ["OWNER"]`) membuat aplikasi diam-diam mengarahkan ke `/admin/pemilik` dengan workspace `OWNER`. Penyebabnya: `AdminLoginPage` hanya menghormati pilihan bila `roles.includes(selectedRole)`, lalu jatuh ke `roles[0]` untuk akun satu role; `getEffectiveWorkspaceRole` juga menolak workspace aktif yang tidak ada di daftar role server, sehingga pilihan divisi tidak pernah berlaku untuk akun OWNER.
+
+### Berubah
+
+- `src/lib/workspace-session.ts`:
+  - `getAllowedWorkspaceRoles(serverRoles?)`: OWNER di server boleh membuka semua workspace divisi (workspace = lensa menu; izin data tetap dari role server dan penjaga API). Role lain hanya workspace miliknya; tanpa role server tetap fallback `OWNER` (kompatibilitas).
+  - `getEffectiveWorkspaceRole`: memakai daftar workspace yang diizinkan, sehingga OWNER dengan workspace aktif `PRODUCTION` benar-benar mendapat role efektif `PRODUCTION`; role lain tetap tidak bisa naik jadi `OWNER` lewat localStorage.
+  - `resolveLoginWorkspace(selectedRole, rawServerRoles)`: fungsi murni penentu tujuan setelah login — `enter` (divisi cocok), `choose` (`/workspace` untuk multi-role tanpa pilihan), atau `denied` (divisi tidak dimiliki; membawa daftar role yang tersedia).
+- `src/pages/admin/AdminLoginPage.tsx`: memakai `resolveLoginWorkspace`; cabang `denied` menampilkan pesan jelas ("Akun ini tidak memiliki akses ke workspace ... Divisi yang tersedia untuk akun ini: ...") dan **tidak** menyimpan token, tidak redirect diam-diam. Token baru disimpan setelah divisi lolos. Jalur compat server lama (tanpa `roles`) menghormati divisi yang dipilih.
+- `src/pages/WorkspaceSelectorPage.tsx`: menyegarkan role dari `/api/admin/me` saat halaman dibuka (tidak hanya percaya cache localStorage), lalu menampilkan workspace yang diizinkan; teks catatan diperbarui (Owner bisa semua workspace, role lain terbatas, izin data tetap server).
+- Tes baru: `src/lib/workspace-session.test.ts` (5 tes) dan `src/lib/workspace-login-guard.test.ts` (2 tes). `api/index.js` diregenerasi lewat `npm run build` (metadata build).
+
+### Dijalankan
+
+- `npm run lint` -> exit 0.
+- `npm test` -> **948 lulus, 0 gagal** (sebelumnya 941; +7 tes baru).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`).
+- Browser lokal (Chromium, dev server `localhost:3300`, mode local-json, akun env `roles: ["OWNER"]`):
+  - **Reproduksi sebelum perbaikan:** pilih chip "Produksi", isi password admin, submit -> URL `/admin/pemilik`, `<h1>Ruang Pemilik</h1>`, `localStorage['intorma-admin-workspace'] = "OWNER"`, `intorma-admin-roles = ["OWNER"]`.
+  - **Sesudah perbaikan:** pilih "Produksi" + password yang sama -> URL `/admin`, `<h1>Pesanan & Produksi</h1>`, workspace `PRODUCTION`, `roles` tetap `["OWNER"]`; judul tombol peran "Ganti workspace (sekarang: Produksi)"; menu sidebar terfilter menjadi Pesanan, Inventaris, Pesan pelanggan, Operasional (Notifikasi); `scrollWidth === clientWidth` (800).
+  - `/workspace`: menampilkan 5 kartu workspace untuk OWNER dengan kartu Produksi bertanda "Aktif"; `intorma-admin-roles` tetap `["OWNER"]`.
+  - **Simulasi penolakan** (respons `/api/admin/login` distub di halaman berisi `roles: ["PRODUCTION"]`, pilih chip "Owner / Pemilik"): tetap di `/admin/login`, pesan tampil "Akun ini tidak memiliki akses ke workspace Owner / Pemilik. Divisi yang tersedia untuk akun ini: Produksi.", form password tetap tampil, token/workspace/roles tidak tersimpan.
+  - Console browser: tidak ada error aplikasi; hanya pesan WebSocket HMR Vite saat halaman dev masuk back-forward cache.
+- Uji mutasi (lewat `scripts/recovery/run-mutation.mjs`, spesifikasi di folder temp luar repo, pulih otomatis, hash 3 berkas sumber sebelum/sesudah identik):
+  - M101 OWNER kembali hanya boleh workspace OWNER (`[...ROLE_KEYS]` -> `['OWNER']`) -> `workspace-session.test.ts` gagal (menggigit).
+  - M102 divisi yang tidak dimiliki dialihkan diam-diam ke role pertama, bukan `denied` -> `workspace-session.test.ts` gagal (menggigit).
+  - M103 `getEffectiveWorkspaceRole` kembali memeriksa `serverRoles.includes(active)` -> tes workspace OWNER + Produksi gagal (menggigit).
+  - M104 pesan penolakan divisi dihapus frasa jelasnya -> `workspace-login-guard.test.ts` gagal (menggigit).
+  - M105 selector workspace memakai `getAllowedWorkspaceRoles()` tanpa role segar dari `/api/admin/me` -> `workspace-login-guard.test.ts` gagal (menggigit).
+- `node scripts/recovery/restore-mutations.mjs --check` -> "tidak ada sisa mutasi".
+
+### Belum terbukti
+
+- Login dengan akun non-OWNER sungguhan (mis. akun PRODUCTION yang dibuat di Pengaturan) belum diuji langsung di browser/produksi karena butuh kredensial akun tersebut; logikanya ditutup tes murni (`workspace-session.test.ts`) dan simulasi respons server di browser. Penolakan divisi terjadi di klien memakai daftar role dari respons login server; endpoint login sendiri tidak menerima field divisi, dan penjaga izin tetap di server untuk setiap API.
+- Konsol dev menampilkan pesan WebSocket HMR saat navigasi halaman masuk back-forward cache; bukan error aplikasi produksi, tetapi belum diuji di tab produksi baru setelah deploy.
+- Belum diuji di Safari/Firefox atau perangkat fisik.
+- Deploy produksi (commit di `/api/health`, aset/chunk baru) dicatat di addendum setelah verifikasi.
