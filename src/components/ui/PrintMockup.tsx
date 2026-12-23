@@ -480,25 +480,35 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
     if (!root) return;
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ timeScale: speedRef.current });
-      addEntrance(tl, anim, MOCKUP_EASES[ease].gsap);
-      tl.fromTo(
-        '[data-shadow]',
-        { opacity: 0, scaleX: 0.5 },
-        { opacity: 1, scaleX: 1, duration: 0.9, ease: 'power2.out' },
-        0.15,
-      );
-      tl.fromTo(
-        '[data-dim="w"]',
-        { scaleX: 0, opacity: 0 },
-        { scaleX: 1, opacity: 1, duration: 0.5, ease: 'power2.out' },
-        '>-0.2',
-      );
-      tl.fromTo(
-        '[data-dim="h"]',
-        { scaleY: 0, opacity: 0 },
-        { scaleY: 1, opacity: 1, duration: 0.5, ease: 'power2.out' },
-        '<',
-      );
+      // Hanya animasikan target yang benar-benar ada di tampilan ini. GSAP
+      // memperingatkan target yang tidak ditemukan, dan itu bukan kondisi rusak
+      // (mis. tampilan 3D tidak punya elemen dimensi 2D).
+      const has = (selector: string) => root.querySelector(selector) !== null;
+      if (has(PRODUCT)) addEntrance(tl, anim, MOCKUP_EASES[ease].gsap);
+      if (has('[data-shadow]')) {
+        tl.fromTo(
+          '[data-shadow]',
+          { opacity: 0, scaleX: 0.5 },
+          { opacity: 1, scaleX: 1, duration: 0.9, ease: 'power2.out' },
+          0.15,
+        );
+      }
+      if (has('[data-dim="w"]')) {
+        tl.fromTo(
+          '[data-dim="w"]',
+          { scaleX: 0, opacity: 0 },
+          { scaleX: 1, opacity: 1, duration: 0.5, ease: 'power2.out' },
+          '>-0.2',
+        );
+      }
+      if (has('[data-dim="h"]')) {
+        tl.fromTo(
+          '[data-dim="h"]',
+          { scaleY: 0, opacity: 0 },
+          { scaleY: 1, opacity: 1, duration: 0.5, ease: 'power2.out' },
+          '<',
+        );
+      }
       if (prefersReducedMotion()) tl.progress(1);
       tlRef.current = tl;
     }, root);

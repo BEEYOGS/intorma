@@ -14,6 +14,13 @@ import {
   type MockupKind,
   type ShirtView,
 } from '../../lib/mockup';
+import { resolveThemeColor } from '../../lib/theme-color';
+
+/**
+ * Warna aksen tema. Diselesaikan saat dipakai: `THREE.Color` tidak mengenal
+ * `var(--accent)` dan akan memunculkan peringatan sambil memakai warna default.
+ */
+const accentColor = () => resolveThemeColor('var(--accent)', '#fafafa');
 
 /** Kontrol yang dipakai panel pratinjau untuk menyimpan gambar atau mengatur ulang kamera. */
 export interface Mockup3DHandle {
@@ -575,7 +582,7 @@ function buildShirt(
     loopPts.push(loopPts[0].clone());
     const guideGeo = new THREE.BufferGeometry().setFromPoints(loopPts);
     const guideMat = new THREE.LineBasicMaterial({
-      color: 'var(--accent)',
+      color: accentColor(),
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -600,7 +607,7 @@ function perimeterGuide(w: number, h: number, z: number): THREE.LineLoop {
   return new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(pts),
     new THREE.LineBasicMaterial({
-      color: 'var(--accent)',
+      color: accentColor(),
       transparent: true,
       opacity: 0.8,
       depthWrite: false,
@@ -719,7 +726,7 @@ function buildIdCard(p: Mockup3DProps, art: THREE.Material, showGuides: boolean)
     const pts = shape.getPoints(28).map((p) => new THREE.Vector3(p.x, p.y, back ? -surfaceZ - 0.02 : surfaceZ + 0.02));
     const guide = new THREE.LineLoop(
       new THREE.BufferGeometry().setFromPoints(pts),
-      new THREE.LineBasicMaterial({ color: 'var(--accent)', transparent: true, opacity: 0.8, depthWrite: false }),
+      new THREE.LineBasicMaterial({ color: accentColor(), transparent: true, opacity: 0.8, depthWrite: false }),
     );
     guide.renderOrder = 3;
     g.add(guide);
@@ -757,7 +764,7 @@ function buildCloth(p: Mockup3DProps, art: THREE.Material, eyelets: number, yOff
     const guide = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(loopPts),
       new THREE.LineBasicMaterial({
-        color: 'var(--accent)',
+        color: accentColor(),
         transparent: true,
         opacity: 0.75,
         depthWrite: false,
@@ -909,7 +916,7 @@ export const Mockup3D = forwardRef<Mockup3DHandle, Mockup3DProps>(function Mocku
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.domElement.style.touchAction = 'none';
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     host.appendChild(renderer.domElement);
