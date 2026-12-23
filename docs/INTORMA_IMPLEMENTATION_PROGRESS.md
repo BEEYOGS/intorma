@@ -3365,3 +3365,48 @@ Panel "Kelola" pesanan (`AdminOrdersPage.tsx`) dulu satu tumpukan panjang: brief
 - Chunk produksi `assets/AdminOrdersPage-DpfThyXe.js` (95.703 byte, HTTP 200) memuat penanda fitur baru: `Atur pesanan`, `Detail lainnya (opsional)`, `Riwayat & tindakan lain`, `Cek kualitas (QC)`, `Pembayaran sudah lunas?`.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan atau data produksi yang ditulis. Interaksi drawer (buka, lipat, simpan) hanya dibuktikan di Chromium lokal dengan salinan data; sesi admin nyata di produksi tidak dipakai.
 - Verifikasi di atas terikat pada deployment `3ca94753` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: audit konsistensi catatan stok ditampilkan di inventaris
+
+### Tujuan
+
+Menghubungkan modul murni `src/lib/stok-audit.ts` (`validasiMutasi`/`ringkasMutasi`) yang sebelumnya belum dipakai ke alur nyata: server memeriksa setiap baris mutasi stok terakhir (saldo sebelum + perubahan = saldo sesudah), API inventaris mengirim laporannya, dan halaman Inventaris menampilkan kartu hijau bila konsisten atau peringatan berisi temuan bila ada baris rusak. Tidak ada URL, kontrak API lama, atau alur stok yang diubah; field `audit` hanya tambahan pada respons yang sudah ada.
+
+### Berubah
+
+- `src/lib/stok-audit.ts`: tipe `TemuanMutasi`/`LaporanMutasi` dan fungsi `auditMutasi(movements)` yang menjalankan `validasiMutasi` untuk setiap baris riwayat (`ok`, `total`, `konsisten`, `temuan` berisi ringkasan + daftar error). `ringkasMutasi` kini menampilkan **selisih saldo yang benar-benar tercatat** (`new - previous`), bukan besaran `quantity`; sebelumnya baris OUT yang menurunkan stok tampil `(+2)` sehingga arah yang salah justru tidak terlihat.
+- `server/routes/admin.ts`: `GET /api/admin/inventory` mengembalikan `{ items, movements, audit: auditMutasi(movements) }` (aditif, 100 mutasi terakhir).
+- `src/lib/api.ts`: tipe respons `adminGetInventory` memuat `audit: LaporanMutasi`.
+- `src/pages/admin/AdminInventoryPage.tsx`: kartu "Catatan stok konsisten" (hijau, menyebut jumlah transaksi yang diperiksa) atau "N catatan stok tidak konsisten" (merah) dengan maksimal 5 temuan: ringkasan mutasi, daftar error, waktu, dan aktor.
+- Tes (+8, total 1015 -> 1023):
+  - `src/lib/stok-audit.test.ts`: +4 tes `auditMutasi` (kosong, konsisten, baris rusak terdeteksi, arah terbalik/saldo negatif) dan +1 tes format ringkasan selisih.
+  - `server/routes/api.inventory-audit.test.ts` (baru): uji integrasi HTTP - login admin, buat bahan, catat stok masuk 10 dan keluar 3, `GET /api/admin/inventory` melaporkan `audit.ok:true` dengan total sama dengan jumlah mutasi, lalu berkas store JSON sengaja dirusak (`new_quantity` 7 -> 6) dan laporan berikutnya memuat tepat satu temuan untuk baris itu.
+  - `src/lib/stok-audit-ui.test.ts` (baru): penjaga wiring - tipe API, `setAudit(response.audit)`, dan tampilan `audit.temuan`/`ringkasan`/`errors`.
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> `tidak ada sisa mutasi.` sebelum dan sesudah uji mutasi.
+- `npm run lint` -> exit 0.
+- `npm test` -> **1023 lulus, 0 gagal** (sebelumnya 1015; +8 tes).
+- `npm run build` -> exit 0. Commit fitur `74cbde7`, build `8aafd55`, metadata build `c7f0eae`, perbaikan ringkasan `5a2da40`, build `9d72787`.
+- Uji mutasi M186-M191 (6 mutasi, dijalankan lewat `scripts/recovery/run-mutation.mjs`, tiap mutasi dipulihkan otomatis):
+  - M186 `LaporanMutasi.ok` selalu `true` -> `stok-audit.test.ts` gagal (2 tes), menggigit.
+  - M187 temuan tidak dikumpulkan -> gagal (2 tes), menggigit.
+  - M188 route mengaudit daftar kosong -> integrasi HTTP gagal, menggigit.
+  - M189 halaman tidak menyimpan `response.audit` -> penjaga UI gagal, menggigit.
+  - M190 judul temuan tidak menyebut jumlah -> penjaga UI gagal, menggigit.
+  - M191 ringkasan kembali memakai `quantity` -> tes format gagal, menggigit.
+- Browser lokal (Chromium/CDP, dev server `localhost:3314` dengan salinan data temp yang sengaja berisi satu mutasi rusak `OUT 10 -> 5` qty 2 dan satu mutasi benar; bukan data produksi), viewport 320/390/768/1280 px:
+  - Kartu peringatan tampil dengan judul `1 catatan stok tidak konsisten` di keempat lebar, tanpa overflow (`documentElement.scrollWidth === clientWidth`).
+  - Temuan yang dirender: `OUT Kertas Uji Audit: 10 -> 5 (-5) out: new-previous (-5) != -quantity (-2) ...` - hanya baris rusak, baris benar tidak dilaporkan.
+  - 0 error konsol. Putaran pertama sempat memakai server lama yang belum memuat perubahan ringkasan (masih `(+2)`); server di-restart dan pemeriksaan diulang sampai bukti di atas berasal dari kode terbaru.
+
+### Belum terbukti
+
+- Jalur Postgres tidak diuji terhadap Postgres/Neon nyata; uji integrasi memakai fallback store JSON lokal. Kueri `getInventoryMovements` di Postgres tidak berubah, tetapi laporan dari database produksi belum pernah dilihat.
+- Audit hanya mencakup 100 mutasi terakhir yang dikirim API; baris lebih lama tidak diperiksa.
+- Audit hanya **mendeteksi**, tidak memperbaiki baris rusak atau menyetel ulang saldo; keputusan koreksi tetap di tangan admin lewat stock opname.
+- Kartu UI diverifikasi di Chromium lokal dengan data temp, bukan di Safari/Firefox, HP fisik, atau pembaca layar; tangkapan PNG tidak ditinjau manusia.
+- Push dan bukti deploy produksi dicatat di addendum setelah verifikasi.
