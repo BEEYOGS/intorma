@@ -3410,3 +3410,12 @@ Menghubungkan modul murni `src/lib/stok-audit.ts` (`validasiMutasi`/`ringkasMuta
 - Audit hanya **mendeteksi**, tidak memperbaiki baris rusak atau menyetel ulang saldo; keputusan koreksi tetap di tangan admin lewat stock opname.
 - Kartu UI diverifikasi di Chromium lokal dengan data temp, bukan di Safari/Firefox, HP fisik, atau pembaca layar; tangkapan PNG tidak ditinjau manusia.
 - Push dan bukti deploy produksi dicatat di addendum setelah verifikasi.
+
+### Addendum: bukti deploy produksi `544a144`
+
+- Commit fitur `74cbde7`, build `8aafd55`, metadata `c7f0eae`, perbaikan ringkasan `5a2da40`, build `9d72787`, dan docs `544a144` di-push ke `origin/main` (`32b54b9..544a144`, `PUSH_EXIT=0`; remote `main` = `544a144`).
+- `GET https://in-torma.vercel.app/api/health?cb=...` (tanpa cache, GET-only) mengembalikan `ok:true`, `db:"postgres"`, `build.commit:"544a1447"`, `build.builtAt:"2026-12-23T13:17:56.474Z"`, `build.mode:"production"`.
+- `GET /` -> HTTP 200, memuat `assets/index-ByoImIg1.js` dan `assets/index-D17F-VcS.css`; `GET /admin` dan `GET /admin/inventaris` -> HTTP 200.
+- Chunk produksi `assets/AdminInventoryPage-ColGtYp3.js` (23.243 byte, HTTP 200) memuat penanda fitur: `Catatan stok konsisten`, `catatan stok tidak konsisten`, `transaksi terakhir diperiksa`.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada transaksi stok atau data produksi yang ditulis. `GET /api/admin/inventory` tidak diverifikasi di produksi karena butuh sesi admin (akan 401 tanpa token); perilakunya dibuktikan uji integrasi lokal.
+- Verifikasi di atas terikat pada deployment `544a144` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
