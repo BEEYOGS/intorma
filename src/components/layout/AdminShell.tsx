@@ -397,7 +397,7 @@ export function AdminShell({
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg)]/85 px-3 backdrop-blur-md sm:gap-3 sm:px-6">
+        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--border)] bg-[var(--bg)]/85 px-3 py-2 backdrop-blur-md sm:h-14 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -414,7 +414,7 @@ export function AdminShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 sm:gap-2">
+          <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             <InboxButtons
               mode="admin"
               chatHref="/admin/pesan"

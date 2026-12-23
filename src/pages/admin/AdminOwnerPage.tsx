@@ -200,7 +200,7 @@ export function AdminOwnerPage() {
             </div>
           </section>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)]">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
                 <div>
@@ -264,7 +264,7 @@ export function AdminOwnerPage() {
             </section>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
               <div className="flex items-center gap-2">
                 <TrendingUp aria-hidden="true" className="size-4 text-[var(--success-fg)]" />
