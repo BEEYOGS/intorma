@@ -3369,6 +3369,32 @@ var init_inventory = __esmMin((() => {
 		}
 	];
 }));
+// src/lib/phone-mask.ts
+/** Normalisasi ke bentuk 62... agar 08..., 62..., dan +62 ... dibandingkan sama. */
+function normalisasiNomor(nilai) {
+	const digits = String(nilai ?? "").replace(/\D/g, "");
+	if (digits.startsWith("62")) return digits;
+	if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+	return digits;
+}
+/** Nomor seluler Indonesia: 628[1-9]..., panjang wajar 10-15 digit. */
+function nomorSeluler(nilai) {
+	const digits = normalisasiNomor(nilai);
+	return digits.length >= 10 && digits.length <= 15 && /^628[1-9]/.test(digits);
+}
+function maskPhone(value) {
+	const digits = String(value ?? "").replace(/\D/g, "");
+	if (digits.length <= 4) return "****";
+	return `***${digits.slice(-4)}`;
+}
+function maskPhonesInText(text) {
+	if (!text) return text;
+	return String(text).replace(KANDIDAT, (cocok) => nomorSeluler(cocok) ? maskPhone(cocok) : cocok);
+}
+var KANDIDAT;
+var init_phone_mask = __esmMin((() => {
+	KANDIDAT = /(?<![\w-])\+?\d[\d\s\-()]{6,}\d(?![\w-])/g;
+}));
 // src/lib/procurement.ts
 function normalizeSupplierInput(input) {
 	const rawWa = String(input.wa ?? "").trim();
@@ -4645,6 +4671,7 @@ var init_store = __esmMin((() => {
 	init_workflow();
 	init_pickup();
 	init_inventory();
+	init_phone_mask();
 	init_procurement();
 	scryptAsync = promisify(crypto.scrypt);
 	SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
@@ -6795,6 +6822,7 @@ var init_store = __esmMin((() => {
 			});
 		},
 		async addAudit(actor, action, target, detail) {
+			const amanDetail = maskPhonesInText(detail);
 			const sql = await getReadySql();
 			if (!sql) {
 				const store = readLocalStore();
@@ -6803,7 +6831,7 @@ var init_store = __esmMin((() => {
 					actor,
 					action,
 					target,
-					detail,
+					detail: amanDetail,
 					created_at: (/* @__PURE__ */ new Date()).toISOString()
 				});
 				if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
@@ -6816,7 +6844,7 @@ var init_store = __esmMin((() => {
 				action,
 				target,
 				target,
-				JSON.stringify({ detail })
+				JSON.stringify({ detail: amanDetail })
 			]).catch(() => void 0);
 		},
 		async getAudits(limit = 60) {
@@ -8910,8 +8938,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "bba0e54c",
-		builtAt: "2026-12-23T13:49:55.605Z",
+		commit: "e19d73a2",
+		builtAt: "2026-12-23T13:58:53.550Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
