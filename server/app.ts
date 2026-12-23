@@ -8,6 +8,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import { logger, newRequestId } from './logger';
+import { CSP_HEADER, buildCsp } from './lib/csp';
 import { mountPublicRoutes } from './routes/public';
 import { mountOrderRoutes } from './routes/orders';
 import { mountPaymentRoutes } from './routes/payment';
@@ -31,10 +32,20 @@ export function createApiApp(): express.Express {
   // dan tidak memuat iframe pihak ketiga, jadi default CSP sudah cukup.
   app.use(
     helmet({
-      contentSecurityPolicy: false, // SPA di-serve statis; CSP diurus oleh Vercel/Netlify headers
+      contentSecurityPolicy: false, // CSP dipasang di bawah dari satu sumber kebenaran (server/lib/csp.ts)
       crossOriginResourcePolicy: { policy: 'same-site' },
     }),
   );
+
+  // CSP: kebijakan ketat untuk produksi; pelonggaran hanya untuk HMR Vite di dev.
+  // HTML statis di Vercel dilayani dari vercel.json dengan nilai yang sama (dijaga tes paritas).
+  app.use((_req, res, next) => {
+    res.setHeader(
+      CSP_HEADER,
+      buildCsp(process.env.NODE_ENV === 'production' ? 'production' : 'development'),
+    );
+    next();
+  });
 
   app.use(
     express.json({
