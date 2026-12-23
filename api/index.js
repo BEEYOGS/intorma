@@ -725,6 +725,102 @@ var init_production = __esmMin((() => {
 		]
 	};
 }));
+// src/lib/rework.ts
+function isStatusRework(v) {
+	return STATUS_REWORK_VALID.includes(v);
+}
+function rapikanTeks(raw, max) {
+	return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, max) : "";
+}
+function keIso(raw) {
+	if (typeof raw !== "string" || !raw.trim()) return null;
+	const date = new Date(raw);
+	return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+/** Menyelamatkan tugas rework dari JSON lama/rusak tanpa melempar error. */
+function normalisasiTugasRework(raw, orderCodeFallback = "") {
+	if (!Array.isArray(raw)) return [];
+	const out = [];
+	for (const item of raw) {
+		if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+		const row = item;
+		const id = rapikanTeks(row.id, 80);
+		const status = typeof row.status === "string" && isStatusRework(row.status) ? row.status : null;
+		const alasan = rapikanTeks(row.alasan, 500);
+		const createdAt = keIso(row.createdAt);
+		if (!id || !status || !alasan || !createdAt) continue;
+		const updatedAt = keIso(row.updatedAt) ?? createdAt;
+		const orderCode = rapikanTeks(row.orderCode, 40) || rapikanTeks(orderCodeFallback, 40);
+		const penanggung = rapikanTeks(row.penanggungJawab, 80);
+		const riwayat = (Array.isArray(row.riwayat) ? row.riwayat : []).flatMap((event) => {
+			if (!event || typeof event !== "object" || Array.isArray(event)) return [];
+			const e = event;
+			const at = keIso(e.at) ?? createdAt;
+			const eventStatus = typeof e.status === "string" && isStatusRework(e.status) ? e.status : status;
+			const note = rapikanTeks(e.note, 200);
+			return [{
+				at,
+				status: eventStatus,
+				...note ? { note } : {}
+			}];
+		}).slice(-40);
+		out.push({
+			id,
+			orderCode,
+			alasan,
+			...penanggung ? { penanggungJawab: penanggung } : {},
+			status,
+			createdAt,
+			updatedAt,
+			riwayat: riwayat.length > 0 ? riwayat : [{
+				at: createdAt,
+				status,
+				...status === "open" ? { note: "Dibuat dari QC gagal" } : {}
+			}]
+		});
+	}
+	return out.slice(-20);
+}
+function buatRework(input) {
+	const now = input.now ?? (/* @__PURE__ */ new Date()).toISOString();
+	return {
+		id: input.id,
+		orderCode: input.orderCode,
+		alasan: input.alasan,
+		penanggungJawab: input.penanggungJawab,
+		status: "open",
+		createdAt: now,
+		updatedAt: now,
+		riwayat: [{
+			at: now,
+			status: "open",
+			note: "Dibuat dari QC gagal"
+		}]
+	};
+}
+function transisiRework(tugas, next, note, now) {
+	if (!isStatusRework(next)) throw new Error("status tidak valid");
+	const time = now ?? (/* @__PURE__ */ new Date()).toISOString();
+	return {
+		...tugas,
+		status: next,
+		updatedAt: time,
+		riwayat: [...tugas.riwayat, {
+			at: time,
+			status: next,
+			note
+		}]
+	};
+}
+var STATUS_REWORK_VALID;
+var init_rework = __esmMin((() => {
+	STATUS_REWORK_VALID = [
+		"open",
+		"in_progress",
+		"done",
+		"cancelled"
+	];
+}));
 // src/lib/qc.ts
 function asQcStatus(raw) {
 	return typeof raw === "string" && QC_STATUSES.includes(raw) ? raw : null;
@@ -740,7 +836,8 @@ function emptyQcRecord(status = "tidak_wajib") {
 		waste_unit: "",
 		waste_note: "",
 		checked_at: null,
-		rework_count: 0
+		rework_count: 0,
+		rework_tasks: []
 	};
 }
 function cleanText(raw, max) {
@@ -781,14 +878,15 @@ function normalizeQcRecord(raw, fallback = "tidak_wajib") {
 		waste_unit: wasteUnit,
 		waste_note: cleanText(row.waste_note, 200),
 		checked_at: checkedAt,
-		rework_count: reworkCount
+		rework_count: reworkCount,
+		rework_tasks: normalisasiTugasRework(row.rework_tasks)
 	};
 }
 /**
 * Terapkan patch parsial ke catatan QC sebelumnya.
 * Mengembalikan string berisi pesan kesalahan bila patch tidak valid.
 */
-function sanitizeQcPatch(input, previous, now = Date.now()) {
+function sanitizeQcPatch(input, previous, now = Date.now(), orderCode = "") {
 	if (!input || typeof input !== "object" || Array.isArray(input)) return "Data QC tidak valid.";
 	const row = input;
 	let status = previous.status;
@@ -837,9 +935,23 @@ function sanitizeQcPatch(input, previous, now = Date.now()) {
 	if (status !== "lolos" && status !== "rework") checkedAt = null;
 	else if (status !== previous.status || !checkedAt) checkedAt = new Date(now).toISOString();
 	let reworkCount = previous.rework_count;
+	let reworkTasks = normalisasiTugasRework(previous.rework_tasks, orderCode);
 	if (status === "rework") {
 		if (previous.status !== "rework") reworkCount += 1;
 		reworkCount = Math.max(1, reworkCount);
+		if (previous.status !== "rework" || reworkTasks.length === 0) {
+			const idDasar = `rw-${orderCode || "order"}-${reworkCount}`;
+			const tugasBaru = buatRework({
+				id: reworkTasks.some((tugas) => tugas.id === idDasar) ? `${idDasar}-${now}` : idDasar,
+				orderCode,
+				alasan: note,
+				now: new Date(now).toISOString()
+			});
+			reworkTasks = [...reworkTasks, tugasBaru].slice(-20);
+		}
+	} else if (status === "lolos") {
+		const at = new Date(now).toISOString();
+		reworkTasks = reworkTasks.map((tugas) => tugas.status === "open" || tugas.status === "in_progress" ? transisiRework(tugas, "done", "QC lolos", at) : tugas);
 	}
 	return {
 		status,
@@ -848,7 +960,8 @@ function sanitizeQcPatch(input, previous, now = Date.now()) {
 		waste_unit: wasteUnit,
 		waste_note: wasteNote,
 		checked_at: checkedAt,
-		rework_count: reworkCount
+		rework_count: reworkCount,
+		rework_tasks: reworkTasks
 	};
 }
 /** Alasan pesanan belum boleh ditutup; null berarti boleh. */
@@ -859,6 +972,7 @@ function qcCompletionBlocker(qc) {
 }
 var QC_STATUSES, QC_WASTE_UNITS, QC_WASTE_MAX;
 var init_qc = __esmMin((() => {
+	init_rework();
 	QC_STATUSES = [
 		"belum",
 		"lolos",
@@ -8658,8 +8772,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "e9335bb6",
-		builtAt: "2026-12-22T14:06:54.743Z",
+		commit: "c31091c8",
+		builtAt: "2026-12-23T11:02:28.468Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -12881,7 +12995,7 @@ function mountAdminRoutes(app) {
 		const currentQc = normalizeQcRecord(existing.qc);
 		let nextQc;
 		if (body.qc !== void 0) {
-			const parsed = sanitizeQcPatch(body.qc, currentQc);
+			const parsed = sanitizeQcPatch(body.qc, currentQc, Date.now(), code);
 			if (typeof parsed === "string") return res.status(400).json({ error: parsed });
 			nextQc = parsed;
 		}
@@ -13053,13 +13167,13 @@ function mountAdminRoutes(app) {
 		const existing = await storeRepo.getOrderByCode(code);
 		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		const currentQc = normalizeQcRecord(existing.qc);
-		const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc);
+		const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc, Date.now(), code);
 		if (typeof parsed === "string") return res.status(400).json({ error: parsed });
 		const qcEditBlocker = blokirPerubahanQc(existing, parsed);
 		if (qcEditBlocker) return res.status(409).json({ error: qcEditBlocker });
 		const updated = await storeRepo.updateOrder(code, { qc: parsed });
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-		await storeRepo.addAudit(auth.actor, "ORDER_QC_UPDATED", code, `qc=${updated.qc.status}`);
+		await storeRepo.addAudit(auth.actor, "ORDER_QC_UPDATED", code, `qc=${updated.qc.status}${(updated.qc.rework_tasks?.length ?? 0) > 0 ? ` tugas_rework=${updated.qc.rework_tasks.length}` : ""}`);
 		res.json({ order: updated });
 	});
 	app.patch("/api/admin/orders/:code/pickup", async (req, res) => {
