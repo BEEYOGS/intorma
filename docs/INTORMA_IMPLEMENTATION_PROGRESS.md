@@ -3419,3 +3419,37 @@ Menghubungkan modul murni `src/lib/stok-audit.ts` (`validasiMutasi`/`ringkasMuta
 - Chunk produksi `assets/AdminInventoryPage-ColGtYp3.js` (23.243 byte, HTTP 200) memuat penanda fitur: `Catatan stok konsisten`, `catatan stok tidak konsisten`, `transaksi terakhir diperiksa`.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada transaksi stok atau data produksi yang ditulis. `GET /api/admin/inventory` tidak diverifikasi di produksi karena butuh sesi admin (akan 401 tanpa token); perilakunya dibuktikan uji integrasi lokal.
 - Verifikasi di atas terikat pada deployment `544a144` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: menyelaraskan dokumen rencana dan arsitektur dengan kode
+
+### Tujuan
+
+Menghapus klaim dokumen yang sudah tidak sesuai kode agar putaran berikutnya tidak mengambil keputusan dari status basi. Tidak ada kode aplikasi yang berubah.
+
+### Berubah
+
+- `docs/INTORMA_IMPLEMENTATION_PLAN.md` tabel status fase:
+  - Fase 6 (Web Push): alasan diperbarui - kunci VAPID kini dibuat dan disimpan di `app_settings` (`server/lib/vapid.ts`), bukan "absent"; status pengiriman ke perangkat nyata tetap belum terbukti.
+  - Fase 7 (Attachments): `Not started` -> `Implemented` - lampiran chat sudah memakai sesi upload bertanda tangan, klaim sekali pakai, dan kuota; UI-nya diverifikasi di 390px (lihat bagian Phase 7 di dokumen ini).
+  - Catatan di bawah tabel tidak lagi terikat SHA `c90834a`; status mengikuti putaran terakhir di dokumen progres.
+- `docs/architecture/current-state.md`:
+  - Baris tabel `admin_accounts` menyebut peran tambahan di `admin_account_roles`.
+  - Batasan "Satu peran admin (belum ada pembatasan per-peran di route)" diganti: akun bisa punya beberapa peran, route menegakkan izin lewat `checkAdminPermission` + `src/lib/rbac.ts`, dan `OWNER` memegang semua izin.
+
+### Bukti klaim baru (dibaca dari kode)
+
+- `server/routes/admin.ts` memanggil `checkAdminPermission(req, res, 'inventory:manage')`, `'users:manage'`, `'settings:manage'`, `'payment:confirm'`, dll.
+- `db/migrations/0009-admin-rbac.sql` membuat `admin_account_roles`; `src/lib/rbac.ts` memetakan peran ke izin.
+- `server/routes/chat.ts` menangani `attachmentCode` dan mengembalikan `attachment` dengan URL bertanda tangan; `server/store.ts` memuat DDL lampiran chat (0002/0006).
+- `server/lib/vapid.ts` menyimpan kunci di `app_settings` (`vapid_keys`).
+
+### Dijalankan
+
+- `npm run lint` -> exit 0. Perubahan hanya dokumen (tanpa kode/artefak build), jadi `npm test`/`npm run build` tidak dijalankan ulang; gerbang terakhir untuk kode tetap hijau di commit `a3126b7`.
+
+### Belum terbukti
+
+- Klaim Fase 7 "Implemented" mengandalkan verifikasi UI 390px yang sudah tercatat sebelumnya, bukan pemeriksaan ulang di putaran ini.
+- Klaim Fase 6 tetap terbatas: konfigurasi terbukti, pengiriman Web Push ke perangkat nyata belum.

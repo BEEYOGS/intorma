@@ -33,11 +33,12 @@ pass `npm run lint`, `npm test`, `npm run build` before the next phase starts.
 | 3 | Chat UI (no realtime) | **Complete** | `ChatWorkspace`, `/chat`, `/admin/pesan` |
 | 4 | Ably realtime | **Blocked** | `ABLY_API_KEY` not configured (R-01); polling is the baseline |
 | 5 | Notification center | **Complete** | `NotificationCenter`, `/notifikasi`, `/admin/notifikasi` |
-| 6 | Web Push for chat | **Code complete, delivery unproven** | VAPID keys absent; `/api/push/config` → `configured:false` |
-| 7 | Attachments | Not started | Drive storage exists but is order-scoped; needs design |
+| 6 | Web Push for chat | **Code complete, delivery unproven** | Kunci VAPID dibuat dan disimpan di `app_settings` (`server/lib/vapid.ts`); pengiriman ke perangkat nyata belum diverifikasi |
+| 7 | Attachments | **Implemented** | Lampiran chat memakai sesi upload bertanda tangan, klaim sekali pakai, dan kuota; UI diverifikasi di 390px - lihat `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` |
 | 8 | Hardening & docs | In progress | Hardening tests added; see open items in progress doc |
 
-> Status reflects the tree as of `c90834a`, not the original audit. When a phase's status changes,
+> Status reflects the tree as of the latest round recorded in
+> `docs/INTORMA_IMPLEMENTATION_PROGRESS.md`, not the original audit. When a phase's status changes,
 > update **this table** and the progress doc in the same commit.
 
 ---

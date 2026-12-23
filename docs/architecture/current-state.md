@@ -86,7 +86,7 @@ Tabel yang dikelola di Postgres (dibuat `ensureNeonSchema()`, diubah lewat `db/m
 | `inventory_items`, `inventory_movements`, `suppliers`, `purchase_orders` | Inventori & pengadaan |
 | `wa_outbox` | Antrean pesan WhatsApp keluar + status kirim |
 | `uploads` | Metadata file yang diunggah |
-| `admin_accounts` | Akun admin (scrypt hash, `role`, `token_version`, `active`) |
+| `admin_accounts` | Akun admin (scrypt hash, `role`, `token_version`, `active`), peran tambahan di `admin_account_roles` |
 | `audit_log` | Jejak aksi admin & sistem |
 | `conversations`, `conversation_members`, `chat_conversations`, `chat_conversation_members`, `chat_messages` | Chat pelanggan↔studio (`chat_*` = bentuk terkini; `conversations`/`conversation_members` = bentuk lama yang masih dikonvergensikan runtime) |
 | `notifications`, `notification_preferences`, `quiet_push_queue` | Lonceng notifikasi, preferensi, dan antrean kirim di luar jam tenang |
@@ -144,7 +144,9 @@ diselesaikan konfliknya dengan tangan — jalankan `npm run build`.
 
 ## 8. Batasan yang Disengaja
 
-- Satu peran admin (belum ada pembatasan per-peran di route).
+- Akun admin bisa punya beberapa peran (`admin_account_roles`, migrasi 0009); route
+  menegakkan izin per peran lewat `checkAdminPermission` dan `src/lib/rbac.ts`, dengan
+  `OWNER` memegang semua izin.
 - Kalkulator menghitung harga di klien dengan mesin yang sama (`src/lib/pricing.ts`),
   lalu server menghitung ulang saat pesanan dibuat; `POST /api/quote` kini menyediakan
   angka resmi untuk verifikasi dan simulator admin.
