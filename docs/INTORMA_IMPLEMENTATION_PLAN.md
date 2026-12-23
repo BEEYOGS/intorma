@@ -154,7 +154,7 @@ dan di `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` pada commit yang sama.
 
 | # | Item | Status | Catatan |
 | --- | --- | --- | --- |
-| C1 | Uji layout halaman admin tersisa 320/390/768/1280 | **Sebagian** | 8 halaman admin utama diukur di 4 lebar; `/admin/pemilik` dan `/admin/layanan` meluber lalu diperbaiki. Halaman lain (promo, pelanggan, pengadaan, vendor, analitik, notifikasi, dll.) belum masuk matriks. |
+| C1 | Uji layout halaman admin tersisa 320/390/768/1280 | **Sebagian** | 16 halaman admin diukur; `/admin/pemilik`, `/admin/layanan`, dan `/admin/sistem` meluber lalu diperbaiki. Sisa halaman non-admin (studio publik, tools pelanggan) belum masuk matriks. |
 | C2 | Drain quiet-hours di produksi | **Terblokir** | `/api/cron/reminders` menolak penjadwal tanpa `CRON_SECRET`; butuh keputusan pemilik. |
 
 ### D. Terblokir / butuh pemilik

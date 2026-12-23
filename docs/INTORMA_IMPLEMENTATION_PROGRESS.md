@@ -3595,3 +3595,34 @@ Halaman lain (`/admin`, `/admin/pembayaran`, `/admin/inventaris`, `/admin/pesan`
 - `GET /` HTTP 200 (`assets/index-KPylLBGK.js`). Chunk `assets/AdminShell-Dq9_xfBe.js` HTTP 200 memuat `min-h-14` dan `flex-wrap` (header boleh membungkus); chunk `assets/AdminOwnerPage-BgmTT9Az.js` HTTP 200 memuat `grid-cols-1` (grid boleh menyusut).
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis. Layout produksi dengan sesi admin nyata tidak diukur (verifikasi interaktif tetap lokal).
 - Verifikasi di atas terikat pada deployment `ca0286c` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: matriks layout admin diperluas ke 16 halaman (lanjutan C1)
+
+### Tujuan
+
+Melanjutkan C1 ke halaman admin yang belum diukur: promo, pelanggan, pengadaan, vendor, analitik, notifikasi, kalender, sistem, lapangan, tools, QR, gambar, konversi data, fisika, dan stiker.
+
+### Temuan terukur
+
+- Pada 320/390 px hanya `/admin/sistem` yang meluber (603px pada 320, 603px pada 390): `grid gap-4 md:grid-cols-2` tanpa `grid-cols-1` memakai lebar min-content anaknya. Setelah `grid-cols-1` ditambahkan pada kedua grid (skeleton dan kartu), halaman bersih di 320/390/768/1280.
+- 14 halaman lain bersih di 320/390 px sejak awal.
+
+### Berubah
+
+- `src/pages/admin/AdminSystemPage.tsx`: dua grid `md:grid-cols-2` diberi `grid-cols-1`.
+- `src/lib/admin-layout-responsive.test.ts`: +1 tes mengunci kedua grid halaman sistem.
+- Tes total 1039 -> **1040 lulus**.
+
+### Dijalankan
+
+- Matriks: 15 halaman x 320/390 bersih setelah perbaikan; `/admin/sistem` diulang di 320/390/768/1280 - bersih, 0 error konsol.
+- `npm run lint` exit 0; `npm test` **1040 lulus, 0 gagal**; `npm run build` exit 0.
+- Commit `e35a9de` (perbaikan + tes), `9be7645` (build), `4c6b7fe` (metadata).
+- Uji mutasi M203 (grid skeleton sistem dikembalikan tanpa `grid-cols-1`) -> tes gagal (menggigit), lalu dipulihkan.
+
+### Belum terbukti
+
+- 16 halaman admin sudah diukur, tetapi halaman publik/pelanggan dan beberapa halaman admin dalam yang butuh data khusus belum seluruhnya.
+- Hanya Chromium, hanya level halaman, sesi admin memakai salinan data lokal; produksi tetap GET-only.
