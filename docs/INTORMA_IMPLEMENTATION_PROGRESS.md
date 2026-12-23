@@ -3356,3 +3356,12 @@ Panel "Kelola" pesanan (`AdminOrdersPage.tsx`) dulu satu tumpukan panjang: brief
 - Panel yang tertutup tetap ter-mount sehingga tetap memuat data (proof, pesan, dll.) saat drawer dibuka; ini disengaja agar data siap saat dibuka, dengan konsekuensi beberapa permintaan API tetap berjalan meski bagian belum dibuka.
 - Tidak ada tangkapan layar yang ditinjau manusia; verifikasi visual terbatas pada pengukuran dan tangkapan PNG otomatis (tersimpan di folder temp, bukan repo).
 - Push dan bukti deploy produksi dicatat di addendum setelah verifikasi.
+
+### Addendum: bukti deploy produksi `3ca9475`
+
+- Commit fitur `7c02272` (`feat(orders)`), metadata build `50d80d9`, dan docs `3ca9475` di-push ke `origin/main` (`8ff6aa9..3ca9475`, `PUSH_EXIT=0`; remote `main` = `3ca94753`).
+- `GET https://in-torma.vercel.app/api/health?cb=...` (tanpa cache, GET-only) mengembalikan `ok:true`, `db:"postgres"`, `gateways.midtrans:true` (`midtransEnv:"production"`), `gateways.wa:true` (`fonnte`), `gateways.drive:true`, `build.commit:"3ca94753"`, `build.builtAt:"2026-12-23T12:52:10.068Z"`, `build.mode:"production"`, `node:"v26.15.1"`. Satu pemeriksaan mencatat `latencyMs` 19019 (jauh di atas 1,5-1,9 detik pada putaran sebelumnya, kemungkinan bangun dari idle Neon); `ok:true` dan tidak ada galat.
+- `GET /` -> HTTP 200, memuat `assets/index-DaClFWkL.js` dan `assets/index-Bc10xlwS.css`; `GET /admin` dan `GET /admin/login` -> HTTP 200.
+- Chunk produksi `assets/AdminOrdersPage-DpfThyXe.js` (95.703 byte, HTTP 200) memuat penanda fitur baru: `Atur pesanan`, `Detail lainnya (opsional)`, `Riwayat & tindakan lain`, `Cek kualitas (QC)`, `Pembayaran sudah lunas?`.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan atau data produksi yang ditulis. Interaksi drawer (buka, lipat, simpan) hanya dibuktikan di Chromium lokal dengan salinan data; sesi admin nyata di produksi tidak dipakai.
+- Verifikasi di atas terikat pada deployment `3ca94753` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
