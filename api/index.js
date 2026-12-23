@@ -154,6 +154,70 @@ var logger = {
 function newRequestId() {
 	return randomUUID();
 }
+// server/lib/csp.ts
+/**
+* Content-Security-Policy aplikasi.
+*
+* Kenapa ada: helmet selama ini mematikan CSP ("diurus Vercel"), tetapi
+* `vercel.json` tidak pernah mengirimnya - jadi SPA berjalan tanpa CSP sama
+* sekali. Kebijakan di sini adalah satu-satunya sumber kebenaran; nilai untuk
+* `vercel.json` (HTML statis di produksi) dijaga sama oleh tes paritas.
+*
+* Prinsip:
+* - Produksi ketat: tanpa `unsafe-inline`/`unsafe-eval` untuk skrip. Skrip tema
+*   di `index.html` dipindah ke `public/theme-init.js` supaya tidak butuh hash.
+* - `style-src 'unsafe-inline'` dipertahankan karena React memakai atribut
+*   `style` (progres bar, lebar dinamis). Ini tradeoff yang dicatat, bukan lupa.
+* - Google Fonts masih dimuat dari `index.html`, jadi domainnya diizinkan
+*   untuk CSS dan berkas font.
+* - Dev perlu pelonggaran untuk HMR Vite (skrip inline, websocket, eval).
+*/
+var CSP_HEADER = "Content-Security-Policy";
+var PRODUCTION = {
+	"default-src": ["'self'"],
+	"base-uri": ["'self'"],
+	"object-src": ["'none'"],
+	"frame-ancestors": ["'none'"],
+	"form-action": ["'self'"],
+	"script-src": ["'self'"],
+	"style-src": [
+		"'self'",
+		"'unsafe-inline'",
+		"https://fonts.googleapis.com"
+	],
+	"font-src": [
+		"'self'",
+		"data:",
+		"https://fonts.gstatic.com"
+	],
+	"img-src": [
+		"'self'",
+		"data:",
+		"blob:"
+	],
+	"connect-src": ["'self'"],
+	"worker-src": ["'self'"],
+	"manifest-src": ["'self'"]
+};
+var DEVELOPMENT = {
+	...PRODUCTION,
+	"script-src": [
+		"'self'",
+		"'unsafe-inline'",
+		"'unsafe-eval'"
+	],
+	"connect-src": [
+		"'self'",
+		"ws:",
+		"wss:",
+		"http:",
+		"https:"
+	],
+	"worker-src": ["'self'", "blob:"]
+};
+function buildCsp(mode) {
+	return Object.entries(mode === "production" ? PRODUCTION : DEVELOPMENT).map(([name, values]) => `${name} ${values.join(" ")}`).join("; ");
+}
 // src/lib/format.ts
 function rupiah(value) {
 	if (value == null || !Number.isFinite(Number(value))) return "-";
@@ -8846,8 +8910,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "c7f0eae5",
-		builtAt: "2026-12-23T13:15:45.113Z",
+		commit: "3380732d",
+		builtAt: "2026-12-23T13:45:30.270Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -14275,6 +14339,10 @@ function createApiApp() {
 		contentSecurityPolicy: false,
 		crossOriginResourcePolicy: { policy: "same-site" }
 	}));
+	app.use((_req, res, next) => {
+		res.setHeader(CSP_HEADER, buildCsp(process.env.NODE_ENV === "production" ? "production" : "development"));
+		next();
+	});
 	app.use(express.json({
 		limit: "5mb",
 		verify: (req, _res, buf) => {
