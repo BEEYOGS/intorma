@@ -3248,3 +3248,51 @@ Menghubungkan modul murni `src/lib/papan-produksi.ts` yang sebelumnya belum dipa
 - Chunk produksi `assets/AdminOrdersPage-DtY1n_af.js` (93.126 byte) HTTP 200 memuat penanda fitur: `terlambat`, `pesanan melewati tenggat`, `Urgent`, dan `Tugas rework` (fitur putaran sebelumnya tetap ada).
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render/interaksi papan di produksi dengan sesi admin nyata belum dilakukan (butuh kredensial produksi); bukti interaksi berasal dari Chromium lokal dengan salinan data.
 - Verifikasi di atas terikat pada deployment `8a69152d` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: dedupe replay webhook Midtrans
+
+### Tujuan
+
+Menutup celah P1 di `docs/security/current-state.md` §7: replay notifikasi webhook Midtrans yang tanda tangannya sah masih memicu `getMidtransStatus` dan pemrosesan settlement ulang karena belum ada catatan event yang sudah diproses. Penanda dedupe ditambahkan secara aditif (tabel baru `webhook_events` + migrasi `0013`, fallback store JSON lokal, dan short-circuit di handler webhook). Kontrak respons webhook lama tetap dipertahankan; field `deduped:true` hanya muncul pada balasan replay.
+
+### Berubah
+
+- `db/migrations/0013-webhook-events.sql` + `0013-webhook-events.down.sql`: tabel `webhook_events` dengan primary key gabungan `(provider, event_key)` dan indeks `(order_code, received_at desc)`, hanya metadata event (tanpa data pelanggan/rahasia). Down migration mengembalikan skema ke 0012.
+- `server/store.ts`: tipe `WebhookEventRecord`; field lokal `webhookEvents` di `LocalStoreState`, state awal, dan pembacaan store JSON; DDL `webhook_events` di `ensureNeonSchema()` **di luar** blok `if (!hasOrders)` (pola sama dengan `rate_limit_hits`/`admin_sessions`, agar DB produksi yang sudah berisi `orders` tetap mendapat tabel); `findWebhookEvent(provider, eventKey)` dan `recordWebhookEvent(...)` dengan `on conflict (provider, event_key) do nothing` untuk Postgres dan pengecekan duplikat untuk fallback lokal.
+- `src/lib/idempotency.ts`: tipe `EventWebhookMidtrans` dan `kunciEventMidtrans(...)` yang membentuk kunci dari tiga field yang dicakup tanda tangan Midtrans saja (`order_id`, `status_code`, `gross_amount`) lewat `buatKunci`; field wajib kosong menghasilkan string kosong.
+- `server/routes/payment.ts` (`POST /api/payment/webhook`):
+  - `orderCode` diparse dan divalidasi sebelum panggilan status; kunci event dihitung dari field bertanda tangan.
+  - Lookup event tersimpan sebelum `getMidtransStatus`; bila sudah ada, balas `{ ok:true, code, transactionStatus: <status tersimpan>, deduped:true }` tanpa memanggil Midtrans, tanpa settlement/audit/notifikasi. Kegagalan lookup hanya dicatat `warn` dan alur lama tetap berjalan.
+  - Event dicatat hanya setelah hasil definitif: settlement berhasil (`newlySettled` atau sudah lunas) atau status non-settled biasa. Tidak dicatat saat verifikasi status gagal (`503`), `settleMidtransOrder` mengembalikan null, status `capture`/`authorize` (fraud challenge belum final), atau settled dengan invoice tidak cocok — agar notifikasi ulang tetap bisa menyelesaikan pembayaran.
+  - Kegagalan pencatatan event hanya dicatat `warn`; tidak menggagalkan pembayaran karena `settleMidtransOrder` tetap idempoten.
+- Tes: +12 tes (total 998 -> 1010): 2 di `src/lib/idempotency.test.ts` (kunci stabil/membedakan status & nominal; kunci kosong bila field wajib tidak lengkap), 4 di `server/store.webhook-dedupe.test.ts` (catat sekali, event berbeda terpisah, provider berbeda tidak saling menimpa, input tidak lengkap ditolak), 5 di `server/routes/payment-webhook-dedupe.test.ts` (replay settlement tidak memanggil status lagi & audit tidak ganda; pending lalu settlement tetap diproses terpisah; capture fraud challenge tidak mengunci event; settled mismatch invoice tidak mengunci event; gagal 503 tidak mengunci event), 1 di `server/migrations-sql.test.ts` (PK/insert/lookup nyata di PGlite). `server/schema-legacy-db.test.ts` diperluas untuk DDL `webhook_events` di jalur DB lama dan paritas kolom dengan migrasi.
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> `tidak ada sisa mutasi.` sebelum dan sesudah uji mutasi.
+- `npm run lint` -> exit 0.
+- `npm test` -> **1010 lulus, 0 gagal** (sebelumnya 998; +12 tes).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`). Commit fitur `a999447` (`feat(payment)`), lalu `api/index.js` hasil build di-commit terpisah `453900c` (`build(api)`).
+- Uji mutasi M170-M178 (9 mutasi; semua lewat `scripts/recovery/run-mutation.mjs`, spesifikasi JSON di folder temp luar repo, tiap mutasi dipulihkan otomatis di blok yang sama):
+  - M170 short-circuit replay dimatikan (`findWebhookEvent` diabaikan) -> tes webhook gagal (4 gagal), menggigit.
+  - M171 pencatatan event dimatikan -> tes webhook gagal (4 gagal), menggigit.
+  - M172 kunci event tidak lagi membedakan `status_code` -> tes idempotency + webhook gagal (2 gagal), menggigit.
+  - M173 penjaga fraud challenge (`capture`/`authorize`) dimatikan -> tes challenge gagal (1 gagal), menggigit.
+  - M174 cabang mismatch invoice dimatikan -> tes mismatch gagal (1 gagal), menggigit.
+  - M175 DDL `webhook_events` di `ensureNeonSchema()` diubah hilang -> `schema-legacy-db.test.ts` gagal (3 gagal), menggigit.
+  - M176 primary key migrasi 0013 diubah menjadi `(event_key)` saja -> `migrations-sql.test.ts` gagal (1 gagal), menggigit.
+  - M177 pengecekan duplikat fallback lokal dimatikan -> `store.webhook-dedupe.test.ts` gagal (1 gagal), menggigit.
+  - M178 penjaga field wajib `kunciEventMidtrans` dimatikan -> `idempotency.test.ts` gagal (1 gagal), menggigit.
+- Setelah pemulihan mutasi, `restore-mutations.mjs --check` bersih dan seluruh gerbang dijalankan hijau sebelum push.
+
+### Belum terbukti
+
+- Tes integrasi HTTP memakai fallback store JSON lokal sementara, bukan Postgres/Neon; jalur kueri Postgres `findWebhookEvent`/`recordWebhookEvent` hanya diuji bentuknya lewat PGlite (`migrations-sql.test.ts`, `schema-legacy-db.test.ts`), belum terhadap database produksi.
+- Di produksi, tabel `webhook_events` baru dibuat saat `ensureNeonSchema()` berjalan setelah deploy. Sebelum itu lookup/pencatatan gagal dan hanya dicatat `warn` (pembayaran tidak diblokir, tetapi dedupe belum aktif). Tidak ada verifikasi langsung isi tabel produksi (verifikasi produksi tetap GET-only).
+- Pengiriman dan replay webhook Midtrans nyata ke produksi tidak diuji (butuh `POST`/transaksi nyata); perilaku status `capture` challenge/accept, mismatch invoice, dan 503 dibuktikan dengan stub `fetch` lokal.
+- Dua notifikasi identik yang tiba **bersamaan** masih bisa sama-sama lolos lookup sebelum salah satunya mencatat event (select-lalu-insert tidak atomik); replay berurutan sudah dicegah dan settlement tetap idempoten. Belum ada uji konkurensi terhadap Postgres nyata.
+- Tabel `webhook_events` belum punya kebijakan retensi/pembersihan sehingga baris event terus bertambah.
+- Balasan replay memakai `transaction_status` yang tersimpan dari pemrosesan pertama; tidak diverifikasi ulang ke gateway.
+- Ringkasan push dan bukti deploy produksi dicatat di addendum setelah verifikasi.

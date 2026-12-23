@@ -103,8 +103,7 @@ proxy tidak berubah tanpa menyesuaikan nilai ini.
 - `payments` punya indeks unik `payments_one_pending_midtrans` untuk mencegah dua
   pembayaran pending pada pesanan yang sama.
 - Status akhir ditentukan server (`settleMidtransOrder`), bukan dari klien.
-- Celah: belum ada tabel dedupe event webhook (replay event yang sah masih mungkin
-  memicu pemrosesan ulang); masuk backlog P1.
+- Dedupe replay event webhook Midtrans: tabel `webhook_events` (migrasi 0013) mencatat event berdasarkan tiga field bertanda tangan (`order_id`, `status_code`, `gross_amount`); replay berurutan yang sah dibalas 200 tanpa memanggil gateway lagi, dan event tidak dicatat saat hasil belum definitif (503, fraud challenge, mismatch invoice). Jalur Postgres baru diverifikasi bentuknya lewat PGlite, belum diuji di produksi; dua notifikasi identik yang tiba bersamaan masih bisa lolos bersamaan sebelum salah satunya tercatat (settlement tetap idempoten).
 
 ## 8. Rahasia & Konfigurasi
 
