@@ -1663,7 +1663,7 @@ export function AdminOrdersPage() {
 
             {/* Gerbang QC: wajib lolos sebelum status selesai; catat rework dan waste. */}
             <QcPanel
-              key={activeOrder.code}
+              key={`qc-${activeOrder.code}`}
               order={activeOrder}
               latestProofStatus={proofByCode[activeOrder.code]}
               onOrderChange={(updated) => {
