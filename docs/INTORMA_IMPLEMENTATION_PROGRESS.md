@@ -3239,3 +3239,12 @@ Menghubungkan modul murni `src/lib/papan-produksi.ts` yang sebelumnya belum dipa
 - Urutan papan dihitung di klien pada setiap render dari data dashboard, tidak disimpan di server; `hitungTerlambat` membandingkan waktu klien sehingga selisih jam klien dapat menggeser status terlambat.
 - Tanggal tenggat kosong/rusak sengaja diurutkan paling akhir dan tidak dihitung terlambat; modul tidak memperbaiki data tanggal yang rusak.
 - Push ke `main` dan bukti deploy produksi (commit di `/api/health`, aset HTML/chunk) dicatat di addendum setelah verifikasi.
+
+### Addendum: bukti deploy produksi `8a69152d`
+
+- Commit fitur `9a6524f` (`feat(produksi)`), build `ecb91a9`, build metadata `9d4bd53`, dan docs `8a69152` di-push ke `origin/main` (`4ffacb8..8a69152`, `PUSH_EXIT=0`; remote `main` = `8a69152d2fd862d91528bcc1de7cf218afd00d97`). Push sempat menunggu dialog Git Credential Manager "Select an account"; akun `BEEYOGS` dipilih lewat UI Automation, lalu push selesai.
+- `GET https://in-torma.vercel.app/api/health?cb=...` (tanpa cache, GET-only) mengembalikan `ok:true`, `db:"postgres"`, `gateways.midtrans:true`, `gateways.wa:true`, `gateways.drive:true`, `build.commit:"8a69152d"`, `build.builtAt:"2026-12-23T11:40:37.741Z"`, `build.mode:"production"`, `node:"v26.15.1"`. `build.commit` produksi mengikuti commit deployment terbaru (`8a69152d`), bukan metadata statis `ecb91a99` yang tertulis di `api/index.js` repo; commit tersebut adalah keturunan langsung fitur papan produksi.
+- `GET /` -> HTTP 200, `<title>in.torma — Studio Desain &amp; Cetak</title>`, memuat `assets/index-Diiuj3lo.js` dan `assets/index-DiwjGa3V.css`; `GET /admin` dan `GET /admin/login` -> HTTP 200.
+- Chunk produksi `assets/AdminOrdersPage-DtY1n_af.js` (93.126 byte) HTTP 200 memuat penanda fitur: `terlambat`, `pesanan melewati tenggat`, `Urgent`, dan `Tugas rework` (fitur putaran sebelumnya tetap ada).
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render/interaksi papan di produksi dengan sesi admin nyata belum dilakukan (butuh kredensial produksi); bukti interaksi berasal dari Chromium lokal dengan salinan data.
+- Verifikasi di atas terikat pada deployment `8a69152d` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
