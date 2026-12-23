@@ -74,6 +74,7 @@ import { useToast } from '../../components/ui/Toast';
 import { DriveFileVerifier } from '../../components/admin/DriveFileVerifier';
 import { ReportExportBar } from '../../components/admin/ReportExportBar';
 import { OrderConversation } from '../../components/ui/OrderConversation';
+import { CollapsibleSection } from '../../components/ui/CollapsibleSection';
 import { OrderProofPanel } from '../../components/ui/OrderProofPanel';
 import { ProductionChecklist } from '../../components/ui/ProductionChecklist';
 import { QcPanel } from '../../components/ui/QcPanel';
@@ -1611,411 +1612,467 @@ export function AdminOrdersPage() {
             if (e.target === e.currentTarget) setActiveOrder(null);
           }}
         >
-          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] p-4 sm:p-6 pb-24 sm:pb-6 shadow-2xl space-y-6">
-            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
-              <div>
-                <p className="font-mono text-xs text-[var(--text-muted)]">
-                  Dibuat {jam(activeOrder.created_at)}
-                </p>
-                <h2 id="drawer-order-title" className="mt-1 font-mono text-xl font-semibold">
-                  {activeOrder.code}
-                </h2>
-                <p className="text-sm text-[var(--text-secondary)]">
-                  {activeOrder.service_label} · {activeOrder.name}
-                </p>
+          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] shadow-2xl">
+            {/* Ringkasan + aksi utama selalu terlihat tanpa menggulir */}
+            <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3.5 backdrop-blur sm:px-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 id="drawer-order-title" className="font-mono text-lg font-semibold">
+                      {activeOrder.code}
+                    </h2>
+                    <StatusBadge status={activeOrder.status} compact />
+                  </div>
+                  <p className="mt-0.5 truncate text-sm text-[var(--text-secondary)]">
+                    {activeOrder.service_label} · {activeOrder.name}
+                  </p>
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[var(--text-muted)]">
+                    <span>{activeOrder.price != null ? rupiah(activeOrder.price) : 'Harga belum diisi'}</span>
+                    <span>{activeOrder.paid ? 'Sudah dibayar' : 'Belum dibayar'}</span>
+                    <span>Masuk {tanggal(activeOrder.created_at)}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveOrder(null)}
+                  aria-label="Tutup panel pesanan"
+                  className="comfort-target rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveOrder(null)}
-                aria-label="Tutup panel pesanan"
-                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            {/* Quick Tools */}
-            <div className="flex flex-wrap gap-2">
-              {activeOrder.file_link && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <Button type="submit" form="order-edit-form" size="sm" loading={savingOrder}>
+                  <Check className="size-3.5" />
+                  <span>Simpan</span>
+                </Button>
                 <a
-                  href={activeOrder.file_link}
+                  href={waHref(
+                    activeOrder.wa,
+                    STATUS_META[editStatus].wa(activeOrder.code, activeOrder.name),
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/10 px-3 py-1.5 text-xs font-medium text-[var(--accent)] dark:text-[var(--accent)] hover:bg-[image:var(--gradient-brand)] hover:text-[var(--on-accent)] transition-colors"
+                  className="comfort-target inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
                 >
+                  <span>Chat WA</span>
                   <ExternalLink className="size-3.5" />
-                  <span>Buka Google Drive File</span>
                 </a>
-              )}
-              <Button size="sm" variant="secondary" onClick={() => handleCopySpec(activeOrder)}>
-                <Copy className="size-3.5" />
-                <span>Salin Spek</span>
-              </Button>
-              <AppLink
-                href={`/nota/${activeOrder.code}`}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
-              >
-                <Receipt className="size-3.5" />
-                <span>Nota</span>
-              </AppLink>
-              <a
-                href={waHref(
-                  activeOrder.wa,
-                  STATUS_META[editStatus].wa(activeOrder.code, activeOrder.name),
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-hover)] transition-colors"
-              >
-                <span>Kirim WA</span>
-                <ExternalLink className="size-3.5" />
-              </a>
+                <AppLink
+                  href={`/nota/${activeOrder.code}`}
+                  className="comfort-target inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <Receipt className="size-3.5" />
+                  <span>Nota</span>
+                </AppLink>
+              </div>
             </div>
 
-            {/* Brief & Spec Summary */}
-            {(activeOrder.snapshot?.summary || activeOrder.brief) && (
-              <div className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 space-y-2 text-xs">
-                {activeOrder.snapshot?.summary && (
-                  <pre className="whitespace-pre-wrap font-mono text-[var(--text-primary)]">
-                    {activeOrder.snapshot.summary}
-                  </pre>
-                )}
-                {activeOrder.brief && (
-                  <p className="text-sm text-[var(--text-secondary)] pt-1 border-t border-[var(--border)]">
-                    {activeOrder.brief}
+            <div key={activeOrder.code} className="space-y-5 p-4 pb-10 sm:p-6">
+              {/* Permintaan pembatalan dari pelanggan */}
+              {activeOrder.cancel_requested_at && (
+                <div className="rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/[0.08] p-4 space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[var(--warning-fg)]">
+                        Pelanggan meminta pembatalan
+                      </p>
+                      <p className="mt-0.5 font-mono text-[11px] text-[var(--warning-fg)]">
+                        Diajukan {tanggalJam(activeOrder.cancel_requested_at)}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="whitespace-pre-line rounded-md border border-[var(--warning)]/25 bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {activeOrder.cancel_reason || 'Tanpa alasan tertulis.'}
                   </p>
-                )}
-              </div>
-            )}
-
-            {/* Drive File Verification */}
-            <DriveFileVerifier order={activeOrder} />
-
-            {/* Persetujuan proof desain: pelanggan menyetujui atau meminta revisi sebelum produksi. */}
-            <OrderProofPanel
-              key={activeOrder.code}
-              order={activeOrder}
-              viewer="studio"
-              onStatusChange={(status) => {
-                if (!status) return;
-                setProofOverrides((prev) => ({ ...prev, [activeOrder.code]: status }));
-              }}
-            />
-
-            {/* Checklist produksi: tersinkron ke halaman lacak pelanggan. */}
-            <ProductionChecklist
-              order={activeOrder}
-              onOrderChange={(updated) => {
-                setActiveOrder(updated);
-                void reload();
-              }}
-            />
-
-            {/* SPK, verifikasi desain, dan penugasan lapangan. */}
-            <WorkflowPanel
-              key={`wf-${activeOrder.code}`}
-              order={activeOrder}
-              latestProofStatus={proofByCode[activeOrder.code]}
-              onOrderChange={(updated) => {
-                setActiveOrder(updated);
-                void reload();
-              }}
-            />
-
-            {/* Gerbang QC: wajib lolos sebelum status selesai; catat rework dan waste. */}
-            <QcPanel
-              key={`qc-${activeOrder.code}`}
-              order={activeOrder}
-              latestProofStatus={proofByCode[activeOrder.code]}
-              onOrderChange={(updated) => {
-                setActiveOrder(updated);
-                void reload();
-              }}
-            />
-
-            {/* Serah terima parsial: catat pengambilan sebagian tanpa kehilangan sisa. */}
-            <PickupPanel
-              key={`pickup-${activeOrder.code}`}
-              order={activeOrder}
-              onOrderChange={(updated) => {
-                setActiveOrder(updated);
-                void reload();
-              }}
-            />
-
-            {/* Ruang kerja pesanan: balasan studio langsung tercatat dan dikirim ke WhatsApp pelanggan. */}
-            <OrderConversation
-              order={activeOrder}
-              viewer="studio"
-              onUnreadChange={(count) => {
-                if (count > 0) return;
-                setReadOverrides((prev) => ({ ...prev, [activeOrder.code]: true }));
-              }}
-            />
-
-            {/* Permintaan pembatalan dari pelanggan */}
-            {activeOrder.cancel_requested_at && (
-              <div className="rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/[0.08] p-4 space-y-3">
-                <div className="flex items-start gap-2.5">
-                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning-fg)]" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--warning-fg)]">
-                      Pelanggan meminta pembatalan
+                  {activeOrder.paid && (
+                    <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
+                      Pesanan sudah lunas. Siapkan pengembalian dana atau kredit produksi sebelum menyetujui pembatalan.
                     </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-[var(--warning-fg)]">
-                      Diajukan {tanggalJam(activeOrder.cancel_requested_at)}
-                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      loading={cancelSaving === 'reject'}
+                      disabled={Boolean(cancelSaving)}
+                      onClick={() => handleResolveCancellation('reject')}
+                    >
+                      <X className="size-3.5" />
+                      <span>Tolak Permintaan</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      loading={cancelSaving === 'approve'}
+                      disabled={Boolean(cancelSaving)}
+                      onClick={() => handleResolveCancellation('approve')}
+                    >
+                      <Check className="size-3.5" />
+                      <span>Setujui &amp; Batalkan Pesanan</span>
+                    </Button>
                   </div>
                 </div>
-                <p className="whitespace-pre-line rounded-md border border-[var(--warning)]/25 bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                  {activeOrder.cancel_reason || 'Tanpa alasan tertulis.'}
-                </p>
-                {activeOrder.paid && (
-                  <p className="text-[11px] leading-relaxed text-[var(--warning-fg)]">
-                    Pesanan sudah lunas. Siapkan pengembalian dana atau kredit produksi sebelum menyetujui pembatalan.
+              )}
+
+              {/* Hal yang paling sering diubah: status, harga, tenggat, pembayaran */}
+              <section
+                aria-labelledby="atur-pesanan-title"
+                className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]"
+              >
+                <div className="border-b border-[var(--border)] px-4 py-3">
+                  <h3 id="atur-pesanan-title" className="text-sm font-semibold">
+                    Atur pesanan
+                  </h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-muted)]">
+                    Status, harga, tenggat, dan pembayaran. Perubahan tersimpan saat menekan Simpan.
                   </p>
-                )}
-                <div className="flex flex-wrap items-center gap-2">
+                </div>
+                <form id="order-edit-form" onSubmit={handleSaveOrder} className="space-y-4 p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField
+                      id="edit-status"
+                      label="Status pesanan"
+                      hint="Menentukan kolom pesanan di papan produksi."
+                    >
+                      <Select
+                        id="edit-status"
+                        value={editStatus}
+                        onChange={(e) => setEditStatus(e.target.value as OrderStatus)}
+                      >
+                        {STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {STATUS_META[st].label}
+                            {allowedStatuses(activeOrder.status).includes(st) ? '' : ' (Manual)'}
+                          </option>
+                        ))}
+                      </Select>
+                      {editStatus === 'selesai' && workflowCompletionBlocker(activeOrder.workflow) && (
+                        <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
+                          {workflowCompletionBlocker(activeOrder.workflow)}
+                        </p>
+                      )}
+                      {editStatus === 'selesai' && qcCompletionBlocker(activeOrder.qc) && (
+                        <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
+                          {qcCompletionBlocker(activeOrder.qc)}
+                        </p>
+                      )}
+                    </FormField>
+
+                    <FormField
+                      id="edit-price"
+                      label="Harga pesanan (Rp)"
+                      hint="Total yang ditagih ke pelanggan."
+                    >
+                      <Input
+                        id="edit-price"
+                        type="text"
+                        inputMode="numeric"
+                        value={formatIdInput(editPrice)}
+                        onChange={(e) => setEditPrice(digitsOnly(e.target.value))}
+                        className="font-mono"
+                      />
+                    </FormField>
+                  </div>
+
+                  <div className="space-y-2">
+                    <FormField
+                      id="edit-deadline"
+                      label="Tenggat pengerjaan"
+                      hint="Batas waktu pesanan. Kosongkan bila belum ada."
+                    >
+                      <DateTimePicker
+                        id="edit-deadline"
+                        value={editDeadline}
+                        onChange={setEditDeadline}
+                      />
+                    </FormField>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                        Atur cepat
+                      </span>
+                      {[
+                        { label: '+2 hari', days: 2 },
+                        { label: '+3 hari', days: 3 },
+                        { label: '+1 minggu', days: 7 },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setEditDeadline(shiftDeadlineInput(editDeadline, preset.days))}
+                          className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                      {editDeadline && (
+                        <button
+                          type="button"
+                          onClick={() => setEditDeadline('')}
+                          className="rounded-md px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--danger-fg)] cursor-pointer"
+                        >
+                          Kosongkan
+                        </button>
+                      )}
+                    </div>
+                    <p className="font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
+                      {editDeadlineIso
+                        ? `Tenggat aktif: ${tanggalJam(editDeadlineIso)}${editDeadlineInfo ? ` · ${editDeadlineInfo.label}` : ''}`
+                        : 'Tanpa tenggat: pesanan tidak masuk hitungan pita fokus.'}
+                    </p>
+                  </div>
+
+                  <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5">
+                    <label className="flex items-center justify-between gap-3 cursor-pointer">
+                      <div>
+                        <p className="text-sm font-medium">Pembayaran sudah lunas?</p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {activeOrder.payment_proof_note
+                            ? `Bukti: ${activeOrder.payment_proof_note}`
+                            : 'Centang hanya jika uangnya sudah benar-benar masuk.'}
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={editPaid}
+                        onChange={(e) => setEditPaid(e.target.checked)}
+                        className="size-4 accent-[var(--accent)]"
+                      />
+                    </label>
+                  </div>
+
+                  <details className="rounded-md border border-[var(--border)] bg-[var(--bg)]">
+                    <summary className="comfort-target cursor-pointer px-3.5 py-2.5 text-xs font-medium text-[var(--text-secondary)]">
+                      Detail lainnya (opsional)
+                    </summary>
+                    <div className="space-y-4 border-t border-[var(--border)] p-3.5">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <FormField id="edit-order-type" label="Pesanan masuk dari">
+                          <Select
+                            id="edit-order-type"
+                            value={editOrderType}
+                            onChange={(e) => setEditOrderType(e.target.value)}
+                            options={[
+                              { value: 'ONLINE', label: 'Online (web)' },
+                              { value: 'OFFLINE_STORE', label: 'Offline (datang ke toko)' },
+                              { value: 'OFFLINE_WHATSAPP', label: 'Offline (WhatsApp)' },
+                            ]}
+                          />
+                        </FormField>
+                        <FormField id="edit-file-status" label="Kondisi file desain">
+                          <Select
+                            id="edit-file-status"
+                            value={editFileStatus}
+                            onChange={(e) => setEditFileStatus(e.target.value)}
+                            options={[
+                              { value: 'belum_ada', label: 'Belum ada file' },
+                              { value: 'link_dikirim', label: 'Link dikirim' },
+                              { value: 'upload_web', label: 'Upload web' },
+                              { value: 'perlu_follow_up', label: 'Perlu follow-up' },
+                              { value: 'siap_cetak', label: 'Siap cetak' },
+                            ]}
+                          />
+                        </FormField>
+                      </div>
+
+                      <FormField
+                        id="edit-priority"
+                        label="Prioritas pengerjaan"
+                        hint="Urgent tampil paling atas di papan produksi."
+                      >
+                        <Select
+                          id="edit-priority"
+                          value={editPriority}
+                          onChange={(e) => setEditPriority(e.target.value as 'normal' | 'urgent')}
+                          options={[
+                            { value: 'normal', label: 'Normal' },
+                            { value: 'urgent', label: 'Urgent (dikerjakan dulu)' },
+                          ]}
+                        />
+                      </FormField>
+
+                      <FormField
+                        id="edit-spec-summary"
+                        label="Spesifikasi produksi (internal)"
+                        hint="Bahan, ukuran, finishing. Tidak terlihat pelanggan."
+                      >
+                        <Textarea
+                          id="edit-spec-summary"
+                          value={editSpecSummary}
+                          onChange={(e) => setEditSpecSummary(e.target.value)}
+                          placeholder="Contoh: Banner 280x160cm, flexi 280gsm, mata ayam 4 sudut, qty 1."
+                        />
+                      </FormField>
+
+                      <FormField
+                        id="edit-note"
+                        label="Catatan untuk pelanggan"
+                        hint="Tampil di halaman lacak pesanan."
+                      >
+                        <Textarea
+                          id="edit-note"
+                          value={editNote}
+                          onChange={(e) => setEditNote(e.target.value)}
+                          placeholder="Progres terbaru atau link preview file..."
+                        />
+                      </FormField>
+                    </div>
+                  </details>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
+                    <Button type="button" variant="secondary" onClick={() => setActiveOrder(null)}>
+                      Tutup
+                    </Button>
+                    <Button type="submit" loading={savingOrder}>
+                      <Check className="size-4" />
+                      <span>Simpan Perubahan</span>
+                    </Button>
+                  </div>
+                </form>
+              </section>
+
+              <CollapsibleSection
+                title="Percakapan pelanggan"
+                hint="Balas pertanyaan, revisi, atau kirim file."
+                defaultOpen={
+                  (messageUnread[activeOrder.code] ?? 0) > 0 && !readOverrides[activeOrder.code]
+                }
+              >
+                <OrderConversation
+                  order={activeOrder}
+                  viewer="studio"
+                  onUnreadChange={(count) => {
+                    if (count > 0) return;
+                    setReadOverrides((prev) => ({ ...prev, [activeOrder.code]: true }));
+                  }}
+                />
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="Desain & persetujuan"
+                hint="File Drive, proof desain, dan SPK."
+                defaultOpen={
+                  proofByCode[activeOrder.code] === 'menunggu' ||
+                  proofByCode[activeOrder.code] === 'revisi'
+                }
+              >
+                <DriveFileVerifier order={activeOrder} />
+                <OrderProofPanel
+                  key={activeOrder.code}
+                  order={activeOrder}
+                  viewer="studio"
+                  onStatusChange={(status) => {
+                    if (!status) return;
+                    setProofOverrides((prev) => ({ ...prev, [activeOrder.code]: status }));
+                  }}
+                />
+                <WorkflowPanel
+                  key={`wf-${activeOrder.code}`}
+                  order={activeOrder}
+                  latestProofStatus={proofByCode[activeOrder.code]}
+                  onOrderChange={(updated) => {
+                    setActiveOrder(updated);
+                    void reload();
+                  }}
+                />
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="Produksi"
+                hint="Checklist tahap pengerjaan yang ikut tampil ke pelanggan."
+              >
+                <ProductionChecklist
+                  order={activeOrder}
+                  onOrderChange={(updated) => {
+                    setActiveOrder(updated);
+                    void reload();
+                  }}
+                />
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="Cek kualitas (QC)"
+                hint="Hasil cek akhir, rework, dan waste."
+                defaultOpen={activeOrder.qc?.status === 'rework'}
+              >
+                <QcPanel
+                  key={`qc-${activeOrder.code}`}
+                  order={activeOrder}
+                  latestProofStatus={proofByCode[activeOrder.code]}
+                  onOrderChange={(updated) => {
+                    setActiveOrder(updated);
+                    void reload();
+                  }}
+                />
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="Serah terima"
+                hint="Catat item yang sudah diambil pelanggan."
+              >
+                <PickupPanel
+                  key={`pickup-${activeOrder.code}`}
+                  order={activeOrder}
+                  onOrderChange={(updated) => {
+                    setActiveOrder(updated);
+                    void reload();
+                  }}
+                />
+              </CollapsibleSection>
+
+              <CollapsibleSection
+                title="Riwayat & tindakan lain"
+                hint="Log terakhir, salin spesifikasi, buat serupa, atau hapus."
+              >
+                {(() => {
+                  const entries = (data?.audits ?? []).filter((a) => a.target === activeOrder.code).slice(0, 8);
+                  if (entries.length === 0) return null;
+                  return (
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium text-[var(--text-muted)]">Riwayat order</p>
+                      <ul className="space-y-1">
+                        {entries.map((e) => (
+                          <li key={e.id} className="flex items-start justify-between gap-3 text-xs">
+                            <span className="text-[var(--text-secondary)]">{e.action} · {e.actor}</span>
+                            <span className="font-mono text-[var(--text-muted)]">{tanggal(e.created_at)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => handleCopySpec(activeOrder)}>
+                    <Copy className="size-3.5" />
+                    <span>Salin Spesifikasi</span>
+                  </Button>
                   <Button
-                    type="button"
                     size="sm"
                     variant="secondary"
-                    loading={cancelSaving === 'reject'}
-                    disabled={Boolean(cancelSaving)}
-                    onClick={() => handleResolveCancellation('reject')}
+                    onClick={() => { handleDuplicateOrder(activeOrder); setActiveOrder(null); }}
                   >
-                    <X className="size-3.5" />
-                    <span>Tolak Permintaan</span>
+                    <Copy className="size-3.5" />
+                    <span>Buat Serupa</span>
                   </Button>
                   <Button
-                    type="button"
                     size="sm"
-                    variant="danger"
-                    loading={cancelSaving === 'approve'}
-                    disabled={Boolean(cancelSaving)}
-                    onClick={() => handleResolveCancellation('approve')}
+                    variant="secondary"
+                    onClick={() => handleNotifyCustomer(activeOrder)}
+                    disabled={Boolean(activeOrder.customer_notified_at)}
                   >
-                    <Check className="size-3.5" />
-                    <span>Setujui &amp; Batalkan Pesanan</span>
+                    <span>{activeOrder.customer_notified_at ? 'Sudah Diberitahu' : 'Tandai Diberitahu'}</span>
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={() => setDeleteTarget(activeOrder)}>
+                    <Trash2 className="size-3.5" />
+                    <span>Hapus</span>
                   </Button>
                 </div>
-              </div>
-            )}
-
-            {/* Edit Form */}
-            <form onSubmit={handleSaveOrder} className="space-y-4">
-              <FormField id="edit-status" label="Status Produksi">
-                <Select
-                  id="edit-status"
-                  value={editStatus}
-                  onChange={(e) => setEditStatus(e.target.value as OrderStatus)}
-                >
-                  {STATUSES.map((st) => (
-                    <option key={st} value={st}>
-                      {STATUS_META[st].label}
-                      {allowedStatuses(activeOrder.status).includes(st) ? '' : ' (Manual)'}
-                    </option>
-                  ))}
-                </Select>
-                {editStatus === 'selesai' && workflowCompletionBlocker(activeOrder.workflow) && (
-                  <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
-                    {workflowCompletionBlocker(activeOrder.workflow)}
-                  </p>
-                )}
-                {editStatus === 'selesai' && qcCompletionBlocker(activeOrder.qc) && (
-                  <p className="text-xs leading-relaxed text-[var(--warning-fg)]">
-                    {qcCompletionBlocker(activeOrder.qc)}
-                  </p>
-                )}
-              </FormField>
-
-              <FormField id="edit-price" label="Harga Final (Rp)">
-                <Input
-                  id="edit-price"
-                  type="text"
-                  inputMode="numeric"
-                  value={formatIdInput(editPrice)}
-                  onChange={(e) => setEditPrice(digitsOnly(e.target.value))}
-                  className="font-mono"
-                />
-              </FormField>
-
-              <div className="space-y-2">
-                <FormField id="edit-deadline" label="Tenggat Produksi">
-                  <DateTimePicker
-                    id="edit-deadline"
-                    value={editDeadline}
-                    onChange={setEditDeadline}
-                  />
-                </FormField>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
-                    Atur cepat
-                  </span>
-                  {[
-                    { label: '+2 hari', days: 2 },
-                    { label: '+3 hari', days: 3 },
-                    { label: '+1 minggu', days: 7 },
-                  ].map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => setEditDeadline(shiftDeadlineInput(editDeadline, preset.days))}
-                      className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                  {editDeadline && (
-                    <button
-                      type="button"
-                      onClick={() => setEditDeadline('')}
-                      className="rounded-md px-2 py-1 font-mono text-[10px] font-medium text-[var(--text-muted)] transition-colors hover:text-[var(--danger-fg)] cursor-pointer"
-                    >
-                      Kosongkan
-                    </button>
-                  )}
-                </div>
-                <p className="font-mono text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  {editDeadlineIso
-                    ? `Tenggat aktif: ${tanggalJam(editDeadlineIso)}${editDeadlineInfo ? ` · ${editDeadlineInfo.label}` : ''}`
-                    : 'Tanpa tenggat: pesanan tidak masuk hitungan pita fokus.'}
-                </p>
-              </div>
-
-              <div className="rounded-md border border-[var(--border)] p-3.5">
-                <label className="flex items-center justify-between cursor-pointer">
-                  <div>
-                    <p className="text-sm font-medium">Status Pembayaran Lunas</p>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {activeOrder.payment_proof_note
-                        ? `Bukti: ${activeOrder.payment_proof_note}`
-                        : 'Tandai jika transfer sudah masuk mutasi.'}
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={editPaid}
-                    onChange={(e) => setEditPaid(e.target.checked)}
-                    className="size-4 accent-[var(--accent)]"
-                  />
-                </label>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormField id="edit-order-type" label="Sumber Order">
-                  <Select
-                    id="edit-order-type"
-                    value={editOrderType}
-                    onChange={(e) => setEditOrderType(e.target.value)}
-                    options={[
-                      { value: 'ONLINE', label: 'Online (web)' },
-                      { value: 'OFFLINE_STORE', label: 'Offline (datang ke toko)' },
-                      { value: 'OFFLINE_WHATSAPP', label: 'Offline (WhatsApp)' },
-                    ]}
-                  />
-                </FormField>
-                <FormField id="edit-file-status" label="Status File">
-                  <Select
-                    id="edit-file-status"
-                    value={editFileStatus}
-                    onChange={(e) => setEditFileStatus(e.target.value)}
-                    options={[
-                      { value: 'belum_ada', label: 'Belum ada file' },
-                      { value: 'link_dikirim', label: 'Link dikirim' },
-                      { value: 'upload_web', label: 'Upload web' },
-                      { value: 'perlu_follow_up', label: 'Perlu follow-up' },
-                      { value: 'siap_cetak', label: 'Siap cetak' },
-                    ]}
-                  />
-                </FormField>
-              </div>
-
-              <FormField id="edit-priority" label="Prioritas">
-                <select id="edit-priority" value={editPriority} onChange={(e) => setEditPriority(e.target.value as "normal" | "urgent")} className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm">
-                  <option value="normal">Normal</option>
-                  <option value="urgent">Urgent</option>
-                </select>
-              </FormField>
-
-              <FormField id="edit-spec-summary" label="Ringkasan Spesifikasi / SPK (internal)">
-                <Textarea
-                  id="edit-spec-summary"
-                  value={editSpecSummary}
-                  onChange={(e) => setEditSpecSummary(e.target.value)}
-                  placeholder="Contoh: Banner X 280x160cm, flexi 280gsm, finishing mata ayam 4 sudut, qty 1. Catatan bahan/finishing..."
-                />
-              </FormField>
-
-              <FormField id="edit-note" label="Catatan Studio (terlihat di halaman lacak)">
-                <Textarea
-                  id="edit-note"
-                  value={editNote}
-                  onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="Progres terbaru atau link preview file..."
-                />
-              </FormField>
-
-              {(() => {
-                const entries = (data?.audits ?? []).filter((a) => a.target === activeOrder.code).slice(0, 8);
-                if (entries.length === 0) return null;
-                return (
-                  <div className="space-y-2 border-t border-[var(--border)] pt-4">
-                    <p className="text-xs font-medium text-[var(--text-muted)]">Riwayat order</p>
-                    <ul className="space-y-1">
-                      {entries.map((e) => (
-                        <li key={e.id} className="flex items-start justify-between gap-3 text-xs">
-                          <span className="text-[var(--text-secondary)]">{e.action} · {e.actor}</span>
-                          <span className="font-mono text-[var(--text-muted)]">{tanggal(e.created_at)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })()}
-
-              <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => { if (activeOrder) { handleDuplicateOrder(activeOrder); setActiveOrder(null); } }}
-                >
-                  <Copy className="size-3.5" />
-                  <span>Buat Serupa</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => { if (activeOrder) handleNotifyCustomer(activeOrder); }}
-                  disabled={Boolean(activeOrder?.customer_notified_at)}
-                >
-                  <span>{activeOrder?.customer_notified_at ? 'Sudah Diberitahu' : 'Tandai Diberitahu'}</span>
-                </Button>
-
-
-                <Button
-                  type="button"
-                  variant="danger"
-                  size="sm"
-                  onClick={() => setDeleteTarget(activeOrder)}
-                >
-                  <Trash2 className="size-3.5" />
-                  <span>Hapus</span>
-                </Button>
-
-                <div className="flex items-center gap-2">
-                  <Button variant="secondary" onClick={() => setActiveOrder(null)}>
-                    Batal
-                  </Button>
-                  <Button type="submit" loading={savingOrder}>
-                    <Check className="size-4" />
-                    <span>Simpan Perubahan</span>
-                  </Button>
-                </div>
-              </div>
-            </form>
+              </CollapsibleSection>
+            </div>
           </div>
         </div>
       )}
