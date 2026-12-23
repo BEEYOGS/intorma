@@ -3626,3 +3626,11 @@ Melanjutkan C1 ke halaman admin yang belum diukur: promo, pelanggan, pengadaan, 
 
 - 16 halaman admin sudah diukur, tetapi halaman publik/pelanggan dan beberapa halaman admin dalam yang butuh data khusus belum seluruhnya.
 - Hanya Chromium, hanya level halaman, sesi admin memakai salinan data lokal; produksi tetap GET-only.
+
+### Addendum: bukti deploy produksi `f14f168`
+
+- Commit perbaikan `e35a9de`, build `9be7645`, metadata `4c6b7fe`, dan docs `f14f168` di-push ke `origin/main` (`c991d97..f14f168`, `PUSH_EXIT=0`).
+- `GET https://in-torma.vercel.app/api/health?cb=...` mengembalikan `ok:true`, `db:"postgres"`, `build.commit:"f14f168b"`, `build.builtAt:"2026-12-23T14:31:28.397Z"`.
+- `GET /` HTTP 200 (`assets/index-CauhLkrA.js`); chunk `assets/AdminSystemPage-D9a9qoEh.js` (12.175 byte, HTTP 200) memuat `grid-cols-1` - perbaikan layout benar-benar ter-deploy.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis. Layout produksi dengan sesi admin nyata tidak diukur (pengukuran interaktif tetap lokal).
+- Verifikasi di atas terikat pada deployment `f14f168` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
