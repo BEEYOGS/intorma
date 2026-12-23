@@ -3687,3 +3687,12 @@ Menghapus peringatan konsol yang muncul di log dev server saat halaman mockup di
 - Peringatan GSAP dengan target string kosong (`GSAP target  not found`) belum ditelusuri ke sumbernya; putaran ini hanya menutup target yang diketahui dari PrintMockup.
 - Warna aksen dibaca saat adegan dibangun; mengganti tema tanpa rebuild adegan bisa membuat warna lama bertahan sampai mockup dimuat ulang.
 - Hanya Chromium; tampilan 3D tidak dinilai secara visual oleh manusia.
+
+### Addendum: bukti deploy produksi `f2bdc54`
+
+- Commit `e7a3db3` (perbaikan + tes), `871376f` (build), `9de7098` (metadata), dan docs `f2bdc54` di-push ke `origin/main` (`b3489fe..f2bdc54`, `PUSH_EXIT=0`).
+- `GET https://in-torma.vercel.app/api/health?cb=...` mengembalikan `ok:true`, `db:"postgres"`, `build.commit:"f2bdc546"`, `build.builtAt:"2026-12-23T14:55:42.283Z"`.
+- `GET /` HTTP 200 (`assets/index-DMsb3NFr.js`). Chunk `CalculatorPage` mengimpor `assets/Mockup3D-P2flFmWX.js` (HTTP 200, 626.376 byte) yang memuat `shadowMap.type=1` (PCFShadowMap) dan `getPropertyValue` (resolusi warna tema), tanpa `color:'var(--accent)'`.
+- Catatan verifikasi: string `PCFSoftShadowMap` tetap ADA di chunk karena itu bagian dari kode peringatan deprecation three.js, bukan pemakaian kita - jadi keberadaan string saja tidak membuktikan apa pun; buktinya adalah `shadowMap.type=1`.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis.
+- Verifikasi di atas terikat pada deployment `f2bdc54` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
