@@ -22,6 +22,7 @@ import { api } from '../../lib/api';
 import { AppLink } from '../../lib/router';
 import { computeOrderMetrics, filterOrdersByRange } from '../../lib/analytics';
 import { rupiah, tanggalJam } from '../../lib/format';
+import { maskPhonesInText } from '../../lib/phone-mask';
 import { isLowInventory } from '../../lib/inventory';
 import { qcMetrics } from '../../lib/qc';
 import { workflowMetrics } from '../../lib/workflow';
@@ -287,7 +288,7 @@ export function AdminOwnerPage() {
               <ul className="mt-3 space-y-2.5">
                 {(data?.audits ?? []).slice(0, 6).map((entry) => (
                   <li key={entry.id} className="text-xs">
-                    <p className="truncate text-[var(--text-secondary)]">{entry.detail}</p>
+                    <p className="truncate text-[var(--text-secondary)]">{maskPhonesInText(entry.detail)}</p>
                     <p className="font-mono text-[10px] text-[var(--text-muted)]">{entry.actor} · {tanggalJam(entry.created_at)}</p>
                   </li>
                 ))}

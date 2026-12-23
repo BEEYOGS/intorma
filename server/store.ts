@@ -23,6 +23,7 @@ import { emptyWorkflow, normalizeWorkflow } from '../src/lib/workflow';
 import { emptyPickup, normalizePickup } from '../src/lib/pickup';
 import type { PickupRecord } from '../src/lib/pickup';
 import { calculateInventoryBalance } from '../src/lib/inventory';
+import { maskPhonesInText } from '../src/lib/phone-mask';
 import {
   normalizePurchaseOrderReceipts,
   remainingPurchaseOrderQuantity,
@@ -4083,6 +4084,9 @@ export const storeRepo = {
   },
 
   async addAudit(actor: string, action: string, target: string, detail: string): Promise<void> {
+    // Nomor telepon pelanggan tidak boleh tersimpan di audit; kode pesanan
+    // (INT-...) tetap utuh karena hanya nomor seluler yang disamarkan.
+    const amanDetail = maskPhonesInText(detail);
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
@@ -4091,7 +4095,7 @@ export const storeRepo = {
         actor,
         action,
         target,
-        detail,
+        detail: amanDetail,
         created_at: new Date().toISOString(),
       });
       if (store.audits.length > 200) store.audits = store.audits.slice(0, 200);
@@ -4102,7 +4106,7 @@ export const storeRepo = {
       .query(
         `insert into audit_log (actor, action, entity, entity_id, meta)
          values ($1, $2, $3, $4, $5::jsonb)`,
-        [actor, action, target, target, JSON.stringify({ detail })],
+        [actor, action, target, target, JSON.stringify({ detail: amanDetail })],
       )
       .catch(() => undefined);
   },

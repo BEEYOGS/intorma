@@ -5,6 +5,7 @@ import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
 import { useApp } from '../../lib/router';
 import { tanggalJam } from '../../lib/format';
+import { maskPhonesInText } from '../../lib/phone-mask';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Textarea } from '../../components/ui/Input';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
@@ -607,7 +608,7 @@ export function AdminSettingsPage() {
                         </span>
                       </div>
                       <p className="text-[var(--text-secondary)]">
-                        <span className="font-mono text-[var(--text-muted)]">{entry.target}</span> — {entry.detail}
+                        <span className="font-mono text-[var(--text-muted)]">{entry.target}</span> - {maskPhonesInText(entry.detail)}
                       </p>
                     </div>
                   ))
