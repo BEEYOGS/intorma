@@ -124,3 +124,42 @@ added in Phase 1/2 rather than promised now.
 
 Additionally every phase must record: migration tested on a scratch database, authorization tests,
 no secret in the client bundle, no existing route broken, responsive UI checked, rollback documented.
+
+---
+
+## Phase 8 - Rencana penuntasan (putaran otonom)
+
+Diurutkan: keamanan/kebenaran dulu, lalu fitur setengah jadi, lalu UX. Satu item
+dikerjakan sampai gerbang hijau sebelum item berikutnya. Status diperbarui di sini
+dan di `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` pada commit yang sama.
+
+### A. Keamanan & privasi
+
+| # | Item | Status | Catatan |
+| --- | --- | --- | --- |
+| A1 | CSP untuk SPA + API | **Selesai** | Kebijakan di `server/lib/csp.ts`, dikirim Express dan `vercel.json` (dijaga tes paritas). Skrip tema inline dipindah ke `public/theme-init.js` agar `script-src` tanpa `unsafe-inline`. Diverifikasi di 6 halaman dist lokal, 0 pelanggaran. |
+| A2 | Nomor telepon di detail audit | Rencana | Detail audit bisa memuat nomor; penyamaran harus tidak merusak kode pesanan (`INT-...` juga deretan angka). Butuh pola khusus nomor, bukan semua angka. |
+| A3 | Tautan lacak bertoken | Rencana | Butuh desain alur pelanggan (tautan `/lacak` saat ini memakai identitas nomor). Sentuh alur yang dipakai - jangan dikerjakan tanpa desain dan uji alur penuh. |
+| A4 | OTP pelanggan | Rencana | Gateway WA ada, tetapi OTP butuh keputusan biaya/kuota dan masa berlaku; jangan mengarang penyedia. |
+
+### B. Fitur yang modulnya sudah ada tetapi belum terpakai
+
+| # | Item | Status | Catatan |
+| --- | --- | --- | --- |
+| B1 | `pickup-audit.ts` di route pickup | Rencana | Validasi catatan serah terima sebelum disimpan + ringkasan di audit. |
+| B2 | `payment-guard.ts` di gerbang produksi | Rencana | Butuh kebijakan pemilik: apakah produksi wajib lunas/DP? Saat ini hanya peringatan visual. |
+| B3 | `sla.ts` / `phone-mask.ts` / `audit-log.ts` | Rencana | Cek apakah masing-masing punya tempat yang benar; jika duplikat/berbahaya, dokumentasikan alih-alih memaksakan wiring. |
+
+### C. UX & operasional
+
+| # | Item | Status | Catatan |
+| --- | --- | --- | --- |
+| C1 | Uji layout halaman admin tersisa 320/390/768/1280 | Rencana | Papan produksi dan drawer pesanan sudah; halaman lain belum. |
+| C2 | Drain quiet-hours di produksi | **Terblokir** | `/api/cron/reminders` menolak penjadwal tanpa `CRON_SECRET`; butuh keputusan pemilik. |
+
+### D. Terblokir / butuh pemilik
+
+- Ably realtime (`ABLY_API_KEY`).
+- Bukti pengiriman Web Push ke perangkat nyata.
+- Menghapus `db/schema.sql` (butuh persetujuan).
+- Uji admin interaktif di produksi (butuh kredensial; verifikasi produksi tetap GET-only).

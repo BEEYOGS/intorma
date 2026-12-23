@@ -3453,3 +3453,43 @@ Menghapus klaim dokumen yang sudah tidak sesuai kode agar putaran berikutnya tid
 
 - Klaim Fase 7 "Implemented" mengandalkan verifikasi UI 390px yang sudah tercatat sebelumnya, bukan pemeriksaan ulang di putaran ini.
 - Klaim Fase 6 tetap terbatas: konfigurasi terbukti, pengiriman Web Push ke perangkat nyata belum.
+
+---
+
+## Putaran: Content-Security-Policy (A1 rencana besar)
+
+### Tujuan
+
+Menutup celah "CSP belum disetel aplikasi" di `docs/security/current-state.md`: helmet selama ini mematikan CSP dengan alasan "diurus Vercel", tetapi `vercel.json` hanya mengirim X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, dan HSTS. Sekarang kebijakan CSP punya satu sumber kebenaran dan benar-benar dikirim di produksi maupun oleh server Express.
+
+### Berubah
+
+- `server/lib/csp.ts` (baru): `buildCsp('production' | 'development')` + `CSP_HEADER`.
+  - Produksi: `default-src 'self'`, `script-src 'self'` (tanpa `unsafe-inline`/`unsafe-eval`), `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'self'`, `form-action 'self'`, `connect-src 'self'`, `worker-src 'self'`, `manifest-src 'self'`, `img-src 'self' data: blob:`, font/CSS Google Fonts yang masih dipakai `index.html`.
+  - `style-src` tetap memuat `'unsafe-inline'` karena React memakai atribut `style` (progres bar, lebar dinamis) - tradeoff yang dicatat, bukan kelalaian.
+  - Dev hanya melonggarkan `script-src` (`unsafe-inline`/`unsafe-eval`), `connect-src` (ws/http), dan `worker-src` (blob) untuk HMR Vite.
+- `server/app.ts`: header `Content-Security-Policy` dipasang dari `buildCsp` (produksi bila `NODE_ENV=production`, selain itu dev).
+- `index.html` + `public/theme-init.js` (baru): skrip tema inline (satu-satunya alasan butuh `unsafe-inline`) dipindah ke berkas eksternal dengan perilaku sama (kelas `dark`, `theme-color`, `data-comfort`).
+- `vercel.json`: header CSP produksi untuk HTML statis; nilainya dibuat langsung dari `buildCsp('production')` sehingga tidak diketik ulang.
+- `server/csp.test.ts` (baru, 5 tes): kebijakan produksi ketat, pelonggaran dev terbatas, paritas `vercel.json`, wiring Express, dan tidak ada skrip inline di `index.html`. Total tes 1023 -> 1028.
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> `tidak ada sisa mutasi.` sebelum dan sesudah uji mutasi.
+- `npm run lint` -> exit 0; `npm test` -> **1028 lulus, 0 gagal**; `npm run build` -> exit 0.
+- Commit fitur `2593b3e`, build `bba0e54`, metadata `058f133`.
+- Uji mutasi M192-M196 (semua lewat `scripts/recovery/run-mutation.mjs`, dipulihkan otomatis):
+  - M192 `frame-ancestors` dihapus dari kebijakan produksi -> 3 tes gagal (menggigit).
+  - M193 CSP di `vercel.json` diubah -> tes paritas gagal (menggigit).
+  - M194 header Express selalu memakai kebijakan dev -> tes wiring gagal (menggigit).
+  - M195 skrip tema dikembalikan inline -> tes skrip inline gagal (menggigit).
+  - M196 `script-src` produksi ditambah `unsafe-inline` -> 2 tes gagal (menggigit).
+- Verifikasi browser lokal (Chromium/CDP) terhadap `dist/` hasil build yang disajikan server statis dengan header CSP produksi yang sama (port 3316):
+  - 6 halaman (`/`, `/katalog`, `/lacak`, `/order`, `/admin/login`, `/pesan`): **0 pelanggaran CSP** (perekam `securitypolicyviolation` dipasang sebelum skrip halaman), tema gelap aktif (`theme-init.js` dimuat di bawah `script-src 'self'`), isi halaman tampil, tidak ada error boundary, **0 error konsol**.
+
+### Belum terbukti
+
+- Verifikasi browser memakai server statis lokal dengan header yang sama, bukan deployment Vercel; header produksi dicek terpisah lewat GET setelah push (addendum).
+- Alur yang butuh sesi admin nyata (drawer pesanan, chat terkirim, upload) tidak dijelajahi di bawah CSP; halaman publik dan login yang diuji tidak memicu pelanggaran, tetapi halaman admin dalam yang memuat gambar/berkas eksternal bisa memunculkan pelanggaran baru.
+- `img-src` sengaja belum mengizinkan domain eksternal; bila kelak ada gambar langsung dari Drive/URL luar, kebijakan harus diperbarui berdasarkan pelanggaran terukur.
+- Safari/Firefox dan perangkat nyata belum diuji.
