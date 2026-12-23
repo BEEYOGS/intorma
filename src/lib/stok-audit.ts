@@ -7,6 +7,8 @@
  * terbalik) terdeteksi sebelum data masuk laporan.
  */
 
+import type { InventoryMovement } from './types';
+
 export type TipeMutasi = 'in' | 'out' | 'adjust' | 'reserve' | 'waste' | 'release';
 
 export interface CatatanMutasi {
@@ -59,4 +61,51 @@ export function validasiMutasi(catatan: CatatanMutasi): HasilValidasiMutasi {
 
 export function ringkasMutasi(catatan: CatatanMutasi): string {
   return `${catatan.tipe.toUpperCase()} ${catatan.itemName}: ${catatan.previousQuantity} -> ${catatan.newQuantity} (${catatan.quantity >= 0 ? '+' : ''}${catatan.quantity})${catatan.orderCode ? ` [${catatan.orderCode}]` : ''}`;
+}
+
+export interface TemuanMutasi {
+  movement: InventoryMovement;
+  errors: string[];
+  ringkasan: string;
+}
+
+export interface LaporanMutasi {
+  total: number;
+  konsisten: number;
+  temuan: TemuanMutasi[];
+  ok: boolean;
+}
+
+/**
+ * Periksa deretan catatan mutasi stok yang tersimpan.
+ *
+ * `validasiMutasi` memeriksa satu catatan; fungsi ini memakainya untuk seluruh
+ * riwayat sehingga baris lama yang rusak (mis. ditulis versi kode yang salah
+ * menghitung delta) bisa ditemukan sebelum dipakai di laporan.
+ */
+export function auditMutasi(movements: InventoryMovement[]): LaporanMutasi {
+  const temuan: TemuanMutasi[] = [];
+  for (const movement of movements) {
+    const catatan: CatatanMutasi = {
+      tipe: movement.type,
+      itemId: movement.item_id,
+      itemName: movement.item_name,
+      quantity: movement.quantity,
+      previousQuantity: movement.previous_quantity,
+      newQuantity: movement.new_quantity,
+      actor: movement.actor,
+      note: movement.note,
+      orderCode: movement.order_code ?? undefined,
+    };
+    const hasil = validasiMutasi(catatan);
+    if (!hasil.ok) {
+      temuan.push({ movement, errors: hasil.errors, ringkasan: ringkasMutasi(catatan) });
+    }
+  }
+  return {
+    total: movements.length,
+    konsisten: movements.length - temuan.length,
+    temuan,
+    ok: temuan.length === 0,
+  };
 }

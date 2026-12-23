@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, ArrowDownLeft, ArrowUpRight, Boxes, CircleAlert, ClipboardCheck, Clock3, Pencil, Plus, Search, Undo2 } from 'lucide-react';
+import { Archive, ArrowDownLeft, ArrowUpRight, Boxes, CircleAlert, ClipboardCheck, Clock3, Pencil, Plus, Search, ShieldCheck, Undo2 } from 'lucide-react';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';
@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/Emp
 import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
 import { INVENTORY_CATEGORIES, isLowInventory } from '../../lib/inventory';
+import type { LaporanMutasi } from '../../lib/stok-audit';
 import { api } from '../../lib/api';
 import { useAdminData } from './useAdminData';
 import type { InventoryCategory, InventoryItem, InventoryMovement, InventoryMovementType } from '../../lib/types';
@@ -38,6 +39,7 @@ export function AdminInventoryPage() {
   const { showToast } = useToast();
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
+  const [audit, setAudit] = useState<LaporanMutasi>({ total: 0, konsisten: 0, temuan: [], ok: true });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -67,6 +69,7 @@ export function AdminInventoryPage() {
       const response = await api.adminGetInventory();
       setItems(response.items);
       setMovements(response.movements);
+      setAudit(response.audit);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat inventaris.');
     } finally {
@@ -250,6 +253,58 @@ export function AdminInventoryPage() {
           <SummaryCard icon={<CircleAlert className="size-4" />} label="Perlu restok" value={String(lowStockItems.length)} detail="Sudah menyentuh batas minimum" warning={lowStockItems.length > 0} />
           <SummaryCard icon={<Clock3 className="size-4" />} label="Transaksi tercatat" value={String(movements.length)} detail="100 pergerakan terbaru" />
         </div>
+
+        {/* Pemeriksaan konsistensi catatan mutasi stok (stok-audit.ts). */}
+        <section
+          aria-label="Pemeriksaan konsistensi catatan stok"
+          className={`rounded-lg border p-4 sm:p-5 ${
+            audit.ok
+              ? 'border-[var(--border)] bg-[var(--bg)]'
+              : 'border-[var(--danger)]/40 bg-[var(--danger)]/5'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <span
+              className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md ${
+                audit.ok
+                  ? 'bg-[var(--success)]/10 text-[var(--success)]'
+                  : 'bg-[var(--danger)]/10 text-[var(--danger)]'
+              }`}
+            >
+              {audit.ok ? <ShieldCheck className="size-4" /> : <CircleAlert className="size-4" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-semibold">
+                {audit.ok
+                  ? 'Catatan stok konsisten'
+                  : `${audit.temuan.length} catatan stok tidak konsisten`}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                {audit.ok
+                  ? `${audit.total} transaksi terakhir diperiksa: saldo sebelum + perubahan selalu sama dengan saldo sesudah.`
+                  : 'Ada transaksi yang saldo sebelum + perubahannya tidak sama dengan saldo sesudah. Periksa dulu sebelum memakai angka stok untuk laporan.'}
+              </p>
+              {!audit.ok && (
+                <ul className="mt-3 space-y-2">
+                  {audit.temuan.slice(0, 5).map((temuan) => (
+                    <li
+                      key={temuan.movement.id}
+                      className="rounded-md border border-[var(--danger)]/25 bg-[var(--bg)] p-3 text-xs"
+                    >
+                      <p className="font-mono font-medium text-[var(--danger-fg)]">{temuan.ringkasan}</p>
+                      <p className="mt-1 leading-relaxed text-[var(--text-muted)]">
+                        {temuan.errors.join('; ')}
+                      </p>
+                      <p className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
+                        {formatDate(temuan.movement.created_at)} · {temuan.movement.actor}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
 
         {lowStockItems.length > 0 && (
           <section aria-label="Peringatan stok menipis" className="rounded-lg border border-[var(--warning)]/35 bg-[var(--warning)]/5 p-4 sm:p-5">

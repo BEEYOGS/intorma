@@ -27,6 +27,7 @@ import { applyPickup } from '../../src/lib/pickup';
 import { buildPaymentReminderMessage, isPaymentReminderEligible } from '../../src/lib/payment-reminder';
 import { auditServicePricing, summarizePricingAudit } from '../../src/lib/pricing';
 import { validateInventoryItemInput, validateInventoryOrderReference } from '../../src/lib/inventory';
+import { auditMutasi } from '../../src/lib/stok-audit';
 import {
   calculatePurchaseOrderTotal,
   normalizePurchaseOrderLines,
@@ -328,7 +329,7 @@ export function mountAdminRoutes(app: express.Express): void {
       storeRepo.getInventoryItems(),
       storeRepo.getInventoryMovements(100),
     ]);
-    res.json({ items, movements });
+    res.json({ items, movements, audit: auditMutasi(movements) });
   });
 
   app.post('/api/admin/inventory/items', async (req, res) => {

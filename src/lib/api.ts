@@ -38,6 +38,7 @@ import type {
   Supplier,
 } from './types';
 import type { StudioCapacity } from './capacity';
+import type { LaporanMutasi } from './stok-audit';
 
 export interface BuildMeta {
   bundler: string;
@@ -569,7 +570,7 @@ export const api = {
     }),
 
   adminGetInventory: () =>
-    requestJson<{ items: InventoryItem[]; movements: InventoryMovement[] }>('/api/admin/inventory', {
+    requestJson<{ items: InventoryItem[]; movements: InventoryMovement[]; audit: LaporanMutasi }>('/api/admin/inventory', {
       headers: adminHeaders(),
     }),
 
