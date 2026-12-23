@@ -9,6 +9,12 @@
  * - Waste dicatat dalam satuan yang bisa dibaca manusia, bukan sekadar angka.
  */
 import type { Order, QcRecord, QcStatus, QcWasteUnit } from './types';
+import {
+  REWORK_TUGAS_MAX,
+  buatRework,
+  normalisasiTugasRework,
+  transisiRework,
+} from './rework';
 
 export const QC_STATUSES: readonly QcStatus[] = ['belum', 'lolos', 'rework', 'tidak_wajib'];
 export const QC_WASTE_UNITS: readonly QcWasteUnit[] = ['lembar', 'm2', 'pcs', 'gram'];
@@ -96,6 +102,7 @@ export function emptyQcRecord(status: QcStatus = 'tidak_wajib'): QcRecord {
     waste_note: '',
     checked_at: null,
     rework_count: 0,
+    rework_tasks: [],
   };
 }
 
@@ -148,6 +155,7 @@ export function normalizeQcRecord(
     waste_note: cleanText(row.waste_note, QC_WASTE_NOTE_MAX),
     checked_at: checkedAt,
     rework_count: reworkCount,
+    rework_tasks: normalisasiTugasRework(row.rework_tasks),
   };
 }
 
@@ -159,6 +167,7 @@ export function sanitizeQcPatch(
   input: unknown,
   previous: QcRecord,
   now = Date.now(),
+  orderCode = '',
 ): QcRecord | string {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return 'Data QC tidak valid.';
@@ -233,9 +242,32 @@ export function sanitizeQcPatch(
   }
 
   let reworkCount = previous.rework_count;
+  let reworkTasks = normalisasiTugasRework(previous.rework_tasks, orderCode);
   if (status === 'rework') {
     if (previous.status !== 'rework') reworkCount += 1;
     reworkCount = Math.max(1, reworkCount);
+    // Tugas dibuat saat pertama masuk rework (atau untuk data lama yang
+    // belum punya tugas); menyimpan ulang rework tidak menggandakan tugas.
+    if (previous.status !== 'rework' || reworkTasks.length === 0) {
+      const idDasar = `rw-${orderCode || 'order'}-${reworkCount}`;
+      const id = reworkTasks.some((tugas) => tugas.id === idDasar)
+        ? `${idDasar}-${now}`
+        : idDasar;
+      const tugasBaru = buatRework({
+        id,
+        orderCode,
+        alasan: note,
+        now: new Date(now).toISOString(),
+      });
+      reworkTasks = [...reworkTasks, tugasBaru].slice(-REWORK_TUGAS_MAX);
+    }
+  } else if (status === 'lolos') {
+    const at = new Date(now).toISOString();
+    reworkTasks = reworkTasks.map((tugas) =>
+      tugas.status === 'open' || tugas.status === 'in_progress'
+        ? transisiRework(tugas, 'done', 'QC lolos', at)
+        : tugas,
+    );
   }
 
   return {
@@ -246,6 +278,7 @@ export function sanitizeQcPatch(
     waste_note: wasteNote,
     checked_at: checkedAt,
     rework_count: reworkCount,
+    rework_tasks: reworkTasks,
   };
 }
 

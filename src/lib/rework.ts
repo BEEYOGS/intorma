@@ -21,8 +21,81 @@ export interface TugasRework {
 
 export const STATUS_REWORK_VALID: readonly StatusRework[] = ['open', 'in_progress', 'done', 'cancelled'];
 
+export const REWORK_STATUS_LABEL: Record<StatusRework, string> = {
+  open: 'Terbuka',
+  in_progress: 'Dikerjakan',
+  done: 'Selesai',
+  cancelled: 'Dibatalkan',
+};
+
+export const REWORK_ALASAN_MAX = 500;
+export const REWORK_TUGAS_MAX = 20;
+export const REWORK_RIWAYAT_MAX = 40;
+
 export function isStatusRework(v: string): v is StatusRework {
   return (STATUS_REWORK_VALID as readonly string[]).includes(v);
+}
+
+function rapikanTeks(raw: unknown, max: number): string {
+  return typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+}
+
+function keIso(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** Menyelamatkan tugas rework dari JSON lama/rusak tanpa melempar error. */
+export function normalisasiTugasRework(raw: unknown, orderCodeFallback = ''): TugasRework[] {
+  if (!Array.isArray(raw)) return [];
+  const out: TugasRework[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const id = rapikanTeks(row.id, 80);
+    const status =
+      typeof row.status === 'string' && isStatusRework(row.status) ? row.status : null;
+    const alasan = rapikanTeks(row.alasan, REWORK_ALASAN_MAX);
+    const createdAt = keIso(row.createdAt);
+    if (!id || !status || !alasan || !createdAt) continue;
+    const updatedAt = keIso(row.updatedAt) ?? createdAt;
+    const orderCode =
+      rapikanTeks(row.orderCode, 40) || rapikanTeks(orderCodeFallback, 40);
+    const penanggung = rapikanTeks(row.penanggungJawab, 80);
+    const riwayatMentah = Array.isArray(row.riwayat) ? row.riwayat : [];
+    const riwayat = riwayatMentah
+      .flatMap((event) => {
+        if (!event || typeof event !== 'object' || Array.isArray(event)) return [];
+        const e = event as Record<string, unknown>;
+        const at = keIso(e.at) ?? createdAt;
+        const eventStatus =
+          typeof e.status === 'string' && isStatusRework(e.status) ? e.status : status;
+        const note = rapikanTeks(e.note, 200);
+        return [{ at, status: eventStatus, ...(note ? { note } : {}) }];
+      })
+      .slice(-REWORK_RIWAYAT_MAX);
+    out.push({
+      id,
+      orderCode,
+      alasan,
+      ...(penanggung ? { penanggungJawab: penanggung } : {}),
+      status,
+      createdAt,
+      updatedAt,
+      riwayat:
+        riwayat.length > 0
+          ? riwayat
+          : [
+              {
+                at: createdAt,
+                status,
+                ...(status === 'open' ? { note: 'Dibuat dari QC gagal' } : {}),
+              },
+            ],
+    });
+  }
+  return out.slice(-REWORK_TUGAS_MAX);
 }
 
 export function buatRework(input: {

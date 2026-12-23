@@ -1,4 +1,5 @@
 import type { PickupRecord } from './pickup';
+import type { TugasRework } from './rework';
 
 export type PricingMode = 'flat' | 'per_unit' | 'area';
 export type ServiceCategory = 'design' | 'print' | 'other';
@@ -262,6 +263,8 @@ export interface QcRecord {
   waste_note: string;
   checked_at: string | null;
   rework_count: number;
+  /** Tugas rework yang lahir dari QC gagal; diisi server, terbaru di akhir. */
+  rework_tasks?: TugasRework[];
 }
 
 /** Tahap desain/SPK sebelum produksi. */

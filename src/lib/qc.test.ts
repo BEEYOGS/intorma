@@ -125,3 +125,129 @@ test('normalizeQcRecord menjaga checked_at hanya untuk hasil final', () => {
   });
   assert.equal(reset.checked_at, null);
 });
+
+test('rework membuat tugas yang bisa ditelusuri dan tidak digandakan saat disimpan ulang', () => {
+  const t0 = Date.parse('2026-12-05T10:00:00.000Z');
+  const first = sanitizeQcPatch(
+    { status: 'rework', note: 'Warna aksen bergeser dari brief' },
+    emptyQcRecord('belum'),
+    t0,
+    'INT-UJI1',
+  );
+  assert.ok(typeof first !== 'string');
+  assert.equal(first.rework_count, 1);
+  assert.equal(first.rework_tasks?.length, 1);
+  const tugas = first.rework_tasks![0];
+  assert.equal(tugas.id, 'rw-INT-UJI1-1');
+  assert.equal(tugas.orderCode, 'INT-UJI1');
+  assert.equal(tugas.alasan, 'Warna aksen bergeser dari brief');
+  assert.equal(tugas.status, 'open');
+  assert.equal(tugas.createdAt, new Date(t0).toISOString());
+  assert.equal(tugas.riwayat.length, 1);
+
+  const repeat = sanitizeQcPatch({ note: 'Masih bergeser' }, first, t0 + 10_000, 'INT-UJI1');
+  assert.ok(typeof repeat !== 'string');
+  assert.equal(repeat.rework_count, 1);
+  assert.equal(repeat.rework_tasks?.length, 1);
+  assert.equal(repeat.rework_tasks![0].alasan, 'Warna aksen bergeser dari brief');
+});
+
+test('QC lolos menutup tugas rework terbuka dan siklus berikutnya membuat tugas baru', () => {
+  const t0 = Date.parse('2026-12-05T10:00:00.000Z');
+  const rework1 = sanitizeQcPatch(
+    { status: 'rework', note: 'Warna aksen bergeser' },
+    emptyQcRecord('belum'),
+    t0,
+    'INT-UJI2',
+  );
+  assert.ok(typeof rework1 !== 'string');
+  const lolos = sanitizeQcPatch(
+    { status: 'lolos', note: 'Sudah diperbaiki' },
+    rework1,
+    t0 + 60_000,
+    'INT-UJI2',
+  );
+  assert.ok(typeof lolos !== 'string');
+  assert.equal(lolos.rework_tasks?.[0].status, 'done');
+  assert.equal(lolos.rework_tasks?.[0].updatedAt, new Date(t0 + 60_000).toISOString());
+  assert.equal(lolos.rework_tasks?.[0].riwayat.at(-1)?.status, 'done');
+  assert.equal(lolos.rework_tasks?.[0].riwayat.at(-1)?.note, 'QC lolos');
+
+  const rework2 = sanitizeQcPatch(
+    { status: 'rework', note: 'Potongan tepi kasar' },
+    lolos,
+    t0 + 120_000,
+    'INT-UJI2',
+  );
+  assert.ok(typeof rework2 !== 'string');
+  assert.equal(rework2.rework_count, 2);
+  assert.equal(rework2.rework_tasks?.length, 2);
+  assert.equal(rework2.rework_tasks?.[0].status, 'done');
+  assert.equal(rework2.rework_tasks?.[1].status, 'open');
+  assert.equal(rework2.rework_tasks?.[1].id, 'rw-INT-UJI2-2');
+  assert.equal(rework2.rework_tasks?.[1].alasan, 'Potongan tepi kasar');
+});
+
+test('tugas rework dimiliki server dan kiriman klien diabaikan', () => {
+  const t0 = Date.parse('2026-12-05T10:00:00.000Z');
+  const forged = sanitizeQcPatch(
+    {
+      status: 'rework',
+      note: 'Tepi potong kasar',
+      rework_tasks: [
+        {
+          id: 'palsu',
+          orderCode: 'PALSU',
+          alasan: 'palsu',
+          status: 'done',
+          createdAt: '2020-01-01T00:00:00.000Z',
+          updatedAt: '2020-01-01T00:00:00.000Z',
+          riwayat: [],
+        },
+      ],
+    },
+    emptyQcRecord('belum'),
+    t0,
+    'INT-UJI3',
+  );
+  assert.ok(typeof forged !== 'string');
+  assert.equal(forged.rework_tasks?.length, 1);
+  assert.equal(forged.rework_tasks?.[0].id, 'rw-INT-UJI3-1');
+  assert.equal(forged.rework_tasks?.[0].status, 'open');
+
+  const forgedClose = sanitizeQcPatch(
+    { status: 'lolos', rework_tasks: [] },
+    forged,
+    t0 + 5_000,
+    'INT-UJI3',
+  );
+  assert.ok(typeof forgedClose !== 'string');
+  assert.equal(forgedClose.rework_tasks?.length, 1, 'tugas lama tidak boleh dihapus klien');
+  assert.equal(forgedClose.rework_tasks?.[0].status, 'done');
+});
+
+test('normalizeQcRecord menyelamatkan tugas rework lama dan membuang yang rusak', () => {
+  const qc = normalizeQcRecord({
+    status: 'rework',
+    note: 'warna',
+    rework_count: 2,
+    rework_tasks: [
+      {
+        id: 'lama-1',
+        orderCode: 'INT-X',
+        alasan: 'warna belang',
+        status: 'done',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-02T00:00:00.000Z',
+        riwayat: [{ at: '2026-12-01T00:00:00.000Z', status: 'open' }],
+      },
+      { id: 'rusak', status: 'ngawur', alasan: 'x', createdAt: '2026-12-01T00:00:00.000Z' },
+      'bukan objek',
+    ],
+  });
+  assert.equal(qc.rework_tasks?.length, 1);
+  assert.equal(qc.rework_tasks?.[0].id, 'lama-1');
+  assert.equal(qc.rework_tasks?.[0].riwayat.length, 1);
+  const tanpa = normalizeQcRecord({ status: 'lolos', note: 'aman' });
+  assert.deepEqual(tanpa.rework_tasks, []);
+});

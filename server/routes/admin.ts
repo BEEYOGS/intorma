@@ -782,7 +782,7 @@ export function mountAdminRoutes(app: express.Express): void {
     const currentQc = normalizeQcRecord(existing.qc);
     let nextQc: QcRecord | undefined;
     if (body.qc !== undefined) {
-      const parsed = sanitizeQcPatch(body.qc, currentQc);
+      const parsed = sanitizeQcPatch(body.qc, currentQc, Date.now(), code);
       if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
       nextQc = parsed;
     }
@@ -1030,13 +1030,13 @@ export function mountAdminRoutes(app: express.Express): void {
     const existing = await storeRepo.getOrderByCode(code);
     if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
     const currentQc = normalizeQcRecord(existing.qc);
-    const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc);
+    const parsed = sanitizeQcPatch(req.body?.qc ?? req.body ?? {}, currentQc, Date.now(), code);
     if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
     const qcEditBlocker = blokirPerubahanQc(existing, parsed);
     if (qcEditBlocker) return res.status(409).json({ error: qcEditBlocker });
     const updated = await storeRepo.updateOrder(code, { qc: parsed });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
-    await storeRepo.addAudit(auth.actor, 'ORDER_QC_UPDATED', code, `qc=${updated.qc.status}`);
+    await storeRepo.addAudit(auth.actor, 'ORDER_QC_UPDATED', code, `qc=${updated.qc.status}${(updated.qc.rework_tasks?.length ?? 0) > 0 ? ` tugas_rework=${updated.qc.rework_tasks!.length}` : ''}`);
     res.json({ order: updated });
   });
 

@@ -1274,3 +1274,152 @@ test('aksi massal selesai menolak proof yang belum disetujui', async () => {
   assert.match(msg, new RegExp(order.code));
   assert.match(msg, /menunggu persetujuan pelanggan/);
 });
+
+test('QC gagal membuat tugas rework yang bisa ditelusuri dan tahan kiriman klien', async () => {
+  const login = await call('/api/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password: 'qc-integration-password' }),
+  });
+  assert.equal(login.status, 200);
+  const { token } = login.body as { token: string };
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const created = await call('/api/orders', {
+    method: 'POST',
+    body: JSON.stringify({
+      serviceId: 'logo',
+      name: 'Uji Tugas Rework',
+      wa: '081234567886',
+      brief: 'Pesanan uji tugas rework QC.',
+      designAck: true,
+    }),
+  });
+  assert.equal(created.status, 201);
+  const { order } = created.body as { order: { code: string } };
+
+  type Tugas = {
+    id: string;
+    orderCode: string;
+    alasan: string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+    riwayat: Array<{ at: string; status: string; note?: string }>;
+  };
+  type QcResponse = {
+    order: { qc: { status: string; rework_count: number; rework_tasks?: Tugas[] } };
+  };
+
+  const forged = {
+    id: 'palsu',
+    orderCode: 'PALSU',
+    alasan: 'tugas palsu',
+    status: 'done',
+    createdAt: '2020-01-01T00:00:00.000Z',
+    updatedAt: '2020-01-01T00:00:00.000Z',
+    riwayat: [],
+  };
+
+  // Endpoint umum: rework pertama membuat tugas dengan kode pesanan asli.
+  const rework1 = await call(`/api/admin/orders/${order.code}`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      qc: {
+        status: 'rework',
+        note: 'Warna aksen bergeser dari brief',
+        rework_tasks: [forged],
+      },
+    }),
+  });
+  assert.equal(rework1.status, 200);
+  const qc1 = (rework1.body as QcResponse).order.qc;
+  assert.equal(qc1.status, 'rework');
+  assert.equal(qc1.rework_count, 1);
+  assert.equal(qc1.rework_tasks?.length, 1);
+  const tugas1 = qc1.rework_tasks![0];
+  assert.equal(tugas1.orderCode, order.code);
+  assert.equal(tugas1.alasan, 'Warna aksen bergeser dari brief');
+  assert.equal(tugas1.status, 'open');
+  assert.notEqual(tugas1.id, 'palsu');
+  assert.equal(tugas1.riwayat.length, 1);
+
+  // Menyimpan ulang rework tidak menggandakan tugas dan tidak mengganti alasan asli.
+  const repeat = await call(`/api/admin/orders/${order.code}/qc`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ qc: { note: 'Masih bergeser setelah dicek ulang' } }),
+  });
+  assert.equal(repeat.status, 200);
+  const qcRepeat = (repeat.body as QcResponse).order.qc;
+  assert.equal(qcRepeat.rework_count, 1);
+  assert.equal(qcRepeat.rework_tasks?.length, 1);
+  assert.equal(qcRepeat.rework_tasks?.[0].alasan, 'Warna aksen bergeser dari brief');
+
+  // QC lolos menutup tugas terbuka dengan riwayat.
+  const lolos1 = await call(`/api/admin/orders/${order.code}/qc`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ qc: { status: 'lolos', note: 'Sudah diperbaiki dan dicek ulang' } }),
+  });
+  assert.equal(lolos1.status, 200);
+  const qcLolos1 = (lolos1.body as QcResponse).order.qc;
+  assert.equal(qcLolos1.status, 'lolos');
+  assert.equal(qcLolos1.rework_tasks?.length, 1);
+  assert.equal(qcLolos1.rework_tasks?.[0].id, tugas1.id);
+  assert.equal(qcLolos1.rework_tasks?.[0].status, 'done');
+  assert.equal(qcLolos1.rework_tasks?.[0].riwayat.length, 2);
+  assert.equal(qcLolos1.rework_tasks?.[0].riwayat.at(-1)?.status, 'done');
+  assert.equal(qcLolos1.rework_tasks?.[0].riwayat.at(-1)?.note, 'QC lolos');
+
+  // Siklus rework kedua lewat endpoint khusus QC membuat tugas baru, bukan menimpa yang lama.
+  const rework2 = await call(`/api/admin/orders/${order.code}/qc`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({
+      qc: { status: 'rework', note: 'Potongan tepi kasar', rework_tasks: [forged] },
+    }),
+  });
+  assert.equal(rework2.status, 200);
+  const qc2 = (rework2.body as QcResponse).order.qc;
+  assert.equal(qc2.rework_count, 2);
+  assert.equal(qc2.rework_tasks?.length, 2);
+  assert.equal(qc2.rework_tasks?.[0].status, 'done');
+  assert.equal(qc2.rework_tasks?.[1].status, 'open');
+  assert.equal(qc2.rework_tasks?.[1].orderCode, order.code);
+  assert.equal(qc2.rework_tasks?.[1].alasan, 'Potongan tepi kasar');
+  assert.notEqual(qc2.rework_tasks?.[1].id, forged.id);
+
+  const lolos2 = await call(`/api/admin/orders/${order.code}/qc`, {
+    method: 'PATCH',
+    headers: adminHeaders,
+    body: JSON.stringify({ qc: { status: 'lolos', note: 'Tepi sudah dirapikan' } }),
+  });
+  assert.equal(lolos2.status, 200);
+  const qcLolos2 = (lolos2.body as QcResponse).order.qc;
+  assert.equal(qcLolos2.rework_tasks?.length, 2);
+  assert.equal(qcLolos2.rework_tasks?.[0].status, 'done');
+  assert.equal(qcLolos2.rework_tasks?.[1].status, 'done');
+
+  // Dashboard membaca ulang dari penyimpanan dan mempertahankan tugas yang sama.
+  const dashboard = await call('/api/admin/dashboard', { headers: adminHeaders });
+  assert.equal(dashboard.status, 200);
+  const dash = dashboard.body as {
+    orders: Array<{ code: string; qc: { rework_tasks?: Tugas[] } }>;
+    audits: Array<{ action: string; target: string; detail: string }>;
+  };
+  const tersimpan = dash.orders.find((entry) => entry.code === order.code);
+  assert.equal(tersimpan?.qc.rework_tasks?.length, 2);
+  assert.equal(tersimpan?.qc.rework_tasks?.[0].status, 'done');
+  assert.equal(tersimpan?.qc.rework_tasks?.[1].status, 'done');
+  assert.equal(tersimpan?.qc.rework_tasks?.[1].orderCode, order.code);
+  assert.ok(
+    dash.audits.some(
+      (row) =>
+        row.action === 'ORDER_QC_UPDATED' &&
+        row.target === order.code &&
+        /tugas_rework=2/.test(row.detail),
+    ),
+    'audit QC harus mencatat jumlah tugas rework',
+  );
+});

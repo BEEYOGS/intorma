@@ -19,6 +19,7 @@ import {
   qcWasteLabel,
 } from '../../lib/qc';
 import { tanggalJam } from '../../lib/format';
+import { REWORK_STATUS_LABEL, reworkTerbuka } from '../../lib/rework';
 import { Button } from './Button';
 import { FormField, Input, Select, Textarea } from './Input';
 import { useToast } from './Toast';
@@ -73,6 +74,8 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
   const effectiveWasteUnit = effectiveWasteQty === null ? '' : wasteUnit;
   const qcOk = status === 'lolos' || status === 'tidak_wajib';
   const locked = order.status === 'selesai' || order.status === 'batal';
+  const daftarRework = savedQc.rework_tasks ?? [];
+  const reworkAktif = reworkTerbuka(daftarRework).length;
   const dirty =
     status !== savedQc.status ||
     note !== savedQc.note ||
@@ -300,6 +303,57 @@ export function QcPanel({ order, latestProofStatus, onOrderChange }: QcPanelProp
           )}
         </div>
       </div>
+
+      {daftarRework.length > 0 && (
+        <div className="space-y-2 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold">
+              <RotateCcw aria-hidden="true" className="size-3.5 text-[var(--danger-fg)]" />
+              Tugas rework
+            </p>
+            <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+              {reworkAktif} terbuka · {daftarRework.length} total
+            </span>
+          </div>
+          <ul className="space-y-1.5">
+            {daftarRework
+              .slice()
+              .reverse()
+              .map((tugas, index) => {
+                const nomor = daftarRework.length - index;
+                const aktif = tugas.status === 'open' || tugas.status === 'in_progress';
+                return (
+                  <li
+                    key={tugas.id}
+                    className="rounded-sm border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-2 text-[11px] leading-relaxed"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                        Rework #{nomor}
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                          aktif
+                            ? 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]'
+                            : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {REWORK_STATUS_LABEL[tugas.status]}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[var(--text-primary)]">{tugas.alasan}</p>
+                    <p className="mt-0.5 text-[10px] text-[var(--text-muted)]">
+                      Dibuat {tanggalJam(tugas.createdAt)} · {tugas.riwayat.length} riwayat
+                      {tugas.status === 'done' && tugas.updatedAt !== tugas.createdAt
+                        ? ` · ditutup ${tanggalJam(tugas.updatedAt)}`
+                        : ''}
+                    </p>
+                  </li>
+                );
+              })}
+          </ul>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="text-xs text-[var(--danger-fg)]">
