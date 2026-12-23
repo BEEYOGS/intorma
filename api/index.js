@@ -8846,8 +8846,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "8aafd55f",
-		builtAt: "2026-12-23T13:07:39.906Z",
+		commit: "c7f0eae5",
+		builtAt: "2026-12-23T13:15:45.113Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -12594,7 +12594,8 @@ function validasiMutasi(catatan) {
 	};
 }
 function ringkasMutasi(catatan) {
-	return `${catatan.tipe.toUpperCase()} ${catatan.itemName}: ${catatan.previousQuantity} -> ${catatan.newQuantity} (${catatan.quantity >= 0 ? "+" : ""}${catatan.quantity})${catatan.orderCode ? ` [${catatan.orderCode}]` : ""}`;
+	const selisih = Math.round((catatan.newQuantity - catatan.previousQuantity) * 1e3) / 1e3;
+	return `${catatan.tipe.toUpperCase()} ${catatan.itemName}: ${catatan.previousQuantity} -> ${catatan.newQuantity} (${selisih >= 0 ? "+" : ""}${selisih})${catatan.orderCode ? ` [${catatan.orderCode}]` : ""}`;
 }
 /**
 * Periksa deretan catatan mutasi stok yang tersimpan.
