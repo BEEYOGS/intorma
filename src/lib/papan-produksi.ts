@@ -6,6 +6,8 @@
  * tanggal dibuat (FIFO). Modul ini murni agar bisa diuji tanpa DOM.
  */
 
+import type { Order } from './types';
+
 export type PrioritasSpk = 'urgent' | 'tinggi' | 'normal' | 'rendah';
 
 export interface ItemPapan {
@@ -24,20 +26,54 @@ const BOBOT_PRIORITAS: Record<PrioritasSpk, number> = {
   rendah: 3,
 };
 
+/** Status yang sudah tidak dihitung terlambat (dua kosakata: papan umum & Order). */
+const STATUS_TUNTAS = new Set(['done', 'cancelled', 'selesai', 'batal']);
+
 export function prioritasValid(p: string): p is PrioritasSpk {
   return p === 'urgent' || p === 'tinggi' || p === 'normal' || p === 'rendah';
 }
 
+function bobotPrioritas(p: string): number {
+  return prioritasValid(p) ? BOBOT_PRIORITAS[p] : 2;
+}
+
+/** Tanggal rusak/kosong dianggap paling akhir, bukan NaN yang merusak urutan. */
+function waktuMs(nilai: string | null | undefined): number {
+  if (!nilai) return Number.POSITIVE_INFINITY;
+  const ms = Date.parse(nilai);
+  return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+}
+
+/** Mengubah pesanan menjadi item papan tanpa mengubah kontrak Order. */
+export function itemPapanDariOrder(
+  order: Pick<Order, 'code' | 'status' | 'priority' | 'deadline_at' | 'created_at'>,
+): ItemPapan {
+  return {
+    code: order.code,
+    stage: order.status,
+    priority: order.priority === 'urgent' ? 'urgent' : 'normal',
+    dueAt: order.deadline_at ?? null,
+    createdAt: order.created_at,
+  };
+}
+
 export function urutkanPapan(items: ItemPapan[]): ItemPapan[] {
-  return [...items].sort((a, b) => {
-    const pa = prioritasValid(a.priority) ? BOBOT_PRIORITAS[a.priority] : 2;
-    const pb = prioritasValid(b.priority) ? BOBOT_PRIORITAS[b.priority] : 2;
-    if (pa !== pb) return pa - pb;
-    const da = a.dueAt ? Date.parse(a.dueAt) : Infinity;
-    const db = b.dueAt ? Date.parse(b.dueAt) : Infinity;
-    if (da !== db) return da - db;
-    return Date.parse(a.createdAt) - Date.parse(b.createdAt);
-  });
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const pa = bobotPrioritas(a.item.priority);
+      const pb = bobotPrioritas(b.item.priority);
+      if (pa !== pb) return pa - pb;
+      const da = waktuMs(a.item.dueAt);
+      const db = waktuMs(b.item.dueAt);
+      if (da !== db) return da - db;
+      const ca = waktuMs(a.item.createdAt);
+      const cb = waktuMs(b.item.createdAt);
+      if (ca !== cb) return ca - cb;
+      if (a.item.code !== b.item.code) return a.item.code < b.item.code ? -1 : 1;
+      return a.index - b.index;
+    })
+    .map(({ item }) => item);
 }
 
 export function kelompokkanPerTahap(items: ItemPapan[]): Record<string, ItemPapan[]> {
@@ -52,5 +88,11 @@ export function kelompokkanPerTahap(items: ItemPapan[]): Record<string, ItemPapa
 }
 
 export function hitungTerlambat(items: ItemPapan[], now: Date = new Date()): number {
-  return items.filter((it) => it.dueAt && Date.parse(it.dueAt) < now.getTime() && it.stage !== 'done' && it.stage !== 'cancelled').length;
+  const batas = now.getTime();
+  return items.filter((it) => {
+    if (STATUS_TUNTAS.has(it.stage)) return false;
+    if (!it.dueAt) return false;
+    const due = Date.parse(it.dueAt);
+    return Number.isFinite(due) && due < batas;
+  }).length;
 }

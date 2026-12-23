@@ -52,6 +52,11 @@ import { qcCompletionBlocker, qcMetrics } from '../../lib/qc';
 import { workflowCompletionBlocker, workflowMetrics } from '../../lib/workflow';
 import { useLiveNow } from '../../lib/use-live-now';
 import {
+  hitungTerlambat,
+  itemPapanDariOrder,
+  kelompokkanPerTahap,
+} from '../../lib/papan-produksi';
+import {
   deadlineInputToIso,
   deadlineInputValue,
   shiftDeadlineInput,
@@ -89,6 +94,9 @@ type OrderFilter =
   | 'qc'
   | 'design';
 type ViewMode = 'table' | 'board';
+
+const BOARD_STAGES = ['menunggu', 'dikerjakan', 'revisi', 'selesai'] as const;
+type BoardStage = (typeof BOARD_STAGES)[number];
 
 function ChecklistMini({ tasks }: { tasks?: ProductionTask[] }) {
   const progress = productionProgress(tasks);
@@ -393,6 +401,23 @@ export function AdminOrdersPage() {
     () => filterByDateRange(searchedOrders, dateFrom, dateTo, (order) => order.created_at),
     [searchedOrders, dateFrom, dateTo],
   );
+
+  const papanProduksi = useMemo(() => {
+    const items = filteredOrders.map((order) => ({ order, item: itemPapanDariOrder(order) }));
+    const byCode = new Map(items.map(({ order }) => [order.code, order]));
+    const grouped = kelompokkanPerTahap(items.map(({ item }) => item));
+    const now = new Date(liveNow);
+    const columns = {} as Record<BoardStage, Order[]>;
+    const terlambat = {} as Record<BoardStage, number>;
+    for (const stage of BOARD_STAGES) {
+      const stageItems = grouped[stage] ?? [];
+      columns[stage] = stageItems
+        .map((item) => byCode.get(item.code))
+        .filter((order): order is Order => Boolean(order));
+      terlambat[stage] = hitungTerlambat(stageItems, now);
+    }
+    return { columns, terlambat };
+  }, [filteredOrders, liveNow]);
 
   const dateInvalid = dateQuery.trim().length > 0 && !parseQuickDate(dateQuery);
   const serviceOptions = useMemo(
@@ -1373,22 +1398,34 @@ export function AdminOrdersPage() {
           ) : (
             /* Production Kanban Board (Geist Hairline Grid) */
             <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2 xl:grid-cols-4">
-              {(['menunggu', 'dikerjakan', 'revisi', 'selesai'] as const).map((colStatus) => {
-                const colOrders = filteredOrders.filter((o) => o.status === colStatus);
+              {BOARD_STAGES.map((colStatus) => {
+                const colOrders = papanProduksi.columns[colStatus];
+                const colTerlambat = papanProduksi.terlambat[colStatus];
                 return (
                   <div
                     key={colStatus}
                     className="bg-[var(--bg-subtle)] p-3.5 space-y-3"
                   >
-                    <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center justify-between gap-2 px-1">
                       <StatusBadge status={colStatus} compact />
-                      <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      <span className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                        {colTerlambat > 0 && (
+                          <span
+                            title={`${colTerlambat} pesanan melewati tenggat`}
+                            className="inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--danger-fg)]"
+                          >
+                            <AlertTriangle aria-hidden="true" className="size-3" />
+                            {colTerlambat} terlambat
+                          </span>
+                        )}
                         {colOrders.length}
                       </span>
                     </div>
 
                     <div className="space-y-2.5">
-                      {colOrders.map((o) => (
+                      {colOrders.map((o) => {
+                        const sla = deadlineBadgeInfo(o.deadline_at, o.status, liveNow);
+                        return (
                         <div
                           key={o.code}
                           className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5"
@@ -1405,6 +1442,29 @@ export function AdminOrdersPage() {
                               {o.price != null ? rupiah(o.price) : '-'}
                             </span>
                           </div>
+                          {(o.priority === 'urgent' || sla) && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {o.priority === 'urgent' && (
+                                <span className="inline-flex items-center rounded-full bg-[var(--danger)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">
+                                  Urgent
+                                </span>
+                              )}
+                              {sla && (
+                                <span
+                                  title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
+                                  className={`font-mono text-[10px] ${
+                                    sla.tone === 'overdue'
+                                      ? 'text-[var(--danger-fg)]'
+                                      : sla.tone === 'soon'
+                                        ? 'text-[var(--warning-fg)]'
+                                        : 'text-[var(--text-muted)]'
+                                  }`}
+                                >
+                                  {sla.label}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           <div>
                             <CustomerNameBadge name={o.name} wa={o.wa} />
                             <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
@@ -1436,7 +1496,8 @@ export function AdminOrdersPage() {
                             </div>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                       {colOrders.length === 0 && (
                         <p className="py-6 text-center text-xs text-[var(--text-muted)]">Kosong</p>
                       )}
