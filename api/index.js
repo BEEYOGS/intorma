@@ -3746,6 +3746,17 @@ async function ensureNeonSchema(sql, databaseUrl) {
         revoked_at timestamptz
       )`);
 			await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
+			await sql.query(`create table if not exists webhook_events (
+        provider text not null,
+        event_key text not null,
+        order_code text not null,
+        order_id_used text not null default '',
+        status_code text not null default '',
+        transaction_status text not null default '',
+        received_at timestamptz not null default now(),
+        primary key (provider, event_key)
+      )`);
+			await sql.query(`create index if not exists webhook_events_order_idx on webhook_events (order_code, received_at desc)`);
 			await sql.query(`create table if not exists inventory_items (
         id text primary key,
         name text not null,
@@ -4209,6 +4220,7 @@ function createInitialLocalState() {
 		suppliers: [],
 		purchaseOrders: [],
 		pushSubscriptions: [],
+		webhookEvents: [],
 		chatConversations: [],
 		chatMembers: [],
 		chatMessages: [],
@@ -4260,6 +4272,7 @@ function readLocalStore() {
 				lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status))
 			})),
 			pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [],
+			webhookEvents: Array.isArray(parsed.webhookEvents) ? parsed.webhookEvents : [],
 			chatConversations: Array.isArray(parsed.chatConversations) ? parsed.chatConversations : [],
 			chatMembers: Array.isArray(parsed.chatMembers) ? parsed.chatMembers : [],
 			chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
@@ -6928,6 +6941,67 @@ var init_store = __esmMin((() => {
 				bank: r.bank ? String(r.bank) : void 0
 			};
 		},
+		async findWebhookEvent(provider, eventKey) {
+			const cleanProvider = String(provider ?? "").trim();
+			const cleanKey = String(eventKey ?? "").trim();
+			if (!cleanProvider || !cleanKey) return null;
+			const sql = await getReadySql();
+			if (!sql) return readLocalStore().webhookEvents.find((row) => row.provider === cleanProvider && row.event_key === cleanKey) ?? null;
+			const r = (await sql.query(`select provider, event_key, order_code, order_id_used, status_code, transaction_status, received_at
+         from webhook_events
+        where provider = $1 and event_key = $2
+        limit 1`, [cleanProvider, cleanKey]))[0];
+			if (!r) return null;
+			return {
+				provider: String(r.provider),
+				event_key: String(r.event_key),
+				order_code: String(r.order_code ?? ""),
+				order_id_used: String(r.order_id_used ?? ""),
+				status_code: String(r.status_code ?? ""),
+				transaction_status: String(r.transaction_status ?? ""),
+				received_at: new Date(String(r.received_at ?? Date.now())).toISOString()
+			};
+		},
+		/**
+		* Catat event webhook yang sudah diproses. Mengembalikan `true` bila baru
+		* tercatat, `false` bila event yang sama sudah ada (replay) atau input tidak
+		* lengkap. Konflik primary key diabaikan atomik di Postgres.
+		*/
+		async recordWebhookEvent(input) {
+			const cleanProvider = String(input.provider ?? "").trim();
+			const cleanKey = String(input.eventKey ?? "").trim();
+			const orderCode = normalizeCode(input.orderCode ?? "");
+			if (!cleanProvider || !cleanKey || !orderCode) return false;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				if (!Array.isArray(store.webhookEvents)) store.webhookEvents = [];
+				if (store.webhookEvents.some((row) => row.provider === cleanProvider && row.event_key === cleanKey)) return false;
+				store.webhookEvents.push({
+					provider: cleanProvider,
+					event_key: cleanKey,
+					order_code: orderCode,
+					order_id_used: String(input.orderIdUsed ?? ""),
+					status_code: String(input.statusCode ?? ""),
+					transaction_status: String(input.transactionStatus ?? ""),
+					received_at: (/* @__PURE__ */ new Date()).toISOString()
+				});
+				writeLocalStore(store);
+				return true;
+			}
+			return (await sql.query(`insert into webhook_events
+         (provider, event_key, order_code, order_id_used, status_code, transaction_status)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (provider, event_key) do nothing
+       returning event_key`, [
+				cleanProvider,
+				cleanKey,
+				orderCode,
+				String(input.orderIdUsed ?? ""),
+				String(input.statusCode ?? ""),
+				String(input.transactionStatus ?? "")
+			])).length > 0;
+		},
 		async settleMidtransOrder(orderCode, orderIdUsed) {
 			const clean = normalizeCode(orderCode);
 			const sql = await getReadySql();
@@ -8772,8 +8846,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "ecb91a99",
-		builtAt: "2026-12-23T11:37:52.264Z",
+		commit: "abf6915f",
+		builtAt: "2026-12-23T12:10:15.881Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -10544,6 +10618,31 @@ function isMidtransSettled(status, fraudStatus) {
 function isMidtransFailed(status) {
 	return status === "deny" || status === "cancel" || status === "expire" || status === "failure";
 }
+// src/lib/idempotency.ts
+function buatKunci(k) {
+	return `${k.provider}:${k.orderCode}:${k.transactionId}`.toLowerCase();
+}
+/**
+* Kunci dedupe untuk satu notifikasi webhook Midtrans.
+*
+* Hanya memakai tiga field yang dicakup tanda tangan Midtrans (`order_id`,
+* `status_code`, `gross_amount`); field lain di payload bebas dipalsukan tanpa
+* membatalkan tanda tangan. Notifikasi baru untuk status berbeda (mis. pending
+* `201` lalu settlement `200`) harus tetap diproses, jadi status dan nominal
+* ikut masuk kunci.
+*/
+function kunciEventMidtrans(input) {
+	const orderCode = String(input.orderCode ?? "").trim();
+	const orderId = String(input.orderId ?? "").trim();
+	const statusCode = String(input.statusCode ?? "").trim();
+	const grossAmount = String(input.grossAmount ?? "").trim();
+	if (!orderCode || !orderId || !statusCode || !grossAmount) return "";
+	return buatKunci({
+		provider: "midtrans",
+		orderCode,
+		transactionId: `${orderId}|${statusCode}|${grossAmount}`
+	});
+}
 // server/routes/payment.ts
 init_env();
 init_store();
@@ -10702,6 +10801,35 @@ function mountPaymentRoutes(app) {
 			ok: false,
 			error: "ID transaksi tidak valid."
 		});
+		const orderCode = orderCodeFromMidtransId(orderId);
+		if (!isValidCode(orderCode)) return res.status(400).json({
+			ok: false,
+			error: "Referensi transaksi tidak valid."
+		});
+		const eventKey = kunciEventMidtrans({
+			orderCode,
+			orderId,
+			statusCode,
+			grossAmount
+		});
+		if (!eventKey) return res.status(400).json({
+			ok: false,
+			error: "Referensi transaksi tidak valid."
+		});
+		try {
+			const seen = await storeRepo.findWebhookEvent("midtrans", eventKey);
+			if (seen) return res.json({
+				ok: true,
+				code: orderCode,
+				transactionStatus: seen.transaction_status || "unknown",
+				deduped: true
+			});
+		} catch (err) {
+			logger.warn("midtrans webhook dedupe lookup failed", {
+				orderCode,
+				error: err instanceof Error ? err.message.slice(0, 200) : "unknown"
+			});
+		}
 		const fresh = await getMidtransStatus(orderId).catch(logger.swallow(null, {
 			msg: "midtrans status check failed (webhook)",
 			fields: { txId: orderId }
@@ -10711,11 +10839,6 @@ function mountPaymentRoutes(app) {
 			error: "Status transaksi belum dapat diverifikasi."
 		});
 		const txStatus = fresh.transactionStatus;
-		const orderCode = orderCodeFromMidtransId(orderId);
-		if (!isValidCode(orderCode)) return res.status(400).json({
-			ok: false,
-			error: "Referensi transaksi tidak valid."
-		});
 		const order = await storeRepo.getOrderByCode(orderCode);
 		const pending = order ? await storeRepo.getPendingMidtransCharge(order) : null;
 		const expectedAmount = Number(grossAmount);
@@ -10728,9 +10851,11 @@ function mountPaymentRoutes(app) {
 			invoiceAmount: pending.amount,
 			orderAmount: order.price
 		}));
+		let shouldRecordEvent = true;
 		if (isMidtransSettled(txStatus, fresh.fraudStatus) && invoiceMatches) {
 			const settlement = await storeRepo.settleMidtransOrder(orderCode, orderId);
-			if (settlement?.newlySettled) {
+			if (!settlement) shouldRecordEvent = false;
+			else if (settlement.newlySettled) {
 				await storeRepo.addAudit("midtrans", "WEBHOOK_SETTLED", orderCode, orderId);
 				await notifyCustomer(settlement.order.wa, {
 					title: `Pembayaran ${orderCode} lunas`,
@@ -10743,14 +10868,32 @@ function mountPaymentRoutes(app) {
 					}
 				});
 			}
-		} else if (isMidtransSettled(txStatus, fresh.fraudStatus) && !invoiceMatches) logger.warn("midtrans webhook settled but invoice mismatch", {
-			orderCode,
-			txId: orderId,
-			expectedAmount,
-			freshAmount,
-			pendingAmount: pending?.amount ?? null,
-			orderAmount: order?.price ?? null
-		});
+		} else if (isMidtransSettled(txStatus, fresh.fraudStatus) && !invoiceMatches) {
+			shouldRecordEvent = false;
+			logger.warn("midtrans webhook settled but invoice mismatch", {
+				orderCode,
+				txId: orderId,
+				expectedAmount,
+				freshAmount,
+				pendingAmount: pending?.amount ?? null,
+				orderAmount: order?.price ?? null
+			});
+		} else if (txStatus === "capture" || txStatus === "authorize") shouldRecordEvent = false;
+		if (shouldRecordEvent) try {
+			await storeRepo.recordWebhookEvent({
+				provider: "midtrans",
+				eventKey,
+				orderCode,
+				orderIdUsed: orderId,
+				statusCode: String(statusCode),
+				transactionStatus: txStatus
+			});
+		} catch (err) {
+			logger.warn("midtrans webhook dedupe record failed", {
+				orderCode,
+				error: err instanceof Error ? err.message.slice(0, 200) : "unknown"
+			});
+		}
 		res.json({
 			ok: true,
 			code: orderCode,
