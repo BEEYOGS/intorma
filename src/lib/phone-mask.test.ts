@@ -35,6 +35,14 @@ test('maskPhonesInText TIDAK merusak kode pesanan dan angka biasa', () => {
   }
 });
 
+test('maskPhonesInText mempertahankan deret angka panjang yang bukan nomor seluler', () => {
+  // Nomor rekening/resi/invoice juga deret angka panjang; bukan nomor HP, jangan dirusak.
+  for (const aman of ['1234567890123456', '202612230001', '987654321012']) {
+    assert.equal(maskPhonesInText(`ref ${aman} ok`), `ref ${aman} ok`);
+    assert.equal(containsPhone(`ref ${aman} ok`), false);
+  }
+});
+
 test('maskPhonesInText hanya menyamarkan nomor di teks campuran', () => {
   const out = maskPhonesInText('Pesanan INT-0812260012 untuk 0812-3456-7890 sudah lunas');
   assert.match(out, /INT-0812260012/);
