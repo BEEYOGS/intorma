@@ -3296,3 +3296,12 @@ Menutup celah P1 di `docs/security/current-state.md` §7: replay notifikasi webh
 - Tabel `webhook_events` belum punya kebijakan retensi/pembersihan sehingga baris event terus bertambah.
 - Balasan replay memakai `transaction_status` yang tersimpan dari pemrosesan pertama; tidak diverifikasi ulang ke gateway.
 - Ringkasan push dan bukti deploy produksi dicatat di addendum setelah verifikasi.
+
+### Addendum: bukti deploy produksi `8980f1d8`
+
+- Commit fitur `a999447` (`feat(payment)`), build `453900c`, dan docs `8980f1d` di-push ke `origin/main` (`abf6915..8980f1d`, `PUSH_EXIT=0`; remote `main` = `8980f1d8a8d6e6b68ec5fb6471ee65f08ac835e7`). Push sempat menunggu dialog Git Credential Manager "Select an account"; akun `BEEYOGS` dipilih lewat UI Automation, lalu push selesai.
+- `GET https://in-torma.vercel.app/api/health?cb=...` (tanpa cache, GET-only) mengembalikan `ok:true`, `db:"postgres"`, `gateways.midtrans:true` (`midtransEnv:"production"`), `gateways.wa:true` (`fonnte`), `gateways.drive:true`, `build.commit:"8980f1d8"`, `build.builtAt:"2026-12-23T12:14:29.536Z"`, `build.mode:"production"`, `node:"v26.15.1"`.
+- `GET /` -> HTTP 200, `<title>in.torma — Studio Desain &amp; Cetak</title>`, memuat `assets/index-CJ-rrv_l.js` (HTTP 200) dan `assets/index-DiwjGa3V.css`; `GET /admin` dan `GET /admin/login` -> HTTP 200.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada notifikasi webhook, pesanan, atau pembayaran nyata yang dikirim ke produksi. Karena perubahan putaran ini ada di server (bukan chunk klien), bukti deploy terbatas pada `/api/health` dan halaman GET di atas.
+- Keberadaan tabel `webhook_events` di Postgres produksi tidak bisa diperiksa langsung tanpa akses DB/query tulis; pembuatannya diandalkan pada `ensureNeonSchema()` saat API pertama kali melayani request setelah deploy (pola sama dengan `rate_limit_hits`/`admin_sessions`), dan bentuk DDL-nya dikunci tes PGlite. Bila tabel belum sempat dibuat, handler webhook menangani kegagalan lookup/pencatatan dengan `warn` tanpa memblokir pembayaran (dedupe baru aktif setelah tabel ada).
+- Verifikasi di atas terikat pada deployment `8980f1d8` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
