@@ -3658,3 +3658,32 @@ Melengkapi pengukuran responsif ke sisi pelanggan dengan alat yang sama (Chromiu
 
 - Halaman pelanggan lain di luar daftar (mis. alur pembayaran Midtrans, halaman unduh, detail katalog/varian) belum diukur, begitu pula halaman publik di 768/1280 untuk kalkulator/chat/hadir/nota.
 - Hanya Chromium; hanya level halaman; data dari salinan store lokal; tangkapan layar tidak ditinjau manusia.
+
+---
+
+## Putaran: konsol mockup bersih (C3)
+
+### Tujuan
+
+Menghapus peringatan konsol yang muncul di log dev server saat halaman mockup dibuka: `THREE.Color: Unknown color model var(--accent)`, `THREE.WebGLShadowMap: PCFSoftShadowMap has been removed`, dan `GSAP target ... not found`. Dua yang pertama adalah cacat nyata (warna diam-diam salah, opsi renderer usang), bukan sekadar noise.
+
+### Berubah
+
+- `src/lib/theme-color.ts` (baru): `resolveThemeColor(value, fallback)` - mengembalikan warna konkret apa adanya, menyelesaikan `var(--nama[, fallback])` lewat `getComputedStyle` bila DOM ada, dan memakai fallback di lingkungan tanpa DOM (tes/SSR).
+- `src/components/ui/Mockup3D.tsx`: keempat material aksen memakai `accentColor()` (bukan `'var(--accent)'`), dan `THREE.PCFSoftShadowMap` diganti `THREE.PCFShadowMap`.
+- `src/components/ui/PrintMockup.tsx`: timeline hanya menganimasikan target yang benar-benar ada (`has(PRODUCT)`, `[data-shadow]`, `[data-dim="w"]`, `[data-dim="h"]`) sehingga tampilan yang tidak punya elemen 2D tidak memicu peringatan GSAP.
+- Tes (+7, total 1040 -> 1047): 4 tes `theme-color` (warna konkret, fallback tanpa DOM, nilai kosong, var bersarang tidak ditebak) dan 3 penjaga sumber (`mockup-console-ui.test.ts`).
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> bersih sebelum/sesudah.
+- `npm run lint` exit 0; `npm test` **1047 lulus, 0 gagal**; `npm run build` exit 0.
+- Commit `e7a3db3`, build `871376f`, metadata `9de7098`.
+- Uji mutasi M204-M207 (masing-masing menggigit, lalu dipulihkan): material kembali `var(--accent)`, `PCFSoftShadowMap`, penjaga target shadow dihapus, fallback inline `var(--x, #warna)` diabaikan.
+- Browser lokal (Chromium/CDP, dev server `localhost:3313`, data temp): `/kalkulator` - canvas WebGL ter-mount (1), **0 peringatan konsol** (sebelumnya GSAP/THREE memperingatkan di halaman ini). Karena canvas benar-benar ada, hasil nol bukan cek kosong.
+
+### Belum terbukti
+
+- Peringatan GSAP dengan target string kosong (`GSAP target  not found`) belum ditelusuri ke sumbernya; putaran ini hanya menutup target yang diketahui dari PrintMockup.
+- Warna aksen dibaca saat adegan dibangun; mengganti tema tanpa rebuild adegan bisa membuat warna lama bertahan sampai mockup dimuat ulang.
+- Hanya Chromium; tampilan 3D tidak dinilai secara visual oleh manusia.

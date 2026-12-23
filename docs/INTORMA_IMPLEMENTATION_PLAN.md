@@ -156,6 +156,7 @@ dan di `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` pada commit yang sama.
 | --- | --- | --- | --- |
 | C1 | Uji layout halaman admin tersisa 320/390/768/1280 | **Sebagian** | 16 halaman admin diukur; `/admin/pemilik`, `/admin/layanan`, dan `/admin/sistem` meluber lalu diperbaiki. Halaman pelanggan utama (`/`, katalog, order, lacak, pesan, ulasan, FAQ, notifikasi) bersih di 4 lebar; kalkulator, chat, hadir, dan nota bersih di 320/390. Halaman lain di luar daftar ini belum masuk matriks. |
 | C2 | Drain quiet-hours di produksi | **Terblokir** | `/api/cron/reminders` menolak penjadwal tanpa `CRON_SECRET`; butuh keputusan pemilik. |
+| C3 | Konsol dev bersih (warna mockup & target animasi) | **Selesai** | `THREE.Color` tidak lagi diberi `var(--accent)`; `PCFSoftShadowMap` diganti `PCFShadowMap`; timeline PrintMockup hanya menganimasikan target yang ada. Diverifikasi di `/kalkulator` (canvas 3D ter-mount, 0 peringatan). |
 
 ### D. Terblokir / butuh pemilik
 
