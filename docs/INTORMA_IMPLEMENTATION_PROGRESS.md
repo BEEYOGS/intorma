@@ -3537,3 +3537,12 @@ Menutup celah privasi A2: detail audit bisa memuat nomor WhatsApp pelanggan ment
 - Entri audit lama di database tetap tersimpan mentah (hanya disamarkan saat tampil). Nomor yang sudah telanjur tersimpan bisa dibersihkan dengan migrasi data terpisah bila pemilik menghendaki.
 - Nomor telepon kabel (mis. `021-...`) dan nomor asing tidak disamarkan; hanya seluler Indonesia.
 - Penyamaran di titik tulis bersifat permanen: staf yang perlu menghubungi pelanggan harus membuka data pelanggan/pesanan, bukan audit.
+
+### Addendum: bukti deploy produksi `a28afdf`
+
+- Commit fitur `97fa101`, build `c142593`, tes tambahan `d0623ed`, dan docs `a28afdf` di-push ke `origin/main` (`e19d73a..a28afdf`, `PUSH_EXIT=0`).
+- `GET https://in-torma.vercel.app/api/health?cb=...` mengembalikan `ok:true`, `db:"postgres"`, `build.commit:"a28afdf2"`, `build.builtAt:"2026-12-23T14:02:31.093Z"`.
+- `GET /` HTTP 200 (`assets/index-Bbfki86M.js`); `GET /admin`, `/admin/pengaturan`, `/admin/owner` HTTP 200.
+- Chunk bersama `assets/phone-mask-cbRCbsu9.js` (421 byte, HTTP 200) memuat kode penyamaran: pola `628[1-9]`, batas kandidat `(?<![\w-])`, dan penanda `***`. Chunk `AdminSettingsPage-oMnD0lYJ.js` dan `AdminOwnerPage-BNWUnzYO.js` keduanya mengimpor chunk tersebut - bukti penyamaran benar-benar terpasang di produksi, bukan hanya di server.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis.
+- Verifikasi di atas terikat pada deployment `a28afdf` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
