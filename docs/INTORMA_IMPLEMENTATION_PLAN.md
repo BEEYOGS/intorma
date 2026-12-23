@@ -146,15 +146,15 @@ dan di `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` pada commit yang sama.
 
 | # | Item | Status | Catatan |
 | --- | --- | --- | --- |
-| B1 | `pickup-audit.ts` di route pickup | Rencana | Validasi catatan serah terima sebelum disimpan + ringkasan di audit. |
+| B1 | `pickup-audit.ts` di route pickup | **Ditunda (desain tidak cocok)** | `validasiPickup` membutuhkan `{total, diserahkan, sisa, final}` yang tidak disimpan di `PickupRecord` (`{handed, history}`); route sudah menegakkan aturan lewat `applyPickup`/`pickupError`, jadi penjaga tambahan tidak bisa menggigit. Sesuai aturan B3: didokumentasikan, tidak dipaksakan. |
 | B2 | `payment-guard.ts` di gerbang produksi | Rencana | Butuh kebijakan pemilik: apakah produksi wajib lunas/DP? Saat ini hanya peringatan visual. |
-| B3 | `sla.ts` / `phone-mask.ts` / `audit-log.ts` | Rencana | Cek apakah masing-masing punya tempat yang benar; jika duplikat/berbahaya, dokumentasikan alih-alih memaksakan wiring. |
+| B3 | `sla.ts` / `phone-mask.ts` / `audit-log.ts` | **Sebagian** | `phone-mask.ts` sudah dipakai untuk audit (A2). `sla.ts` tumpang tindih dengan `deadlineBadgeInfo`; `audit-log.maskSensitive` terlalu lebar (merusak kode pesanan) sehingga sengaja tidak dipakai. |
 
 ### C. UX & operasional
 
 | # | Item | Status | Catatan |
 | --- | --- | --- | --- |
-| C1 | Uji layout halaman admin tersisa 320/390/768/1280 | Rencana | Papan produksi dan drawer pesanan sudah; halaman lain belum. |
+| C1 | Uji layout halaman admin tersisa 320/390/768/1280 | **Sebagian** | 8 halaman admin utama diukur di 4 lebar; `/admin/pemilik` dan `/admin/layanan` meluber lalu diperbaiki. Halaman lain (promo, pelanggan, pengadaan, vendor, analitik, notifikasi, dll.) belum masuk matriks. |
 | C2 | Drain quiet-hours di produksi | **Terblokir** | `/api/cron/reminders` menolak penjadwal tanpa `CRON_SECRET`; butuh keputusan pemilik. |
 
 ### D. Terblokir / butuh pemilik

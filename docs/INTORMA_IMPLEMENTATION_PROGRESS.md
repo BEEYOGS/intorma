@@ -3546,3 +3546,44 @@ Menutup celah privasi A2: detail audit bisa memuat nomor WhatsApp pelanggan ment
 - Chunk bersama `assets/phone-mask-cbRCbsu9.js` (421 byte, HTTP 200) memuat kode penyamaran: pola `628[1-9]`, batas kandidat `(?<![\w-])`, dan penanda `***`. Chunk `AdminSettingsPage-oMnD0lYJ.js` dan `AdminOwnerPage-BNWUnzYO.js` keduanya mengimpor chunk tersebut - bukti penyamaran benar-benar terpasang di produksi, bukan hanya di server.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis.
 - Verifikasi di atas terikat pada deployment `a28afdf` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: uji layout halaman admin di 4 lebar (C1 rencana besar)
+
+### Tujuan
+
+Mengukur, bukan menebak: memeriksa 8 halaman admin utama pada 320/390/768/1280 px dengan Chromium/CDP dan sesi admin lokal, lalu memperbaiki overflow yang benar-benar muncul.
+
+### Temuan terukur (sebelum perbaikan)
+
+| Halaman | Lebar | Meluber | Penyebab |
+| --- | --- | --- | --- |
+| `/admin/pemilik` | 320 & 390 | 437px | Dua grid tanpa `grid-cols-1` memakai lebar min-content anaknya |
+| `/admin/layanan` | 320 | 384px | Header admin `h-14` tidak boleh membungkus, judul + dua tombol aksi tidak muat |
+
+Halaman lain (`/admin`, `/admin/pembayaran`, `/admin/inventaris`, `/admin/pesan`, `/admin/pengaturan`, `/admin/studio`) bersih di keempat lebar.
+
+### Berubah
+
+- `src/components/layout/AdminShell.tsx`: header `h-14` -> `min-h-14 ... flex-wrap` (kembali `sm:h-14`), grup aksi kanan `ml-auto flex min-w-0 flex-wrap`, sehingga aksi turun ke baris kedua pada layar sempit alih-alih melebarkan halaman.
+- `src/pages/admin/AdminOwnerPage.tsx`: dua grid diberi `grid-cols-1` agar trek boleh menyusut di bawah min-content.
+- `src/lib/admin-layout-responsive.test.ts` (baru, 2 tes): mengunci kelas header dan grid tersebut.
+
+### Dijalankan
+
+- Matriks akhir: **32 kombinasi (8 halaman x 4 lebar)**, semuanya `scrollWidth === clientWidth` dan **0 error konsol**.
+- `npm run lint` exit 0; `npm test` **1039 lulus, 0 gagal** (+2 tes); `npm run build` exit 0.
+- Commit `8b99635` (perbaikan + tes), `fe1dd0a` (build), `d6a822e` (metadata build).
+- Uji mutasi M201 (header kembali `h-14` tetap) dan M202 (grid Owner tanpa `grid-cols-1`): keduanya membuat `admin-layout-responsive.test.ts` gagal (menggigit), lalu dipulihkan otomatis.
+
+### Koreksi catatan lama
+
+- Addendum deploy sebelumnya menyebut `GET /admin/owner` HTTP 200. Path itu **bukan route nyata**: SPA membalas 200 untuk path apa pun (fallback `index.html`), jadi status 200 tidak membuktikan halaman ter-render. Route pemilik yang benar adalah `/admin/pemilik`. Pelajaran yang sama dengan "Bukti UI = render, bukan 200".
+
+### Belum terbukti
+
+- Baru 8 halaman admin yang diukur; halaman lain (promo, pelanggan, pengadaan, vendor, analitik, notifikasi, kalender, sistem, tools) belum.
+- Pengukuran hanya di Chromium dan hanya level halaman (overflow elemen internal yang disengaja, mis. tabel ber-`overflow-x-auto`, dikecualikan).
+- Sesi admin memakai salinan data lokal, bukan produksi; verifikasi produksi tetap GET-only.
+- Tangkapan layar tidak ditinjau manusia; bukti berupa pengukuran lebar dan daftar elemen yang melebar.
