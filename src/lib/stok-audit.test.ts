@@ -36,7 +36,16 @@ test('tipe tidak dikenal -> error', () => {
 test('ringkasMutasi', () => {
   const s = ringkasMutasi({ tipe: 'in', itemId: 'a', itemName: 'Kertas', quantity: 5, previousQuantity: 10, newQuantity: 15, orderCode: 'ORD1' });
   assert.match(s, /IN Kertas/);
+  assert.match(s, /\+5/);
   assert.match(s, /ORD1/);
+});
+
+test('ringkasMutasi menampilkan selisih saldo sebenarnya, bukan besaran quantity', () => {
+  const keluar = ringkasMutasi({ tipe: 'out', itemId: 'a', itemName: 'Kertas', quantity: 3, previousQuantity: 10, newQuantity: 7 });
+  assert.match(keluar, /10 -> 7 \(-3\)/);
+  // Baris rusak: OUT 2 tetapi saldo turun 5 -> tampil -5 agar arah yang salah terlihat.
+  const rusak = ringkasMutasi({ tipe: 'out', itemId: 'a', itemName: 'Kertas', quantity: 2, previousQuantity: 10, newQuantity: 5 });
+  assert.match(rusak, /10 -> 5 \(-5\)/);
 });
 
 function movement(partial: Partial<InventoryMovement> & Pick<InventoryMovement, 'type' | 'quantity' | 'previous_quantity' | 'new_quantity'>): InventoryMovement {

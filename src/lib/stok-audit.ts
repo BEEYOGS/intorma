@@ -60,7 +60,11 @@ export function validasiMutasi(catatan: CatatanMutasi): HasilValidasiMutasi {
 }
 
 export function ringkasMutasi(catatan: CatatanMutasi): string {
-  return `${catatan.tipe.toUpperCase()} ${catatan.itemName}: ${catatan.previousQuantity} -> ${catatan.newQuantity} (${catatan.quantity >= 0 ? '+' : ''}${catatan.quantity})${catatan.orderCode ? ` [${catatan.orderCode}]` : ''}`;
+  // Tampilkan selisih saldo yang benar-benar tercatat (bukan besaran `quantity`),
+  // supaya baris yang arahnya salah langsung terlihat: OUT yang menambah saldo
+  // akan tampil positif.
+  const selisih = Math.round((catatan.newQuantity - catatan.previousQuantity) * 1000) / 1000;
+  return `${catatan.tipe.toUpperCase()} ${catatan.itemName}: ${catatan.previousQuantity} -> ${catatan.newQuantity} (${selisih >= 0 ? '+' : ''}${selisih})${catatan.orderCode ? ` [${catatan.orderCode}]` : ''}`;
 }
 
 export interface TemuanMutasi {
