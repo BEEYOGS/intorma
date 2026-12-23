@@ -3183,3 +3183,59 @@ Menutup celah QA "QC gagal menghasilkan tugas rework yang bisa ditelusuri". Modu
 - Chunk produksi `assets/AdminOrdersPage-ChNE0kYi.js` (90.824 byte) memuat fitur baru: string `Tugas rework`, label `Terbuka`/`Dikerjakan`/`Dibatalkan`, teks `terbuka · total`, penanda key `qc-`, dan teks penutupan `QC lolos`.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render/interaksi admin QC di produksi dengan sesi nyata belum dilakukan (butuh kredensial produksi); bukti interaksi berasal dari Chromium lokal dengan salinan data.
 - Setelah addendum ini di-commit dan di-push, `GET /api/health` diverifikasi ulang agar commit dokumentasi juga terkonfirmasi ter-deploy.
+
+---
+
+## Putaran: papan produksi memakai urutan prioritas dan hitungan terlambat
+
+### Tujuan
+
+Menghubungkan modul murni `src/lib/papan-produksi.ts` yang sebelumnya belum dipakai ke papan produksi di `AdminOrdersPage.tsx`. Papan kini mengurutkan kartu secara deterministik (prioritas -> tenggat -> tanggal dibuat -> kode -> urutan asli), menampilkan hitungan terlambat per kolom, serta badge `Urgent` dan label tenggat dari `deadlineBadgeInfo`. Tidak ada URL, kontrak API, maupun alur pesanan/pembayaran yang diubah.
+
+### Berubah
+
+- `src/lib/papan-produksi.ts`:
+  - `itemPapanDariOrder(order)` memetakan `Order` ke item papan: `stage = status`, prioritas `urgent` atau `normal`, `dueAt = deadline_at ?? null`, dan `createdAt`.
+  - `waktuMs` mengembalikan `Number.POSITIVE_INFINITY` untuk tanggal kosong/rusak sehingga tanggal tersebut diurutkan paling akhir, bukan menghasilkan `NaN` yang merusak urutan.
+  - `urutkanPapan` tie-break dengan kode lalu indeks asli; `kelompokkanPerTahap` mengurutkan tiap tahap memakai aturan yang sama.
+  - `STATUS_TUNTAS` (`done`, `cancelled`, `selesai`, `batal`) dikecualikan dari `hitungTerlambat`, begitu pula tanggal kosong/rusak.
+- `src/pages/admin/AdminOrdersPage.tsx`:
+  - Memo `papanProduksi` membangun item dengan `itemPapanDariOrder`, mengelompokkan dengan `kelompokkanPerTahap` untuk tiap `BOARD_STAGES`, dan menghitung `hitungTerlambat(stageItems, now)` per tahap.
+  - Kolom papan memakai `papanProduksi.columns[colStatus]` (bukan filter mentah `filteredOrders.filter`), header menampilkan chip `${colTerlambat} terlambat` bila lebih dari 0 dengan warna `bg-[var(--danger)]/10 text-[var(--danger-fg)]`.
+  - Kartu menampilkan badge `Urgent` (`bg-[var(--danger)] text-[var(--on-accent)]`) dan label tenggat `sla.label` dengan warna sesuai tone `deadlineBadgeInfo`.
+- Tes: +5 tes unit di `src/lib/papan-produksi.test.ts` (total 10 tes di berkas itu) dan +2 tes source-guard baru di `src/lib/papan-produksi-ui.test.ts`; total tes 991 -> 998.
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> `tidak ada sisa mutasi.` sebelum dan sesudah uji mutasi.
+- `npm run lint` -> exit 0.
+- `npm test` -> **998 lulus, 0 gagal** (sebelumnya 991; +7 tes).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`). Setelah commit fitur `9a6524f`, `api/index.js` diregenerasi dan metadata build mencatat `9a6524f2` di commit `ecb91a9`; setelah mutasi dan verifikasi browser, build dijalankan ulang sehingga metadata mencatat `ecb91a99` di commit `9d4bd53`.
+- Uji mutasi M159-M169 (11 mutasi; semua lewat `scripts/recovery/run-mutation.mjs`, spesifikasi JSON di folder temp luar repo, tiap mutasi dipulihkan otomatis di blok yang sama, `restore-mutations.mjs --check` bersih sebelum/sesudah):
+  - M159 `itemPapanDariOrder` membuang prioritas urgent -> `papan-produksi.test.ts` gagal (menggigit).
+  - M160 bobot prioritas diabaikan saat mengurutkan -> gagal (menggigit).
+  - M161 tanggal rusak mengembalikan `NaN` alih-alih paling akhir -> gagal (menggigit).
+  - M162 tie-break kode dihapus dari urutan papan -> gagal (menggigit).
+  - M163 status `selesai`/`batal` kembali dihitung terlambat -> gagal (menggigit).
+  - M164 `hitungTerlambat` tidak mengecualikan status tuntas -> gagal (menggigit).
+  - M165 `kelompokkanPerTahap` tidak mengurutkan tiap tahap -> gagal (menggigit).
+  - M166 papan kembali memfilter mentah tanpa urutan modul -> `papan-produksi-ui.test.ts` gagal (menggigit).
+  - M167 hitungan terlambat per kolom tidak lagi memakai modul -> gagal (menggigit).
+  - M168 kartu papan tidak lagi memakai `deadlineBadgeInfo` -> gagal (menggigit).
+  - M169 badge `Urgent` diubah teksnya -> gagal (menggigit).
+  - Semua mutasi diverifikasi menggigit lewat tes, bukan error sintaks/runtime.
+- Setelah pemulihan mutasi, seluruh gerbang dijalankan ulang: `npm run lint` exit 0, `npm test` 998/0, `npm run build` exit 0. Metadata `api/index.js` hasil build dicatat di commit build terpisah (`9d4bd53`).
+- Browser lokal (Chromium/CDP, dev server `localhost:3313` dengan salinan data lokal terisolasi `intorma-papan-dev` di folder temp dan `ADMIN_PASSWORD` lokal; bukan data produksi), viewport 320/390/768/1280 px:
+  - Papan ditemukan dan kondisi halaman lulus (`scrollWidth === clientWidth` level halaman) di keempat lebar; konsol 0 error.
+  - Kolom Menunggu: urutan `INT-231226001` (urgent, tanpa tenggat) lalu `INT-011226002` (terlambat); header `Menunggu 1 terlambat 2`; kartu pertama menampilkan `Urgent`, kartu kedua menampilkan label `Terlambat ...`.
+  - Kolom Dikerjakan: `INT-011226001` dengan header `Dikerjakan 1` tanpa hitungan terlambat dan label `Sisa 2 hr 23 j`.
+  - Kolom Revisi: `INT-291126003` dengan header `Revisi 1 terlambat 1` dan label terlambat.
+  - Kolom Selesai: `INT-281126002`, `INT-301126001` dengan header `Selesai 2` dan tanpa hitungan/label terlambat meskipun tenggat tersimpan sudah lewat.
+
+### Belum terbukti
+
+- Render dan interaksi papan hanya diverifikasi di Chromium lokal dengan salinan store JSON sementara, bukan di Postgres/Neon produksi; verifikasi produksi tetap GET-only dan tidak ada sesi admin nyata di produksi.
+- Belum diuji di Safari/Firefox, perangkat HP fisik, atau pembaca layar. Pengukuran overflow hanya level halaman; beberapa elemen internal (mis. tombol ikon/comfort-target) masih terdeteksi `scrollWidth > clientWidth` di pengukuran dan tidak ditelusuri sebagai temuan baru putaran ini.
+- Urutan papan dihitung di klien pada setiap render dari data dashboard, tidak disimpan di server; `hitungTerlambat` membandingkan waktu klien sehingga selisih jam klien dapat menggeser status terlambat.
+- Tanggal tenggat kosong/rusak sengaja diurutkan paling akhir dan tidak dihitung terlambat; modul tidak memperbaiki data tanggal yang rusak.
+- Push ke `main` dan bukti deploy produksi (commit di `/api/health`, aset HTML/chunk) dicatat di addendum setelah verifikasi.
