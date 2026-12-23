@@ -3501,3 +3501,39 @@ Menutup celah "CSP belum disetel aplikasi" di `docs/security/current-state.md`: 
 - `GET /` -> HTTP 200 dengan header `Content-Security-Policy` yang sama persis dengan kebijakan produksi (`default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; ...`), tanpa `unsafe-eval`; `index.html` produksi tidak memuat skrip inline dan merujuk `/theme-init.js` (HTTP 200). `assets/index-ChPaq-oI.js` HTTP 200, `GET /admin/login` HTTP 200.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis.
 - Verifikasi di atas terikat pada deployment `f1fdba4` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: penyamaran nomor telepon di audit (A2 rencana besar)
+
+### Tujuan
+
+Menutup celah privasi A2: detail audit bisa memuat nomor WhatsApp pelanggan mentah, tersimpan permanen di `audit_log` dan tampil di konsol admin. Penyamaran dilakukan di sumber (saat menulis) dan di tampilan (untuk entri lama), tanpa merusak kode pesanan yang juga berupa deretan angka.
+
+### Berubah
+
+- `src/lib/phone-mask.ts`:
+  - Hanya menyamarkan **nomor seluler Indonesia** (`62 8xx` setelah normalisasi `08...`/`62...`/`+62...`, 10-15 digit) dan kandidat harus berdiri sendiri (batas kiri/kanan menolak potongan dari `INT-...` atau huruf lain).
+  - `containsPhone` tidak lagi memakai `regex.test()` pada regex global (yang menyimpan `lastIndex` sehingga hasil bergantian saat dipanggil berulang) - kini iterasi eksplisit.
+- `server/store.ts` (`addAudit`): detail disamarkan dengan `maskPhonesInText` sebelum disimpan, di jalur lokal maupun Postgres.
+- `src/pages/admin/AdminSettingsPage.tsx` dan `src/pages/admin/AdminOwnerPage.tsx`: detail audit lama juga disamarkan saat ditampilkan.
+- Tes (+9, total 1028 -> 1037): 5 tes `phone-mask` (variasi penulisan nomor, kode pesanan utuh, deret angka non-nomor utuh, teks campuran, `containsPhone` stabil), 2 tes store (`addAudit` menyamarkan & kode pesanan tetap; detail tanpa nomor tidak berubah), 2 penjaga UI (kedua halaman memakai `maskPhonesInText(entry.detail)` dan tidak merender detail mentah).
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> `tidak ada sisa mutasi.` sebelum dan sesudah uji mutasi.
+- `npm run lint` -> exit 0; `npm test` -> **1037 lulus, 0 gagal**; `npm run build` -> exit 0.
+- Commit fitur `97fa101`, build `c142593`, tes tambahan `d0623ed`.
+- Uji mutasi M197-M200 (dipulihkan otomatis):
+  - M197 `addAudit` menyimpan detail mentah -> `store.audit-mask.test.ts` gagal (menggigit).
+  - M198 semua deret angka disamarkan tanpa cek nomor seluler -> awalnya **tidak menggigit**; tes yang ada hanya menguji kode `INT-...` yang sudah dilindungi batas kandidat. Ditambahkan tes nomor rekening/resi/invoice panjang non-nomor, lalu mutasi diulang -> gagal (menggigit).
+  - M199 `containsPhone` kembali memakai `KANDIDAT.test` -> percobaan pertama tidak bisa disimpulkan (target memakai CRLF padahal berkas ber-LF). Spesifikasi diperbaiki dan diulang -> gagal pada tes pemanggilan berulang (menggigit).
+  - M200 tampilan audit merender detail mentah -> penjaga UI gagal (menggigit).
+
+### Belum terbukti
+
+- Tampilan audit bertopeng belum dibuka di browser pada putaran ini; buktinya tes murni, tes store, dan penjaga sumber. Tidak ada perubahan layout yang berarti (hanya isi teks).
+- Jalur Postgres `addAudit` tidak diuji terhadap database sungguhan; uji store memakai fallback JSON lokal.
+- Entri audit lama di database tetap tersimpan mentah (hanya disamarkan saat tampil). Nomor yang sudah telanjur tersimpan bisa dibersihkan dengan migrasi data terpisah bila pemilik menghendaki.
+- Nomor telepon kabel (mis. `021-...`) dan nomor asing tidak disamarkan; hanya seluler Indonesia.
+- Penyamaran di titik tulis bersifat permanen: staf yang perlu menghubungi pelanggan harus membuka data pelanggan/pesanan, bukan audit.

@@ -138,7 +138,7 @@ dan di `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` pada commit yang sama.
 | # | Item | Status | Catatan |
 | --- | --- | --- | --- |
 | A1 | CSP untuk SPA + API | **Selesai** | Kebijakan di `server/lib/csp.ts`, dikirim Express dan `vercel.json` (dijaga tes paritas). Skrip tema inline dipindah ke `public/theme-init.js` agar `script-src` tanpa `unsafe-inline`. Diverifikasi di 6 halaman dist lokal, 0 pelanggaran. |
-| A2 | Nomor telepon di detail audit | Rencana | Detail audit bisa memuat nomor; penyamaran harus tidak merusak kode pesanan (`INT-...` juga deretan angka). Butuh pola khusus nomor, bukan semua angka. |
+| A2 | Nomor telepon di detail audit | **Selesai** | `phone-mask.ts` kini hanya menyamarkan nomor seluler Indonesia yang berdiri sendiri (kode `INT-...` utuh); `addAudit` menyamarkan sebelum menyimpan dan tampilan audit di Pengaturan/Owner juga menyamarkan entri lama. |
 | A3 | Tautan lacak bertoken | Rencana | Butuh desain alur pelanggan (tautan `/lacak` saat ini memakai identitas nomor). Sentuh alur yang dipakai - jangan dikerjakan tanpa desain dan uji alur penuh. |
 | A4 | OTP pelanggan | Rencana | Gateway WA ada, tetapi OTP butuh keputusan biaya/kuota dan masa berlaku; jangan mengarang penyedia. |
 
