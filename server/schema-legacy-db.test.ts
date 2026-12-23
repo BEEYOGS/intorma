@@ -30,6 +30,8 @@ const DDL = {
   rateLimitIndex: /^create index if not exists rate_limit_hits_reset_at_idx\b/i,
   adminSessionsTable: /^create table if not exists admin_sessions\b/i,
   adminSessionsIndex: /^create index if not exists admin_sessions_revoked_idx\b/i,
+  webhookEventsTable: /^create table if not exists webhook_events\b/i,
+  webhookEventsIndex: /^create index if not exists webhook_events_order_idx\b/i,
 } as const;
 
 type Probe = Parameters<typeof ensureNeonSchema>[0];
@@ -114,9 +116,18 @@ test('database produksi yang sudah punya orders tetap dibuatkan rate_limit_hits 
     statements.some((s) => DDL.adminSessionsIndex.test(s)),
     'indeks admin_sessions_revoked_idx harus dibuat',
   );
+  assert.equal(
+    statements.filter((s) => DDL.webhookEventsTable.test(s)).length,
+    1,
+    'webhook_events harus dibuat walau orders sudah ada',
+  );
+  assert.ok(
+    statements.some((s) => DDL.webhookEventsIndex.test(s)),
+    'indeks webhook_events_order_idx harus dibuat',
+  );
 });
 
-test('database baru tetap mendapat kedua tabel bersama tabel bootstrap lain', async () => {
+test('database baru tetap mendapat semua tabel bersama tabel bootstrap lain', async () => {
   const statements = await statementsFromEnsure({ ordersExist: false, adminExists: false }, 'baru');
 
   assert.ok(
@@ -127,26 +138,31 @@ test('database baru tetap mendapat kedua tabel bersama tabel bootstrap lain', as
   assert.ok(statements.some((s) => DDL.rateLimitIndex.test(s)));
   assert.equal(statements.filter((s) => DDL.adminSessionsTable.test(s)).length, 1);
   assert.ok(statements.some((s) => DDL.adminSessionsIndex.test(s)));
+  assert.equal(statements.filter((s) => DDL.webhookEventsTable.test(s)).length, 1);
+  assert.ok(statements.some((s) => DDL.webhookEventsIndex.test(s)));
 });
 
-test('DDL yang dikirim di jalur produksi sama bentuknya dengan migrasi 0007/0008', async () => {
+test('DDL yang dikirim di jalur produksi sama bentuknya dengan migrasi 0007/0008/0013', async () => {
   const statements = await statementsFromEnsure({ ordersExist: true, adminExists: true }, 'paritas');
 
   const runtime = await PGlite.create();
   for (const statement of statements) {
-    // Hanya DDL kedua tabel ini yang dijalankan; query lain butuh tabel yang
+    // Hanya DDL tabel-tabel ini yang dijalankan; query lain butuh tabel yang
     // tidak dibuat di PGlite kosong.
     const isOurDdl =
       DDL.rateLimitTable.test(statement) ||
       DDL.rateLimitIndex.test(statement) ||
       DDL.adminSessionsTable.test(statement) ||
-      DDL.adminSessionsIndex.test(statement);
+      DDL.adminSessionsIndex.test(statement) ||
+      DDL.webhookEventsTable.test(statement) ||
+      DDL.webhookEventsIndex.test(statement);
     if (isOurDdl) await runtime.exec(statement);
   }
 
   const migrated = await PGlite.create();
   await migrated.exec(readFileSync(path.join(root, 'db', 'migrations', '0007-rate-limit-store.sql'), 'utf8'));
   await migrated.exec(readFileSync(path.join(root, 'db', 'migrations', '0008-admin-sessions.sql'), 'utf8'));
+  await migrated.exec(readFileSync(path.join(root, 'db', 'migrations', '0013-webhook-events.sql'), 'utf8'));
 
   const columnsOf = async (db: PGlite, table: string) => {
     const { rows } = await db.query<{ column_name: string; data_type: string; is_nullable: string }>(
@@ -159,7 +175,7 @@ test('DDL yang dikirim di jalur produksi sama bentuknya dengan migrasi 0007/0008
     return rows;
   };
 
-  for (const table of ['rate_limit_hits', 'admin_sessions']) {
+  for (const table of ['rate_limit_hits', 'admin_sessions', 'webhook_events']) {
     assert.deepEqual(
       await columnsOf(runtime, table),
       await columnsOf(migrated, table),

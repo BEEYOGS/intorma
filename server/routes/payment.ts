@@ -23,6 +23,7 @@ import {
   type GatewayPaymentMethod,
 } from '../../src/lib/gateway-config';
 import { isValidCode, normalizeCode } from '../../src/lib/format';
+import { kunciEventMidtrans } from '../../src/lib/idempotency';
 import { isOrderOwnedBy } from '../../src/lib/customer';
 import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
@@ -199,13 +200,35 @@ export function mountPaymentRoutes(app: express.Express): void {
       return res.status(400).json({ ok: false, error: 'ID transaksi tidak valid.' });
     }
 
+    const orderCode = orderCodeFromMidtransId(orderId);
+    if (!isValidCode(orderCode)) return res.status(400).json({ ok: false, error: 'Referensi transaksi tidak valid.' });
+    const eventKey = kunciEventMidtrans({ orderCode, orderId, statusCode, grossAmount });
+    if (!eventKey) return res.status(400).json({ ok: false, error: 'Referensi transaksi tidak valid.' });
+
+    // Replay notifikasi yang sudah diproses: balas 200 tanpa memanggil Midtrans
+    // lagi dan tanpa menyentuh settlement/audit/notifikasi.
+    try {
+      const seen = await storeRepo.findWebhookEvent('midtrans', eventKey);
+      if (seen) {
+        return res.json({
+          ok: true,
+          code: orderCode,
+          transactionStatus: seen.transaction_status || 'unknown',
+          deduped: true,
+        });
+      }
+    } catch (err) {
+      logger.warn('midtrans webhook dedupe lookup failed', {
+        orderCode,
+        error: err instanceof Error ? err.message.slice(0, 200) : 'unknown',
+      });
+    }
+
     const fresh = await getMidtransStatus(orderId).catch(
       logger.swallow(null, { msg: 'midtrans status check failed (webhook)', fields: { txId: orderId } }),
     );
     if (!fresh) return res.status(503).json({ ok: false, error: 'Status transaksi belum dapat diverifikasi.' });
     const txStatus = fresh.transactionStatus;
-    const orderCode = orderCodeFromMidtransId(orderId);
-    if (!isValidCode(orderCode)) return res.status(400).json({ ok: false, error: 'Referensi transaksi tidak valid.' });
     const order = await storeRepo.getOrderByCode(orderCode);
     const pending = order ? await storeRepo.getPendingMidtransCharge(order) : null;
     const expectedAmount = Number(grossAmount);
@@ -218,9 +241,14 @@ export function mountPaymentRoutes(app: express.Express): void {
       invoiceAmount: pending.amount,
       orderAmount: order.price,
     }));
+    let shouldRecordEvent = true;
     if (isMidtransSettled(txStatus, fresh.fraudStatus) && invoiceMatches) {
       const settlement = await storeRepo.settleMidtransOrder(orderCode, orderId);
-      if (settlement?.newlySettled) {
+      if (!settlement) {
+        // Keadaan berubah di antara pembacaan dan settlement: biarkan replay
+        // memeriksa ulang daripada mengunci event tanpa hasil pasti.
+        shouldRecordEvent = false;
+      } else if (settlement.newlySettled) {
         await storeRepo.addAudit('midtrans', 'WEBHOOK_SETTLED', orderCode, orderId);
         await notifyCustomer(settlement.order.wa, {
           title: `Pembayaran ${orderCode} lunas`,
@@ -231,6 +259,9 @@ export function mountPaymentRoutes(app: express.Express): void {
         });
       }
     } else if (isMidtransSettled(txStatus, fresh.fraudStatus) && !invoiceMatches) {
+      // Bisa transien (mis. data pesanan/charge belum sinkron). Jangan kunci
+      // event agar notifikasi ulang masih bisa menyelesaikan pembayaran.
+      shouldRecordEvent = false;
       logger.warn('midtrans webhook settled but invoice mismatch', {
         orderCode,
         txId: orderId,
@@ -239,6 +270,29 @@ export function mountPaymentRoutes(app: express.Express): void {
         pendingAmount: pending?.amount ?? null,
         orderAmount: order?.price ?? null,
       });
+    } else if (txStatus === 'capture' || txStatus === 'authorize') {
+      // Fraud challenge belum final dan notifikasi penerimaannya bisa memakai
+      // status_code sama; jangan kunci event agar settlement tetap bisa masuk.
+      shouldRecordEvent = false;
+    }
+    if (shouldRecordEvent) {
+      try {
+        await storeRepo.recordWebhookEvent({
+          provider: 'midtrans',
+          eventKey,
+          orderCode,
+          orderIdUsed: orderId,
+          statusCode: String(statusCode),
+          transactionStatus: txStatus,
+        });
+      } catch (err) {
+        // Dedupe tidak boleh menggagalkan pembayaran; replay tetap aman karena
+        // settleMidtransOrder idempoten.
+        logger.warn('midtrans webhook dedupe record failed', {
+          orderCode,
+          error: err instanceof Error ? err.message.slice(0, 200) : 'unknown',
+        });
+      }
     }
     res.json({ ok: true, code: orderCode, transactionStatus: txStatus });
   });

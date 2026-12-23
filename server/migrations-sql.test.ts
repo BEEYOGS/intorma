@@ -260,3 +260,54 @@ test('0005 uploads: klaim sekali pakai dan batas kedaluwarsa (SQL nyata)', async
     await db.close();
   }
 });
+
+test('0013 webhook_events: kunci unik menolak event ganda dan lookup sesuai kueri store (SQL nyata)', async () => {
+  const db = await freshDb();
+  try {
+    const migration = readFileSync(path.join(dir, '0013-webhook-events.sql'), 'utf8');
+    await db.exec(migration);
+    // Idempoten: menjalankan ulang tidak boleh melempar.
+    await db.exec(migration);
+
+    // Bentuk kueri harus sama dengan server/store.ts recordWebhookEvent.
+    const insert = `insert into webhook_events
+         (provider, event_key, order_code, order_id_used, status_code, transaction_status)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (provider, event_key) do nothing
+       returning event_key`;
+    const lookup = `select provider, event_key, order_code, order_id_used, status_code, transaction_status, received_at
+         from webhook_events
+        where provider = $1 and event_key = $2
+        limit 1`;
+    const keyA = 'midtrans:int-011226001:int-011226001-pabc12345|200|150000.00';
+    const keyB = 'midtrans:int-011226001:int-011226001-pabc12345|201|150000.00';
+
+    const first = await db.query(insert, [
+      'midtrans', keyA, 'INT-011226001', 'INT-011226001-PABC12345', '200', 'settlement',
+    ]);
+    assert.equal(first.rows.length, 1, 'event pertama harus tercatat');
+
+    const replay = await db.query(insert, [
+      'midtrans', keyA, 'INT-011226001', 'INT-011226001-PABC12345', '200', 'settlement',
+    ]);
+    assert.equal(replay.rows.length, 0, 'event yang sama tidak boleh tercatat dua kali');
+
+    const otherStatus = await db.query(insert, [
+      'midtrans', keyB, 'INT-011226001', 'INT-011226001-PABC12345', '201', 'pending',
+    ]);
+    assert.equal(otherStatus.rows.length, 1, 'status berbeda harus punya kunci berbeda');
+
+    const found = await db.query<{ order_code: string; transaction_status: string }>(lookup, ['midtrans', keyA]);
+    assert.equal(found.rows.length, 1);
+    assert.equal(found.rows[0].order_code, 'INT-011226001');
+    assert.equal(found.rows[0].transaction_status, 'settlement');
+
+    // Provider lain dengan event_key sama tidak saling menimpa.
+    const otherProvider = await db.query(insert, [
+      'wa', keyA, 'INT-011226001', '', '200', 'delivered',
+    ]);
+    assert.equal(otherProvider.rows.length, 1, 'primary key gabungan provider + event_key');
+  } finally {
+    await db.close();
+  }
+});

@@ -30,3 +30,32 @@ export function dedup(list: KunciIdempotensi[]): KunciIdempotensi[] {
   }
   return out;
 }
+
+export interface EventWebhookMidtrans {
+  orderCode: string;
+  orderId: string;
+  statusCode: string;
+  grossAmount: string;
+}
+
+/**
+ * Kunci dedupe untuk satu notifikasi webhook Midtrans.
+ *
+ * Hanya memakai tiga field yang dicakup tanda tangan Midtrans (`order_id`,
+ * `status_code`, `gross_amount`); field lain di payload bebas dipalsukan tanpa
+ * membatalkan tanda tangan. Notifikasi baru untuk status berbeda (mis. pending
+ * `201` lalu settlement `200`) harus tetap diproses, jadi status dan nominal
+ * ikut masuk kunci.
+ */
+export function kunciEventMidtrans(input: EventWebhookMidtrans): string {
+  const orderCode = String(input.orderCode ?? '').trim();
+  const orderId = String(input.orderId ?? '').trim();
+  const statusCode = String(input.statusCode ?? '').trim();
+  const grossAmount = String(input.grossAmount ?? '').trim();
+  if (!orderCode || !orderId || !statusCode || !grossAmount) return '';
+  return buatKunci({
+    provider: 'midtrans',
+    orderCode,
+    transactionId: `${orderId}|${statusCode}|${grossAmount}`,
+  });
+}

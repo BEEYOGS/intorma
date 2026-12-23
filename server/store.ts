@@ -100,6 +100,21 @@ export interface PaymentRecord {
   bank?: string;
 }
 
+/**
+ * Satu event webhook yang sudah diproses (tabel `webhook_events`, migrasi
+ * 0013). Kunci `(provider, event_key)` mencegah replay notifikasi sah
+ * memicu pemrosesan ulang.
+ */
+export interface WebhookEventRecord {
+  provider: string;
+  event_key: string;
+  order_code: string;
+  order_id_used: string;
+  status_code: string;
+  transaction_status: string;
+  received_at: string;
+}
+
 export type PushRole = 'admin' | 'customer';
 
 export interface PushSubscriptionRecord {
@@ -219,6 +234,7 @@ interface LocalStoreState {
   suppliers: Supplier[];
   purchaseOrders: PurchaseOrder[];
   pushSubscriptions: PushSubscriptionRecord[];
+  webhookEvents: WebhookEventRecord[];
   chatConversations: ChatConversationRecord[];
   chatMembers: ChatMemberRecord[];
   chatMessages: ChatMessageRecord[];
@@ -558,6 +574,26 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
       )`);
 
       await sql.query(`create index if not exists admin_sessions_revoked_idx on admin_sessions (expires_at) where revoked_at is not null`);
+
+      /*
+       * Penanda dedupe event webhook (migrasi 0013). DI LUAR `if (!hasOrders)`
+       * dengan alasan yang sama seperti dua tabel di atas: database produksi
+       * sudah berisi `orders`, jadi tabel ini wajib dibuat di jalur lama juga.
+       * Tanpa tabel ini replay notifikasi Midtrans yang sah memicu pemanggilan
+       * status & pemrosesan ulang.
+       */
+      await sql.query(`create table if not exists webhook_events (
+        provider text not null,
+        event_key text not null,
+        order_code text not null,
+        order_id_used text not null default '',
+        status_code text not null default '',
+        transaction_status text not null default '',
+        received_at timestamptz not null default now(),
+        primary key (provider, event_key)
+      )`);
+
+      await sql.query(`create index if not exists webhook_events_order_idx on webhook_events (order_code, received_at desc)`);
 
       await sql.query(`create table if not exists inventory_items (
         id text primary key,
@@ -1153,6 +1189,7 @@ function createInitialLocalState(): LocalStoreState {
     suppliers: [],
     purchaseOrders: [],
     pushSubscriptions: [],
+    webhookEvents: [],
     chatConversations: [],
     chatMembers: [],
     chatMessages: [],
@@ -1211,6 +1248,7 @@ function readLocalStore(): LocalStoreState {
         lines: parsePurchaseOrderLines(order.lines, asPurchaseOrderStatus(order.status)),
       })),
       pushSubscriptions: Array.isArray(parsed.pushSubscriptions) ? parsed.pushSubscriptions : [],
+      webhookEvents: Array.isArray(parsed.webhookEvents) ? parsed.webhookEvents : [],
       chatConversations: Array.isArray(parsed.chatConversations) ? parsed.chatConversations : [],
       chatMembers: Array.isArray(parsed.chatMembers) ? parsed.chatMembers : [],
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
@@ -4297,6 +4335,96 @@ export const storeRepo = {
       va_number: r.va_number ? String(r.va_number) : undefined,
       bank: r.bank ? String(r.bank) : undefined,
     };
+  },
+
+  async findWebhookEvent(provider: string, eventKey: string): Promise<WebhookEventRecord | null> {
+    const cleanProvider = String(provider ?? '').trim();
+    const cleanKey = String(eventKey ?? '').trim();
+    if (!cleanProvider || !cleanKey) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      return (
+        readLocalStore().webhookEvents.find(
+          (row) => row.provider === cleanProvider && row.event_key === cleanKey,
+        ) ?? null
+      );
+    }
+    const rows = (await sql.query(
+      `select provider, event_key, order_code, order_id_used, status_code, transaction_status, received_at
+         from webhook_events
+        where provider = $1 and event_key = $2
+        limit 1`,
+      [cleanProvider, cleanKey],
+    )) as Array<Record<string, unknown>>;
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      provider: String(r.provider),
+      event_key: String(r.event_key),
+      order_code: String(r.order_code ?? ''),
+      order_id_used: String(r.order_id_used ?? ''),
+      status_code: String(r.status_code ?? ''),
+      transaction_status: String(r.transaction_status ?? ''),
+      received_at: new Date(String(r.received_at ?? Date.now())).toISOString(),
+    };
+  },
+
+  /**
+   * Catat event webhook yang sudah diproses. Mengembalikan `true` bila baru
+   * tercatat, `false` bila event yang sama sudah ada (replay) atau input tidak
+   * lengkap. Konflik primary key diabaikan atomik di Postgres.
+   */
+  async recordWebhookEvent(input: {
+    provider: string;
+    eventKey: string;
+    orderCode: string;
+    orderIdUsed?: string;
+    statusCode?: string;
+    transactionStatus?: string;
+  }): Promise<boolean> {
+    const cleanProvider = String(input.provider ?? '').trim();
+    const cleanKey = String(input.eventKey ?? '').trim();
+    const orderCode = normalizeCode(input.orderCode ?? '');
+    if (!cleanProvider || !cleanKey || !orderCode) return false;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      if (!Array.isArray(store.webhookEvents)) store.webhookEvents = [];
+      if (
+        store.webhookEvents.some(
+          (row) => row.provider === cleanProvider && row.event_key === cleanKey,
+        )
+      ) {
+        return false;
+      }
+      store.webhookEvents.push({
+        provider: cleanProvider,
+        event_key: cleanKey,
+        order_code: orderCode,
+        order_id_used: String(input.orderIdUsed ?? ''),
+        status_code: String(input.statusCode ?? ''),
+        transaction_status: String(input.transactionStatus ?? ''),
+        received_at: new Date().toISOString(),
+      });
+      writeLocalStore(store);
+      return true;
+    }
+    const rows = (await sql.query(
+      `insert into webhook_events
+         (provider, event_key, order_code, order_id_used, status_code, transaction_status)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (provider, event_key) do nothing
+       returning event_key`,
+      [
+        cleanProvider,
+        cleanKey,
+        orderCode,
+        String(input.orderIdUsed ?? ''),
+        String(input.statusCode ?? ''),
+        String(input.transactionStatus ?? ''),
+      ],
+    )) as Array<{ event_key: string }>;
+    return rows.length > 0;
   },
 
   async settleMidtransOrder(
