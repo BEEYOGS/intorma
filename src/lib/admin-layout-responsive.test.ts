@@ -34,3 +34,14 @@ test('grid beranda Owner memakai kolom yang boleh menyusut', () => {
   assert.match(page, /grid grid-cols-1 gap-4 xl:grid-cols-\[minmax\(0,1\.35fr\)_minmax\(0,1fr\)\]/);
   assert.match(page, /grid grid-cols-1 gap-4 lg:grid-cols-3/);
 });
+
+test('grid halaman sistem memakai kolom yang boleh menyusut', () => {
+  const page = baca('src/pages/admin/AdminSystemPage.tsx');
+  // Dua grid (skeleton & kartu): keduanya harus punya grid-cols-1.
+  assert.equal(
+    (page.match(/grid grid-cols-1 gap-4 md:grid-cols-2/g) ?? []).length,
+    2,
+    'kedua grid halaman sistem harus grid-cols-1 sebelum md:grid-cols-2',
+  );
+  assert.doesNotMatch(page, /grid gap-4 md:grid-cols-2/);
+});
