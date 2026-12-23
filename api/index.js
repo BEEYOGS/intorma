@@ -8846,8 +8846,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "8ff6aa9c",
-		builtAt: "2026-12-23T12:43:28.566Z",
+		commit: "32b54b97",
+		builtAt: "2026-12-23T13:05:26.303Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -12558,6 +12558,79 @@ function buildPaymentReminderMessage(input) {
 	lines.push(`Lihat detail dan konfirmasi pembayaran: ${input.trackUrl}`);
 	return lines.join("\n");
 }
+// src/lib/stok-audit.ts
+var TIPE_VALID = [
+	"in",
+	"out",
+	"adjust",
+	"reserve",
+	"waste",
+	"release"
+];
+function validasiMutasi(catatan) {
+	const errors = [];
+	if (!TIPE_VALID.includes(catatan.tipe)) errors.push(`tipe mutasi tidak dikenal: ${catatan.tipe}`);
+	if (!catatan.itemId || !catatan.itemId.trim()) errors.push("itemId wajib diisi");
+	if (!catatan.itemName || !catatan.itemName.trim()) errors.push("itemName wajib diisi");
+	if (!Number.isFinite(catatan.quantity)) errors.push("quantity harus angka terbatas");
+	if (!Number.isFinite(catatan.previousQuantity)) errors.push("previousQuantity harus angka terbatas");
+	if (!Number.isFinite(catatan.newQuantity)) errors.push("newQuantity harus angka terbatas");
+	const selisih = Math.round((catatan.newQuantity - catatan.previousQuantity) * 1e3) / 1e3;
+	const qty = Math.round(catatan.quantity * 1e3) / 1e3;
+	const tipe = catatan.tipe;
+	if (tipe === "in" || tipe === "release") {
+		if (Math.abs(selisih - qty) > 1e-9) errors.push(`in/release: new-previous (${selisih}) != quantity (${qty})`);
+		if (qty < 0) errors.push("in/release: quantity harus >= 0");
+	} else if (tipe === "out" || tipe === "reserve" || tipe === "waste") {
+		if (Math.abs(selisih + qty) > 1e-9) errors.push(`${tipe}: new-previous (${selisih}) != -quantity (-${qty})`);
+		if (qty < 0) errors.push(`${tipe}: quantity harus >= 0`);
+	} else if (tipe === "adjust") {
+		if (Math.abs(selisih - qty) > 1e-9) errors.push(`adjust: new-previous (${selisih}) != quantity (${qty})`);
+	}
+	if (catatan.newQuantity < 0 && tipe !== "adjust") errors.push("stok baru tidak boleh negatif");
+	return {
+		ok: errors.length === 0,
+		errors
+	};
+}
+function ringkasMutasi(catatan) {
+	return `${catatan.tipe.toUpperCase()} ${catatan.itemName}: ${catatan.previousQuantity} -> ${catatan.newQuantity} (${catatan.quantity >= 0 ? "+" : ""}${catatan.quantity})${catatan.orderCode ? ` [${catatan.orderCode}]` : ""}`;
+}
+/**
+* Periksa deretan catatan mutasi stok yang tersimpan.
+*
+* `validasiMutasi` memeriksa satu catatan; fungsi ini memakainya untuk seluruh
+* riwayat sehingga baris lama yang rusak (mis. ditulis versi kode yang salah
+* menghitung delta) bisa ditemukan sebelum dipakai di laporan.
+*/
+function auditMutasi(movements) {
+	const temuan = [];
+	for (const movement of movements) {
+		const catatan = {
+			tipe: movement.type,
+			itemId: movement.item_id,
+			itemName: movement.item_name,
+			quantity: movement.quantity,
+			previousQuantity: movement.previous_quantity,
+			newQuantity: movement.new_quantity,
+			actor: movement.actor,
+			note: movement.note,
+			orderCode: movement.order_code ?? void 0
+		};
+		const hasil = validasiMutasi(catatan);
+		if (!hasil.ok) temuan.push({
+			movement,
+			errors: hasil.errors,
+			ringkasan: ringkasMutasi(catatan)
+		});
+	}
+	return {
+		total: movements.length,
+		konsisten: movements.length - temuan.length,
+		temuan,
+		ok: temuan.length === 0
+	};
+}
 // server/routes/admin.ts
 init_env();
 init_store();
@@ -12810,7 +12883,8 @@ function mountAdminRoutes(app) {
 		const [items, movements] = await Promise.all([storeRepo.getInventoryItems(), storeRepo.getInventoryMovements(100)]);
 		res.json({
 			items,
-			movements
+			movements,
+			audit: auditMutasi(movements)
 		});
 	});
 	app.post("/api/admin/inventory/items", async (req, res) => {
