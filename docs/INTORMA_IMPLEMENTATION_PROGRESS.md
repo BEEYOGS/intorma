@@ -3110,3 +3110,76 @@ Menyatukan potongan mesin SPK yang selama ini terpisah dan sebagian tidak terpak
 - Chunk produksi `assets/AdminStudioPage-jMoovLKt.js` memuat `Tahap SPK`, `Mesin SPK`, `Gerbang SPK`, dan `Transisi sah`; `assets/WorkflowPanel-DDz0MR_h.js` memuat `Tahap SPK kanonik`, `Gerbang SPK`, dan `Tahap SPK`.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render interaktif Studio di produksi dengan sesi admin nyata belum dilakukan (butuh kredensial produksi); bukti interaksi tetap dari tes/integrasi lokal.
 - Setelah addendum ini di-commit dan di-push, `GET /api/health` diverifikasi ulang agar commit dokumentasi juga terkonfirmasi ter-deploy.
+
+---
+
+## Putaran: tugas rework QC dapat ditelusuri
+
+### Tujuan
+
+Menutup celah QA "QC gagal menghasilkan tugas rework yang bisa ditelusuri". Modul murni `rework.ts` sudah ada sejak sebelumnya tetapi belum terhubung ke `qc.ts`, server, maupun UI. Kini setiap QC masuk `rework` membuat tugas beralasan yang tersimpan di `qc.rework_tasks` (JSONB `orders.qc`, tanpa migrasi DB), QC `lolos` menutup tugas terbuka, kiriman `rework_tasks` dari klien diabaikan, dan panel QC menampilkan daftar tugas beserta status/riwayatnya. Kontrak API lama tetap sama; field baru bersifat aditif.
+
+### Berubah
+
+- `src/lib/types.ts`: `QcRecord.rework_tasks?: TugasRework[]` (opsional agar literal `QcRecord` lama tetap sah).
+- `src/lib/rework.ts`:
+  - `REWORK_STATUS_LABEL`, batas `REWORK_ALASAN_MAX = 500`, `REWORK_TUGAS_MAX = 20`, `REWORK_RIWAYAT_MAX = 40`.
+  - `normalisasiTugasRework(raw, orderCodeFallback)`: menyelamatkan tugas dari JSON lama/rusak, membuang item tanpa id/status/alasan/createdAt yang valid, mengisi kode pesanan cadangan, merapikan riwayat, dan mempertahankan 20 tugas / 40 event riwayat terbaru.
+- `src/lib/qc.ts`:
+  - `emptyQcRecord` menyertakan `rework_tasks: []`; `normalizeQcRecord` menormalisasi daftar tugas.
+  - `sanitizeQcPatch(input, previous, now, orderCode)`: tugas selalu berasal dari data server, bukan `row.rework_tasks` kiriman klien.
+  - Saat masuk `rework` dari status non-rework, atau data lama berstatus `rework` tanpa tugas, dibuat tugas lewat `buatRework` dengan id deterministik `rw-<kode>-<rework_count>` (ditambah timestamp bila id bentrok). Menyimpan ulang rework tidak menggandakan tugas dan tidak mengganti alasan aslinya.
+  - Saat status `lolos`, semua tugas `open`/`in_progress` ditutup lewat `transisiRework(tugas, 'done', 'QC lolos', at)` sehingga `updatedAt` dan riwayat tercatat.
+- `server/routes/admin.ts`: `PATCH /api/admin/orders/:code` dan `PATCH /api/admin/orders/:code/qc` meneruskan `code` sebagai argumen keempat `sanitizeQcPatch`; audit `ORDER_QC_UPDATED` menambah `tugas_rework=<jumlah>` bila ada tugas.
+- `src/components/ui/QcPanel.tsx`: blok "Tugas rework" dengan ringkasan `N terbuka · M total` (via `reworkTerbuka`), label status (`REWORK_STATUS_LABEL`), alasan, waktu dibuat/ditutup, dan jumlah riwayat.
+- `src/pages/admin/AdminOrdersPage.tsx`: `QcPanel` di drawer memakai key `qc-<kode>` agar tidak bentrok dengan `OrderProofPanel` bersaudara yang juga memakai `key={activeOrder.code}` (menghilangkan peringatan React duplicate key yang ditemukan saat verifikasi browser).
+- Tes: `src/lib/qc.test.ts` (+4 tes), `src/lib/rework.test.ts` (+3 tes), `src/lib/qc-rework-ui.test.ts` (baru, 3 tes source-guard: QcPanel menampilkan tugas, key unik panel QC vs proof, penerusan kode pesanan di kedua endpoint), `server/routes/api.integration.test.ts` (+1 tes integrasi HTTP untuk kedua endpoint, penolakan tugas palsu, siklus rework kedua, dashboard, dan audit). Total tes 980 -> 991. `api/index.js` diregenerasi lewat `npm run build`.
+
+### Dijalankan
+
+- `npm run lint` -> exit 0.
+- `npm test` -> **991 lulus, 0 gagal** (980 + 11 tes baru).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`).
+- Browser lokal (Chromium/CDP, dev server `localhost:3313` dengan salinan data lokal terisolasi di folder temp dan `ADMIN_PASSWORD` lokal; bukan data produksi):
+  - Membuat pesanan uji `INT-231226001`, lalu lewat endpoint QC: rework ("Warna aksen bergeser dari brief") -> lolos -> rework kedua ("Tepi potong masih kasar").
+  - Drawer pesanan menampilkan blok **Tugas rework** dengan ringkasan `1 terbuka · 2 total`, Rework #2 berstatus Terbuka beralasan "Tepi potong masih kasar" (1 riwayat), dan Rework #1 berstatus Selesai beralasan "Warna aksen bergeser dari brief" (2 riwayat, ditutup).
+  - Overflow halaman: 320 px `scrollWidth === clientWidth === 320`, 390 px `390`, 768 px `768`, 1280 px `1280`; blok panel selebar 253/323/429/429 px.
+  - Konsol: sebelum perbaikan key muncul `Encountered two children with the same key, INT-231226001` (dari `OrderProofPanel` dan `QcPanel` bersaudara ber-key sama); sesudah `QcPanel` memakai key `qc-<kode>` konsol bersih (0 error).
+- Uji mutasi M142-M157 (16 mutasi; semua lewat `scripts/recovery/run-mutation.mjs`, spesifikasi JSON di folder temp luar repo, tiap mutasi dipulihkan otomatis di blok yang sama, `restore-mutations.mjs --check` bersih sebelum/sesudah):
+  - M142 batas 20 tugas dihapus dari normalisasi -> `rework.test.ts` gagal (menggigit).
+  - M143 batas 40 event riwayat dihapus -> `rework.test.ts` gagal (menggigit).
+  - M144 label status `done` diubah menjadi teks mentah -> `rework.test.ts` gagal (menggigit).
+  - M145 QC gagal tidak membuat tugas rework (`if (false)`) -> `qc.test.ts` gagal (menggigit).
+  - M146 menyimpan ulang rework menggandakan tugas (`if (true)`) -> `qc.test.ts` gagal (menggigit).
+  - M147 QC `lolos` tidak menutup tugas terbuka -> `qc.test.ts` gagal (menggigit).
+  - M148 catatan penutupan diubah dari `QC lolos` -> `qc.test.ts` gagal (menggigit).
+  - M149 normalisasi QC mengosongkan `rework_tasks` -> `qc.test.ts` gagal (menggigit).
+  - M150 sanitizer memakai `rework_tasks` kiriman klien -> `qc.test.ts` gagal (menggigit).
+  - M151 tugas dibuat dengan `orderCode` salah (`SALAH`) -> `qc.test.ts` gagal (menggigit).
+  - M152 endpoint `/qc` tidak meneruskan kode pesanan -> `api.integration.test.ts` gagal (menggigit).
+  - M153 endpoint `PATCH /api/admin/orders/:code` tidak meneruskan kode pesanan -> `api.integration.test.ts` gagal (menggigit).
+  - M154 audit QC tidak lagi mencatat jumlah tugas -> `api.integration.test.ts` gagal (menggigit).
+  - M155 judul `Tugas rework` diubah -> `qc-rework-ui.test.ts` gagal (menggigit).
+  - M156 semua tugas dihitung terbuka -> `qc-rework-ui.test.ts` gagal (menggigit).
+  - M157 panel menampilkan id alih-alih alasan tugas -> `qc-rework-ui.test.ts` gagal (menggigit).
+  - M158 `QcPanel` kembali memakai `key={activeOrder.code}` (sama dengan `OrderProofPanel`) -> `qc-rework-ui.test.ts` gagal (menggigit).
+  - Semua mutasi diverifikasi menggigit lewat tes, bukan error sintaks/runtime.
+- Setelah pemulihan mutasi, seluruh gerbang dijalankan ulang: `npm run lint` exit 0, `npm test` 991/0, `npm run build` exit 0. Perubahan metadata `api/index.js` hasil build dicatat di commit build terpisah (`3f91e6e`).
+
+### Belum terbukti
+
+- Render `QcPanel` sudah dilihat di Chromium lokal (4 lebar, konsol bersih), tetapi belum diuji di Safari/Firefox, HP fisik, atau pembaca layar.
+- Uji integrasi HTTP dan browser lokal memakai store JSON lokal sementara (bukan Postgres/Neon produksi); tidak ada verifikasi admin interaktif di produksi (verifikasi produksi tetap GET-only).
+- Data lama berstatus `rework` tanpa tugas baru dibuatkan tugas saat disimpan ulang lewat endpoint; tidak ada backfill massal untuk data tersimpan yang belum pernah disentuh.
+- Status `tidak_wajib` tidak menutup tugas rework terbuka (hanya `lolos` yang menutup); belum ada aksi manual di UI untuk mengubah status tugas menjadi `in_progress`/`cancelled`/`done` di luar transisi QC.
+- Tugas disimpan di JSONB `orders.qc` tanpa tabel/indeks khusus; belum ada laporan lintas pesanan untuk tugas rework.
+- Push ke `main` dan bukti deploy produksi (commit di `/api/health`, aset HTML/chunk) dicatat di addendum setelah verifikasi.
+
+### Addendum: bukti deploy produksi `3f91e6e9`
+
+- Commit fitur `65e9f3a` (`feat(qc)`), build `b0aeaaa`, `3edbee6`, perbaikan key `6c2f490`, build `bf3eb23`, dan `3f91e6e` di-push ke `origin/main`; remote `main` di `3f91e6e9cff96f584ae3e353cc5547bc6fba5820`. Push pertama sempat menunggu dialog Git Credential Manager "Select an account"; akun `BEEYOGS` (pemilik repo) dipilih lewat UI Automation, lalu push selesai.
+- `GET https://in-torma.vercel.app/api/health?cb=...` (tanpa cache, GET-only) mengembalikan `ok:true`, `db:"postgres"`, `gateways.midtrans:true`, `gateways.wa:true`, `gateways.drive:true`, `build.commit:"3f91e6e9"`, `build.builtAt:"2026-12-23T11:18:46.271Z"`, `build.mode:"production"`, `node:"v26.15.1"`.
+- `GET /` -> HTTP 200, `<title>in.torma — Studio Desain &amp; Cetak</title>`, memuat `assets/index-D2X7shzw.js` (639.184 byte) dan `assets/index-DiwjGa3V.css`; `GET /admin` dan `GET /admin/login` -> HTTP 200.
+- Chunk produksi `assets/AdminOrdersPage-ChNE0kYi.js` (90.824 byte) memuat fitur baru: string `Tugas rework`, label `Terbuka`/`Dikerjakan`/`Dibatalkan`, teks `terbuka · total`, penanda key `qc-`, dan teks penutupan `QC lolos`.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada pesanan, pembayaran, atau data produksi yang ditulis. Render/interaksi admin QC di produksi dengan sesi nyata belum dilakukan (butuh kredensial produksi); bukti interaksi berasal dari Chromium lokal dengan salinan data.
+- Setelah addendum ini di-commit dan di-push, `GET /api/health` diverifikasi ulang agar commit dokumentasi juga terkonfirmasi ter-deploy.
