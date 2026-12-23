@@ -3305,3 +3305,54 @@ Menutup celah P1 di `docs/security/current-state.md` §7: replay notifikasi webh
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada notifikasi webhook, pesanan, atau pembayaran nyata yang dikirim ke produksi. Karena perubahan putaran ini ada di server (bukan chunk klien), bukti deploy terbatas pada `/api/health` dan halaman GET di atas.
 - Keberadaan tabel `webhook_events` di Postgres produksi tidak bisa diperiksa langsung tanpa akses DB/query tulis; pembuatannya diandalkan pada `ensureNeonSchema()` saat API pertama kali melayani request setelah deploy (pola sama dengan `rate_limit_hits`/`admin_sessions`), dan bentuk DDL-nya dikunci tes PGlite. Bila tabel belum sempat dibuat, handler webhook menangani kegagalan lookup/pencatatan dengan `warn` tanpa memblokir pembayaran (dedupe baru aktif setelah tabel ada).
 - Verifikasi di atas terikat pada deployment `8980f1d8` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: panel kelola pesanan disederhanakan
+
+### Tujuan
+
+Panel "Kelola" pesanan (`AdminOrdersPage.tsx`) dulu satu tumpukan panjang: brief, verifikasi Drive, proof, checklist, SPK, QC, serah terima, percakapan, baru form edit di paling bawah - banyak istilah teknis sekaligus dan tombol simpan hanya di ujung gulir. Putaran ini menatanya ulang agar sederhana tanpa menghapus kemampuan apa pun: ringkasan + aksi utama menempel di atas, form hanya berisi hal yang sering diubah, detail teknis dilipat, dan alat operasional masuk bagian yang bisa dibuka satu per satu. Tidak ada URL, kontrak API, maupun alur pesanan/pembayaran yang berubah.
+
+### Berubah
+
+- `src/pages/admin/AdminOrdersPage.tsx`:
+  - Header drawer menempel (`sticky top-0`) berisi kode, badge status, layanan + nama, harga, status bayar, tanggal masuk, tombol **Simpan** (submit ke form lewat atribut `form="order-edit-form"`), **Chat WA**, dan **Nota**.
+  - `Atur pesanan`: satu kartu form `id="order-edit-form"` yang hanya memuat status, harga, tenggat (dengan preset cepat), dan centang lunas. Field yang jarang dipakai (sumber order, kondisi file, prioritas, spesifikasi internal, catatan pelanggan) pindah ke `<details>` **"Detail lainnya (opsional)"** yang tertutup secara default. Tombol Tutup + Simpan Perubahan tetap di bawah form.
+  - Alat operasional dibungkus `CollapsibleSection`: **Percakapan pelanggan**, **Desain & persetujuan** (Drive + proof + SPK), **Produksi**, **Cek kualitas (QC)**, **Serah terima**, dan **Riwayat & tindakan lain** (log, salin spesifikasi, buat serupa, tandai diberitahu, hapus). Bagian percakapan otomatis terbuka bila ada pesan belum dibaca, desain bila proof menunggu/revisi, QC bila sedang rework.
+  - Permintaan pembatalan pelanggan dipindah ke paling atas isi drawer (sebelum form) agar tidak terkubur.
+  - Label teknis diganti bahasa sehari-hari ("Status pesanan", "Harga pesanan (Rp)", "Tenggat pengerjaan", "Pembayaran sudah lunas?", "Catatan untuk pelanggan") dengan keterangan singkat di bawahnya.
+  - Seluruh isi drawer diberi `key={activeOrder.code}` sehingga state panel (lipatan, verifikasi Drive) tidak terbawa saat berpindah pesanan.
+- `src/components/ui/CollapsibleSection.tsx` (baru): bagian yang bisa dilipat dengan `aria-expanded`/`aria-controls`, isi tetap ter-mount saat tertutup (`hidden`, bukan unmount) agar data yang dimuat panel tidak hilang.
+- Tes: `src/lib/order-drawer-simple.test.ts` (5 tes) mengunci ringkasan sticky + tombol simpan header, form utama vs detail terlipat, label sehari-hari (dan tidak kembalinya label teknis lama), enam bagian beserta petunjuk dan urutannya, serta perilaku lipatan yang menyembunyikan tanpa melepas isi. Total tes 1010 -> 1015.
+
+### Dijalankan
+
+- `node scripts/recovery/restore-mutations.mjs --check` -> `tidak ada sisa mutasi.` sebelum dan sesudah uji mutasi.
+- `npm run lint` -> exit 0.
+- `npm test` -> **1015 lulus, 0 gagal** (sebelumnya 1010; +5 tes). Tes lama yang membaca halaman ini tetap lulus (`qc-rework-ui`, `papan-produksi-ui`, `nav-redesign`, `order-payment-filter`).
+- `npm run build` -> exit 0 (`dist/` + `api/index.js`). Commit fitur `7c02272` (`feat(orders)`), lalu metadata build `api/index.js` di-commit terpisah `50d80d9` (`build(api)`, hanya `commit`/`builtAt`).
+- Uji mutasi M179-M185 (7 mutasi, semua lewat `scripts/recovery/run-mutation.mjs` dengan spesifikasi JSON di folder temp luar repo; tiap mutasi dipulihkan otomatis di blok yang sama):
+  - M179 tombol simpan header kehilangan `form="order-edit-form"` -> 1 tes gagal (menggigit).
+  - M180 lipatan detail dibuka default (`<details open>`) -> 1 gagal (menggigit).
+  - M181 label "Status pesanan" dikembalikan ke "Status Produksi" -> 1 gagal (menggigit).
+  - M182 petunjuk bagian QC diganti tanpa makna -> 1 gagal (menggigit).
+  - M183 isi bagian tertutup di-unmount (`{open ? children : null}`) -> 1 gagal (menggigit).
+  - M184 judul "Percakapan pelanggan" diganti "Percakapan" -> 1 gagal (menggigit).
+  - M185 aksi "Buat Serupa" diganti "Duplikat" -> 1 gagal (menggigit).
+- Browser lokal (Chromium/CDP, dev server `localhost:3313` dengan salinan data `intorma-papan-dev` di folder temp dan `ADMIN_PASSWORD` lokal; bukan data produksi), viewport 320/390/768/1280 px:
+  - Drawer terbuka dari tombol `Kelola`, tanpa overflow (`documentElement.scrollWidth === clientWidth`, isi drawer tidak melebar).
+  - Header menampilkan `INT-231226001 Menunggu Logo dan identitas · Uji Rework UI Rp250.000 Belum dibayar Masuk 23 Des 2026 Simpan Chat WA Nota`; header tetap menempel setelah isi digulir ke bawah di keempat lebar.
+  - Keenam bagian ada dengan judul/petunjuk benar; semuanya awalnya tertutup dan bisa dibuka satu per satu (`aria-expanded=true`, panel tidak `hidden`).
+  - "Detail lainnya" tertutup di awal (field prioritas tidak terlihat) dan isinya tampil setelah dibuka.
+  - Tombol **Simpan** di header benar-benar men-submit form: toast "Pesanan ... diperbarui." muncul dan drawer tertutup (PATCH tercatat 200 di log server lokal).
+  - 0 error konsol.
+
+### Belum terbukti
+
+- Render dan interaksi hanya diverifikasi di Chromium lokal dengan salinan store JSON sementara, bukan di Postgres/Neon produksi; verifikasi produksi tetap GET-only dan tidak ada sesi admin nyata di produksi.
+- Belum diuji di Safari/Firefox, perangkat HP fisik, atau pembaca layar. Lipatan memakai tombol + `hidden` dengan `aria-expanded`/`aria-controls`, tetapi perilaku pembaca layar belum diukur.
+- Atribut `form` pada tombol submit di luar `<form>` diuji di Chromium; perilaku di peramban lain mengikuti standar HTML tetapi belum diukur.
+- Panel yang tertutup tetap ter-mount sehingga tetap memuat data (proof, pesan, dll.) saat drawer dibuka; ini disengaja agar data siap saat dibuka, dengan konsekuensi beberapa permintaan API tetap berjalan meski bagian belum dibuka.
+- Tidak ada tangkapan layar yang ditinjau manusia; verifikasi visual terbatas pada pengukuran dan tangkapan PNG otomatis (tersimpan di folder temp, bukan repo).
+- Push dan bukti deploy produksi dicatat di addendum setelah verifikasi.
