@@ -3634,3 +3634,27 @@ Melanjutkan C1 ke halaman admin yang belum diukur: promo, pelanggan, pengadaan, 
 - `GET /` HTTP 200 (`assets/index-CauhLkrA.js`); chunk `assets/AdminSystemPage-D9a9qoEh.js` (12.175 byte, HTTP 200) memuat `grid-cols-1` - perbaikan layout benar-benar ter-deploy.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis. Layout produksi dengan sesi admin nyata tidak diukur (pengukuran interaktif tetap lokal).
 - Verifikasi di atas terikat pada deployment `f14f168` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Putaran: matriks layout halaman pelanggan (lanjutan C1)
+
+### Tujuan
+
+Melengkapi pengukuran responsif ke sisi pelanggan dengan alat yang sama (Chromium/CDP, sesi admin lokal tetap dipakai untuk menyetel token agar halaman admin tidak ter-logout).
+
+### Hasil terukur
+
+- 8 halaman pelanggan (`/`, `/katalog`, `/order`, `/lacak`, `/pesan`, `/ulasan`, `/faq`, `/notifikasi`) x 4 lebar (320/390/768/1280) = **32 kombinasi bersih**: `scrollWidth === clientWidth`, 0 error konsol.
+- 4 halaman tambahan (`/kalkulator`, `/chat`, `/hadir/0001`, `/nota/INT-231226001`) x 320/390 = **8 kombinasi bersih**.
+- Tidak ada overflow yang perlu diperbaiki pada putaran ini, jadi tidak ada perubahan kode.
+
+### Dijalankan
+
+- Tidak ada perubahan kode, tes, atau artefak build; hanya dokumen ini dan tabel rencana yang diperbarui.
+- Alat pengukur: `admin-layout-check.mjs` di folder temp (bukan repo) dengan daftar route/lebar dari environment.
+
+### Belum terbukti
+
+- Halaman pelanggan lain di luar daftar (mis. alur pembayaran Midtrans, halaman unduh, detail katalog/varian) belum diukur, begitu pula halaman publik di 768/1280 untuk kalkulator/chat/hadir/nota.
+- Hanya Chromium; hanya level halaman; data dari salinan store lokal; tangkapan layar tidak ditinjau manusia.
