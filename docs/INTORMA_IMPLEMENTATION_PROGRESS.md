@@ -3587,3 +3587,11 @@ Halaman lain (`/admin`, `/admin/pembayaran`, `/admin/inventaris`, `/admin/pesan`
 - Pengukuran hanya di Chromium dan hanya level halaman (overflow elemen internal yang disengaja, mis. tabel ber-`overflow-x-auto`, dikecualikan).
 - Sesi admin memakai salinan data lokal, bukan produksi; verifikasi produksi tetap GET-only.
 - Tangkapan layar tidak ditinjau manusia; bukti berupa pengukuran lebar dan daftar elemen yang melebar.
+
+### Addendum: bukti deploy produksi `ca0286c`
+
+- Commit perbaikan `8b99635`, build `fe1dd0a`, metadata `d6a822e`, dan docs `ca0286c` di-push ke `origin/main` (`2097b53..ca0286c`, `PUSH_EXIT=0`).
+- `GET https://in-torma.vercel.app/api/health?cb=...` mengembalikan `ok:true`, `db:"postgres"`, `build.commit:"ca0286c2"`, `build.builtAt:"2026-12-23T14:19:28.309Z"`.
+- `GET /` HTTP 200 (`assets/index-KPylLBGK.js`). Chunk `assets/AdminShell-Dq9_xfBe.js` HTTP 200 memuat `min-h-14` dan `flex-wrap` (header boleh membungkus); chunk `assets/AdminOwnerPage-BgmTT9Az.js` HTTP 200 memuat `grid-cols-1` (grid boleh menyusut).
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis. Layout produksi dengan sesi admin nyata tidak diukur (verifikasi interaktif tetap lokal).
+- Verifikasi di atas terikat pada deployment `ca0286c` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
