@@ -3493,3 +3493,11 @@ Menutup celah "CSP belum disetel aplikasi" di `docs/security/current-state.md`: 
 - Alur yang butuh sesi admin nyata (drawer pesanan, chat terkirim, upload) tidak dijelajahi di bawah CSP; halaman publik dan login yang diuji tidak memicu pelanggaran, tetapi halaman admin dalam yang memuat gambar/berkas eksternal bisa memunculkan pelanggaran baru.
 - `img-src` sengaja belum mengizinkan domain eksternal; bila kelak ada gambar langsung dari Drive/URL luar, kebijakan harus diperbarui berdasarkan pelanggaran terukur.
 - Safari/Firefox dan perangkat nyata belum diuji.
+
+### Addendum: bukti deploy produksi `f1fdba4`
+
+- Commit fitur `2593b3e`, build `bba0e54`, metadata `058f133`, dan docs `f1fdba4` di-push ke `origin/main` (`3380732..f1fdba4`, `PUSH_EXIT=0`).
+- `GET https://in-torma.vercel.app/api/health?cb=...` mengembalikan `ok:true`, `db:"postgres"`, `build.commit:"f1fdba46"`, `build.builtAt:"2026-12-23T13:51:07.449Z"`.
+- `GET /` -> HTTP 200 dengan header `Content-Security-Policy` yang sama persis dengan kebijakan produksi (`default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; ...`), tanpa `unsafe-eval`; `index.html` produksi tidak memuat skrip inline dan merujuk `/theme-init.js` (HTTP 200). `assets/index-ChPaq-oI.js` HTTP 200, `GET /admin/login` HTTP 200.
+- Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis.
+- Verifikasi di atas terikat pada deployment `f1fdba4` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
