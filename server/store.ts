@@ -830,9 +830,19 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
     status text not null default 'menunggu' check (status in ('menunggu', 'disetujui', 'revisi')),
     feedback text not null default '',
     decided_at timestamptz,
+    approval_token text,
+    revision_quota int not null default 3,
+    locked_file_url text,
     created_at timestamptz not null default now(),
     unique (order_code, version)
   )`);
+  await sql.query(`alter table order_proofs add column if not exists approval_token text`);
+  await sql.query(`alter table order_proofs add column if not exists revision_quota int not null default 3`);
+  await sql.query(`alter table order_proofs add column if not exists locked_file_url text`);
+  await sql.query(`create unique index if not exists order_proofs_approval_token_key
+    on order_proofs (approval_token) where approval_token is not null`);
+  await sql.query(`alter table orders add column if not exists designer_code text not null default ''`);
+  await sql.query(`alter table orders add column if not exists drive_folder_name text not null default ''`);
   await sql.query(`create index if not exists order_proofs_order_version_idx
     on order_proofs (order_code, version)`);
   await sql.query(`create index if not exists order_proofs_status_idx
@@ -1339,6 +1349,8 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
     file_name: row.file_name ? String(row.file_name) : undefined,
     file_status: normalizeOrderFileStatus(row.file_status, fileLink),
     spec_summary: normalizeSpecSummary(row.spec_summary),
+    designer_code: row.designer_code ? String(row.designer_code) : '',
+    drive_folder_name: row.drive_folder_name ? String(row.drive_folder_name) : '',
     priority: normalizePriority(row.priority),
     customer_notified_at: row.customer_notified_at ? String(row.customer_notified_at) : null,
     customer_notified_by: row.customer_notified_by ? String(row.customer_notified_by) : null,
@@ -1463,6 +1475,9 @@ function mapPgOrderProof(row: Record<string, unknown>): OrderProof {
     note: String(row.note ?? ''),
     status: status === 'disetujui' || status === 'revisi' ? status : 'menunggu',
     feedback: String(row.feedback ?? ''),
+    approval_token: row.approval_token ? String(row.approval_token) : null,
+    revision_quota: Number.isFinite(Number(row.revision_quota)) ? Math.max(0, Math.floor(Number(row.revision_quota))) : 3,
+    locked_file_url: row.locked_file_url ? String(row.locked_file_url) : null,
     decided_at: isoOrNull(row.decided_at),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
   };
@@ -3475,10 +3490,16 @@ export const storeRepo = {
     orderCode: string;
     fileLink: string;
     note?: string;
+    revisionQuota?: number;
   }): Promise<OrderProof> {
     const code = normalizeCode(input.orderCode);
     const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
     const note = normalizeProofNote(input.note ?? '').slice(0, 1200);
+    const approvalToken = crypto.randomBytes(16).toString('hex');
+    const revisionQuota =
+      typeof input.revisionQuota === 'number' && Number.isFinite(input.revisionQuota)
+        ? Math.max(0, Math.min(20, Math.floor(input.revisionQuota)))
+        : 3;
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
@@ -3493,6 +3514,9 @@ export const storeRepo = {
         note,
         status: 'menunggu',
         feedback: '',
+        approval_token: approvalToken,
+        revision_quota: revisionQuota,
+        locked_file_url: null,
         decided_at: null,
         created_at: new Date().toISOString(),
       };
@@ -3502,13 +3526,35 @@ export const storeRepo = {
     }
 
     const rows = (await sql.query(
-      `insert into order_proofs (id, order_code, version, file_link, note)
-       select $1, $2, coalesce(max(version), 0) + 1, $3, $4
+      `insert into order_proofs (id, order_code, version, file_link, note, approval_token, revision_quota)
+       select $1, $2, coalesce(max(version), 0) + 1, $3, $4, $5, $6
        from order_proofs where order_code = $2
        returning *`,
-      [`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, code, fileLink, note],
+      [`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, code, fileLink, note, approvalToken, revisionQuota],
     )) as Array<Record<string, unknown>>;
     return mapPgOrderProof(rows[0] ?? {});
+  },
+
+  async getOrderProofByApprovalToken(rawToken: string): Promise<OrderProof | null> {
+    const token = String(rawToken ?? '').trim().toLowerCase();
+    if (!/^[0-9a-f]{24,64}$/.test(token)) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const tokenBuf = Buffer.from(token);
+      for (const proof of readLocalStore().orderProofs ?? []) {
+        const stored = String(proof.approval_token ?? '').toLowerCase();
+        const storedBuf = Buffer.from(stored);
+        if (storedBuf.length === tokenBuf.length && crypto.timingSafeEqual(storedBuf, tokenBuf)) {
+          return proof;
+        }
+      }
+      return null;
+    }
+    const rows = (await sql.query(
+      'select * from order_proofs where approval_token = $1 limit 1',
+      [token],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgOrderProof(rows[0]) : null;
   },
 
   async decideOrderProof(input: {
@@ -3533,12 +3579,19 @@ export const storeRepo = {
       found.status = status;
       found.feedback = feedback;
       found.decided_at = new Date().toISOString();
+      if (input.decision === 'approve') {
+        found.locked_file_url = found.file_link;
+      }
       writeLocalStore(store);
       return found;
     }
 
     const rows = (await sql.query(
-      `update order_proofs set status = $3, feedback = $4, decided_at = now()
+      `update order_proofs
+          set status = $3,
+              feedback = $4,
+              decided_at = now(),
+              locked_file_url = case when $3 = 'disetujui' then file_link else locked_file_url end
        where order_code = $1 and id = $2 and status = 'menunggu'
        returning *`,
       [code, proofId, status, feedback],

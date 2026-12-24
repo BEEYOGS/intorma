@@ -14,6 +14,7 @@ import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
 import { asStatus, canTransition, STATUS_META } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
+import { generateSpkPdfBytes } from '../lib/spk-pdf';
 import { sanitizeProductionTasks } from '../../src/lib/production';
 import { normalizeQcRecord, qcCompletionBlocker, sanitizeQcPatch } from '../../src/lib/qc';
 import { sanitizeWorkflowPatch, workflowCompletionBlocker } from '../../src/lib/workflow';
@@ -288,6 +289,22 @@ export function mountAdminRoutes(app: express.Express): void {
     const orders = isFieldOnly ? allOrders.filter((order) => order.workflow.field.enabled) : allOrders;
     const customers = isFieldOnly ? [] : buildCustomerSummaries(orders);
     res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
+  });
+
+  // Generator SPK PDF otomatis (A4 siap cetak) beserta nama folder kerja.
+  app.get('/api/admin/orders/:code/spk.pdf', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['production:view_queue', 'design:final_check', 'order:review']);
+    if (!auth) return;
+    const code = normalizeCode(String(req.params.code ?? ''));
+    const order = await storeRepo.getOrderByCode(code);
+    if (!order) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    const proofs = await storeRepo.getOrderProofs(code, 50);
+    const approved = [...proofs].reverse().find((p) => p.status === 'disetujui') ?? null;
+    const bytes = await generateSpkPdfBytes(order, approved);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="SPK-${order.code}.pdf"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(Buffer.from(bytes));
   });
 
   // Mesin SPK: proyeksi tahap kanonik, gerbang, dan prioritas seluruh antrean.

@@ -10,6 +10,7 @@ import { Pool } from "pg";
 import rateLimit, { MemoryStore } from "express-rate-limit";
 import { z } from "zod";
 import QRCode from "qrcode";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 // \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __esmMin = (fn, res, err) => () => {
@@ -1051,6 +1052,24 @@ var init_qc = __esmMin((() => {
 	];
 	QC_WASTE_MAX = 1e6;
 }));
+// src/lib/spk-folder.ts
+/**
+* Standar penamaan folder kerja Google Drive / lokal untuk setiap SPK.
+*
+* Format konsisten: `{customer_name} {designer_code}`.
+* Karakter yang dilarang filesystem/Drive dibuang dan spasi dirapikan.
+*/
+function sanitizeSegment(raw, maxLen) {
+	return String(raw ?? "").replace(/[\\/:*?"<>|\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLen).trim();
+}
+function normalizeDesignerCode(raw) {
+	return sanitizeSegment(String(raw ?? ""), 20).toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+}
+function buildDriveFolderName(customerName, designerCode) {
+	const name = sanitizeSegment(String(customerName ?? ""), 80) || "TANPA NAMA";
+	const code = normalizeDesignerCode(designerCode);
+	return code ? `${name} ${code}` : name;
+}
 // src/lib/workflow.ts
 function asDesignStage(value) {
 	return typeof value === "string" && DESIGN_VALUES.has(value) ? value : null;
@@ -4131,9 +4150,19 @@ async function ensureNeonSchema(sql, databaseUrl) {
     status text not null default 'menunggu' check (status in ('menunggu', 'disetujui', 'revisi')),
     feedback text not null default '',
     decided_at timestamptz,
+    approval_token text,
+    revision_quota int not null default 3,
+    locked_file_url text,
     created_at timestamptz not null default now(),
     unique (order_code, version)
   )`);
+			await sql.query(`alter table order_proofs add column if not exists approval_token text`);
+			await sql.query(`alter table order_proofs add column if not exists revision_quota int not null default 3`);
+			await sql.query(`alter table order_proofs add column if not exists locked_file_url text`);
+			await sql.query(`create unique index if not exists order_proofs_approval_token_key
+    on order_proofs (approval_token) where approval_token is not null`);
+			await sql.query(`alter table orders add column if not exists designer_code text not null default ''`);
+			await sql.query(`alter table orders add column if not exists drive_folder_name text not null default ''`);
 			await sql.query(`create index if not exists order_proofs_order_version_idx
     on order_proofs (order_code, version)`);
 			await sql.query(`create index if not exists order_proofs_status_idx
@@ -4531,6 +4560,8 @@ function mapPgOrder(row, unitLabel = "paket") {
 		file_name: row.file_name ? String(row.file_name) : void 0,
 		file_status: normalizeOrderFileStatus(row.file_status, fileLink),
 		spec_summary: normalizeSpecSummary(row.spec_summary),
+		designer_code: row.designer_code ? String(row.designer_code) : "",
+		drive_folder_name: row.drive_folder_name ? String(row.drive_folder_name) : "",
 		priority: normalizePriority(row.priority),
 		customer_notified_at: row.customer_notified_at ? String(row.customer_notified_at) : null,
 		customer_notified_by: row.customer_notified_by ? String(row.customer_notified_by) : null,
@@ -4637,6 +4668,9 @@ function mapPgOrderProof(row) {
 		note: String(row.note ?? ""),
 		status: status === "disetujui" || status === "revisi" ? status : "menunggu",
 		feedback: String(row.feedback ?? ""),
+		approval_token: row.approval_token ? String(row.approval_token) : null,
+		revision_quota: Number.isFinite(Number(row.revision_quota)) ? Math.max(0, Math.floor(Number(row.revision_quota))) : 3,
+		locked_file_url: row.locked_file_url ? String(row.locked_file_url) : null,
 		decided_at: isoOrNull(row.decided_at),
 		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
 	};
@@ -6358,6 +6392,8 @@ var init_store = __esmMin((() => {
 			const code = normalizeCode(input.orderCode);
 			const fileLink = normalizeProofLink(input.fileLink).slice(0, 2048);
 			const note = normalizeProofNote(input.note ?? "").slice(0, 1200);
+			const approvalToken = crypto.randomBytes(16).toString("hex");
+			const revisionQuota = typeof input.revisionQuota === "number" && Number.isFinite(input.revisionQuota) ? Math.max(0, Math.min(20, Math.floor(input.revisionQuota))) : 3;
 			const sql = await getReadySql();
 			if (!sql) {
 				const store = readLocalStore();
@@ -6370,6 +6406,9 @@ var init_store = __esmMin((() => {
 					note,
 					status: "menunggu",
 					feedback: "",
+					approval_token: approvalToken,
+					revision_quota: revisionQuota,
+					locked_file_url: null,
 					decided_at: null,
 					created_at: (/* @__PURE__ */ new Date()).toISOString()
 				};
@@ -6377,15 +6416,33 @@ var init_store = __esmMin((() => {
 				writeLocalStore(store);
 				return proof;
 			}
-			return mapPgOrderProof((await sql.query(`insert into order_proofs (id, order_code, version, file_link, note)
-       select $1, $2, coalesce(max(version), 0) + 1, $3, $4
+			return mapPgOrderProof((await sql.query(`insert into order_proofs (id, order_code, version, file_link, note, approval_token, revision_quota)
+       select $1, $2, coalesce(max(version), 0) + 1, $3, $4, $5, $6
        from order_proofs where order_code = $2
        returning *`, [
 				`proof-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
 				code,
 				fileLink,
-				note
+				note,
+				approvalToken,
+				revisionQuota
 			]))[0] ?? {});
+		},
+		async getOrderProofByApprovalToken(rawToken) {
+			const token = String(rawToken ?? "").trim().toLowerCase();
+			if (!/^[0-9a-f]{24,64}$/.test(token)) return null;
+			const sql = await getReadySql();
+			if (!sql) {
+				const tokenBuf = Buffer.from(token);
+				for (const proof of readLocalStore().orderProofs ?? []) {
+					const stored = String(proof.approval_token ?? "").toLowerCase();
+					const storedBuf = Buffer.from(stored);
+					if (storedBuf.length === tokenBuf.length && crypto.timingSafeEqual(storedBuf, tokenBuf)) return proof;
+				}
+				return null;
+			}
+			const rows = await sql.query("select * from order_proofs where approval_token = $1 limit 1", [token]);
+			return rows[0] ? mapPgOrderProof(rows[0]) : null;
 		},
 		async decideOrderProof(input) {
 			const code = normalizeCode(input.orderCode);
@@ -6401,10 +6458,15 @@ var init_store = __esmMin((() => {
 				found.status = status;
 				found.feedback = feedback;
 				found.decided_at = (/* @__PURE__ */ new Date()).toISOString();
+				if (input.decision === "approve") found.locked_file_url = found.file_link;
 				writeLocalStore(store);
 				return found;
 			}
-			const rows = await sql.query(`update order_proofs set status = $3, feedback = $4, decided_at = now()
+			const rows = await sql.query(`update order_proofs
+          set status = $3,
+              feedback = $4,
+              decided_at = now(),
+              locked_file_url = case when $3 = 'disetujui' then file_link else locked_file_url end
        where order_code = $1 and id = $2 and status = 'menunggu'
        returning *`, [
 				code,
@@ -9110,8 +9172,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "d02672ce",
-		builtAt: "2026-12-24T02:42:15.481Z",
+		commit: "939f5eed",
+		builtAt: "2026-12-24T02:46:17.026Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -10713,8 +10775,8 @@ function mountOrderRoutes(app) {
 		});
 	});
 	app.post("/api/orders/:code/proofs", writeLimiter(), async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Hanya studio yang dapat mengirim proof desain." });
+		const auth = await checkAdminAnyPermission(req, res, ["design:final_check", "order:review"]);
+		if (!auth) return;
 		const code = normalizeCode(String(req.params.code ?? ""));
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 		const fileLink = normalizeProofLink(req.body?.fileLink);
@@ -10723,6 +10785,8 @@ function mountOrderRoutes(app) {
 		const note = normalizeProofNote(req.body?.note);
 		const noteError = proofNoteError(note);
 		if (noteError) return res.status(400).json({ error: noteError });
+		const rawQuota = req.body?.revisionQuota;
+		const revisionQuota = rawQuota !== void 0 && rawQuota !== null && rawQuota !== "" ? Math.max(0, Math.min(20, Math.floor(Number(rawQuota)))) : 3;
 		const existing = await storeRepo.getOrderByCode(code);
 		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		if (existing.status === "selesai" || existing.status === "batal") return res.status(409).json({ error: "Pesanan sudah selesai atau dibatalkan, proof baru tidak diperlukan." });
@@ -10731,8 +10795,10 @@ function mountOrderRoutes(app) {
 		const proof = await storeRepo.createOrderProof({
 			orderCode: code,
 			fileLink,
-			note
+			note,
+			revisionQuota: Number.isFinite(revisionQuota) ? revisionQuota : 3
 		});
+		const approvalUrl = proof.approval_token ? `/acc/${proof.approval_token}` : void 0;
 		await storeRepo.addAudit(auth.actor, "PROOF_PUBLISHED", code, `Proof v${proof.version} dikirim: ${fileLink}`);
 		const env = getEnv();
 		if (env.waConfigured) {
@@ -10750,7 +10816,7 @@ function mountOrderRoutes(app) {
 		await notifyCustomer(existing.wa, {
 			title: `Proof desain v${proof.version} siap`,
 			body: `Pesanan ${code}: tinjau dan setujui desain sebelum produksi.`,
-			url: `/lacak/${code}`,
+			url: approvalUrl || `/lacak/${code}`,
 			tag: `proof-${code}`,
 			data: {
 				kind: "proof-published",
@@ -10760,8 +10826,99 @@ function mountOrderRoutes(app) {
 		});
 		res.status(201).json({
 			proof,
-			proofs: [...proofs, proof]
+			proofs: [...proofs, proof],
+			approvalUrl
 		});
+	});
+	app.get("/api/acc/:token", orderLookupLimiter(), async (req, res) => {
+		const token = String(req.params.token ?? "").trim().toLowerCase();
+		if (!/^[0-9a-f]{24,64}$/.test(token)) return res.status(400).json({ error: "Token ACC tidak valid." });
+		const proof = await storeRepo.getOrderProofByApprovalToken(token);
+		if (!proof) return res.status(404).json({ error: "Tautan ACC tidak ditemukan atau sudah tidak berlaku." });
+		const [order, allProofs] = await Promise.all([storeRepo.getOrderByCode(proof.order_code), storeRepo.getOrderProofs(proof.order_code)]);
+		if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		const revisionQuota = proof.revision_quota ?? 3;
+		const revisionUsed = allProofs.filter((p) => p.status === "revisi").length;
+		res.set("Cache-Control", "no-store");
+		res.json({ approval: {
+			order_code: order.code,
+			service_label: order.service_label,
+			customer_name: order.name,
+			version: proof.version,
+			mockup_url: proof.file_link,
+			studio_note: proof.note,
+			status: proof.status,
+			customer_note: proof.feedback,
+			locked_file_url: proof.locked_file_url ?? null,
+			approved_at: proof.decided_at ?? null,
+			created_at: proof.created_at,
+			revision_quota: revisionQuota,
+			revision_used: revisionUsed,
+			revision_remaining: Math.max(0, revisionQuota - revisionUsed)
+		} });
+	});
+	app.post("/api/acc/:token/decision", writeLimiter(), async (req, res) => {
+		const token = String(req.params.token ?? "").trim().toLowerCase();
+		if (!/^[0-9a-f]{24,64}$/.test(token)) return res.status(400).json({ error: "Token ACC tidak valid." });
+		const target = await storeRepo.getOrderProofByApprovalToken(token);
+		if (!target) return res.status(404).json({ error: "Tautan ACC tidak ditemukan atau sudah tidak berlaku." });
+		const existing = await storeRepo.getOrderByCode(target.order_code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		if (existing.status === "batal") return res.status(409).json({ error: "Pesanan ini sudah dibatalkan." });
+		if (target.status !== "menunggu") return res.status(409).json({ error: "Proof ini sudah diputuskan dan terkunci." });
+		const decision = String(req.body?.decision ?? "");
+		if (decision !== "approve" && decision !== "revisi") return res.status(400).json({ error: "Pilih setuju cetak atau ajukan revisi." });
+		const feedback = normalizeProofFeedback(req.body?.feedback);
+		const allProofs = await storeRepo.getOrderProofs(target.order_code);
+		const revisionQuota = target.revision_quota ?? 3;
+		const revisionUsed = allProofs.filter((p) => p.status === "revisi").length;
+		if (decision === "revisi") {
+			const feedbackError = proofFeedbackError(feedback);
+			if (feedbackError) return res.status(400).json({ error: feedbackError });
+			if (revisionUsed >= revisionQuota) return res.status(409).json({ error: `Kuota revisi (${revisionQuota}x) sudah habis. Hubungi studio untuk tambahan revisi.` });
+		}
+		const proof = await storeRepo.decideOrderProof({
+			orderCode: target.order_code,
+			proofId: target.id,
+			decision,
+			feedback: decision === "revisi" ? feedback : ""
+		});
+		if (!proof) return res.status(409).json({ error: "Proof sudah diputuskan. Muat ulang halaman." });
+		if (decision === "approve" && existing.workflow.design_stage !== "tidak_wajib") {
+			const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+			await storeRepo.updateOrder(target.order_code, { workflow: {
+				...existing.workflow,
+				design_stage: "siap",
+				verified_at: nowIso,
+				verified_by: "pelanggan (ACC)",
+				history: [...existing.workflow.history ?? [], {
+					at: nowIso,
+					actor: "pelanggan (ACC)",
+					from: existing.workflow.design_stage,
+					to: "siap",
+					note: `Proof v${proof.version} disetujui via gerbang ACC`
+				}].slice(-40),
+				updated_at: nowIso
+			} });
+		}
+		await storeRepo.addAudit("pelanggan (ACC)", decision === "approve" ? "PROOF_APPROVED_TOKEN" : "PROOF_REVISION_TOKEN", target.order_code, decision === "approve" ? `Proof v${proof.version} disetujui & file dikunci` : `Proof v${proof.version} revisi (${revisionUsed + 1}/${revisionQuota}): ${feedback.slice(0, 240)}`);
+		const nextRevisionUsed = decision === "revisi" ? revisionUsed + 1 : revisionUsed;
+		res.json({ approval: {
+			order_code: existing.code,
+			service_label: existing.service_label,
+			customer_name: existing.name,
+			version: proof.version,
+			mockup_url: proof.file_link,
+			studio_note: proof.note,
+			status: proof.status,
+			customer_note: proof.feedback,
+			locked_file_url: proof.locked_file_url ?? null,
+			approved_at: proof.decided_at ?? null,
+			created_at: proof.created_at,
+			revision_quota: revisionQuota,
+			revision_used: nextRevisionUsed,
+			revision_remaining: Math.max(0, revisionQuota - nextRevisionUsed)
+		} });
 	});
 	app.post("/api/orders/:code/proofs/:proofId/decision", writeLimiter(), async (req, res) => {
 		const code = normalizeCode(String(req.params.code ?? ""));
@@ -12145,6 +12302,157 @@ function buildCustomerSummaries(orders) {
 	}
 	return Array.from(byWa.values()).sort((a, b) => new Date(b.last_at).getTime() - new Date(a.last_at).getTime());
 }
+// server/lib/spk-pdf.ts
+/**
+* Generator PDF SPK ringkas (A4 cetak) memakai `pdf-lib`.
+*
+* Tidak menambah dependensi baru dan menormalisasi teks non-WinAnsi agar
+* rendering StandardFonts.Helvetica selalu aman terhadap emoji/simbol khusus.
+*/
+init_workflow();
+function pdfSafe(value, maxLen = 400) {
+	return String(value ?? "").replace(/→/g, "->").replace(/×/g, "x").replace(/±/g, "+/-").replace(/—|–/g, "-").replace(/[^\x20-\x7E\xA0-\xFF\n]/g, "").trim().slice(0, maxLen);
+}
+function wrapText(text, maxChars) {
+	const safe = pdfSafe(text, 2e3) || "-";
+	const out = [];
+	for (const para of safe.split(/\r?\n/)) {
+		const words = para.split(/\s+/).filter(Boolean);
+		if (words.length === 0) {
+			out.push("");
+			continue;
+		}
+		let line = "";
+		for (const word of words) {
+			const candidate = line ? `${line} ${word}` : word;
+			if (candidate.length <= maxChars) line = candidate;
+			else {
+				if (line) out.push(line);
+				line = word.slice(0, maxChars);
+			}
+		}
+		if (line) out.push(line);
+	}
+	return out;
+}
+async function generateSpkPdfBytes(order, latestApprovedProof) {
+	const doc = await PDFDocument.create();
+	const font = await doc.embedFont(StandardFonts.Helvetica);
+	const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+	const page = doc.addPage([595.28, 841.89]);
+	const { width, height } = page.getSize();
+	const margin = 40;
+	let y = height - margin;
+	const drawText = (text, x, size, useBold = false, color = rgb(.1, .1, .1)) => {
+		page.drawText(pdfSafe(text, 240), {
+			x,
+			y,
+			size,
+			font: useBold ? bold : font,
+			color
+		});
+	};
+	drawText("in.torma — SURAT PERINTAH KERJA (SPK)", margin, 16, true, rgb(.05, .05, .05));
+	y -= 18;
+	drawText(`No. SPK: ${order.workflow.spk_no}   |   Kode Order: ${order.code}`, margin, 10, false, rgb(.35, .35, .35));
+	y -= 14;
+	page.drawLine({
+		start: {
+			x: margin,
+			y
+		},
+		end: {
+			x: width - margin,
+			y
+		},
+		thickness: 1,
+		color: rgb(.85, .35, .1)
+	});
+	y -= 20;
+	const designerCode = order.designer_code || order.workflow.designer || "";
+	const folderName = order.drive_folder_name || buildDriveFolderName(order.name, designerCode);
+	const sizeLabel = order.width_cm && order.height_cm ? `${order.width_cm} x ${order.height_cm} cm${order.qty ? ` (qty ${order.qty})` : ""}` : order.qty ? `${order.qty} ${order.unit_label}` : "-";
+	const paymentLabel = order.paid || order.payment_status === "approved" ? "LUNAS / TERKONFIRMASI" : order.payment_status === "pending_review" ? "MENUNGGU VERIFIKASI" : "BELUM BAYAR";
+	const rows = [
+		["Pelanggan", order.name],
+		["Layanan / Bahan", order.service_label],
+		["Ukuran / Qty", sizeLabel],
+		["Finishing / Spek", order.spec_summary || "-"],
+		["Prioritas", order.priority === "urgent" ? "URGENT" : "Normal"],
+		["Pembayaran", paymentLabel],
+		["Deadline", order.deadline_at ? new Date(order.deadline_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "-"],
+		["Kode Desainer", designerCode || "-"],
+		["Nama Folder Kerja", folderName],
+		["Tahap Desain", designStageLabel(order.workflow.design_stage)],
+		["Status QC", order.qc.status.toUpperCase()]
+	];
+	for (const [label, value] of rows) {
+		drawText(label, margin, 9, true, rgb(.35, .35, .35));
+		drawText(value, 165, 9.5, label === "Nama Folder Kerja" || label === "Prioritas");
+		y -= 17;
+	}
+	if (latestApprovedProof) {
+		y -= 4;
+		page.drawRectangle({
+			x: margin,
+			y: y - 34,
+			width: width - 80,
+			height: 44,
+			color: rgb(.94, .98, .95),
+			borderColor: rgb(.2, .6, .35),
+			borderWidth: .75
+		});
+		y -= 6;
+		drawText(`ACC DISETUJUI (v${latestApprovedProof.version}) — ${latestApprovedProof.decided_at ? new Date(latestApprovedProof.decided_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "-"}`, 50, 9, true, rgb(.1, .45, .25));
+		y -= 14;
+		drawText(`File terkunci: ${latestApprovedProof.locked_file_url || latestApprovedProof.file_link}`, 50, 8, false, rgb(.15, .3, .2));
+		y -= 28;
+	}
+	const drawSection = (title, content, maxLines = 8) => {
+		if (y < 90) return;
+		y -= 8;
+		drawText(title, margin, 10, true, rgb(.1, .1, .1));
+		y -= 14;
+		const lines = wrapText(content, 92).slice(0, maxLines);
+		for (const line of lines) {
+			if (y < 55) break;
+			drawText(line, margin, 8.8, false, rgb(.25, .25, .25));
+			y -= 12.5;
+		}
+	};
+	drawSection("BRIEF & CATATAN PRODUKSI", order.brief || "-", 10);
+	drawSection("CATATAN DESAIN / PRE-FLIGHT", [order.workflow.design_note, order.workflow.preflight_note].filter(Boolean).join("\n") || "-", 6);
+	if (y > 120) {
+		y -= 10;
+		drawText("CHECKLIST PRODUKSI", margin, 10, true);
+		y -= 15;
+		for (const task of (order.production_tasks ?? []).slice(0, 12)) {
+			if (y < 55) break;
+			drawText(`[${task.done ? "X" : " "}] ${task.label}`, margin, 9, false, rgb(.2, .2, .2));
+			y -= 13;
+		}
+	}
+	page.drawLine({
+		start: {
+			x: margin,
+			y: 42
+		},
+		end: {
+			x: width - margin,
+			y: 42
+		},
+		thickness: .5,
+		color: rgb(.8, .8, .8)
+	});
+	page.drawText(pdfSafe(`Dicetak dari in.torma SPK Generator | Folder: ${folderName}`, 120), {
+		x: margin,
+		y: 28,
+		size: 7.5,
+		font,
+		color: rgb(.5, .5, .5)
+	});
+	return doc.save();
+}
 // src/lib/spk-state-machine.ts
 /**
 * Mesin transisi SPK (Surat Perintah Kerja) terpusat.
@@ -13264,6 +13572,21 @@ function mountAdminRoutes(app) {
 			messageUnread,
 			proofStatus
 		});
+	});
+	app.get("/api/admin/orders/:code/spk.pdf", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, [
+			"production:view_queue",
+			"design:final_check",
+			"order:review"
+		])) return;
+		const code = normalizeCode(String(req.params.code ?? ""));
+		const order = await storeRepo.getOrderByCode(code);
+		if (!order) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		const bytes = await generateSpkPdfBytes(order, [...await storeRepo.getOrderProofs(code, 50)].reverse().find((p) => p.status === "disetujui") ?? null);
+		res.setHeader("Content-Type", "application/pdf");
+		res.setHeader("Content-Disposition", `attachment; filename="SPK-${order.code}.pdf"`);
+		res.setHeader("Cache-Control", "no-store");
+		res.send(Buffer.from(bytes));
 	});
 	app.get("/api/admin/spk/engine", async (req, res) => {
 		if (!await checkAdminPermission(req, res, "production:view_queue")) return;

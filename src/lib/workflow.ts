@@ -10,6 +10,7 @@ import type {
   OrderWorkflow,
   SpkHistoryEvent,
 } from './types';
+import { buildDriveFolderName } from './spk-folder';
 
 export const DESIGN_NOTE_MAX = 600;
 export const PREFLIGHT_NOTE_MAX = 500;
@@ -436,10 +437,13 @@ export function spkText(order: Order): string {
           }),
         ]
       : [];
+  const folderName =
+    order.drive_folder_name || buildDriveFolderName(order.name, order.designer_code || wf.designer);
   return [
     'IN.TORMA — SURAT PERINTAH KERJA',
     `SPK       : ${wf.spk_no}`,
     `Pesanan   : ${order.code}`,
+    `Folder    : ${folderName}`,
     `Layanan   : ${order.service_label}`,
     `Pelanggan : ${order.name} (${order.wa})`,
     `Prioritas : ${order.priority === 'urgent' ? 'URGENT' : 'Normal'}`,

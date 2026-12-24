@@ -175,6 +175,11 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
     description: 'Ubah berkas XLSX/XLS, CSV, JSON, HTML, Markdown, TSV, atau TXT menjadi tabel lalu unduh Excel/CSV langsung di browser.',
     noindex: true,
   },
+  '/admin/batch': {
+    title: `Batch Jersey & Roster — Admin ${SITE_NAME}`,
+    description: 'Generator batch roster Jersey (plugjrsy, toleransi susut press ±2 cm) dan mapping CSV/Excel ID Card atau stiker nama.',
+    noindex: true,
+  },
   '/admin/fisika': { title: `Lab Fisika Cetak — Admin ${SITE_NAME}`, description: 'Kalkulator fisik bahan, tinta, dan pengeringan untuk produksi cetak.', noindex: true },
   '/admin/sistem': { title: `Sistem & Kapasitas — Admin ${SITE_NAME}`, description: 'Status build, database, gateway, PWA, dan beban produksi studio.', noindex: true },
   '/admin/analitik': { title: `Analitik — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
@@ -233,6 +238,14 @@ export function getRouteMeta(pathname: string): RouteMeta {
     return {
       title: `Status Pesanan — ${SITE_NAME}`,
       description: 'Pantau timeline produksi pesanan in.torma secara real-time melalui tautan tracking pribadi.',
+      noindex: true,
+    };
+  }
+
+  if (path.startsWith('/acc/')) {
+    return {
+      title: `Persetujuan Desain (ACC) — ${SITE_NAME}`,
+      description: 'Tinjau mockup desain final, setujui cetak, atau ajukan revisi.',
       noindex: true,
     };
   }

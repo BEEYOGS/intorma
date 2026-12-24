@@ -18,6 +18,7 @@ import {
   PenTool,
   QrCode,
   Settings2,
+  Shirt,
   ShoppingCart,
   Sticker,
   Store,
@@ -35,6 +36,7 @@ export type AdminNavKey =
   | 'field'
   | 'tools'
   | 'stiker'
+  | 'batch'
   | 'gambar'
   | 'data'
   | 'qr'
@@ -155,6 +157,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: Sticker,
     keywords: ['stiker', 'nama', 'undangan', 'label', 'pdf', 'corel', 'excel', 'xlsx', 'price tag'],
+  },
+  {
+    key: 'batch',
+    href: '/admin/batch',
+    label: 'Batch Jersey & Roster',
+    group: 'Produksi',
+    icon: Shirt,
+    keywords: ['jersey', 'plugjrsy', 'napung', 'nopung', 'id card', 'roster', 'csv', 'excel', 'batch'],
   },
   {
     key: 'gambar',

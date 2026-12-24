@@ -356,6 +356,10 @@ export interface Order {
   file_status?: OrderFileStatus;
   /** Ringkasan spesifikasi internal (ukuran/bahan/finishing/jumlah) untuk SPK (Phase 2). */
   spec_summary?: string;
+  /** Kode desainer untuk penamaan folder kerja `{customer_name} {designer_code}`. */
+  designer_code?: string;
+  /** Nama folder kerja konsisten untuk SPK & Google Drive. */
+  drive_folder_name?: string;
   priority?: OrderPriority;
   customer_notified_at?: string | null;
   customer_notified_by?: string | null;
@@ -543,8 +547,33 @@ export interface OrderProof {
   status: ProofStatus;
   /** Catatan persetujuan atau alasan revisi dari pelanggan. */
   feedback: string;
+  /** Token acak untuk halaman ACC publik `/acc/:token`. */
+  approval_token?: string | null;
+  /** Batas maksimum revisi untuk pesanan ini. */
+  revision_quota?: number;
+  /** URL file final yang terkunci saat pelanggan klik Setuju Cetak. */
+  locked_file_url?: string | null;
   decided_at?: string | null;
   created_at: string;
+}
+
+export interface PublicApprovalResponse {
+  approval: {
+    order_code: string;
+    service_label: string;
+    customer_name: string;
+    version: number;
+    mockup_url: string;
+    studio_note: string;
+    status: ProofStatus;
+    customer_note: string;
+    locked_file_url: string | null;
+    approved_at: string | null;
+    created_at: string;
+    revision_quota: number;
+    revision_used: number;
+    revision_remaining: number;
+  };
 }
 
 export interface OrderProofResult {

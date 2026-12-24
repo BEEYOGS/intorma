@@ -33,6 +33,9 @@ const TrackPage = lazy(() =>
 const PublicTrackTokenPage = lazy(() =>
   import('./pages/customer/PublicTrackTokenPage').then((m) => ({ default: m.PublicTrackTokenPage })),
 );
+const PublicApprovalPage = lazy(() =>
+  import('./pages/customer/PublicApprovalPage').then((m) => ({ default: m.PublicApprovalPage })),
+);
 const NotaPage = lazy(() =>
   import('./pages/customer/NotaPage').then((m) => ({ default: m.NotaPage })),
 );
@@ -93,6 +96,9 @@ const AdminDesignToolsPage = lazy(() =>
 );
 const AdminStickerToolPage = lazy(() =>
   import('./pages/admin/AdminStickerToolPage').then((m) => ({ default: m.AdminStickerToolPage })),
+);
+const AdminBatchGeneratorPage = lazy(() =>
+  import('./pages/admin/AdminBatchGeneratorPage').then((m) => ({ default: m.AdminBatchGeneratorPage })),
 );
 const AdminImageToolPage = lazy(() =>
   import('./pages/admin/AdminImageToolPage').then((m) => ({ default: m.AdminImageToolPage })),
@@ -219,6 +225,10 @@ function RouteSwitch() {
     const token = decodeURIComponent(path.slice('/track/'.length));
     return <PublicTrackTokenPage token={token} />;
   }
+  if (path.startsWith('/acc/')) {
+    const token = decodeURIComponent(path.slice('/acc/'.length));
+    return <PublicApprovalPage token={token} />;
+  }
   if (path.startsWith('/nota/')) {
     const code = decodeURIComponent(path.slice('/nota/'.length));
     return <NotaPage code={code} />;
@@ -249,6 +259,7 @@ function RouteSwitch() {
   if (path === '/admin/lapangan') return <AdminFieldPage />;
   if (path === '/admin/tools') return <CreativeToolGuard><AdminDesignToolsPage /></CreativeToolGuard>;
   if (path === '/admin/stiker') return <CreativeToolGuard><AdminStickerToolPage /></CreativeToolGuard>;
+  if (path === '/admin/batch') return <CreativeToolGuard><AdminBatchGeneratorPage /></CreativeToolGuard>;
   if (path === '/admin/gambar') return <CreativeToolGuard><AdminImageToolPage /></CreativeToolGuard>;
   if (path === '/admin/qr') return <CreativeToolGuard><AdminQrBarcodePage /></CreativeToolGuard>;
   if (path === '/admin/konversi-data') return <CreativeToolGuard><AdminDataConvertPage /></CreativeToolGuard>;

@@ -158,7 +158,7 @@ export function canRoleUseCreativeTools(role: RoleKey): boolean {
  * Tujuannya menyembunyikan modul yang jelas tidak relevan, bukan memberi izin baru.
  */
 const OWNER_ONLY_NAV = new Set(['owner', 'settings', 'system', 'vendors', 'procurement', 'promos']);
-const CREATIVE_NAV = new Set(['tools', 'stiker', 'gambar', 'data', 'qr', 'physics']);
+const CREATIVE_NAV = new Set(['tools', 'stiker', 'batch', 'gambar', 'data', 'qr', 'physics']);
 const ADMINISTRATIVE_NAV = new Set(['orders', 'messages', 'payments', 'inventory', 'customers', 'notifications', 'analytics', 'calendar', 'services', 'promos', 'reviews', 'settings']);
 
 export function canAccessNavKey(role: RoleKey, key: string): boolean {
@@ -166,7 +166,7 @@ export function canAccessNavKey(role: RoleKey, key: string): boolean {
   if (role === 'OWNER') return true;
   if (OWNER_ONLY_NAV.has(key)) return false;
   if (role === 'ADMIN') return ADMINISTRATIVE_NAV.has(key) || key === 'studio' || key === 'field';
-  if (role === 'DESIGNER') return ['studio', 'tools', 'stiker', 'gambar', 'data', 'qr', 'physics', 'orders', 'messages'].includes(key);
+  if (role === 'DESIGNER') return ['studio', 'tools', 'stiker', 'batch', 'gambar', 'data', 'qr', 'physics', 'orders', 'messages'].includes(key);
   if (role === 'PRODUCTION') return ['orders', 'messages', 'inventory', 'notifications'].includes(key);
   if (role === 'INVENTORY_QC') return ['inventory', 'orders', 'messages', 'notifications', 'payments'].includes(key);
   if (role === 'FIELD_TEAM') return ['field', 'messages', 'notifications'].includes(key);

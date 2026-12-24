@@ -29,6 +29,7 @@ import type {
   PricingAuditResult,
   ProductionTask,
   PromoCode,
+  PublicApprovalResponse,
   PublicTrackingResponse,
   QcRecord,
   PurchaseOrder,
@@ -269,6 +270,19 @@ export const api = {
   /** Lacak publik read-only memakai token acak tanpa nomor WA (data pribadi disamarkan). */
   getPublicTracking: (token: string) =>
     requestJson<PublicTrackingResponse>(`/api/track/${encodeURIComponent(token)}`),
+
+  /** Gerbang ACC publik bertoken: tinjau mockup & kuota revisi tanpa nomor WA. */
+  getPublicApproval: (token: string) =>
+    requestJson<PublicApprovalResponse>(`/api/acc/${encodeURIComponent(token)}`),
+
+  submitPublicApprovalDecision: (
+    token: string,
+    payload: { decision: 'approve' | 'revisi'; feedback?: string },
+  ) =>
+    requestJson<PublicApprovalResponse>(`/api/acc/${encodeURIComponent(token)}/decision`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   /** `customerWa` membuktikan kepemilikan pesanan; admin cukup dengan tokennya. */
   getOrder: (code: string, customerWa?: string) =>

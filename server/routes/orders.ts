@@ -33,7 +33,7 @@ import {
 import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { buildTrackingTimeline } from '../../src/lib/tracking-timeline';
-import { verifyAdminHeader } from '../lib/middleware';
+import { checkAdminAnyPermission, verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
 import { orderLookupLimiter, writeLimiter } from '../lib/rate-limit';
 import { createOrderRequestSchema } from '../lib/request-schemas';
@@ -416,8 +416,8 @@ export function mountOrderRoutes(app: express.Express): void {
 
   // Studio mengirim versi proof baru untuk ditinjau pelanggan.
   app.post('/api/orders/:code/proofs', writeLimiter(), async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Hanya studio yang dapat mengirim proof desain.' });
+    const auth = await checkAdminAnyPermission(req, res, ['design:final_check', 'order:review']);
+    if (!auth) return;
     const code = normalizeCode(String(req.params.code ?? ''));
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
 
@@ -427,6 +427,11 @@ export function mountOrderRoutes(app: express.Express): void {
     const note = normalizeProofNote(req.body?.note);
     const noteError = proofNoteError(note);
     if (noteError) return res.status(400).json({ error: noteError });
+    const rawQuota = req.body?.revisionQuota;
+    const revisionQuota =
+      rawQuota !== undefined && rawQuota !== null && rawQuota !== ''
+        ? Math.max(0, Math.min(20, Math.floor(Number(rawQuota))))
+        : 3;
 
     const existing = await storeRepo.getOrderByCode(code);
     if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
@@ -438,7 +443,13 @@ export function mountOrderRoutes(app: express.Express): void {
       return res.status(409).json({ error: 'Versi proof terakhir masih menunggu keputusan pelanggan.' });
     }
 
-    const proof = await storeRepo.createOrderProof({ orderCode: code, fileLink, note });
+    const proof = await storeRepo.createOrderProof({
+      orderCode: code,
+      fileLink,
+      note,
+      revisionQuota: Number.isFinite(revisionQuota) ? revisionQuota : 3,
+    });
+    const approvalUrl = proof.approval_token ? `/acc/${proof.approval_token}` : undefined;
     await storeRepo.addAudit(
       auth.actor,
       'PROOF_PUBLISHED',
@@ -469,12 +480,154 @@ export function mountOrderRoutes(app: express.Express): void {
     await notifyCustomer(existing.wa, {
       title: `Proof desain v${proof.version} siap`,
       body: `Pesanan ${code}: tinjau dan setujui desain sebelum produksi.`,
-      url: `/lacak/${code}`,
+      url: approvalUrl || `/lacak/${code}`,
       tag: `proof-${code}`,
       data: { kind: 'proof-published', orderCode: code, proofId: proof.id },
     });
 
-    res.status(201).json({ proof, proofs: [...proofs, proof] });
+    res.status(201).json({ proof, proofs: [...proofs, proof], approvalUrl });
+  });
+
+  // Gerbang ACC Publik bertoken: lihat preview mockup, kuota revisi, dan status terkunci.
+  app.get('/api/acc/:token', orderLookupLimiter(), async (req, res) => {
+    const token = String(req.params.token ?? '').trim().toLowerCase();
+    if (!/^[0-9a-f]{24,64}$/.test(token)) {
+      return res.status(400).json({ error: 'Token ACC tidak valid.' });
+    }
+    const proof = await storeRepo.getOrderProofByApprovalToken(token);
+    if (!proof) {
+      return res.status(404).json({ error: 'Tautan ACC tidak ditemukan atau sudah tidak berlaku.' });
+    }
+    const [order, allProofs] = await Promise.all([
+      storeRepo.getOrderByCode(proof.order_code),
+      storeRepo.getOrderProofs(proof.order_code),
+    ]);
+    if (!order) {
+      return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    }
+    const revisionQuota = proof.revision_quota ?? 3;
+    const revisionUsed = allProofs.filter((p) => p.status === 'revisi').length;
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      approval: {
+        order_code: order.code,
+        service_label: order.service_label,
+        customer_name: order.name,
+        version: proof.version,
+        mockup_url: proof.file_link,
+        studio_note: proof.note,
+        status: proof.status,
+        customer_note: proof.feedback,
+        locked_file_url: proof.locked_file_url ?? null,
+        approved_at: proof.decided_at ?? null,
+        created_at: proof.created_at,
+        revision_quota: revisionQuota,
+        revision_used: revisionUsed,
+        revision_remaining: Math.max(0, revisionQuota - revisionUsed),
+      },
+    });
+  });
+
+  // Gerbang ACC Publik bertoken: setujui cetak (kunci file + siap cetak) atau ajukan revisi (cek kuota).
+  app.post('/api/acc/:token/decision', writeLimiter(), async (req, res) => {
+    const token = String(req.params.token ?? '').trim().toLowerCase();
+    if (!/^[0-9a-f]{24,64}$/.test(token)) {
+      return res.status(400).json({ error: 'Token ACC tidak valid.' });
+    }
+    const target = await storeRepo.getOrderProofByApprovalToken(token);
+    if (!target) {
+      return res.status(404).json({ error: 'Tautan ACC tidak ditemukan atau sudah tidak berlaku.' });
+    }
+    const existing = await storeRepo.getOrderByCode(target.order_code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    if (existing.status === 'batal') {
+      return res.status(409).json({ error: 'Pesanan ini sudah dibatalkan.' });
+    }
+    if (target.status !== 'menunggu') {
+      return res.status(409).json({ error: 'Proof ini sudah diputuskan dan terkunci.' });
+    }
+
+    const decision = String(req.body?.decision ?? '');
+    if (decision !== 'approve' && decision !== 'revisi') {
+      return res.status(400).json({ error: 'Pilih setuju cetak atau ajukan revisi.' });
+    }
+    const feedback = normalizeProofFeedback(req.body?.feedback);
+    const allProofs = await storeRepo.getOrderProofs(target.order_code);
+    const revisionQuota = target.revision_quota ?? 3;
+    const revisionUsed = allProofs.filter((p) => p.status === 'revisi').length;
+
+    if (decision === 'revisi') {
+      const feedbackError = proofFeedbackError(feedback);
+      if (feedbackError) return res.status(400).json({ error: feedbackError });
+      if (revisionUsed >= revisionQuota) {
+        return res.status(409).json({
+          error: `Kuota revisi (${revisionQuota}x) sudah habis. Hubungi studio untuk tambahan revisi.`,
+        });
+      }
+    }
+
+    const proof = await storeRepo.decideOrderProof({
+      orderCode: target.order_code,
+      proofId: target.id,
+      decision,
+      feedback: decision === 'revisi' ? feedback : '',
+    });
+    if (!proof) {
+      return res.status(409).json({ error: 'Proof sudah diputuskan. Muat ulang halaman.' });
+    }
+
+    // Saat disetujui, kunci tahap desain agar siap masuk antrean cetak.
+    if (decision === 'approve' && existing.workflow.design_stage !== 'tidak_wajib') {
+      const nowIso = new Date().toISOString();
+      await storeRepo.updateOrder(target.order_code, {
+        workflow: {
+          ...existing.workflow,
+          design_stage: 'siap',
+          verified_at: nowIso,
+          verified_by: 'pelanggan (ACC)',
+          history: [
+            ...(existing.workflow.history ?? []),
+            {
+              at: nowIso,
+              actor: 'pelanggan (ACC)',
+              from: existing.workflow.design_stage,
+              to: 'siap' as const,
+              note: `Proof v${proof.version} disetujui via gerbang ACC`,
+            },
+          ].slice(-40),
+          updated_at: nowIso,
+        },
+      });
+    }
+
+    await storeRepo.addAudit(
+      'pelanggan (ACC)',
+      decision === 'approve' ? 'PROOF_APPROVED_TOKEN' : 'PROOF_REVISION_TOKEN',
+      target.order_code,
+      decision === 'approve'
+        ? `Proof v${proof.version} disetujui & file dikunci`
+        : `Proof v${proof.version} revisi (${revisionUsed + 1}/${revisionQuota}): ${feedback.slice(0, 240)}`,
+    );
+
+    const nextRevisionUsed = decision === 'revisi' ? revisionUsed + 1 : revisionUsed;
+    res.json({
+      approval: {
+        order_code: existing.code,
+        service_label: existing.service_label,
+        customer_name: existing.name,
+        version: proof.version,
+        mockup_url: proof.file_link,
+        studio_note: proof.note,
+        status: proof.status,
+        customer_note: proof.feedback,
+        locked_file_url: proof.locked_file_url ?? null,
+        approved_at: proof.decided_at ?? null,
+        created_at: proof.created_at,
+        revision_quota: revisionQuota,
+        revision_used: nextRevisionUsed,
+        revision_remaining: Math.max(0, revisionQuota - nextRevisionUsed),
+      },
+    });
   });
 
   // Pelanggan menyetujui proof atau meminta revisi dengan catatan.
