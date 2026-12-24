@@ -3764,3 +3764,58 @@ Repo di-clone ke `intorma/` pada `main` `5ae3bb4`. Penggantian ikon dan perbaika
 - Uji perilaku runtime endpoint Next (`duplicate`, `bulk mark_paid`, `promos`, `services`) terhadap database nyata belum dilakukan; yang terbukti adalah tipe, tes penjaga sumber, uji mutasi, dan build Next.
 - Belum ada `git push` maupun deploy produksi; verifikasi produksi hanya boleh `GET` dan belum dilakukan.
 - Tampilan ikon belum ditinjau manusia di semua halaman admin/pelanggan; pemeriksaan browser putaran ini terbatas pada 5 rute Vite publik di atas, belum seluruh rute admin dan belum halaman Next.js saat runtime (`next:start`).
+
+---
+
+## Kartu BCA bergaya kartu hitam Mastercard (2026-12-24)
+
+### Permintaan
+
+Pemilik produk: "kayak gini aja kartu saya pun martercard juga asli nya" dengan referensi kartu hitam digibank by DBS "Black" World Mastercard (chip emas beraksen merah, nomor putih timbul, latar panel gelap, tanda Mastercard). Kartu BCA di beranda dan halaman Lacak disesuaikan ke arah tersebut tanpa mengubah data rekening, URL, alur pembayaran, label aksesibilitas, maupun ukuran fisik.
+
+### Perubahan
+
+- **Desain kartu (`src/components/ui/BcaBankCard.tsx`, `src/index.css`)**:
+  - Depan & belakang berlatar hitam berpanel (gradien + garis panel halus), chip emas 2,45rem dengan aksen merah-ke-emas di tengah, nomor rekening putih timbul, logo bank putih, dan tanda Mastercard dekoratif (`role="img"`, `aria-label="Mastercard"`) di kanan bawah. Wordmark `in.torma` tetap ada di kiri atas.
+  - Sisi belakang: pita atas gelap, panel verifikasi dengan garis aksen emas, salinan peringatan konfirmasi, tombol Salin / Konfirmasi (`/lacak`) / Depan tetap `h-11`.
+  - Perilaku tetap: salin nomor + toast + label "Disalin", balik kartu dengan spring, fokus pindah ke tombol sisi baru, `inert`/`aria-hidden` pada sisi tersembunyi.
+- **Skala panggung beranda**: bingkai tetap 8,7 × 5,5 cm; komponen hanya memperbesar proporsional sampai 11,6 cm (skala maks 4/3) bila berada di `.bca-home-card`, dan tetap dibatasi ≤ 1 di kartu pembayaran. Override lama `.bca-home-card .bca-card-frame { width:100%; height:100% }` dihapus.
+- **Overflow beranda**: `<section>` pembayaran diberi `overflow-x-clip` agar cahaya dekoratif `-inset-12` tidak lagi membuat gulir horizontal di 320/390 px.
+- **Tes**: `src/lib/ui-ux-hardening.test.ts` +3 tes (gaya kartu hitam/chip/Mastercard, skala panggung beranda tanpa override bingkai, `overflow-x-clip`) dan `src/lib/bca-card-physical.test.ts` diperbarui dengan angka CDP terbaru (ambang kartu pembayaran penuh 360 px ke atas).
+- `api/index.js` diregenerasi lewat `npm run build`.
+
+### Verifikasi (dijalankan)
+
+- `npm run lint` → exit 0.
+- `npm test` → **1234 lulus, 0 gagal** (sebelum mutasi dan diulang setelah pemulihan mutasi).
+- `npm run build` → exit 0 (Vite web + API, `api/index.js` 574,68 kB).
+- `npm run next:build` → exit 0.
+- **CDP Chrome headless** (`bca-cdp.mjs`, beranda + `/lacak/INT-011226002`, depan & belakang, lebar 320/360/375/390/768/1280):
+  - `scrollWidth === clientWidth` di semua lebar (tidak ada gulir horizontal halaman).
+  - Kartu pembayaran: 320 px → 289,99×183,32 px (skala 0,8819); ≥360 px → 328,81×207,86 px (skala 1, tepat 8,7×5,5 cm).
+  - Panggung beranda: 320 → 295,99×187,11 (0,9002); 360 → 1,0218; 375 → 1,0675; 390 → 1,1131; 768/1280 → 438,41×277,14 (1,3333 = 11,6 cm).
+  - Semua `face` overflowX/overflowY 0 (setelah perbaikan padding depan 11px); tombol di dalam kartu tinggi visual 44–58,7 px; tidak ada tombol/teks keluar dari bingkai.
+  - Tema terang 390 px (beranda + lacak, depan & belakang): overflow 0, tampilan kartu tetap gelap dan terbaca.
+- **Interaksi CDP** di 390 px: klik Salin menyalin `8171700213` (clipboard distub), label berubah "Disalin" lalu kembali "Salin", toast muncul; Enter pada tombol Balik memutar kartu dan memindahkan fokus ke tombol "Depan", Spasi memutar balik dan mengembalikan fokus; `inert`/`aria-hidden` bergantian benar; tautan Konfirmasi menuju `/lacak`; 0 error konsol.
+- **Screenshot** diperiksa untuk beranda 320/390/1280 dan lacak 320/390 (depan & belakang) serta tema terang 390.
+
+### Uji mutasi (setelah commit `83a8a5f` dan `20112f6`)
+
+Dijalankan dengan `scripts/recovery/run-mutation.mjs` (pulih byte-identik di blok `finally`), **6/6 menggigit**:
+
+- M222 cabang skala panggung beranda dihapus → penjaga skala gagal.
+- M223 override `.bca-home-card .bca-card-frame` dikembalikan → penjaga gaya/skala gagal.
+- M224 `overflow-x-clip` bagian pembayaran beranda dihapus → penjaga overflow gagal.
+- M225 lingkaran kuning Mastercard diubah hitam → penjaga Mastercard gagal.
+- M226 kompensasi tinggi tombol `calc(44px / var(--bca-scale, 1))` diganti `2.75rem` → 2 tes gagal.
+- M227 `max-width` slot panggung beranda dikembalikan 8,7 cm → penjaga panggung gagal.
+
+`node scripts/recovery/restore-mutations.mjs --check` → bersih (exit 0). Setelah pemulihan gerbang penuh dijalankan ulang: `npm run lint` exit 0, `npm test` **1234 lulus, 0 gagal**, `npm run build` exit 0, `npm run next:build` exit 0.
+
+### Belum terbukti
+
+- Penilaian "lebih mirip referensi" bersifat visual subjektif; yang terukur hanya ukuran, overflow, interaksi, dan screenshot headless Chrome — belum ditinjau ulang oleh pemilik di perangkat nyata.
+- Belum diuji di Safari/iOS atau perangkat Android fisik; khususnya `inert`, `backface-visibility`, dan clipboard nyata (penyalinan CDP memakai `navigator.clipboard` yang distub, bukan izin clipboard browser sungguhan).
+- Tema terang hanya diukur di 390 px, belum di seluruh lebar.
+- Wordmark dan tanda Mastercard adalah dekorasi kartu instruksi pembayaran studio sesuai permintaan pemilik, bukan penerbit kartu; tidak ada data kartu kredit/expiry palsu yang ditambahkan.
+- Belum di-push dan belum diverifikasi di produksi.
