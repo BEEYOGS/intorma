@@ -1,0 +1,152 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { BarChart3, Boxes, ClipboardList, LogOut, Shirt, Truck } from 'lucide-react';
+
+export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
+
+export function getNextAdminToken(): string {
+  try {
+    return window.sessionStorage.getItem(NEXT_ADMIN_TOKEN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function clearNextAdminToken(): void {
+  try {
+    window.sessionStorage.removeItem(NEXT_ADMIN_TOKEN_KEY);
+  } catch {
+    // storage blocked
+  }
+}
+
+const ADMIN_LINKS = [
+  { href: '/admin', label: 'Pesanan', Icon: ClipboardList },
+  { href: '/admin/lapangan', label: 'Tim Lapangan', Icon: Truck },
+  { href: '/admin/batch', label: 'Batch Jersey', Icon: Shirt },
+  { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
+  { href: '/admin/analitik', label: 'Analitik', Icon: BarChart3 },
+] as const;
+
+export function NextAdminShell({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [actor, setActor] = useState('');
+  const [roles, setRoles] = useState<string[]>([]);
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    const token = getNextAdminToken();
+    if (!token) {
+      router.replace('/admin/login');
+      return;
+    }
+    let alive = true;
+    fetch('/api/admin/me', { headers: { authorization: `Bearer ${token}` } })
+      .then(async (res) => {
+        if (!alive) return;
+        if (!res.ok) {
+          clearNextAdminToken();
+          router.replace('/admin/login');
+          return;
+        }
+        const json = (await res.json()) as { actor: string; roles: string[] };
+        setActor(json.actor);
+        setRoles(json.roles ?? []);
+      })
+      .catch(() => {
+        if (alive) router.replace('/admin/login');
+      })
+      .finally(() => {
+        if (alive) setChecking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [router]);
+
+  const handleLogout = async () => {
+    const token = getNextAdminToken();
+    if (token) {
+      await fetch('/api/admin/logout', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+    }
+    clearNextAdminToken();
+    router.replace('/admin/login');
+  };
+
+  if (checking) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--bg)] text-sm text-[var(--text-muted)]">
+        Memeriksa sesi admin…
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur">
+        <div className="shell flex h-16 items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="inline-flex items-center gap-2 font-semibold">
+              <span className="inline-flex size-7 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-[var(--on-accent)]">
+                in
+              </span>
+              <span className="hidden sm:inline">in.torma</span>
+            </Link>
+            <span className="text-xs text-[var(--text-muted)]">/ {title}</span>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs">
+            <span className="hidden rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[var(--text-secondary)] sm:inline">
+              {actor} · {roles.join(', ')}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+            >
+              <LogOut className="size-3.5" aria-hidden="true" />
+              Keluar
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="shell grid gap-6 py-6 md:grid-cols-[220px_1fr]">
+        <aside className="flex gap-1 overflow-x-auto md:flex-col">
+          {ADMIN_LINKS.map(({ href, label, Icon }) => {
+            const active = pathname === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors ${
+                  active
+                    ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            );
+          })}
+        </aside>
+
+        <main className="min-w-0 space-y-6">{children}</main>
+      </div>
+    </div>
+  );
+}
