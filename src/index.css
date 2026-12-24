@@ -932,6 +932,17 @@ html.dark {
     perspective: 1400px;
   }
 
+  /* Varian panggung beranda: ukuran lebih besar berbasis vektor asli (tanpa scale bitmap). */
+  .bca-home-card .bca-card-slot {
+    max-width: 11.6cm;
+    aspect-ratio: 8.7 / 5.5;
+  }
+
+  .bca-home-card .bca-card-frame {
+    width: 100%;
+    height: 100%;
+  }
+
   .bca-face {
     position: absolute;
     inset: 0;
