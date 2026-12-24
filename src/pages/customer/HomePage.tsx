@@ -206,7 +206,7 @@ export function HomePage() {
               <div className="flex flex-col items-start lg:col-span-6">
                 <p className="inline-flex items-center gap-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--text-secondary)] sm:text-[11px]">
                   <span aria-hidden="true" className="size-2 rounded-full bg-[var(--success)]" />
-                  Studio desain &amp; cetak · Indonesia
+                  Studio desain &amp; cetak · Singkawang
                 </p>
 
                 <h1 className="mt-3 max-w-[12ch] font-display text-[clamp(2.6rem,11vw,3rem)] font-semibold leading-[0.92] tracking-[-0.07em] text-balance sm:mt-6 sm:text-[clamp(3.35rem,8vw,6rem)] sm:leading-[0.92]">
@@ -297,7 +297,7 @@ export function HomePage() {
                         <div className="relative flex flex-1 items-center justify-center py-1 sm:py-5">
                           <div
                             aria-hidden="true"
-                            className="absolute h-[72%] w-[68%] rotate-[-5deg] rounded-sm bg-[var(--bg)] shadow-[0_24px_70px_rgba(0,0,0,0.22)] transition-transform duration-500"
+                            className="absolute h-[72%] w-[68%] rotate-[-3deg] rounded-sm border border-[var(--bg)]/20 bg-[var(--bg)]/12 shadow-[0_24px_70px_rgba(0,0,0,0.16)] transition-transform duration-500"
                           />
                           <div className="relative flex h-[112px] w-[76%] max-w-[360px] items-center justify-center border border-[var(--bg)]/15 bg-[var(--bg)] px-5 shadow-[0_16px_44px_rgba(0,0,0,0.14)] sm:h-[270px] sm:px-6 lg:h-[300px]">
                             <span className="absolute left-2.5 top-2.5 font-mono text-[7px] uppercase tracking-[0.14em] text-[var(--text-muted)] sm:left-3 sm:top-3 sm:text-[8px] sm:tracking-[0.16em]">
@@ -409,9 +409,13 @@ export function HomePage() {
                */
               className={
                 'flex min-w-0 flex-col justify-center gap-1 py-3.5 sm:py-4 ' +
-                (index % 2 === 1 ? 'pl-4 sm:pl-6 ' : 'pr-4 sm:pr-6 ') +
-                (index > 0 ? 'border-l border-[var(--border)] ' : '') +
-                (index > 1 ? 'max-sm:border-t ' : '')
+                (index === 0
+                  ? 'pr-4 sm:pr-6'
+                  : index === 1
+                    ? 'border-l border-[var(--border)] pl-4 sm:px-6'
+                    : index === 2
+                      ? 'max-sm:border-t max-sm:border-[var(--border)] pr-4 sm:border-l sm:border-[var(--border)] sm:px-6'
+                      : 'max-sm:border-t max-sm:border-[var(--border)] border-l border-[var(--border)] pl-4 sm:pl-6')
               }
             >
               <dt className="font-mono text-[9px] uppercase leading-tight tracking-[0.1em] text-[var(--text-muted)] sm:text-[10px]">
@@ -429,7 +433,7 @@ export function HomePage() {
         </dl>
 
         {/* ---------------- Marquee kategori (Magic UI) ---------------- */}
-        <div className="border-b border-[var(--border)] bg-[var(--bg-subtle)]">
+        <div className="overflow-hidden border-b border-[var(--border)] bg-[var(--bg-subtle)]">
           <Marquee pauseOnHover gap={2.5} duration={34} className="py-3.5">
             {[
               ...categories.map((category) => ({

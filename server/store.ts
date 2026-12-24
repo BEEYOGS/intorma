@@ -4867,7 +4867,7 @@ export const storeRepo = {
       `select c.*,
          coalesce((
            select count(*) from chat_messages m
-           where m.conversation_id = c.id
+           where m.conversation_id::text = c.id::text
              and m.sender <> $1
              and m.created_at > coalesce((
                select mem.last_read_at from chat_conversation_members mem
@@ -4881,7 +4881,7 @@ export const storeRepo = {
        from chat_conversations c
        left join lateral (
          select body, sender, attachment_code, attachment_name from chat_messages
-         where conversation_id = c.id order by id desc limit 1
+         where conversation_id::text = c.id::text order by id desc limit 1
        ) lm on true
        where ($4 = '' or c.customer_wa = $4)
        order by c.last_message_at desc

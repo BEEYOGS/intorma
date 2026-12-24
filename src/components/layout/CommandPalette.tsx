@@ -121,7 +121,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         aria-label="Pencarian perintah admin"
         className="cmdk-panel relative mx-auto mt-[10vh] w-[calc(100%-24px)] max-w-lg overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-2xl"
       >
-        <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-3.5">
+        <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-3.5 transition-colors focus-within:border-[var(--accent)]">
           <Search aria-hidden="true" className="size-4 shrink-0 text-[var(--text-muted)]" />
           <input
             ref={inputRef}
@@ -136,7 +136,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleInputKey}
-            className="h-11 w-full bg-transparent text-sm text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] placeholder:text-[var(--text-muted)]"
+            className="h-11 w-full bg-transparent text-sm text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"
           />
           <kbd className="hidden shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] sm:block">
             esc

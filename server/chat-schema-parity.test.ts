@@ -201,6 +201,33 @@ test('insert bentuk kode baru berhasil di jalur migrasi (konvergensi 0002+0006)'
     assert.equal(rows.length, 1);
     assert.equal(rows[0].sender, 'customer');
     assert.equal(rows[0].attachment_code, 'uABC123');
+
+    // Regresi HTTP 500 di /admin/pesan: jalur migrasi 0002+0006 menyimpan
+    // chat_messages.conversation_id sebagai TEXT sementara chat_conversations.id
+    // bertipe UUID. Kueri listChatConversations wajib membandingkan ::text = ::text.
+    const listed = await db.query<{ id: string; unread_count: number; last_message: string }>(
+      `select c.id,
+         coalesce((
+           select count(*) from chat_messages m
+           where m.conversation_id::text = c.id::text
+             and m.sender <> $1
+             and m.created_at > coalesce((
+               select mem.last_read_at from chat_conversation_members mem
+               where mem.conversation_id = c.id and mem.member_type = $2 and mem.member_ref = $3
+             ), c.created_at)
+         ), 0)::int as unread_count,
+         coalesce(lm.body, '') as last_message
+       from chat_conversations c
+       left join lateral (
+         select body, sender, attachment_code, attachment_name from chat_messages
+         where conversation_id::text = c.id::text order by id desc limit 1
+       ) lm on true
+       where ($4 = '' or c.customer_wa = $4)
+       order by c.last_message_at desc
+       limit $5`,
+      ['studio', 'studio', 'studio', '', 100],
+    );
+    assert.equal(listed.rows.length, 1, 'kueri listChatConversations harus lolos pada skema 0002+0006');
   } finally {
     await db.close();
   }
