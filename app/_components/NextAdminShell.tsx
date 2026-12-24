@@ -42,6 +42,7 @@ const ADMIN_LINKS = [
   { href: '/admin/grosir', label: 'Kalkulator Grosir', Icon: Tag },
   { href: '/admin/kertas', label: 'Offset & Merch', Icon: Package },
   { href: '/admin/sablon-uv', label: 'Sablon, DTF & UV', Icon: Shirt },
+  { href: '/admin/katalog-cetak', label: 'Produk & Pajak', Icon: FileSpreadsheet },
   { href: '/admin/imposisi', label: 'Imposisi & Roll', Icon: LayoutGrid },
   { href: '/admin/shift', label: 'Checklist Shift', Icon: CheckSquare },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
