@@ -20,6 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/ukuran',
     '/jam-buka',
     '/estimasi-kilat',
+    '/loyalitas',
   ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,

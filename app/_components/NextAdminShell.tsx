@@ -41,6 +41,7 @@ const ADMIN_LINKS = [
   { href: '/admin/hpp', label: 'Kalkulator HPP', Icon: Percent },
   { href: '/admin/grosir', label: 'Kalkulator Grosir', Icon: Tag },
   { href: '/admin/kertas', label: 'Offset & Merch', Icon: Package },
+  { href: '/admin/sablon-uv', label: 'Sablon, DTF & UV', Icon: Shirt },
   { href: '/admin/imposisi', label: 'Imposisi & Roll', Icon: LayoutGrid },
   { href: '/admin/shift', label: 'Checklist Shift', Icon: CheckSquare },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
