@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #fafafa;
+  --bg-subtle: #f4f4f5;
+  --surface: #ffffff;
+  --surface-hover: #e8e8ea;
+  --text-primary: #09090b;
+  --text-secondary: #3f3f46;
+  --text-muted: #666670;
+  --border: #e4e4e7;
+  --border-strong: #a1a1aa;
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-soft: rgba(194, 65, 12, 0.1);
+  --on-accent: #ffffff;
+  --danger: #dc2626;
+  --danger-fg: #b91c1c;
+  --success: #047857;
+  --success-fg: #047857;
+  --warning: #b45309;
+  --warning-fg: #b45309;
+  --info: #2563eb;
+  --gradient-brand: linear-gradient(100deg, #ea580c 0%, #c2410c 100%);
+  --font-sans: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg: #09090b;
+  --bg-subtle: #111113;
+  --surface: #111113;
+  --surface-hover: #27272a;
+  --text-primary: #fafafa;
+  --text-secondary: #d4d4d8;
+  --text-muted: #a1a1aa;
+  --border: #27272a;
+  --border-strong: #52525b;
+  --accent: #fe500d;
+  --accent-hover: #ff7333;
+  --accent-soft: rgba(254, 80, 13, 0.16);
+  --on-accent: #0b0b0b;
+  --danger: #f87171;
+  --danger-fg: #fca5a5;
+  --success: #34d399;
+  --success-fg: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-fg: #fcd34d;
+  --info: #60a5fa;
+  --gradient-brand: linear-gradient(100deg, #ff7333 0%, #fe500d 100%);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+.shell {
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  .shell {
+    padding-inline: 1.5rem;
+  }
+}
+
+.card {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+}

@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "next:dev": "next dev",
+    "next:build": "next build",
+    "next:start": "next start",
     "build:web": "vite build",
     "build:api": "vite build --config vite.server.config.ts",
     "build": "npm run build:web && npm run build:api",
@@ -36,6 +39,7 @@
     "jsqr": "^1.4.0",
     "lucide-react": "^1.87.0",
     "motion": "^14.14.0",
+    "next": "^15.5.12",
     "opentype.js": "^2.0.2",
     "pdf-lib": "^1.17.1",
     "pg": "^8.16.0",
@@ -53,6 +57,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/express": "^5.0.6",
     "@types/node": "^22.14.0",
     "@types/pg": "^8.15.0",
@@ -60,9 +65,10 @@
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
     "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.35",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
+    "typescript": "^5.9.3",
     "vite-plugin-pwa": "^2.0.0"
   }
 }
