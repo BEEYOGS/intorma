@@ -18,6 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/download',
     '/penawaran',
     '/ukuran',
+    '/jam-buka',
   ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,

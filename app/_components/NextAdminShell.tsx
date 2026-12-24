@@ -39,6 +39,7 @@ const ADMIN_LINKS = [
   { href: '/admin/qr', label: 'QR & Barcode', Icon: QrCode },
   { href: '/admin/kalkulator-teknis', label: 'Kalkulator Teknis', Icon: Calculator },
   { href: '/admin/hpp', label: 'Kalkulator HPP', Icon: Percent },
+  { href: '/admin/grosir', label: 'Kalkulator Grosir', Icon: Tag },
   { href: '/admin/imposisi', label: 'Imposisi & Roll', Icon: LayoutGrid },
   { href: '/admin/shift', label: 'Checklist Shift', Icon: CheckSquare },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
