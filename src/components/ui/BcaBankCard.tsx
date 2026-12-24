@@ -190,7 +190,8 @@ export function BcaBankCard({
 
     if (sheenRef.current) {
       sheenRef.current.style.opacity = '1';
-      sheenRef.current.style.background = `radial-gradient(360px circle at ${px * 100}% ${py * 100}%, rgba(244,244,245,0.12), transparent 70%)`;
+      sheenRef.current.style.background =
+        `radial-gradient(380px circle at ${px * 100}% ${py * 100}%, rgba(255,255,255,0.16), rgba(254,80,13,0.08) 38%, transparent 72%)`;
     }
   };
 
@@ -251,7 +252,7 @@ export function BcaBankCard({
             >
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e4e4e7]/65 to-transparent"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#fe500d]/70 to-white/60"
               />
               <div
                 ref={sheenRef}
@@ -262,39 +263,46 @@ export function BcaBankCard({
                 aria-hidden="true"
                 viewBox="0 0 460 250"
                 fill="none"
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-80"
               >
                 <defs>
-                  <linearGradient id={waveGradientId} x1="0" y1="205" x2="460" y2="95" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#71717a" stopOpacity="0.18" />
-                    <stop offset="50%" stopColor="#e4e4e7" stopOpacity="0.55" />
-                    <stop offset="100%" stopColor="#a1a1aa" stopOpacity="0.2" />
+                  <linearGradient id={waveGradientId} x1="0" y1="210" x2="460" y2="85" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#fe500d" stopOpacity="0.1" />
+                    <stop offset="45%" stopColor="#f4f4f5" stopOpacity="0.45" />
+                    <stop offset="75%" stopColor="#fe500d" stopOpacity="0.38" />
+                    <stop offset="100%" stopColor="#e4e4e7" stopOpacity="0.12" />
                   </linearGradient>
                 </defs>
-                <circle cx="395" cy="48" r="88" stroke="rgba(244,244,245,0.14)" strokeWidth="0.85" />
-                <circle cx="395" cy="48" r="142" stroke="rgba(161,161,170,0.12)" strokeWidth="0.75" strokeDasharray="3 5" />
+                <circle cx="400" cy="44" r="76" stroke="rgba(255,255,255,0.12)" strokeWidth="0.9" />
+                <circle cx="400" cy="44" r="126" stroke="rgba(254,80,13,0.16)" strokeWidth="0.85" strokeDasharray="3 6" />
+                <circle cx="400" cy="44" r="176" stroke="rgba(255,255,255,0.06)" strokeWidth="0.75" />
                 <path
-                  d="M-10 198 C 95 154, 195 232, 305 170 C 375 130, 422 142, 470 118"
+                  d="M-12 204 C 88 150, 198 238, 312 162 C 378 120, 424 134, 474 106"
                   stroke={`url(#${waveGradientId})`}
-                  strokeWidth="1.1"
+                  strokeWidth="1.25"
+                />
+                <path
+                  d="M-12 222 C 98 168, 210 248, 326 178 C 390 140, 434 152, 474 128"
+                  stroke="rgba(255,255,255,0.11)"
+                  strokeWidth="0.85"
                 />
               </svg>
 
               {/* Front Top Row */}
               <div className="relative z-10 flex items-start justify-between gap-2">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 46 34"
                       fill="none"
-                      className="h-6 w-8 shrink-0"
+                      className="h-7 w-9 shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
                     >
                       <defs>
                         <linearGradient id={chipGradientId} x1="0" y1="0" x2="46" y2="34" gradientUnits="userSpaceOnUse">
-                          <stop offset="0%" stopColor="#f4f4f5" />
-                          <stop offset="45%" stopColor="#a1a1aa" />
-                          <stop offset="100%" stopColor="#71717a" />
+                          <stop offset="0%" stopColor="#f9e6b2" />
+                          <stop offset="45%" stopColor="#d4b16a" />
+                          <stop offset="100%" stopColor="#9d7b38" />
                         </linearGradient>
                       </defs>
                       <rect
@@ -302,36 +310,36 @@ export function BcaBankCard({
                         y="0.75"
                         width="44.5"
                         height="32.5"
-                        rx="5.5"
+                        rx="6"
                         fill={`url(#${chipGradientId})`}
-                        stroke="rgba(244,244,245,0.65)"
+                        stroke="rgba(255,244,214,0.7)"
                         strokeWidth="0.9"
                       />
                       <path
                         d="M15.5 1V33M30.5 1V33M1 12H15.5M30.5 12H45M1 22H15.5M30.5 22H45M15.5 17H30.5"
-                        stroke="#52525b"
-                        strokeOpacity="0.6"
+                        stroke="#5b4316"
+                        strokeOpacity="0.55"
                         strokeWidth="1"
                       />
                     </svg>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 text-[var(--bca-ink-soft)]">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 text-white/65">
                       <path d="M6.5 15.5a6.5 6.5 0 0 0 0-7" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
                       <path d="M10 17.5a10 10 0 0 0 0-11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
                       <path d="M13.5 19.5a13.5 13.5 0 0 0 0-15" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
                     </svg>
                   </div>
 
-                  <p className="mt-1.5 flex items-center gap-1 font-mono text-[10px] leading-none text-[var(--bca-ink-muted)]">
+                  <p className="mt-2 flex items-center gap-1.5 font-mono text-[10px] leading-none text-white/65">
                     <ShieldCheck aria-hidden="true" className="size-3 shrink-0 text-[var(--success)]" />
                     <span>Terverifikasi</span>
-                    <span aria-hidden="true">·</span>
+                    <span aria-hidden="true" className="text-white/30">·</span>
                     <span>BI-FAST · IDR</span>
                   </p>
                 </div>
 
                 <div className="flex shrink-0 flex-col items-end">
-                  <div className="inline-flex h-6 items-center rounded-md bg-white px-2 shadow-sm ring-1 ring-black/10">
-                    <BankLogo bank={bankName} className="h-3.5 w-auto" />
+                  <div className="inline-flex h-7 items-center rounded-md bg-white px-2.5 shadow-[0_4px_14px_rgba(0,0,0,0.35)] ring-1 ring-white/40">
+                    <BankLogo bank={bankName} className="h-4 w-auto" />
                     {!isBca && (
                       <span className="ml-1.5 font-display text-[10px] font-bold text-zinc-900">
                         {bankName}
@@ -339,8 +347,8 @@ export function BcaBankCard({
                     )}
                   </div>
                   {isBca && (
-                    <span className="mt-1 font-mono text-[10px] leading-none text-[var(--bca-ink-muted)]">
-                      Kode 014
+                    <span className="mt-1.5 font-mono text-[10px] leading-none tracking-[0.08em] text-white/55">
+                      KODE 014
                     </span>
                   )}
                 </div>
@@ -348,11 +356,11 @@ export function BcaBankCard({
 
               {/* Front Center: Account Number + Copy */}
               <div className="relative z-10">
-                <p className="font-mono text-[10px] leading-none tracking-[0.14em] text-[var(--bca-ink-muted)]">
+                <p className="font-mono text-[10px] uppercase leading-none tracking-[0.16em] text-white/50">
                   Nomor Rekening {bankName}
                 </p>
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <p className="whitespace-nowrap bg-gradient-to-r from-[#f4f4f5] via-[#e4e4e7] to-white bg-clip-text font-mono text-[21px] font-semibold leading-none tracking-[0.06em] text-transparent tabular-nums">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p className="bca-account-number whitespace-nowrap bg-gradient-to-b from-white via-[#f4f4f5] to-[#a1a1aa] bg-clip-text font-mono text-[21px] font-semibold leading-none tracking-[0.07em] text-transparent drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)] tabular-nums">
                     {formatAccountGroups(bankAccount)}
                   </p>
 
@@ -361,10 +369,10 @@ export function BcaBankCard({
                     tabIndex={flipped ? -1 : 0}
                     onClick={handleCopy}
                     aria-label={copyLabel}
-                    className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-xs font-medium transition-colors ${
+                    className={`inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-xs font-medium backdrop-blur-md transition-all ${
                       copied
                         ? 'border-[var(--success)]/55 bg-[var(--success)]/20 text-[var(--success-fg)]'
-                        : 'border-[var(--bca-line)] bg-white/10 text-[var(--bca-ink)] hover:border-[var(--bca-line-strong)] hover:bg-white/15'
+                        : 'border-white/20 bg-white/10 text-white hover:border-[#fe500d]/60 hover:bg-white/15'
                     }`}
                   >
                     {copied ? (
@@ -383,24 +391,24 @@ export function BcaBankCard({
               </div>
 
               {/* Front Bottom: Holder + Brand Logo + Flip Trigger */}
-              <div className="relative z-10 flex items-center justify-between gap-2 border-t border-[var(--bca-line)] pt-2">
+              <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/12 pt-2.5">
                 <div className="min-w-0">
-                  <p className="font-mono text-[10px] leading-none tracking-[0.12em] text-[var(--bca-ink-muted)]">
+                  <p className="font-mono text-[9px] uppercase leading-none tracking-[0.16em] text-white/45">
                     Pemilik Rekening
                   </p>
-                  <p className="mt-1 truncate font-display text-[13px] font-semibold uppercase leading-tight tracking-wide text-[var(--bca-ink)]">
+                  <p className="mt-1 truncate font-display text-[13px] font-semibold uppercase leading-tight tracking-[0.08em] text-white">
                     {bankHolder}
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <BrandLogo variant="dark" className="h-3 w-auto" />
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <BrandLogo variant="dark" className="h-3.5 w-auto opacity-85" />
                   <button
                     type="button"
                     tabIndex={flipped ? -1 : 0}
                     onClick={toggleFlip}
                     aria-label="Balik kartu, lihat sisi belakang"
-                    className="inline-flex h-11 cursor-pointer items-center gap-1 rounded-md border border-[var(--bca-line)] bg-black/45 px-2.5 font-mono text-[10px] text-[var(--bca-ink-soft)] transition-colors hover:border-[var(--bca-line-strong)] hover:bg-white/10"
+                    className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-white/18 bg-black/50 px-3.5 font-mono text-[10px] text-white/80 backdrop-blur-md transition-all hover:border-white/40 hover:bg-white/12 hover:text-white"
                   >
                     <RotateCw aria-hidden="true" className="size-3" />
                     <span>Balik</span>
