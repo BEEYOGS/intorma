@@ -352,3 +352,54 @@ export async function streamDriveFile(fileId: string, range?: string): Promise<R
   }
   return response;
 }
+
+export interface DriveProbeResult {
+  ok: boolean;
+  configured: boolean;
+  authMode: 'oauth' | 'service_account' | 'none';
+  folderId: string | null;
+  folderName: string | null;
+  latencyMs: number;
+  error?: string;
+}
+
+/**
+ * Uji baca metadata folder Google Drive secara read-only untuk memastikan
+ * token OAuth/Service Account masih valid dan folder bisa diakses.
+ */
+export async function probeDriveConnection(): Promise<DriveProbeResult> {
+  const env = getEnv();
+  const startedAt = Date.now();
+  if (!env.driveEnabled || !env.driveFolderId) {
+    return {
+      ok: false,
+      configured: false,
+      authMode: env.driveAuthMode,
+      folderId: env.driveFolderId || null,
+      folderName: null,
+      latencyMs: 0,
+      error: 'Kredensial atau GOOGLE_DRIVE_FOLDER_ID belum lengkap.',
+    };
+  }
+  try {
+    const meta = await getDriveFileMeta(env.driveFolderId);
+    return {
+      ok: true,
+      configured: true,
+      authMode: env.driveAuthMode,
+      folderId: meta.id,
+      folderName: meta.name,
+      latencyMs: Date.now() - startedAt,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      configured: true,
+      authMode: env.driveAuthMode,
+      folderId: env.driveFolderId,
+      folderName: null,
+      latencyMs: Date.now() - startedAt,
+      error: err instanceof Error ? err.message : 'Gagal mengakses folder Google Drive.',
+    };
+  }
+}
