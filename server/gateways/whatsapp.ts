@@ -521,3 +521,75 @@ export async function fetchGowaLoginQr(): Promise<GowaQrResult> {
     };
   }
 }
+
+export interface GowaChatSummary {
+  jid: string;
+  name: string;
+  lastMessageTime: string;
+  archived: boolean;
+}
+
+/**
+ * Ambil daftar percakapan terbaru dari GoWA v10 (/chats?limit=...).
+ */
+export async function fetchGowaChats(limit = 20): Promise<{
+  ok: boolean;
+  chats: GowaChatSummary[];
+  total: number;
+  error?: string;
+}> {
+  const env = getEnv();
+  if (!env.gowaBaseUrl || !env.gowaUsername || !env.gowaPassword) {
+    return { ok: false, chats: [], total: 0, error: 'GoWA belum dikonfigurasi.' };
+  }
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit || 20)));
+  try {
+    const response = await fetch(`${env.gowaBaseUrl}/chats?limit=${safeLimit}`, {
+      method: 'GET',
+      headers: buildGowaHeaders(env),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      return { ok: false, chats: [], total: 0, error: `GoWA HTTP ${response.status}` };
+    }
+    const data = (await response.json().catch(() => null)) as {
+      results?: {
+        data?: Array<{ jid?: string; name?: string; last_message_time?: string; archived?: boolean }>;
+        pagination?: { total?: number };
+      };
+    } | null;
+    const rows = Array.isArray(data?.results?.data) ? data!.results!.data! : [];
+    return {
+      ok: true,
+      chats: rows.map((r) => ({
+        jid: String(r.jid ?? ''),
+        name: String(r.name || r.jid || 'Tanpa nama'),
+        lastMessageTime: String(r.last_message_time ?? ''),
+        archived: Boolean(r.archived),
+      })),
+      total: typeof data?.results?.pagination?.total === 'number' ? data.results.pagination.total : rows.length,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      chats: [],
+      total: 0,
+      error: err instanceof Error ? err.message : 'Gagal mengambil daftar chat GoWA.',
+    };
+  }
+}
+
+/**
+ * Verifikasi HMAC-SHA256 webhook GoWA (X-Hub-Signature-256).
+ */
+export function verifyGowaWebhookSignature(rawBody: string, signatureHeader: string): boolean {
+  const env = getEnv();
+  if (!env.waWebhookSecret || !signatureHeader) return false;
+  const clean = signatureHeader.trim();
+  const expectedHex = crypto.createHmac('sha256', env.waWebhookSecret).update(rawBody).digest('hex');
+  const expectedWithPrefix = `sha256=${expectedHex}`;
+  const candidate = clean.startsWith('sha256=') ? expectedWithPrefix : expectedHex;
+  const a = Buffer.from(clean);
+  const b = Buffer.from(candidate);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
