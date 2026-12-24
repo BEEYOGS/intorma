@@ -397,7 +397,8 @@ export function HomePage() {
           </div>
         </section>
 
-        <dl className="shell grid grid-cols-2 border-b border-[var(--border)] sm:grid-cols-4">
+        <div className="border-b border-[var(--border)]">
+        <dl className="shell grid grid-cols-2 sm:grid-cols-4">
           {stats.map((stat, index) => (
             <div
               key={stat.label}
@@ -431,6 +432,7 @@ export function HomePage() {
             </div>
           ))}
         </dl>
+        </div>
 
         {/* ---------------- Marquee kategori (Magic UI) ---------------- */}
         <div className="overflow-hidden border-b border-[var(--border)] bg-[var(--bg-subtle)]">
