@@ -19,6 +19,7 @@ const WORKSPACE_HOME: Record<RoleKey, string> = {
   // Sementara arahkan ke halaman operasional yang relevan sampai dashboard divisi ada.
   PRODUCTION: '/admin',
   INVENTORY_QC: '/admin/inventaris',
+  FIELD_TEAM: '/admin/lapangan',
 };
 
 export function getWorkspaceHome(role: RoleKey): string {
@@ -168,5 +169,6 @@ export function canAccessNavKey(role: RoleKey, key: string): boolean {
   if (role === 'DESIGNER') return ['studio', 'tools', 'stiker', 'gambar', 'data', 'qr', 'physics', 'orders', 'messages'].includes(key);
   if (role === 'PRODUCTION') return ['orders', 'messages', 'inventory', 'notifications'].includes(key);
   if (role === 'INVENTORY_QC') return ['inventory', 'orders', 'messages', 'notifications', 'payments'].includes(key);
+  if (role === 'FIELD_TEAM') return ['field', 'messages', 'notifications'].includes(key);
   return false;
 }

@@ -21,3 +21,6 @@ browser/
 .git-msg.txt
 .msg.txt
 .doc-append.md
+.tmp.*
+.token.tmp
+.uji*.pdf

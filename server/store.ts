@@ -24,6 +24,7 @@ import { emptyPickup, normalizePickup } from '../src/lib/pickup';
 import type { PickupRecord } from '../src/lib/pickup';
 import { calculateInventoryBalance } from '../src/lib/inventory';
 import { maskPhonesInText } from '../src/lib/phone-mask';
+import { ROLE_KEYS } from '../src/lib/rbac';
 import {
   normalizePurchaseOrderReceipts,
   remainingPurchaseOrderQuantity,
@@ -1673,11 +1674,25 @@ export const storeRepo = {
       if (Number(existing[0]?.total ?? 0) > 0) {
         return { ok: false, actor: 'admin', error: 'Akun admin sudah terdaftar.' };
       }
-      await sql.query(
+      const inserted = (await sql.query(
         `insert into admin_accounts (username, password_hash, active, last_login_at)
-         values ($1, $2, true, now())`,
+         values ($1, $2, true, now())
+         returning id`,
         ['admin', passwordHash],
-      );
+      )) as Array<{ id: number }>;
+      const accountId = inserted[0]?.id;
+      if (accountId != null) {
+        await sql.query(`create table if not exists admin_account_roles (
+          account_id integer not null,
+          role_key text not null,
+          created_at timestamptz not null default now(),
+          primary key (account_id, role_key)
+        )`);
+        await sql.query(
+          'insert into admin_account_roles (account_id, role_key) values ($1, $2) on conflict do nothing',
+          [accountId, 'OWNER'],
+        );
+      }
       return { ok: true, actor: 'admin' };
     }
 
@@ -1736,6 +1751,7 @@ export const storeRepo = {
   async changeAdminPassword(
     currentPassword: string,
     nextPassword: string,
+    expectedActor?: string,
   ): Promise<{ ok: boolean; error?: string; status?: number }> {
     const current = String(currentPassword ?? '');
     const next = String(nextPassword ?? '');
@@ -1750,11 +1766,8 @@ export const storeRepo = {
       return { ok: false, status: 400, error: 'Password baru harus berbeda dari password saat ini.' };
     }
 
-    const verified = await this.verifyAdminPassword(current);
-    if (!verified.ok) {
-      return { ok: false, status: 401, error: 'Password saat ini tidak sesuai.' };
-    }
-    if (verified.actor.endsWith('(env)')) {
+    const expected = String(expectedActor ?? '').trim();
+    if (expected && expected.endsWith('(env)')) {
       return {
         ok: false,
         status: 409,
@@ -1766,6 +1779,36 @@ export const storeRepo = {
     const passwordHash = await hashScryptPassword(next);
     const sql = await getReadySql();
     if (sql) {
+      if (expected) {
+        // Wajib cocokkan terhadap akun pemanggil sendiri agar tidak bisa mengganti
+        // password akun lain meskipun mengetahui password lama akun tersebut.
+        const rows = (await sql.query(
+          'select id, username, password_hash from admin_accounts where username = $1 and active = true limit 1',
+          [expected],
+        )) as Array<{ id: number; username: string; password_hash: string }>;
+        const account = rows[0];
+        if (!account || !(await verifyScryptHash(current, String(account.password_hash)))) {
+          return { ok: false, status: 401, error: 'Password saat ini tidak sesuai.' };
+        }
+        await sql.query(
+          'update admin_accounts set password_hash = $1 where id = $2',
+          [passwordHash, account.id],
+        );
+        return { ok: true };
+      }
+
+      const verified = await this.verifyAdminPassword(current);
+      if (!verified.ok) {
+        return { ok: false, status: 401, error: 'Password saat ini tidak sesuai.' };
+      }
+      if (verified.actor.endsWith('(env)')) {
+        return {
+          ok: false,
+          status: 409,
+          error:
+            'Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi.',
+        };
+      }
       const updated = (await sql.query(
         'update admin_accounts set password_hash = $1 where username = $2 and active = true returning id',
         [passwordHash, verified.actor],
@@ -1774,6 +1817,19 @@ export const storeRepo = {
         return { ok: false, status: 404, error: 'Akun admin tidak ditemukan.' };
       }
       return { ok: true };
+    }
+
+    const verified = await this.verifyAdminPassword(current);
+    if (!verified.ok || (expected && verified.actor !== expected)) {
+      return { ok: false, status: 401, error: 'Password saat ini tidak sesuai.' };
+    }
+    if (verified.actor.endsWith('(env)')) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          'Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi.',
+      };
     }
 
     const store = readLocalStore();
@@ -1786,9 +1842,9 @@ export const storeRepo = {
   },
 
   /**
-   * Ambil role admin dari pemetaan DB (fase 1 RBAC).
-   * Kompatibilitas: bila tabel belum ada / akun lama belum dipetakan, kembalikan
-   * OWNER agar perilaku admin lama tidak berubah.
+   * Ambil role admin dari pemetaan DB (fail-closed).
+   * Bila DB gagal atau akun tidak memiliki pemetaan role, kembalikan []
+   * agar tidak pernah menaikkan hak akses menjadi OWNER secara diam-diam.
    */
   async getAdminRoles(actor: string): Promise<string[]> {
     const normalizedActor = String(actor || '').trim();
@@ -1807,20 +1863,17 @@ export const storeRepo = {
             order by r.role_key asc`,
           [normalizedActor],
         )) as Array<{ role_key: string }>;
-        if (rows.length > 0) return rows.map((r) => String(r.role_key));
-
-        // Tabel ada tapi akun ini belum punya pemetaan: fallback aman.
-        const account = (await sql.query(
-          'select id from admin_accounts where username = $1 and active = true limit 1',
-          [normalizedActor],
-        )) as Array<{ id: number }>;
-        if (account.length > 0) return ['OWNER'];
+        return rows.map((r) => String(r.role_key));
       } catch {
-        // Tabel belum ada / belum termigrasi: fallback kompatibilitas.
+        // Error DB -> fail-closed.
+        return [];
       }
     }
 
-    return ['OWNER'];
+    // Mode file lokal single-admin (bukan mode database multi-akun).
+    const local = readLocalStore();
+    if (local.adminPasswordHash && normalizedActor === 'admin') return ['OWNER'];
+    return [];
   },
 
   async listAdminUsersWithRoles(): Promise<Array<{ username: string; label: string; active: boolean; roles: string[]; lastLoginAt: string | null }>> {
@@ -1852,7 +1905,7 @@ export const storeRepo = {
           username: String(a.username),
           label: String(a.label || ''),
           active: Boolean(a.active),
-          roles: byId.get(a.id) ?? ['OWNER'],
+          roles: byId.get(a.id) ?? [],
           lastLoginAt: a.last_login_at ? String(a.last_login_at) : null,
         }));
       } catch {
@@ -1873,7 +1926,7 @@ export const storeRepo = {
 
   async setAdminAccountRoles(username: string, roles: string[]): Promise<{ ok: boolean; error?: string }> {
     const normalizedUsername = String(username || '').trim();
-    const allowed = new Set(['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC']);
+    const allowed = new Set<string>(ROLE_KEYS);
     const nextRoles = Array.from(new Set((roles || []).map((r) => String(r).trim().toUpperCase()).filter((r) => allowed.has(r))));
     if (!normalizedUsername) return { ok: false, error: 'Username wajib diisi.' };
     if (nextRoles.length === 0) return { ok: false, error: 'Minimal satu role harus dipilih.' };
@@ -1928,7 +1981,7 @@ export const storeRepo = {
     const username = String(input?.username ?? '').trim();
     const password = String(input?.password ?? '');
     const label = String(input?.label ?? '').trim();
-    const allowed = new Set(['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC']);
+    const allowed = new Set<string>(ROLE_KEYS);
     const nextRoles = Array.from(
       new Set(
         (input?.roles && input.roles.length ? input.roles : ['ADMIN'])

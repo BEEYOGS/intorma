@@ -5,7 +5,7 @@
  * untuk dipakai UI + server; tidak memberi akses dengan sendirinya.
  */
 
-export const ROLE_KEYS = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC'] as const;
+export const ROLE_KEYS = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC', 'FIELD_TEAM'] as const;
 export type RoleKey = (typeof ROLE_KEYS)[number];
 
 export const ROLE_LABELS: Record<RoleKey, string> = {
@@ -14,6 +14,7 @@ export const ROLE_LABELS: Record<RoleKey, string> = {
   DESIGNER: 'Desainer',
   PRODUCTION: 'Produksi',
   INVENTORY_QC: 'Stok & QC',
+  FIELD_TEAM: 'Tim Lapangan',
 };
 
 export const ROLE_DESCRIPTIONS: Record<RoleKey, string> = {
@@ -22,6 +23,7 @@ export const ROLE_DESCRIPTIONS: Record<RoleKey, string> = {
   DESIGNER: 'Tools desain, data pelanggan terkait, persiapan file, dan pengajuan SPK.',
   PRODUCTION: 'Antrean produksi, instruksi kerja, pengerjaan, dan hasil cetak.',
   INVENTORY_QC: 'Persediaan bahan, penerimaan hasil, QC, barang siap ambil, dan pengambilan.',
+  FIELD_TEAM: 'Tugas antar dan pasang lapangan, catatan lokasi, dan bukti serah terima.',
 };
 
 export type PermissionKey =
@@ -38,6 +40,8 @@ export type PermissionKey =
   | 'inventory:manage'
   | 'qc:manage'
   | 'pickup:manage'
+  | 'field:view'
+  | 'field:update'
   | 'whatsapp:send'
   | 'reviews:manage'
   | 'users:manage'
@@ -57,6 +61,8 @@ const ALL: readonly PermissionKey[] = [
   'inventory:manage',
   'qc:manage',
   'pickup:manage',
+  'field:view',
+  'field:update',
   'whatsapp:send',
   'reviews:manage',
   'users:manage',
@@ -70,6 +76,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'order:review',
     'payment:confirm',
     'production:view_queue',
+    'field:view',
+    'field:update',
     'whatsapp:send',
     'reviews:manage',
   ],
@@ -90,6 +98,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'pickup:manage',
     'whatsapp:send',
   ],
+  FIELD_TEAM: ['dashboard:own', 'field:view', 'field:update'],
 };
 
 export function isRoleKey(value: unknown): value is RoleKey {

@@ -3395,6 +3395,102 @@ var KANDIDAT;
 var init_phone_mask = __esmMin((() => {
 	KANDIDAT = /(?<![\w-])\+?\d[\d\s\-()]{6,}\d(?![\w-])/g;
 }));
+// src/lib/rbac.ts
+function isRoleKey(value) {
+	return typeof value === "string" && ROLE_KEYS.includes(value);
+}
+function roleHasPermission(role, permission) {
+	return ROLE_PERMISSIONS[role].includes(permission);
+}
+function rolesHavePermission(roles, permission) {
+	return roles.some((r) => roleHasPermission(r, permission));
+}
+function getPermissionsForRoles(roles) {
+	const normalized = roles.map((r) => normalizeRole(r)).filter((r) => Boolean(r));
+	const set = /* @__PURE__ */ new Set();
+	for (const role of normalized) for (const p of ROLE_PERMISSIONS[role]) set.add(p);
+	return Array.from(set);
+}
+/** Normalisasi role legacy (admin token lama / string bebas) ke RoleKey. */
+function normalizeRole(value) {
+	if (typeof value !== "string") return null;
+	const upper = value.trim().toUpperCase();
+	if (isRoleKey(upper)) return upper;
+	if (upper === "ADMIN" || upper === "STAFF") return "ADMIN";
+	if (upper === "OWNER" || upper === "PEMILIK") return "OWNER";
+	return null;
+}
+var ROLE_KEYS, ALL, ROLE_PERMISSIONS;
+var init_rbac = __esmMin((() => {
+	ROLE_KEYS = [
+		"OWNER",
+		"ADMIN",
+		"DESIGNER",
+		"PRODUCTION",
+		"INVENTORY_QC",
+		"FIELD_TEAM"
+	];
+	ALL = [
+		"dashboard:own",
+		"dashboard:all",
+		"tools:creative",
+		"spk:draft",
+		"spk:submit",
+		"order:review",
+		"payment:confirm",
+		"design:final_check",
+		"production:view_queue",
+		"production:update",
+		"inventory:manage",
+		"qc:manage",
+		"pickup:manage",
+		"field:view",
+		"field:update",
+		"whatsapp:send",
+		"reviews:manage",
+		"users:manage",
+		"settings:manage"
+	];
+	ROLE_PERMISSIONS = {
+		OWNER: ALL,
+		ADMIN: [
+			"dashboard:own",
+			"order:review",
+			"payment:confirm",
+			"production:view_queue",
+			"field:view",
+			"field:update",
+			"whatsapp:send",
+			"reviews:manage"
+		],
+		DESIGNER: [
+			"dashboard:own",
+			"tools:creative",
+			"spk:draft",
+			"spk:submit",
+			"design:final_check",
+			"production:view_queue"
+		],
+		PRODUCTION: [
+			"dashboard:own",
+			"production:view_queue",
+			"production:update"
+		],
+		INVENTORY_QC: [
+			"dashboard:own",
+			"production:view_queue",
+			"inventory:manage",
+			"qc:manage",
+			"pickup:manage",
+			"whatsapp:send"
+		],
+		FIELD_TEAM: [
+			"dashboard:own",
+			"field:view",
+			"field:update"
+		]
+	};
+}));
 // src/lib/procurement.ts
 function normalizeSupplierInput(input) {
 	const rawWa = String(input.wa ?? "").trim();
@@ -4672,6 +4768,7 @@ var init_store = __esmMin((() => {
 	init_pickup();
 	init_inventory();
 	init_phone_mask();
+	init_rbac();
 	init_procurement();
 	scryptAsync = promisify(crypto.scrypt);
 	SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
@@ -4760,8 +4857,18 @@ var init_store = __esmMin((() => {
 					actor: "admin",
 					error: "Akun admin sudah terdaftar."
 				};
-				await sql.query(`insert into admin_accounts (username, password_hash, active, last_login_at)
-         values ($1, $2, true, now())`, ["admin", passwordHash]);
+				const accountId = (await sql.query(`insert into admin_accounts (username, password_hash, active, last_login_at)
+         values ($1, $2, true, now())
+         returning id`, ["admin", passwordHash]))[0]?.id;
+				if (accountId != null) {
+					await sql.query(`create table if not exists admin_account_roles (
+          account_id integer not null,
+          role_key text not null,
+          created_at timestamptz not null default now(),
+          primary key (account_id, role_key)
+        )`);
+					await sql.query("insert into admin_account_roles (account_id, role_key) values ($1, $2) on conflict do nothing", [accountId, "OWNER"]);
+				}
 				return {
 					ok: true,
 					actor: "admin"
@@ -4821,7 +4928,7 @@ var init_store = __esmMin((() => {
 		* Ubah kata sandi admin dari dalam aplikasi. Kata sandi yang berasal dari
 		* variabel ADMIN_PASSWORD tidak bisa diubah di sini karena nilainya di hosting.
 		*/
-		async changeAdminPassword(currentPassword, nextPassword) {
+		async changeAdminPassword(currentPassword, nextPassword, expectedActor) {
 			const current = String(currentPassword ?? "");
 			const next = String(nextPassword ?? "");
 			if (!current) return {
@@ -4844,8 +4951,45 @@ var init_store = __esmMin((() => {
 				status: 400,
 				error: "Password baru harus berbeda dari password saat ini."
 			};
+			const expected = String(expectedActor ?? "").trim();
+			if (expected && expected.endsWith("(env)")) return {
+				ok: false,
+				status: 409,
+				error: "Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi."
+			};
+			const passwordHash = await hashScryptPassword(next);
+			const sql = await getReadySql();
+			if (sql) {
+				if (expected) {
+					const account = (await sql.query("select id, username, password_hash from admin_accounts where username = $1 and active = true limit 1", [expected]))[0];
+					if (!account || !await verifyScryptHash(current, String(account.password_hash))) return {
+						ok: false,
+						status: 401,
+						error: "Password saat ini tidak sesuai."
+					};
+					await sql.query("update admin_accounts set password_hash = $1 where id = $2", [passwordHash, account.id]);
+					return { ok: true };
+				}
+				const verified = await this.verifyAdminPassword(current);
+				if (!verified.ok) return {
+					ok: false,
+					status: 401,
+					error: "Password saat ini tidak sesuai."
+				};
+				if (verified.actor.endsWith("(env)")) return {
+					ok: false,
+					status: 409,
+					error: "Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi."
+				};
+				if ((await sql.query("update admin_accounts set password_hash = $1 where username = $2 and active = true returning id", [passwordHash, verified.actor])).length === 0) return {
+					ok: false,
+					status: 404,
+					error: "Akun admin tidak ditemukan."
+				};
+				return { ok: true };
+			}
 			const verified = await this.verifyAdminPassword(current);
-			if (!verified.ok) return {
+			if (!verified.ok || expected && verified.actor !== expected) return {
 				ok: false,
 				status: 401,
 				error: "Password saat ini tidak sesuai."
@@ -4855,16 +4999,6 @@ var init_store = __esmMin((() => {
 				status: 409,
 				error: "Password aktif berasal dari variabel ADMIN_PASSWORD di hosting. Ubah variabel itu lalu deploy ulang, atau hapus agar bisa diubah dari aplikasi."
 			};
-			const passwordHash = await hashScryptPassword(next);
-			const sql = await getReadySql();
-			if (sql) {
-				if ((await sql.query("update admin_accounts set password_hash = $1 where username = $2 and active = true returning id", [passwordHash, verified.actor])).length === 0) return {
-					ok: false,
-					status: 404,
-					error: "Akun admin tidak ditemukan."
-				};
-				return { ok: true };
-			}
 			const store = readLocalStore();
 			if (!store.adminPasswordHash) return {
 				ok: false,
@@ -4876,9 +5010,9 @@ var init_store = __esmMin((() => {
 			return { ok: true };
 		},
 		/**
-		* Ambil role admin dari pemetaan DB (fase 1 RBAC).
-		* Kompatibilitas: bila tabel belum ada / akun lama belum dipetakan, kembalikan
-		* OWNER agar perilaku admin lama tidak berubah.
+		* Ambil role admin dari pemetaan DB (fail-closed).
+		* Bila DB gagal atau akun tidak memiliki pemetaan role, kembalikan []
+		* agar tidak pernah menaikkan hak akses menjadi OWNER secara diam-diam.
 		*/
 		async getAdminRoles(actor) {
 			const normalizedActor = String(actor || "").trim();
@@ -4886,15 +5020,16 @@ var init_store = __esmMin((() => {
 			if (normalizedActor.endsWith("(env)")) return ["OWNER"];
 			const sql = await getReadySql();
 			if (sql) try {
-				const rows = await sql.query(`select r.role_key
+				return (await sql.query(`select r.role_key
              from admin_account_roles r
              join admin_accounts a on a.id = r.account_id
             where a.username = $1 and a.active = true
-            order by r.role_key asc`, [normalizedActor]);
-				if (rows.length > 0) return rows.map((r) => String(r.role_key));
-				if ((await sql.query("select id from admin_accounts where username = $1 and active = true limit 1", [normalizedActor])).length > 0) return ["OWNER"];
-			} catch {}
-			return ["OWNER"];
+            order by r.role_key asc`, [normalizedActor])).map((r) => String(r.role_key));
+			} catch {
+				return [];
+			}
+			if (readLocalStore().adminPasswordHash && normalizedActor === "admin") return ["OWNER"];
+			return [];
 		},
 		async listAdminUsersWithRoles() {
 			const sql = await getReadySql();
@@ -4917,7 +5052,7 @@ var init_store = __esmMin((() => {
 					username: String(a.username),
 					label: String(a.label || ""),
 					active: Boolean(a.active),
-					roles: byId.get(a.id) ?? ["OWNER"],
+					roles: byId.get(a.id) ?? [],
 					lastLoginAt: a.last_login_at ? String(a.last_login_at) : null
 				}));
 			} catch {}
@@ -4932,13 +5067,7 @@ var init_store = __esmMin((() => {
 		},
 		async setAdminAccountRoles(username, roles) {
 			const normalizedUsername = String(username || "").trim();
-			const allowed = /* @__PURE__ */ new Set([
-				"OWNER",
-				"ADMIN",
-				"DESIGNER",
-				"PRODUCTION",
-				"INVENTORY_QC"
-			]);
+			const allowed = new Set(ROLE_KEYS);
 			const nextRoles = Array.from(new Set((roles || []).map((r) => String(r).trim().toUpperCase()).filter((r) => allowed.has(r))));
 			if (!normalizedUsername) return {
 				ok: false,
@@ -4981,13 +5110,7 @@ var init_store = __esmMin((() => {
 			const username = String(input?.username ?? "").trim();
 			const password = String(input?.password ?? "");
 			const label = String(input?.label ?? "").trim();
-			const allowed = /* @__PURE__ */ new Set([
-				"OWNER",
-				"ADMIN",
-				"DESIGNER",
-				"PRODUCTION",
-				"INVENTORY_QC"
-			]);
+			const allowed = new Set(ROLE_KEYS);
 			const nextRoles = Array.from(new Set((input?.roles && input.roles.length ? input.roles : ["ADMIN"]).map((r) => String(r).trim().toUpperCase()).filter((r) => allowed.has(r))));
 			if (!username) return {
 				ok: false,
@@ -8938,8 +9061,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "871376fa",
-		builtAt: "2026-12-23T14:53:33.948Z",
+		commit: "695ea104",
+		builtAt: "2026-12-24T02:37:54.728Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -9645,10 +9768,43 @@ function toCustomerPortalOrder(order) {
 }
 // server/lib/admin-sessions.ts
 init_store();
+/** Berapa lama cache boleh dianggap segar sebelum membaca database lagi. */
+var REVOKED_CACHE_TTL_MS = 1e4;
 var cache = {
 	jtis: /* @__PURE__ */ new Set(),
 	loadedAt: 0
 };
+/** Jangan menyentuh database lebih dari sekali per TTL, walau request padat. */
+var refreshInFlight = null;
+/**
+* Muat ulang daftar `jti` yang dicabut dari database.
+*
+* Tidak pernah melempar: bila database bermasalah, daftar lama tetap dipakai
+* (fail-open pada cache, bukan mengunci semua admin keluar dari konsol).
+*/
+async function refreshRevokedFromDatabase(force = false) {
+	if (!force && Date.now() - cache.loadedAt < REVOKED_CACHE_TTL_MS) return;
+	if (refreshInFlight) return refreshInFlight;
+	const sql = getPgSql();
+	if (!sql) return;
+	refreshInFlight = (async () => {
+		try {
+			const rows = await sql.query(`select jti from admin_sessions where revoked_at is not null and expires_at > now()`);
+			cache = {
+				jtis: new Set(rows.map((row) => String(row.jti))),
+				loadedAt: Date.now()
+			};
+		} catch {
+			cache = {
+				...cache,
+				loadedAt: Date.now()
+			};
+		} finally {
+			refreshInFlight = null;
+		}
+	})();
+	return refreshInFlight;
+}
 /**
 * Apakah token dengan `jti` ini sudah dicabut? Sinkron, memakai cache.
 * Pemanggil sebaiknya memicu `refreshRevokedFromDatabase()` lebih dulu bila
@@ -9853,100 +10009,13 @@ function customerSessionCookie(token) {
 	const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
 	return `${CUSTOMER_SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
-// src/lib/rbac.ts
-/**
-* Fondasi RBAC (Phase 1 roadmap PMS).
-*
-* Role berasal dari server/database. Konstanta ini hanya definisi stabil
-* untuk dipakai UI + server; tidak memberi akses dengan sendirinya.
-*/
-var ROLE_KEYS = [
-	"OWNER",
-	"ADMIN",
-	"DESIGNER",
-	"PRODUCTION",
-	"INVENTORY_QC"
-];
-var ROLE_PERMISSIONS = {
-	OWNER: [
-		"dashboard:own",
-		"dashboard:all",
-		"tools:creative",
-		"spk:draft",
-		"spk:submit",
-		"order:review",
-		"payment:confirm",
-		"design:final_check",
-		"production:view_queue",
-		"production:update",
-		"inventory:manage",
-		"qc:manage",
-		"pickup:manage",
-		"whatsapp:send",
-		"reviews:manage",
-		"users:manage",
-		"settings:manage"
-	],
-	ADMIN: [
-		"dashboard:own",
-		"order:review",
-		"payment:confirm",
-		"production:view_queue",
-		"whatsapp:send",
-		"reviews:manage"
-	],
-	DESIGNER: [
-		"dashboard:own",
-		"tools:creative",
-		"spk:draft",
-		"spk:submit",
-		"design:final_check",
-		"production:view_queue"
-	],
-	PRODUCTION: [
-		"dashboard:own",
-		"production:view_queue",
-		"production:update"
-	],
-	INVENTORY_QC: [
-		"dashboard:own",
-		"production:view_queue",
-		"inventory:manage",
-		"qc:manage",
-		"pickup:manage",
-		"whatsapp:send"
-	]
-};
-function isRoleKey(value) {
-	return typeof value === "string" && ROLE_KEYS.includes(value);
-}
-function roleHasPermission(role, permission) {
-	return ROLE_PERMISSIONS[role].includes(permission);
-}
-function rolesHavePermission(roles, permission) {
-	return roles.some((r) => roleHasPermission(r, permission));
-}
-function getPermissionsForRoles(roles) {
-	const normalized = roles.map((r) => normalizeRole(r)).filter((r) => Boolean(r));
-	const set = /* @__PURE__ */ new Set();
-	for (const role of normalized) for (const p of ROLE_PERMISSIONS[role]) set.add(p);
-	return Array.from(set);
-}
-/** Normalisasi role legacy (admin token lama / string bebas) ke RoleKey. */
-function normalizeRole(value) {
-	if (typeof value !== "string") return null;
-	const upper = value.trim().toUpperCase();
-	if (isRoleKey(upper)) return upper;
-	if (upper === "ADMIN" || upper === "STAFF") return "ADMIN";
-	if (upper === "OWNER" || upper === "PEMILIK") return "OWNER";
-	return null;
-}
 // server/lib/middleware.ts
 /**
 * Express middleware bersama: admin auth check, customer ownership check,
 * request body shape validation.
 */
 init_env();
+init_rbac();
 function timingSafeEqualStr(a, b) {
 	const ab = Buffer.from(a);
 	const bb = Buffer.from(b);
@@ -10018,12 +10087,12 @@ function verifyAdminHeader(req) {
 	};
 }
 /**
-* Resolusi role untuk request admin.
+* Resolusi role untuk request admin (fail-closed).
 *
 * Prioritas:
 * 1. req.adminRoles (sudah dimuat middleware)
-* 2. pemetaan role di store (DB)
-* 3. fallback OWNER untuk kompatibilitas admin lama
+* 2. pemetaan role di store (DB / mode lokal single-admin)
+* 3. bila tidak ditemukan atau DB gagal -> [] (tidak pernah eskalasi ke OWNER)
 */
 async function resolveAdminRoles(req) {
 	const actor = req.adminActor;
@@ -10038,16 +10107,16 @@ async function resolveAdminRoles(req) {
 	if (!actor) return [];
 	try {
 		const { storeRepo } = await Promise.resolve().then(() => (init_store(), store_exports));
-		const roles = (await storeRepo.getAdminRoles(actor)).map(normalizeRole).filter((r) => Boolean(r));
-		const resolved = roles.length > 0 ? roles : ["OWNER"];
+		const resolved = (await storeRepo.getAdminRoles(actor)).map(normalizeRole).filter((r) => Boolean(r));
 		req.adminRoles = resolved;
 		return resolved;
 	} catch {
-		return ["OWNER"];
+		return [];
 	}
 }
-/** Helper inline untuk handler yang belum memakai middleware chain. */
-async function checkAdminPermission(req, res, permission) {
+/** Helper inline untuk handler yang membutuhkan salah satu dari beberapa izin. */
+async function checkAdminAnyPermission(req, res, permissions) {
+	await refreshRevokedFromDatabase();
 	const auth = verifyAdminHeader(req);
 	if (!auth.ok) {
 		unauthorized(res, "Token admin tidak valid atau kedaluwarsa.");
@@ -10056,7 +10125,7 @@ async function checkAdminPermission(req, res, permission) {
 	req.adminActor = auth.actor;
 	req.adminJti = auth.jti;
 	const roles = await resolveAdminRoles(req);
-	if (!rolesHavePermission(roles, permission)) {
+	if (!permissions.some((permission) => rolesHavePermission(roles, permission))) {
 		forbidden(res, "Akses ditolak: role Anda tidak memiliki izin untuk tindakan ini.");
 		return null;
 	}
@@ -10065,7 +10134,12 @@ async function checkAdminPermission(req, res, permission) {
 		roles
 	};
 }
+/** Helper inline untuk handler yang belum memakai middleware chain. */
+async function checkAdminPermission(req, res, permission) {
+	return checkAdminAnyPermission(req, res, [permission]);
+}
 // server/lib/request-schemas.ts
+init_rbac();
 var quoteValue = z.union([z.number().finite(), z.string().trim().max(32)]);
 var selectionValue = z.union([z.string().max(120), z.array(z.string().max(120)).max(500)]);
 var createOrderRequestSchema = z.object({
@@ -10137,6 +10211,64 @@ var driveUploadInitRequestSchema = z.object({
 	fileSize: z.coerce.number("Ukuran file tidak valid.").finite("Ukuran file tidak valid.").int("Ukuran file tidak valid.").positive("Ukuran file tidak valid.").max(0xc800000, "Ukuran file terlalu besar (maks 200 MB).")
 });
 var driveUploadFinalizeRequestSchema = z.object({ driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, "ID file Google Drive tidak valid.") });
+var roleKeySchema = z.enum(ROLE_KEYS);
+var adminUserRolesRequestSchema = z.object({ roles: z.array(z.string().trim().transform((value) => value.toUpperCase()).pipe(roleKeySchema)).min(1, "Minimal satu role harus dipilih.").max(ROLE_KEYS.length) });
+var adminCreateUserRequestSchema = z.object({
+	username: z.string().trim().min(1, "Username wajib diisi.").max(60, "Username maksimal 60 karakter.").regex(/^[A-Za-z0-9._@-]+$/, "Username hanya boleh berisi huruf, angka, titik, garis bawah, @, atau strip."),
+	password: z.string().min(8, "Password minimal 8 karakter.").max(200, "Password maksimal 200 karakter."),
+	label: z.string().trim().max(80, "Label maksimal 80 karakter.").optional().default(""),
+	roles: z.array(z.string().trim().transform((value) => value.toUpperCase()).pipe(roleKeySchema)).min(1, "Minimal satu role harus dipilih.").max(ROLE_KEYS.length).optional()
+});
+var adminChangePasswordRequestSchema = z.object({
+	current: z.string().min(1, "Password saat ini wajib diisi.").max(200),
+	next: z.string().min(8, "Password baru minimal 8 karakter.").max(200, "Password baru maksimal 200 karakter.")
+});
+var optionalPriceSchema = z.union([
+	z.null(),
+	z.literal(""),
+	z.number().finite("Nominal harga tidak valid.").min(0, "Harga tidak boleh negatif.").max(1e9, "Nominal harga terlalu besar."),
+	z.string().trim().refine((value) => value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1e9, "Nominal harga tidak valid.").transform((value) => Number(value))
+]);
+var adminOrderPatchRequestSchema = z.object({
+	status: z.enum([
+		"menunggu",
+		"dikerjakan",
+		"revisi",
+		"selesai",
+		"batal"
+	]).optional(),
+	forceStatus: z.boolean().optional(),
+	paid: z.boolean().optional(),
+	payment_status: z.enum([
+		"none",
+		"pending_review",
+		"approved",
+		"rejected",
+		"paid"
+	]).optional(),
+	price: optionalPriceSchema.optional(),
+	admin_note: z.string().max(4e3, "Catatan admin terlalu panjang.").optional(),
+	deadline_at: z.union([z.string().trim().max(80), z.null()]).optional(),
+	production_tasks: z.unknown().optional(),
+	qc: z.unknown().optional(),
+	workflow: z.unknown().optional(),
+	order_type: z.enum([
+		"ONLINE",
+		"OFFLINE_STORE",
+		"OFFLINE_WHATSAPP"
+	]).optional(),
+	file_status: z.enum([
+		"belum_ada",
+		"link_dikirim",
+		"upload_web",
+		"perlu_follow_up",
+		"siap_cetak"
+	]).optional(),
+	spec_summary: z.string().max(2e3, "Ringkasan spesifikasi terlalu panjang.").optional(),
+	priority: z.enum(["normal", "urgent"]).optional(),
+	customer_notified: z.boolean().optional()
+}).strict();
+var adminFieldPatchRequestSchema = z.object({ field: z.record(z.string(), z.unknown()) });
 // server/routes/orders.ts
 init_env();
 init_store();
@@ -12735,6 +12867,7 @@ init_workflow();
 init_pickup();
 init_inventory();
 init_procurement();
+init_rbac();
 function mountAdminRoutes(app) {
 	app.get("/api/admin/auth-status", async (_req, res) => {
 		const status = await storeRepo.needsAdminSetup();
@@ -12761,7 +12894,7 @@ function mountAdminRoutes(app) {
 		const signed = signAdminTokenWithJti(claimed.actor);
 		await recordAdminSession(signed.jti, claimed.actor, signed.expiresAt);
 		const token = signed.token;
-		const roles = await storeRepo.getAdminRoles(claimed.actor).catch(() => ["OWNER"]);
+		const roles = await storeRepo.getAdminRoles(claimed.actor).catch(() => []);
 		const permissions = getPermissionsForRoles(roles);
 		await storeRepo.addAudit(claimed.actor, "ADMIN_BOOTSTRAP", "auth", "Setup password admin awal");
 		res.status(201).json({
@@ -12785,9 +12918,13 @@ function mountAdminRoutes(app) {
 			await storeRepo.addAudit("unknown", "ADMIN_LOGIN_FAILED", "auth", "Percobaan masuk admin gagal").catch(() => void 0);
 			return res.status(401).json({ error: "Password admin tidak sesuai." });
 		}
+		const roles = await storeRepo.getAdminRoles(verified.actor).catch(() => []);
+		if (roles.length === 0) {
+			await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN_DENIED_NO_ROLE", "auth", "Akun aktif tanpa role yang sah").catch(() => void 0);
+			return res.status(403).json({ error: "Akun ini belum memiliki role aktif. Hubungi Owner." });
+		}
 		const signed = signAdminTokenWithJti(verified.actor);
 		await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
-		const roles = await storeRepo.getAdminRoles(verified.actor).catch(() => ["OWNER"]);
 		const permissions = getPermissionsForRoles(roles);
 		await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin");
 		res.json({
@@ -12798,13 +12935,12 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.get("/api/admin/me", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
-		const roles = await storeRepo.getAdminRoles(auth.actor).catch(() => ["OWNER"]);
-		const permissions = getPermissionsForRoles(roles);
+		const auth = await checkAdminPermission(req, res, "dashboard:own");
+		if (!auth) return;
+		const permissions = getPermissionsForRoles(auth.roles);
 		res.json({
 			actor: auth.actor,
-			roles,
+			roles: auth.roles,
 			permissions
 		});
 	});
@@ -12817,7 +12953,9 @@ function mountAdminRoutes(app) {
 		const auth = await checkAdminPermission(req, res, "users:manage");
 		if (!auth) return;
 		const username = String(req.params.username ?? "").trim();
-		const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r) => String(r)) : [];
+		const parsed = adminUserRolesRequestSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Daftar role tidak valid." });
+		const roles = Array.from(new Set(parsed.data.roles));
 		const result = await storeRepo.setAdminAccountRoles(username, roles);
 		if (!result.ok) return res.status(400).json({ error: result.error || "Gagal menyimpan role." });
 		await storeRepo.addAudit(auth.actor, "ADMIN_ROLES_UPDATED", username, roles.join(", "));
@@ -12830,10 +12968,9 @@ function mountAdminRoutes(app) {
 	app.post("/api/admin/users", async (req, res) => {
 		const auth = await checkAdminPermission(req, res, "users:manage");
 		if (!auth) return;
-		const username = String(req.body?.username ?? "").trim();
-		const password = String(req.body?.password ?? "");
-		const label = String(req.body?.label ?? "").trim();
-		const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r) => String(r)) : void 0;
+		const parsed = adminCreateUserRequestSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data akun tidak valid." });
+		const { username, password, label, roles } = parsed.data;
 		const result = await storeRepo.createAdminAccount({
 			username,
 			password,
@@ -12841,16 +12978,18 @@ function mountAdminRoutes(app) {
 			roles
 		});
 		if (!result.ok) return res.status(result.status ?? 400).json({ error: result.error || "Gagal membuat akun." });
-		await storeRepo.addAudit(auth.actor, "ADMIN_ACCOUNT_CREATED", username, (roles ?? []).join(", "));
+		await storeRepo.addAudit(auth.actor, "ADMIN_ACCOUNT_CREATED", username, (roles ?? ["ADMIN"]).join(", "));
 		res.status(201).json({
 			ok: true,
 			username
 		});
 	});
 	app.post("/api/admin/password", authLimiter(), async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
-		const result = await storeRepo.changeAdminPassword(String(req.body?.current ?? ""), String(req.body?.next ?? ""));
+		const auth = await checkAdminPermission(req, res, "dashboard:own");
+		if (!auth) return;
+		const parsed = adminChangePasswordRequestSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Input password tidak valid." });
+		const result = await storeRepo.changeAdminPassword(parsed.data.current, parsed.data.next, auth.actor);
 		if (!result.ok) return res.status(result.status ?? 400).json({ error: result.error });
 		await storeRepo.addAudit(auth.actor, "ADMIN_PASSWORD_CHANGED", "auth", "Kata sandi admin diubah dari aplikasi");
 		res.json({ ok: true });
@@ -12918,18 +13057,22 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.get("/api/admin/dashboard", async (req, res) => {
-		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
-		const [orders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
+		const auth = await checkAdminPermission(req, res, "dashboard:own");
+		if (!auth) return;
+		const canViewAll = rolesHavePermission(auth.roles, "dashboard:all");
+		const isFieldOnly = rolesHavePermission(auth.roles, "field:view") && !rolesHavePermission(auth.roles, "order:review") && !rolesHavePermission(auth.roles, "production:view_queue");
+		const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
 			storeRepo.getOrders(),
 			storeRepo.getServices(true),
 			storeRepo.getPromos(false),
 			storeRepo.getReviews(false),
 			storeRepo.getSettings(),
-			storeRepo.getAudits(60),
+			canViewAll ? storeRepo.getAudits(60) : Promise.resolve([]),
 			storeRepo.getStudioUnreadMessageCounts(),
 			storeRepo.getLatestProofStatusByOrder()
 		]);
-		const customers = buildCustomerSummaries(orders);
+		const orders = isFieldOnly ? allOrders.filter((order) => order.workflow.field.enabled) : allOrders;
+		const customers = isFieldOnly ? [] : buildCustomerSummaries(orders);
 		res.json({
 			orders,
 			services,
@@ -12943,7 +13086,7 @@ function mountAdminRoutes(app) {
 		});
 	});
 	app.get("/api/admin/spk/engine", async (req, res) => {
-		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Sesi admin berakhir. Silakan masuk kembali." });
+		if (!await checkAdminPermission(req, res, "production:view_queue")) return;
 		const [orders, proofStatus] = await Promise.all([storeRepo.getOrders(), storeRepo.getLatestProofStatusByOrder()]);
 		res.json(evaluasiAntreanSpk(orders, { proofStatusByCode: proofStatus }));
 	});
@@ -12972,7 +13115,7 @@ function mountAdminRoutes(app) {
 		res.json({ ok: true });
 	});
 	app.get("/api/admin/inventory", async (req, res) => {
-		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		if (!await checkAdminAnyPermission(req, res, ["inventory:manage", "production:view_queue"])) return;
 		const [items, movements] = await Promise.all([storeRepo.getInventoryItems(), storeRepo.getInventoryMovements(100)]);
 		res.json({
 			items,
@@ -13076,7 +13219,7 @@ function mountAdminRoutes(app) {
 		res.status(201).json({ movement });
 	});
 	app.get("/api/admin/procurement", async (req, res) => {
-		if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: "Unauthorized" });
+		if (!await checkAdminPermission(req, res, "inventory:manage")) return;
 		const [suppliers, purchaseOrders] = await Promise.all([storeRepo.getSuppliers(true), storeRepo.getPurchaseOrders(200)]);
 		res.json({
 			suppliers,
@@ -13290,12 +13433,31 @@ function mountAdminRoutes(app) {
 		res.status(201).json({ order });
 	});
 	app.patch("/api/admin/orders/:code", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
+		const auth = await checkAdminPermission(req, res, "dashboard:own");
+		if (!auth) return;
+		const parsedBody = adminOrderPatchRequestSchema.safeParse(req.body);
+		if (!parsedBody.success) return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? "Perubahan pesanan tidak valid." });
+		const body = parsedBody.data;
+		const workflowObj = body.workflow && typeof body.workflow === "object" && !Array.isArray(body.workflow) ? body.workflow : null;
+		const workflowKeys = workflowObj ? Object.keys(workflowObj) : [];
+		const touchesFieldOnly = body.workflow !== void 0 && workflowKeys.length === 1 && workflowKeys[0] === "field";
+		const touchesPayment = body.paid !== void 0 || body.payment_status !== void 0;
+		const touchesOrderReview = body.status !== void 0 || body.forceStatus !== void 0 || body.price !== void 0 || body.admin_note !== void 0 || body.deadline_at !== void 0 || body.order_type !== void 0 || body.file_status !== void 0 || body.spec_summary !== void 0 || body.priority !== void 0 || body.customer_notified !== void 0;
+		const touchesProduction = body.production_tasks !== void 0;
+		const touchesQc = body.qc !== void 0;
+		const touchesDesign = body.workflow !== void 0 && !touchesFieldOnly;
+		if (touchesPayment && !rolesHavePermission(auth.roles, "payment:confirm")) return res.status(403).json({ error: "Akses ditolak: Anda tidak memiliki izin mengubah status pembayaran." });
+		if (touchesOrderReview && !rolesHavePermission(auth.roles, "order:review")) return res.status(403).json({ error: "Akses ditolak: Anda tidak memiliki izin mengubah detail pesanan." });
+		if (touchesProduction && !rolesHavePermission(auth.roles, "production:update") && !rolesHavePermission(auth.roles, "order:review")) return res.status(403).json({ error: "Akses ditolak: Anda tidak memiliki izin mengubah checklist produksi." });
+		if (touchesQc && !rolesHavePermission(auth.roles, "qc:manage")) return res.status(403).json({ error: "Akses ditolak: Anda tidak memiliki izin mengubah hasil QC." });
+		if (touchesDesign && !rolesHavePermission(auth.roles, "design:final_check")) return res.status(403).json({ error: "Akses ditolak: Anda tidak memiliki izin mengubah tahap desain/SPK." });
+		if (touchesFieldOnly && !rolesHavePermission(auth.roles, "field:update")) return res.status(403).json({ error: "Akses ditolak: Anda tidak memiliki izin mengubah tugas lapangan." });
+		if (!touchesPayment && !touchesOrderReview && !touchesProduction && !touchesQc && !touchesDesign && !touchesFieldOnly) {
+			if (!rolesHavePermission(auth.roles, "order:review")) return res.status(403).json({ error: "Akses ditolak: role Anda tidak memiliki izin untuk tindakan ini." });
+		}
 		const code = normalizeCode(req.params.code);
 		const existing = await storeRepo.getOrderByCode(code);
 		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-		const body = req.body ?? {};
 		let nextProductionTasks;
 		if (body.production_tasks !== void 0) {
 			const sanitized = sanitizeProductionTasks(body.production_tasks, existing.production_tasks ?? []);
@@ -13312,7 +13474,7 @@ function mountAdminRoutes(app) {
 		const effectiveQc = nextQc ?? currentQc;
 		let nextWorkflow;
 		if (body.workflow !== void 0) {
-			const parsed = sanitizeWorkflowPatch(body.workflow, existing.workflow, auth.actor, code);
+			const parsed = sanitizeWorkflowPatch(workflowObj && !rolesHavePermission(auth.roles, "field:update") ? Object.fromEntries(Object.entries(workflowObj).filter(([key]) => key !== "field")) : body.workflow, existing.workflow, auth.actor, code);
 			if (typeof parsed === "string") return res.status(400).json({ error: parsed });
 			nextWorkflow = parsed;
 		}
@@ -13358,7 +13520,7 @@ function mountAdminRoutes(app) {
 			status: body.status ? asStatus(String(body.status)) : void 0,
 			paid: typeof body.paid === "boolean" ? body.paid : void 0,
 			payment_status: body.payment_status,
-			price: body.price !== void 0 ? body.price === null || body.price === "" ? null : Math.max(0, Number(body.price)) : void 0,
+			price: body.price !== void 0 ? body.price === null || body.price === "" ? null : Math.round(body.price) : void 0,
 			admin_note: body.admin_note !== void 0 ? String(body.admin_note) : void 0,
 			deadline_at: body.deadline_at !== void 0 ? body.deadline_at ? String(body.deadline_at) : null : void 0,
 			production_tasks: nextProductionTasks,
@@ -13373,6 +13535,10 @@ function mountAdminRoutes(app) {
 		});
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		if (statusChanges) await storeRepo.addAudit(auth.actor, "ORDER_STATUS_CHANGED", code, `${existing.status} -> ${updated.status}`);
+		if (existing.price !== updated.price) await storeRepo.addAudit(auth.actor, "ORDER_PRICE_CHANGED", code, `${existing.price ?? "kosong"} -> ${updated.price ?? "kosong"}`);
+		if (existing.paid !== updated.paid || existing.payment_status !== updated.payment_status) await storeRepo.addAudit(auth.actor, "ORDER_PAYMENT_CHANGED", code, `paid=${String(existing.paid)}->${String(updated.paid)}, payment_status=${existing.payment_status}->${updated.payment_status}`);
+		if ((existing.deadline_at ?? null) !== (updated.deadline_at ?? null)) await storeRepo.addAudit(auth.actor, "ORDER_DEADLINE_CHANGED", code, `${existing.deadline_at ?? "kosong"} -> ${updated.deadline_at ?? "kosong"}`);
+		if ((existing.priority ?? "normal") !== (updated.priority ?? "normal")) await storeRepo.addAudit(auth.actor, "ORDER_PRIORITY_CHANGED", code, `${existing.priority ?? "normal"} -> ${updated.priority ?? "normal"}`);
 		await storeRepo.addAudit(auth.actor, "ORDER_UPDATED", code, `status=${updated.status}, paid=${String(updated.paid)}, checklist=${updated.production_tasks?.length ?? 0}, qc=${updated.qc.status}, desain=${updated.workflow.design_stage}`);
 		const env = getEnv();
 		if (env.waConfigured && (updated.status !== existing.status || updated.paid !== existing.paid)) {
@@ -13504,18 +13670,29 @@ function mountAdminRoutes(app) {
 			pickup: updated.pickup
 		});
 	});
-	app.patch("/api/admin/orders/:code/design", async (req, res) => {
-		const auth = verifyAdminHeader(req);
-		if (!auth.ok) return res.status(401).json({ error: "Unauthorized" });
-		if (!(await storeRepo.getAdminRoles(auth.actor).catch(() => ["OWNER"])).some((r) => [
-			"OWNER",
-			"ADMIN",
-			"DESIGNER"
-		].includes(String(r).toUpperCase()))) return res.status(403).json({ error: "Akses ditolak." });
+	app.patch("/api/admin/orders/:code/field", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "field:update");
+		if (!auth) return;
+		const parsedBody = adminFieldPatchRequestSchema.safeParse(req.body);
+		if (!parsedBody.success) return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? "Data tugas lapangan tidak valid." });
 		const code = normalizeCode(req.params.code);
 		const existing = await storeRepo.getOrderByCode(code);
 		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
-		const parsed = sanitizeWorkflowPatch(req.body?.workflow ?? {}, existing.workflow, auth.actor, code);
+		const parsed = sanitizeWorkflowPatch({ field: parsedBody.data.field }, existing.workflow, auth.actor, code);
+		if (typeof parsed === "string") return res.status(400).json({ error: parsed });
+		const updated = await storeRepo.updateOrder(code, { workflow: parsed });
+		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		await storeRepo.addAudit(auth.actor, "ORDER_FIELD_UPDATED", code, `status_lapangan=${updated.workflow.field.status}`);
+		res.json({ order: updated });
+	});
+	app.patch("/api/admin/orders/:code/design", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "design:final_check");
+		if (!auth) return;
+		const code = normalizeCode(req.params.code);
+		const existing = await storeRepo.getOrderByCode(code);
+		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
+		const rawWorkflow = req.body?.workflow && typeof req.body.workflow === "object" && !Array.isArray(req.body.workflow) ? req.body.workflow : {};
+		const parsed = sanitizeWorkflowPatch(rolesHavePermission(auth.roles, "field:update") ? rawWorkflow : Object.fromEntries(Object.entries(rawWorkflow).filter(([key]) => key !== "field")), existing.workflow, auth.actor, code);
 		if (typeof parsed === "string") return res.status(400).json({ error: parsed });
 		const updated = await storeRepo.updateOrder(code, { workflow: parsed });
 		if (!updated) return res.status(404).json({ error: "Pesanan tidak ditemukan." });

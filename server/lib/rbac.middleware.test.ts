@@ -7,7 +7,7 @@ process.env.NODE_ENV = 'test';
 process.env.DATABASE_URL = '';
 process.env.LOG_LEVEL = 'error';
 
-const { checkAdminPermission, signAdminToken } = await import('./middleware');
+const { checkAdminAnyPermission, checkAdminPermission, signAdminToken } = await import('./middleware');
 const { storeRepo } = await import('../store');
 
 function mockRes() {
@@ -94,6 +94,51 @@ test('checkAdminPermission mengizinkan INVENTORY_QC untuk inventory:manage tapi 
     const no = await checkAdminPermission(mockReq(token), noRes, 'order:review');
     assert.equal(no, null);
     assert.equal(noRes.statusCode, 403);
+  } finally {
+    (storeRepo as any).getAdminRoles = original;
+  }
+});
+
+test('checkAdminPermission fail-closed saat getAdminRoles gagal atau kosong', async () => {
+  const original = (storeRepo as any).getAdminRoles;
+  try {
+    (storeRepo as any).getAdminRoles = async () => {
+      throw new Error('DB outage');
+    };
+    const token = signAdminToken('mystery@intorma');
+    const errRes = mockRes();
+    const errAuth = await checkAdminPermission(mockReq(token), errRes, 'dashboard:own');
+    assert.equal(errAuth, null);
+    assert.equal(errRes.statusCode, 403);
+
+    (storeRepo as any).getAdminRoles = async () => [];
+    const emptyRes = mockRes();
+    const emptyAuth = await checkAdminPermission(mockReq(token), emptyRes, 'dashboard:own');
+    assert.equal(emptyAuth, null);
+    assert.equal(emptyRes.statusCode, 403);
+  } finally {
+    (storeRepo as any).getAdminRoles = original;
+  }
+});
+
+test('checkAdminPermission membatasi FIELD_TEAM hanya ke izin lapangan', async () => {
+  const original = (storeRepo as any).getAdminRoles;
+  (storeRepo as any).getAdminRoles = async () => ['FIELD_TEAM'];
+  try {
+    const token = signAdminToken('field@intorma');
+    const okRes = mockRes();
+    const ok = await checkAdminPermission(mockReq(token), okRes, 'field:update');
+    assert.ok(ok);
+
+    const anyDeniedRes = mockRes();
+    const anyDenied = await checkAdminAnyPermission(mockReq(token), anyDeniedRes, ['inventory:manage', 'production:view_queue']);
+    assert.equal(anyDenied, null);
+    assert.equal(anyDeniedRes.statusCode, 403);
+
+    const payRes = mockRes();
+    const payDenied = await checkAdminPermission(mockReq(token), payRes, 'payment:confirm');
+    assert.equal(payDenied, null);
+    assert.equal(payRes.statusCode, 403);
   } finally {
     (storeRepo as any).getAdminRoles = original;
   }

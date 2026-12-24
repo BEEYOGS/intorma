@@ -15,6 +15,7 @@ import {
   Search,
   ShieldCheck,
   Sun,
+  Truck,
   Wallet,
   X,
 } from 'lucide-react';
@@ -50,6 +51,7 @@ const ROLE_ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> =
   DESIGNER: PenTool,
   PRODUCTION: Printer,
   INVENTORY_QC: Boxes,
+  FIELD_TEAM: Truck,
 };
 
 const ADMIN_NAV_STORAGE_KEY = 'intorma-admin-nav-groups';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Briefcase, Palette, PackageCheck, Shield, Wrench } from 'lucide-react';
+import { ArrowRight, Briefcase, Palette, PackageCheck, Shield, Truck, Wrench } from 'lucide-react';
 import { AppLink, useApp } from '../lib/router';
 import { api, getAdminToken } from '../lib/api';
 import { BrandLogo } from '../components/ui/BrandLogo';
@@ -18,6 +18,7 @@ const ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> = {
   DESIGNER: Palette,
   PRODUCTION: Wrench,
   INVENTORY_QC: PackageCheck,
+  FIELD_TEAM: Truck,
 };
 
 export function WorkspaceSelectorPage() {

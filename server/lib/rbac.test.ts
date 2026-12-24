@@ -15,6 +15,7 @@ test('normalizeRole maps known roles and rejects unknown', () => {
   assert.equal(normalizeRole('designer'), 'DESIGNER');
   assert.equal(normalizeRole('production'), 'PRODUCTION');
   assert.equal(normalizeRole('inventory_qc'), 'INVENTORY_QC');
+  assert.equal(normalizeRole('field_team'), 'FIELD_TEAM');
   assert.equal(normalizeRole('staff'), 'ADMIN');
   assert.equal(normalizeRole('unknown'), null);
   assert.equal(normalizeRole(''), null);
@@ -26,6 +27,7 @@ test('only owner and designer can use creative tools', () => {
   assert.equal(canUseCreativeTools(['ADMIN']), false);
   assert.equal(canUseCreativeTools(['PRODUCTION']), false);
   assert.equal(canUseCreativeTools(['INVENTORY_QC']), false);
+  assert.equal(canUseCreativeTools(['FIELD_TEAM']), false);
   assert.equal(canUseCreativeTools(['ADMIN', 'DESIGNER']), true);
 });
 
@@ -37,12 +39,24 @@ test('role permissions are defined for every role key', () => {
   }
 });
 
-test('admin/production/qc do not get creative or user-management permissions', () => {
-  for (const role of ['ADMIN', 'PRODUCTION', 'INVENTORY_QC'] as const) {
+test('admin/production/qc/field_team do not get creative or user-management permissions', () => {
+  for (const role of ['ADMIN', 'PRODUCTION', 'INVENTORY_QC', 'FIELD_TEAM'] as const) {
     assert.equal(rolesHavePermission([role], 'tools:creative'), false);
     assert.equal(rolesHavePermission([role], 'users:manage'), false);
     assert.equal(rolesHavePermission([role], 'settings:manage'), false);
   }
+});
+
+test('FIELD_TEAM follows least privilege (field only, no payment/review/design/inventory)', () => {
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'field:view'), true);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'field:update'), true);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'payment:confirm'), false);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'order:review'), false);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'design:final_check'), false);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'inventory:manage'), false);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'production:update'), false);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'qc:manage'), false);
+  assert.equal(rolesHavePermission(['FIELD_TEAM'], 'pickup:manage'), false);
 });
 
 test('owner keeps full management permissions', () => {

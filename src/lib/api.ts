@@ -569,6 +569,13 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  adminUpdateOrderField: (code: string, payload: { field: Partial<OrderWorkflow['field']> }) =>
+    requestJson<{ order: Order }>(`/api/admin/orders/${encodeURIComponent(code)}/field`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    }),
+
   adminGetInventory: () =>
     requestJson<{ items: InventoryItem[]; movements: InventoryMovement[]; audit: LaporanMutasi }>('/api/admin/inventory', {
       headers: adminHeaders(),

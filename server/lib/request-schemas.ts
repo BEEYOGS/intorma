@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ROLE_KEYS } from '../../src/lib/rbac';
 
 const quoteValue = z.union([z.number().finite(), z.string().trim().max(32)]);
 const selectionValue = z.union([
@@ -85,4 +86,72 @@ export const driveUploadInitRequestSchema = z.object({
 
 export const driveUploadFinalizeRequestSchema = z.object({
   driveFileId: z.string().regex(/^[A-Za-z0-9_-]{10,200}$/, 'ID file Google Drive tidak valid.'),
+});
+
+const roleKeySchema = z.enum(ROLE_KEYS);
+
+export const adminUserRolesRequestSchema = z.object({
+  roles: z
+    .array(z.string().trim().transform((value) => value.toUpperCase()).pipe(roleKeySchema))
+    .min(1, 'Minimal satu role harus dipilih.')
+    .max(ROLE_KEYS.length),
+});
+
+export const adminCreateUserRequestSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(1, 'Username wajib diisi.')
+    .max(60, 'Username maksimal 60 karakter.')
+    .regex(/^[A-Za-z0-9._@-]+$/, 'Username hanya boleh berisi huruf, angka, titik, garis bawah, @, atau strip.'),
+  password: z
+    .string()
+    .min(8, 'Password minimal 8 karakter.')
+    .max(200, 'Password maksimal 200 karakter.'),
+  label: z.string().trim().max(80, 'Label maksimal 80 karakter.').optional().default(''),
+  roles: z
+    .array(z.string().trim().transform((value) => value.toUpperCase()).pipe(roleKeySchema))
+    .min(1, 'Minimal satu role harus dipilih.')
+    .max(ROLE_KEYS.length)
+    .optional(),
+});
+
+export const adminChangePasswordRequestSchema = z.object({
+  current: z.string().min(1, 'Password saat ini wajib diisi.').max(200),
+  next: z.string().min(8, 'Password baru minimal 8 karakter.').max(200, 'Password baru maksimal 200 karakter.'),
+});
+
+const optionalPriceSchema = z.union([
+  z.null(),
+  z.literal(''),
+  z.number().finite('Nominal harga tidak valid.').min(0, 'Harga tidak boleh negatif.').max(1_000_000_000, 'Nominal harga terlalu besar.'),
+  z
+    .string()
+    .trim()
+    .refine((value) => value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 1_000_000_000, 'Nominal harga tidak valid.')
+    .transform((value) => Number(value)),
+]);
+
+export const adminOrderPatchRequestSchema = z
+  .object({
+    status: z.enum(['menunggu', 'dikerjakan', 'revisi', 'selesai', 'batal']).optional(),
+    forceStatus: z.boolean().optional(),
+    paid: z.boolean().optional(),
+    payment_status: z.enum(['none', 'pending_review', 'approved', 'rejected', 'paid']).optional(),
+    price: optionalPriceSchema.optional(),
+    admin_note: z.string().max(4_000, 'Catatan admin terlalu panjang.').optional(),
+    deadline_at: z.union([z.string().trim().max(80), z.null()]).optional(),
+    production_tasks: z.unknown().optional(),
+    qc: z.unknown().optional(),
+    workflow: z.unknown().optional(),
+    order_type: z.enum(['ONLINE', 'OFFLINE_STORE', 'OFFLINE_WHATSAPP']).optional(),
+    file_status: z.enum(['belum_ada', 'link_dikirim', 'upload_web', 'perlu_follow_up', 'siap_cetak']).optional(),
+    spec_summary: z.string().max(2_000, 'Ringkasan spesifikasi terlalu panjang.').optional(),
+    priority: z.enum(['normal', 'urgent']).optional(),
+    customer_notified: z.boolean().optional(),
+  })
+  .strict();
+
+export const adminFieldPatchRequestSchema = z.object({
+  field: z.record(z.string(), z.unknown()),
 });

@@ -148,7 +148,7 @@ function AdminUserRolesCard() {
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newLabel, setNewLabel] = useState('');
-  const [newRole, setNewRole] = useState<'ADMIN' | 'DESIGNER' | 'PRODUCTION' | 'INVENTORY_QC'>('ADMIN');
+  const [newRole, setNewRole] = useState<'ADMIN' | 'DESIGNER' | 'PRODUCTION' | 'INVENTORY_QC' | 'FIELD_TEAM'>('ADMIN');
   const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
@@ -205,7 +205,7 @@ function AdminUserRolesCard() {
       setCreating(false);
     }
   };
-  const roleOptions = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC'] as const;
+  const roleOptions = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC', 'FIELD_TEAM'] as const;
 
   return (
     <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
@@ -236,6 +236,7 @@ function AdminUserRolesCard() {
             <option value="DESIGNER">DESIGNER</option>
             <option value="PRODUCTION">PRODUCTION</option>
             <option value="INVENTORY_QC">INVENTORY_QC</option>
+            <option value="FIELD_TEAM">FIELD_TEAM</option>
           </select>
         </div>
         <div className="mt-3">

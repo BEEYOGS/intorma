@@ -311,3 +311,35 @@ test('0013 webhook_events: kunci unik menolak event ganda dan lookup sesuai kuer
     await db.close();
   }
 });
+
+test('0014 admin_account_roles mendukung FIELD_TEAM dan rollback aman', async () => {
+  const db = await freshDb();
+  try {
+    await db.exec(readFileSync(path.join(dir, '0009-admin-rbac.sql'), 'utf8'));
+    const up = readFileSync(path.join(dir, '0014-field-team-rbac.sql'), 'utf8');
+    const down = readFileSync(path.join(dir, '0014-field-team-rbac.down.sql'), 'utf8');
+
+    await db.exec(up);
+    await db.exec(up);
+
+    await db.query(
+      "insert into admin_account_roles (account_id, role_key) values (99, 'FIELD_TEAM')",
+    );
+    await assert.rejects(
+      db.query("insert into admin_account_roles (account_id, role_key) values (99, 'HACKER')"),
+      /check constraint|violates/i,
+    );
+    // Rollback harus menolak bila masih ada akun FIELD_TEAM.
+    await assert.rejects(db.exec(down), /FIELD_TEAM/);
+    await db.exec('ROLLBACK;');
+
+    await db.query("delete from admin_account_roles where account_id = 99 and role_key = 'FIELD_TEAM'");
+    await db.exec(down);
+    await assert.rejects(
+      db.query("insert into admin_account_roles (account_id, role_key) values (99, 'FIELD_TEAM')"),
+      /check constraint|violates/i,
+    );
+  } finally {
+    await db.close();
+  }
+});

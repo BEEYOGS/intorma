@@ -151,7 +151,7 @@ export function AdminFieldPage() {
     if (busy) return;
     setBusy(order.code);
     try {
-      await api.adminUpdateOrderDesign(order.code, { workflow: { field: { ...order.workflow.field, status } } });
+      await api.adminUpdateOrderField(order.code, { field: { ...order.workflow.field, status } });
       showToast(order.code + ': ' + fieldStatusLabel(status) + '.', 'success');
       await reload();
     } catch (err) {

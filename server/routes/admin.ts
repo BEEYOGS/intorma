@@ -36,11 +36,23 @@ import {
   validatePurchaseOrderInput,
   validateSupplierInput,
 } from '../../src/lib/procurement';
-import { signAdminTokenWithJti, verifyAdminHeader, checkAdminPermission } from '../lib/middleware';
+import {
+  signAdminTokenWithJti,
+  verifyAdminHeader,
+  checkAdminAnyPermission,
+  checkAdminPermission,
+} from '../lib/middleware';
 import { recordAdminSession, revokeAdminSession } from '../lib/admin-sessions';
 import { authLimiter } from '../lib/rate-limit';
-import { getPermissionsForRoles } from '../../src/lib/rbac';
-import type { InventoryCategory, InventoryMovementType, OrderWorkflow, ProductionTask, QcRecord, Service } from '../../src/lib/types';
+import {
+  adminChangePasswordRequestSchema,
+  adminCreateUserRequestSchema,
+  adminFieldPatchRequestSchema,
+  adminOrderPatchRequestSchema,
+  adminUserRolesRequestSchema,
+} from '../lib/request-schemas';
+import { getPermissionsForRoles, rolesHavePermission } from '../../src/lib/rbac';
+import type { InventoryCategory, InventoryMovementType, OrderWorkflow, PaymentReviewStatus, ProductionTask, QcRecord, Service } from '../../src/lib/types';
 
 export function mountAdminRoutes(app: express.Express): void {
   // Admin setup status check
@@ -79,7 +91,7 @@ export function mountAdminRoutes(app: express.Express): void {
     const signed = signAdminTokenWithJti(claimed.actor);
     await recordAdminSession(signed.jti, claimed.actor, signed.expiresAt);
     const token = signed.token;
-    const roles = await storeRepo.getAdminRoles(claimed.actor).catch(() => ['OWNER']);
+    const roles = await storeRepo.getAdminRoles(claimed.actor).catch(() => []);
     const permissions = getPermissionsForRoles(roles);
     await storeRepo.addAudit(claimed.actor, 'ADMIN_BOOTSTRAP', 'auth', 'Setup password admin awal');
     res.status(201).json({ token, actor: claimed.actor, roles, permissions });
@@ -100,24 +112,27 @@ export function mountAdminRoutes(app: express.Express): void {
         .catch(() => undefined);
       return res.status(401).json({ error: 'Password admin tidak sesuai.' });
     }
+    const roles = await storeRepo.getAdminRoles(verified.actor).catch(() => []);
+    if (roles.length === 0) {
+      await storeRepo
+        .addAudit(verified.actor, 'ADMIN_LOGIN_DENIED_NO_ROLE', 'auth', 'Akun aktif tanpa role yang sah')
+        .catch(() => undefined);
+      return res.status(403).json({ error: 'Akun ini belum memiliki role aktif. Hubungi Owner.' });
+    }
     const signed = signAdminTokenWithJti(verified.actor);
     // Catat sesi agar token ini bisa dicabut lewat logout.
     await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
-    const roles = await storeRepo.getAdminRoles(verified.actor).catch(() => ['OWNER']);
     const permissions = getPermissionsForRoles(roles);
     await storeRepo.addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin');
     res.json({ token: signed.token, actor: verified.actor, roles, permissions });
   });
 
-  // Sesi admin aktif (role berasal dari server; fallback OWNER untuk kompatibilitas).
+  // Sesi admin aktif (role berasal dari server, fail-closed tanpa fallback OWNER).
   app.get('/api/admin/me', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) {
-      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
-    }
-    const roles = await storeRepo.getAdminRoles(auth.actor).catch(() => ['OWNER']);
-    const permissions = getPermissionsForRoles(roles);
-    res.json({ actor: auth.actor, roles, permissions });
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    const permissions = getPermissionsForRoles(auth.roles);
+    res.json({ actor: auth.actor, roles: auth.roles, permissions });
   });
 
   // Manajemen user & role (OWNER only).
@@ -132,7 +147,11 @@ export function mountAdminRoutes(app: express.Express): void {
     const auth = await checkAdminPermission(req, res, 'users:manage');
     if (!auth) return;
     const username = String(req.params.username ?? '').trim();
-    const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r: unknown) => String(r)) : [];
+    const parsed = adminUserRolesRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Daftar role tidak valid.' });
+    }
+    const roles = Array.from(new Set(parsed.data.roles));
     const result = await storeRepo.setAdminAccountRoles(username, roles);
     if (!result.ok) return res.status(400).json({ error: result.error || 'Gagal menyimpan role.' });
     await storeRepo.addAudit(auth.actor, 'ADMIN_ROLES_UPDATED', username, roles.join(', '));
@@ -143,26 +162,30 @@ export function mountAdminRoutes(app: express.Express): void {
   app.post('/api/admin/users', async (req, res) => {
     const auth = await checkAdminPermission(req, res, 'users:manage');
     if (!auth) return;
-    const username = String(req.body?.username ?? '').trim();
-    const password = String(req.body?.password ?? '');
-    const label = String(req.body?.label ?? '').trim();
-    const roles = Array.isArray(req.body?.roles) ? req.body.roles.map((r: unknown) => String(r)) : undefined;
+    const parsed = adminCreateUserRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Data akun tidak valid.' });
+    }
+    const { username, password, label, roles } = parsed.data;
     const result = await storeRepo.createAdminAccount({ username, password, label, roles });
     if (!result.ok) return res.status(result.status ?? 400).json({ error: result.error || 'Gagal membuat akun.' });
-    await storeRepo.addAudit(auth.actor, 'ADMIN_ACCOUNT_CREATED', username, (roles ?? []).join(', '));
+    await storeRepo.addAudit(auth.actor, 'ADMIN_ACCOUNT_CREATED', username, (roles ?? ['ADMIN']).join(', '));
     res.status(201).json({ ok: true, username });
   });
 
 
-  // Ganti kata sandi admin dari dalam aplikasi.
+  // Ganti kata sandi milik akun pemanggil sendiri dari dalam aplikasi.
   app.post('/api/admin/password', authLimiter(), async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) {
-      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    const parsed = adminChangePasswordRequestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Input password tidak valid.' });
     }
     const result = await storeRepo.changeAdminPassword(
-      String(req.body?.current ?? ''),
-      String(req.body?.next ?? ''),
+      parsed.data.current,
+      parsed.data.next,
+      auth.actor,
     );
     if (!result.ok) {
       return res.status(result.status ?? 400).json({ error: result.error });
@@ -243,30 +266,34 @@ export function mountAdminRoutes(app: express.Express): void {
     });
   });
 
-  // Admin dashboard state
+  // Admin dashboard state (dipagari permission dan di-scope per role).
   app.get('/api/admin/dashboard', async (req, res) => {
-    if (!verifyAdminHeader(req).ok) {
-      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
-    }
-    const [orders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    const canViewAll = rolesHavePermission(auth.roles, 'dashboard:all');
+    const isFieldOnly =
+      rolesHavePermission(auth.roles, 'field:view') &&
+      !rolesHavePermission(auth.roles, 'order:review') &&
+      !rolesHavePermission(auth.roles, 'production:view_queue');
+    const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
       storeRepo.getOrders(),
       storeRepo.getServices(true),
       storeRepo.getPromos(false),
       storeRepo.getReviews(false),
       storeRepo.getSettings(),
-      storeRepo.getAudits(60),
+      canViewAll ? storeRepo.getAudits(60) : Promise.resolve([]),
       storeRepo.getStudioUnreadMessageCounts(),
       storeRepo.getLatestProofStatusByOrder(),
     ]);
-    const customers = buildCustomerSummaries(orders);
+    const orders = isFieldOnly ? allOrders.filter((order) => order.workflow.field.enabled) : allOrders;
+    const customers = isFieldOnly ? [] : buildCustomerSummaries(orders);
     res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
   });
 
   // Mesin SPK: proyeksi tahap kanonik, gerbang, dan prioritas seluruh antrean.
   app.get('/api/admin/spk/engine', async (req, res) => {
-    if (!verifyAdminHeader(req).ok) {
-      return res.status(401).json({ error: 'Sesi admin berakhir. Silakan masuk kembali.' });
-    }
+    const auth = await checkAdminPermission(req, res, 'production:view_queue');
+    if (!auth) return;
     const [orders, proofStatus] = await Promise.all([
       storeRepo.getOrders(),
       storeRepo.getLatestProofStatusByOrder(),
@@ -324,7 +351,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.get('/api/admin/inventory', async (req, res) => {
-    if (!verifyAdminHeader(req).ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminAnyPermission(req, res, ['inventory:manage', 'production:view_queue']);
+    if (!auth) return;
     const [items, movements] = await Promise.all([
       storeRepo.getInventoryItems(),
       storeRepo.getInventoryMovements(100),
@@ -467,8 +495,8 @@ export function mountAdminRoutes(app: express.Express): void {
   });
 
   app.get('/api/admin/procurement', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'inventory:manage');
+    if (!auth) return;
     const [suppliers, purchaseOrders] = await Promise.all([
       storeRepo.getSuppliers(true),
       storeRepo.getPurchaseOrders(200),
@@ -760,15 +788,66 @@ export function mountAdminRoutes(app: express.Express): void {
     res.status(201).json({ order });
   });
 
-  // Admin update order
+  // Admin update order (RBAC per-field + validasi Zod + audit perubahan sensitif)
   app.patch('/api/admin/orders/:code', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    const parsedBody = adminOrderPatchRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? 'Perubahan pesanan tidak valid.' });
+    }
+    const body = parsedBody.data;
+    const workflowObj =
+      body.workflow && typeof body.workflow === 'object' && !Array.isArray(body.workflow)
+        ? (body.workflow as Record<string, unknown>)
+        : null;
+    const workflowKeys = workflowObj ? Object.keys(workflowObj) : [];
+    const touchesFieldOnly =
+      body.workflow !== undefined && workflowKeys.length === 1 && workflowKeys[0] === 'field';
+    const touchesPayment = body.paid !== undefined || body.payment_status !== undefined;
+    const touchesOrderReview =
+      body.status !== undefined ||
+      body.forceStatus !== undefined ||
+      body.price !== undefined ||
+      body.admin_note !== undefined ||
+      body.deadline_at !== undefined ||
+      body.order_type !== undefined ||
+      body.file_status !== undefined ||
+      body.spec_summary !== undefined ||
+      body.priority !== undefined ||
+      body.customer_notified !== undefined;
+    const touchesProduction = body.production_tasks !== undefined;
+    const touchesQc = body.qc !== undefined;
+    const touchesDesign = body.workflow !== undefined && !touchesFieldOnly;
+
+    if (touchesPayment && !rolesHavePermission(auth.roles, 'payment:confirm')) {
+      return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah status pembayaran.' });
+    }
+    if (touchesOrderReview && !rolesHavePermission(auth.roles, 'order:review')) {
+      return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah detail pesanan.' });
+    }
+    if (touchesProduction && !rolesHavePermission(auth.roles, 'production:update') && !rolesHavePermission(auth.roles, 'order:review')) {
+      return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah checklist produksi.' });
+    }
+    if (touchesQc && !rolesHavePermission(auth.roles, 'qc:manage')) {
+      return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah hasil QC.' });
+    }
+    if (touchesDesign && !rolesHavePermission(auth.roles, 'design:final_check')) {
+      return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah tahap desain/SPK.' });
+    }
+    if (touchesFieldOnly && !rolesHavePermission(auth.roles, 'field:update')) {
+      return res.status(403).json({ error: 'Akses ditolak: Anda tidak memiliki izin mengubah tugas lapangan.' });
+    }
+    if (!touchesPayment && !touchesOrderReview && !touchesProduction && !touchesQc && !touchesDesign && !touchesFieldOnly) {
+      if (!rolesHavePermission(auth.roles, 'order:review')) {
+        return res.status(403).json({ error: 'Akses ditolak: role Anda tidak memiliki izin untuk tindakan ini.' });
+      }
+    }
+
     const code = normalizeCode(req.params.code);
     const existing = await storeRepo.getOrderByCode(code);
     if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
 
-    const body = req.body ?? {};
     let nextProductionTasks: ProductionTask[] | undefined;
     if (body.production_tasks !== undefined) {
       const sanitized = sanitizeProductionTasks(
@@ -790,8 +869,12 @@ export function mountAdminRoutes(app: express.Express): void {
     const effectiveQc = nextQc ?? currentQc;
     let nextWorkflow: OrderWorkflow | undefined;
     if (body.workflow !== undefined) {
+      const safeWorkflowInput =
+        workflowObj && !rolesHavePermission(auth.roles, 'field:update')
+          ? Object.fromEntries(Object.entries(workflowObj).filter(([key]) => key !== 'field'))
+          : body.workflow;
       const parsed = sanitizeWorkflowPatch(
-        body.workflow,
+        safeWorkflowInput,
         existing.workflow,
         auth.actor,
         code,
@@ -811,7 +894,8 @@ export function mountAdminRoutes(app: express.Express): void {
       // Sengaja TIDAK bisa dilewati forceStatus (aturan uang). Pakai status bayar efektif
       // (body bila dikirim, kalau tidak nilai existing) agar simpan satu-kali tetap sah.
       const effectivePaid = typeof body.paid === 'boolean' ? body.paid : existing.paid;
-      const effectivePaymentStatus = body.payment_status ?? existing.payment_status;
+      // Kompatibilitas row lama: nilai 'paid' tetap diterima di runtime meski tidak masuk union PaymentReviewStatus.
+      const effectivePaymentStatus = (body.payment_status ?? existing.payment_status) as PaymentReviewStatus;
       const paymentBlocker =
         requestedStatus === 'dikerjakan' || requestedStatus === 'selesai'
           ? blokirMulaiProduksi({ paid: effectivePaid, payment_status: effectivePaymentStatus })
@@ -858,12 +942,12 @@ export function mountAdminRoutes(app: express.Express): void {
     const updated = await storeRepo.updateOrder(code, {
       status: body.status ? asStatus(String(body.status)) : undefined,
       paid: typeof body.paid === 'boolean' ? body.paid : undefined,
-      payment_status: body.payment_status,
+      payment_status: body.payment_status as PaymentReviewStatus | undefined,
       price:
         body.price !== undefined
           ? body.price === null || body.price === ''
             ? null
-            : Math.max(0, Number(body.price))
+            : Math.round(body.price)
           : undefined,
       admin_note: body.admin_note !== undefined ? String(body.admin_note) : undefined,
       deadline_at:
@@ -890,6 +974,38 @@ export function mountAdminRoutes(app: express.Express): void {
         'ORDER_STATUS_CHANGED',
         code,
         `${existing.status} -> ${updated.status}`,
+      );
+    }
+    if (existing.price !== updated.price) {
+      await storeRepo.addAudit(
+        auth.actor,
+        'ORDER_PRICE_CHANGED',
+        code,
+        `${existing.price ?? 'kosong'} -> ${updated.price ?? 'kosong'}`,
+      );
+    }
+    if (existing.paid !== updated.paid || existing.payment_status !== updated.payment_status) {
+      await storeRepo.addAudit(
+        auth.actor,
+        'ORDER_PAYMENT_CHANGED',
+        code,
+        `paid=${String(existing.paid)}->${String(updated.paid)}, payment_status=${existing.payment_status}->${updated.payment_status}`,
+      );
+    }
+    if ((existing.deadline_at ?? null) !== (updated.deadline_at ?? null)) {
+      await storeRepo.addAudit(
+        auth.actor,
+        'ORDER_DEADLINE_CHANGED',
+        code,
+        `${existing.deadline_at ?? 'kosong'} -> ${updated.deadline_at ?? 'kosong'}`,
+      );
+    }
+    if ((existing.priority ?? 'normal') !== (updated.priority ?? 'normal')) {
+      await storeRepo.addAudit(
+        auth.actor,
+        'ORDER_PRIORITY_CHANGED',
+        code,
+        `${existing.priority ?? 'normal'} -> ${updated.priority ?? 'normal'}`,
       );
     }
     await storeRepo.addAudit(
@@ -1070,16 +1186,43 @@ export function mountAdminRoutes(app: express.Express): void {
     res.json({ order: updated, pickup: updated.pickup });
   });
 
-  app.patch('/api/admin/orders/:code/design', async (req, res) => {
-    const auth = verifyAdminHeader(req);
-    if (!auth.ok) return res.status(401).json({ error: 'Unauthorized' });
-    const roles = await storeRepo.getAdminRoles(auth.actor).catch(() => ['OWNER']);
-    const canDesign = roles.some((r) => ['OWNER', 'ADMIN', 'DESIGNER'].includes(String(r).toUpperCase()));
-    if (!canDesign) return res.status(403).json({ error: 'Akses ditolak.' });
+  app.patch('/api/admin/orders/:code/field', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'field:update');
+    if (!auth) return;
+    const parsedBody = adminFieldPatchRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      return res.status(400).json({ error: parsedBody.error.issues[0]?.message ?? 'Data tugas lapangan tidak valid.' });
+    }
     const code = normalizeCode(req.params.code);
     const existing = await storeRepo.getOrderByCode(code);
     if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
-    const parsed = sanitizeWorkflowPatch(req.body?.workflow ?? {}, existing.workflow, auth.actor, code);
+    const parsed = sanitizeWorkflowPatch({ field: parsedBody.data.field }, existing.workflow, auth.actor, code);
+    if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
+    const updated = await storeRepo.updateOrder(code, { workflow: parsed });
+    if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    await storeRepo.addAudit(
+      auth.actor,
+      'ORDER_FIELD_UPDATED',
+      code,
+      `status_lapangan=${updated.workflow.field.status}`,
+    );
+    res.json({ order: updated });
+  });
+
+  app.patch('/api/admin/orders/:code/design', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'design:final_check');
+    if (!auth) return;
+    const code = normalizeCode(req.params.code);
+    const existing = await storeRepo.getOrderByCode(code);
+    if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });
+    const rawWorkflow =
+      req.body?.workflow && typeof req.body.workflow === 'object' && !Array.isArray(req.body.workflow)
+        ? (req.body.workflow as Record<string, unknown>)
+        : {};
+    const safeWorkflow = rolesHavePermission(auth.roles, 'field:update')
+      ? rawWorkflow
+      : Object.fromEntries(Object.entries(rawWorkflow).filter(([key]) => key !== 'field'));
+    const parsed = sanitizeWorkflowPatch(safeWorkflow, existing.workflow, auth.actor, code);
     if (typeof parsed === 'string') return res.status(400).json({ error: parsed });
     const updated = await storeRepo.updateOrder(code, { workflow: parsed });
     if (!updated) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });

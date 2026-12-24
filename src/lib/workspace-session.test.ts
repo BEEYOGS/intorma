@@ -16,9 +16,10 @@ test('OWNER boleh membuka semua workspace, role lain hanya miliknya', () => {
   assert.deepEqual(getAllowedWorkspaceRoles([]), ['OWNER']);
 
   const semua = getAvailableWorkspaces(getAllowedWorkspaceRoles(['OWNER']));
-  assert.equal(semua.length, 5);
+  assert.equal(semua.length, 6);
   assert.deepEqual(semua.map((ws) => ws.key), [...ROLE_KEYS]);
   assert.equal(semua.find((ws) => ws.key === 'PRODUCTION')?.href, '/admin');
+  assert.equal(semua.find((ws) => ws.key === 'FIELD_TEAM')?.href, '/admin/lapangan');
   assert.deepEqual(getAvailableWorkspaces(['PRODUCTION']).map((ws) => ws.key), ['PRODUCTION']);
 });
 

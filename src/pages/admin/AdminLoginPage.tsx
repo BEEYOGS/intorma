@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, Boxes, Crown, Eye, EyeOff, Lock, PenTool, Printer, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Boxes, Crown, Eye, EyeOff, Lock, PenTool, Printer, ShieldCheck, Truck } from 'lucide-react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
 import {
@@ -19,9 +19,10 @@ const ROLE_ICONS: Record<RoleKey, React.ComponentType<{ className?: string }>> =
   DESIGNER: PenTool,
   PRODUCTION: Printer,
   INVENTORY_QC: Boxes,
+  FIELD_TEAM: Truck,
 };
 
-const ROLE_ORDER: RoleKey[] = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC'];
+const ROLE_ORDER: RoleKey[] = ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC', 'FIELD_TEAM'];
 
 export function AdminLoginPage() {
   const { navigate } = useApp();

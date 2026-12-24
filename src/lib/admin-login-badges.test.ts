@@ -11,7 +11,7 @@ const page = fs.readFileSync(
 );
 
 test('halaman login admin menampilkan badge per divisi', () => {
-  for (const role of ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC']) {
+  for (const role of ['OWNER', 'ADMIN', 'DESIGNER', 'PRODUCTION', 'INVENTORY_QC', 'FIELD_TEAM']) {
     assert.match(page, new RegExp(role), `role ${role} harus muncul`);
   }
   assert.match(page, /ROLE_LABELS\[role\]/);
@@ -32,4 +32,5 @@ test('setiap badge memakai ikon peran yang sama dengan sidebar', () => {
   assert.match(page, /PenTool/);
   assert.match(page, /Printer/);
   assert.match(page, /Boxes/);
+  assert.match(page, /Truck/);
 });
