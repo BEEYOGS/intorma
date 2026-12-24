@@ -41,6 +41,53 @@ export default function AdminOrdersPage() {
   const [proofLink, setProofLink] = useState('');
   const [proofNote, setProofNote] = useState('');
   const [proofQuota, setProofQuota] = useState('3');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkStatus, setBulkStatus] = useState('dikerjakan');
+  const [bulkRunning, setBulkRunning] = useState(false);
+
+  const toggleSelect = (code: string) => {
+    setSelected((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+  };
+
+  const runBulk = async (action: 'mark_paid' | 'set_status') => {
+    if (selected.length === 0 || bulkRunning) return;
+    setBulkRunning(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch('/api/admin/orders/bulk', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${getNextAdminToken()}`,
+        },
+        body: JSON.stringify(
+          action === 'mark_paid'
+            ? { codes: selected, action }
+            : { codes: selected, action, status: bulkStatus },
+        ),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        updated?: number;
+        failed?: string[];
+        error?: string;
+      };
+      if (!res.ok) throw new Error(json.error || `Gagal (${res.status})`);
+      setNotice(
+        `Bulk selesai: ${json.updated ?? 0} diperbarui${
+          json.failed?.length ? `, ${json.failed.length} gagal` : ''
+        }.`,
+      );
+      setSelected([]);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menjalankan aksi massal.');
+    } finally {
+      setBulkRunning(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -308,13 +355,69 @@ export default function AdminOrdersPage() {
         </form>
       )}
 
+      {selected.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-4 py-2.5 text-xs">
+          <span className="font-semibold text-[var(--accent-on-soft)]">
+            {selected.length} pesanan dipilih
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkRunning}
+              onClick={() => void runBulk('mark_paid')}
+              className="min-h-8 cursor-pointer rounded-md bg-[var(--accent)] px-3 font-semibold text-[var(--on-accent)] disabled:opacity-50"
+            >
+              Tandai Lunas
+            </button>
+            <Select
+              aria-label="Status bulk"
+              size="sm"
+              value={bulkStatus}
+              onChange={(e) => setBulkStatus(e.target.value)}
+              className="w-36"
+            >
+              <option value="menunggu">Menunggu</option>
+              <option value="dikerjakan">Dikerjakan</option>
+              <option value="revisi">Revisi</option>
+              <option value="selesai">Selesai</option>
+              <option value="batal">Batal</option>
+            </Select>
+            <button
+              type="button"
+              disabled={bulkRunning}
+              onClick={() => void runBulk('set_status')}
+              className="min-h-8 cursor-pointer rounded-md border border-[var(--border-strong)] bg-[var(--bg)] px-3 font-medium disabled:opacity-50"
+            >
+              Terapkan Status
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelected([])}
+              className="min-h-8 cursor-pointer px-2 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-sm text-[var(--text-muted)]">Memuat pesanan…</p>
       ) : (
         <div className="card overflow-x-auto">
-          <table className="w-full min-w-[720px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[760px] border-collapse text-left text-xs">
             <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
               <tr>
+                <th className="w-9 px-3 py-2.5">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua pesanan"
+                    checked={filtered.length > 0 && selected.length === filtered.length}
+                    onChange={(e) =>
+                      setSelected(e.target.checked ? filtered.map((o) => o.code) : [])
+                    }
+                  />
+                </th>
                 <th className="px-3 py-2.5">Kode</th>
                 <th className="px-3 py-2.5">Pelanggan</th>
                 <th className="px-3 py-2.5">Layanan</th>
@@ -327,6 +430,14 @@ export default function AdminOrdersPage() {
             <tbody className="divide-y divide-[var(--border)]">
               {filtered.map((o) => (
                 <tr key={o.code}>
+                  <td className="px-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Pilih ${o.code}`}
+                      checked={selected.includes(o.code)}
+                      onChange={() => toggleSelect(o.code)}
+                    />
+                  </td>
                   <td className="px-3 py-2.5 font-mono font-medium">
                     <Link href={`/admin/pesanan/${o.code}`} className="text-[var(--accent)] hover:underline">
                       {o.code}

@@ -5,6 +5,7 @@ import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 import { rupiah } from '../../../src/lib/format';
+import { slugifyId } from '../../../src/lib/slugify';
 import type { Service, ServiceCategory } from '../../../src/lib/types';
 
 function authHeaders(): HeadersInit {
@@ -153,7 +154,11 @@ export default function AdminLayananPage() {
         <input
           required
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            const nextName = e.target.value;
+            setName(nextName);
+            if (!id || id === slugifyId(name)) setId(slugifyId(nextName));
+          }}
           placeholder="Nama layanan"
           className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
         />

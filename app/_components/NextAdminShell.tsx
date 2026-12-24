@@ -59,6 +59,7 @@ export function NextAdminShell({
   const [roles, setRoles] = useState<string[]>([]);
   const [checking, setChecking] = useState(true);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [unreadTotal, setUnreadTotal] = useState(0);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -89,6 +90,12 @@ export function NextAdminShell({
         const json = (await res.json()) as { actor: string; roles: string[] };
         setActor(json.actor);
         setRoles(json.roles ?? []);
+        fetch('/api/notifications/unread', { headers: { authorization: `Bearer ${token}` } })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((u: { total?: number } | null) => {
+            if (alive && u && typeof u.total === 'number') setUnreadTotal(u.total);
+          })
+          .catch(() => undefined);
       })
       .catch(() => {
         if (alive) router.replace('/admin/login');
@@ -177,7 +184,18 @@ export function NextAdminShell({
                 }`}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
+                <span className="flex-1">{label}</span>
+                {href === '/admin/pesan' && unreadTotal > 0 && (
+                  <span
+                    className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                      active
+                        ? 'bg-black/20 text-[var(--on-accent)]'
+                        : 'bg-[var(--accent)] text-[var(--on-accent)]'
+                    }`}
+                  >
+                    {unreadTotal > 99 ? '99+' : unreadTotal}
+                  </span>
+                )}
               </Link>
             );
           })}
