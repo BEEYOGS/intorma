@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
+import { Download, RefreshCw, Send } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../_components/NextAdminShell';
 import { rupiah, tanggalJam } from '../../src/lib/format';
 import type { Order } from '../../src/lib/types';
@@ -13,6 +13,11 @@ export default function AdminOrdersPage() {
   const [payFilter, setPayFilter] = useState('semua');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [proofTarget, setProofTarget] = useState<string | null>(null);
+  const [proofLink, setProofLink] = useState('');
+  const [proofNote, setProofNote] = useState('');
+  const [proofQuota, setProofQuota] = useState('3');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,6 +71,51 @@ export default function AdminOrdersPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const togglePaid = async (order: Order) => {
+    setError('');
+    setNotice('');
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(order.code)}`, {
+      method: 'PATCH',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${getNextAdminToken()}`,
+      },
+      body: JSON.stringify({ paid: !order.paid, payment_status: !order.paid ? 'approved' : 'none' }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setError(json.error || 'Gagal memperbarui status bayar.');
+      return;
+    }
+    setNotice(`Status bayar ${order.code} diperbarui.`);
+    await load();
+  };
+
+  const publishProof = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!proofTarget) return;
+    setError('');
+    setNotice('');
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(proofTarget)}/proofs`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${getNextAdminToken()}`,
+      },
+      body: JSON.stringify({ fileLink: proofLink, note: proofNote, revisionQuota: Number(proofQuota) }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string; approvalUrl?: string };
+    if (!res.ok) {
+      setError(json.error || 'Gagal menerbitkan link ACC.');
+      return;
+    }
+    const fullUrl = json.approvalUrl ? `${window.location.origin}${json.approvalUrl}` : '';
+    setNotice(fullUrl ? `Link ACC diterbitkan: ${fullUrl}` : 'Proof berhasil diterbitkan.');
+    setProofTarget(null);
+    setProofLink('');
+    setProofNote('');
+  };
+
   return (
     <NextAdminShell title="Pesanan">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -109,7 +159,47 @@ export default function AdminOrdersPage() {
         </select>
       </div>
 
+      {notice && <p className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)] break-all">{notice}</p>}
       {error && <p className="text-sm text-[var(--danger-fg)]">{error}</p>}
+
+      {proofTarget && (
+        <form onSubmit={publishProof} className="card space-y-3 p-4">
+          <p className="text-sm font-semibold">Terbitkan Link ACC Desain — {proofTarget}</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <input
+              required
+              type="url"
+              value={proofLink}
+              onChange={(e) => setProofLink(e.target.value)}
+              placeholder="URL mockup (https://drive.google.com/...)"
+              className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs sm:col-span-2"
+            />
+            <input
+              type="number"
+              min={0}
+              max={20}
+              value={proofQuota}
+              onChange={(e) => setProofQuota(e.target.value)}
+              placeholder="Kuota revisi"
+              className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+            />
+          </div>
+          <input
+            value={proofNote}
+            onChange={(e) => setProofNote(e.target.value)}
+            placeholder="Catatan studio untuk pelanggan (opsional)"
+            className="min-h-10 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+          />
+          <div className="flex gap-2">
+            <button type="submit" className="min-h-9 rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] cursor-pointer">
+              Terbitkan Link ACC
+            </button>
+            <button type="button" onClick={() => setProofTarget(null)} className="min-h-9 rounded-md border border-[var(--border)] px-3 text-xs cursor-pointer">
+              Batal
+            </button>
+          </div>
+        </form>
+      )}
 
       {loading ? (
         <p className="text-sm text-[var(--text-muted)]">Memuat pesanan…</p>
@@ -124,7 +214,7 @@ export default function AdminOrdersPage() {
                 <th className="px-3 py-2.5">Status</th>
                 <th className="px-3 py-2.5">Bayar</th>
                 <th className="px-3 py-2.5">Total</th>
-                <th className="px-3 py-2.5">SPK PDF</th>
+                <th className="px-3 py-2.5">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
@@ -138,19 +228,35 @@ export default function AdminOrdersPage() {
                   <td className="px-3 py-2.5">{o.service_label}</td>
                   <td className="px-3 py-2.5 uppercase font-mono text-[11px]">{o.status}</td>
                   <td className="px-3 py-2.5">
-                    <span className={o.paid ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'}>
+                    <button
+                      type="button"
+                      onClick={() => void togglePaid(o)}
+                      className={`cursor-pointer hover:underline ${o.paid ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'}`}
+                    >
                       {o.paid ? 'Lunas' : 'Belum'}
-                    </span>
+                    </button>
                   </td>
                   <td className="px-3 py-2.5 font-mono">{o.price != null ? rupiah(o.price) : '-'}</td>
                   <td className="px-3 py-2.5">
-                    <button
-                      type="button"
-                      onClick={() => void downloadSpk(o.code)}
-                      className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
-                    >
-                      <Download className="size-3" /> PDF
-                    </button>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void downloadSpk(o.code)}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+                      >
+                        <Download className="size-3" /> PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProofTarget(o.code);
+                          setNotice('');
+                        }}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+                      >
+                        <Send className="size-3" /> ACC
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
