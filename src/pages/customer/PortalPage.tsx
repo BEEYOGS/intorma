@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Bell, Download, LogOut, MessageSquare, RotateCw, Search } from 'lucide-react';
+import { ArrowRight, Bell, Download, LogOut, MessageSquare, RotateCw, Search } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';

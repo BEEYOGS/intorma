@@ -28,7 +28,7 @@ import {
   Wallet,
   Wand2,
   Wrench,
-} from 'lucide-react';
+} from '../ui/d2-icons';
 
 export type AdminNavKey =
   | 'owner'

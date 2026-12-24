@@ -8,7 +8,7 @@ import { INITIAL_SERVICES } from '../src/lib/catalog-data';
 const dataDir = await mkdtemp(join(tmpdir(), 'intorma-payment-store-test-'));
 process.env.INTORMA_DATA_DIR = dataDir;
 process.env.DATABASE_URL = '';
-process.env.NODE_ENV = 'test';
+(process.env as Record<string, string | undefined>).NODE_ENV = 'test';
 
 const { storeRepo } = await import('./store');
 

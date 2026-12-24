@@ -21,7 +21,7 @@ import {
   Sun,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
 import { getSavedCustomer } from '../../lib/api';
 import { InboxButtons } from './InboxButtons';
@@ -244,7 +244,7 @@ export function Header() {
           >
             <Heart
               aria-hidden="true"
-              className={favorites.length > 0 ? 'size-[18px] fill-current text-[var(--brand-3)]' : 'size-[18px]'}
+              className={favorites.length > 0 ? 'size-[18px] [&_path]:fill-current text-[var(--brand-3)]' : 'size-[18px]'}
             />
             {favorites.length > 0 && (
               <span
@@ -539,7 +539,7 @@ export function Header() {
               >
                 <Heart
                   aria-hidden="true"
-                  className={favorites.length > 0 ? 'size-4 fill-current text-[var(--brand-3)]' : 'size-4'}
+                  className={favorites.length > 0 ? 'size-4 [&_path]:fill-current text-[var(--brand-3)]' : 'size-4'}
                 />
                 Favorit
                 {favorites.length > 0 && (

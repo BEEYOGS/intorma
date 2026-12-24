@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Trash2,
   Wifi,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import buildInfo from 'virtual:build-info';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';

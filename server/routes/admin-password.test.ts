@@ -10,7 +10,7 @@ const dataDir = await mkdtemp(join(tmpdir(), 'intorma-password-test-'));
 process.env.INTORMA_DATA_DIR = dataDir;
 process.env.DATABASE_URL = '';
 process.env.LOG_LEVEL = 'error';
-process.env.NODE_ENV = 'test';
+(process.env as Record<string, string | undefined>).NODE_ENV = 'test';
 process.env.ADMIN_SECRET = 'test-secret-panjang-untuk-uji-32-karakter';
 delete process.env.ADMIN_PASSWORD;
 

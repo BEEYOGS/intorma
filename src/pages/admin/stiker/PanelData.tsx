@@ -9,7 +9,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
-} from 'lucide-react';
+} from '../../../components/ui/d2-icons';
 import { Button } from '../../../components/ui/Button';
 import { Select } from '../../../components/ui/Input';
 import type { ParsedSheetResult } from '../../../lib/sticker/impor-nama';

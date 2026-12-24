@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, AlertTriangle } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { Select } from '../../src/components/ui/Input';
 import { evaluatePrintPreflight } from '../../src/lib/print-preflight';

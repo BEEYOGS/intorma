@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Calculator, ClipboardList, Search, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Calculator, ClipboardList, Search, ShieldCheck } from '../src/components/ui/d2-icons-client';
 import { NextShell } from './_components/NextShell';
 import { storeRepo } from '../server/store';
 import { rupiah } from '../src/lib/format';

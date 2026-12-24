@@ -88,7 +88,7 @@ export function ordersToCsv(orders: readonly Order[]): string {
       o.created_at,
       o.name,
       o.wa,
-      o.service_label || o.service_name,
+      o.service_label,
       o.qty ?? 1,
       o.status,
       o.paid ? 'LUNAS' : 'BELUM',

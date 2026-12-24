@@ -1,4 +1,4 @@
-import { ArrowRight, MessageSquare } from 'lucide-react';
+import { ArrowRight, MessageSquare } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { ChatWorkspace } from '../../components/chat/ChatWorkspace';
 import { AppLink } from '../../lib/router';

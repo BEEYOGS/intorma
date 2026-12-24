@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Search,
   X,
-} from 'lucide-react';
+} from '../ui/d2-icons';
 import { api } from '../../lib/api';
 import { formatWaDisplay } from '../../lib/format';
 import { messageTime } from '../../lib/messages';

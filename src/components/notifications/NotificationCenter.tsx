@@ -9,7 +9,7 @@ import {
   MessageSquare,
   Package,
   Settings2,
-} from 'lucide-react';
+} from '../ui/d2-icons';
 import { api } from '../../lib/api';
 import {
   DEFAULT_QUIET_END,

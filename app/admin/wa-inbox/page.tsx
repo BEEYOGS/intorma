@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, RefreshCw, Send } from 'lucide-react';
+import { Copy, RefreshCw, Send } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { WA_QUICK_REPLIES } from '../../../src/lib/wa-quick-replies';
 import { tanggalJam } from '../../../src/lib/format';

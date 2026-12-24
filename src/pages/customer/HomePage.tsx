@@ -12,7 +12,7 @@ import {
   Star,
   Truck,
   Wallet,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
 import { priceLabel } from '../../lib/pricing';
 import { FAQS } from '../../lib/catalog-data';
@@ -135,7 +135,7 @@ function Stars({ value, className = 'size-3.5' }: { value: number; className?: s
               className="absolute inset-y-0 left-0 overflow-hidden"
               style={{ width: level === 0.5 ? '50%' : '100%' }}
             >
-              <Star className={className + ' fill-[var(--star)] text-[var(--star)]'} />
+              <Star className={className + ' [&_path]:fill-[var(--star)] text-[var(--star)]'} />
             </span>
           )}
         </span>

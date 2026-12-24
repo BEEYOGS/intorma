@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Download, Plus, Trash2, Upload } from 'lucide-react';
+import { Download, Plus, Trash2, Upload } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 import { parseRosterCsv } from '../../../src/lib/csv-roster';

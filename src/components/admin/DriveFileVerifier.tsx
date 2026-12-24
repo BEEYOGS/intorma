@@ -10,7 +10,7 @@ import {
   RefreshCw,
   ShieldCheck,
   XCircle,
-} from 'lucide-react';
+} from '../ui/d2-icons';
 import { api } from '../../lib/api';
 import { useToast } from '../ui/Toast';
 import type { DriveVerifyResult, Order } from '../../lib/types';

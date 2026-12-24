@@ -9,7 +9,7 @@ import {
   Plus,
   Sparkles,
   Trash2,
-} from 'lucide-react';
+} from './d2-icons';
 import { api } from '../../lib/api';
 import type { Order, ProductionTask } from '../../lib/types';
 import {

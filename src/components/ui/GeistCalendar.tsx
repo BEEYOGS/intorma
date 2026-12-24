@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Zap } from './d2-icons';
 import { Select } from './Input';
 import {
   WEEKDAYS_SHORT_MON_ID,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Copy } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
 import { parseWaOrderText } from '../../../src/lib/wa-order-parser';
 import { formatSlaCountdown } from '../../../src/lib/sla-countdown';

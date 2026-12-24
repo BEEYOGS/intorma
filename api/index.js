@@ -550,13 +550,20 @@ function getEnv() {
 		vercelProductionUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL,
 		vercelUrl: process.env.VERCEL_URL
 	});
+	const gowaBaseUrl = (process.env.GOWA_BASE_URL || process.env.GOWA_URL || "").trim().replace(/\/+$/, "");
+	const gowaUsername = (process.env.GOWA_USERNAME || process.env.GOWA_USER || "").trim();
+	const gowaPassword = (process.env.GOWA_PASSWORD || process.env.GOWA_PASS || "").trim();
+	const gowaDeviceId = (process.env.GOWA_DEVICE_ID || "").trim();
 	const waProvider = resolveWaProvider({
 		waProvider: process.env.WA_PROVIDER,
 		fonnteToken: process.env.FONNTE_TOKEN,
 		metaToken: process.env.META_WA_TOKEN,
 		metaPhoneId: process.env.META_WA_PHONE_ID,
 		openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
-		openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
+		openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY,
+		gowaBaseUrl,
+		gowaUsername,
+		gowaPassword
 	});
 	const waConfigured = isWaConfigured({
 		waProvider: process.env.WA_PROVIDER,
@@ -564,7 +571,10 @@ function getEnv() {
 		metaToken: process.env.META_WA_TOKEN,
 		metaPhoneId: process.env.META_WA_PHONE_ID,
 		openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
-		openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY
+		openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY,
+		gowaBaseUrl,
+		gowaUsername,
+		gowaPassword
 	});
 	const midtrans = midtransConfiguration(process.env.MIDTRANS_SERVER_KEY, process.env.MIDTRANS_IS_PRODUCTION);
 	const midtransClientKey = (process.env.MIDTRANS_CLIENT_KEY || process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "").trim();
@@ -624,10 +634,10 @@ function getEnv() {
 		openwaBaseUrl: (process.env.OPENWA_BASE_URL || process.env.OPENWA_URL || "").trim().replace(/\/+$/, ""),
 		openwaApiKey: (process.env.OPENWA_API_KEY || process.env.OPENWA_KEY || "").trim(),
 		openwaSession: (process.env.OPENWA_SESSION || "intorma").trim(),
-		gowaBaseUrl: (process.env.GOWA_BASE_URL || process.env.GOWA_URL || "").trim().replace(/\/+$/, ""),
-		gowaUsername: (process.env.GOWA_USERNAME || process.env.GOWA_USER || "").trim(),
-		gowaPassword: (process.env.GOWA_PASSWORD || process.env.GOWA_PASS || "").trim(),
-		gowaDeviceId: (process.env.GOWA_DEVICE_ID || "").trim(),
+		gowaBaseUrl,
+		gowaUsername,
+		gowaPassword,
+		gowaDeviceId,
 		midtrans,
 		midtransClientKey,
 		midtransClientKeyConfigured: Boolean(midtransClientKey),
@@ -9172,8 +9182,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "cbed5f13",
-		builtAt: "2026-12-24T03:41:50.648Z",
+		commit: "5ae3bb47",
+		builtAt: "2026-12-24T12:43:01.543Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -9438,7 +9448,7 @@ async function lookupWhatsAppStatus() {
 		sessionStatus: null,
 		device: null,
 		latencyMs: 0,
-		error: env.waProvider === "fonnte" ? "FONNTE_TOKEN belum diisi." : env.waProvider === "cloud" ? "META_WA_TOKEN atau META_WA_PHONE_ID belum diisi." : "OPENWA_BASE_URL atau OPENWA_API_KEY belum diisi."
+		error: env.waProvider === "fonnte" ? "FONNTE_TOKEN belum diisi." : env.waProvider === "cloud" ? "META_WA_TOKEN atau META_WA_PHONE_ID belum diisi." : env.waProvider === "gowa" ? "GOWA_BASE_URL, GOWA_USERNAME, atau GOWA_PASSWORD belum diisi." : "OPENWA_BASE_URL atau OPENWA_API_KEY belum diisi."
 	};
 	if (env.waProvider === "fonnte") try {
 		const response = await fetch(`${FONNTE_BASE}/device`, {
@@ -9496,21 +9506,59 @@ async function lookupWhatsAppStatus() {
 		};
 	}
 	if (env.waProvider === "gowa") try {
-		const headers = {};
-		if (env.gowaUsername && env.gowaPassword) headers.Authorization = "Basic " + Buffer.from(env.gowaUsername + ":" + env.gowaPassword).toString("base64");
-		if (env.gowaDeviceId) headers["X-Device-Id"] = env.gowaDeviceId;
-		const response = await fetch(env.gowaBaseUrl + "/health", {
+		const headers = buildGowaHeaders(env);
+		const deviceId = encodeURIComponent(env.gowaDeviceId || env.adminWaNumber);
+		const v10 = await fetch(`${env.gowaBaseUrl}/devices/${deviceId}/status`, {
+			headers,
+			signal: AbortSignal.timeout(6e3)
+		}).catch(() => null);
+		if (v10?.ok) {
+			const r = (await v10.json().catch(() => null))?.results;
+			const ready = Boolean(r?.is_logged_in && r?.is_connected);
+			return {
+				configured: true,
+				provider: "gowa",
+				reachable: true,
+				sessionStatus: ready ? "ready" : r?.is_logged_in ? "connecting" : "needs_qr",
+				device: r?.jid || r?.device_id || env.gowaDeviceId || env.adminWaNumber,
+				latencyMs: Date.now() - startedAt,
+				error: ready ? void 0 : "Server GoWA aktif, menunggu tautan perangkat WhatsApp."
+			};
+		}
+		const response = await fetch(`${env.gowaBaseUrl}/app/devices`, {
+			headers,
+			signal: AbortSignal.timeout(6e3)
+		});
+		if (response.ok) {
+			const payload = await response.json().catch(() => null);
+			const devices = Array.isArray(payload?.results) ? payload.results : [];
+			const matched = devices.find((d) => [
+				d.device,
+				d.jid,
+				d.name
+			].some((val) => String(val ?? "").includes(env.gowaDeviceId || env.adminWaNumber))) ?? devices[0];
+			return {
+				configured: true,
+				provider: "gowa",
+				reachable: true,
+				sessionStatus: matched ? "ready" : "needs_qr",
+				device: matched?.device || matched?.jid || env.gowaDeviceId || env.adminWaNumber,
+				latencyMs: Date.now() - startedAt,
+				error: matched ? void 0 : "Server GoWA aktif, tetapi nomor belum login QR."
+			};
+		}
+		const fallback = await fetch(`${env.gowaBaseUrl}/health`, {
 			headers,
 			signal: AbortSignal.timeout(5e3)
 		});
 		return {
 			configured: true,
 			provider: "gowa",
-			reachable: response.ok,
-			sessionStatus: response.ok ? "ready" : null,
-			device: env.gowaDeviceId || "gowa",
+			reachable: fallback.ok,
+			sessionStatus: fallback.ok ? "needs_qr" : null,
+			device: env.gowaDeviceId || env.adminWaNumber,
 			latencyMs: Date.now() - startedAt,
-			error: response.ok ? void 0 : "HTTP " + response.status
+			error: fallback.ok ? "Server GoWA aktif, cek tautan perangkat." : `HTTP ${response.status}`
 		};
 	} catch (err) {
 		return {
@@ -9518,7 +9566,7 @@ async function lookupWhatsAppStatus() {
 			provider: "gowa",
 			reachable: false,
 			sessionStatus: null,
-			device: env.gowaDeviceId || "gowa",
+			device: env.gowaDeviceId || env.adminWaNumber,
 			latencyMs: Date.now() - startedAt,
 			error: err instanceof Error ? err.message : "GoWA tidak terjangkau."
 		};
@@ -9564,6 +9612,12 @@ function verifyMetaSignature(rawBody, signatureHeader) {
 	const a = Buffer.from(signatureHeader);
 	const b = Buffer.from(expected);
 	return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function buildGowaHeaders(env) {
+	const headers = {};
+	if (env.gowaUsername && env.gowaPassword) headers.Authorization = "Basic " + Buffer.from(`${env.gowaUsername}:${env.gowaPassword}`).toString("base64");
+	if (env.gowaDeviceId) headers["X-Device-Id"] = env.gowaDeviceId;
+	return headers;
 }
 // src/lib/quiet-hours-window.ts
 init_quiet_hours();
@@ -11036,6 +11090,20 @@ function mountOrderRoutes(app) {
 		res.json({ order });
 	});
 }
+// src/lib/midtrans-diag.ts
+/**
+* Helper diagnosa kode error Midtrans Core API menjadi saran perbaikan bahasa Indonesia.
+*/
+function diagnoseMidtransError(statusCode, message) {
+	const code = String(statusCode ?? "").trim();
+	const msg = String(message ?? "").toLowerCase();
+	if (code === "401" || msg.includes("access denied") || msg.includes("unauthorized")) return "Periksa kecocokan MIDTRANS_SERVER_KEY dengan MIDTRANS_IS_PRODUCTION (Production vs Sandbox).";
+	if (code === "402" || msg.includes("payment channel is not activated")) return "Channel pembayaran (QRIS/VA) belum diaktifkan di Dashboard Midtrans.";
+	if (code === "406" || msg.includes("duplicate")) return "Order ID duplikat di Midtrans; coba buat ulang tagihan baru.";
+	if (code === "400" && msg.includes("phone")) return "Format nomor telepon pelanggan tidak valid.";
+	if (code === "500" || code === "503") return "Layanan Midtrans sedang mengalami gangguan sementara; coba lagi sebentar.";
+	return "";
+}
 // server/gateways/midtrans.ts
 init_env();
 init_gateway_config();
@@ -11078,6 +11146,8 @@ async function createMidtransCharge(order, method, attempt = 1) {
 	const meta = GATEWAY_PAYMENT_METHODS.find((m) => m.id === method);
 	if (!meta) throw new Error("Metode pembayaran gateway tidak dikenal.");
 	const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
+	const safeName = (order.name || "Pelanggan").trim().slice(0, 50) || "Pelanggan";
+	const safePhone = normalizeWA(order.wa || "");
 	const body = {
 		payment_type: meta.kind === "qris" ? "qris" : "bank_transfer",
 		transaction_details: {
@@ -11085,8 +11155,8 @@ async function createMidtransCharge(order, method, attempt = 1) {
 			gross_amount: Math.round(order.price)
 		},
 		customer_details: {
-			first_name: order.name,
-			phone: order.wa
+			first_name: safeName,
+			...safePhone ? { phone: safePhone } : {}
 		},
 		custom_expiry: {
 			expiry_duration: EXPIRY_MINUTES,
@@ -11109,7 +11179,8 @@ async function createMidtransCharge(order, method, attempt = 1) {
 	const data = await response.json().catch(() => null);
 	if (!response.ok || !data?.transaction_id || !data.transaction_status) {
 		const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
-		throw new Error(`Midtrans menolak permintaan: ${detail}`);
+		const hint = diagnoseMidtransError(data?.status_code, detail);
+		throw new Error(`Midtrans menolak permintaan: ${detail}${hint ? ` (${hint})` : ""}`);
 	}
 	const qrString = data.qr_string;
 	let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;

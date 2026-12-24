@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
   Truck,
-} from 'lucide-react';
+} from './d2-icons';
 import { api } from '../../lib/api';
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import type { DesignStage, FieldStatus, Order, OrderWorkflow, ProofStatus } from '../../lib/types';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, ShieldCheck } from 'lucide-react';
+import { Download, ShieldCheck } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 import { ROLE_KEYS, type RoleKey } from '../../../src/lib/rbac';

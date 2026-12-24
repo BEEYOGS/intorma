@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ClipboardList, Repeat2, X } from 'lucide-react';
+import { ClipboardList, Repeat2, X } from '../../../components/ui/d2-icons';
 import { Button } from '../../../components/ui/Button';
 import { FormField, Input, Textarea } from '../../../components/ui/Input';
 import { cleanStickerText } from '../../../lib/sticker/fit-teks';

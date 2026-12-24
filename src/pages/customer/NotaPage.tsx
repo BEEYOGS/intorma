@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer } from '../../components/ui/d2-icons';
 import { QRCodeSVG } from 'qrcode.react';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getSavedCustomer } from '../../lib/api';

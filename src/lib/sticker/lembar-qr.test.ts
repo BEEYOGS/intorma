@@ -270,7 +270,7 @@ test('jarakMm dihormati: kolom berikutnya digeser sebesar jarak yang diminta', (
   );
   assert.equal(h.jumlah, 2);
 
-  const xs = [];
+  const xs: number[] = [];
   for (const m of h.svg.matchAll(/<g transform="translate\(([\d.]+) [\d.]+/g)) {
     xs.push(Number(m[1]));
   }

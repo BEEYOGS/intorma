@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Copy, Download, QrCode } from 'lucide-react';
+import { Copy, Download, QrCode } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 

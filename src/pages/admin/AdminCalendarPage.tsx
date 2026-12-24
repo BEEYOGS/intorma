@@ -6,7 +6,7 @@ import {
   Search,
   Sparkles,
   Timer,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';

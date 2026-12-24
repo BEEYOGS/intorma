@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, Star } from 'lucide-react';
+import { Send, Star } from './d2-icons';
 import { api } from '../../lib/api';
 import { Button } from './Button';
 import { FormField, Input, Textarea } from './Input';
@@ -94,7 +94,7 @@ export function ReviewForm({
                 aria-hidden="true"
                 className={`size-5 ${
                   star <= rating
-                    ? 'fill-[var(--warning)] text-[var(--warning)]'
+                    ? '[&_path]:fill-[var(--warning)] text-[var(--warning)]'
                     : 'text-[var(--border-strong)]'
                 }`}
               />

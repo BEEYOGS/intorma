@@ -20,7 +20,7 @@ process.env.INTORMA_DATA_DIR = dataDir;
 process.env.DATABASE_URL = '';
 process.env.INTORMA_ALLOW_EPHEMERAL_STORE = '1';
 process.env.LOG_LEVEL = 'error';
-process.env.NODE_ENV = 'production';
+(process.env as Record<string, string | undefined>).NODE_ENV = 'production';
 delete process.env.VAPID_PUBLIC_KEY;
 delete process.env.VAPID_PRIVATE_KEY;
 delete process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;

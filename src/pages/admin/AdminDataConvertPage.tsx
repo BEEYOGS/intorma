@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Download, FileSpreadsheet, Table2, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, Table2, Upload } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { useToast } from '../../components/ui/Toast';

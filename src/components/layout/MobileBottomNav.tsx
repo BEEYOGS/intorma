@@ -1,12 +1,12 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Calculator, Home, LayoutGrid, PackageSearch, PlusSquare, type LucideIcon } from 'lucide-react';
+import { Calculator, Home, LayoutGrid, PackageSearch, PlusSquare, type IconComponent } from '../ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
 
 interface MobileTab {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: IconComponent;
   match: (path: string) => boolean;
   /** Opsional: dipakai bila label visualnya ambigu bagi pembaca layar. */
   ariaLabel?: string;

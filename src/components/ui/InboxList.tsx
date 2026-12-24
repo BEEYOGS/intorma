@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MessageCircle, RefreshCw } from 'lucide-react';
+import { MessageCircle, RefreshCw } from './d2-icons';
 import { api } from '../../lib/api';
 import { relativeTimeLabel } from '../../lib/live-time';
 import { useLiveNow } from '../../lib/use-live-now';

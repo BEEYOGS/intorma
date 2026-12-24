@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, ExternalLink, Lock, RotateCcw } from 'lucide-react';
+import { CheckCircle2, ExternalLink, Lock, RotateCcw } from '../../src/components/ui/d2-icons';
 import type { PublicApprovalResponse } from '../../src/lib/types';
 
 export function NextApprovalClient({ token }: { token: string }) {

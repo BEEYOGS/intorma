@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Copy, Eye, FileText, Grip, LayoutGrid, Palette, Ruler, ScanLine, ShieldCheck, Tags } from 'lucide-react';
+import { Copy, Eye, FileText, Grip, LayoutGrid, Palette, Ruler, ScanLine, ShieldCheck, Tags } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select } from '../../components/ui/Input';

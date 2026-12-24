@@ -8,7 +8,7 @@ import {
   Send,
   ShieldAlert,
   Smartphone,
-} from 'lucide-react';
+} from './d2-icons';
 import { useToast } from './Toast';
 import {
   disableWebPush,

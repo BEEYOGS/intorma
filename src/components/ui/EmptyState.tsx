@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Inbox } from 'lucide-react';
+import { AlertCircle, Inbox } from './d2-icons';
 import { Button } from './Button';
 
 export function EmptyState({

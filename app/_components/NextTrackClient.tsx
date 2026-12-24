@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, RefreshCw, XCircle } from '../../src/components/ui/d2-icons';
 import type { PublicTrackingResponse } from '../../src/lib/types';
 
 export function NextTrackClient({ token }: { token: string }) {

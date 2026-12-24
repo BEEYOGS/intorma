@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { computeSeasonalCashback, SEASONAL_PROMOS } from '../../src/lib/cashback-promo';
 import { buildWaShareUrl } from '../../src/lib/whatsapp-share';

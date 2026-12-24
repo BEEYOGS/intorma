@@ -3,7 +3,7 @@ import { formatAccountGroups } from '../../lib/account-format';
 import { BCA_CARD_WIDTH_PX } from '../../lib/bca-card-size';
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { ArrowUpRight, Check, Copy, RotateCw, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, RotateCw, ShieldCheck } from './d2-icons';
 import { AppLink } from '../../lib/router';
 import { setupMotion } from '../../lib/motion';
 import { BankLogo } from './BankLogo';

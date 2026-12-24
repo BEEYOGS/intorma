@@ -1,5 +1,5 @@
 import React from 'react';
-import { Ban, CheckCircle2, Clock, Hammer, RotateCcw } from 'lucide-react';
+import { Ban, CheckCircle2, Clock, Hammer, RotateCcw } from './d2-icons';
 import { asStatus, STATUS_META, type StatusIconName } from '../../lib/status';
 
 function StatusIcon({ name, className }: { name: StatusIconName; className?: string }) {

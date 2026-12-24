@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '../../../components/ui/d2-icons';
 import { Input } from '../../../components/ui/Input';
 
 function rapikanAngka(nilai: number): string {

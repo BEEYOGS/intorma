@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Clock, MapPin, MessageCircle } from 'lucide-react';
+import { Clock, MapPin, MessageCircle } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { getStudioStatus, SINGKAWANG_SCHEDULE, type StudioStatus } from '../../src/lib/studio-hours';
 

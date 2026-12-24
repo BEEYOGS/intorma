@@ -12,7 +12,7 @@ import {
   Signature,
   Truck,
   UserRound,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';

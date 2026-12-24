@@ -11,7 +11,7 @@ import {
   Smartphone,
   WifiOff,
   Zap,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink } from '../../lib/router';

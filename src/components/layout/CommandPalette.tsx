@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search } from 'lucide-react';
+import { Search } from '../ui/d2-icons';
 import { useApp } from '../../lib/router';
 import { filterCommands, nextCommandIndex, type CommandEntry } from '../../lib/command';
 import { ADMIN_NAV } from './admin-nav';

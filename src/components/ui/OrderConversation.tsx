@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCheck, Loader2, MessageCircle, RefreshCw, Send, Inbox } from 'lucide-react';
+import { ArrowDown, Check, CheckCheck, Loader2, MessageCircle, RefreshCw, Send, Inbox } from './d2-icons';
 import { api } from '../../lib/api';
 import type { Order, OrderMessage } from '../../lib/types';
 import {

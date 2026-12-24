@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, RefreshCw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { buildServiceBreakdown, computeOrderMetrics } from '../../../src/lib/analytics';
 import { computePaymentBalance } from '../../../src/lib/dp-payment';
@@ -41,7 +41,10 @@ export default function AdminOwnerPage() {
     () =>
       orders
         .filter((o) => o.status !== 'batal' && o.price != null)
-        .reduce((sum, o) => sum + computePaymentBalance(o).remainingAmount, 0),
+        .reduce(
+          (sum, o) => sum + computePaymentBalance({ total: o.price, paid: o.paid }).remainingAmount,
+          0,
+        ),
     [orders],
   );
   const maxRevenue = Math.max(1, ...top.map((s) => s.revenue));

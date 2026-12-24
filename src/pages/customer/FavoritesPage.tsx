@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, Heart, ShoppingBag } from 'lucide-react';
+import { ArrowRight, Heart, ShoppingBag } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
@@ -128,7 +128,7 @@ export function FavoritesPage() {
                           aria-pressed
                           className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-primary)] backdrop-blur transition-colors hover:bg-[var(--surface-hover)]"
                         >
-                          <Heart aria-hidden="true" className="size-3.5 fill-current" />
+                          <Heart aria-hidden="true" className="size-3.5 [&_path]:fill-current" />
                         </button>
                       </div>
 

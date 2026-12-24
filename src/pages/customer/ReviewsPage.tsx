@@ -7,7 +7,7 @@ import {
   MessageSquareQuote,
   ShieldCheck,
   Star,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
@@ -64,7 +64,7 @@ function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }
               <Star
                 className={
                   ukuran +
-                  ' fill-current text-[var(--star)] drop-shadow-[0_1px_2px_rgba(217,119,6,0.28)]'
+                  ' [&_path]:fill-current text-[var(--star)] drop-shadow-[0_1px_2px_rgba(217,119,6,0.28)]'
                 }
               />
             </span>
@@ -221,7 +221,7 @@ export function ReviewsPage() {
                               </span>
                               <Star
                                 aria-hidden="true"
-                                className="size-3 fill-current text-[var(--star)]"
+                                className="size-3 [&_path]:fill-current text-[var(--star)]"
                               />
                               <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
                                 <span

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import {

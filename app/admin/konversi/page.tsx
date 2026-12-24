@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Copy, Download } from 'lucide-react';
+import { Copy, Download } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 

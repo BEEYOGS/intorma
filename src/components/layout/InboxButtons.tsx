@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, MessageSquare } from 'lucide-react';
+import { Bell, MessageSquare } from '../ui/d2-icons';
 import { api, getAdminToken } from '../../lib/api';
 import { AppLink, useApp } from '../../lib/router';
 import { NOTIFICATIONS_CHANGED_EVENT } from '../../lib/notifications';

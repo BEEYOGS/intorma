@@ -6,7 +6,7 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
-} from 'lucide-react';
+} from './d2-icons';
 import { api } from '../../lib/api';
 import type { Order, ProofStatus, QcStatus, QcWasteUnit } from '../../lib/types';
 import { productionProgress } from '../../lib/production';

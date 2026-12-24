@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, Star } from 'lucide-react';
+import { RefreshCw, Star } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import type { Review } from '../../../src/lib/types';
 
@@ -95,7 +95,7 @@ export default function AdminUlasanPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold">{r.name}</span>
                   <span className="inline-flex items-center gap-0.5 text-xs text-[var(--star)]">
-                    <Star className="size-3.5 fill-current" />
+                    <Star className="size-3.5 [&_path]:fill-current" />
                     {r.rating}
                   </span>
                 </div>

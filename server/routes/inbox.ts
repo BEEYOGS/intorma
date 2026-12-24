@@ -15,6 +15,7 @@ import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
 import { customerLookupLimiter } from '../lib/rate-limit';
 import { storeRepo } from '../store';
+import type { InboxThread } from '../../src/lib/types';
 
 export function mountInboxRoutes(app: express.Express): void {
   app.get('/api/inbox', customerLookupLimiter(), async (req, res) => {
@@ -30,7 +31,10 @@ export function mountInboxRoutes(app: express.Express): void {
     const threads = await storeRepo
       .listInboxThreads(viewer, { wa: isAdmin ? undefined : wa })
       .catch(
-        logger.swallow([], { msg: 'listInboxThreads failed', fields: { viewer } }),
+        logger.swallow<InboxThread[]>([], {
+          msg: 'listInboxThreads failed',
+          fields: { viewer },
+        }),
       );
     const totalUnread = threads.reduce((sum, thread) => sum + thread.unread, 0);
     res.set('cache-control', 'no-store');

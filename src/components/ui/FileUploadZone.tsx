@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileCheck2, Info, Link2, Loader2, UploadCloud, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileCheck2, Info, Link2, Loader2, UploadCloud, X } from './d2-icons';
 import { api } from '../../lib/api';
 import { analyzePrepressFile, type PrepressReport } from '../../lib/prepress';
 import { useApp } from '../../lib/router';

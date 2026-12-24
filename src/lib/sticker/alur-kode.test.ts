@@ -23,7 +23,7 @@ function viewBox(svg: string): { lebar: number; tinggi: number } {
 }
 
 function semuaXY(svg: string): { x: number; y: number }[] {
-  const hasil = [];
+  const hasil: { x: number; y: number }[] = [];
   for (const m of svg.matchAll(/<g transform="translate\(([\d.]+) ([\d.]+)\)">/g)) {
     hasil.push({ x: Number(m[1]), y: Number(m[2]) });
   }

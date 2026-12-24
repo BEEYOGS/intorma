@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Wrench } from 'lucide-react';
+import { Wrench } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { convertFromCm } from '../../src/lib/unit-convert';
 

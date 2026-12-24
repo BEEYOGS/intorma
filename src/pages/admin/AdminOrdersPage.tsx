@@ -15,7 +15,7 @@ import {
   Table2,
   Trash2,
   X,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';

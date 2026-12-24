@@ -18,7 +18,7 @@ process.env.DATABASE_URL = '';
 // penyimpanan JSON sementara dipilih secara sadar (lihat store.ts F-2).
 process.env.INTORMA_ALLOW_EPHEMERAL_STORE = '1';
 process.env.LOG_LEVEL = 'error';
-process.env.NODE_ENV = 'production';
+(process.env as Record<string, string | undefined>).NODE_ENV = 'production';
 delete process.env.ADMIN_SECRET;
 delete process.env.SESSION_SECRET;
 

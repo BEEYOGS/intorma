@@ -14,7 +14,7 @@ import {
   Sparkles,
   TrendingUp,
   Wallet,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';

@@ -22,17 +22,34 @@ export async function POST(
     return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 });
   }
 
+  const service = (await storeRepo.getServices(true)).find((s) => s.id === existing.service_id);
+  if (!service) {
+    return NextResponse.json(
+      { error: 'Layanan pesanan asal tidak ditemukan; duplikat tidak dapat dibuat.' },
+      { status: 409 },
+    );
+  }
+
   const created = await storeRepo.createOrder({
+    service,
     name: existing.name,
     wa: existing.wa,
-    service_id: existing.service_id,
-    service_label: existing.service_label,
-    category: existing.category,
+    brief: existing.brief,
+    fileLink: existing.file_link,
+    fileName: existing.file_name,
     qty: existing.qty,
-    note: existing.note ? `[Duplikat dari ${existing.code}] ${existing.note}` : `[Duplikat dari ${existing.code}]`,
-    price: existing.price,
-    specs: existing.specs,
-    source: 'REPEAT',
+    widthCm: existing.width_cm,
+    heightCm: existing.height_cm,
+    unitRate: existing.unit_rate,
+    subtotal: existing.subtotal,
+    discountAmount: existing.discount_amount,
+    promoCode: '',
+    total: existing.price,
+    deadlineAt: null,
+    snapshot: existing.snapshot,
+    orderType: existing.order_type,
+    fileStatus: existing.file_status,
+    specSummary: existing.spec_summary,
   });
 
   await storeRepo

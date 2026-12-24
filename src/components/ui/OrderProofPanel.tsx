@@ -12,7 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
-} from 'lucide-react';
+} from './d2-icons';
 import { api } from '../../lib/api';
 import type { Order, OrderProof, ProofStatus } from '../../lib/types';
 import {

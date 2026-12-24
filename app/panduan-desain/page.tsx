@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Palette } from 'lucide-react';
+import { Palette } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { calculateBleedGuide } from '../../src/lib/bleed-guide';
 import { scaleProportional } from '../../src/lib/aspect-ratio';

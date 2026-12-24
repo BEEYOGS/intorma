@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, ArrowDownLeft, ArrowUpRight, Boxes, CircleAlert, ClipboardCheck, Clock3, Pencil, Plus, Search, ShieldCheck, Undo2 } from 'lucide-react';
+import { Archive, ArrowDownLeft, ArrowUpRight, Boxes, CircleAlert, ClipboardCheck, Clock3, Pencil, Plus, Search, ShieldCheck, Undo2 } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { ConfirmationDialog } from '../../components/ui/ConfirmationDialog';

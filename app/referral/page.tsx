@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Users } from 'lucide-react';
+import { Users } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { calculateReferralReward } from '../../src/lib/referral-reward';
 import { addStudioWorkdays } from '../../src/lib/workday-eta';

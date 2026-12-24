@@ -18,7 +18,7 @@ const dataDir = await mkdtemp(join(tmpdir(), 'intorma-hardening-test-'));
 process.env.INTORMA_DATA_DIR = dataDir;
 process.env.DATABASE_URL = '';
 process.env.LOG_LEVEL = 'error';
-process.env.NODE_ENV = 'test';
+(process.env as Record<string, string | undefined>).NODE_ENV = 'test';
 process.env.ADMIN_PASSWORD = 'hardening-test-password';
 process.env.ADMIN_SECRET = 'hardening-test-secret-0123456789abcdef';
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, PackageCheck, RotateCcw } from 'lucide-react';
+import { CheckCircle2, PackageCheck, RotateCcw } from './d2-icons';
 import { api } from '../../lib/api';
 import type { Order } from '../../lib/types';
 import { normalizePickup, pickupError, pickupStatus, remainingPickup, PICKUP_NOTE_MAX } from '../../lib/pickup';

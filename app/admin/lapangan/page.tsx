@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Camera, MapPin, RefreshCw } from 'lucide-react';
+import { Camera, MapPin, RefreshCw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import type { FieldStatus, Order } from '../../../src/lib/types';
 

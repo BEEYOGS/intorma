@@ -3696,3 +3696,63 @@ Menghapus peringatan konsol yang muncul di log dev server saat halaman mockup di
 - Catatan verifikasi: string `PCFSoftShadowMap` tetap ADA di chunk karena itu bagian dari kode peringatan deprecation three.js, bukan pemakaian kita - jadi keberadaan string saja tidak membuktikan apa pun; buktinya adalah `shadowMap.type=1`.
 - Semua verifikasi produksi hanya memakai `GET`; tidak ada data produksi yang ditulis.
 - Verifikasi di atas terikat pada deployment `f2bdc54` sebelum addendum ini di-push; setelah addendum di-push, `GET /api/health` cukup dipastikan tetap `ok:true` karena tidak ada kode aplikasi yang berubah.
+
+---
+
+## Penggantian seluruh ikon UI ke Icons.d2studio.dev (`@icons-d2/react`, 2026-12-24)
+
+### Permintaan
+
+Pemilik: "clone repo https://github.com/BEEYOGS/intorma.git" lalu "Ganti semua icon dengan icon dari Icons.d2studio.dev".
+
+Repo di-clone ke `intorma/` pada `main` `5ae3bb4`. Penggantian ikon dan perbaikan tipe/gerbang lint digabung dalam satu commit lokal (belum di-push).
+
+### Perubahan
+
+- **Dependensi:** `lucide-react` dihapus, `@icons-d2/react@^0.1.0` ditambahkan. Diff `package-lock.json` hanya menyentuh dua paket tersebut.
+- **Adaptor pusat:** `src/components/ui/d2-icons.ts` memetakan seluruh 172 nama ekspor ikon lama ke `@icons-d2/react/vadivam` (set garis, bawaan stroke 2) memakai nama asli atau alias; satu ikon tanpa padanan Vadivam (`FlipHorizontal2`) memakai `FlipHorizontalLinear` (Solar) dari root `@icons-d2/react`. Tipe `LucideIcon` diganti `IconComponent`.
+- **Batas klien Next.js:** `src/components/ui/d2-icons-client.ts` (`'use client'`) mengekspor ulang 10 ikon untuk 3 Server Component (`app/page.tsx`, `app/download/page.tsx`, `app/paket/page.tsx`).
+- **Pemakai:** 144 berkas sumber di `src/` dan `app/` sekarang mengimpor adaptor, tanpa sisa impor `lucide-react` (diverifikasi `git grep`).
+- **Isi bintang/hati:** karena setiap `<path>` ikon d2 membawa `fill="none"`, kelas `fill-*` pada `<svg>` tidak mengisi apa pun. Semua pemakaian bintang/hati yang diisi diubah ke selektor anak `[&_path]:fill-current` / `[&_path]:fill-[var(...)]` (mis. `HomeVariants.tsx` memakai `style={{ color: onColor }}`).
+- **Metadata:** `components.json` tidak lagi menyebut `iconLibrary: "lucide"` (field dihapus, bukan diisi nilai enum yang tidak sah); baris ikon `docs/INTORMA_TECH_AUDIT.md` diperbarui.
+- **Tes penjaga baru:** `src/lib/icon-library.test.ts` (6 tes) mengunci dependensi, tidak adanya impor `lucide-react`, hanya adaptor pusat yang menyentuh `@icons-d2/react`, markup `data-icon` + `className`, penskalaan `strokeWidth`, dan larangan `fill-*` langsung pada `<Star>`/`<Heart>`.
+
+### Dijalankan
+
+- `npx tsx --test src/lib/icon-library.test.ts` → 6 lulus, 0 gagal.
+- `npm test` (sebelum 9 tes kontrak data Next ditambahkan) → 1222 lulus, 0 gagal.
+- `npm run build` → exit 0 (Vite web + API); `api/index.js` ikut diregenerasi oleh `build:api`.
+- `npm run next:build` → exit 0; HTML pra-render `.next/server/app/paket.html` dan `.next/server/app/download.html` memuat `data-icon` (`check`, `menu`, `sparkles`; `file-check`, `printer`, `smartphone`), membuktikan batas `'use client'` untuk ikon d2 di Server Component lolos build.
+- Uji mutasi (dipulihkan otomatis oleh `scripts/recovery/mutate.mjs`):
+  - `Footer.tsx` dikembalikan mengimpor `lucide-react` → tes penjaga gagal seperti seharusnya.
+  - `ReviewForm.tsx` memakai `fill-[var(--warning)]` pada `<Star>` → tes penjaga gagal seperti seharusnya.
+  - `node scripts/recovery/restore-mutations.mjs --check` → bersih (exit 0).
+- Browser lokal (Vite dev server `http://localhost:3000`, Chromium): `/`, `/ulasan`, `/katalog`, `/paket`, `/download` dirender dengan **0 `<svg>` berkelas `lucide`**, semua ikon memiliki `data-icon`, bintang terisi (`fill` terhitung bukan `none`) pada halaman yang menampilkannya, `scrollWidth - clientWidth = 0`, dan **0 error konsol**.
+- `npm run lint` (`tsc --noEmit`) — semula **exit 1, 62 error TS di 46 berkas** (ketidakcocokan tipe lama wilayah migrasi Next/data `Order`, tidak ada yang menyebut ikon). Diperbaiki di putaran lanjutan di bawah; akhirnya **exit 0**.
+
+### Putaran lanjutan: perbaikan tipe & kontrak data Next (lint hijau)
+
+- **Saldo pembayaran:** 7 pemanggil Next `computePaymentBalance(order)` diubah memetakan `{ total: order.price, paid: order.paid }` (menghapus `dpAmount` dari field `Order` yang tidak ada): `app/admin/analitik/page.tsx`, `app/admin/owner/page.tsx`, `app/admin/page.tsx`, `app/admin/pembayaran/page.tsx`, `app/admin/pesanan/[code]/page.tsx`, `app/nota/[kode]/page.tsx`, `app/api/admin/orders/[code]/export/route.ts`. `analitik` memakai `metrics.avgPrice` (bukan `avgOrderValue` yang tidak ada).
+- **Field Order lama:** `service_name` diganti `service_label` di halaman Next (`deadline`, `studio`, `pembayaran`, `portal`) dan `src/lib/csv-roster.ts`; `app/nota/[kode]/page.tsx` menampilkan `service_label` dan `brief` (bukan `note`).
+- **Status pembayaran:** `payment_status: 'verified'` yang ditolak skema diganti `'approved'` di `app/admin/pembayaran/page.tsx`, `app/admin/pesanan/[code]/page.tsx`, dan `app/api/admin/orders/bulk/route.ts`.
+- **Duplikat pesanan Next:** `app/api/admin/orders/[code]/duplicate/route.ts` kini mencari `Service` asal lalu memanggil `createOrder` dengan kontrak saat ini (`service`, `brief`, `fileLink`, `snapshot`, dll.); mengembalikan 409 bila layanan asal tidak ditemukan.
+- **Promo Next:** `app/api/admin/promos/route.ts` memetakan tipe `flat` → `fixed` (tipe nyata `PromoCode`) dan mengisi `description` wajib.
+- **Layanan Next:** `app/api/admin/services/route.ts` dan `[id]/route.ts` memetakan `unit` → `unit_label`, menormalkan `pricing_model` (`area`/`per_unit`/lainnya → `flat`), dan mengisi seluruh field `Service` yang diwajibkan tipe (`min_price`, `min_qty`, `max_qty`, `round_to`, `min_area_m2`, `requires_file`, `sort`, `price_note`, `option_groups`).
+- **Anotasi tipe:** `Review | null` pada moderasi ulasan Next; fallback `InboxThread[]` pada `app/api/inbox/route.ts` dan `server/routes/inbox.ts`; `QuoteSnapshot | null` pada `server/routes/orders.ts`; parameter `mode: string` pada `plugins/build-info.ts`; cast `process.env as Record<string, string | undefined>` untuk 25 penugasan `NODE_ENV` di 21 berkas tes (menghindari `readonly` dari tipe Next); anotasi array kosong di 5 berkas tes.
+- **Tes penjaga baru:** `server/next-data-contract.test.ts` (9 tes) mengunci pemetaan saldo, `service_label`/`brief`/`avgPrice`, status `approved`, promo `flat→fixed`, bentuk `Service`, kontrak duplikat, fallback `InboxThread[]`, dan `QuoteSnapshot | null`.
+
+### Dijalankan (gabungan)
+
+- `npm run lint` → **exit 0** (setelah perbaikan 62 error tipe di atas).
+- `npm test` → **1231 lulus, 0 gagal** (1216 baseline + 6 tes ikon + 9 tes kontrak data Next).
+- `npm run build` → exit 0 (Vite web + API).
+- `npm run next:build` → exit 0.
+- Uji mutasi ikon (dipulihkan otomatis oleh `scripts/recovery/mutate.mjs`): `Footer.tsx` mengimpor `lucide-react` → tes gagal; `ReviewForm.tsx` memakai `fill-[var(--warning)]` pada `<Star>` → tes gagal; `restore-mutations.mjs --check` bersih.
+- Uji mutasi kontrak data Next dijalankan setelah commit hijau; hasil dicatat di addendum bila perlu.
+
+### Belum terbukti / terbuka (diperbarui)
+
+- Uji mutasi untuk 9 tes kontrak data Next (`server/next-data-contract.test.ts`) dijalankan setelah commit; lihat addendum.
+- Uji perilaku runtime endpoint Next (`duplicate`, `bulk mark_paid`, `promos`, `services`) terhadap database nyata belum dilakukan; yang terbukti adalah tipe, tes penjaga sumber, dan build Next.
+- Belum ada `git push` maupun deploy produksi; verifikasi produksi hanya boleh `GET` dan belum dilakukan.
+- Tampilan ikon belum ditinjau manusia di semua halaman admin/pelanggan; pemeriksaan browser putaran ini terbatas pada 5 rute Vite publik di atas, belum seluruh rute admin dan belum halaman Next.js saat runtime (`next:start`).

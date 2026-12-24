@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, QrCode, ScanLine, TriangleAlert } from 'lucide-react';
+import { Download, QrCode, ScanLine, TriangleAlert } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { FormField, Select } from '../../components/ui/Input';

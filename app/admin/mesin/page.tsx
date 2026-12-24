@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Copy } from 'lucide-react';
+import { Copy } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
 import { estimateMachineCostPerHour } from '../../../src/lib/machine-cost';
 import { evaluateCustomerLtv } from '../../../src/lib/customer-ltv';

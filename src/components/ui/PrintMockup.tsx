@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { Camera, FlipHorizontal2, ImageIcon, Move, RotateCcw, Upload, X } from 'lucide-react';
+import { Camera, FlipHorizontal2, ImageIcon, Move, RotateCcw, Upload, X } from './d2-icons';
 import type { QuoteSelection, Service } from '../../lib/types';
 import { parseBreakdown } from '../../lib/pricing';
 import {

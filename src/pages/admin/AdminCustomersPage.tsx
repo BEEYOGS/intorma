@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, RotateCw, Search, X } from 'lucide-react';
+import { ExternalLink, RotateCw, Search, X } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { AppLink } from '../../lib/router';

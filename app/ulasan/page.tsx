@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Star } from 'lucide-react';
+import { Star } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import type { Review } from '../../src/lib/types';
 
@@ -71,7 +71,7 @@ export default function UlasanPage() {
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Kata mereka tentang in.torma</h1>
           </div>
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm">
-            <Star className="size-4 fill-[var(--star)] text-[var(--star)]" aria-hidden="true" />
+            <Star className="size-4 [&_path]:fill-[var(--star)] text-[var(--star)]" aria-hidden="true" />
             <span className="font-mono font-semibold tabular-nums">{average.toFixed(1)} / 5</span>
             <span className="text-[var(--text-muted)]">({reviews.length} ulasan)</span>
           </div>
@@ -92,7 +92,7 @@ export default function UlasanPage() {
                         key={i}
                         className={`size-4 ${
                           i < r.rating
-                            ? 'fill-[var(--star)] text-[var(--star)]'
+                            ? '[&_path]:fill-[var(--star)] text-[var(--star)]'
                             : 'text-[var(--border-strong)]'
                         }`}
                       />
@@ -137,7 +137,7 @@ export default function UlasanPage() {
                   <Star
                     className={`size-4 ${
                       value <= rating
-                        ? 'fill-[var(--star)] text-[var(--star)]'
+                        ? '[&_path]:fill-[var(--star)] text-[var(--star)]'
                         : 'text-[var(--text-muted)]'
                     }`}
                   />

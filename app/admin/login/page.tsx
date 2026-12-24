@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Lock } from 'lucide-react';
+import { Lock } from '../../../src/components/ui/d2-icons';
 import { NEXT_ADMIN_TOKEN_KEY } from '../../_components/NextAdminShell';
 
 export default function AdminLoginPage() {

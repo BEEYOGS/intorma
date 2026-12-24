@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Zap } from 'lucide-react';
+import { Zap } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { calculateRushSurcharge, PRIORITY_OPTIONS, type PriorityTier } from '../../src/lib/rush-surcharge';
 import { calculateStickerSheet } from '../../src/lib/sticker-sheet';

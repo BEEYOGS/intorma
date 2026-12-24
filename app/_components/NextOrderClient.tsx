@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info } from '../../src/components/ui/d2-icons';
 import { calculateQuote } from '../../src/lib/pricing';
 import { Select } from '../../src/components/ui/Input';
 import { analyzePrepressFile } from '../../src/lib/prepress';

@@ -33,7 +33,6 @@ export default function AdminAnalitikPage() {
       if (order.status === 'batal') continue;
       const bal = computePaymentBalance({
         total: order.price,
-        dpAmount: (order as { dp_amount?: number }).dp_amount ?? 0,
         paid: order.paid,
       });
       if (bal.state === 'DP_PAID') {
@@ -90,7 +89,7 @@ export default function AdminAnalitikPage() {
           </div>
           <div className="card p-5">
             <p className="text-xs text-[var(--text-muted)]">Rata-rata Nilai Order</p>
-            <p className="mt-1 font-mono text-2xl font-semibold">{rupiah(metrics.avgOrderValue)}</p>
+            <p className="mt-1 font-mono text-2xl font-semibold">{rupiah(metrics.avgPrice)}</p>
           </div>
           <div className="card p-5 sm:col-span-2">
             <p className="text-xs text-[var(--text-muted)]">Piutang DP Berjalan</p>

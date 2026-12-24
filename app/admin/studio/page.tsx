@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileDown, FolderOpen, RefreshCw } from 'lucide-react';
+import { FileDown, FolderOpen, RefreshCw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 import { buildDriveFolderName } from '../../../src/lib/spk-folder';
@@ -136,7 +136,7 @@ export default function AdminStudioPage() {
                     </span>
                   </div>
                   <p className="text-sm font-semibold">
-                    {o.name} — {o.service_name}
+                    {o.name} — {o.service_label}
                   </p>
                   <p className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
                     <FolderOpen className="size-3.5 shrink-0" aria-hidden="true" />

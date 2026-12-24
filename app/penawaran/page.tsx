@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Plus, Printer, Trash2 } from 'lucide-react';
+import { Plus, Printer, Trash2 } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { formatInvoiceNumber, terbilangRupiah } from '../../src/lib/invoice-number';
 import { rupiah } from '../../src/lib/format';

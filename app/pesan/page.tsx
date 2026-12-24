@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ArrowUp, MessageSquare } from 'lucide-react';
+import { ArrowUp, MessageSquare } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { messageTime } from '../../src/lib/messages';
 import type { ChatConversation, ChatMessage } from '../../src/lib/types';

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Menu, X } from 'lucide-react';
+import { Menu, X } from '../../src/components/ui/d2-icons';
 
 export function NextMobileNav({
   links,

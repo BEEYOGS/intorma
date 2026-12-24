@@ -17,7 +17,7 @@ import {
   UserPlus,
   UsersRound,
   X,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { WorkflowPanel } from '../../components/ui/WorkflowPanel';
 import { Button } from '../../components/ui/Button';

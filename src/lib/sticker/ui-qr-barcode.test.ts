@@ -36,7 +36,7 @@ test('halaman tidak mengambil data pelanggan dari server', () => {
 
 test('kontrol memakai token tema in.torma, bukan warna hex lepas', () => {
   /* hex hanya boleh muncul di atribut SVG (fill="#ffffff") — dan itu memang disengaja. */
-  const hex = halaman.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
+  const hex: string[] = halaman.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
   const diLuarSvg = hex.filter((h) => !['#ffffff', '#000000', '#d1d5db'].includes(h.toLowerCase()));
   assert.deepEqual(diLuarSvg, [], `hex tak terduga: ${diLuarSvg.join(', ')}`);
   assert.ok(halaman.includes('var(--accent)'), 'tombol aktif memakai token aksen');

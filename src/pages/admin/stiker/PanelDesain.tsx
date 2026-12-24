@@ -5,7 +5,7 @@ import {
   Palette,
   RotateCcw,
   Type,
-} from 'lucide-react';
+} from '../../../components/ui/d2-icons';
 import { Button } from '../../../components/ui/Button';
 import { FormField, Select } from '../../../components/ui/Input';
 import {

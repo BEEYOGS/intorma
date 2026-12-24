@@ -15,7 +15,7 @@
  * Rute: `/varian/a`, `/varian/b`, `/varian/c`. Beranda `/` tidak disentuh.
  */
 import { useMemo, useState } from 'react';
-import { ArrowRight, Calculator, Package, Palette, Printer, Search, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, Calculator, Package, Palette, Printer, Search, Sparkles, Star } from '../../components/ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
 import { priceLabel } from '../../lib/pricing';
 import { formatWaDisplay, waHref } from '../../lib/format';
@@ -83,7 +83,7 @@ function StarRow({
               className="absolute inset-y-0 left-0 overflow-hidden"
               style={{ width: level === 0.5 ? '50%' : '100%' }}
             >
-              <Star className={className} style={{ fill: onColor, color: onColor }} />
+              <Star className={`${className} [&_path]:fill-current`} style={{ color: onColor }} />
             </span>
           )}
         </span>

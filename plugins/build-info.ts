@@ -27,7 +27,9 @@ function runGit(args: string[]): string {
 }
 
 /** Kumpulkan metadata build sekali saat config dimuat. */
-export function collectBuildInfo(mode = process.env.NODE_ENV ?? 'development'): BuildInfo {
+export function collectBuildInfo(
+  mode: string = process.env.NODE_ENV ?? 'development',
+): BuildInfo {
   let pkg: { name?: string; version?: string } = {};
   try {
     pkg = JSON.parse(

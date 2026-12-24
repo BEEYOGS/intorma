@@ -1,6 +1,6 @@
 'use client';
 
-import { Printer } from 'lucide-react';
+import { Printer } from '../../src/components/ui/d2-icons';
 
 export function PrintNotaButton() {
   return (

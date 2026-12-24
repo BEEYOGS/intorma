@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search } from 'lucide-react';
+import { Search } from '../../src/components/ui/d2-icons';
 
 export interface NextCommandItem {
   label: string;

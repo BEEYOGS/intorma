@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, ArrowUp, CheckCircle2, Copy, FileDown, FolderOpen, Printer, Send } from 'lucide-react';
+import { ArrowLeft, ArrowUp, CheckCircle2, Copy, FileDown, FolderOpen, Printer, Send } from '../../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../../_components/NextAdminShell';
 import { Select } from '../../../../src/components/ui/Input';
 import { computePaymentBalance } from '../../../../src/lib/dp-payment';
@@ -167,7 +167,7 @@ export default function AdminOrderDetailPage() {
     );
   }
 
-  const balance = computePaymentBalance(order);
+  const balance = computePaymentBalance({ total: order.price, paid: order.paid });
   const folderName = buildDriveFolderName(order.name, order.workflow.designer);
 
   return (
@@ -282,7 +282,7 @@ export default function AdminOrderDetailPage() {
           {!order.paid && (
             <button
               type="button"
-              onClick={() => void patchOrder({ paid: true, payment_status: 'verified' }, 'Pembayaran ditandai lunas.')}
+              onClick={() => void patchOrder({ paid: true, payment_status: 'approved' }, 'Pembayaran ditandai lunas.')}
               className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
             >
               <CheckCircle2 className="size-4" /> Tandai Lunas

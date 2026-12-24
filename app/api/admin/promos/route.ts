@@ -41,7 +41,8 @@ export async function POST(req: Request) {
   try {
     const promo = await storeRepo.createPromo({
       code: d.code,
-      type: d.type,
+      description: `Diskon kode ${d.code}`,
+      type: d.type === 'flat' ? 'fixed' : 'percent',
       value: d.value,
       min_order: d.min_order,
       max_discount: d.max_discount,

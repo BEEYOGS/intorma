@@ -41,7 +41,7 @@ Nothing was rewritten. Phase 1+ work is planned around fixing these three first.
 | Styling | **Tailwind CSS 4.3** via `@tailwindcss/vite` | `package.json`, `vite.config.ts` |
 | Primitives | Radix UI (`react-dialog`, `react-popover`) | `dependencies` |
 | Motion | `gsap` 3.15, `motion` 14 | `dependencies` |
-| Icons | `lucide-react` | `dependencies` |
+| Icons | `@icons-d2/react` (Icons.d2studio.dev: Vadivam + Solar Linear) | `dependencies`, `src/components/ui/d2-icons.ts` |
 | Backend | **Express 5.3** (`server/`), bundled by Vite to `api/index.js` | `vite.server.config.ts` |
 | DB driver | `@neondatabase/serverless` **and** `pg` (Pool) | `server/store.ts` |
 | Package manager | npm (`package-lock.json`) | repo root |
@@ -55,7 +55,7 @@ Nothing was rewritten. Phase 1+ work is planned around fixing these three first.
 | Vue 3 + Vite + Bun | React 19 + Vite + npm | **Keep React.** Spec §2.1 explicitly permits it. Migrating would violate §0.1 rule 4. |
 | Tailwind 4 | Tailwind 4 ✅ | Already satisfied. |
 | shadcn-vue / Reka UI | Radix (React) | Equivalent accessible primitives; keep. |
-| Lucide Vue | `lucide-react` | Equivalent; keep. |
+| Lucide Vue | `@icons-d2/react` (Icons.d2studio.dev) | Diganti sesuai permintaan pemilik; adaptor di `src/components/ui/d2-icons.ts`. |
 | Pinia | React state + custom hooks | Not needed; do not add a second state layer. |
 | Zod | Hand-written validators in `server/lib/validate.ts` | Works today; adding Zod is optional, not required. |
 | Ably | **absent** (no `ably` dep, no `ABLY_API_KEY`) | Blocked — see §8. |

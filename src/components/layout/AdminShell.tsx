@@ -18,7 +18,7 @@ import {
   Truck,
   Wallet,
   X,
-} from 'lucide-react';
+} from '../ui/d2-icons';
 import { InboxButtons } from './InboxButtons';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getAdminToken, setAdminToken } from '../../lib/api';

@@ -82,7 +82,7 @@ test('efek hover punya pasangan :focus-visible agar pengguna keyboard melihat ha
   // muncul di dua blok berbeda, jadi menghapus salah satunya tetap membuat
   // tes lulus (terbukti saat uji mutasi M15 — "TIDAK MENGGIGIT"). Yang diuji
   // adalah DEKLARASI aturannya beserta isi bloknya, bukan sekadar namanya.
-  const focusBlocks = cssSource.match(/[^{}]*:focus-visible[^{}]*\{[^}]*\}/g) ?? [];
+  const focusBlocks: string[] = cssSource.match(/[^{}]*:focus-visible[^{}]*\{[^}]*\}/g) ?? [];
   assert.ok(focusBlocks.length > 0, 'harus ada aturan :focus-visible');
 
   const withSelector = (selector: string) =>

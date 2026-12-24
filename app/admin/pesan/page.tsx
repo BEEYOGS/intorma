@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, MessageSquare, Plus, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, ArrowUp, MessageSquare, Plus, RefreshCw, Search } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { formatWaDisplay } from '../../../src/lib/format';
 import { messageTime } from '../../../src/lib/messages';

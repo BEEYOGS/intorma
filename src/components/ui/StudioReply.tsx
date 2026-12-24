@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare } from './d2-icons';
 import { tanggal } from '../../lib/format';
 
 /** Balasan resmi studio yang tampil di bawah ulasan pelanggan. */

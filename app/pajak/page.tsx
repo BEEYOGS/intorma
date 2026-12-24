@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FileText } from 'lucide-react';
+import { FileText } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { calculateTaxInvoice } from '../../src/lib/tax-invoice';
 import { buildVCard } from '../../src/lib/qr-vcard';

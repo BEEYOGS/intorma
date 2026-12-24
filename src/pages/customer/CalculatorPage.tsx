@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, ArrowRight, MessageCircle, Minus, Plus } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, MessageCircle, Minus, Plus } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';

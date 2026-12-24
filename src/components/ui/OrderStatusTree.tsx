@@ -12,7 +12,7 @@ import {
   Wallet,
   Workflow,
   XCircle,
-} from 'lucide-react';
+} from './d2-icons';
 import { jam, rupiah } from '../../lib/format';
 import { MOTION_EASE, setupMotion } from '../../lib/motion';
 import type { Order } from '../../lib/types';

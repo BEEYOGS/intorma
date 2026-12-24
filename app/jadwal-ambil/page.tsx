@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Truck } from 'lucide-react';
+import { Truck } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { getDeliverySlotsForHour, type DeliverySlot } from '../../src/lib/delivery-slot';
 

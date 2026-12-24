@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Circle, Copy, Droplets, FlaskConical, Layers, Timer } from 'lucide-react';
+import { Circle, Copy, Droplets, FlaskConical, Layers, Timer } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { FormField, Input, Select } from '../../components/ui/Input';

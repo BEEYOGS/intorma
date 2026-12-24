@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Briefcase, Palette, PackageCheck, Shield, Truck, Wrench } from 'lucide-react';
+import { ArrowRight, Briefcase, Palette, PackageCheck, Shield, Truck, Wrench } from '../components/ui/d2-icons';
 import { AppLink, useApp } from '../lib/router';
 import { api, getAdminToken } from '../lib/api';
 import { BrandLogo } from '../components/ui/BrandLogo';

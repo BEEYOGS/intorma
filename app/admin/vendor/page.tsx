@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Store } from 'lucide-react';
+import { Store } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import type { PurchaseOrder, Supplier } from '../../../src/lib/types';
 

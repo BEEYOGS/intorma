@@ -1,5 +1,5 @@
 import React from 'react';
-import { UserRound } from 'lucide-react';
+import { UserRound } from './d2-icons';
 
 interface CustomerNameBadgeProps {
   name?: string | null;

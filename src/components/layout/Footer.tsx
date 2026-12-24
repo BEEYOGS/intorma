@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, Moon, Sun, Type } from 'lucide-react';
+import { ArrowUpRight, Moon, Sun, Type } from '../ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
 import { waHref } from '../../lib/format';
 import { BrandLogo } from '../ui/BrandLogo';

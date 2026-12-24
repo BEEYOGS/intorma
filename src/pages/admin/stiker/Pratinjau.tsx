@@ -14,7 +14,7 @@ import {
   Trash2,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react';
+} from '../../../components/ui/d2-icons';
 import { Button, IconButton } from '../../../components/ui/Button';
 import { Input, Select } from '../../../components/ui/Input';
 import {

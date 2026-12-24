@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Sparkles } from '../../src/components/ui/d2-icons-client';
 import { NextShell } from '../_components/NextShell';
 import { bundleSavings, PROMO_BUNDLES } from '../../src/lib/promo-bundle';
 import { PRINT_MEDIA_SPECS } from '../../src/lib/price-compare';

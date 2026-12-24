@@ -1,4 +1,4 @@
-import { Check, CheckCircle2, ListChecks } from 'lucide-react';
+import { Check, CheckCircle2, ListChecks } from './d2-icons';
 import { tanggalJam } from '../../lib/format';
 import { productionProgress } from '../../lib/production';
 import type { Order } from '../../lib/types';

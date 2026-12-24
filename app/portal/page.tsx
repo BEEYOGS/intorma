@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, MessageSquare, Search } from 'lucide-react';
+import { ArrowRight, MessageSquare, Search } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { Select } from '../../src/components/ui/Input';
 import { rupiah, tanggalJam } from '../../src/lib/format';
@@ -117,7 +117,7 @@ export default function PortalPage() {
                       <p className="font-mono text-xs text-[var(--text-muted)]">
                         {o.code} · {tanggalJam(o.created_at)}
                       </p>
-                      <p className="text-sm font-semibold">{o.service_name}</p>
+                      <p className="text-sm font-semibold">{o.service_label}</p>
                       <p className="text-xs text-[var(--text-secondary)]">
                         Status: <span className="font-medium capitalize">{o.status}</span> ·{' '}
                         {o.paid ? 'Lunas' : 'Belum lunas'} ·{' '}

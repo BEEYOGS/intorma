@@ -19,6 +19,7 @@ import {
 } from '../../src/lib/cancellation';
 import { isValidCode, normalizeCode, normalizeWA, rupiah } from '../../src/lib/format';
 import { STATUS_META } from '../../src/lib/status';
+import type { QuoteSnapshot } from '../../src/lib/types';
 import {
   formatProofDecisionWhatsApp,
   formatProofPublishedWhatsApp,
@@ -76,7 +77,7 @@ export function mountOrderRoutes(app: express.Express): void {
     let total: number | null = null;
     let discountAmount = 0;
     let appliedPromo = '';
-    let snapshot = null;
+    let snapshot: QuoteSnapshot | null = null;
     let qty: number | null = null;
     let widthCm: number | null = null;
     let heightCm: number | null = null;

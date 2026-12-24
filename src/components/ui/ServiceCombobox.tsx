@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronsUpDown, Search, X } from 'lucide-react';
+import { Check, ChevronsUpDown, Search, X } from './d2-icons';
 import { priceLabel } from '../../lib/pricing';
 import { ServiceIllustration } from './ServiceIllustration';
 import { Popover, PopoverAnchor, PopoverContent } from './shadcn/popover';

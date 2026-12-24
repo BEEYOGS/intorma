@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Download, FolderOpen, Save, Trash2, Upload } from 'lucide-react';
+import { Download, FolderOpen, Save, Trash2, Upload } from '../../../components/ui/d2-icons';
 import { Button } from '../../../components/ui/Button';
 import { FormField, Input } from '../../../components/ui/Input';
 import type { StickerSettings } from '../../../lib/sticker/tipe';

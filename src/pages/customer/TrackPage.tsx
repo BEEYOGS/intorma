@@ -18,7 +18,7 @@ import {
   Store,
   UserRound,
   Zap,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { BcaBankCard } from '../../components/ui/BcaBankCard';

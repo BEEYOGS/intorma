@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 import { buildSlaRadar, type SlaBucket } from '../../../src/lib/sla-radar';
@@ -109,7 +109,7 @@ export default function AdminDeadlinePage() {
                     {BUCKET_LABEL[bucket]}
                   </span>
                 </div>
-                <p className="text-sm font-medium">{order.name} — {order.service_label || order.service_name}</p>
+                <p className="text-sm font-medium">{order.name} — {order.service_label}</p>
                 <p className="font-mono text-[11px] text-[var(--text-muted)]">
                   {order.deadline_at ? `Deadline: ${tanggalJam(order.deadline_at)}` : 'Deadline belum diatur'}
                   {hoursRemaining !== null ? ` · ${hoursRemaining < 0 ? `lewat ${Math.abs(hoursRemaining)} jam` : `sisa ${hoursRemaining} jam`}` : ''}

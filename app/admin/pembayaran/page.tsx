@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, RefreshCw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 import { computePaymentBalance } from '../../../src/lib/dp-payment';
@@ -44,7 +44,10 @@ export default function AdminPembayaranPage() {
     () =>
       orders
         .filter((o) => o.status !== 'batal' && o.price != null)
-        .map((o) => ({ order: o, balance: computePaymentBalance(o) })),
+        .map((o) => ({
+          order: o,
+          balance: computePaymentBalance({ total: o.price, paid: o.paid }),
+        })),
     [orders],
   );
 
@@ -67,7 +70,7 @@ export default function AdminPembayaranPage() {
     const res = await fetch(`/api/admin/orders/${code}`, {
       method: 'PATCH',
       headers: authHeaders(),
-      body: JSON.stringify({ paid: true, payment_status: 'verified' }),
+      body: JSON.stringify({ paid: true, payment_status: 'approved' }),
     });
     if (res.ok) await load();
     else setError('Gagal mengonfirmasi pembayaran.');
@@ -164,7 +167,7 @@ export default function AdminPembayaranPage() {
                   </td>
                   <td className="px-3 py-2.5">
                     <p className="font-medium">{order.name}</p>
-                    <p className="text-[11px] text-[var(--text-muted)]">{order.service_name}</p>
+                    <p className="text-[11px] text-[var(--text-muted)]">{order.service_label}</p>
                   </td>
                   <td className="px-3 py-2.5 tabular-nums">{rupiah(order.price ?? 0)}</td>
                   <td className="px-3 py-2.5 tabular-nums text-[var(--danger-fg)]">

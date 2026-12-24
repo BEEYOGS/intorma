@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, Calculator, CalendarDays, CheckSquare, ClipboardList, Clock, CreditCard, Crown, FileSpreadsheet, LayoutGrid, LogOut, MessageCircle, MessageSquare, Package, Palette, Percent, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
+import { BarChart3, Boxes, Calculator, CalendarDays, CheckSquare, ClipboardList, Clock, CreditCard, Crown, FileSpreadsheet, LayoutGrid, LogOut, MessageCircle, MessageSquare, Package, Palette, Percent, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from '../../src/components/ui/d2-icons';
 import { NextCommandPalette } from './NextCommandPalette';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';

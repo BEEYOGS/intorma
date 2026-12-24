@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, X } from 'lucide-react';
+import { Download, X } from '../ui/d2-icons';
 import { Button } from '../ui/Button';
 import { DatePicker } from '../ui/DatePicker';
 

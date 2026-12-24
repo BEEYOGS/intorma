@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { FileCheck2, Printer, Smartphone } from 'lucide-react';
+import { FileCheck2, Printer, Smartphone } from '../../src/components/ui/d2-icons-client';
 import { NextShell } from '../_components/NextShell';
 
 export default function DownloadPage() {

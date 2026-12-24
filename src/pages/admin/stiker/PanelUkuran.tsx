@@ -1,5 +1,5 @@
 import React from 'react';
-import { Grid3X3, Ruler, Shapes } from 'lucide-react';
+import { Grid3X3, Ruler, Shapes } from '../../../components/ui/d2-icons';
 import { FormField, Select } from '../../../components/ui/Input';
 import { MEDIA_PRESETS, STICKER_PRESETS } from '../../../lib/sticker/tata-letak';
 import type {

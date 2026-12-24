@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from './d2-icons';
 
 interface CollapsibleSectionProps {
   title: string;

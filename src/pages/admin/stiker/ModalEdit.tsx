@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, RotateCcw, Trash2, X } from '../../../components/ui/d2-icons';
 import { Button } from '../../../components/ui/Button';
 import { FormField, Textarea } from '../../../components/ui/Input';
 import { fitStickerText } from '../../../lib/sticker/fit-teks';

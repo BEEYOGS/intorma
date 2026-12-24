@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown } from './d2-icons';
 import { useFloatingPanel } from './useFloatingPanel';
 
 interface FormFieldProps {

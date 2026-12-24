@@ -10,7 +10,7 @@ import {
   X,
   SlidersHorizontal,
   Wallet,
-} from 'lucide-react';
+} from '../../components/ui/d2-icons';
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
@@ -460,7 +460,7 @@ export function CatalogPage() {
                         >
                           <Heart
                             aria-hidden="true"
-                            className={isFav ? 'size-3.5 fill-current text-[var(--brand-3)]' : 'size-3.5'}
+                            className={isFav ? 'size-3.5 [&_path]:fill-current text-[var(--brand-3)]' : 'size-3.5'}
                           />
                         </button>
                       </div>

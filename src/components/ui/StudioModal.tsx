@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { gsap } from 'gsap';
-import { X } from 'lucide-react';
+import { X } from './d2-icons';
 import { MOTION_EASE, setupMotion } from '../../lib/motion';
 
 interface StudioModalProps {

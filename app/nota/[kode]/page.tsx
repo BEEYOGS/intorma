@@ -18,7 +18,7 @@ export default async function NotaPage(props: {
   ]);
   if (!order) notFound();
 
-  const balance = computePaymentBalance(order);
+  const balance = computePaymentBalance({ total: order.price, paid: order.paid });
 
   return (
     <div className="min-h-dvh bg-[var(--bg)] px-4 py-8 text-[var(--text-primary)] print:bg-white print:p-0 print:text-black">
@@ -82,10 +82,10 @@ export default async function NotaPage(props: {
               <tbody className="divide-y divide-[var(--border)] print:divide-zinc-200">
                 <tr>
                   <td className="py-3">
-                    <p className="font-medium">{order.service_name}</p>
-                    {order.note && (
+                    <p className="font-medium">{order.service_label}</p>
+                    {order.brief && (
                       <p className="mt-0.5 text-xs text-[var(--text-muted)] print:text-zinc-600">
-                        {order.note}
+                        {order.brief}
                       </p>
                     )}
                   </td>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, Boxes, Crown, Eye, EyeOff, Lock, PenTool, Printer, ShieldCheck, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Boxes, Crown, Eye, EyeOff, Lock, PenTool, Printer, ShieldCheck, Truck } from '../../components/ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
 import { api, setAdminToken } from '../../lib/api';
 import {

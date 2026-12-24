@@ -146,7 +146,7 @@ test('checksum Code 128 dihitung dengan bobot posisi mulai 1 (bukan 0)', () => {
   assert.equal(h.modul.length, 6 + 6 + 6 + 7, 'start(6) + data(6) + checksum(6) + stop(7) elemen');
 
   /* Nilai tiap simbol dibaca urut: 6 elemen = 1 simbol. */
-  const pola = [];
+  const pola: string[] = [];
   for (let i = 0; i + 6 <= h.modul.length - 7; i += 6) {
     pola.push(h.modul.slice(i, i + 6).map((m) => m.lebar).join(''));
   }
@@ -158,7 +158,7 @@ test('checksum Code 128 dihitung dengan bobot posisi mulai 1 (bukan 0)', () => {
   /* Satu contoh lebih panjang: "AB" (nilai 33, 34; Start 104).
      checksum = (104 + 33*1 + 34*2) mod 103 = 205 mod 103 = 102 -> POLA[102] = '411131' */
   const ab = kodekanCode128('AB');
-  const polaAb = [];
+  const polaAb: string[] = [];
   for (let i = 0; i + 6 <= ab.modul.length - 7; i += 6) {
     polaAb.push(ab.modul.slice(i, i + 6).map((m) => m.lebar).join(''));
   }

@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     try {
       const res =
         action === 'mark_paid'
-          ? await storeRepo.updateOrder(code, { paid: true, payment_status: 'verified' })
+          ? await storeRepo.updateOrder(code, { paid: true, payment_status: 'approved' })
           : await storeRepo.updateOrder(code, { status: asStatus(status!) });
       if (res) updated += 1;
       else failed.push(code);

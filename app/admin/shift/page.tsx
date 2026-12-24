@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckSquare, RotateCcw } from 'lucide-react';
+import { CheckSquare, RotateCcw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
 import { checklistByShift } from '../../../src/lib/shift-checklist';
 

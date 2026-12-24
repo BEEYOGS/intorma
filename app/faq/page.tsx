@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { FAQS } from '../../src/lib/catalog-data';
 

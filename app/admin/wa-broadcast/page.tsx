@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Send } from 'lucide-react';
+import { Send } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { sanitizeBroadcastList } from '../../../src/lib/wa-broadcast';
 import { WA_QUICK_REPLIES } from '../../../src/lib/wa-quick-replies';

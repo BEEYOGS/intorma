@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, X } from './d2-icons';
 import { Button } from './Button';
 
 interface ConfirmationDialogProps {

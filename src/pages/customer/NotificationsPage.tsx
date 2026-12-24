@@ -1,4 +1,4 @@
-import { ArrowRight, BellOff } from 'lucide-react';
+import { ArrowRight, BellOff } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { NotificationCenter } from '../../components/notifications/NotificationCenter';
 import { AppLink } from '../../lib/router';

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Download, RefreshCw, Send } from 'lucide-react';
+import { Download, RefreshCw, Send } from '../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../_components/NextAdminShell';
 import { Select } from '../../src/components/ui/Input';
 import { rupiah, tanggalJam } from '../../src/lib/format';
@@ -136,7 +136,6 @@ export default function AdminOrdersPage() {
       if (payFilter !== 'semua') {
         const bal = computePaymentBalance({
           total: o.price,
-          dpAmount: (o as { dp_amount?: number }).dp_amount ?? 0,
           paid: o.paid,
         });
         if (payFilter === 'PAID' && bal.state !== 'PAID') return false;

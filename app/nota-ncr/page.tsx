@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Receipt } from 'lucide-react';
+import { Receipt } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { Select } from '../../src/components/ui/Input';
 import { estimateNcrBooks, type NcrSize } from '../../src/lib/nota-ncr';

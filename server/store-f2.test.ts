@@ -21,7 +21,7 @@ test.after(async () => {
 
 test('F-2: produksi tanpa DATABASE_URL gagal keras, bukan diam-diam ke /tmp', async () => {
   const previous = process.env.NODE_ENV;
-  process.env.NODE_ENV = 'production';
+  (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
   delete process.env.INTORMA_ALLOW_EPHEMERAL_STORE;
   try {
     await assert.rejects(
@@ -30,26 +30,26 @@ test('F-2: produksi tanpa DATABASE_URL gagal keras, bukan diam-diam ke /tmp', as
       'produksi tanpa DB harus menolak, bukan menulis ke penyimpanan sementara',
     );
   } finally {
-    process.env.NODE_ENV = previous;
+    (process.env as Record<string, string | undefined>).NODE_ENV = previous;
   }
 });
 
 test('F-2: di luar produksi penyimpanan JSON tetap jalan', async () => {
-  process.env.NODE_ENV = 'development';
+  (process.env as Record<string, string | undefined>).NODE_ENV = 'development';
   const orders = await storeRepo.getOrders();
   assert.ok(Array.isArray(orders), 'pengembangan tetap memakai store JSON');
 });
 
 test('F-2: opt-in eksplisit tetap menghormati penyimpanan sementara', async () => {
   const previous = process.env.NODE_ENV;
-  process.env.NODE_ENV = 'production';
+  (process.env as Record<string, string | undefined>).NODE_ENV = 'production';
   process.env.INTORMA_ALLOW_EPHEMERAL_STORE = '1';
   try {
     const orders = await storeRepo.getOrders();
     assert.ok(Array.isArray(orders), 'INTORMA_ALLOW_EPHEMERAL_STORE=1 membuka jalan secara sadar');
   } finally {
     delete process.env.INTORMA_ALLOW_EPHEMERAL_STORE;
-    process.env.NODE_ENV = previous;
+    (process.env as Record<string, string | undefined>).NODE_ENV = previous;
   }
 });
 

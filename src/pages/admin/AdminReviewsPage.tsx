@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MessageSquare, Star } from 'lucide-react';
+import { MessageSquare, Star } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { api } from '../../lib/api';
@@ -134,7 +134,7 @@ export function AdminReviewsPage() {
                     )}
                     <span className="inline-flex items-center gap-0.5 text-[var(--star)]">
                       {Array.from({ length: rev.rating }).map((_, idx) => (
-                        <Star key={idx} className="size-3 fill-current" />
+                        <Star key={idx} className="size-3 [&_path]:fill-current" />
                       ))}
                     </span>
                   </div>

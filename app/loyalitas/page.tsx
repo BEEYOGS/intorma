@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Award } from 'lucide-react';
+import { Award } from '../../src/components/ui/d2-icons';
 import { NextShell } from '../_components/NextShell';
 import { evaluateLoyalty } from '../../src/lib/loyalty-points';
 import { calculateDpSplit, type DpPercent } from '../../src/lib/dp-split';

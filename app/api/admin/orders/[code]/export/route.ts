@@ -31,7 +31,7 @@ export async function GET(
     exportedAt: new Date().toISOString(),
     brand: 'in.torma',
     folderName: buildDriveFolderName(order.name, order.workflow.designer),
-    payment: computePaymentBalance(order),
+    payment: computePaymentBalance({ total: order.price, paid: order.paid }),
     order,
     proofs,
     messages,

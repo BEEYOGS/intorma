@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Calculator, CheckCircle2, X } from 'lucide-react';
+import { AlertTriangle, Calculator, CheckCircle2, X } from '../ui/d2-icons';
 import { api } from '../../lib/api';
 import { rupiah } from '../../lib/format';
 import { calculateQuote, encodeBreakdown, getDefaultSelection, priceLabel } from '../../lib/pricing';

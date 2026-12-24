@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
-import { ArrowUpRight, Info } from 'lucide-react';
+import { ArrowUpRight, Info } from './d2-icons';
 import { AppLink } from '../../lib/router';
 import { MOTION_EASE, setupMotion } from '../../lib/motion';
 

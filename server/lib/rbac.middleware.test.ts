@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Request, Response } from 'express';
 
 process.env.ADMIN_SECRET = process.env.ADMIN_SECRET || 'test-secret-panjang-untuk-uji-32-karakter';
-process.env.NODE_ENV = 'test';
+(process.env as Record<string, string | undefined>).NODE_ENV = 'test';
 process.env.DATABASE_URL = '';
 process.env.LOG_LEVEL = 'error';
 
