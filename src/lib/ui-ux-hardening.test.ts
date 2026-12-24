@@ -144,7 +144,10 @@ test('kartu BCA memakai gaya kartu hitam dengan chip emas dan tanda Mastercard',
   assert.ok(bcaSource.includes('aria-label="Mastercard"'));
   assert.ok(bcaSource.includes('fill="#eb001b"'));
   assert.ok(bcaSource.includes('fill="#f79e1b"'));
+  assert.ok(bcaSource.includes('chipAccentId'));
+  assert.ok(bcaSource.includes('stroke={`url(#${chipAccentId})`}'));
   assert.match(css, /--bca-gold:\s*#f5c542/);
+  assert.match(css, /\.bca-chip\s*\{[^}]*width:\s*2\.45rem/);
   assert.match(css, /\.bca-mastercard\s*\{[^}]*width:\s*4rem/);
 });
 
