@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, CalendarDays, ClipboardList, CreditCard, Crown, FileSpreadsheet, LogOut, MessageSquare, Package, Palette, QrCode, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
+import { BarChart3, Boxes, CalendarDays, ClipboardList, CreditCard, Crown, FileSpreadsheet, LogOut, MessageSquare, Package, Palette, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
+import { NextCommandPalette } from './NextCommandPalette';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
 
@@ -57,6 +58,18 @@ export function NextAdminShell({
   const [actor, setActor] = useState('');
   const [roles, setRoles] = useState<string[]>([]);
   const [checking, setChecking] = useState(true);
+  const [cmdOpen, setCmdOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     const token = getNextAdminToken();
@@ -122,8 +135,19 @@ export function NextAdminShell({
             <span className="text-xs text-[var(--text-muted)]">/ {title}</span>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
-            <span className="hidden rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[var(--text-secondary)] sm:inline">
+          <div className="flex items-center gap-2 text-xs sm:gap-3">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+            >
+              <Search className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Cari cepat…</span>
+              <kbd className="hidden rounded border border-[var(--border)] px-1 py-0.5 font-mono text-[9px] text-[var(--text-muted)] md:inline">
+                Ctrl K
+              </kbd>
+            </button>
+            <span className="hidden rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[var(--text-secondary)] lg:inline">
               {actor} · {roles.join(', ')}
             </span>
             <button
@@ -161,6 +185,7 @@ export function NextAdminShell({
 
         <main className="min-w-0 space-y-6">{children}</main>
       </div>
+      <NextCommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>
   );
 }

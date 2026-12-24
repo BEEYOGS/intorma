@@ -7,6 +7,7 @@ import { NextAdminShell, getNextAdminToken } from '../_components/NextAdminShell
 import { Select } from '../../src/components/ui/Input';
 import { rupiah, tanggalJam } from '../../src/lib/format';
 import { computePaymentBalance } from '../../src/lib/dp-payment';
+import { ordersToCsv } from '../../src/lib/csv-roster';
 import type { Order } from '../../src/lib/types';
 
 function toDdMmYy(iso: string): string {
@@ -171,13 +172,30 @@ export default function AdminOrdersPage() {
     <NextAdminShell title="Pesanan">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Pesanan &amp; SPK</h1>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
-        >
-          <RefreshCw className="size-3.5" /> Muat ulang
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const blob = new Blob([ordersToCsv(filtered)], { type: 'text/csv;charset=utf-8' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `intorma-pesanan-${new Date().toISOString().slice(0, 10)}.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer hover:bg-[var(--surface-hover)]"
+          >
+            <Download className="size-3.5" /> Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
+          >
+            <RefreshCw className="size-3.5" /> Muat ulang
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2">

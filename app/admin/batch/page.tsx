@@ -1,9 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Download, Plus, Trash2 } from 'lucide-react';
+import { Download, Plus, Trash2, Upload } from 'lucide-react';
 import { NextAdminShell } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
+import { parseRosterCsv } from '../../../src/lib/csv-roster';
 import {
   JERSEY_PRESS_SHRINKAGE_CM,
   JERSEY_SIZE_CHART,
@@ -18,6 +19,24 @@ export default function AdminBatchPage() {
     { id: '1', name: 'ANDI', number: '10', size: 'L', notes: '' },
     { id: '2', name: 'BUDI', number: '7', size: 'XL', notes: '' },
   ]);
+  const [importText, setImportText] = useState('');
+  const [showImport, setShowImport] = useState(false);
+
+  const applyImport = () => {
+    const parsed = parseRosterCsv(importText);
+    if (parsed.length === 0) return;
+    setRows(
+      parsed.map((item, idx) => ({
+        id: `${Date.now()}_${idx}`,
+        name: item.name.toUpperCase(),
+        number: item.number,
+        size: item.size,
+        notes: '',
+      })),
+    );
+    setImportText('');
+    setShowImport(false);
+  };
 
   const evaluated = useMemo(() => evaluateJerseyBatch(rows), [rows]);
   const summary = useMemo(() => summarizeJerseySizes(rows), [rows]);
@@ -41,7 +60,14 @@ export default function AdminBatchPage() {
             Toleransi susut press sublimasi ±{JERSEY_PRESS_SHRINKAGE_CM} cm dihitung otomatis per ukuran.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowImport((v) => !v)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium cursor-pointer"
+          >
+            <Upload className="size-3.5" /> Import CSV/Excel
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -60,6 +86,37 @@ export default function AdminBatchPage() {
           </button>
         </div>
       </div>
+
+      {showImport && (
+        <div className="card space-y-3 p-4">
+          <p className="text-xs font-medium">
+            Tempel roster dari Excel/CSV (kolom: <code className="font-mono">nama, nomor, ukuran</code>):
+          </p>
+          <textarea
+            rows={4}
+            value={importText}
+            onChange={(e) => setImportText(e.target.value)}
+            placeholder={'nama,nomor,ukuran\nRAMA,9,L\nDINA,11,M'}
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-xs"
+          />
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={applyImport}
+              className="min-h-9 cursor-pointer rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)]"
+            >
+              Terapkan ke Tabel
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowImport(false)}
+              className="min-h-9 cursor-pointer rounded-md border border-[var(--border)] px-3 text-xs"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2 text-xs font-mono">
         <span className="rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1">
