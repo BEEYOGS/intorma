@@ -28,6 +28,8 @@ const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Kalkulator HPP & Margin', href: '/admin/hpp', group: 'Laporan', keywords: 'hpp laba untung harga jual' },
   { label: 'Imposisi & Roll Banner', href: '/admin/imposisi', group: 'Alat', keywords: 'a3+ stiker roll cmyk waste' },
   { label: 'Generator Penawaran PDF', href: '/penawaran', group: 'Publik', keywords: 'quotation surat penawaran' },
+  { label: 'Checklist Shift Harian', href: '/admin/shift', group: 'Produksi', keywords: 'buka tutup shift nozzle' },
+  { label: 'Standar Ukuran & Ongkir', href: '/ukuran', group: 'Publik', keywords: 'a3 a4 ongkir singkawang kalbar' },
   { label: 'Inventaris Bahan', href: '/admin/inventaris', group: 'Gudang', keywords: 'stok flexi tinta' },
   { label: 'Vendor & PO', href: '/admin/vendor', group: 'Gudang', keywords: 'supplier restock' },
   { label: 'Layanan & Harga', href: '/admin/layanan', group: 'Katalog', keywords: 'service produk' },
