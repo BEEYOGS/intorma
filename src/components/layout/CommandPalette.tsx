@@ -136,7 +136,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleInputKey}
-            className="h-11 w-full bg-transparent text-sm text-[var(--text-primary)] outline-none focus-visible:outline-none placeholder:text-[var(--text-muted)]"
+            className="h-11 w-full border-0 bg-transparent text-sm text-[var(--text-primary)] shadow-none outline-none focus:outline-none focus-visible:outline-none! focus-visible:shadow-none! focus-visible:border-transparent! placeholder:text-[var(--text-muted)]"
           />
           <kbd className="hidden shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] sm:block">
             esc
