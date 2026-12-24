@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { calculateQuote } from '../../src/lib/pricing';
+import { Select } from '../../src/components/ui/Input';
 import { rupiah } from '../../src/lib/format';
 import type { Service } from '../../src/lib/types';
 
@@ -26,20 +27,20 @@ export function NextCalculatorClient({ services }: { services: Service[] }) {
   return (
     <div className="grid gap-6 md:grid-cols-2">
       <div className="card space-y-4 p-5">
-        <label className="block space-y-1 text-sm">
+        <div className="block space-y-1 text-sm">
           <span className="font-medium">Layanan</span>
-          <select
+          <Select
+            aria-label="Pilih layanan"
             value={service.id}
             onChange={(e) => setServiceId(e.target.value)}
-            className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
           >
             {priced.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name} ({s.pricing_model})
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </div>
 
         {service.pricing_model === 'area' ? (
           <div className="grid grid-cols-2 gap-3">

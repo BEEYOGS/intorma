@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
+import { Select } from '../../components/ui/Input';
 import { useToast } from '../../components/ui/Toast';
 import {
   hapusLatar,
@@ -297,18 +298,18 @@ export function AdminImageToolPage() {
                 Mockup otomatis
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">Letakkan gambar di kanvas bersih dengan bayangan lembut.</p>
-              <label className="mt-3 block text-xs text-[var(--text-muted)]">
-                Latar
-                <select
+              <div className="mt-3 block text-xs text-[var(--text-muted)]">
+                <span className="mb-1 block">Latar</span>
+                <Select
+                  aria-label="Latar mockup"
                   value={latarMockup}
                   onChange={(e) => setLatarMockup(e.target.value as ModeLatar)}
-                  className="mt-1 min-h-[44px] w-full rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text)]"
                 >
                   <option value="abu">Abu terang</option>
                   <option value="putih">Putih</option>
                   <option value="transparan">Transparan</option>
-                </select>
-              </label>
+                </Select>
+              </div>
               <label className="mt-3 block text-xs text-[var(--text-muted)]">
                 Margin: <span className="text-[var(--text)]">{marginMockup}%</span>
                 <input type="range" min={2} max={30} value={marginMockup} onChange={(e) => setMarginMockup(Number(e.target.value))} className="mt-1 w-full" />

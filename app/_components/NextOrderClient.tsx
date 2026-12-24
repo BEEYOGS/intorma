@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { calculateQuote } from '../../src/lib/pricing';
+import { Select } from '../../src/components/ui/Input';
 import { analyzePrepressFile } from '../../src/lib/prepress';
 import { rupiah } from '../../src/lib/format';
 import type { Service } from '../../src/lib/types';
@@ -122,20 +123,20 @@ export function NextOrderClient({
       <div className="space-y-4 lg:col-span-2">
         <div className="card space-y-4 p-5">
           <h2 className="text-base font-semibold">01. Spesifikasi Layanan</h2>
-          <label className="block space-y-1 text-sm">
+          <div className="block space-y-1 text-sm">
             <span className="font-medium">Layanan</span>
-            <select
+            <Select
+              aria-label="Pilih layanan"
               value={serviceId}
               onChange={(e) => setServiceId(e.target.value)}
-              className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
             >
               {services.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </div>
 
           {service?.pricing_model === 'area' ? (
             <div className="grid grid-cols-2 gap-3">
