@@ -3748,11 +3748,19 @@ Repo di-clone ke `intorma/` pada `main` `5ae3bb4`. Penggantian ikon dan perbaika
 - `npm run build` → exit 0 (Vite web + API).
 - `npm run next:build` → exit 0.
 - Uji mutasi ikon (dipulihkan otomatis oleh `scripts/recovery/mutate.mjs`): `Footer.tsx` mengimpor `lucide-react` → tes gagal; `ReviewForm.tsx` memakai `fill-[var(--warning)]` pada `<Star>` → tes gagal; `restore-mutations.mjs --check` bersih.
-- Uji mutasi kontrak data Next dijalankan setelah commit hijau; hasil dicatat di addendum bila perlu.
+
+### Addendum uji mutasi (commit `15afec8`)
+
+13 mutasi pada kode yang sudah di-commit dijalankan dengan `scripts/recovery/mutate.mjs --test server/next-data-contract.test.ts`; **13/13 menggigit** (tes gagal seperti seharusnya) dan dipulihkan otomatis:
+
+- M209 `deadline` kembali membaca `service_name`; M210 `owner` mengirim `Order` langsung ke `computePaymentBalance`; M211 `nota` kembali membaca `order.note`.
+- M212/M220 status pembayaran kembali `'verified'`; M213 promo mengirim tipe `flat` mentah; M214/M221 `unit_label` layanan dikosongkan.
+- M215 duplikat kembali memakai `service_id` lama; M216/M217 fallback inbox kehilangan anotasi `InboxThread[]`; M218 snapshot kembali tanpa tipe; M219 analitik kembali ke `avgOrderValue`.
+
+`node scripts/recovery/restore-mutations.mjs --check` → bersih (exit 0). Setelah pemulihan, gerbang penuh dijalankan ulang: `npm run lint` exit 0, `npm test` **1231 lulus, 0 gagal**, `npm run build` exit 0.
 
 ### Belum terbukti / terbuka (diperbarui)
 
-- Uji mutasi untuk 9 tes kontrak data Next (`server/next-data-contract.test.ts`) dijalankan setelah commit; lihat addendum.
-- Uji perilaku runtime endpoint Next (`duplicate`, `bulk mark_paid`, `promos`, `services`) terhadap database nyata belum dilakukan; yang terbukti adalah tipe, tes penjaga sumber, dan build Next.
+- Uji perilaku runtime endpoint Next (`duplicate`, `bulk mark_paid`, `promos`, `services`) terhadap database nyata belum dilakukan; yang terbukti adalah tipe, tes penjaga sumber, uji mutasi, dan build Next.
 - Belum ada `git push` maupun deploy produksi; verifikasi produksi hanya boleh `GET` dan belum dilakukan.
 - Tampilan ikon belum ditinjau manusia di semua halaman admin/pelanggan; pemeriksaan browser putaran ini terbatas pada 5 rute Vite publik di atas, belum seluruh rute admin dan belum halaman Next.js saat runtime (`next:start`).
