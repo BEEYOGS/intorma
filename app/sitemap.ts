@@ -1,10 +1,22 @@
 import type { MetadataRoute } from 'next';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || process.env.VITE_SITE_URL || 'https://in-torma.vercel.app';
+const BASE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL || process.env.VITE_SITE_URL || 'https://in-torma.vercel.app';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const routes = ['', '/katalog', '/kalkulator', '/order', '/lacak'];
+  const routes = [
+    '',
+    '/katalog',
+    '/kalkulator',
+    '/order',
+    '/lacak',
+    '/portal',
+    '/pesan',
+    '/ulasan',
+    '/faq',
+    '/download',
+  ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,
     lastModified: now,
