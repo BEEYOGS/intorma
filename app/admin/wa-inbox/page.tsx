@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, RefreshCw } from 'lucide-react';
+import { Copy, RefreshCw, Send } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { WA_QUICK_REPLIES } from '../../../src/lib/wa-quick-replies';
 import { tanggalJam } from '../../../src/lib/format';
@@ -30,6 +30,10 @@ export default function AdminWaInboxPage() {
   const [data, setData] = useState<GowaInboxResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [copiedId, setCopiedId] = useState('');
+  const [targetPhone, setTargetPhone] = useState('6289617607952');
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendFeedback, setSendFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -48,6 +52,7 @@ export default function AdminWaInboxPage() {
   }, [load]);
 
   const copyReply = async (id: string, text: string) => {
+    setDraft(text);
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(id);
@@ -57,14 +62,42 @@ export default function AdminWaInboxPage() {
     }
   };
 
+  const sendMessage = async () => {
+    if (!targetPhone.trim() || !draft.trim()) return;
+    setSending(true);
+    setSendFeedback(null);
+    try {
+      const res = await fetch('/api/admin/wa/gowa/send', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${getNextAdminToken()}`,
+        },
+        body: JSON.stringify({ phone: targetPhone.trim(), message: draft.trim() }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (res.ok && json?.ok) {
+        setSendFeedback({ ok: true, text: `Pesan berhasil dikirim ke ${targetPhone.trim()}!` });
+        setDraft('');
+        void load();
+      } else {
+        setSendFeedback({ ok: false, text: json?.error || `Gagal mengirim (HTTP ${res.status}).` });
+      }
+    } catch (err) {
+      setSendFeedback({ ok: false, text: err instanceof Error ? err.message : 'Gagal menghubungi server.' });
+    } finally {
+      setSending(false);
+    }
+  };
+
   return (
     <NextAdminShell title="WhatsApp Inbox (GoWA)">
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Inbox WhatsApp GoWA Live</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">Inbox &amp; Kirim WhatsApp GoWA Live</h1>
             <p className="text-xs text-[var(--text-muted)]">
-              Daftar percakapan terbaru dari perangkat GoWA {data?.status?.device ?? '089617607952'} ({data?.total ?? 0} total chat).
+              Perangkat GoWA {data?.status?.device ?? '089617607952'} ({data?.total ?? 0} total chat tersinkron).
             </p>
           </div>
           <button
@@ -94,22 +127,59 @@ export default function AdminWaInboxPage() {
           </span>
         </div>
 
-        {/* Balasan Cepat */}
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">Balasan Cepat Studio</h2>
-          <div className="flex flex-wrap gap-2">
-            {WA_QUICK_REPLIES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => void copyReply(r.id, r.text)}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-medium hover:border-[var(--accent)]"
-              >
-                <Copy className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
-                {copiedId === r.id ? 'Tersalin!' : r.label}
-              </button>
-            ))}
+        {/* Composer Kirim WA Langsung */}
+        <section className="card space-y-4 p-5">
+          <h2 className="text-sm font-semibold">Kirim Pesan WhatsApp Langsung</h2>
+          <div className="grid gap-3 md:grid-cols-[220px_1fr]">
+            <label className="text-xs text-[var(--text-muted)]">
+              Nomor Tujuan
+              <input
+                value={targetPhone}
+                onChange={(e) => setTargetPhone(e.target.value)}
+                placeholder="0896xxxxxxxx"
+                className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-sm text-[var(--text-primary)]"
+              />
+            </label>
+            <label className="text-xs text-[var(--text-muted)]">
+              Isi Pesan
+              <textarea
+                rows={3}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Tulis pesan atau klik template balasan cepat di bawah…"
+                className="mt-1 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-primary)]"
+              />
+            </label>
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {WA_QUICK_REPLIES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => void copyReply(r.id, r.text)}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs font-medium hover:border-[var(--accent)]"
+                >
+                  <Copy className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
+                  {copiedId === r.id ? 'Terisi & Tersalin!' : r.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={sending || !targetPhone.trim() || !draft.trim()}
+              onClick={() => void sendMessage()}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+            >
+              <Send className="size-3.5" aria-hidden="true" />
+              {sending ? 'Mengirim…' : 'Kirim WA'}
+            </button>
+          </div>
+          {sendFeedback && (
+            <p className={`text-xs font-medium ${sendFeedback.ok ? 'text-emerald-400' : 'text-[var(--danger-fg)]'}`}>
+              {sendFeedback.text}
+            </p>
+          )}
         </section>
 
         {/* Tabel Chat Masuk */}
@@ -118,29 +188,40 @@ export default function AdminWaInboxPage() {
             <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
               <tr>
                 <th className="px-4 py-3">Kontak</th>
-                <th className="px-4 py-3">JID / Nomor</th>
+                <th className="px-4 py-3">Nomor / JID</th>
                 <th className="px-4 py-3 text-right">Aktivitas Terakhir</th>
+                <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
               {!data || data.chats.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-8 text-center text-xs text-[var(--text-muted)]">
+                  <td colSpan={4} className="px-4 py-8 text-center text-xs text-[var(--text-muted)]">
                     {loading ? 'Memuat percakapan dari GoWA…' : 'Belum ada data percakapan yang ditampilkan.'}
                   </td>
                 </tr>
               ) : (
-                data.chats.map((chat) => (
-                  <tr key={chat.jid}>
-                    <td className="px-4 py-3 font-medium">{chat.name}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-[var(--text-muted)]">
-                      {chat.jid.replace(/@.+$/, '')}
-                    </td>
-                    <td className="px-4 py-3 text-right text-xs text-[var(--text-secondary)]">
-                      {chat.lastMessageTime ? tanggalJam(chat.lastMessageTime) : '-'}
-                    </td>
-                  </tr>
-                ))
+                data.chats.map((chat) => {
+                  const rawNum = chat.jid.replace(/@.+$/, '');
+                  return (
+                    <tr key={chat.jid}>
+                      <td className="px-4 py-3 font-medium">{chat.name}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-[var(--text-muted)]">{rawNum}</td>
+                      <td className="px-4 py-3 text-right text-xs text-[var(--text-secondary)]">
+                        {chat.lastMessageTime ? tanggalJam(chat.lastMessageTime) : '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setTargetPhone(rawNum)}
+                          className="min-h-9 cursor-pointer rounded-md border border-[var(--border)] px-2.5 text-xs hover:border-[var(--accent)]"
+                        >
+                          Balas
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
