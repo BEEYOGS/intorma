@@ -213,7 +213,9 @@ export async function lookupWhatsAppStatus(): Promise<WaStatusResult> {
           ? 'FONNTE_TOKEN belum diisi.'
           : env.waProvider === 'cloud'
             ? 'META_WA_TOKEN atau META_WA_PHONE_ID belum diisi.'
-            : 'OPENWA_BASE_URL atau OPENWA_API_KEY belum diisi.',
+            : env.waProvider === 'gowa'
+              ? 'GOWA_BASE_URL, GOWA_USERNAME, atau GOWA_PASSWORD belum diisi.'
+              : 'OPENWA_BASE_URL atau OPENWA_API_KEY belum diisi.',
     };
   }
 
@@ -292,20 +294,44 @@ export async function lookupWhatsAppStatus(): Promise<WaStatusResult> {
 
   if (env.waProvider === 'gowa') {
     try {
-      const headers: Record<string, string> = {};
-      if (env.gowaUsername && env.gowaPassword) {
-        headers.Authorization = 'Basic ' + Buffer.from(env.gowaUsername + ':' + env.gowaPassword).toString('base64');
+      const headers = buildGowaHeaders(env);
+      const response = await fetch(`${env.gowaBaseUrl}/app/devices`, {
+        headers,
+        signal: AbortSignal.timeout(6000),
+      });
+      if (response.ok) {
+        const payload = (await response.json().catch(() => null)) as {
+          results?: Array<{ device?: string; jid?: string; name?: string }>;
+        } | null;
+        const devices = Array.isArray(payload?.results) ? payload!.results : [];
+        const matched =
+          devices.find((d) =>
+            [d.device, d.jid, d.name].some((val) =>
+              String(val ?? '').includes(env.gowaDeviceId || env.adminWaNumber),
+            ),
+          ) ?? devices[0];
+        return {
+          configured: true,
+          provider: 'gowa',
+          reachable: true,
+          sessionStatus: matched ? 'ready' : 'needs_qr',
+          device: matched?.device || matched?.jid || env.gowaDeviceId || env.adminWaNumber,
+          latencyMs: Date.now() - startedAt,
+          error: matched ? undefined : 'Server GoWA aktif, tetapi nomor belum login QR.',
+        };
       }
-      if (env.gowaDeviceId) headers['X-Device-Id'] = env.gowaDeviceId;
-      const response = await fetch(env.gowaBaseUrl + '/health', { headers, signal: AbortSignal.timeout(5000) });
+      const fallback = await fetch(`${env.gowaBaseUrl}/health`, {
+        headers,
+        signal: AbortSignal.timeout(5000),
+      });
       return {
         configured: true,
         provider: 'gowa',
-        reachable: response.ok,
-        sessionStatus: response.ok ? 'ready' : null,
-        device: env.gowaDeviceId || 'gowa',
+        reachable: fallback.ok,
+        sessionStatus: fallback.ok ? 'needs_qr' : null,
+        device: env.gowaDeviceId || env.adminWaNumber,
         latencyMs: Date.now() - startedAt,
-        error: response.ok ? undefined : 'HTTP ' + response.status,
+        error: fallback.ok ? 'Server GoWA aktif, cek login QR.' : `HTTP ${response.status}`,
       };
     } catch (err) {
       return {
@@ -313,7 +339,7 @@ export async function lookupWhatsAppStatus(): Promise<WaStatusResult> {
         provider: 'gowa',
         reachable: false,
         sessionStatus: null,
-        device: env.gowaDeviceId || 'gowa',
+        device: env.gowaDeviceId || env.adminWaNumber,
         latencyMs: Date.now() - startedAt,
         error: err instanceof Error ? err.message : 'GoWA tidak terjangkau.',
       };
@@ -372,4 +398,81 @@ export function verifyMetaSignature(rawBody: string, signatureHeader: string): b
   const a = Buffer.from(signatureHeader);
   const b = Buffer.from(expected);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function buildGowaHeaders(env: ReturnType<typeof getEnv>): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (env.gowaUsername && env.gowaPassword) {
+    headers.Authorization =
+      'Basic ' + Buffer.from(`${env.gowaUsername}:${env.gowaPassword}`).toString('base64');
+  }
+  if (env.gowaDeviceId) headers['X-Device-Id'] = env.gowaDeviceId;
+  return headers;
+}
+
+export interface GowaQrResult {
+  ok: boolean;
+  configured: boolean;
+  qrLink: string | null;
+  qrDurationSec: number | null;
+  device: string;
+  message?: string;
+}
+
+/**
+ * Ambil tautan/gambar QR login pairing dari server GoWA (/app/login).
+ */
+export async function fetchGowaLoginQr(): Promise<GowaQrResult> {
+  const env = getEnv();
+  const device = env.gowaDeviceId || env.adminWaNumber;
+  if (!env.gowaBaseUrl || !env.gowaUsername || !env.gowaPassword) {
+    return {
+      ok: false,
+      configured: false,
+      qrLink: null,
+      qrDurationSec: null,
+      device,
+      message: 'GOWA_BASE_URL, GOWA_USERNAME, dan GOWA_PASSWORD belum dikonfigurasi di environment server.',
+    };
+  }
+  try {
+    const response = await fetch(`${env.gowaBaseUrl}/app/login`, {
+      method: 'GET',
+      headers: buildGowaHeaders(env),
+      signal: AbortSignal.timeout(12_000),
+    });
+    const data = (await response.json().catch(() => null)) as {
+      code?: string;
+      message?: string;
+      results?: { qr_link?: string; qr_duration?: number };
+    } | null;
+    if (!response.ok) {
+      return {
+        ok: false,
+        configured: true,
+        qrLink: null,
+        qrDurationSec: null,
+        device,
+        message: data?.message || `GoWA menolak permintaan QR (HTTP ${response.status}).`,
+      };
+    }
+    const qrLink = data?.results?.qr_link ?? null;
+    return {
+      ok: Boolean(qrLink),
+      configured: true,
+      qrLink,
+      qrDurationSec: typeof data?.results?.qr_duration === 'number' ? data.results.qr_duration : null,
+      device,
+      message: qrLink ? 'Scan QR ini dari WhatsApp Perangkat Tertaut.' : data?.message || 'Perangkat mungkin sudah terhubung.',
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      configured: true,
+      qrLink: null,
+      qrDurationSec: null,
+      device,
+      message: err instanceof Error ? err.message : 'Gagal menghubungi server GoWA.',
+    };
+  }
 }
