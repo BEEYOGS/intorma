@@ -58,6 +58,7 @@ const ADMIN_LINKS = [
   { href: '/admin/ulasan', label: 'Ulasan', Icon: Star },
   { href: '/admin/analitik', label: 'Analitik', Icon: BarChart3 },
   { href: '/admin/target', label: 'Target BEP', Icon: Crown },
+  { href: '/admin/mesin', label: 'Biaya Mesin', Icon: Calculator },
   { href: '/admin/kalender', label: 'Kalender', Icon: CalendarDays },
   { href: '/admin/sistem', label: 'Sistem & Audit', Icon: ServerCog },
   { href: '/admin/pengaturan', label: 'Pengaturan', Icon: Settings2 },
