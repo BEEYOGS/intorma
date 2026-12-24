@@ -12,6 +12,23 @@ import { authorizeNextAdmin } from '../../../../../_lib/next-auth';
 
 export const dynamic = 'force-dynamic';
 
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ code: string }> },
+) {
+  const auth = await authorizeNextAdmin(req, ['dashboard:own']);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const { code: rawCode } = await context.params;
+  const code = normalizeCode(rawCode);
+  const proofs = await storeRepo.getOrderProofs(code);
+  return NextResponse.json(
+    { proofs, latest: latestProof(proofs) },
+    { headers: { 'cache-control': 'no-store' } },
+  );
+}
+
 export async function POST(
   req: Request,
   context: { params: Promise<{ code: string }> },

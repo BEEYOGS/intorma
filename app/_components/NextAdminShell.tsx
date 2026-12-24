@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, CalendarDays, ClipboardList, CreditCard, LogOut, MessageSquare, Package, Palette, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
+import { BarChart3, Boxes, CalendarDays, ClipboardList, CreditCard, Crown, LogOut, MessageSquare, Package, Palette, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
 
@@ -24,6 +24,7 @@ export function clearNextAdminToken(): void {
 }
 
 const ADMIN_LINKS = [
+  { href: '/admin/owner', label: 'Ruang Pemilik', Icon: Crown },
   { href: '/admin', label: 'Pesanan', Icon: ClipboardList },
   { href: '/admin/pembayaran', label: 'Pembayaran', Icon: CreditCard },
   { href: '/admin/pelanggan', label: 'Pelanggan', Icon: Users },
