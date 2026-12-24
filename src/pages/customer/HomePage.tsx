@@ -651,54 +651,23 @@ export function HomePage() {
 
         {/* ---------------- Pembayaran ---------------- */}
         <section className="shell grid items-center gap-10 py-16 md:py-24 lg:grid-cols-12 lg:gap-12">
-          <div className="order-2 lg:order-1 lg:col-span-7">
-            <div className="relative isolate overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border)] bg-[var(--surface)] px-4 py-6 shadow-[var(--shadow-pop)] sm:px-8 sm:py-8 lg:px-10 lg:py-9">
+          <div className="order-2 flex items-center justify-center py-6 sm:py-10 lg:order-1 lg:col-span-7">
+            <div className="relative flex w-full max-w-[8.7cm] items-center justify-center origin-center transition-transform duration-300 sm:scale-[1.15] lg:scale-[1.35]">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
-                style={{
-                  backgroundImage:
-                    'linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)',
-                  backgroundSize: '36px 36px',
-                  maskImage: 'radial-gradient(ellipse at 50% 50%, black 20%, transparent 80%)',
-                }}
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
+                className="pointer-events-none absolute -inset-12 -z-10 rounded-full opacity-70 blur-3xl"
                 style={{
                   background:
-                    'radial-gradient(58% 54% at 50% 48%, rgba(254, 80, 13, 0.16), transparent 72%)',
+                    'radial-gradient(circle, rgba(254, 80, 13, 0.22) 0%, transparent 70%)',
                 }}
               />
-
-              <div className="relative flex items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
-                <p className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-secondary)]">
-                  <span aria-hidden="true" className="size-2 rounded-full bg-[var(--success)]" />
-                  Rekening resmi studio
-                </p>
-                <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                  3D · Interaktif
-                </span>
-              </div>
-
-              <div className="relative flex items-center justify-center py-8 sm:py-12 lg:py-16">
-                <div className="w-full max-w-[8.7cm] origin-center transition-transform duration-300 sm:scale-[1.08] lg:scale-[1.2]">
-                  <Suspense fallback={<div className="bca-card-slot" aria-hidden="true" />}>
-                    <BcaBankCard
-                      bankName={settings.bankName}
-                      bankAccount={settings.bankAccount}
-                      bankHolder={settings.bankHolder}
-                    />
-                  </Suspense>
-                </div>
-              </div>
-
-              <div className="relative flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                <span>BI-FAST · IDR</span>
-                <span>{settings.bankName} · Kode 014</span>
-                <span className="text-[var(--text-secondary)]">Arahkan kursor / klik Balik</span>
-              </div>
+              <Suspense fallback={<div className="bca-card-slot" aria-hidden="true" />}>
+                <BcaBankCard
+                  bankName={settings.bankName}
+                  bankAccount={settings.bankAccount}
+                  bankHolder={settings.bankHolder}
+                />
+              </Suspense>
             </div>
           </div>
           <div className="order-1 lg:order-2 lg:col-span-5">
