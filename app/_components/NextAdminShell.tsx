@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, Calculator, CalendarDays, ClipboardList, Clock, CreditCard, Crown, FileSpreadsheet, LogOut, MessageCircle, MessageSquare, Package, Palette, Percent, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
+import { BarChart3, Boxes, Calculator, CalendarDays, ClipboardList, Clock, CreditCard, Crown, FileSpreadsheet, LayoutGrid, LogOut, MessageCircle, MessageSquare, Package, Palette, Percent, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
 import { NextCommandPalette } from './NextCommandPalette';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
@@ -39,6 +39,7 @@ const ADMIN_LINKS = [
   { href: '/admin/qr', label: 'QR & Barcode', Icon: QrCode },
   { href: '/admin/kalkulator-teknis', label: 'Kalkulator Teknis', Icon: Calculator },
   { href: '/admin/hpp', label: 'Kalkulator HPP', Icon: Percent },
+  { href: '/admin/imposisi', label: 'Imposisi & Roll', Icon: LayoutGrid },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
   { href: '/admin/vendor', label: 'Vendor & PO', Icon: Store },
   { href: '/admin/layanan', label: 'Layanan', Icon: Package },

@@ -26,6 +26,8 @@ const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Radar Deadline & SLA', href: '/admin/deadline', group: 'Produksi', keywords: 'telat sla jatuh tempo' },
   { label: 'Template WhatsApp', href: '/admin/template-wa', group: 'Alat', keywords: 'wa pesan broadcast' },
   { label: 'Kalkulator HPP & Margin', href: '/admin/hpp', group: 'Laporan', keywords: 'hpp laba untung harga jual' },
+  { label: 'Imposisi & Roll Banner', href: '/admin/imposisi', group: 'Alat', keywords: 'a3+ stiker roll cmyk waste' },
+  { label: 'Generator Penawaran PDF', href: '/penawaran', group: 'Publik', keywords: 'quotation surat penawaran' },
   { label: 'Inventaris Bahan', href: '/admin/inventaris', group: 'Gudang', keywords: 'stok flexi tinta' },
   { label: 'Vendor & PO', href: '/admin/vendor', group: 'Gudang', keywords: 'supplier restock' },
   { label: 'Layanan & Harga', href: '/admin/layanan', group: 'Katalog', keywords: 'service produk' },
