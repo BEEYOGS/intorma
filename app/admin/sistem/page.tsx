@@ -10,9 +10,39 @@ interface IntegrationsData {
   siteUrl: string;
   database: { driver: string; ok: boolean; latencyMs: number };
   whatsapp: { configured: boolean; provider: string };
-  midtrans: { enabled: boolean; production: boolean };
+  midtrans: { enabled: boolean; production: boolean; mismatch?: boolean };
   drive: { enabled: boolean };
   security: { cronConfigured: boolean; vapidConfigured: boolean; adminPasswordEnabled: boolean };
+}
+
+interface DriveProbeState {
+  ok: boolean;
+  configured: boolean;
+  authMode: string;
+  folderId: string | null;
+  folderName: string | null;
+  latencyMs: number;
+  error?: string;
+}
+
+interface GowaPanelState {
+  status?: {
+    configured: boolean;
+    provider: string;
+    reachable: boolean;
+    sessionStatus: string | null;
+    device: string | null;
+    latencyMs: number;
+    error?: string;
+  };
+  qr?: {
+    ok: boolean;
+    configured: boolean;
+    qrLink: string | null;
+    qrDurationSec: number | null;
+    device: string;
+    message?: string;
+  };
 }
 
 export default function AdminSistemPage() {
@@ -21,6 +51,34 @@ export default function AdminSistemPage() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [driveProbe, setDriveProbe] = useState<DriveProbeState | null>(null);
+  const [probingDrive, setProbingDrive] = useState(false);
+  const [gowaPanel, setGowaPanel] = useState<GowaPanelState | null>(null);
+  const [loadingQr, setLoadingQr] = useState(false);
+
+  const checkDrive = useCallback(async () => {
+    setProbingDrive(true);
+    try {
+      const res = await fetch('/api/admin/drive/check', {
+        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+      });
+      if (res.ok) setDriveProbe((await res.json()) as DriveProbeState);
+    } finally {
+      setProbingDrive(false);
+    }
+  }, []);
+
+  const loadGowaQr = useCallback(async () => {
+    setLoadingQr(true);
+    try {
+      const res = await fetch('/api/admin/wa/gowa/qr', {
+        headers: { authorization: `Bearer ${getNextAdminToken()}` },
+      });
+      if (res.ok) setGowaPanel((await res.json()) as GowaPanelState);
+    } finally {
+      setLoadingQr(false);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -59,7 +117,7 @@ export default function AdminSistemPage() {
     ? [
         { label: 'Database', value: diag.database.driver.toUpperCase(), hint: `${diag.database.latencyMs} ms`, ok: diag.database.ok },
         { label: 'WhatsApp', value: diag.whatsapp.provider.toUpperCase(), hint: diag.whatsapp.configured ? 'Aktif' : 'Belum diset', ok: diag.whatsapp.configured },
-        { label: 'Midtrans', value: diag.midtrans.enabled ? (diag.midtrans.production ? 'PRODUCTION' : 'SANDBOX') : 'MANUAL', hint: diag.midtrans.enabled ? 'Aktif' : 'Transfer manual', ok: diag.midtrans.enabled },
+        { label: 'Midtrans', value: diag.midtrans.enabled ? (diag.midtrans.production ? 'PRODUCTION' : 'SANDBOX') : 'MANUAL', hint: diag.midtrans.mismatch ? 'KEY MISMATCH!' : diag.midtrans.enabled ? 'Aktif' : 'Transfer manual', ok: diag.midtrans.enabled && !diag.midtrans.mismatch },
         { label: 'Google Drive', value: diag.drive.enabled ? 'TERHUBUNG' : 'OPSIONAL', hint: diag.drive.enabled ? 'Resumable upload' : 'Fallback link', ok: diag.drive.enabled },
         { label: 'Web Push', value: diag.security.vapidConfigured ? 'AKTIF' : 'OFFLINE', hint: 'VAPID', ok: diag.security.vapidConfigured },
         { label: 'Cron Scheduler', value: diag.security.cronConfigured ? 'TERKUNCI' : 'LOKAL', hint: 'CRON_SECRET', ok: diag.security.cronConfigured },
@@ -114,6 +172,76 @@ export default function AdminSistemPage() {
           ))}
         </div>
       )}
+
+      {/* Panel Diagnostik Google Drive & WhatsApp GoWA */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="card space-y-3 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">Uji Koneksi Google Drive</h2>
+              <p className="text-xs text-[var(--text-muted)]">Verifikasi token OAuth / Service Account &amp; izin baca folder.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void checkDrive()}
+              disabled={probingDrive}
+              className="min-h-10 cursor-pointer rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)] disabled:opacity-60"
+            >
+              {probingDrive ? 'Menguji…' : 'Uji Drive'}
+            </button>
+          </div>
+          {driveProbe && (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-1">
+              <p className={driveProbe.ok ? 'font-semibold text-emerald-400' : 'font-semibold text-amber-400'}>
+                {driveProbe.ok ? 'Terhubung & aman' : 'Perlu perhatian'} · {driveProbe.authMode.toUpperCase()} ({driveProbe.latencyMs} ms)
+              </p>
+              {driveProbe.folderName && (
+                <p className="text-[var(--text-secondary)]">Folder: <span className="font-mono">{driveProbe.folderName}</span></p>
+              )}
+              {driveProbe.error && <p className="text-[var(--danger-fg)]">{driveProbe.error}</p>}
+            </div>
+          )}
+        </section>
+
+        <section className="card space-y-3 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">WhatsApp GoWA (089617607952)</h2>
+              <p className="text-xs text-[var(--text-muted)]">Cek status device &amp; ambil QR login pairing GoWA.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadGowaQr()}
+              disabled={loadingQr}
+              className="min-h-10 cursor-pointer rounded-md bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+            >
+              {loadingQr ? 'Memuat…' : 'Ambil QR Login'}
+            </button>
+          </div>
+          {gowaPanel && (
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-2">
+              <p className="text-[var(--text-secondary)]">
+                Provider aktif: <strong className="font-mono uppercase">{gowaPanel.status?.provider ?? '-'}</strong> · Status:{' '}
+                <strong className="font-mono uppercase">{gowaPanel.status?.sessionStatus ?? 'offline'}</strong>
+              </p>
+              {gowaPanel.qr?.qrLink ? (
+                <div className="space-y-2 pt-1">
+                  <img
+                    src={gowaPanel.qr.qrLink}
+                    alt="QR Login WhatsApp GoWA"
+                    className="mx-auto size-48 rounded-md bg-white p-2"
+                  />
+                  <p className="text-center text-[11px] text-[var(--text-muted)]">
+                    Scan dari WhatsApp HP (Perangkat Tertaut) · Nomor: {gowaPanel.qr.device}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-[var(--text-muted)]">{gowaPanel.qr?.message || gowaPanel.status?.error}</p>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

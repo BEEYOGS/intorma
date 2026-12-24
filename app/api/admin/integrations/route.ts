@@ -32,8 +32,9 @@ export async function GET(req: Request) {
         provider: env.waProvider,
       },
       midtrans: {
-        enabled: env.midtransEnabled,
-        production: env.midtransIsProduction,
+        enabled: env.midtrans.enabled,
+        production: env.midtrans.environment === 'production',
+        mismatch: env.midtrans.mismatch,
       },
       drive: {
         enabled: Boolean(env.driveEnabled),
