@@ -124,7 +124,11 @@ export function mountAdminRoutes(app: express.Express): void {
     // Catat sesi agar token ini bisa dicabut lewat logout.
     await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
     const permissions = getPermissionsForRoles(roles);
-    await storeRepo.addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin');
+    await storeRepo
+      .addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin')
+      .catch((err) => {
+        logger.error('gagal mencatat audit ADMIN_LOGIN', { err });
+      });
     res.json({ token: signed.token, actor: verified.actor, roles, permissions });
   });
 

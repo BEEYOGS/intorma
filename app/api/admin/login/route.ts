@@ -33,7 +33,9 @@ export async function POST(req: Request) {
   }
   const signed = signAdminTokenWithJti(verified.actor);
   await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
-  await storeRepo.addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin (Next.js)');
+  await storeRepo
+    .addAudit(verified.actor, 'ADMIN_LOGIN', 'auth', 'Masuk konsol admin (Next.js)')
+    .catch(() => undefined);
   return NextResponse.json({
     token: signed.token,
     actor: verified.actor,

@@ -9172,8 +9172,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "939f5eed",
-		builtAt: "2026-12-24T02:46:17.026Z",
+		commit: "ddd4409f",
+		builtAt: "2026-12-24T03:23:52.667Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -13414,7 +13414,9 @@ function mountAdminRoutes(app) {
 		const signed = signAdminTokenWithJti(verified.actor);
 		await recordAdminSession(signed.jti, verified.actor, signed.expiresAt);
 		const permissions = getPermissionsForRoles(roles);
-		await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin");
+		await storeRepo.addAudit(verified.actor, "ADMIN_LOGIN", "auth", "Masuk konsol admin").catch((err) => {
+			logger.error("gagal mencatat audit ADMIN_LOGIN", { err });
+		});
 		res.json({
 			token: signed.token,
 			actor: verified.actor,
