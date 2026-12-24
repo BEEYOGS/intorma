@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, CalendarDays, ClipboardList, CreditCard, LogOut, MessageSquare, Package, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
+import { BarChart3, Boxes, CalendarDays, ClipboardList, CreditCard, LogOut, MessageSquare, Package, Palette, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from 'lucide-react';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
 
@@ -28,6 +28,7 @@ const ADMIN_LINKS = [
   { href: '/admin/pembayaran', label: 'Pembayaran', Icon: CreditCard },
   { href: '/admin/pelanggan', label: 'Pelanggan', Icon: Users },
   { href: '/admin/pesan', label: 'Pesan', Icon: MessageSquare },
+  { href: '/admin/studio', label: 'Studio & SPK', Icon: Palette },
   { href: '/admin/lapangan', label: 'Tim Lapangan', Icon: Truck },
   { href: '/admin/batch', label: 'Batch Jersey', Icon: Shirt },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
@@ -37,6 +38,7 @@ const ADMIN_LINKS = [
   { href: '/admin/ulasan', label: 'Ulasan', Icon: Star },
   { href: '/admin/analitik', label: 'Analitik', Icon: BarChart3 },
   { href: '/admin/kalender', label: 'Kalender', Icon: CalendarDays },
+  { href: '/admin/sistem', label: 'Sistem & Audit', Icon: ServerCog },
   { href: '/admin/pengaturan', label: 'Pengaturan', Icon: Settings2 },
 ] as const;
 
