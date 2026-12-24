@@ -25,6 +25,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/preflight',
     '/paket',
     '/panduan-desain',
+    '/merch',
   ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,

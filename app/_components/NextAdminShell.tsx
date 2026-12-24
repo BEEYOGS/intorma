@@ -32,6 +32,7 @@ const ADMIN_LINKS = [
   { href: '/admin/pesan', label: 'Pesan', Icon: MessageSquare },
   { href: '/admin/wa-inbox', label: 'WA GoWA Live', Icon: MessageCircle },
   { href: '/admin/wa-broadcast', label: 'Broadcast WA', Icon: MessageCircle },
+  { href: '/admin/wa-parser', label: 'Parser Order WA', Icon: ClipboardList },
   { href: '/admin/studio', label: 'Studio & SPK', Icon: Palette },
   { href: '/admin/deadline', label: 'Radar Deadline', Icon: Clock },
   { href: '/admin/template-wa', label: 'Template WA', Icon: MessageCircle },
