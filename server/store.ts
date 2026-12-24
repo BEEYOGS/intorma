@@ -228,6 +228,8 @@ interface LocalStoreState {
   audits: AuditEntry[];
   nextOrderId: number;
   dailyCounters: Record<string, number>;
+  /** Peta kode pesanan -> access_token acak untuk halaman publik /track/:token (tidak diekspos di Order). */
+  orderAccessTokens?: Record<string, string>;
   uploads: UploadRecord[];
   payments: PaymentRecord[];
   customers: CustomerProfile[];
@@ -2470,6 +2472,63 @@ export const storeRepo = {
     return rows[0] ? mapPgOrder(rows[0]) : null;
   },
 
+  /** Ambil token tracking acak untuk satu pesanan (hanya dipanggil server untuk pemilik/admin). */
+  async getOrderAccessToken(rawCode: string): Promise<string | null> {
+    const code = normalizeCode(rawCode);
+    if (!code) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const existing = store.orderAccessTokens?.[code];
+      if (existing) return existing;
+      const found = store.orders.find((o) => o.code === code);
+      if (!found) return null;
+      const generated = crypto.randomBytes(16).toString('hex');
+      if (!store.orderAccessTokens) store.orderAccessTokens = {};
+      store.orderAccessTokens[code] = generated;
+      writeLocalStore(store);
+      return generated;
+    }
+    const rows = (await sql.query(
+      'select access_token from orders where code = $1 limit 1',
+      [code],
+    )) as Array<{ access_token: string | null }>;
+    const token = rows[0]?.access_token ? String(rows[0].access_token).trim() : '';
+    return token || null;
+  },
+
+  /** Cari pesanan lewat token acak non-urut untuk rute publik /track/:token. */
+  async getOrderByAccessToken(rawToken: string): Promise<Order | null> {
+    const token = String(rawToken ?? '').trim().toLowerCase();
+    if (!/^[0-9a-f]{24,64}$/.test(token)) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const tokens = store.orderAccessTokens ?? {};
+      const tokenBuf = Buffer.from(token);
+      let matchedCode: string | null = null;
+      for (const [orderCode, stored] of Object.entries(tokens)) {
+        const storedBuf = Buffer.from(String(stored).toLowerCase());
+        if (storedBuf.length === tokenBuf.length && crypto.timingSafeEqual(storedBuf, tokenBuf)) {
+          matchedCode = orderCode;
+          break;
+        }
+      }
+      if (!matchedCode) return null;
+      const found = store.orders.find((o) => o.code === matchedCode);
+      return found ? normalizeLocalOrder(found) : null;
+    }
+    const rows = (await sql.query(
+      `select o.*, s.category, s.unit_label
+       from orders o
+       left join services s on s.id = o.service_id
+       where o.access_token = $1
+       limit 1`,
+      [token],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapPgOrder(rows[0]) : null;
+  },
+
   async getOrdersByWa(wa: string): Promise<Order[]> {
     const sql = await getReadySql();
     if (!sql) {
@@ -2621,6 +2680,8 @@ export const storeRepo = {
         updated_at: now,
       };
       store.orders.unshift(order);
+      if (!store.orderAccessTokens) store.orderAccessTokens = {};
+      store.orderAccessTokens[code] = crypto.randomBytes(16).toString('hex');
       writeLocalStore(store);
       return order;
     }

@@ -32,6 +32,7 @@ import {
 } from '../../src/lib/proofs';
 import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
+import { buildTrackingTimeline } from '../../src/lib/tracking-timeline';
 import { verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
 import { orderLookupLimiter, writeLimiter } from '../lib/rate-limit';
@@ -181,7 +182,53 @@ export function mountOrderRoutes(app: express.Express): void {
       data: { kind: 'order-created', orderCode: newOrder.code },
     });
 
-    res.status(201).json({ order: newOrder });
+    const trackingToken = await storeRepo.getOrderAccessToken(newOrder.code).catch(() => null);
+    const trackingUrl = trackingToken ? `/track/${trackingToken}` : undefined;
+
+    res.status(201).json({ order: newOrder, trackingToken: trackingToken ?? undefined, trackingUrl });
+  });
+
+  // Public tokenized order tracking (non-sequential random token, PII redacted).
+  app.get('/api/track/:token', orderLookupLimiter(), async (req, res) => {
+    const token = String(req.params.token ?? '').trim().toLowerCase();
+    if (!/^[0-9a-f]{24,64}$/.test(token)) {
+      return res.status(400).json({ error: 'Token tracking tidak valid.' });
+    }
+    const order = await storeRepo.getOrderByAccessToken(token);
+    if (!order) {
+      return res.status(404).json({ error: 'Tautan tracking tidak ditemukan atau sudah tidak berlaku.' });
+    }
+    const [latest] = await storeRepo.getOrderProofs(order.code, 1);
+    const pickupTotal = order.qty && order.qty > 0 ? order.qty : 1;
+    const timeline = buildTrackingTimeline(order, latest?.status ?? null);
+
+    // Jangan pernah bocorkan nomor WA, admin_note, brief, atau bukti bayar di tautan publik.
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      order: {
+        code: order.code,
+        service_label: order.service_label,
+        category: order.category,
+        customer_name: order.name,
+        status: order.status,
+        paid: order.paid,
+        payment_status: order.payment_status,
+        qty: order.qty,
+        width_cm: order.width_cm,
+        height_cm: order.height_cm,
+        unit_label: order.unit_label,
+        deadline_at: order.deadline_at,
+        design_stage: order.workflow.design_stage,
+        qc_status: order.qc.status,
+        proof_status: latest?.status ?? null,
+        pickup_handed: order.pickup?.handed ?? 0,
+        pickup_total: pickupTotal,
+        production_tasks: (order.production_tasks ?? []).map((t) => ({ label: t.label, done: t.done })),
+        created_at: order.created_at,
+        updated_at: order.updated_at,
+      },
+      timeline,
+    });
   });
 
   // Track single order by code. Limiter hanya menghitung kegagalan supaya

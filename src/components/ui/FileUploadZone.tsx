@@ -1,7 +1,9 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { CheckCircle2, FileCheck2, Link2, Loader2, UploadCloud, X } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, FileCheck2, Info, Link2, Loader2, UploadCloud, X } from 'lucide-react';
 import { api } from '../../lib/api';
+import { analyzePrepressFile, type PrepressReport } from '../../lib/prepress';
 import { useApp } from '../../lib/router';
+import type { ServiceCategory } from '../../lib/types';
 import { Input } from './Input';
 
 interface FileUploadZoneProps {
@@ -12,6 +14,12 @@ interface FileUploadZoneProps {
   requiresFile?: boolean;
   /** Nomor WA pemesan — wajib, karena server hanya memberi sesi upload ke pelanggan terdaftar. */
   customerWa?: string;
+  /** Ukuran cetak & kategori layanan untuk pemeriksaan Pre-Press (PPI, rasio, bleed/bangsi). */
+  widthCm?: string | number | null;
+  heightCm?: string | number | null;
+  category?: ServiceCategory;
+  serviceId?: string;
+  onPrepressChange?: (report: PrepressReport | null) => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -98,6 +106,11 @@ export function FileUploadZone({
   onFileLinkChange,
   requiresFile = false,
   customerWa = '',
+  widthCm = null,
+  heightCm = null,
+  category,
+  serviceId,
+  onPrepressChange,
 }: FileUploadZoneProps) {
   const { bootstrap } = useApp();
   const driveEnabled = Boolean(bootstrap.gateways?.driveEnabled);
@@ -110,17 +123,57 @@ export function FileUploadZone({
 
   const [isDragging, setIsDragging] = useState(false);
   const [fileSize, setFileSize] = useState<string>('');
+  const [fileType, setFileType] = useState<string>('');
+  const [imageDims, setImageDims] = useState<{ width: number; height: number } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadState, setUploadState] = useState<'idle' | 'uploading' | 'done' | 'error'>('idle');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadNotice, setUploadNotice] = useState('');
   const [generatedLink, setGeneratedLink] = useState<string | null>(null);
 
+  const prepressReport = useMemo(() => {
+    if (!fileName) return null;
+    return analyzePrepressFile({
+      fileName,
+      fileType,
+      widthPx: imageDims?.width ?? null,
+      heightPx: imageDims?.height ?? null,
+      widthCm,
+      heightCm,
+      category,
+      serviceId,
+    });
+  }, [fileName, fileType, imageDims, widthCm, heightCm, category, serviceId]);
+
+  useEffect(() => {
+    onPrepressChange?.(prepressReport);
+  }, [prepressReport, onPrepressChange]);
+
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  const probeImageDimensions = (file: File) => {
+    if (!file.type.startsWith('image/') || file.size > 50 * 1024 * 1024 || typeof Image === 'undefined') {
+      setImageDims(null);
+      return;
+    }
+    const tempUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      if (selectedFileRef.current === file && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        setImageDims({ width: img.naturalWidth, height: img.naturalHeight });
+      }
+      URL.revokeObjectURL(tempUrl);
+    };
+    img.onerror = () => {
+      if (selectedFileRef.current === file) setImageDims(null);
+      URL.revokeObjectURL(tempUrl);
+    };
+    img.src = tempUrl;
+  };
 
   const applyFile = async (file: File, retry = false) => {
     if (uploadInProgressRef.current || uploadState === 'uploading') return;
@@ -132,12 +185,15 @@ export function FileUploadZone({
     if (!retry) {
       onFileNameChange(file.name);
       setFileSize(formatFileSize(file.size));
+      setFileType(file.type || '');
+      setImageDims(null);
       setUploadNotice('');
       if (generatedLink && fileLink === generatedLink) onFileLinkChange('');
       setGeneratedLink(null);
       if (file.type.startsWith('image/') && file.size <= 5 * 1024 * 1024) {
         setPreviewUrl(URL.createObjectURL(file));
       }
+      probeImageDimensions(file);
     }
 
     if (!driveEnabled) {
@@ -202,6 +258,8 @@ export function FileUploadZone({
     selectedFileRef.current = null;
     onFileNameChange('');
     setFileSize('');
+    setFileType('');
+    setImageDims(null);
     setUploadState('idle');
     setUploadProgress(0);
     setUploadNotice('');
@@ -362,6 +420,53 @@ export function FileUploadZone({
                     Coba unggah lagi
                   </button>
                 )}
+              </div>
+            )}
+
+            {prepressReport && prepressReport.checks.length > 0 && (
+              <div
+                data-testid="prepress-report"
+                className="space-y-1.5 border-t border-[var(--border)] pt-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    Cek Pre-Press Otomatis
+                  </p>
+                  {prepressReport.effectivePpi !== null && (
+                    <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                      {prepressReport.effectivePpi} PPI (min. {prepressReport.targetMinPpi})
+                    </span>
+                  )}
+                </div>
+                <ul className="space-y-1.5">
+                  {prepressReport.checks.map((item) => {
+                    const colorClass =
+                      item.tone === 'ok'
+                        ? 'text-[var(--success-fg)]'
+                        : item.tone === 'warn'
+                          ? 'text-[var(--warning-fg)]'
+                          : item.tone === 'bad'
+                            ? 'text-[var(--danger-fg)]'
+                            : 'text-[var(--text-secondary)]';
+                    const Icon =
+                      item.tone === 'ok'
+                        ? CheckCircle2
+                        : item.tone === 'warn' || item.tone === 'bad'
+                          ? AlertTriangle
+                          : Info;
+                    return (
+                      <li key={item.key} className="flex items-start gap-2 text-xs">
+                        <Icon aria-hidden="true" className={`mt-0.5 size-3.5 shrink-0 ${colorClass}`} />
+                        <div className="min-w-0">
+                          <p className={`font-medium ${colorClass}`}>{item.title}</p>
+                          <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                            {item.detail}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
           </div>

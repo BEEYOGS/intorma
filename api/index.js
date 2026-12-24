@@ -5551,6 +5551,53 @@ var init_store = __esmMin((() => {
        limit 1`, [code]);
 			return rows[0] ? mapPgOrder(rows[0]) : null;
 		},
+		/** Ambil token tracking acak untuk satu pesanan (hanya dipanggil server untuk pemilik/admin). */
+		async getOrderAccessToken(rawCode) {
+			const code = normalizeCode(rawCode);
+			if (!code) return null;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const existing = store.orderAccessTokens?.[code];
+				if (existing) return existing;
+				if (!store.orders.find((o) => o.code === code)) return null;
+				const generated = crypto.randomBytes(16).toString("hex");
+				if (!store.orderAccessTokens) store.orderAccessTokens = {};
+				store.orderAccessTokens[code] = generated;
+				writeLocalStore(store);
+				return generated;
+			}
+			const rows = await sql.query("select access_token from orders where code = $1 limit 1", [code]);
+			return (rows[0]?.access_token ? String(rows[0].access_token).trim() : "") || null;
+		},
+		/** Cari pesanan lewat token acak non-urut untuk rute publik /track/:token. */
+		async getOrderByAccessToken(rawToken) {
+			const token = String(rawToken ?? "").trim().toLowerCase();
+			if (!/^[0-9a-f]{24,64}$/.test(token)) return null;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const tokens = store.orderAccessTokens ?? {};
+				const tokenBuf = Buffer.from(token);
+				let matchedCode = null;
+				for (const [orderCode, stored] of Object.entries(tokens)) {
+					const storedBuf = Buffer.from(String(stored).toLowerCase());
+					if (storedBuf.length === tokenBuf.length && crypto.timingSafeEqual(storedBuf, tokenBuf)) {
+						matchedCode = orderCode;
+						break;
+					}
+				}
+				if (!matchedCode) return null;
+				const found = store.orders.find((o) => o.code === matchedCode);
+				return found ? normalizeLocalOrder(found) : null;
+			}
+			const rows = await sql.query(`select o.*, s.category, s.unit_label
+       from orders o
+       left join services s on s.id = o.service_id
+       where o.access_token = $1
+       limit 1`, [token]);
+			return rows[0] ? mapPgOrder(rows[0]) : null;
+		},
 		async getOrdersByWa(wa) {
 			const sql = await getReadySql();
 			if (!sql) return readLocalStore().orders.filter((o) => o.wa === wa).map(normalizeLocalOrder);
@@ -5665,6 +5712,8 @@ var init_store = __esmMin((() => {
 					updated_at: now
 				};
 				store.orders.unshift(order);
+				if (!store.orderAccessTokens) store.orderAccessTokens = {};
+				store.orderAccessTokens[code] = crypto.randomBytes(16).toString("hex");
 				writeLocalStore(store);
 				return order;
 			}
@@ -9061,8 +9110,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "695ea104",
-		builtAt: "2026-12-24T02:37:54.728Z",
+		commit: "d02672ce",
+		builtAt: "2026-12-24T02:42:15.481Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -9766,6 +9815,93 @@ function toCustomerPortalOrder(order) {
 		updated_at: order.updated_at
 	};
 }
+// src/lib/tracking-timeline.ts
+var STAGE_DEFS = [
+	{
+		key: "payment",
+		label: "Menunggu Pembayaran"
+	},
+	{
+		key: "file_check",
+		label: "Verifikasi File"
+	},
+	{
+		key: "design",
+		label: "Desain"
+	},
+	{
+		key: "acc",
+		label: "Menunggu ACC"
+	},
+	{
+		key: "printing",
+		label: "Cetak"
+	},
+	{
+		key: "qc",
+		label: "QC"
+	},
+	{
+		key: "ready",
+		label: "Siap Ambil"
+	},
+	{
+		key: "done",
+		label: "Selesai"
+	}
+];
+function isPaid(order) {
+	const ps = String(order.payment_status ?? "");
+	return Boolean(order.paid) || ps === "approved" || ps === "paid";
+}
+function buildTrackingTimeline(order, latestProofStatus) {
+	if (order.status === "batal") return STAGE_DEFS.map((def, idx) => ({
+		key: def.key,
+		label: def.label,
+		state: idx === 0 ? "cancelled" : "pending",
+		detail: idx === 0 ? "Pesanan telah dibatalkan." : "Tidak dilanjutkan."
+	}));
+	const paid = isPaid(order);
+	const designStage = order.workflow?.design_stage ?? "brief";
+	const qcStatus = order.qc?.status ?? "belum";
+	const handed = order.pickup?.handed ?? 0;
+	const totalQty = order.qty && order.qty > 0 ? order.qty : 1;
+	let activeIndex = 0;
+	if (order.status === "selesai") activeIndex = 8;
+	else if (handed >= totalQty && totalQty > 0 && qcStatus === "lolos") activeIndex = 7;
+	else if (qcStatus === "lolos" || qcStatus === "tidak_wajib" && order.status === "dikerjakan" && designStage === "siap") activeIndex = qcStatus === "lolos" ? 6 : 4;
+	else if (qcStatus === "rework") activeIndex = 5;
+	else if (order.status === "dikerjakan") activeIndex = designStage === "siap" ? 4 : 2;
+	else if (order.status === "revisi" || latestProofStatus === "revisi") activeIndex = 3;
+	else if (latestProofStatus === "menunggu" || designStage === "verifikasi") activeIndex = 3;
+	else if (!paid) activeIndex = 0;
+	else if (designStage === "desain") activeIndex = 2;
+	else if (designStage === "siap" || designStage === "tidak_wajib") activeIndex = 4;
+	else if (order.file_status === "siap_cetak") activeIndex = 2;
+	else activeIndex = 1;
+	const details = {
+		payment: paid ? "Pembayaran terverifikasi." : order.payment_status === "pending_review" ? "Bukti bayar sedang diperiksa kasir." : "Menunggu pelunasan pesanan.",
+		file_check: order.file_status === "siap_cetak" ? "File dinyatakan siap cetak." : "Tim mengecek resolusi, ukuran, dan kelengkapan file.",
+		design: designStage === "tidak_wajib" ? "Langsung cetak tanpa tahap desain." : designStage === "siap" ? "Desain final telah dikunci." : "Tim studio menyiapkan layout cetak.",
+		acc: latestProofStatus === "disetujui" ? "Proof desain disetujui." : latestProofStatus === "revisi" ? "Sedang memproses revisi dari catatan pelanggan." : latestProofStatus === "menunggu" ? "Menunggu persetujuan proof dari pelanggan." : designStage === "verifikasi" ? "Verifikasi akhir sebelum produksi." : "Menunggu preview desain.",
+		printing: order.status === "dikerjakan" ? "Pesanan sedang diproses mesin produksi." : activeIndex > 4 ? "Proses cetak selesai." : "Masuk antrean produksi.",
+		qc: qcStatus === "lolos" ? "Lulus pemeriksaan kualitas." : qcStatus === "rework" ? "Perlu perbaikan ulang sebelum siap ambil." : qcStatus === "tidak_wajib" ? "QC tidak diwajibkan untuk pesanan ini." : "Menunggu pemeriksaan kualitas.",
+		ready: handed > 0 && handed < totalQty ? `Sebagian diambil (${handed}/${totalQty}).` : activeIndex === 6 ? "Pesanan siap diambil / dikirim." : activeIndex > 6 ? "Sudah diserahkan." : "Belum siap diambil.",
+		done: order.status === "selesai" ? "Pesanan telah selesai. Terima kasih!" : "Menunggu penyelesaian serah terima."
+	};
+	return STAGE_DEFS.map((def, idx) => {
+		let state;
+		if (idx < activeIndex) state = "done";
+		else if (idx === activeIndex) state = "active";
+		else state = "pending";
+		return {
+			key: def.key,
+			label: def.label,
+			state,
+			detail: details[def.key]
+		};
+	});
+}
 // server/lib/admin-sessions.ts
 init_store();
 /** Berapa lama cache boleh dianggap segar sebelum membaca database lagi. */
@@ -10391,7 +10527,51 @@ function mountOrderRoutes(app) {
 				orderCode: newOrder.code
 			}
 		});
-		res.status(201).json({ order: newOrder });
+		const trackingToken = await storeRepo.getOrderAccessToken(newOrder.code).catch(() => null);
+		const trackingUrl = trackingToken ? `/track/${trackingToken}` : void 0;
+		res.status(201).json({
+			order: newOrder,
+			trackingToken: trackingToken ?? void 0,
+			trackingUrl
+		});
+	});
+	app.get("/api/track/:token", orderLookupLimiter(), async (req, res) => {
+		const token = String(req.params.token ?? "").trim().toLowerCase();
+		if (!/^[0-9a-f]{24,64}$/.test(token)) return res.status(400).json({ error: "Token tracking tidak valid." });
+		const order = await storeRepo.getOrderByAccessToken(token);
+		if (!order) return res.status(404).json({ error: "Tautan tracking tidak ditemukan atau sudah tidak berlaku." });
+		const [latest] = await storeRepo.getOrderProofs(order.code, 1);
+		const pickupTotal = order.qty && order.qty > 0 ? order.qty : 1;
+		const timeline = buildTrackingTimeline(order, latest?.status ?? null);
+		res.set("Cache-Control", "no-store");
+		res.json({
+			order: {
+				code: order.code,
+				service_label: order.service_label,
+				category: order.category,
+				customer_name: order.name,
+				status: order.status,
+				paid: order.paid,
+				payment_status: order.payment_status,
+				qty: order.qty,
+				width_cm: order.width_cm,
+				height_cm: order.height_cm,
+				unit_label: order.unit_label,
+				deadline_at: order.deadline_at,
+				design_stage: order.workflow.design_stage,
+				qc_status: order.qc.status,
+				proof_status: latest?.status ?? null,
+				pickup_handed: order.pickup?.handed ?? 0,
+				pickup_total: pickupTotal,
+				production_tasks: (order.production_tasks ?? []).map((t) => ({
+					label: t.label,
+					done: t.done
+				})),
+				created_at: order.created_at,
+				updated_at: order.updated_at
+			},
+			timeline
+		});
 	});
 	app.get("/api/orders/:code", orderLookupLimiter(), async (req, res) => {
 		const code = normalizeCode(String(req.params.code ?? ""));

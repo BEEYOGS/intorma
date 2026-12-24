@@ -392,6 +392,37 @@ export interface Order {
   updated_at: string;
 }
 
+export interface PublicTrackingResponse {
+  order: {
+    code: string;
+    service_label: string;
+    category: ServiceCategory;
+    customer_name: string;
+    status: OrderStatus;
+    paid: boolean;
+    payment_status: PaymentReviewStatus;
+    qty: number | null;
+    width_cm: number | null;
+    height_cm: number | null;
+    unit_label: string;
+    deadline_at: string | null;
+    design_stage: DesignStage;
+    qc_status: QcStatus;
+    proof_status: ProofStatus | null;
+    pickup_handed: number;
+    pickup_total: number;
+    production_tasks: Array<{ label: string; done: boolean }>;
+    created_at: string;
+    updated_at: string;
+  };
+  timeline: Array<{
+    key: string;
+    label: string;
+    state: 'done' | 'active' | 'pending' | 'cancelled';
+    detail: string;
+  }>;
+}
+
 /** Satu pesan pada ruang kerja pesanan (percakapan pelanggan <-> studio). */
 /** Satu baris kotak masuk: pesanan yang punya percakapan, plus ringkasannya. */
 export interface InboxThread {

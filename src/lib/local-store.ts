@@ -143,6 +143,7 @@ export const STORAGE_KEYS = {
   favorites: 'intorma-favorites',
   theme: 'intorma-theme',
   comfort: 'intorma-comfort',
+  pwaInstallDismissed: 'intorma-pwa-install-dismissed',
 } as const;
 
 /**

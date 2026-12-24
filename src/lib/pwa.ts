@@ -1,4 +1,57 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { STORAGE_KEYS } from './local-store';
+
+export const PWA_DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
+
+function safeLocalStorage(): Storage | undefined {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function isPwaPromptDismissed(
+  storage: Storage | undefined = safeLocalStorage(),
+  now = Date.now(),
+  cooldownMs = PWA_DISMISS_COOLDOWN_MS,
+): boolean {
+  if (!storage) return false;
+  try {
+    const raw = storage.getItem(STORAGE_KEYS.pwaInstallDismissed);
+    if (!raw) return false;
+    const timestamp = Number(raw);
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return false;
+    return now - timestamp < cooldownMs;
+  } catch {
+    return false;
+  }
+}
+
+export function savePwaPromptDismissed(
+  storage: Storage | undefined = safeLocalStorage(),
+  now = Date.now(),
+): boolean {
+  if (!storage) return false;
+  try {
+    const key: string = STORAGE_KEYS.pwaInstallDismissed;
+    storage.setItem(key, String(now));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearPwaPromptDismissed(
+  storage: Storage | undefined = safeLocalStorage(),
+): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(STORAGE_KEYS.pwaInstallDismissed);
+  } catch {
+    // mode privat / penyimpanan diblokir
+  }
+}
 
 export type InstallPlatform = 'android' | 'ios' | 'desktop';
 
@@ -68,6 +121,7 @@ export function getPlatformInstallGuide(platform: InstallPlatform): PlatformGuid
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(() => isPwaPromptDismissed());
   const [platform, setPlatform] = useState<InstallPlatform>('desktop');
 
   useEffect(() => {
@@ -75,6 +129,7 @@ export function usePWAInstall() {
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsInstalled(isStandalone);
+    setIsDismissed(isPwaPromptDismissed());
 
     setPlatform(
       detectInstallPlatform(window.navigator.userAgent, window.navigator.maxTouchPoints || 0),
@@ -82,11 +137,17 @@ export function usePWAInstall() {
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
+      if (isPwaPromptDismissed()) {
+        setIsDismissed(true);
+        return;
+      }
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
 
     const handleAppInstalled = () => {
       setIsInstalled(true);
+      setIsDismissed(false);
+      clearPwaPromptDismissed();
       setDeferredPrompt(null);
     };
 
@@ -99,24 +160,35 @@ export function usePWAInstall() {
     };
   }, []);
 
+  const dismiss = useCallback(() => {
+    savePwaPromptDismissed();
+    setIsDismissed(true);
+    setDeferredPrompt(null);
+  }, []);
+
   const install = async (): Promise<boolean> => {
     if (!deferredPrompt) return false;
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
     if (outcome === 'accepted') {
       setIsInstalled(true);
+      setIsDismissed(false);
+      clearPwaPromptDismissed();
       setDeferredPrompt(null);
       return true;
     }
+    dismiss();
     return false;
   };
 
   return {
-    isInstallable: !!deferredPrompt,
+    isInstallable: !!deferredPrompt && !isDismissed,
     isInstalled,
+    isDismissed,
     platform,
     isIOS: platform === 'ios',
     install,
+    dismiss,
   };
 }
 

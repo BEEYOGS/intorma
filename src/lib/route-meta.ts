@@ -229,6 +229,14 @@ export function getRouteMeta(pathname: string): RouteMeta {
     };
   }
 
+  if (path.startsWith('/track/')) {
+    return {
+      title: `Status Pesanan — ${SITE_NAME}`,
+      description: 'Pantau timeline produksi pesanan in.torma secara real-time melalui tautan tracking pribadi.',
+      noindex: true,
+    };
+  }
+
   if (path.startsWith('/chat/')) {
     return {
       title: `Percakapan — ${SITE_NAME}`,

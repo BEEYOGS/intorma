@@ -30,6 +30,9 @@ const OrderPage = lazy(() =>
 const TrackPage = lazy(() =>
   import('./pages/customer/TrackPage').then((m) => ({ default: m.TrackPage })),
 );
+const PublicTrackTokenPage = lazy(() =>
+  import('./pages/customer/PublicTrackTokenPage').then((m) => ({ default: m.PublicTrackTokenPage })),
+);
 const NotaPage = lazy(() =>
   import('./pages/customer/NotaPage').then((m) => ({ default: m.NotaPage })),
 );
@@ -211,6 +214,10 @@ function RouteSwitch() {
   if (path.startsWith('/lacak/')) {
     const code = decodeURIComponent(path.slice('/lacak/'.length));
     return <TrackPage codeParam={code} />;
+  }
+  if (path.startsWith('/track/')) {
+    const token = decodeURIComponent(path.slice('/track/'.length));
+    return <PublicTrackTokenPage token={token} />;
   }
   if (path.startsWith('/nota/')) {
     const code = decodeURIComponent(path.slice('/nota/'.length));

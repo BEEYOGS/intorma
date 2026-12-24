@@ -723,6 +723,10 @@ export function OrderPage() {
                     onFileLinkChange={setFileLink}
                     requiresFile={service.requires_file}
                     customerWa={wa}
+                    widthCm={widthCm}
+                    heightCm={heightCm}
+                    category={service.category}
+                    serviceId={service.id}
                   />
 
                   <FormField

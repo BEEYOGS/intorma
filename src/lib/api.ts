@@ -29,6 +29,7 @@ import type {
   PricingAuditResult,
   ProductionTask,
   PromoCode,
+  PublicTrackingResponse,
   QcRecord,
   PurchaseOrder,
   QuoteResponse,
@@ -260,10 +261,14 @@ export const api = {
     deadlineAt?: string | null;
     designAck?: boolean;
   }) =>
-    requestJson<{ order: Order }>('/api/orders', {
+    requestJson<{ order: Order; trackingToken?: string; trackingUrl?: string }>('/api/orders', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  /** Lacak publik read-only memakai token acak tanpa nomor WA (data pribadi disamarkan). */
+  getPublicTracking: (token: string) =>
+    requestJson<PublicTrackingResponse>(`/api/track/${encodeURIComponent(token)}`),
 
   /** `customerWa` membuktikan kepemilikan pesanan; admin cukup dengan tokennya. */
   getOrder: (code: string, customerWa?: string) =>
