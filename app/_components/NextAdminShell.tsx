@@ -50,6 +50,7 @@ const ADMIN_LINKS = [
   { href: '/admin/katalog-cetak', label: 'Produk & Pajak', Icon: FileSpreadsheet },
   { href: '/admin/signage-pro', label: 'Signage Pro', Icon: Boxes },
   { href: '/admin/imposisi', label: 'Imposisi & Roll', Icon: LayoutGrid },
+  { href: '/admin/plotter', label: 'Plotter & ICC', Icon: Settings2 },
   { href: '/admin/shift', label: 'Checklist Shift', Icon: CheckSquare },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
   { href: '/admin/vendor', label: 'Vendor & PO', Icon: Store },

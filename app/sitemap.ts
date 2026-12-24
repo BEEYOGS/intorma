@@ -30,6 +30,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/alat',
     '/jadwal-ambil',
     '/referral',
+    '/promo-musiman',
   ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,
