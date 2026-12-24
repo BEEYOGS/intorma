@@ -22,6 +22,7 @@ const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Batch Jersey & Roster', href: '/admin/batch', group: 'Produksi', keywords: 'jersey csv nama nomor' },
   { label: 'Konversi Data', href: '/admin/konversi', group: 'Alat', keywords: 'csv tsv json excel' },
   { label: 'QR & Barcode', href: '/admin/qr', group: 'Alat', keywords: 'qr code png' },
+  { label: 'Kalkulator Teknis Cetak', href: '/admin/kalkulator-teknis', group: 'Alat', keywords: 'dpi ppi bleed gsm berat' },
   { label: 'Inventaris Bahan', href: '/admin/inventaris', group: 'Gudang', keywords: 'stok flexi tinta' },
   { label: 'Vendor & PO', href: '/admin/vendor', group: 'Gudang', keywords: 'supplier restock' },
   { label: 'Layanan & Harga', href: '/admin/layanan', group: 'Katalog', keywords: 'service produk' },
