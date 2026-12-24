@@ -915,14 +915,15 @@ html.dark {
   }
 
   .bca-card-frame {
-    --bca-ink: #f4f4f5;
+    --bca-ink: #fafafa;
     --bca-ink-soft: #d4d4d8;
     --bca-ink-muted: #a1a1aa;
-    --bca-line: rgba(161, 161, 170, 0.32);
-    --bca-line-strong: rgba(212, 212, 216, 0.5);
-    --bca-bg-1: #171717;
-    --bca-bg-2: #0b0b0b;
-    --bca-bg-3: #050505;
+    --bca-line: rgba(255, 255, 255, 0.12);
+    --bca-line-strong: rgba(255, 255, 255, 0.28);
+    --bca-gold: #f5c542;
+    --bca-bg-1: #1c1c1f;
+    --bca-bg-2: #0d0d0f;
+    --bca-bg-3: #050506;
     position: absolute;
     top: 0;
     left: 0;
@@ -932,15 +933,14 @@ html.dark {
     perspective: 1400px;
   }
 
-  /* Varian panggung beranda: ukuran lebih besar berbasis vektor asli (tanpa scale bitmap). */
+  /*
+   * Panggung beranda: slot boleh 11,6 cm, tetapi bingkai tetap 8,7 x 5,5 cm
+   * dan diskalakan seragam lewat transform oleh komponen. Tipografi tidak
+   * di-override per panggung agar proporsi kartu identik di semua lebar.
+   */
   .bca-home-card .bca-card-slot {
     max-width: 11.6cm;
     aspect-ratio: 8.7 / 5.5;
-  }
-
-  .bca-home-card .bca-card-frame {
-    width: 100%;
-    height: 100%;
   }
 
   .bca-face {
@@ -950,55 +950,59 @@ html.dark {
     flex-direction: column;
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 1.125rem;
+    border-radius: 0.875rem;
+    background: #08080a;
     color: var(--bca-ink);
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
     box-shadow:
-      0 30px 70px -20px rgba(0, 0, 0, 0.92),
-      0 0 0 1px rgba(0, 0, 0, 0.65),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 34px 72px -24px rgba(0, 0, 0, 0.95),
+      0 12px 28px -14px rgba(0, 0, 0, 0.85),
+      0 0 0 1px rgba(0, 0, 0, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
       inset 0 -1px 0 rgba(255, 255, 255, 0.05);
   }
 
   .bca-face-front {
+    padding: 11px 17px;
     background:
-      radial-gradient(90% 80% at 88% 8%, rgba(254, 80, 13, 0.16) 0%, transparent 55%),
-      radial-gradient(75% 70% at 10% 95%, rgba(244, 244, 245, 0.11) 0%, transparent 55%),
-      repeating-linear-gradient(
-        125deg,
-        rgba(255, 255, 255, 0.018) 0px,
-        rgba(255, 255, 255, 0.018) 1px,
-        transparent 1px,
-        transparent 3px
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.075) 0%,
+        rgba(255, 255, 255, 0.015) 24%,
+        transparent 48%
       ),
-      linear-gradient(135deg, #232326 0%, #101012 45%, #060607 100%);
+      repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.035) 0px,
+        rgba(255, 255, 255, 0.008) 1px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.26) 35px,
+        rgba(255, 255, 255, 0.028) 36px,
+        rgba(0, 0, 0, 0) 38px
+      ),
+      linear-gradient(140deg, #202024 0%, #121214 44%, #060607 100%);
   }
 
   .bca-face-back {
     background:
-      radial-gradient(80% 70% at 15% 15%, rgba(254, 80, 13, 0.14) 0%, transparent 55%),
-      radial-gradient(70% 70% at 90% 90%, rgba(212, 175, 55, 0.1) 0%, transparent 55%),
-      repeating-linear-gradient(
-        125deg,
-        rgba(255, 255, 255, 0.016) 0px,
-        rgba(255, 255, 255, 0.016) 1px,
-        transparent 1px,
-        transparent 3px
+      linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.05) 0%,
+        transparent 42%
       ),
-      linear-gradient(135deg, #1b1915 0%, #0d0c0a 50%, #050505 100%);
-    border-color: rgba(255, 255, 255, 0.18);
+      repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.03) 0px,
+        rgba(255, 255, 255, 0.006) 1px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.26) 35px,
+        rgba(255, 255, 255, 0.022) 36px,
+        rgba(0, 0, 0, 0) 38px
+      ),
+      linear-gradient(140deg, #19191c 0%, #0e0e10 48%, #050506 100%);
+    border-color: rgba(255, 255, 255, 0.14);
     transform: rotateY(180deg);
-  }
-
-  /* Panggung beranda: angka & padding lebih lega agar proporsi 11.6cm tampak mewah */
-  .bca-home-card .bca-face-front {
-    padding: 1.35rem 1.5rem;
-  }
-
-  .bca-home-card .bca-account-number {
-    font-size: 1.6rem;
-    letter-spacing: 0.09em;
   }
 
   .field {
@@ -1296,6 +1300,141 @@ html[data-comfort="1"] .comfort-target {
   border-radius: var(--radius-md);
   background: var(--accent-soft);
   color: var(--accent-on-soft);
+}
+
+/*
+ * Tipografi & detail kartu BCA. Aturan ini sengaja TIDAK di dalam
+ * @layer components agar tidak kalah oleh utility Tailwind di dalam kartu.
+ * Semua ukuran ditulis untuk kartu fisik 8,7 x 5,5 cm; panggung beranda
+ * memperbesarnya secara proporsional lewat transform scale di komponen.
+ */
+.bca-chip {
+  width: 2.45rem;
+  height: 1.811rem;
+}
+
+.bca-contactless {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.bca-status {
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.bca-status-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.bca-bank-logo {
+  width: auto;
+  height: 1.05rem;
+  filter: brightness(0) invert(1);
+  opacity: 0.96;
+}
+
+.bca-bank-name {
+  font-size: 11px;
+}
+
+.bca-bank-code {
+  font-size: 8px;
+  line-height: 1;
+}
+
+.bca-kicker {
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+}
+
+.bca-account-number {
+  font-size: 23px;
+  line-height: 1;
+  letter-spacing: 0.075em;
+}
+
+.bca-owner-label {
+  font-size: 8.5px;
+  line-height: 1;
+  letter-spacing: 0.14em;
+}
+
+.bca-owner-name {
+  font-size: 13.5px;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+}
+
+.bca-brand-front {
+  width: auto;
+  height: 0.95rem;
+}
+
+.bca-mastercard {
+  width: 4rem;
+  height: 2.625rem;
+}
+
+.bca-flip-button {
+  font-size: 10px;
+}
+
+.bca-back-stripe {
+  height: 2.15rem;
+  padding-inline: 16px;
+}
+
+.bca-back-kicker,
+.bca-back-code {
+  font-size: 9.5px;
+  line-height: 1;
+}
+
+.bca-back-body {
+  padding: 8px 16px;
+}
+
+.bca-back-panel {
+  padding: 7px 12px;
+}
+
+.bca-back-holder {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.bca-back-account {
+  font-size: 13.5px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+
+.bca-brand-back {
+  width: auto;
+  height: 0.8rem;
+}
+
+.bca-hint {
+  font-size: 10.5px;
+  line-height: 1.4;
+  letter-spacing: 0.002em;
+}
+
+.bca-hint-icon {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+
+.bca-back-actions {
+  padding: 8px 16px;
+}
+
+.bca-back-action {
+  font-size: 11px;
 }
 
 /*

@@ -138,6 +138,45 @@ test('kartu BCA memakai ukuran fisik tetap dan hanya mengecil bila kontainer sem
   assert.match(kompensasi, /height:\s*max\(2\.75rem,\s*calc\(44px \/ var\(--bca-scale, 1\)\)\)/);
 });
 
+test('kartu BCA memakai gaya kartu hitam dengan chip emas dan tanda Mastercard', () => {
+  // Referensi pemilik produk: kartu hitam bergaya Mastercard (chip emas,
+  // nomor putih timbul, wordmark Mastercard di kanan bawah).
+  assert.ok(bcaSource.includes('aria-label="Mastercard"'));
+  assert.ok(bcaSource.includes('fill="#eb001b"'));
+  assert.ok(bcaSource.includes('fill="#f79e1b"'));
+  assert.match(css, /--bca-gold:\s*#f5c542/);
+  assert.match(css, /\.bca-mastercard\s*\{[^}]*width:\s*4rem/);
+});
+
+test('panggung beranda menskalakan kartu fisik proporsional tanpa menimpa bingkai', () => {
+  /*
+   * Panggung beranda boleh 11,6 cm, tetapi bingkainya tetap 8,7 x 5,5 cm.
+   * Sebelumnya `.bca-home-card .bca-card-frame { width: 100%; height: 100% }`
+   * membuat JS scale diterapkan di atas bingkai yang sudah mengecil, sehingga
+   * di 320/390 px isi kartu terpotong dan tombol keluar dari bingkai.
+   */
+  const homeSlot = blokAturan('.bca-home-card .bca-card-slot');
+  assert.match(homeSlot, /max-width:\s*11\.6cm/);
+  assert.match(homeSlot, /aspect-ratio:\s*8\.7 \/ 5\.5/);
+  assert.doesNotMatch(css, /\.bca-home-card\s+\.bca-card-frame\s*\{/);
+
+  // Komponen memperbesar hanya bila berada di panggung beranda; kartu biasa
+  // tetap dibatasi 1 (tidak pernah melebihi ukuran fisik 8,7 cm).
+  assert.match(bcaSource, /HOME_STAGE_SCALE\s*=\s*11\.6 \/ 8\.7/);
+  assert.match(bcaSource, /closest\('\.bca-home-card'\)/);
+  assert.match(bcaSource, /Math\.min\(HOME_STAGE_SCALE,\s*width \/ BCA_CARD_WIDTH_PX\)/);
+  assert.match(bcaSource, /Math\.min\(1,\s*width \/ BCA_CARD_WIDTH_PX\)/);
+});
+
+test('pembayaran beranda mengurung cahaya dekoratif agar tidak ada gulir horizontal', () => {
+  // Pengukuran CDP sebelumnya: scrollWidth 356/320 dan 426/390 karena
+  // `.bca-home-card` punya glow `-inset-12` tanpa pemotong sumbu x.
+  assert.match(
+    home,
+    /<section className="shell grid items-center gap-10 overflow-x-clip py-16 md:py-24 lg:grid-cols-12 lg:gap-12">/,
+  );
+});
+
 test('kontainer halaman memberi ruang 8,7 cm di 360px tanpa overflow', () => {
   const shell = blokAturan('.shell');
   assert.match(shell, /padding-inline:\s*0\.75rem/);

@@ -650,7 +650,7 @@ export function HomePage() {
         )}
 
         {/* ---------------- Pembayaran ---------------- */}
-        <section className="shell grid items-center gap-10 py-16 md:py-24 lg:grid-cols-12 lg:gap-12">
+        <section className="shell grid items-center gap-10 overflow-x-clip py-16 md:py-24 lg:grid-cols-12 lg:gap-12">
           <div className="order-2 flex items-center justify-center py-4 lg:order-1 lg:col-span-7">
             <div className="bca-home-card relative w-full max-w-[11.6cm]">
               <div
