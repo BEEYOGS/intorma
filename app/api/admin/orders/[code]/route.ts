@@ -10,6 +10,23 @@ import { authorizeNextAdmin } from '../../../../_lib/next-auth';
 
 export const dynamic = 'force-dynamic';
 
+export async function GET(
+  req: Request,
+  context: { params: Promise<{ code: string }> },
+) {
+  const auth = await authorizeNextAdmin(req, ['dashboard:own']);
+  if (!auth.ok) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const { code: rawCode } = await context.params;
+  const code = normalizeCode(rawCode);
+  const order = await storeRepo.getOrderByCode(code);
+  if (!order) {
+    return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 });
+  }
+  return NextResponse.json({ order }, { headers: { 'cache-control': 'no-store' } });
+}
+
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ code: string }> },

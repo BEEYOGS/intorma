@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { Download, RefreshCw, Send } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../_components/NextAdminShell';
 import { Select } from '../../src/components/ui/Input';
@@ -308,7 +309,11 @@ export default function AdminOrdersPage() {
             <tbody className="divide-y divide-[var(--border)]">
               {filtered.map((o) => (
                 <tr key={o.code}>
-                  <td className="px-3 py-2.5 font-mono font-medium">{o.code}</td>
+                  <td className="px-3 py-2.5 font-mono font-medium">
+                    <Link href={`/admin/pesanan/${o.code}`} className="text-[var(--accent)] hover:underline">
+                      {o.code}
+                    </Link>
+                  </td>
                   <td className="px-3 py-2.5">
                     <p className="font-medium">{o.name}</p>
                     <p className="text-[11px] text-[var(--text-muted)]">{tanggalJam(o.created_at)}</p>
