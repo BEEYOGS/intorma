@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, CalendarDays, ClipboardList, LogOut, Settings2, Shirt, Store, Truck } from 'lucide-react';
+import { BarChart3, Boxes, CalendarDays, ClipboardList, LogOut, MessageSquare, Settings2, Shirt, Store, Truck } from 'lucide-react';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
 
@@ -25,6 +25,7 @@ export function clearNextAdminToken(): void {
 
 const ADMIN_LINKS = [
   { href: '/admin', label: 'Pesanan', Icon: ClipboardList },
+  { href: '/admin/pesan', label: 'Pesan', Icon: MessageSquare },
   { href: '/admin/lapangan', label: 'Tim Lapangan', Icon: Truck },
   { href: '/admin/batch', label: 'Batch Jersey', Icon: Shirt },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
