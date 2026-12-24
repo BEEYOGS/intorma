@@ -4,13 +4,33 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, RefreshCw, Send } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../_components/NextAdminShell';
 import { rupiah, tanggalJam } from '../../src/lib/format';
+import { computePaymentBalance } from '../../src/lib/dp-payment';
 import type { Order } from '../../src/lib/types';
+
+function toDdMmYy(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yy = String(d.getFullYear()).slice(-2);
+  return `${dd}${mm}${yy}`;
+}
+
+function getCustomerBadge(orderCount: number): 'NEW' | 'REPEAT' | 'VIP' {
+  if (orderCount >= 5) return 'VIP';
+  if (orderCount >= 2) return 'REPEAT';
+  return 'NEW';
+}
 
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('semua');
   const [payFilter, setPayFilter] = useState('semua');
+  const [catFilter, setCatFilter] = useState('semua');
+  const [badgeFilter, setBadgeFilter] = useState('semua');
+  const [dateDdMmYy, setDateDdMmYy] = useState('');
+  const [designerFilter, setDesignerFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -43,19 +63,48 @@ export default function AdminOrdersPage() {
     void load();
   }, [load]);
 
+  const orderCountsByWa = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const o of orders) {
+      counts.set(o.wa, (counts.get(o.wa) ?? 0) + 1);
+    }
+    return counts;
+  }, [orders]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const dFilter = dateDdMmYy.trim().replace(/\D/g, '');
+    const desFilter = designerFilter.trim().toLowerCase();
     return orders.filter((o) => {
       if (statusFilter !== 'semua' && o.status !== statusFilter) return false;
-      if (payFilter === 'lunas' && !o.paid) return false;
-      if (payFilter === 'belum' && o.paid) return false;
+      if (catFilter !== 'semua' && o.category !== catFilter) return false;
+      if (dFilter && !toDdMmYy(o.created_at).includes(dFilter)) return false;
+      if (desFilter) {
+        const dc = `${o.designer_code ?? ''} ${o.workflow.designer ?? ''}`.toLowerCase();
+        if (!dc.includes(desFilter)) return false;
+      }
+      if (payFilter !== 'semua') {
+        const bal = computePaymentBalance({
+          total: o.price,
+          dpAmount: (o as { dp_amount?: number }).dp_amount ?? 0,
+          paid: o.paid,
+        });
+        if (payFilter === 'PAID' && bal.state !== 'PAID') return false;
+        if (payFilter === 'DP_PAID' && bal.state !== 'DP_PAID') return false;
+        if (payFilter === 'VERIFYING' && o.payment_status !== 'pending_review') return false;
+        if (payFilter === 'UNPAID' && (bal.state !== 'UNPAID' || o.payment_status === 'pending_review')) return false;
+      }
+      if (badgeFilter !== 'semua') {
+        const badge = getCustomerBadge(orderCountsByWa.get(o.wa) ?? 1);
+        if (badge !== badgeFilter) return false;
+      }
       if (q) {
-        const hay = `${o.code} ${o.name} ${o.service_label} ${o.workflow.designer}`.toLowerCase();
+        const hay = `${o.code} ${o.name} ${o.service_label} ${o.workflow.designer} ${o.designer_code ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [orders, query, statusFilter, payFilter]);
+  }, [orders, query, statusFilter, payFilter, catFilter, badgeFilter, dateDdMmYy, designerFilter, orderCountsByWa]);
 
   const downloadSpk = async (code: string) => {
     const res = await fetch(`/api/admin/orders/${encodeURIComponent(code)}/spk.pdf`, {
@@ -154,9 +203,43 @@ export default function AdminOrdersPage() {
           className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
         >
           <option value="semua">Semua bayar</option>
-          <option value="lunas">Lunas</option>
-          <option value="belum">Belum bayar</option>
+          <option value="UNPAID">UNPAID</option>
+          <option value="VERIFYING">VERIFYING</option>
+          <option value="DP_PAID">DP_PAID</option>
+          <option value="PAID">PAID</option>
         </select>
+        <select
+          value={catFilter}
+          onChange={(e) => setCatFilter(e.target.value)}
+          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+        >
+          <option value="semua">Semua kategori</option>
+          <option value="print">Cetak</option>
+          <option value="design">Desain</option>
+          <option value="other">Lainnya</option>
+        </select>
+        <select
+          value={badgeFilter}
+          onChange={(e) => setBadgeFilter(e.target.value)}
+          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+        >
+          <option value="semua">Semua badge</option>
+          <option value="NEW">NEW</option>
+          <option value="REPEAT">REPEAT</option>
+          <option value="VIP">VIP</option>
+        </select>
+        <input
+          value={dateDdMmYy}
+          onChange={(e) => setDateDdMmYy(e.target.value)}
+          placeholder="Tanggal (ddmmyy)"
+          className="min-h-11 w-36 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
+        />
+        <input
+          value={designerFilter}
+          onChange={(e) => setDesignerFilter(e.target.value)}
+          placeholder="Kode desainer"
+          className="min-h-11 w-32 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+        />
       </div>
 
       {notice && <p className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)] break-all">{notice}</p>}

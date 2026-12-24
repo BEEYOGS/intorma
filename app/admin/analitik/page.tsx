@@ -44,6 +44,23 @@ export default function AdminAnalitikPage() {
     return { dpCount, remainingTotal };
   }, [orders]);
 
+  const categoryMargins = useMemo(() => {
+    const rateMap: Record<string, number> = { print: 0.4, design: 0.75, other: 0.5 };
+    const agg = new Map<string, { revenue: number; estMargin: number; count: number }>();
+    for (const o of orders) {
+      if (!o.paid || o.status === 'batal' || !o.price) continue;
+      const cat = o.category || 'other';
+      const prev = agg.get(cat) ?? { revenue: 0, estMargin: 0, count: 0 };
+      const rate = rateMap[cat] ?? 0.45;
+      agg.set(cat, {
+        revenue: prev.revenue + o.price,
+        estMargin: prev.estMargin + Math.round(o.price * rate),
+        count: prev.count + 1,
+      });
+    }
+    return Array.from(agg.entries()).map(([category, v]) => ({ category, ...v, ratePct: Math.round((rateMap[category] ?? 0.45) * 100) }));
+  }, [orders]);
+
   return (
     <NextAdminShell title="Analitik">
       <h1 className="text-2xl font-semibold tracking-tight">Ringkasan Kas &amp; Piutang</h1>
@@ -51,6 +68,7 @@ export default function AdminAnalitikPage() {
       {loading ? (
         <p className="text-sm text-[var(--text-muted)]">Menghitung metrik…</p>
       ) : (
+        <>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="card p-5">
             <p className="text-xs text-[var(--text-muted)]">Pendapatan Lunas</p>
@@ -82,6 +100,37 @@ export default function AdminAnalitikPage() {
             <p className="mt-1 text-xs text-[var(--text-muted)]">{dpSummary.dpCount} order berstatus DP</p>
           </div>
         </div>
+        {categoryMargins.length > 0 && (
+          <div className="card overflow-x-auto">
+            <div className="border-b border-[var(--border)] px-4 py-3">
+              <h2 className="text-sm font-semibold">Estimasi Margin Kasar per Kategori</h2>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Acuan estimasi default: Cetak 40%, Desain 75%, Lainnya 50% (dihitung dari order lunas).
+              </p>
+            </div>
+            <table className="w-full min-w-[420px] border-collapse text-left text-xs">
+              <thead className="border-b border-[var(--border)] bg-[var(--bg-subtle)] font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                <tr>
+                  <th className="px-4 py-2">Kategori</th>
+                  <th className="px-4 py-2">Order</th>
+                  <th className="px-4 py-2">Omzet Lunas</th>
+                  <th className="px-4 py-2">Est. Margin</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {categoryMargins.map((row) => (
+                  <tr key={row.category}>
+                    <td className="px-4 py-2.5 font-medium uppercase">{row.category} ({row.ratePct}%)</td>
+                    <td className="px-4 py-2.5 font-mono">{row.count}</td>
+                    <td className="px-4 py-2.5 font-mono">{rupiah(row.revenue)}</td>
+                    <td className="px-4 py-2.5 font-mono text-[var(--success-fg)]">{rupiah(row.estMargin)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        </>
       )}
     </NextAdminShell>
   );
