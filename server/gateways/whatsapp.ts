@@ -295,6 +295,28 @@ export async function lookupWhatsAppStatus(): Promise<WaStatusResult> {
   if (env.waProvider === 'gowa') {
     try {
       const headers = buildGowaHeaders(env);
+      const deviceId = encodeURIComponent(env.gowaDeviceId || env.adminWaNumber);
+      // GoWA v10+ multi-device endpoint
+      const v10 = await fetch(`${env.gowaBaseUrl}/devices/${deviceId}/status`, {
+        headers,
+        signal: AbortSignal.timeout(6000),
+      }).catch(() => null);
+      if (v10?.ok) {
+        const payload = (await v10.json().catch(() => null)) as {
+          results?: { device_id?: string; is_connected?: boolean; is_logged_in?: boolean; jid?: string };
+        } | null;
+        const r = payload?.results;
+        const ready = Boolean(r?.is_logged_in && r?.is_connected);
+        return {
+          configured: true,
+          provider: 'gowa',
+          reachable: true,
+          sessionStatus: ready ? 'ready' : r?.is_logged_in ? 'connecting' : 'needs_qr',
+          device: r?.jid || r?.device_id || env.gowaDeviceId || env.adminWaNumber,
+          latencyMs: Date.now() - startedAt,
+          error: ready ? undefined : 'Server GoWA aktif, menunggu tautan perangkat WhatsApp.',
+        };
+      }
       const response = await fetch(`${env.gowaBaseUrl}/app/devices`, {
         headers,
         signal: AbortSignal.timeout(6000),
@@ -331,7 +353,7 @@ export async function lookupWhatsAppStatus(): Promise<WaStatusResult> {
         sessionStatus: fallback.ok ? 'needs_qr' : null,
         device: env.gowaDeviceId || env.adminWaNumber,
         latencyMs: Date.now() - startedAt,
-        error: fallback.ok ? 'Server GoWA aktif, cek login QR.' : `HTTP ${response.status}`,
+        error: fallback.ok ? 'Server GoWA aktif, cek tautan perangkat.' : `HTTP ${response.status}`,
       };
     } catch (err) {
       return {
@@ -436,6 +458,29 @@ export async function fetchGowaLoginQr(): Promise<GowaQrResult> {
     };
   }
   try {
+    const devId = encodeURIComponent(device);
+    const v10Qr = await fetch(`${env.gowaBaseUrl}/devices/${devId}/login`, {
+      method: 'GET',
+      headers: buildGowaHeaders(env),
+      signal: AbortSignal.timeout(12_000),
+    }).catch(() => null);
+    if (v10Qr?.ok) {
+      const data = (await v10Qr.json().catch(() => null)) as {
+        message?: string;
+        results?: { qr_link?: string; qr_duration?: number };
+      } | null;
+      const qrLink = data?.results?.qr_link ?? null;
+      if (qrLink) {
+        return {
+          ok: true,
+          configured: true,
+          qrLink,
+          qrDurationSec: typeof data?.results?.qr_duration === 'number' ? data.results.qr_duration : null,
+          device,
+          message: 'Scan QR ini dari WhatsApp Perangkat Tertaut.',
+        };
+      }
+    }
     const response = await fetch(`${env.gowaBaseUrl}/app/login`, {
       method: 'GET',
       headers: buildGowaHeaders(env),
