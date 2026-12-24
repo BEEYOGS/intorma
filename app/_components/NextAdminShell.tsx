@@ -28,6 +28,7 @@ const ADMIN_LINKS = [
   { href: '/admin/owner', label: 'Ruang Pemilik', Icon: Crown },
   { href: '/admin', label: 'Pesanan', Icon: ClipboardList },
   { href: '/admin/pembayaran', label: 'Pembayaran', Icon: CreditCard },
+  { href: '/admin/kasir', label: 'Tutup Kasir & QC', Icon: CheckSquare },
   { href: '/admin/pelanggan', label: 'Pelanggan', Icon: Users },
   { href: '/admin/pesan', label: 'Pesan', Icon: MessageSquare },
   { href: '/admin/wa-inbox', label: 'WA GoWA Live', Icon: MessageCircle },
