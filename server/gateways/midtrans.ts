@@ -5,6 +5,8 @@ import {
   GATEWAY_PAYMENT_METHODS,
   type GatewayPaymentMethod,
 } from '../../src/lib/gateway-config';
+import { normalizeWA } from '../../src/lib/format';
+import { diagnoseMidtransError } from '../../src/lib/midtrans-diag';
 
 export interface MidtransChargeOutput {
   method: GatewayPaymentMethod;
@@ -96,6 +98,8 @@ export async function createMidtransCharge(
   }
 
   const orderIdUsed = makeUniqueMidtransOrderId(order.code, method, order.price, attempt);
+  const safeName = (order.name || 'Pelanggan').trim().slice(0, 50) || 'Pelanggan';
+  const safePhone = normalizeWA(order.wa || '');
   const body: Record<string, unknown> = {
     payment_type: meta.kind === 'qris' ? 'qris' : 'bank_transfer',
     transaction_details: {
@@ -103,8 +107,8 @@ export async function createMidtransCharge(
       gross_amount: Math.round(order.price),
     },
     customer_details: {
-      first_name: order.name,
-      phone: order.wa,
+      first_name: safeName,
+      ...(safePhone ? { phone: safePhone } : {}),
     },
     custom_expiry: {
       expiry_duration: EXPIRY_MINUTES,
@@ -145,7 +149,8 @@ export async function createMidtransCharge(
 
   if (!response.ok || !data?.transaction_id || !data.transaction_status) {
     const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
-    throw new Error(`Midtrans menolak permintaan: ${detail}`);
+    const hint = diagnoseMidtransError(data?.status_code, detail);
+    throw new Error(`Midtrans menolak permintaan: ${detail}${hint ? ` (${hint})` : ''}`);
   }
 
   const qrString = data.qr_string;
