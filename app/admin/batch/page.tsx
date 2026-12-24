@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Download, Plus, Trash2 } from 'lucide-react';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { Select } from '../../../src/components/ui/Input';
 import {
   JERSEY_PRESS_SHRINKAGE_CM,
   JERSEY_SIZE_CHART,
@@ -109,19 +110,21 @@ export default function AdminBatchPage() {
                   />
                 </td>
                 <td className="px-3 py-2 w-28">
-                  <select
+                  <Select
+                    aria-label="Ukuran jersey"
+                    size="sm"
                     value={row.normalizedSize}
                     onChange={(e) =>
                       setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, size: e.target.value } : r)))
                     }
-                    className="min-h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2"
+                    className="w-full"
                   >
                     {JERSEY_SIZE_CHART.map((spec) => (
                       <option key={spec.code} value={spec.code}>
                         {spec.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </td>
                 <td className="px-3 py-2 font-mono text-[11px] text-[var(--text-secondary)]">
                   {row.adjustedPressSize}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, RefreshCw, Send } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../_components/NextAdminShell';
+import { Select } from '../../src/components/ui/Input';
 import { rupiah, tanggalJam } from '../../src/lib/format';
 import { computePaymentBalance } from '../../src/lib/dp-payment';
 import type { Order } from '../../src/lib/types';
@@ -185,10 +186,11 @@ export default function AdminOrdersPage() {
           placeholder="Cari kode, nama, layanan, desainer…"
           className="min-h-11 min-w-[200px] flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
         />
-        <select
+        <Select
+          aria-label="Filter status produksi"
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          className="min-w-[148px]"
         >
           <option value="semua">Semua status</option>
           <option value="menunggu">Menunggu</option>
@@ -196,38 +198,41 @@ export default function AdminOrdersPage() {
           <option value="revisi">Revisi</option>
           <option value="selesai">Selesai</option>
           <option value="batal">Batal</option>
-        </select>
-        <select
+        </Select>
+        <Select
+          aria-label="Filter status pembayaran"
           value={payFilter}
           onChange={(e) => setPayFilter(e.target.value)}
-          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          className="min-w-[148px]"
         >
           <option value="semua">Semua bayar</option>
           <option value="UNPAID">UNPAID</option>
           <option value="VERIFYING">VERIFYING</option>
           <option value="DP_PAID">DP_PAID</option>
           <option value="PAID">PAID</option>
-        </select>
-        <select
+        </Select>
+        <Select
+          aria-label="Filter kategori"
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          className="min-w-[148px]"
         >
           <option value="semua">Semua kategori</option>
           <option value="print">Cetak</option>
           <option value="design">Desain</option>
           <option value="other">Lainnya</option>
-        </select>
-        <select
+        </Select>
+        <Select
+          aria-label="Filter badge pelanggan"
           value={badgeFilter}
           onChange={(e) => setBadgeFilter(e.target.value)}
-          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          className="min-w-[140px]"
         >
           <option value="semua">Semua badge</option>
           <option value="NEW">NEW</option>
           <option value="REPEAT">REPEAT</option>
           <option value="VIP">VIP</option>
-        </select>
+        </Select>
         <input
           value={dateDdMmYy}
           onChange={(e) => setDateDdMmYy(e.target.value)}

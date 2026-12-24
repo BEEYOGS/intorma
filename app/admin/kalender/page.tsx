@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { Select } from '../../../src/components/ui/Input';
 import {
   EVENT_MONTHS,
   EVENT_TYPE_META,
@@ -23,18 +24,18 @@ export default function AdminKalenderPage() {
             Antisipasi lonjakan order musiman dan persiapan stok bahan H-14 hingga H-45.
           </p>
         </div>
-        <select
-          value={month}
+        <Select
+          value={String(month)}
           onChange={(e) => setMonth(Number(e.target.value))}
           aria-label="Pilih bulan"
-          className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-sm"
+          className="min-w-[160px]"
         >
           {EVENT_MONTHS.map((label, idx) => (
-            <option key={label} value={idx}>
+            <option key={label} value={String(idx)}>
               {label}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {events.length === 0 ? (
