@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, ArrowUp, CheckCircle2, FileDown, FolderOpen, Printer, Send } from 'lucide-react';
+import { ArrowLeft, ArrowUp, CheckCircle2, Copy, FileDown, FolderOpen, Printer, Send } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../../../_components/NextAdminShell';
 import { Select } from '../../../../src/components/ui/Input';
 import { computePaymentBalance } from '../../../../src/lib/dp-payment';
@@ -187,6 +187,24 @@ export default function AdminOrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await fetch(`/api/admin/orders/${order.code}/duplicate`, {
+                method: 'POST',
+                headers: authHeaders(),
+              });
+              const json = (await res.json().catch(() => ({}))) as { order?: Order; error?: string };
+              if (!res.ok || !json.order) {
+                setError(json.error || 'Gagal menduplikat pesanan.');
+                return;
+              }
+              setNotice(`Pesanan baru berhasil dibuat: ${json.order.code}`);
+            }}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
+          >
+            <Copy className="size-4" /> Duplikat
+          </button>
           <a
             href={`/api/admin/orders/${order.code}/spk.pdf`}
             target="_blank"
