@@ -30,6 +30,7 @@ const ADMIN_LINKS = [
   { href: '/admin/pembayaran', label: 'Pembayaran', Icon: CreditCard },
   { href: '/admin/pelanggan', label: 'Pelanggan', Icon: Users },
   { href: '/admin/pesan', label: 'Pesan', Icon: MessageSquare },
+  { href: '/admin/wa-inbox', label: 'WA GoWA Live', Icon: MessageCircle },
   { href: '/admin/studio', label: 'Studio & SPK', Icon: Palette },
   { href: '/admin/deadline', label: 'Radar Deadline', Icon: Clock },
   { href: '/admin/template-wa', label: 'Template WA', Icon: MessageCircle },
