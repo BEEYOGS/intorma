@@ -29,6 +29,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/nota-ncr',
     '/alat',
     '/jadwal-ambil',
+    '/referral',
   ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,
