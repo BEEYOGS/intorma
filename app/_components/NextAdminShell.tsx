@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, ClipboardList, LogOut, Shirt, Truck } from 'lucide-react';
+import { BarChart3, Boxes, CalendarDays, ClipboardList, LogOut, Settings2, Shirt, Truck } from 'lucide-react';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
 
@@ -29,6 +29,8 @@ const ADMIN_LINKS = [
   { href: '/admin/batch', label: 'Batch Jersey', Icon: Shirt },
   { href: '/admin/inventaris', label: 'Inventaris', Icon: Boxes },
   { href: '/admin/analitik', label: 'Analitik', Icon: BarChart3 },
+  { href: '/admin/kalender', label: 'Kalender', Icon: CalendarDays },
+  { href: '/admin/pengaturan', label: 'Pengaturan', Icon: Settings2 },
 ] as const;
 
 export function NextAdminShell({

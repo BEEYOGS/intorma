@@ -3,14 +3,24 @@ import '@fontsource-variable/geist';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'in.torma — Studio Desain & Cetak',
+  title: 'in.torma — Studio Desain & Cetak Singkawang',
   description:
-    'Studio desain dan cetak presisi. Hitung spesifikasi otomatis, pesan online, dan pantau progres produksi secara transparan.',
+    'in.torma adalah studio desain dan percetakan digital presisi di Singkawang. Hitung spesifikasi otomatis, pesan online, cek pre-press, dan pantau progres produksi secara real-time.',
+  keywords: [
+    'in.torma',
+    'percetakan Singkawang',
+    'desain grafis Singkawang',
+    'cetak spanduk',
+    'cetak stiker',
+    'jersey custom',
+  ],
   openGraph: {
-    title: 'in.torma — Studio Desain & Cetak',
+    title: 'in.torma — Studio Desain & Cetak Singkawang',
     description:
-      'Hitung spesifikasi cetak otomatis, pesan online, dan pantau progres produksi secara transparan.',
+      'Hitung spesifikasi cetak otomatis, pesan online, cek pre-press, dan pantau progres produksi secara transparan.',
     type: 'website',
+    locale: 'id_ID',
+    siteName: 'in.torma',
   },
 };
 
