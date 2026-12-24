@@ -3819,3 +3819,25 @@ Dijalankan dengan `scripts/recovery/run-mutation.mjs` (pulih byte-identik di blo
 - Tema terang hanya diukur di 390 px, belum di seluruh lebar.
 - Wordmark dan tanda Mastercard adalah dekorasi kartu instruksi pembayaran studio sesuai permintaan pemilik, bukan penerbit kartu; tidak ada data kartu kredit/expiry palsu yang ditambahkan.
 - Belum di-push dan belum diverifikasi di produksi.
+
+### Perbaikan kartu buram (2026-12-24, commit `f8f9d9b`)
+
+**Keluhan:** "kok blur" setelah kartu baru ter-deploy.
+
+**Penyebab:** panggung beranda memperbesar bingkai 8,7 cm dengan `transform: scale(1.3333)`. Peramban merasterisasi isi kartu pada ukuran tata letak 1x lalu memperbesarnya di kompositor, sehingga nomor rekening, logo, dan wordmark tampak buram. Terkonfirmasi dengan membandingkan screenshot CDP 1280 px pada ukuran visual identik 438×277 px: versi transform scale buram, versi zoom tajam.
+
+**Perbaikan:**
+- `BcaBankCard.tsx`: skala bingkai memakai `zoom: scale` (zoom tata letak, rasterisasi ulang pada ukuran akhir) menggantikan inline `transform: scale()`.
+- `index.css`: fallback `@supports not (zoom: 1) { .bca-card-frame { transform: scale(var(--bca-scale, 1)); } }` untuk peramban tanpa zoom; aturan kompensasi 44px tidak berubah.
+- `ui-ux-hardening.test.ts`: tes baru "kartu BCA diskalakan dengan zoom tata letak agar teks tidak buram" (total tes +1).
+
+**Verifikasi (setelah pemulihan mutasi):**
+- `npm run lint` exit 0; `npm test` **1235 lulus, 0 gagal**; `npm run build` exit 0; `npm run next:build` exit 0.
+- CDP 320/390/1280 beranda + lacak depan/belakang: ukuran bingkai = slot (320 beranda 296×187,13 skala 0,9002; 390 beranda 365,98×231,38 skala 1,1131; 1280 beranda 438,42×277,16 skala 1,3333; lacak 320 290×183,33 skala 0,8819; lacak 360+ 328,81×207,86 skala 1), overflow 0, tombol visual 44–58,7 px, halaman tanpa gulir horizontal.
+- Interaksi 390: salin, Enter/Space balik, fokus, `inert`/`aria-hidden`, 0 error konsol.
+- Screenshot 1280 depan/belakang kini tajam.
+- Uji mutasi M228 (kembali ke transform scale), M229 (fallback @supports dihapus), M230 (kompensasi 44px dihapus): 3/3 menggigit; `restore-mutations.mjs --check` bersih; gerbang penuh diulang hijau.
+
+**Belum terbukti:**
+- Diuji di Chrome headless (Blink). Perilaku `zoom` + 3D flip/tilt di Safari/iOS dan Firefox belum diverifikasi; fallback transform hanya menjaga ukuran, bukan ketajaman.
+- Belum diperiksa di perangkat nyata; persepsi "tajam" pada layar DPR tinggi belum diuji.
