@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Download, ShieldCheck } from 'lucide-react';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
+import { Select } from '../../../src/components/ui/Input';
 import { ROLE_KEYS, type RoleKey } from '../../../src/lib/rbac';
 
 interface AdminUserRow {
@@ -126,17 +127,17 @@ export default function AdminPengaturanPage() {
             placeholder="Password (min. 8 karakter)"
             className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
           />
-          <select
+          <Select
+            aria-label="Role akun"
             value={role}
             onChange={(e) => setRole(e.target.value as RoleKey)}
-            className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm"
           >
             {ROLE_KEYS.map((r) => (
               <option key={r} value={r}>
                 {r}
               </option>
             ))}
-          </select>
+          </Select>
           <div className="sm:col-span-2">
             <button
               type="submit"
