@@ -1447,6 +1447,17 @@ html[data-comfort="1"] .comfort-target {
   height: max(2.75rem, calc(44px / var(--bca-scale, 1)));
 }
 
+/*
+ * Cadangan untuk peramban yang belum mendukung `zoom`: skala lewat transform.
+ * Peramban modern memakai zoom tata letak dari komponen agar teks/logo tajam
+ * (transform scale pada bingkai 8,7 cm membuat isi diperbesar dari bitmap 1x).
+ */
+@supports not (zoom: 1) {
+  .bca-card-frame {
+    transform: scale(var(--bca-scale, 1));
+  }
+}
+
 @keyframes marquee-x {
   from { transform: translateX(0); }
   to { transform: translateX(calc(-100% - var(--marquee-gap, 1rem))); }

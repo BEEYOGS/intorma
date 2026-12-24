@@ -33,10 +33,12 @@ const SUBSTEPS = 4;
 
 /*
  * Kartu selalu ditata pada ukuran fisik 8,7 x 5,5 cm lalu diskalakan
- * proporsional lewat transform:
+ * proporsional lewat `zoom` tata letak (bukan transform pada bingkai):
  *   - kartu pembayaran (slot maks 8,7 cm): skala <= 1, mengecil saat kontainer sempit;
  *   - panggung beranda (slot maks 11,6 cm): skala naik maksimal 4/3 = 1,3333.
- * Dengan satu jalur skala, tipografi dan jarak tidak pernah pecah di 320px.
+ * `zoom` merasterisasi ulang teks dan logo pada ukuran akhir sehingga tetap
+ * tajam; transform scale pada bingkai 8,7 cm memperbesar bitmap 1x (buram).
+ * Peramban lama tanpa `zoom` memakai transform sebagai cadangan di CSS.
  */
 const HOME_STAGE_SCALE = 11.6 / 8.7;
 
@@ -305,7 +307,7 @@ export function BcaBankCard({
     >
       <div
         className="bca-card-frame"
-        style={Math.abs(scale - 1) > 0.0005 ? { transform: `scale(${scale})` } : undefined}
+        style={Math.abs(scale - 1) > 0.0005 ? ({ zoom: scale } as React.CSSProperties) : undefined}
       >
         <div
           ref={shadowRef}

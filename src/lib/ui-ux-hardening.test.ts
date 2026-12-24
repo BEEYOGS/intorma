@@ -151,6 +151,18 @@ test('kartu BCA memakai gaya kartu hitam dengan chip emas dan tanda Mastercard',
   assert.match(css, /\.bca-mastercard\s*\{[^}]*width:\s*4rem/);
 });
 
+test('kartu BCA diskalakan dengan zoom tata letak agar teks tidak buram', () => {
+  // Transform scale pada bingkai 8,7 cm memperbesar raster 1x di panggung
+  // beranda (11,6 cm) sehingga nomor, logo, dan wordmark terlihat buram.
+  // Komponen wajib memakai zoom; transform hanya cadangan @supports.
+  assert.ok(bcaSource.includes('zoom: scale'));
+  assert.doesNotMatch(bcaSource, /transform:\s*`scale\(/);
+  assert.match(
+    css,
+    /@supports not \(zoom: 1\)\s*\{\s*\.bca-card-frame\s*\{\s*transform:\s*scale\(var\(--bca-scale, 1\)\);/,
+  );
+});
+
 test('panggung beranda menskalakan kartu fisik proporsional tanpa menimpa bingkai', () => {
   /*
    * Panggung beranda boleh 11,6 cm, tetapi bingkainya tetap 8,7 x 5,5 cm.
