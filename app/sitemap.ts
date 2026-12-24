@@ -19,6 +19,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/penawaran',
     '/ukuran',
     '/jam-buka',
+    '/estimasi-kilat',
   ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,
