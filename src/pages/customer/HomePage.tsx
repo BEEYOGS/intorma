@@ -682,8 +682,8 @@ export function HomePage() {
                 </span>
               </div>
 
-              <div className="relative flex items-center justify-center py-6 sm:py-10 lg:py-14">
-                <div className="origin-center transition-transform duration-300 sm:scale-[1.14] lg:scale-[1.3]">
+              <div className="relative flex items-center justify-center py-8 sm:py-12 lg:py-16">
+                <div className="w-full max-w-[8.7cm] origin-center transition-transform duration-300 sm:scale-[1.08] lg:scale-[1.2]">
                   <Suspense fallback={<div className="bca-card-slot" aria-hidden="true" />}>
                     <BcaBankCard
                       bankName={settings.bankName}
