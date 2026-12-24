@@ -382,3 +382,33 @@ test('0015 proof approval gate & folder kerja SPK idempoten dan rollback bersih'
     await db.close();
   }
 });
+
+test('0016 kolom pembayaran DP idempoten dan rollback bersih', async () => {
+  const db = await freshDb();
+  try {
+    await db.exec(readFileSync(path.join(dir, '0001-baseline-skema.sql'), 'utf8'));
+    const up = readFileSync(path.join(dir, '0016-dp-payment.sql'), 'utf8');
+    const down = readFileSync(path.join(dir, '0016-dp-payment.down.sql'), 'utf8');
+
+    await db.exec(up);
+    await db.exec(up);
+
+    const cols = (
+      await db.query<{ column_name: string }>(
+        "select column_name from information_schema.columns where table_name = 'orders'",
+      )
+    ).rows.map((r) => r.column_name);
+    assert.ok(cols.includes('dp_amount'));
+    assert.ok(cols.includes('remaining_amount'));
+
+    await db.exec(down);
+    const after = (
+      await db.query<{ column_name: string }>(
+        "select column_name from information_schema.columns where table_name = 'orders'",
+      )
+    ).rows.map((r) => r.column_name);
+    assert.equal(after.includes('dp_amount'), false);
+  } finally {
+    await db.close();
+  }
+});

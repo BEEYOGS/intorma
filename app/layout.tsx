@@ -24,10 +24,28 @@ export const metadata: Metadata = {
   },
 };
 
+const LOCAL_BUSINESS_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'LocalBusiness',
+  name: 'in.torma',
+  description: 'Studio desain dan percetakan digital presisi di Singkawang.',
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Singkawang',
+    addressRegion: 'Kalimantan Barat',
+    addressCountry: 'ID',
+  },
+  url: 'https://in-torma.vercel.app',
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" className="dark">
       <body className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] antialiased">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(LOCAL_BUSINESS_LD) }}
+        />
         {children}
       </body>
     </html>
