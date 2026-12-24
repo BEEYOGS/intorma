@@ -46,6 +46,8 @@ const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Promo & Diskon', href: '/admin/promo', group: 'Katalog', keywords: 'kupon voucher' },
   { label: 'Moderasi Ulasan', href: '/admin/ulasan', group: 'Katalog', keywords: 'review rating' },
   { label: 'Analitik & Margin', href: '/admin/analitik', group: 'Laporan', keywords: 'grafik laba' },
+  { label: 'Target BEP & Kontras Warna', href: '/admin/target', group: 'Laporan', keywords: 'bep omzet antrean wcag warna' },
+  { label: 'Paket Bundling UMKM', href: '/paket', group: 'Publik', keywords: 'promo paket hemat umkm bahan' },
   { label: 'Kalender Event', href: '/admin/kalender', group: 'Laporan', keywords: 'jadwal musiman' },
   { label: 'Sistem & Audit', href: '/admin/sistem', group: 'Sistem', keywords: 'gateway backup log' },
   { label: 'Pengaturan Studio', href: '/admin/pengaturan', group: 'Sistem', keywords: 'rekening user role' },
