@@ -7,7 +7,7 @@ import { useApp } from '../../lib/router';
 import { tanggalJam } from '../../lib/format';
 import { maskPhonesInText } from '../../lib/phone-mask';
 import { Button } from '../../components/ui/Button';
-import { FormField, Input, Textarea } from '../../components/ui/Input';
+import { FormField, Input, Select, Textarea } from '../../components/ui/Input';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { useToast } from '../../components/ui/Toast';
 import { PushNotifications } from '../../components/ui/PushNotifications';
@@ -228,16 +228,16 @@ function AdminUserRolesCard() {
         <p className="text-xs font-medium text-[var(--text-primary)]">Tambah akun divisi</p>
         <p className="mt-1 text-[11px] text-[var(--text-muted)]">Hanya mode database. Password diisi pemilik, tidak disimpan di repo.</p>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <input aria-label="Label akun" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label (mis. Desainer)" className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
-          <input aria-label="Username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="Username" className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
-          <input aria-label="Password akun baru" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="Password (min 8)" className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" />
-          <select aria-label="Role akun" value={newRole} onChange={(e) => setNewRole(e.target.value as any)} className="min-h-[44px] rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]">
+          <Input aria-label="Label akun" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Label (mis. Desainer)" />
+          <Input aria-label="Username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="Username" />
+          <Input aria-label="Password akun baru" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} type="password" placeholder="Password (min 8)" />
+          <Select aria-label="Role akun" value={newRole} onChange={(e) => setNewRole(e.target.value as typeof newRole)}>
             <option value="ADMIN">ADMIN</option>
             <option value="DESIGNER">DESIGNER</option>
             <option value="PRODUCTION">PRODUCTION</option>
             <option value="INVENTORY_QC">INVENTORY_QC</option>
             <option value="FIELD_TEAM">FIELD_TEAM</option>
-          </select>
+          </Select>
         </div>
         <div className="mt-3">
           <Button type="button" variant="secondary" size="sm" onClick={() => void createUser()} disabled={creating}>
@@ -274,7 +274,7 @@ function AdminUserRolesCard() {
                       onClick={() => void toggleRole(user.username, role, user.roles)}
                       className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         active
-                          ? 'border-[var(--brand)] bg-[var(--brand)]/10 text-[var(--brand)]'
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
                           : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
