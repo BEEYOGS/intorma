@@ -62,6 +62,11 @@ export function getEnv() {
     vercelUrl: process.env.VERCEL_URL,
   });
 
+  const gowaBaseUrl = (process.env.GOWA_BASE_URL || process.env.GOWA_URL || '').trim().replace(/\/+$/, '');
+  const gowaUsername = (process.env.GOWA_USERNAME || process.env.GOWA_USER || '').trim();
+  const gowaPassword = (process.env.GOWA_PASSWORD || process.env.GOWA_PASS || '').trim();
+  const gowaDeviceId = (process.env.GOWA_DEVICE_ID || '').trim();
+
   const waProvider = resolveWaProvider({
     waProvider: process.env.WA_PROVIDER,
     fonnteToken: process.env.FONNTE_TOKEN,
@@ -69,6 +74,9 @@ export function getEnv() {
     metaPhoneId: process.env.META_WA_PHONE_ID,
     openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
     openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY,
+    gowaBaseUrl,
+    gowaUsername,
+    gowaPassword,
   });
 
   const waConfigured = isWaConfigured({
@@ -78,6 +86,9 @@ export function getEnv() {
     metaPhoneId: process.env.META_WA_PHONE_ID,
     openwaBaseUrl: process.env.OPENWA_BASE_URL || process.env.OPENWA_URL,
     openwaApiKey: process.env.OPENWA_API_KEY || process.env.OPENWA_KEY,
+    gowaBaseUrl,
+    gowaUsername,
+    gowaPassword,
   });
 
   const midtrans = midtransConfiguration(
@@ -184,10 +195,10 @@ export function getEnv() {
     openwaBaseUrl: (process.env.OPENWA_BASE_URL || process.env.OPENWA_URL || '').trim().replace(/\/+$/, ''),
     openwaApiKey: (process.env.OPENWA_API_KEY || process.env.OPENWA_KEY || '').trim(),
     openwaSession: (process.env.OPENWA_SESSION || 'intorma').trim(),
-    gowaBaseUrl: (process.env.GOWA_BASE_URL || process.env.GOWA_URL || '').trim().replace(/\/+$/, ''),
-    gowaUsername: (process.env.GOWA_USERNAME || process.env.GOWA_USER || '').trim(),
-    gowaPassword: (process.env.GOWA_PASSWORD || process.env.GOWA_PASS || '').trim(),
-    gowaDeviceId: (process.env.GOWA_DEVICE_ID || '').trim(),
+    gowaBaseUrl,
+    gowaUsername,
+    gowaPassword,
+    gowaDeviceId,
     midtrans,
     midtransClientKey,
     midtransClientKeyConfigured: Boolean(midtransClientKey),
