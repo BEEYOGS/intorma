@@ -4,6 +4,7 @@ import { StudioModal } from './StudioModal';
 import { Button } from './Button';
 import { ARTWORK_CHECKLIST_ITEMS, artworkChecklistProgress } from '../../lib/order-checklist';
 import { validateArtworkResolution } from '../../lib/artwork-validator';
+import { checkPrintText } from '../../lib/text-print-check';
 
 interface ArtworkChecklistModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
   const [printW, setPrintW] = useState('30');
   const [printH, setPrintH] = useState('20');
   const [largeFormat, setLargeFormat] = useState(false);
+  const [sampleText, setSampleText] = useState('');
 
   const toggle = (id: string) => {
     setChecked((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
@@ -30,6 +32,7 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
     printHeightCm: Number(printH) || 1,
     isLargeFormat: largeFormat,
   });
+  const textIssues = sampleText.trim() ? checkPrintText(sampleText) : [];
 
   return (
     <StudioModal
@@ -170,6 +173,38 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
               )}
             </div>
           </div>
+        </div>
+
+        {/* Quick Text Proofread */}
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 space-y-2">
+          <label htmlFor="artwork-sample-text" className="block text-xs font-semibold text-[var(--text-primary)]">
+            Cek cepat teks spanduk / undangan (opsional)
+          </label>
+          <textarea
+            id="artwork-sample-text"
+            rows={2}
+            value={sampleText}
+            onChange={(e) => setSampleText(e.target.value)}
+            placeholder="Tempel teks desain untuk mendeteksi spasi ganda, huruf kapital berlebihan, atau nomor WA kurang digit..."
+            className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-2 text-base sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+          />
+          {sampleText.trim().length > 0 && (
+            textIssues.length === 0 ? (
+              <p className="flex items-center gap-1.5 text-[11px] text-[var(--success-fg)]">
+                <CheckCircle2 aria-hidden="true" className="size-3.5 shrink-0" />
+                Teks terlihat rapi, tidak ada masalah umum terdeteksi.
+              </p>
+            ) : (
+              <ul className="space-y-1">
+                {textIssues.map((issue) => (
+                  <li key={issue.code} className="flex items-start gap-1.5 text-[11px] text-[var(--warning-fg)]">
+                    <ShieldAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                    <span>{issue.message}</span>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
         </div>
       </div>
     </StudioModal>

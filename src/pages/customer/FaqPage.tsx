@@ -5,6 +5,7 @@ import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
 import { FAQS } from '../../lib/catalog-data';
 import { waHref } from '../../lib/format';
+import { FAQ_QUICK_KEYWORDS, filterFaqsByKeyword } from '../../lib/faq-quick-picks';
 
 export function FaqPage() {
   const { bootstrap } = useApp();
@@ -12,11 +13,7 @@ export function FaqPage() {
   const [query, setQuery] = useState('');
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
-  const filteredFaqs = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return FAQS;
-    return FAQS.filter((item) => (item.q + ' ' + item.a).toLowerCase().includes(q));
-  }, [query]);
+  const filteredFaqs = useMemo(() => filterFaqsByKeyword(FAQS, query), [query]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
@@ -54,6 +51,23 @@ export function FaqPage() {
                     placeholder="Cari pertanyaan, mis. revisi atau transfer..."
                     className="field pl-10 pr-4"
                   />
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Kata kunci populer FAQ">
+                  {FAQ_QUICK_KEYWORDS.map((kw) => {
+                    const active = query.trim().toLowerCase() === kw;
+                    return (
+                      <button
+                        key={kw}
+                        type="button"
+                        onClick={() => setQuery(active ? '' : kw)}
+                        aria-pressed={active}
+                        data-active={active}
+                        className="chip comfort-target h-7 px-2.5 text-[11px] capitalize cursor-pointer"
+                      >
+                        {kw}
+                      </button>
+                    );
+                  })}
                 </div>
                 <p className="mt-2 font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                   {String(filteredFaqs.length).padStart(2, '0')} dari {FAQS.length} pertanyaan

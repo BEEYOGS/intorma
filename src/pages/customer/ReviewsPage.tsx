@@ -15,6 +15,7 @@ import { Select } from '../../components/ui/Input';
 import { StudioReply } from '../../components/ui/StudioReply';
 import { tanggal, waHref } from '../../lib/format';
 import { isiBintang } from '../../lib/star-rating';
+import { computeReviewInsights } from '../../lib/review-insights';
 
 const PAGE_SIZE = 6;
 const RATING_FILTERS = ['all', 5, 4, 3, 2, 1] as const;
@@ -88,14 +89,17 @@ export function ReviewsPage() {
   const [page, setPage] = useState(1);
 
   const stats = useMemo(() => {
+    const insights = computeReviewInsights(reviews.map((review) => review.rating));
     const distribution = [5, 4, 3, 2, 1].map((star) => ({
       star,
-      count: reviews.filter((review) => review.rating === star).length,
+      count: insights.counts[star as 1 | 2 | 3 | 4 | 5],
     }));
-    const average = reviews.length
-      ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
-      : 0;
-    return { distribution, average, total: reviews.length };
+    return {
+      distribution,
+      average: insights.average,
+      total: insights.total,
+      satisfactionPercent: insights.satisfactionPercent,
+    };
   }, [reviews]);
 
   const filtered = useMemo(() => {
@@ -199,7 +203,7 @@ export function ReviewsPage() {
                         <div className="pb-1.5">
                           <StarRow rating={stats.average} size="md" />
                           <p className="mt-1 font-mono text-[10px] text-[var(--text-muted)]">
-                            {stats.total} ulasan
+                            {stats.total} ulasan · {stats.satisfactionPercent}% puas
                           </p>
                         </div>
                       </div>
