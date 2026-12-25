@@ -3841,3 +3841,98 @@ Dijalankan dengan `scripts/recovery/run-mutation.mjs` (pulih byte-identik di blo
 **Belum terbukti:**
 - Diuji di Chrome headless (Blink). Perilaku `zoom` + 3D flip/tilt di Safari/iOS dan Firefox belum diverifikasi; fallback transform hanya menjaga ukuran, bukan ketajaman.
 - Belum diperiksa di perangkat nyata; persepsi "tajam" pada layar DPR tinggi belum diuji.
+
+---
+
+## Phase 7 - Lampiran pada pesan percakapan pesanan (`f65b145`, 2026-12-25)
+
+### Permintaan / konteks
+
+Backlog P3 Phase 7 menyisakan lampiran pada percakapan pesanan: lampiran melekat pada
+PESAN (bukan pesanan), sehingga kepemilikan berkas mengikuti `uploads.owner_wa` nomor WhatsApp
+pelanggan yang mengirim pesan; admin (studio) boleh melampirkan berkas apa pun.
+
+### Perubahan
+
+- **Backend** `server/routes/orders.ts`:
+  - `GET /api/orders/:code/messages` mengembalikan `attachment` lengkap dengan URL unduhan bertanda tangan HMAC
+    (`/api/upload/<code>?t=<token>` dari `uploadFileAccessToken`).
+  - `POST /api/orders/:code/messages` menerima `attachmentCode` (pola `^[A-Za-z0-9_-]{2,64}$`), menolak 404 bila berkas tidak ada,
+    403 bila pelanggan melampirkan berkas yang `owner_wa`-nya bukan nomor WhatsApp-nya sendiri.
+  - Pesan boleh hanya berisi lampiran (body kosong sah bila ada lampiran); batas panjang teks 2000 karakter tetap berlaku.
+- **Data** `db/migrations/0018-order-message-attachments.sql` + `.down.sql`:
+  - Aditif: 4 kolom `attachment_code/name/mime/size` di `order_messages`.
+  - Menemukan dan mengonvergensi penyimpangan lama: migrasi `0001` membuat `order_messages` bentuk lama
+    (`studio boolean`, `read_at`) sedangkan runtime memakai `sender`, `read_by_customer_at`, `read_by_studio_at`.
+    Migrasi 0018 menambah kolom runtime, mem-backfill dari bentuk lama (tanpa menimpa nilai baru; pesan pelanggan -> `read_by_studio_at`,
+    pesan studio -> `read_by_customer_at`), lalu menambah kolom lampiran. Database yang dibangun hanya dari migrasi kini bisa dipakai runtime.
+  - `ensureNeonSchema()` di `server/store.ts` diselaraskan (DDL + backfill yang sama), diuji paritas/konvergensi lewat PGlite.
+- **Bug produksi yang ikut diperbaiki** `server/store.ts` `getUploadByCode()`:
+  - Jalur Postgres sebelumnya tidak memilih kolom `owner_wa`, `claimable_until`, `claimed_by_order`, `created_at`.
+    Akibatnya cek kepemilikan lampiran membandingkan `undefined`, sehingga di Neon SEMUA lampiran pelanggan ditolak 403
+    (jalur cadangan JSON tidak menunjukkan gejala). Ini juga memperbaiki lampiran chat umum di produksi.
+  - Ditambahkan hook uji `setStoreSqlForTests(sql)` agar `storeRepo` bisa diuji terhadap PGlite (SQL asli), bukan hanya JSON.
+- **UI** `src/components/ui/OrderConversation.tsx`:
+  - Tombol "Lampirkan" membuka input file tersembunyi berlabel; unggah memakai alur Drive bertanda tangan yang sama dengan chat
+    (`/api/upload/session` -> `/api/drive/init-upload` -> PUT -> `/api/drive/finalize-upload`), menampilkan kartu lampiran pending
+    (nama ukuran + pratinjau gambar) dengan tombol buang 44px.
+  - Tombol Kirim aktif untuk pesan lampiran-saja walau teks kosong; `sendOrderMessage(code, body, customerWa, attachmentCode)`.
+  - Bubble pesan menampilkan kartu lampiran: gambar dengan pratinjau (fallback teks bila gagal dimuat, `onError`), tautan
+    unduh bertanda tangan `target="_blank" rel="noopener noreferrer"`, `aria-label="Unduh <nama> (<ukuran>)"`, nama panjang
+    di-truncate (`min-w-0 truncate`) tanpa overflow, tinggi tautan `min-h-11` (44px).
+  - Target sentuh 44px untuk Lampirkan/Buang lampiran (visual 36px diperluas `before:-inset-1`), Muat ulang (`before:-inset-1`),
+    quick reply (`before:-inset-y-[9px]`), tombol Kirim `min-h-11`; teks fallback di dalam bubble mewarisi warna bubble
+    (`--on-accent`), bukan `--text-muted`.
+  - Penjaga balapan: `uploadGenRef` + `activeCodeRef` membuang hasil unggahan yang selesai setelah pengguna berpindah pesanan.
+- **Tipe & API** `src/lib/types.ts`, `src/lib/api.ts`: `OrderMessage.attachment?: ChatMessageAttachment | null`, parameter opsional `attachmentCode`.
+- **Tes baru (+11 tes; 1235 -> 1246)**:
+  - `server/routes/order-messages.test.ts` (1 tes integrasi): kode tidak sah 400, berkas hilang 404, berkas nomor lain 403,
+    pesan orang lain 404, lampiran-saja + body kosong 201 + URL HMAC, body kosong tanpa lampiran 400, teks >2000 400,
+    GET riwayat memuat URL bertanda tangan, unduhan bertanda tangan lolos cek tanda tangan (503 karena Drive tak dikonfigurasi),
+    tanpa tanda tangan 403, admin boleh melampirkan berkas pelanggan.
+  - `server/store-pg-uploads.test.ts` (2 tes PGlite): `getUploadByCode` membaca `owner_wa` (jalur SQL); `createOrderMessage`/`getOrderMessages` menyimpan dan membaca lampiran.
+  - `server/order-message-schema.test.ts` (3 tes PGlite): DDL `ensureNeonSchema` menambah kolom lampiran walau `orders` sudah ada;
+    migrasi 0018 mengonvergensi bentuk lama 0001 tanpa kehilangan data (dijalankan dua kali, idempoten); DDL runtime = migrasi 0018.
+  - `src/lib/order-conversation-attachments.test.ts` (5 tes guard sumber): kartu lampiran bertanda tangan/ARIA/fallback;
+    kontrol lampiran 44px + label; pesan lampiran-saja diteruskan ke API; guard balapan ganti pesanan; bubble memakai `--on-accent`.
+- `api/index.js` diregenerasi lewat `npm run build` (metadata commit di `3808c13`).
+
+### Verifikasi (dijalankan)
+
+- `npm run lint` -> exit 0.
+- `npm test` -> **1246 lulus, 0 gagal** (dijalankan sebelum mutasi dan diulang setelah pemulihan mutasi).
+- `npm run build` -> exit 0 (web + API, `api/index.js` 579,63 kB).
+- `npm run next:build` -> exit 0.
+- **CDP Chrome headless** terhadap server lokal `http://127.0.0.1:3311` (data temp terisolasi, order `INT-251226001`, 3 pesan berlampiran):
+  - 320/390/768/1280px tema gelap + 390px tema terang: `scrollWidth === clientWidth` (tanpa gulir horizontal), 0 kontrol percakapan < 44px
+    (`SMALL(<44): none`), tautan unduh 44px tinggi (194,7/192,7/162,6 x 44), tombol Lampirkan 44x44, Muat ulang 44x44, quick reply >= 44px,
+    Kirim 80,6x48, `target=_blank`, `rel=noopener noreferrer`, `aria-label` menyebut nama + ukuran, nama panjang ter-truncate.
+  - Flow 390px: unggah melalui mock batas jaringan Drive (`/api/upload/session`, `/api/drive/init-upload`, PUT, `/api/drive/finalize-upload` -> `uUIOWN02`)
+    menampilkan kartu pending `foto-brief.png`, tombol Kirim aktif walau draft kosong, `POST /api/orders/INT-251226001/messages` ke server lokal nyata
+    membalas 201, bubble baru memuat `<img>` + tautan `?t=` bertanda tangan; setelah reload data tetap ada (6 tautan unduhan, terakhir `Unduh foto-brief.png`).
+  - 0 error aplikasi di konsol; satu log 503 adalah permintaan gambar pratinjau ke `/api/upload/...` karena Drive lokal tidak dikonfigurasi (diharapkan).
+  - Screenshot diperiksa: `chat-320-dark`, `chat-390-dark`, `chat-390-light`, `chat-390-pending`, `chat-390-sent` (tidak ada overflow, bubble terbaca di kedua tema).
+- **Produksi (setelah push `f65b145` + `3808c13`)**: `GET https://in-torma.vercel.app/api/health` ->
+  `ok:true`, `db:"postgres"`, `drive:true`, `build.commit:"3808c13d"`, `builtAt:"2026-12-25T02:13:05.064Z"`
+  (hanya GET, tanpa menyentuh data produksi).
+
+### Uji mutasi (setelah commit `f65b145`, spesifikasi di luar repo, dipulihkan otomatis)
+
+Dijalankan dengan `scripts/recovery/run-mutation.mjs` (memverifikasi teks target benar-benar berubah, memulihkan byte-identik di `finally`); **6/6 menggigit**:
+
+- M231 pengecekan kepemilikan `owner_wa` di `server/routes/orders.ts` dihapus -> permintaan lampiran berkas nomor lain 201 (diharapkan 403).
+- M232 aturan body kosong-sah-bila-ada-lampiran dibatalkan -> pesan lampiran-saja 400 (diharapkan 201).
+- M233 URL lampiran tidak lagi bertanda tangan HMAC -> penjaga regex `?t=` gagal.
+- M234 `getUploadByCode` jalur Postgres mengembalikan `owner_wa: null` -> tes PGlite gagal (`null` vs `6281200000021`).
+- M235 backfill migrasi 0018 menukar `read_by_studio_at`/`read_by_customer_at` -> tes konvergensi gagal.
+- M236 `mapPgOrderMessage` membuang lampiran -> tes PGlite lampiran pesanan gagal (`undefined` vs `uPGSQL01`).
+
+`node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: `npm run lint` exit 0, `npm test` 1246 lulus 0 gagal, `npm run build` exit 0.
+
+### Belum terbukti
+
+- `getUploadByCode` jalur Postgres diuji dengan PGlite/WASM (engine Postgres asli, migrasi 0001-0018 dijalankan berurutan), belum dijalankan terhadap database Neon produksi. `GET /api/health` produksi mengonfirmasi deploy `3808c13d` hidup dan terhubung ke Postgres, tetapi tidak membuktikan bentuk skema/isi tabel `uploads`/`order_messages` di Neon.
+- Unggahan Drive nyata di browser belum diuji pada putaran ini: server lokal `driveEnabled=false`, sehingga alur unggah UI diuji dengan mock di batas jaringan Drive. Jalur server `/api/drive/*` sudah diuji tes integrasi sebelumnya.
+- Belum ada pengiriman pesan nyata di produksi (verifikasi produksi hanya GET); bukti 201 hanya dari server lokal.
+- Belum diuji di Safari/iOS/Android fisik atau pembaca layar; pengukuran 44px memakai hit box/`getBoundingClientRect` di Chrome headless.
+- Satu pesan hanya mendukung satu lampiran (belum multi-lampiran).
