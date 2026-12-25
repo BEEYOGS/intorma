@@ -448,6 +448,8 @@ export interface OrderMessage {
   read_by_customer_at?: string | null;
   read_by_studio_at?: string | null;
   created_at: string;
+  /** Metadata lampiran (snapshot uploads); URL bertanda tangan diisi server. */
+  attachment?: ChatMessageAttachment | null;
 }
 
 export interface OrderConversation {

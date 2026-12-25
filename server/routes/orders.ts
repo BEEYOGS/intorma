@@ -19,7 +19,7 @@ import {
 } from '../../src/lib/cancellation';
 import { isValidCode, normalizeCode, normalizeWA, rupiah } from '../../src/lib/format';
 import { STATUS_META } from '../../src/lib/status';
-import type { QuoteSnapshot } from '../../src/lib/types';
+import type { OrderMessage, QuoteSnapshot } from '../../src/lib/types';
 import {
   formatProofDecisionWhatsApp,
   formatProofPublishedWhatsApp,
@@ -31,13 +31,39 @@ import {
   proofLinkError,
   proofNoteError,
 } from '../../src/lib/proofs';
-import { messageBodyError, messageSnippet, normalizeMessageBody } from '../../src/lib/messages';
+import {
+  MESSAGE_BODY_MAX,
+  messageBodyError,
+  messageSnippet,
+  normalizeMessageBody,
+} from '../../src/lib/messages';
 import { buildCustomerProfile, isOrderOwnedBy } from '../../src/lib/customer';
 import { buildTrackingTimeline } from '../../src/lib/tracking-timeline';
 import { checkAdminAnyPermission, verifyAdminHeader } from '../lib/middleware';
 import { resolveCustomerCaller } from '../lib/customer-session';
 import { orderLookupLimiter, writeLimiter } from '../lib/rate-limit';
 import { createOrderRequestSchema } from '../lib/request-schemas';
+import { uploadFileAccessToken } from '../gateways/drive';
+
+/** Pola kode upload (lihat routes/drive.ts: `u` + sesi + timestamp base36). */
+const ATTACHMENT_CODE_PATTERN = /^[A-Za-z0-9_-]{2,64}$/;
+
+/**
+ * Tambahkan URL bertanda tangan pada metadata lampiran pesan pesanan.
+ *
+ * Kode upload bukan rahasia; unduhan harus lewat `?t=<HMAC>` yang hanya
+ * diberikan kepada pembaca percakapan yang berhak.
+ */
+function withOrderAttachmentUrl(message: OrderMessage): OrderMessage {
+  if (!message.attachment) return message;
+  return {
+    ...message,
+    attachment: {
+      ...message.attachment,
+      url: `/api/upload/${message.attachment.code}?t=${uploadFileAccessToken(message.attachment.code)}`,
+    },
+  };
+}
 
 export function mountOrderRoutes(app: express.Express): void {
   // Create new order
@@ -298,7 +324,7 @@ export function mountOrderRoutes(app: express.Express): void {
       storeRepo.getOrderMessageUnread(code),
     ]);
     res.set('Cache-Control', 'no-store');
-    res.json({ messages, unread });
+    res.json({ messages: messages.map(withOrderAttachmentUrl), unread });
   });
 
   // Kirim pesan baru ke ruang kerja pesanan (pelanggan atau studio).
@@ -315,25 +341,56 @@ export function mountOrderRoutes(app: express.Express): void {
     }
 
     const body = normalizeMessageBody(req.body?.body);
-    const bodyError = messageBodyError(body);
+    const attachmentCode = String(req.body?.attachmentCode ?? '').trim();
+    if (attachmentCode && !ATTACHMENT_CODE_PATTERN.test(attachmentCode)) {
+      return res.status(400).json({ error: 'Kode lampiran tidak valid.' });
+    }
+    // Pesan boleh hanya berisi lampiran - body kosong hanya ditolak bila
+    // tidak ada lampiran sama sekali. Batas panjang tetap berlaku bila teks diisi.
+    const bodyError = attachmentCode
+      ? body.length > MESSAGE_BODY_MAX
+        ? `Pesan maksimal ${MESSAGE_BODY_MAX.toLocaleString('id-ID')} karakter.`
+        : null
+      : messageBodyError(body);
     if (bodyError) return res.status(400).json({ error: bodyError });
 
+    // KEPEMILIKAN LAMPIRAN: pelanggan hanya boleh melampirkan berkas milik
+    // nomor WhatsApp-nya sendiri; admin dipercaya untuk berkas apa pun.
+    let attachment: { code: string; name: string; mime: string; size: number } | null = null;
+    if (attachmentCode) {
+      const upload = await storeRepo.getUploadByCode(attachmentCode);
+      if (!upload) return res.status(404).json({ error: 'Berkas lampiran tidak ditemukan.' });
+      if (
+        !isAdmin &&
+        normalizeWA(String(upload.owner_wa ?? '')) !== normalizeWA(String(claimedWa ?? ''))
+      ) {
+        return res.status(403).json({ error: 'Lampiran hanya boleh berkas milik nomor WhatsApp Anda.' });
+      }
+      attachment = {
+        code: upload.code,
+        name: upload.file_name,
+        mime: upload.mime,
+        size: upload.size,
+      };
+    }
+
     const sender = isAdmin ? 'studio' : 'customer';
-    const message = await storeRepo.createOrderMessage({ orderCode: code, sender, body });
-    if (!message.body) {
+    const message = await storeRepo.createOrderMessage({ orderCode: code, sender, body, attachment });
+    if (!message.body && !message.attachment) {
       return res.status(400).json({ error: 'Pesan tidak boleh kosong.' });
     }
+    const messageText = message.body || (message.attachment ? `Lampiran: ${message.attachment.name}` : '');
 
     await storeRepo.addAudit(
       isAdmin ? 'admin' : 'pelanggan',
       isAdmin ? 'MESSAGE_STUDIO' : 'MESSAGE_CUSTOMER',
       code,
-      messageSnippet(body, 140),
+      messageSnippet(messageText, 140),
     );
 
     const env = getEnv();
     if (env.waConfigured) {
-      const snippet = messageSnippet(body, 260);
+      const snippet = messageSnippet(messageText, 260);
       if (sender === 'customer' && env.adminWaNumber && env.adminWaNumber !== existing.wa) {
         const adminMsg = `Pesan baru untuk ${code}\n${existing.name} (+${existing.wa})\n"${snippet}"\n\nBalas di panel admin: ${env.siteUrl}/admin/pesanan`;
         const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
@@ -361,7 +418,7 @@ export function mountOrderRoutes(app: express.Express): void {
     if (sender === 'customer') {
       await notifyAdmins({
         title: `Pesan baru dari ${existing.name}`,
-        body: `${code} • "${messageSnippet(body, 140)}"`,
+        body: `${code} • "${messageSnippet(messageText, 140)}"`,
         url: '/admin/pesanan',
         tag: `chat-${code}`,
         data: { kind: 'customer-message', orderCode: code },
@@ -369,14 +426,14 @@ export function mountOrderRoutes(app: express.Express): void {
     } else {
       await notifyCustomer(existing.wa, {
         title: `Studio membalas pesanan ${code}`,
-        body: messageSnippet(body, 160),
+        body: messageSnippet(messageText, 160),
         url: `/lacak/${code}`,
         tag: `chat-${code}`,
         data: { kind: 'studio-message', orderCode: code },
       });
     }
 
-    res.status(201).json({ message });
+    res.status(201).json({ message: withOrderAttachmentUrl(message) });
   });
 
   // Tandai pesan dari lawan bicara sebagai sudah dibaca.

@@ -1,7 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, Check, CheckCheck, Loader2, MessageCircle, RefreshCw, Send, Inbox } from './d2-icons';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  ArrowDown,
+  Check,
+  CheckCheck,
+  Download,
+  Inbox,
+  Loader2,
+  MessageCircle,
+  Paperclip,
+  RefreshCw,
+  Send,
+  X,
+} from './d2-icons';
 import { api } from '../../lib/api';
-import type { Order, OrderMessage } from '../../lib/types';
+import type { ChatMessageAttachment, Order, OrderMessage } from '../../lib/types';
 import {
   MESSAGE_BODY_MAX,
   messageBodyError,
@@ -29,6 +41,90 @@ function appendMessage(prev: OrderMessage[], next: OrderMessage): OrderMessage[]
   return [...prev, next];
 }
 
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+/** Berkas yang sudah selesai diunggah dan siap dilampirkan pada pesan berikutnya. */
+interface PendingAttachment {
+  code: string;
+  name: string;
+  mime: string;
+  size: number;
+  /** URL blob lokal untuk pratinjau sebelum server membalas URL bertanda tangan. */
+  previewUrl: string;
+}
+
+function putFileToDrive(
+  uploadUrl: string,
+  file: File,
+): Promise<{ id: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const json = JSON.parse(xhr.responseText || '{}') as { id?: string };
+          if (json.id) {
+            resolve({ id: json.id });
+            return;
+          }
+        } catch {
+          /* jatuh ke reject di bawah */
+        }
+        reject(new Error('Respons Google Drive tidak menyertakan ID file.'));
+      } else {
+        reject(new Error('Unggah berkas ke Google Drive gagal.'));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Unggah berkas ke Google Drive gagal.'));
+    xhr.send(file);
+  });
+}
+
+/** Kartu lampiran di dalam bubble pesan: pratinjau gambar (bila ada) + tautan unduh. */
+function MessageAttachmentCard({ attachment }: { attachment: ChatMessageAttachment }) {
+  const [previewBroken, setPreviewBroken] = useState(false);
+  useEffect(() => setPreviewBroken(false), [attachment.url]);
+  const isImage = Boolean(attachment.url) && attachment.mime.startsWith('image/');
+  return (
+    <div className="mt-1.5 first:mt-0 text-left">
+      {isImage && !previewBroken && (
+        <img
+          src={attachment.url}
+          alt={`Pratinjau ${attachment.name}`}
+          loading="lazy"
+          onError={() => setPreviewBroken(true)}
+          className="max-h-48 w-auto max-w-full rounded-[var(--radius-md)] border border-[var(--border)] object-contain"
+        />
+      )}
+      {isImage && previewBroken && (
+        <p className="mb-1 text-[11px] opacity-80">
+          Pratinjau tidak tersedia — buka berkasnya untuk melihat.
+        </p>
+      )}
+      <a
+        href={attachment.url || undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Unduh ${attachment.name} (${formatFileSize(attachment.size)})`}
+        className="relative mt-1.5 inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)]"
+        title={`Unduh ${attachment.name}`}
+      >
+        <Download aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+        <span className="max-w-40 truncate text-[11px] font-medium">{attachment.name}</span>
+        <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+          {formatFileSize(attachment.size)}
+        </span>
+      </a>
+    </div>
+  );
+}
+
 export function OrderConversation({ order, viewer, onUnreadChange, className = '' }: OrderConversationProps) {
   const { showToast } = useToast();
   const [messages, setMessages] = useState<OrderMessage[]>([]);
@@ -39,14 +135,19 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
   const [error, setError] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [newBelow, setNewBelow] = useState(0);
+  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const [attaching, setAttaching] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const stickBottomRef = useRef(true);
   const prevCountRef = useRef(0);
   const liveNow = useLiveNow(30_000);
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const attachInputId = useId();
   const onUnreadRef = useRef(onUnreadChange);
   const activeCodeRef = useRef(order.code);
+  const uploadGenRef = useRef(0);
 
   useEffect(() => {
     onUnreadRef.current = onUnreadChange;
@@ -58,7 +159,14 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
     activeCodeRef.current = order.code;
     prevCountRef.current = 0;
     stickBottomRef.current = true;
+    uploadGenRef.current += 1;
     setNewBelow(0);
+    setAttachment((current) => {
+      if (current) URL.revokeObjectURL(current.previewUrl);
+      return null;
+    });
+    setAttaching(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
   }, [order.code]);
 
   const customerWa = viewer === 'customer' ? order.wa : undefined;
@@ -142,22 +250,93 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
     }
   }, [messages.length]);
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const validation = messageBodyError(draft);
-    if (validation) {
-      setError(validation);
-      textareaRef.current?.focus();
+  const clearAttachment = () => {
+    setAttachment((current) => {
+      if (current) URL.revokeObjectURL(current.previewUrl);
+      return null;
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleAttachFile = async (file: File | null) => {
+    if (!file || attaching || sending) return;
+    if (file.size > 200 * 1024 * 1024) {
+      showToast('Ukuran berkas maksimal 200 MB.', 'error');
       return;
     }
-    const body = normalizeMessageBody(draft);
+    const generation = uploadGenRef.current + 1;
+    uploadGenRef.current = generation;
+    const startedFor = order.code;
+    setAttaching(true);
+    try {
+      // Identitas: pelanggan lewat nomor WA pesanan, admin lewat bearer token.
+      // Token sesi upload membawa identitas bertanda tangan sehingga server
+      // mencatat berkas sebagai milik pemanggil (lihat routes/drive.ts).
+      const session = await api.getUploadSession(customerWa);
+      if (!session.drive || !session.token) {
+        throw new Error('Penyimpanan berkas belum aktif. Hubungi studio lewat WhatsApp.');
+      }
+      const init = await api.initDriveUpload(session.token, {
+        fileName: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        fileSize: file.size,
+      });
+      const uploaded = await putFileToDrive(init.uploadUrl, file);
+      const finalized = await api.finalizeDriveUpload(session.token, uploaded.id);
+      // Pesanan berganti saat unggahan berjalan: jangan pasang ke percakapan baru.
+      if (uploadGenRef.current !== generation || activeCodeRef.current !== startedFor) return;
+      setAttachment((current) => {
+        if (current) URL.revokeObjectURL(current.previewUrl);
+        return {
+          code: finalized.code,
+          name: finalized.name || file.name,
+          mime: finalized.mime || file.type || 'application/octet-stream',
+          size: finalized.size || file.size,
+          previewUrl: URL.createObjectURL(file),
+        };
+      });
+    } catch (err) {
+      if (uploadGenRef.current === generation) {
+        showToast(err instanceof Error ? err.message : 'Berkas gagal diunggah.', 'error');
+      }
+    } finally {
+      if (uploadGenRef.current === generation) {
+        setAttaching(false);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (sending) return;
+    if (attaching) {
+      setError('Tunggu berkas selesai diunggah dulu.');
+      return;
+    }
+    const pending = attachment;
+    // Pesan boleh hanya berisi lampiran; validasi teks hanya bila tidak ada lampiran.
+    if (!pending) {
+      const validation = messageBodyError(draft);
+      if (validation) {
+        setError(validation);
+        textareaRef.current?.focus();
+        return;
+      }
+    }
+    const body = normalizeMessageBody(draft).slice(0, MESSAGE_BODY_MAX);
     setSending(true);
     setError('');
     try {
-      const result = await api.sendOrderMessage(order.code, body, customerWa);
+      const result = await api.sendOrderMessage(order.code, body, customerWa, pending?.code);
       stickBottomRef.current = true;
       setMessages((prev) => appendMessage(prev, result.message));
       setDraft('');
+      if (pending) {
+        URL.revokeObjectURL(pending.previewUrl);
+        setAttachment(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+      }
       setUnread(0);
       onUnreadRef.current?.(0);
       showToast(viewer === 'studio' ? 'Balasan terkirim ke pelanggan.' : 'Pesan terkirim ke studio.', 'success');
@@ -207,7 +386,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           aria-label="Muat ulang percakapan"
           title="Muat ulang percakapan"
           disabled={loading}
-          className="comfort-target inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+          className="comfort-target before:-inset-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw aria-hidden="true" className={`size-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
@@ -252,13 +431,16 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
               >
                 <div className={`max-w-[85%] ${mine ? 'items-end text-right' : 'items-start text-left'} flex flex-col gap-1`}>
                   <div
-                    className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`max-w-full break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                       mine
                         ? 'rounded-br-md bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
                         : 'rounded-bl-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                     }`}
                   >
-                    {message.body}
+                    {message.body && (
+                      <p className="whitespace-pre-wrap break-words">{message.body}</p>
+                    )}
+                    {message.attachment && <MessageAttachmentCard attachment={message.attachment} />}
                   </div>
                   <div className="flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
                     <span className="font-medium">
@@ -308,7 +490,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
               key={template}
               type="button"
               onClick={() => useTemplate(template)}
-              className="comfort-target rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="comfort-target before:-inset-y-[9px] rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               {template}
             </button>
@@ -334,16 +516,79 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           aria-label="Tulis pesan"
           className="min-h-[84px]"
         />
+        {(attaching || attachment) && (
+          <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1.5">
+            {attaching ? (
+              <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-[var(--text-muted)]" />
+            ) : (
+              <Paperclip aria-hidden="true" className="size-3.5 shrink-0 text-[var(--text-muted)]" />
+            )}
+            <span className="min-w-0 flex-1 truncate text-xs text-[var(--text-secondary)]">
+              {attaching ? 'Mengunggah berkas…' : attachment?.name}
+            </span>
+            {!attaching && attachment && (
+              <>
+                <span className="shrink-0 font-mono text-[9px] text-[var(--text-muted)]">
+                  {formatFileSize(attachment.size)}
+                </span>
+                <button
+                  type="button"
+                  onClick={clearAttachment}
+                  aria-label={`Buang lampiran ${attachment.name}`}
+                  className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-xs text-[var(--danger-fg)]">
             {error}
           </p>
         )}
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-            {draft.length}/{MESSAGE_BODY_MAX} · Ctrl + Enter
-          </span>
-          <Button type="submit" size="sm" loading={sending} disabled={draft.trim().length < 2}>
+          <div className="flex min-w-0 items-center gap-2">
+            <label htmlFor={attachInputId} className="sr-only">
+              Lampirkan berkas
+            </label>
+            <input
+              ref={fileInputRef}
+              id={attachInputId}
+              type="file"
+              tabIndex={-1}
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                void handleAttachFile(file);
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={attaching || sending}
+              aria-label="Lampirkan berkas"
+              title="Lampirkan berkas (maks 200 MB)"
+              className="relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              {attaching ? (
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+              ) : (
+                <Paperclip aria-hidden="true" className="size-4" />
+              )}
+            </button>
+            <span className="truncate font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+              {draft.length}/{MESSAGE_BODY_MAX} · Ctrl + Enter
+            </span>
+          </div>
+          <Button
+            type="submit"
+            size="sm"
+            loading={sending}
+            disabled={(!attachment && draft.trim().length < 2) || attaching}
+            className="min-h-11"
+          >
             <Send aria-hidden="true" className="size-3.5" />
             <span>Kirim</span>
           </Button>

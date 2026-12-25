@@ -3700,8 +3700,12 @@ var init_procurement = __esmMin((() => {}));
 var store_exports = /* @__PURE__ */ __exportAll({
 	ensureNeonSchema: () => ensureNeonSchema,
 	getPgSql: () => getPgSql,
+	setStoreSqlForTests: () => setStoreSqlForTests,
 	storeRepo: () => storeRepo
 });
+function setStoreSqlForTests(sql) {
+	sqlOverrideForTests = sql;
+}
 function createPgSql(databaseUrl) {
 	const pool = new Pool({
 		connectionString: databaseUrl,
@@ -4145,12 +4149,45 @@ async function ensureNeonSchema(sql, databaseUrl) {
    read_by_studio_at timestamptz,
    created_at timestamptz not null default now()
  )`);
+			await sql.query(`alter table order_messages add column if not exists sender text`);
+			await sql.query(`alter table order_messages add column if not exists read_by_customer_at timestamptz`);
+			await sql.query(`alter table order_messages add column if not exists read_by_studio_at timestamptz`);
+			await sql.query(`do $do$
+ begin
+   if exists (
+     select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'order_messages' and column_name = 'studio'
+   ) then
+     execute 'update order_messages
+                 set sender = case when studio then ''studio'' else ''customer'' end
+               where sender is null';
+   end if;
+   if exists (
+     select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'order_messages' and column_name = 'read_at'
+   ) and exists (
+     select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'order_messages' and column_name = 'studio'
+   ) then
+     execute 'update order_messages
+                 set read_by_studio_at = read_at
+               where read_by_studio_at is null and read_at is not null and not studio';
+     execute 'update order_messages
+                 set read_by_customer_at = read_at
+               where read_by_customer_at is null and read_at is not null and studio';
+   end if;
+ end
+ $do$`);
 			await sql.query(`create index if not exists order_messages_order_created_idx
    on order_messages (order_code, created_at)`);
 			await sql.query(`create index if not exists order_messages_studio_unread_idx
    on order_messages (order_code) where sender = 'customer' and read_by_studio_at is null`);
 			await sql.query(`create index if not exists order_messages_customer_unread_idx
    on order_messages (order_code) where sender = 'studio' and read_by_customer_at is null`);
+			await sql.query(`alter table order_messages add column if not exists attachment_code text`);
+			await sql.query(`alter table order_messages add column if not exists attachment_name text`);
+			await sql.query(`alter table order_messages add column if not exists attachment_mime text`);
+			await sql.query(`alter table order_messages add column if not exists attachment_size bigint`);
 			await sql.query(`create table if not exists order_proofs (
     id text primary key,
     order_code text not null references orders(code) on delete cascade,
@@ -4377,6 +4414,7 @@ async function ensureChatSchema(sql) {
     where deleted_at is null`);
 }
 async function getReadySql() {
+	if (sqlOverrideForTests) return sqlOverrideForTests;
 	const { databaseUrl } = getEnv();
 	if (!databaseUrl) return null;
 	const sql = createPgSql(databaseUrl);
@@ -4603,6 +4641,7 @@ function mapPgOrder(row, unitLabel = "paket") {
 	};
 }
 function mapPgOrderMessage(row) {
+	const attachmentCode = row.attachment_code ? String(row.attachment_code) : "";
 	return {
 		id: String(row.id),
 		order_code: String(row.order_code),
@@ -4610,7 +4649,13 @@ function mapPgOrderMessage(row) {
 		body: String(row.body ?? ""),
 		read_by_customer_at: isoOrNull(row.read_by_customer_at),
 		read_by_studio_at: isoOrNull(row.read_by_studio_at),
-		created_at: new Date(String(row.created_at ?? Date.now())).toISOString()
+		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+		attachment: attachmentCode ? {
+			code: attachmentCode,
+			name: String(row.attachment_name ?? "lampiran"),
+			mime: String(row.attachment_mime ?? "application/octet-stream"),
+			size: Number(row.attachment_size ?? 0) || 0
+		} : null
 	};
 }
 function mapChatConversationRow(row) {
@@ -4798,7 +4843,7 @@ async function verifyScryptHash(password, stored) {
 	const derived = await scryptAsync(password, salt, 64);
 	return crypto.timingSafeEqual(expected, derived);
 }
-var scryptAsync, SCRYPT_HASH_RE, schemaReadyForUrl, schemaInitPromise, sharedPgSql, sharedPgSqlUrl, storeRepo;
+var scryptAsync, SCRYPT_HASH_RE, schemaReadyForUrl, schemaInitPromise, sqlOverrideForTests, sharedPgSql, sharedPgSqlUrl, storeRepo;
 var init_store = __esmMin((() => {
 	init_env();
 	init_catalog_data();
@@ -4818,6 +4863,7 @@ var init_store = __esmMin((() => {
 	SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 	schemaReadyForUrl = null;
 	schemaInitPromise = null;
+	sqlOverrideForTests = null;
 	sharedPgSql = null;
 	sharedPgSqlUrl = null;
 	storeRepo = {
@@ -6283,7 +6329,10 @@ var init_store = __esmMin((() => {
 			if (!sql) {
 				const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
 				messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-				return messages.slice(-max);
+				return messages.slice(-max).map((m) => ({
+					...m,
+					attachment: m.attachment ?? null
+				}));
 			}
 			return (await sql.query(`select * from (
          select * from order_messages
@@ -6332,6 +6381,12 @@ var init_store = __esmMin((() => {
 		async createOrderMessage(input) {
 			const code = normalizeCode(input.orderCode);
 			const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+			const attachment = input.attachment && input.attachment.code ? {
+				code: String(input.attachment.code).slice(0, 64),
+				name: String(input.attachment.name ?? "lampiran").slice(0, 160),
+				mime: String(input.attachment.mime ?? "application/octet-stream").slice(0, 120),
+				size: Math.max(0, Math.floor(Number(input.attachment.size ?? 0) || 0))
+			} : null;
 			const sql = await getReadySql();
 			if (!sql) {
 				const store = readLocalStore();
@@ -6343,20 +6398,28 @@ var init_store = __esmMin((() => {
 					body,
 					read_by_customer_at: input.sender === "customer" ? now : null,
 					read_by_studio_at: input.sender === "studio" ? now : null,
-					created_at: now
+					created_at: now,
+					attachment
 				};
 				store.orderMessages = [...store.orderMessages ?? [], message].slice(-5e3);
 				writeLocalStore(store);
 				return message;
 			}
-			return mapPgOrderMessage((await sql.query(`insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
+			return mapPgOrderMessage((await sql.query(`insert into order_messages
+         (order_code, sender, body, read_by_customer_at, read_by_studio_at,
+          attachment_code, attachment_name, attachment_mime, attachment_size)
        values ($1, $2, $3,
          case when $2 = 'customer' then now() else null end,
-         case when $2 = 'studio' then now() else null end)
+         case when $2 = 'studio' then now() else null end,
+         $4, $5, $6, $7)
        returning *`, [
 				code,
 				input.sender,
-				body
+				body,
+				attachment?.code ?? null,
+				attachment?.name ?? null,
+				attachment?.mime ?? null,
+				attachment?.size ?? null
 			]))[0] ?? {});
 		},
 		async markOrderMessagesRead(rawCode, reader) {
@@ -7214,7 +7277,9 @@ var init_store = __esmMin((() => {
 		async getUploadByCode(code) {
 			const sql = await getReadySql();
 			if (!sql) return readLocalStore().uploads.find((u) => u.code === code) ?? null;
-			const r = (await sql.query("select id, code, file_name, mime, size, drive_file_id, drive_web_link, claimable_until, claimed_by_order from uploads where code = $1 limit 1", [code]))[0];
+			const r = (await sql.query(`select id, code, file_name, mime, size, drive_file_id, drive_web_link,
+              owner_wa, claimable_until, claimed_by_order, created_at
+         from uploads where code = $1 limit 1`, [code]))[0];
 			if (!r) return null;
 			return {
 				id: Number(r.id),
@@ -7223,7 +7288,11 @@ var init_store = __esmMin((() => {
 				mime: String(r.mime),
 				size: Number(r.size),
 				drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
-				drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null
+				drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null,
+				owner_wa: r.owner_wa ? String(r.owner_wa) : null,
+				claimable_until: isoOrNull(r.claimable_until),
+				claimed_by_order: r.claimed_by_order ? String(r.claimed_by_order) : null,
+				created_at: isoOrNull(r.created_at)
 			};
 		},
 		async saveMidtransCharge(orderId, charge) {
@@ -9182,8 +9251,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "f8f9d9b4",
-		builtAt: "2026-12-24T14:02:29.610Z",
+		commit: "4fe7cd0c",
+		builtAt: "2026-12-25T02:06:58.430Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -10521,12 +10590,264 @@ var adminOrderPatchRequestSchema = z.object({
 	customer_notified: z.boolean().optional()
 }).strict();
 var adminFieldPatchRequestSchema = z.object({ field: z.record(z.string(), z.unknown()) });
+// server/gateways/drive.ts
+init_env();
+var cachedToken = null;
+/**
+* Token sesi upload.
+*
+* Token ini SENGAJA membawa identitas pemohon yang sudah diverifikasi
+* (`caller`, di bawah tanda tangan HMAC). Tanpa itu, token yang bocor bisa
+* dipakai siapa pun untuk mengunggah ke folder Drive studio dalam jendela
+* 2 jam. Dengan tanda tangan ini, identitas tidak bisa diubah tanpa memecah
+* `uploadSecret`.
+*/
+function createUploadToken(sessionId, caller = "customer", ownerWa = "") {
+	const env = getEnv();
+	const payload = `${sessionId}.${Date.now() + 72e5}.${crypto.randomBytes(8).toString("hex")}.${caller}.${ownerWa.replace(/[^0-9]/g, "").slice(0, 20)}`;
+	return `${payload}.${crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex")}`;
+}
+function verifyUploadToken(token) {
+	if (!token) return null;
+	const parts = token.split(".");
+	if (parts.length !== 6) return null;
+	const [sessionId, expStr, nonce, callerRaw, ownerRaw, sig] = parts;
+	const expiresAt = Number(expStr);
+	if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
+	if (callerRaw !== "admin" && callerRaw !== "customer") return null;
+	if (ownerRaw && !/^\d{6,20}$/.test(ownerRaw)) return null;
+	const env = getEnv();
+	const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}.${ownerRaw}`;
+	const expected = crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
+	const a = Buffer.from(sig);
+	const b = Buffer.from(expected);
+	if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+	return {
+		sessionId,
+		caller: callerRaw,
+		ownerWa: ownerRaw
+	};
+}
+/**
+* Tautan bertanda tangan untuk membaca satu file upload.
+*
+* Kenapa perlu: kode upload dibuat dari `u` + 6 karakter sesi + timestamp
+* base36 — cukup mudah ditebak dan pernah dibagikan di URL halaman pesanan.
+* Kode itu tidak boleh menjadi satu-satunya kunci akses ke bukti pembayaran
+* pelanggan. Tautan yang dibagikan memakai `kode?t=<tanda tangan>`; tanpa
+* tanda tangan yang sah, hanya admin dan pemilik pesanan yang boleh membaca.
+*/
+function uploadFileAccessToken(code) {
+	const env = getEnv();
+	return crypto.createHmac("sha256", env.uploadSecret).update(`file.${code}`).digest("hex").slice(0, 32);
+}
+function verifyFileAccessToken(code, token) {
+	const given = String(token ?? "").trim();
+	if (!code || !given) return false;
+	const expected = uploadFileAccessToken(code);
+	const a = Buffer.from(given);
+	const b = Buffer.from(expected);
+	if (a.length !== b.length) return false;
+	return crypto.timingSafeEqual(a, b);
+}
+function parseServiceAccountCredentials(raw) {
+	const trimmed = raw.trim();
+	const jsonText = trimmed.startsWith("{") ? trimmed : Buffer.from(trimmed, "base64").toString("utf8");
+	const parsed = JSON.parse(jsonText);
+	if (!parsed.client_email || !parsed.private_key) throw new Error("Format JSON service account Google Drive tidak lengkap.");
+	return {
+		client_email: parsed.client_email,
+		private_key: parsed.private_key.replace(/\\n/g, "\n")
+	};
+}
+async function getDriveAccessToken() {
+	if (cachedToken && Date.now() < cachedToken.expiresAt - 6e4) return cachedToken.value;
+	const env = getEnv();
+	const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+	const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+	const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
+	const saRaw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || process.env.GDRIVE_SERVICE_ACCOUNT || "").trim();
+	if (env.driveAuthMode === "oauth" && clientId && clientSecret && refreshToken) {
+		const response = await fetch("https://oauth2.googleapis.com/token", {
+			method: "POST",
+			headers: { "content-type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({
+				client_id: clientId,
+				client_secret: clientSecret,
+				refresh_token: refreshToken,
+				grant_type: "refresh_token"
+			}),
+			signal: AbortSignal.timeout(15e3)
+		});
+		if (!response.ok) throw new Error(`Gagal refresh token Google OAuth (HTTP ${response.status})`);
+		const data = await response.json();
+		cachedToken = {
+			value: data.access_token,
+			expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
+		};
+		return data.access_token;
+	}
+	if (!saRaw) throw new Error("Kredensial Google Drive belum dikonfigurasi.");
+	const creds = parseServiceAccountCredentials(saRaw);
+	const now = Math.floor(Date.now() / 1e3);
+	const encode = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+	const unsigned = `${encode({
+		alg: "RS256",
+		typ: "JWT"
+	})}.${encode({
+		iss: creds.client_email,
+		scope: "https://www.googleapis.com/auth/drive.file",
+		aud: "https://oauth2.googleapis.com/token",
+		exp: now + 3600,
+		iat: now
+	})}`;
+	const sig = crypto.sign("RSA-SHA256", Buffer.from(unsigned), crypto.createPrivateKey(creds.private_key)).toString("base64url");
+	const response = await fetch("https://oauth2.googleapis.com/token", {
+		method: "POST",
+		headers: { "content-type": "application/x-www-form-urlencoded" },
+		body: new URLSearchParams({
+			grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+			assertion: `${unsigned}.${sig}`
+		}),
+		signal: AbortSignal.timeout(15e3)
+	});
+	if (!response.ok) throw new Error(`Gagal autentikasi service account Google (HTTP ${response.status})`);
+	const data = await response.json();
+	cachedToken = {
+		value: data.access_token,
+		expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
+	};
+	return data.access_token;
+}
+async function initDriveResumableUpload(input) {
+	const env = getEnv();
+	if (!env.driveEnabled || !env.driveFolderId) throw new Error("Google Drive belum dikonfigurasi.");
+	const token = await getDriveAccessToken();
+	const mime = input.mime || "application/octet-stream";
+	const headers = {
+		authorization: `Bearer ${token}`,
+		"content-type": "application/json; charset=UTF-8",
+		"x-upload-content-type": mime,
+		"x-upload-content-length": String(input.size)
+	};
+	if (input.origin) headers.origin = input.origin;
+	const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true", {
+		method: "POST",
+		headers,
+		body: JSON.stringify({
+			name: input.name,
+			mimeType: mime,
+			parents: [env.driveFolderId]
+		}),
+		signal: AbortSignal.timeout(2e4)
+	});
+	if (!response.ok) throw new Error(`Google Drive menolak sesi upload (HTTP ${response.status})`);
+	const uploadUrl = response.headers.get("location");
+	if (!uploadUrl) throw new Error("Google Drive tidak mengembalikan URL sesi upload.");
+	return {
+		uploadUrl,
+		name: input.name
+	};
+}
+async function getDriveFileMeta(fileId) {
+	const token = await getDriveAccessToken();
+	const fields = [
+		"id",
+		"name",
+		"mimeType",
+		"size",
+		"webViewLink",
+		"parents",
+		"createdTime",
+		"modifiedTime",
+		"owners",
+		"md5Checksum",
+		"version"
+	].join(",");
+	const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=true`, {
+		headers: { authorization: `Bearer ${token}` },
+		signal: AbortSignal.timeout(2e4)
+	});
+	if (!response.ok) throw new Error(`Gagal membaca metadata Drive (HTTP ${response.status})`);
+	const data = await response.json();
+	if (!data.id) throw new Error("ID file Google Drive tidak ditemukan.");
+	return {
+		id: data.id,
+		name: data.name ?? data.id,
+		mimeType: data.mimeType ?? "application/octet-stream",
+		size: Number(data.size ?? 0),
+		webViewLink: data.webViewLink ?? null,
+		parents: data.parents,
+		createdTime: data.createdTime,
+		modifiedTime: data.modifiedTime,
+		owners: data.owners,
+		md5Checksum: data.md5Checksum,
+		version: data.version
+	};
+}
+/**
+* Extract a Google Drive file ID from various URL forms:
+*  - https://drive.google.com/file/d/<ID>/view?usp=sharing
+*  - https://drive.google.com/open?id=<ID>
+*  - https://drive.google.com/uc?id=<ID>&export=download
+*  - https://drive.google.com/uc?export=download&id=<ID>
+*  - https://drive.google.com/drive/folders/<FOLDER_ID>  -> folder, not file
+*  - direct ID (<ID>)
+* Returns null when no ID could be identified.
+*/
+function extractDriveFileId(input) {
+	const trimmed = (input || "").trim();
+	if (!trimmed) return null;
+	if (/^[A-Za-z0-9_-]{10,200}$/.test(trimmed)) return trimmed;
+	let url = null;
+	try {
+		url = new URL(trimmed);
+	} catch {
+		return null;
+	}
+	const host = url.hostname.toLowerCase();
+	if (host !== "drive.google.com" && host !== "docs.google.com" && host !== "www.drive.google.com" && host !== "www.docs.google.com") return null;
+	const pathMatch = url.pathname.match(/\/(?:file|document|presentation|spreadsheets|forms)\/d\/([A-Za-z0-9_-]{10,200})/);
+	if (pathMatch) return pathMatch[1];
+	const queryId = url.searchParams.get("id");
+	if (queryId && /^[A-Za-z0-9_-]{10,200}$/.test(queryId)) return queryId;
+	if (url.pathname.match(/^\/uc$/) && queryId) return queryId;
+	return null;
+}
+async function streamDriveFile(fileId, range) {
+	const headers = { authorization: `Bearer ${await getDriveAccessToken()}` };
+	if (range) headers.range = range;
+	const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
+		headers,
+		signal: AbortSignal.timeout(12e4)
+	});
+	if (!response.ok && response.status !== 206) throw new Error(`Gagal mengambil file dari Google Drive (HTTP ${response.status})`);
+	return response;
+}
 // server/routes/orders.ts
 init_env();
 init_store();
 init_gateway_config();
 init_proofs();
 init_messages();
+/** Pola kode upload (lihat routes/drive.ts: `u` + sesi + timestamp base36). */
+var ATTACHMENT_CODE_PATTERN$1 = /^[A-Za-z0-9_-]{2,64}$/;
+/**
+* Tambahkan URL bertanda tangan pada metadata lampiran pesan pesanan.
+*
+* Kode upload bukan rahasia; unduhan harus lewat `?t=<HMAC>` yang hanya
+* diberikan kepada pembaca percakapan yang berhak.
+*/
+function withOrderAttachmentUrl(message) {
+	if (!message.attachment) return message;
+	return {
+		...message,
+		attachment: {
+			...message.attachment,
+			url: `/api/upload/${message.attachment.code}?t=${uploadFileAccessToken(message.attachment.code)}`
+		}
+	};
+}
 function mountOrderRoutes(app) {
 	app.post("/api/orders", writeLimiter(), async (req, res) => {
 		const parsedBody = createOrderRequestSchema.safeParse(req.body);
@@ -10736,7 +11057,7 @@ function mountOrderRoutes(app) {
 		const [messages, unread] = await Promise.all([storeRepo.getOrderMessages(code), storeRepo.getOrderMessageUnread(code)]);
 		res.set("Cache-Control", "no-store");
 		res.json({
-			messages,
+			messages: messages.map(withOrderAttachmentUrl),
 			unread
 		});
 	});
@@ -10749,19 +11070,35 @@ function mountOrderRoutes(app) {
 		const isOwner = Boolean(existing && isOrderOwnedBy(existing, claimedWa));
 		if (!existing || !isAdmin && !isOwner) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
 		const body = normalizeMessageBody(req.body?.body);
-		const bodyError = messageBodyError(body);
+		const attachmentCode = String(req.body?.attachmentCode ?? "").trim();
+		if (attachmentCode && !ATTACHMENT_CODE_PATTERN$1.test(attachmentCode)) return res.status(400).json({ error: "Kode lampiran tidak valid." });
+		const bodyError = attachmentCode ? body.length > 2e3 ? `Pesan maksimal ${MESSAGE_BODY_MAX.toLocaleString("id-ID")} karakter.` : null : messageBodyError(body);
 		if (bodyError) return res.status(400).json({ error: bodyError });
+		let attachment = null;
+		if (attachmentCode) {
+			const upload = await storeRepo.getUploadByCode(attachmentCode);
+			if (!upload) return res.status(404).json({ error: "Berkas lampiran tidak ditemukan." });
+			if (!isAdmin && normalizeWA(String(upload.owner_wa ?? "")) !== normalizeWA(String(claimedWa ?? ""))) return res.status(403).json({ error: "Lampiran hanya boleh berkas milik nomor WhatsApp Anda." });
+			attachment = {
+				code: upload.code,
+				name: upload.file_name,
+				mime: upload.mime,
+				size: upload.size
+			};
+		}
 		const sender = isAdmin ? "studio" : "customer";
 		const message = await storeRepo.createOrderMessage({
 			orderCode: code,
 			sender,
-			body
+			body,
+			attachment
 		});
-		if (!message.body) return res.status(400).json({ error: "Pesan tidak boleh kosong." });
-		await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", isAdmin ? "MESSAGE_STUDIO" : "MESSAGE_CUSTOMER", code, messageSnippet(body, 140));
+		if (!message.body && !message.attachment) return res.status(400).json({ error: "Pesan tidak boleh kosong." });
+		const messageText = message.body || (message.attachment ? `Lampiran: ${message.attachment.name}` : "");
+		await storeRepo.addAudit(isAdmin ? "admin" : "pelanggan", isAdmin ? "MESSAGE_STUDIO" : "MESSAGE_CUSTOMER", code, messageSnippet(messageText, 140));
 		const env = getEnv();
 		if (env.waConfigured) {
-			const snippet = messageSnippet(body, 260);
+			const snippet = messageSnippet(messageText, 260);
 			if (sender === "customer" && env.adminWaNumber && env.adminWaNumber !== existing.wa) {
 				const adminMsg = `Pesan baru untuk ${code}\n${existing.name} (+${existing.wa})\n"${snippet}"\n\nBalas di panel admin: ${env.siteUrl}/admin/pesanan`;
 				const wa = await sendWhatsAppMessage(env.adminWaNumber, adminMsg);
@@ -10775,7 +11112,7 @@ function mountOrderRoutes(app) {
 		}
 		if (sender === "customer") await notifyAdmins({
 			title: `Pesan baru dari ${existing.name}`,
-			body: `${code} • "${messageSnippet(body, 140)}"`,
+			body: `${code} • "${messageSnippet(messageText, 140)}"`,
 			url: "/admin/pesanan",
 			tag: `chat-${code}`,
 			data: {
@@ -10785,7 +11122,7 @@ function mountOrderRoutes(app) {
 		});
 		else await notifyCustomer(existing.wa, {
 			title: `Studio membalas pesanan ${code}`,
-			body: messageSnippet(body, 160),
+			body: messageSnippet(messageText, 160),
 			url: `/lacak/${code}`,
 			tag: `chat-${code}`,
 			data: {
@@ -10793,7 +11130,7 @@ function mountOrderRoutes(app) {
 				orderCode: code
 			}
 		});
-		res.status(201).json({ message });
+		res.status(201).json({ message: withOrderAttachmentUrl(message) });
 	});
 	app.patch("/api/orders/:code/messages/read", writeLimiter(), async (req, res) => {
 		const code = normalizeCode(String(req.params.code ?? ""));
@@ -11612,240 +11949,6 @@ function mountQuoteRoutes(app) {
 		res.set("Cache-Control", "no-store");
 		res.json({ quote: payload });
 	});
-}
-// server/gateways/drive.ts
-init_env();
-var cachedToken = null;
-/**
-* Token sesi upload.
-*
-* Token ini SENGAJA membawa identitas pemohon yang sudah diverifikasi
-* (`caller`, di bawah tanda tangan HMAC). Tanpa itu, token yang bocor bisa
-* dipakai siapa pun untuk mengunggah ke folder Drive studio dalam jendela
-* 2 jam. Dengan tanda tangan ini, identitas tidak bisa diubah tanpa memecah
-* `uploadSecret`.
-*/
-function createUploadToken(sessionId, caller = "customer", ownerWa = "") {
-	const env = getEnv();
-	const payload = `${sessionId}.${Date.now() + 72e5}.${crypto.randomBytes(8).toString("hex")}.${caller}.${ownerWa.replace(/[^0-9]/g, "").slice(0, 20)}`;
-	return `${payload}.${crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex")}`;
-}
-function verifyUploadToken(token) {
-	if (!token) return null;
-	const parts = token.split(".");
-	if (parts.length !== 6) return null;
-	const [sessionId, expStr, nonce, callerRaw, ownerRaw, sig] = parts;
-	const expiresAt = Number(expStr);
-	if (!sessionId || !Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
-	if (callerRaw !== "admin" && callerRaw !== "customer") return null;
-	if (ownerRaw && !/^\d{6,20}$/.test(ownerRaw)) return null;
-	const env = getEnv();
-	const payload = `${sessionId}.${expStr}.${nonce}.${callerRaw}.${ownerRaw}`;
-	const expected = crypto.createHmac("sha256", env.uploadSecret).update(payload).digest("hex");
-	const a = Buffer.from(sig);
-	const b = Buffer.from(expected);
-	if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
-	return {
-		sessionId,
-		caller: callerRaw,
-		ownerWa: ownerRaw
-	};
-}
-/**
-* Tautan bertanda tangan untuk membaca satu file upload.
-*
-* Kenapa perlu: kode upload dibuat dari `u` + 6 karakter sesi + timestamp
-* base36 — cukup mudah ditebak dan pernah dibagikan di URL halaman pesanan.
-* Kode itu tidak boleh menjadi satu-satunya kunci akses ke bukti pembayaran
-* pelanggan. Tautan yang dibagikan memakai `kode?t=<tanda tangan>`; tanpa
-* tanda tangan yang sah, hanya admin dan pemilik pesanan yang boleh membaca.
-*/
-function uploadFileAccessToken(code) {
-	const env = getEnv();
-	return crypto.createHmac("sha256", env.uploadSecret).update(`file.${code}`).digest("hex").slice(0, 32);
-}
-function verifyFileAccessToken(code, token) {
-	const given = String(token ?? "").trim();
-	if (!code || !given) return false;
-	const expected = uploadFileAccessToken(code);
-	const a = Buffer.from(given);
-	const b = Buffer.from(expected);
-	if (a.length !== b.length) return false;
-	return crypto.timingSafeEqual(a, b);
-}
-function parseServiceAccountCredentials(raw) {
-	const trimmed = raw.trim();
-	const jsonText = trimmed.startsWith("{") ? trimmed : Buffer.from(trimmed, "base64").toString("utf8");
-	const parsed = JSON.parse(jsonText);
-	if (!parsed.client_email || !parsed.private_key) throw new Error("Format JSON service account Google Drive tidak lengkap.");
-	return {
-		client_email: parsed.client_email,
-		private_key: parsed.private_key.replace(/\\n/g, "\n")
-	};
-}
-async function getDriveAccessToken() {
-	if (cachedToken && Date.now() < cachedToken.expiresAt - 6e4) return cachedToken.value;
-	const env = getEnv();
-	const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
-	const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
-	const refreshToken = process.env.GOOGLE_REFRESH_TOKEN?.trim();
-	const saRaw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || process.env.GDRIVE_SERVICE_ACCOUNT || "").trim();
-	if (env.driveAuthMode === "oauth" && clientId && clientSecret && refreshToken) {
-		const response = await fetch("https://oauth2.googleapis.com/token", {
-			method: "POST",
-			headers: { "content-type": "application/x-www-form-urlencoded" },
-			body: new URLSearchParams({
-				client_id: clientId,
-				client_secret: clientSecret,
-				refresh_token: refreshToken,
-				grant_type: "refresh_token"
-			}),
-			signal: AbortSignal.timeout(15e3)
-		});
-		if (!response.ok) throw new Error(`Gagal refresh token Google OAuth (HTTP ${response.status})`);
-		const data = await response.json();
-		cachedToken = {
-			value: data.access_token,
-			expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
-		};
-		return data.access_token;
-	}
-	if (!saRaw) throw new Error("Kredensial Google Drive belum dikonfigurasi.");
-	const creds = parseServiceAccountCredentials(saRaw);
-	const now = Math.floor(Date.now() / 1e3);
-	const encode = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
-	const unsigned = `${encode({
-		alg: "RS256",
-		typ: "JWT"
-	})}.${encode({
-		iss: creds.client_email,
-		scope: "https://www.googleapis.com/auth/drive.file",
-		aud: "https://oauth2.googleapis.com/token",
-		exp: now + 3600,
-		iat: now
-	})}`;
-	const sig = crypto.sign("RSA-SHA256", Buffer.from(unsigned), crypto.createPrivateKey(creds.private_key)).toString("base64url");
-	const response = await fetch("https://oauth2.googleapis.com/token", {
-		method: "POST",
-		headers: { "content-type": "application/x-www-form-urlencoded" },
-		body: new URLSearchParams({
-			grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-			assertion: `${unsigned}.${sig}`
-		}),
-		signal: AbortSignal.timeout(15e3)
-	});
-	if (!response.ok) throw new Error(`Gagal autentikasi service account Google (HTTP ${response.status})`);
-	const data = await response.json();
-	cachedToken = {
-		value: data.access_token,
-		expiresAt: Date.now() + (data.expires_in || 3600) * 1e3
-	};
-	return data.access_token;
-}
-async function initDriveResumableUpload(input) {
-	const env = getEnv();
-	if (!env.driveEnabled || !env.driveFolderId) throw new Error("Google Drive belum dikonfigurasi.");
-	const token = await getDriveAccessToken();
-	const mime = input.mime || "application/octet-stream";
-	const headers = {
-		authorization: `Bearer ${token}`,
-		"content-type": "application/json; charset=UTF-8",
-		"x-upload-content-type": mime,
-		"x-upload-content-length": String(input.size)
-	};
-	if (input.origin) headers.origin = input.origin;
-	const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,size,webViewLink,webContentLink&supportsAllDrives=true", {
-		method: "POST",
-		headers,
-		body: JSON.stringify({
-			name: input.name,
-			mimeType: mime,
-			parents: [env.driveFolderId]
-		}),
-		signal: AbortSignal.timeout(2e4)
-	});
-	if (!response.ok) throw new Error(`Google Drive menolak sesi upload (HTTP ${response.status})`);
-	const uploadUrl = response.headers.get("location");
-	if (!uploadUrl) throw new Error("Google Drive tidak mengembalikan URL sesi upload.");
-	return {
-		uploadUrl,
-		name: input.name
-	};
-}
-async function getDriveFileMeta(fileId) {
-	const token = await getDriveAccessToken();
-	const fields = [
-		"id",
-		"name",
-		"mimeType",
-		"size",
-		"webViewLink",
-		"parents",
-		"createdTime",
-		"modifiedTime",
-		"owners",
-		"md5Checksum",
-		"version"
-	].join(",");
-	const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=${fields}&supportsAllDrives=true`, {
-		headers: { authorization: `Bearer ${token}` },
-		signal: AbortSignal.timeout(2e4)
-	});
-	if (!response.ok) throw new Error(`Gagal membaca metadata Drive (HTTP ${response.status})`);
-	const data = await response.json();
-	if (!data.id) throw new Error("ID file Google Drive tidak ditemukan.");
-	return {
-		id: data.id,
-		name: data.name ?? data.id,
-		mimeType: data.mimeType ?? "application/octet-stream",
-		size: Number(data.size ?? 0),
-		webViewLink: data.webViewLink ?? null,
-		parents: data.parents,
-		createdTime: data.createdTime,
-		modifiedTime: data.modifiedTime,
-		owners: data.owners,
-		md5Checksum: data.md5Checksum,
-		version: data.version
-	};
-}
-/**
-* Extract a Google Drive file ID from various URL forms:
-*  - https://drive.google.com/file/d/<ID>/view?usp=sharing
-*  - https://drive.google.com/open?id=<ID>
-*  - https://drive.google.com/uc?id=<ID>&export=download
-*  - https://drive.google.com/uc?export=download&id=<ID>
-*  - https://drive.google.com/drive/folders/<FOLDER_ID>  -> folder, not file
-*  - direct ID (<ID>)
-* Returns null when no ID could be identified.
-*/
-function extractDriveFileId(input) {
-	const trimmed = (input || "").trim();
-	if (!trimmed) return null;
-	if (/^[A-Za-z0-9_-]{10,200}$/.test(trimmed)) return trimmed;
-	let url = null;
-	try {
-		url = new URL(trimmed);
-	} catch {
-		return null;
-	}
-	const host = url.hostname.toLowerCase();
-	if (host !== "drive.google.com" && host !== "docs.google.com" && host !== "www.drive.google.com" && host !== "www.docs.google.com") return null;
-	const pathMatch = url.pathname.match(/\/(?:file|document|presentation|spreadsheets|forms)\/d\/([A-Za-z0-9_-]{10,200})/);
-	if (pathMatch) return pathMatch[1];
-	const queryId = url.searchParams.get("id");
-	if (queryId && /^[A-Za-z0-9_-]{10,200}$/.test(queryId)) return queryId;
-	if (url.pathname.match(/^\/uc$/) && queryId) return queryId;
-	return null;
-}
-async function streamDriveFile(fileId, range) {
-	const headers = { authorization: `Bearer ${await getDriveAccessToken()}` };
-	if (range) headers.range = range;
-	const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
-		headers,
-		signal: AbortSignal.timeout(12e4)
-	});
-	if (!response.ok && response.status !== 206) throw new Error(`Gagal mengambil file dari Google Drive (HTTP ${response.status})`);
-	return response;
 }
 // server/routes/drive.ts
 /**

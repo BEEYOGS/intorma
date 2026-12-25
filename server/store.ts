@@ -266,11 +266,22 @@ interface LocalStoreState {
 let schemaReadyForUrl: string | null = null;
 let schemaInitPromise: Promise<void> | null = null;
 
+/**
+ * Koneksi SQL pengganti khusus uji (mis. PGlite/WASM) agar jalur query asli
+ * `storeRepo` dapat diuji terhadap Postgres nyata, bukan hanya cadangan JSON.
+ * Tidak pernah diisi di produksi.
+ */
+let sqlOverrideForTests: PgCompatSql | null = null;
+
+export function setStoreSqlForTests(sql: PgCompatSql | null): void {
+  sqlOverrideForTests = sql;
+}
+
 interface PgExecutor {
   query(text: string, params?: any[]): Promise<any[]>;
 }
 
-interface PgCompatSql extends PgExecutor {
+export interface PgCompatSql extends PgExecutor {
   transaction<T>(work: (tx: PgExecutor) => Promise<T>): Promise<T>;
 }
 
@@ -813,12 +824,48 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
    read_by_studio_at timestamptz,
    created_at timestamptz not null default now()
  )`);
+ // Konvergensi bentuk lama (migrasi 0001: studio boolean/read_at) — aditif,
+ // harus berjalan SEBELUM indeks di bawah yang merujuk kolom baru.
+ await sql.query(`alter table order_messages add column if not exists sender text`);
+ await sql.query(`alter table order_messages add column if not exists read_by_customer_at timestamptz`);
+ await sql.query(`alter table order_messages add column if not exists read_by_studio_at timestamptz`);
+ await sql.query(`do $do$
+ begin
+   if exists (
+     select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'order_messages' and column_name = 'studio'
+   ) then
+     execute 'update order_messages
+                 set sender = case when studio then ''studio'' else ''customer'' end
+               where sender is null';
+   end if;
+   if exists (
+     select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'order_messages' and column_name = 'read_at'
+   ) and exists (
+     select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'order_messages' and column_name = 'studio'
+   ) then
+     execute 'update order_messages
+                 set read_by_studio_at = read_at
+               where read_by_studio_at is null and read_at is not null and not studio';
+     execute 'update order_messages
+                 set read_by_customer_at = read_at
+               where read_by_customer_at is null and read_at is not null and studio';
+   end if;
+ end
+ $do$`);
  await sql.query(`create index if not exists order_messages_order_created_idx
    on order_messages (order_code, created_at)`);
  await sql.query(`create index if not exists order_messages_studio_unread_idx
    on order_messages (order_code) where sender = 'customer' and read_by_studio_at is null`);
  await sql.query(`create index if not exists order_messages_customer_unread_idx
    on order_messages (order_code) where sender = 'studio' and read_by_customer_at is null`);
+  // Lampiran pesan pesanan (0018): metadata snapshot dari tabel uploads.
+  await sql.query(`alter table order_messages add column if not exists attachment_code text`);
+  await sql.query(`alter table order_messages add column if not exists attachment_name text`);
+  await sql.query(`alter table order_messages add column if not exists attachment_mime text`);
+  await sql.query(`alter table order_messages add column if not exists attachment_size bigint`);
 
   // Persetujuan proof desain: versi file yang dikirim studio dan keputusan pelanggan.
   await sql.query(`create table if not exists order_proofs (
@@ -1109,6 +1156,7 @@ async function ensureChatSchema(sql: PgCompatSql): Promise<void> {
 }
 
 async function getReadySql(): Promise<PgCompatSql | null> {
+  if (sqlOverrideForTests) return sqlOverrideForTests;
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
   const sql = createPgSql(databaseUrl);
@@ -1389,6 +1437,7 @@ function mapPgOrder(row: Record<string, unknown>, unitLabel = 'paket'): Order {
 }
 
 function mapPgOrderMessage(row: Record<string, unknown>): OrderMessage {
+  const attachmentCode = row.attachment_code ? String(row.attachment_code) : '';
   return {
     id: String(row.id),
     order_code: String(row.order_code),
@@ -1397,6 +1446,14 @@ function mapPgOrderMessage(row: Record<string, unknown>): OrderMessage {
     read_by_customer_at: isoOrNull(row.read_by_customer_at),
     read_by_studio_at: isoOrNull(row.read_by_studio_at),
     created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    attachment: attachmentCode
+      ? {
+          code: attachmentCode,
+          name: String(row.attachment_name ?? 'lampiran'),
+          mime: String(row.attachment_mime ?? 'application/octet-stream'),
+          size: Number(row.attachment_size ?? 0) || 0,
+        }
+      : null,
   };
 }
 
@@ -3328,7 +3385,7 @@ export const storeRepo = {
     if (!sql) {
       const messages = (readLocalStore().orderMessages ?? []).filter((m) => m.order_code === code);
       messages.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-      return messages.slice(-max);
+      return messages.slice(-max).map((m) => ({ ...m, attachment: m.attachment ?? null }));
     }
     const rows = (await sql.query(
       `select * from (
@@ -3394,9 +3451,19 @@ export const storeRepo = {
     orderCode: string;
     sender: 'customer' | 'studio';
     body: string;
+    attachment?: ChatMessageAttachmentRecord | null;
   }): Promise<OrderMessage> {
     const code = normalizeCode(input.orderCode);
     const body = normalizeMessageBody(input.body).slice(0, MESSAGE_BODY_MAX);
+    const attachment =
+      input.attachment && input.attachment.code
+        ? {
+            code: String(input.attachment.code).slice(0, 64),
+            name: String(input.attachment.name ?? 'lampiran').slice(0, 160),
+            mime: String(input.attachment.mime ?? 'application/octet-stream').slice(0, 120),
+            size: Math.max(0, Math.floor(Number(input.attachment.size ?? 0) || 0)),
+          }
+        : null;
     const sql = await getReadySql();
     if (!sql) {
       const store = readLocalStore();
@@ -3409,6 +3476,7 @@ export const storeRepo = {
         read_by_customer_at: input.sender === 'customer' ? now : null,
         read_by_studio_at: input.sender === 'studio' ? now : null,
         created_at: now,
+        attachment,
       };
       store.orderMessages = [...(store.orderMessages ?? []), message].slice(-5_000);
       writeLocalStore(store);
@@ -3416,12 +3484,23 @@ export const storeRepo = {
     }
 
     const rows = (await sql.query(
-      `insert into order_messages (order_code, sender, body, read_by_customer_at, read_by_studio_at)
+      `insert into order_messages
+         (order_code, sender, body, read_by_customer_at, read_by_studio_at,
+          attachment_code, attachment_name, attachment_mime, attachment_size)
        values ($1, $2, $3,
          case when $2 = 'customer' then now() else null end,
-         case when $2 = 'studio' then now() else null end)
+         case when $2 = 'studio' then now() else null end,
+         $4, $5, $6, $7)
        returning *`,
-      [code, input.sender, body],
+      [
+        code,
+        input.sender,
+        body,
+        attachment?.code ?? null,
+        attachment?.name ?? null,
+        attachment?.mime ?? null,
+        attachment?.size ?? null,
+      ],
     )) as Array<Record<string, unknown>>;
     return mapPgOrderMessage(rows[0] ?? {});
   },
@@ -4417,7 +4496,9 @@ export const storeRepo = {
       return readLocalStore().uploads.find((u) => u.code === code) ?? null;
     }
     const rows = (await sql.query(
-      'select id, code, file_name, mime, size, drive_file_id, drive_web_link, claimable_until, claimed_by_order from uploads where code = $1 limit 1',
+      `select id, code, file_name, mime, size, drive_file_id, drive_web_link,
+              owner_wa, claimable_until, claimed_by_order, created_at
+         from uploads where code = $1 limit 1`,
       [code],
     )) as Array<Record<string, unknown>>;
     const r = rows[0];
@@ -4430,6 +4511,13 @@ export const storeRepo = {
       size: Number(r.size),
       drive_file_id: r.drive_file_id ? String(r.drive_file_id) : null,
       drive_web_link: r.drive_web_link ? String(r.drive_web_link) : null,
+      // owner_wa WAJIB ikut: cek kepemilikan lampiran (chat & pesanan)
+      // membandingkan kolom ini. Tanpa select ini, seluruh lampiran
+      // pelanggan ditolak 403 di Postgres (hanya lolos di cadangan JSON).
+      owner_wa: r.owner_wa ? String(r.owner_wa) : null,
+      claimable_until: isoOrNull(r.claimable_until),
+      claimed_by_order: r.claimed_by_order ? String(r.claimed_by_order) : null,
+      created_at: isoOrNull(r.created_at),
     };
   },
 

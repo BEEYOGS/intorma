@@ -310,11 +310,11 @@ export const api = {
       headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
     }),
 
-  sendOrderMessage: (code: string, body: string, customerWa?: string) =>
+  sendOrderMessage: (code: string, body: string, customerWa?: string, attachmentCode?: string) =>
     requestJson<{ message: OrderMessage }>(`/api/orders/${encodeURIComponent(code)}/messages`, {
       method: 'POST',
       headers: customerWa ? { 'x-customer-wa': customerWa } : adminHeaders(),
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, ...(attachmentCode ? { attachmentCode } : {}) }),
     }),
 
   markOrderMessagesRead: (code: string, customerWa?: string) =>
