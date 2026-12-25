@@ -34,7 +34,7 @@ pass `npm run lint`, `npm test`, `npm run build` before the next phase starts.
 | 4 | Ably realtime | **Blocked** | `ABLY_API_KEY` not configured (R-01); polling is the baseline |
 | 5 | Notification center | **Complete** | `NotificationCenter`, `/notifikasi`, `/admin/notifikasi` |
 | 6 | Web Push for chat | **Code complete, delivery unproven** | Kunci VAPID dibuat dan disimpan di `app_settings` (`server/lib/vapid.ts`); pengiriman ke perangkat nyata belum diverifikasi |
-| 7 | Attachments | **Implemented** | Lampiran chat memakai sesi upload bertanda tangan, klaim sekali pakai, dan kuota; UI diverifikasi di 390px - lihat `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` |
+| 7 | Attachments | **Implemented** | Lampiran chat dan lampiran pesan percakapan pesanan (`OrderConversation`, migrasi 0018) memakai sesi upload bertanda tangan, klaim sekali pakai, cek kepemilikan `owner_wa`, dan kuota; UI diverifikasi di 320-1280px - lihat `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` |
 | 8 | Hardening & docs | In progress | Hardening tests added; see open items in progress doc |
 
 > Status reflects the tree as of the latest round recorded in
@@ -154,7 +154,7 @@ dan di `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` pada commit yang sama.
 
 | # | Item | Status | Catatan |
 | --- | --- | --- | --- |
-| C1 | Uji layout halaman admin tersisa 320/390/768/1280 | **Sebagian** | 16 halaman admin diukur; `/admin/pemilik`, `/admin/layanan`, dan `/admin/sistem` meluber lalu diperbaiki. Halaman pelanggan utama (`/`, katalog, order, lacak, pesan, ulasan, FAQ, notifikasi) bersih di 4 lebar; kalkulator, chat, hadir, dan nota bersih di 320/390. Halaman lain di luar daftar ini belum masuk matriks. |
+| C1 | Uji layout halaman admin tersisa 320/390/768/1280 | **Selesai (route utama)** | 43 route x 4 lebar = 172 kombinasi diukur dengan Chromium/CDP (28 route admin termasuk `/admin/ulasan`, `/admin/batch`, `/admin/pesan?view=inbox`, `/workspace`, `/admin/login`; 14 route publik termasuk varian A/B/C, `/track/:token`, `/acc/:token`, `/nota/:code`, `/chat`, `/pesan`). Dua overflow diperbaiki: `/varian/a` 320px dan `/nota/:code` 768px (`07813e6`). Sisa: state role non-OWNER, modal/drawer, `/chat/:id` nyata, dan browser non-Chromium. |
 | C2 | Drain quiet-hours di produksi | **Terblokir** | `/api/cron/reminders` menolak penjadwal tanpa `CRON_SECRET`; butuh keputusan pemilik. |
 | C3 | Konsol dev bersih (warna mockup & target animasi) | **Selesai** | `THREE.Color` tidak lagi diberi `var(--accent)`; `PCFSoftShadowMap` diganti `PCFShadowMap`; timeline PrintMockup hanya menganimasikan target yang ada. Diverifikasi di `/kalkulator` (canvas 3D ter-mount, 0 peringatan). |
 

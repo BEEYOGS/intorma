@@ -3936,3 +3936,70 @@ Dijalankan dengan `scripts/recovery/run-mutation.mjs` (memverifikasi teks target
 - Belum ada pengiriman pesan nyata di produksi (verifikasi produksi hanya GET); bukti 201 hanya dari server lokal.
 - Belum diuji di Safari/iOS/Android fisik atau pembaca layar; pengukuran 44px memakai hit box/`getBoundingClientRect` di Chrome headless.
 - Satu pesan hanya mendukung satu lampiran (belum multi-lampiran).
+
+---
+
+## Putaran: matriks layout sisa route + overflow Varian A & nota (lanjutan C1, `07813e6`, 2026-12-25)
+
+### Tujuan
+
+Melanjutkan C1 ke seluruh route SPA yang belum masuk matriks: 28 route admin (termasuk `/admin/ulasan`,
+`/admin/batch`, `/admin/pesanan`, `/admin/pesan?view=inbox`, `/workspace`, `/admin/login`) dan 14 route
+publik/pelanggan (varian A/B/C, `/masuk`, `/portal`, `/download`, `/favorit`, `/lacak/:code`,
+`/track/:token`, `/acc/:token`, `/nota/:code`, `/chat`, `/pesan`) pada 320/390/768/1280 px.
+
+### Temuan terukur (sebelum perbaikan)
+
+- **172 kombinasi** diukur via Chromium/CDP dengan sesi admin OWNER lokal (data temp, order
+  `INT-251226001` + proof/approval token). **170 bersih, 2 meluber:**
+  - `/varian/a` di 320px: 334 > 320. Tablist filter (`flex gap-1.5`) berisi 4 tombol total ~312px
+    tidak bisa membungkus; tersisa 288px (320 - 32 padding). Tombol tab juga hanya ~31px tinggi.
+  - `/nota/INT-251226001` di 768px: 769 > 768. Bilah aksi `px-4 sm:px-0` membuat tombol
+    "Cetak / Simpan PDF" menempel tepat di tepi kanan; `.comfort-target::before` (`inset: -2px`)
+    memperluas area tangkap 2px keluar viewport. Di 1280 bilah dibatasi `max-w-[210mm]` dan
+    terpusat sehingga tidak meluber; di 320/390 padding 16px menyerap perluasan.
+
+### Perubahan
+
+- `src/pages/customer/HomeVariants.tsx` (Varian A): tablist menjadi `flex flex-wrap gap-1.5`;
+  tombol tab `inline-flex min-h-11 items-center` (44px, tetap satu baris di 390px, membungkus di 320px).
+- `src/pages/customer/NotaPage.tsx`: kedua wadah `max-w-[210mm]` (bilah aksi dan formulir ulasan)
+  memakai `px-4 min-[826px]:px-0`; ambang 826px = 210mm (793,7px @96dpi) + 2x16px gutter, sehingga
+  padding hanya hilang saat kertas benar-benar muat dan tepi bilah sejajar kertas.
+- `src/lib/layout-overflow-guards.test.ts` (baru, 2 tes): mengunci tablist `flex-wrap` + tombol
+  `min-h-11`, dan memastikan tepat 2 wadah nota memakai `px-4 min-[826px]:px-0` tanpa `sm:px-0`.
+  Tes total 1246 -> **1248 lulus**.
+
+### Dijalankan
+
+- Matriks CDP penuh setelah perbaikan: **172 kombinasi, 0 gagal** (`TOTAL 172 GAGAL 0`): semua
+  `scrollWidth === clientWidth`, 0 error konsol.
+- Matriks terarah 7 lebar (320/390/768/820/826/1024/1280) x 2 route terdampak + login:
+  **21 kombinasi, 0 gagal**.
+- `npm run lint` -> exit 0; `npm test` -> **1248 lulus, 0 gagal**; `npm run build` -> exit 0;
+  `npm run next:build` -> exit 0.
+- Commit perbaikan `07813e6`; metadata build `a4a88c2`.
+- **Produksi** (setelah push `c034cac..a4a88c2`): `GET https://in-torma.vercel.app/api/health?cb=...`
+  -> `ok:true`, `db:"postgres"`, `drive:true`, `build.commit:"a4a88c25"`,
+  `builtAt:"2026-12-25T02:42:31.393Z"` (hanya GET).
+
+### Uji mutasi (setelah commit `07813e6`)
+
+Dijalankan dengan `scripts/recovery/run-mutation.mjs`, **3/3 menggigit**:
+
+- M237 tablist Varian A kembali tanpa `flex-wrap` -> penjaga gagal pada assertion flex-wrap.
+- M238 tombol tab Varian A kehilangan `min-h-11` -> penjaga gagal pada assertion 44px.
+- M239 wadah nota kembali `sm:px-0` -> penjaga gagal (jumlah wadah `px-4 min-[826px]:px-0` tinggal 1, bukan 2).
+
+`node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang
+setelah pemulihan: lint exit 0, test 1248 lulus 0 gagal, build exit 0.
+
+### Belum terbukti
+
+- Pengukuran hanya di Chromium headless; Safari/Firefox dan perangkat fisik belum diuji.
+- Sesi admin yang diukur hanya role OWNER dengan data lokal temp; halaman admin dengan role lebih
+  sempit, keadaan kosong/error/loading, modal, dan drawer belum dicakup.
+- Route yang butuh state khusus hanya diuji satu kondisi: `/acc/:token` dan `/track/:token` memakai
+  token lokal hasil seed; `/chat/:conversationId` dengan percakapan nyata belum diukur.
+- Layout produksi dengan sesi admin nyata tidak diukur (verifikasi produksi tetap GET-only); bukti
+  produksi terbatas pada health check.
