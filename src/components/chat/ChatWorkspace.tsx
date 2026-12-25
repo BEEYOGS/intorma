@@ -894,7 +894,7 @@ export function ChatWorkspace({
                               type="button"
                               onClick={clearAttachment}
                               aria-label="Buang lampiran"
-                              className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:-inset-1 before:content-['']"
                             >
                               <X aria-hidden="true" className="size-3.5" />
                             </button>
