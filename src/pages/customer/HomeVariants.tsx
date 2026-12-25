@@ -167,7 +167,7 @@ export function HomeVariantA() {
         <div className="mx-auto max-w-6xl px-4">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <h2 className="text-3xl font-semibold tracking-tight">Rak layanan</h2>
-            <div className="flex gap-1.5" role="tablist" aria-label="Filter kategori">
+            <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter kategori">
               {(['semua', 'design', 'print', 'other'] as const).map((k) => (
                 <button
                   key={k}
@@ -175,7 +175,7 @@ export function HomeVariantA() {
                   aria-selected={kategori === k}
                   onClick={() => setKategori(k)}
                   className={
-                    'rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors ' +
+                    'inline-flex min-h-11 items-center rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors ' +
                     (kategori === k
                       ? 'bg-[#ff4a35] text-[#0b0b0c]'
                       : 'border border-[#2a2724] text-[#b8b2a8] hover:border-[#ff4a35] hover:text-[#ff4a35]')

@@ -81,7 +81,7 @@ export function NotaPage({ code }: { code: string }) {
   return (
     <div className="min-h-dvh bg-[var(--bg-subtle)] py-8">
       {/* Top Action Bar (hidden when printing) */}
-      <div className="no-print mx-auto mb-6 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 sm:px-0">
+      <div className="no-print mx-auto mb-6 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 min-[826px]:px-0">
         <AppLink
           href={`/lacak/${order.code}`}
           className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
@@ -277,7 +277,7 @@ export function NotaPage({ code }: { code: string }) {
       </article>
 
       {order.status === 'selesai' && (
-        <div className="no-print mx-auto mt-6 max-w-[210mm] px-4 sm:px-0">
+        <div className="no-print mx-auto mt-6 max-w-[210mm] px-4 min-[826px]:px-0">
           <ReviewForm
             orderCode={order.code}
             customerWa={order.wa}
