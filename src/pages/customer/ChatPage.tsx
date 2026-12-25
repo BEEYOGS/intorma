@@ -11,12 +11,12 @@ export function ChatPage({ conversationId }: { conversationId?: string }) {
     <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
       <Header />
       <main id="konten" className="flex-1 bg-[var(--bg-subtle)]">
-        <div className="shell py-5 md:py-7">
-          <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div className="shell flex flex-col py-3 sm:py-5 md:py-7">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-2 sm:mb-4 sm:gap-3">
             <div>
               <p className="eyebrow">Ruang komunikasi</p>
-              <h1 className="display-3 mt-2">Pesan.</h1>
-              <p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">
+              <h1 className="display-3 mt-1 sm:mt-2">Pesan.</h1>
+              <p className="mt-1 hidden max-w-xl text-sm text-[var(--text-secondary)] sm:block">
                 Bicarakan brief, revisi, dan progres cetak langsung dengan tim studio. Riwayatnya
                 tersimpan di portalmu.
               </p>
@@ -28,7 +28,7 @@ export function ChatPage({ conversationId }: { conversationId?: string }) {
           </div>
 
           {customer?.wa ? (
-            <div className="h-[max(520px,calc(100svh-14rem))] md:h-[calc(100svh-20rem)]">
+            <div className="h-[max(360px,calc(100dvh-10.5rem-env(safe-area-inset-bottom,0px)))] sm:h-[max(460px,calc(100dvh-14.5rem))] md:h-[calc(100svh-18rem)]">
               <ChatWorkspace
                 mode="customer"
                 customerWa={customer.wa}

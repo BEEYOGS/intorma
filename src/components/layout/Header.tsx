@@ -285,7 +285,7 @@ export function Header() {
               aria-label="Keranjang belanja"
               align="end"
               sideOffset={12}
-              className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] shadow-[var(--shadow-pop)]"
+              className="z-[70] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] shadow-[var(--shadow-pop)]"
             >
               <div>
                 <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-5 py-4">
@@ -429,13 +429,13 @@ export function Header() {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('a[href]')?.focus();
         }}
-        className="fixed inset-x-0 top-16 bottom-0 z-40 overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-[var(--bg)] lg:hidden"
+        className="fixed inset-x-0 top-16 bottom-0 z-[90] overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-[var(--bg)] lg:hidden"
       >
         <DialogTitle className="sr-only">Menu navigasi</DialogTitle>
         <DialogDescription className="sr-only">
           Navigasi utama in.torma untuk perangkat seluler.
         </DialogDescription>
-          <div className="shell flex min-h-full flex-col py-5">
+          <div className="shell flex min-h-full flex-col py-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))]">
             <nav aria-label="Navigasi seluler" className="space-y-3">
               <AppLink
                 href="/"

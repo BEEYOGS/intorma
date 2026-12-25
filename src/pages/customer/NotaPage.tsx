@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
 import { BrandLogo } from '../../components/ui/BrandLogo';
 import { ReviewForm } from '../../components/ui/ReviewForm';
+import { OrderShareButton } from '../../components/ui/OrderShareButton';
 import type { Order, PaymentSettings } from '../../lib/types';
 
 function NotaQr({ code }: { code: string }) {
@@ -84,14 +85,21 @@ export function NotaPage({ code }: { code: string }) {
       <div className="no-print mx-auto mb-6 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 px-4 min-[826px]:px-0">
         <AppLink
           href={`/lacak/${order.code}`}
-          className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
+          className="comfort-target inline-flex min-h-11 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors"
         >
           <ArrowLeft className="size-3.5" />
           <span>Kembali ke Lacak</span>
         </AppLink>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <span className="font-mono text-xs text-[var(--text-muted)]">Nota {order.code}</span>
+          <OrderShareButton
+            code={order.code}
+            serviceLabel={order.service_label}
+            statusLabel={meta.label}
+            price={order.price}
+            paid={order.paid}
+          />
           <Button size="sm" onClick={() => window.print()}>
             <Printer className="size-3.5" />
             <span>Cetak / Simpan PDF</span>
@@ -121,8 +129,8 @@ export function NotaPage({ code }: { code: string }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="text-right">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="text-left sm:text-right">
               <p className="font-mono text-[10px] uppercase tracking-wider text-neutral-400">
                 Nomor Referensi
               </p>

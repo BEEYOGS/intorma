@@ -862,7 +862,7 @@ export function ChatWorkspace({
                 )}
               </div>
 
-              <div className="shrink-0 border-t border-[var(--border)] bg-[var(--bg)] p-3 sm:p-4">
+              <div className="shrink-0 border-t border-[var(--border)] bg-[var(--bg)] p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:p-4">
                 {activeConversation.status === 'closed' ? (
                   <p className="rounded-lg bg-[var(--bg-subtle)] px-3 py-2.5 text-center text-xs text-[var(--text-muted)]">
                     Percakapan ditutup. Hubungi studio melalui WhatsApp untuk topik baru.
@@ -875,6 +875,36 @@ export function ChatWorkspace({
                     }}
                     className="flex flex-col"
                   >
+                    {!composer.trim() && !attachment && (
+                      <div
+                        aria-label="Balasan cepat"
+                        className="mb-2 flex gap-1.5 overflow-x-auto pb-1"
+                      >
+                        {(mode === 'customer'
+                          ? [
+                              'Halo, mau tanya estimasi harga cetak.',
+                              'Boleh cek progres pesanan saya?',
+                              'Saya mau minta revisi desain.',
+                              'Kapan pesanan bisa diambil?',
+                            ]
+                          : [
+                              'Halo, pesanan sudah kami terima dan masuk antrean.',
+                              'Desain sudah siap, mohon dicek & dikonfirmasi ya.',
+                              'Pesanan sedang dalam proses cetak.',
+                              'Pesanan sudah selesai dan siap diambil.',
+                            ]
+                        ).map((template) => (
+                          <button
+                            key={template}
+                            type="button"
+                            onClick={() => setComposer(template)}
+                            className="chip comfort-target shrink-0 px-2.5 text-[11px]"
+                          >
+                            {template.length > 26 ? template.slice(0, 24) + '…' : template}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {(attachment || attaching) && (
                       <div className="mb-2 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2">
                         {attaching ? (
@@ -946,7 +976,7 @@ export function ChatWorkspace({
                           }
                         }}
                         placeholder="Tulis pesan…"
-                        className="max-h-32 min-h-11 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--text-primary)] transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                        className="max-h-32 min-h-11 flex-1 resize-none rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-base sm:text-sm leading-relaxed text-[var(--text-primary)] transition-colors placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                       />
                       <button
                         type="submit"

@@ -32,6 +32,11 @@ import {
   serializeCatalogSearch,
   type CatalogFilterState,
 } from '../../lib/catalog-filters';
+import {
+  clearSearchHistory,
+  pushSearchHistory,
+  readSearchHistory,
+} from '../../lib/search-history';
 
 type CategoryFilter = CatalogFilterState['category'];
 
@@ -149,6 +154,16 @@ export function CatalogPage() {
 
   const [detailService, setDetailService] = useState<Service | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => readSearchHistory());
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) return;
+    const timer = window.setTimeout(() => {
+      setRecentSearches((prev) => pushSearchHistory(trimmed, prev));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   const services = bootstrap.services;
 
@@ -349,7 +364,7 @@ export function CatalogPage() {
             <div
               role="group"
               aria-label="Filter kategori katalog"
-              className="-mx-1 flex flex-wrap items-center gap-2 px-1 pb-1"
+              className="-mx-3 flex flex-nowrap items-center gap-2 overflow-x-auto px-3 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-1"
             >
               {tabs.map((tab) => {
                 const active = category === tab.key;
@@ -375,6 +390,34 @@ export function CatalogPage() {
                 );
               })}
             </div>
+
+            {query === '' && recentSearches.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  Riwayat cari
+                </span>
+                {recentSearches.map((term) => (
+                  <button
+                    key={term}
+                    type="button"
+                    onClick={() => patchFilters({ query: term })}
+                    className="chip comfort-target h-8 px-2.5 text-[11px] cursor-pointer"
+                  >
+                    {term}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearSearchHistory();
+                    setRecentSearches([]);
+                  }}
+                  className="link-underline text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  Hapus
+                </button>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p
@@ -439,7 +482,7 @@ export function CatalogPage() {
                           type="button"
                           onClick={() => handleCopyLink(svc.id)}
                           aria-label={'Salin tautan ' + svc.name}
-                          className="absolute left-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors hover:text-[var(--text-primary)]"
+                          className="comfort-target absolute left-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           {copiedId === svc.id ? (
                             <Check aria-hidden="true" className="size-3.5" />
@@ -456,7 +499,7 @@ export function CatalogPage() {
                               : 'Tambah ' + svc.name + ' ke favorit'
                           }
                           aria-pressed={isFav}
-                          className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors hover:text-[var(--text-primary)]"
+                          className="comfort-target absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--text-primary)] cursor-pointer"
                         >
                           <Heart
                             aria-hidden="true"

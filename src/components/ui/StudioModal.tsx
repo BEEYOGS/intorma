@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
 import { X } from './d2-icons';
 import { MOTION_EASE, setupMotion } from '../../lib/motion';
@@ -63,21 +64,22 @@ export function StudioModal({
 
   if (!open) return null;
 
-  return (
+  const modalContent = (
     <div
       ref={backdropRef}
       onClick={(e) => {
         if (e.target === backdropRef.current) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-[95] flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
     >
       <div
         ref={dialogRef}
-        className={`max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-2xl`}
+        className={`max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-t-2xl border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:max-h-[90dvh] sm:rounded-lg sm:p-6`}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)]/60 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             {eyebrow && (
@@ -91,7 +93,7 @@ export function StudioModal({
             type="button"
             onClick={onClose}
             aria-label={`Tutup ${title}`}
-            className="shrink-0 rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+            className="comfort-target relative -mr-1 -mt-1 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
           >
             <X className="size-4" />
           </button>
@@ -100,11 +102,13 @@ export function StudioModal({
         <div className="mt-4">{children}</div>
 
         {footer && (
-          <div className="mt-6 flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
+          <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
             {footer}
           </div>
         )}
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : null;
 }

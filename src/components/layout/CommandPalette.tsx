@@ -109,7 +109,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[80]">
+    <div className="fixed inset-0 z-[110]">
       <div
         aria-hidden="true"
         className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
@@ -119,7 +119,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         role="dialog"
         aria-modal="true"
         aria-label="Pencarian perintah admin"
-        className="cmdk-panel relative mx-auto mt-[10vh] w-[calc(100%-24px)] max-w-lg overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-2xl"
+        className="cmdk-panel relative mx-auto mt-[max(1rem,env(safe-area-inset-top))] sm:mt-[10vh] w-[calc(100%-24px)] max-w-lg overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-2xl"
       >
         <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-3.5 transition-colors focus-within:border-[var(--accent)]">
           <Search aria-hidden="true" className="size-4 shrink-0 text-[var(--text-muted)]" />
@@ -136,7 +136,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleInputKey}
-            className="h-11 w-full border-0 bg-transparent text-sm text-[var(--text-primary)] shadow-none outline-none focus:outline-none focus-visible:outline-none! focus-visible:shadow-none! focus-visible:border-transparent! placeholder:text-[var(--text-muted)]"
+            className="h-11 w-full border-0 bg-transparent text-base sm:text-sm text-[var(--text-primary)] shadow-none outline-none focus:outline-none focus-visible:outline-none! focus-visible:shadow-none! focus-visible:border-transparent! placeholder:text-[var(--text-muted)]"
           />
           <kbd className="hidden shrink-0 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] sm:block">
             esc
@@ -158,7 +158,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     tabIndex={-1}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => run(entry)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm transition-colors ${
+                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-sm transition-colors ${
                       selected
                         ? 'bg-[var(--surface-hover)] text-[var(--text-primary)]'
                         : 'text-[var(--text-secondary)]'

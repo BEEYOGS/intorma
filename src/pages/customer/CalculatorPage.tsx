@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, ArrowRight, MessageCircle, Minus, Plus } from '../../components/ui/d2-icons';
+import { ArrowLeftRight, ArrowRight, MessageCircle, Minus, Plus, Sparkles } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
@@ -24,6 +24,9 @@ import { PiecePreview } from '../../components/ui/PiecePreview';
 import { PackageCompare } from '../../components/ui/PackageCompare';
 import { CompletionTimeline } from '../../components/ui/CompletionTimeline';
 import { PrintMockup } from '../../components/ui/PrintMockup';
+import { PrintGuideModal } from '../../components/ui/PrintGuideModal';
+import { BulkTierTable } from '../../components/ui/BulkTierTable';
+import { InstallmentPreview } from '../../components/ui/InstallmentPreview';
 
 const SIZE_PRESETS: ReadonlyArray<readonly [number, number]> = [
   [100, 100],
@@ -52,6 +55,7 @@ export function CalculatorPage() {
   const [widthCm, setWidthCm] = useState<string>('300');
   const [heightCm, setHeightCm] = useState<string>('100');
   const [selected, setSelected] = useState<QuoteSelection>({});
+  const [guideOpen, setGuideOpen] = useState(false);
 
   useEffect(() => {
     if (!service) return;
@@ -184,12 +188,23 @@ export function CalculatorPage() {
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)]">
+        <section className="bg-[var(--bg-subtle)] pb-24 md:pb-0">
           <div className="shell py-8 md:py-10">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Configuration Panel */}
               <div className="space-y-4 lg:col-span-7">
                 <div className="card space-y-5 p-5 md:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs text-[var(--text-muted)]">Bingung pilih bahan?</span>
+                    <button
+                      type="button"
+                      onClick={() => setGuideOpen(true)}
+                      className="chip comfort-target cursor-pointer"
+                    >
+                      <Sparkles aria-hidden="true" className="size-3.5 text-[var(--accent-on-soft)]" />
+                      <span>Panduan pilih bahan</span>
+                    </button>
+                  </div>
                   <FormField id="calc-service" label="Pilih Layanan">
                     <ServiceCombobox
                       id="calc-service"
@@ -267,6 +282,14 @@ export function CalculatorPage() {
                       </div>
                       <AreaPreview widthCm={widthNum} heightCm={heightNum} />
                     </div>
+                  )}
+                  {service.pricing_model === 'per_unit' && !breakdownGroup && service.price_from > 0 && (
+                    <BulkTierTable
+                      baseUnitPrice={service.price_from}
+                      activeQty={Number(qty) || undefined}
+                      unitLabel={service.unit_label || 'pcs'}
+                      onSelectQty={(nextQty) => setQty(String(nextQty))}
+                    />
                   )}
                   {service.pricing_model === 'per_unit' && !breakdownGroup && (
                     <FormField
@@ -479,6 +502,8 @@ export function CalculatorPage() {
 
                   <CompletionTimeline days={service.days} requiresFile={service.requires_file} />
 
+                  <InstallmentPreview total={quote?.error ? null : quote?.price} />
+
                   <Button
                     size="lg"
                     className="w-full"
@@ -504,6 +529,50 @@ export function CalculatorPage() {
           </div>
         </section>
       </main>
+
+      {/* Sticky Mobile Quote & CTA Bar */}
+      <div
+        data-testid="calc-mobile-cta-bar"
+        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl shadow-[0_-6px_20px_rgba(0,0,0,0.08)] md:hidden"
+      >
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              Estimasi
+            </p>
+            <p className="truncate font-mono text-base font-semibold tabular-nums text-[var(--accent)]">
+              {quote?.error ? 'Cek input' : <AnimatedRupiah value={quote?.price ?? null} />}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShareWA}
+              disabled={Boolean(quote?.error)}
+              aria-label="Kirim rincian estimasi ke WhatsApp"
+              className="comfort-target inline-flex size-11 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-40 cursor-pointer"
+            >
+              <MessageCircle aria-hidden="true" className="size-4" />
+            </button>
+            <Button
+              size="md"
+              disabled={Boolean(quote?.error)}
+              onClick={handleProceedToOrder}
+            >
+              <span>Pesan</span>
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <PrintGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onSelectService={(id) => {
+          if (calcServices.some((s) => s.id === id)) setServiceId(id);
+        }}
+      />
 
       <Footer />
     </div>

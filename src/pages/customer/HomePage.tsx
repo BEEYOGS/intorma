@@ -14,11 +14,13 @@ import {
   Wallet,
 } from '../../components/ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
+import { readStringList, STORAGE_KEYS } from '../../lib/local-store';
 import { priceLabel } from '../../lib/pricing';
 import { FAQS } from '../../lib/catalog-data';
 import { formatWaDisplay, waHref } from '../../lib/format';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
+import { BundleShowcase } from '../../components/ui/BundleShowcase';
 import { ServiceIllustration } from '../../components/ui/ServiceIllustration';
 const BcaBankCard = lazy(() =>
   import('../../components/ui/BcaBankCard').then((m) => ({ default: m.BcaBankCard })),
@@ -150,6 +152,7 @@ export function HomePage() {
   const [heroIdx, setHeroIdx] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [search, setSearch] = useState('');
+  const recentOrders = useMemo(() => readStringList(STORAGE_KEYS.recentOrders).slice(0, 3), []);
 
   const showcaseServices = useMemo(
     () =>
@@ -268,6 +271,25 @@ export function HomePage() {
                     </li>
                   ))}
                 </ul>
+
+                {recentOrders.length > 0 && (
+                  <div className="mt-4 flex w-full max-w-lg flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
+                    <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                      Pesanan terakhir
+                    </span>
+                    <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0">
+                      {recentOrders.map((code) => (
+                        <AppLink
+                          key={code}
+                          href={'/lacak/' + encodeURIComponent(code)}
+                          className="chip comfort-target shrink-0 font-mono text-[11px]"
+                        >
+                          {code}
+                        </AppLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="lg:col-span-6">
@@ -778,6 +800,8 @@ export function HomePage() {
             </div>
           </div>
         </section>
+
+        <BundleShowcase />
 
         {/* ---------------- CTA penutup ---------------- */}
         <section className="relative overflow-hidden border-t border-[var(--border)]">

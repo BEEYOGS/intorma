@@ -562,20 +562,22 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                 )}
 
                 {recentCodes.length > 0 && (
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  <div className="mt-4 flex flex-col gap-2 text-xs sm:flex-row sm:flex-wrap sm:items-center">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)] shrink-0">
                       Terakhir dicek
                     </span>
-                    {recentCodes.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => navigate('/lacak/' + c)}
-                        className="rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition-colors hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]"
-                      >
-                        {c}
-                      </button>
-                    ))}
+                    <div className="-mx-3 flex flex-nowrap items-center gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+                      {recentCodes.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => navigate('/lacak/' + c)}
+                          className="chip comfort-target shrink-0 font-mono text-[11px] cursor-pointer"
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

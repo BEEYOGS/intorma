@@ -48,7 +48,7 @@ export function FormField({
 }
 
 const baseInputCls =
-  'comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed';
+  'comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-50 disabled:cursor-not-allowed';
 
 export const Input = React.forwardRef<
   HTMLInputElement,
@@ -292,7 +292,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
               ? { top: position.top, left: position.left, width: position.width }
               : { top: 0, left: 0, visibility: 'hidden' }
           }
-          className="fixed z-[80] max-h-60 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+          className="fixed z-[80] max-h-[min(15rem,48dvh)] overflow-y-auto overscroll-contain rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
         >
           {parsedOptions.map((opt, idx) => {
             const isSelected = opt.value === currentValue;

@@ -7,6 +7,7 @@ import { AppProvider, AppLink, useApp } from './lib/router';
 import { ToastProvider } from './components/ui/Toast';
 import { AppErrorBoundary } from './components/ui/AppErrorBoundary';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
+import { ScrollToTopButton } from './components/ui/ScrollToTopButton';
 import { HomePage } from './pages/customer/HomePage';
 import { useOnlineStatus } from './lib/pwa';
 import { useRouteMeta } from './lib/seo';
@@ -356,6 +357,7 @@ function AppShell() {
         </div>
       </Suspense>
       <OfflineBanner />
+      {showMobileBottomNav && <ScrollToTopButton />}
       {showMobileBottomNav && <MobileBottomNav />}
     </>
   );

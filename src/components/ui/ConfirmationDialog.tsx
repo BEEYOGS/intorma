@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from './d2-icons';
 import { Button } from './Button';
 
@@ -25,25 +26,36 @@ export function ConfirmationDialog({
   onConfirm,
   onCancel,
 }: ConfirmationDialogProps) {
+  const titleId = useId();
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape' && !loading) onCancel();
     };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onCancel]);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open, loading, onCancel]);
 
   if (!open) return null;
 
-  return (
+  const dialogContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !loading) onCancel();
+      }}
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="confirm-dialog-title"
+      aria-labelledby={titleId}
     >
-      <div className="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-xl">
+      <div className="w-full max-w-md rounded-t-2xl border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-xl sm:rounded-lg sm:p-6">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)]/60 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             {destructive && (
@@ -53,7 +65,7 @@ export function ConfirmationDialog({
             )}
             <div>
               <h2
-                id="confirm-dialog-title"
+                id={titleId}
                 className="text-base font-semibold text-[var(--text-primary)]"
               >
                 {title}
@@ -66,19 +78,21 @@ export function ConfirmationDialog({
           <button
             type="button"
             onClick={onCancel}
+            disabled={loading}
             aria-label="Tutup dialog"
-            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+            className="comfort-target relative -mr-1 -mt-1 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
           >
             <X className="size-4" />
           </button>
         </div>
-        <div className="mt-6 flex items-center justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onCancel} disabled={loading}>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+          <Button variant="secondary" size="md" className="w-full sm:w-auto sm:min-h-9 sm:px-3 sm:py-1.5 sm:text-xs" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
           <Button
             variant={destructive ? 'danger' : 'primary'}
-            size="sm"
+            size="md"
+            className="w-full sm:w-auto sm:min-h-9 sm:px-3 sm:py-1.5 sm:text-xs"
             loading={loading}
             onClick={onConfirm}
           >
@@ -88,4 +102,6 @@ export function ConfirmationDialog({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(dialogContent, document.body) : null;
 }

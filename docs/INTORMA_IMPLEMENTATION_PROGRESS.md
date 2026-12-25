@@ -7,6 +7,132 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Massive Upgrade Gelombang Lanjutan — 25 Gelombang (2026-12-25)
+
+### Ringkasan Perubahan (Gelombang 1–25)
+
+- **Gelombang 1–5 — Widget Interaktif Bundling, Express & DP**:
+  - `src/components/ui/BundleShowcase.tsx` (kartu paket bundling hemat di `HomePage.tsx`)
+  - `src/components/ui/ExpressTierPicker.tsx` (pemilih kecepatan pengerjaan)
+  - `src/components/ui/InstallmentPreview.tsx` (simulasi DP 30/50/70/100% di `CalculatorPage.tsx`)
+- **Gelombang 6–10 — Utilitas Pre-press & Produksi**:
+  - `src/lib/color-hex-utils.ts` (HEX ↔ RGB ↔ CMYK + deteksi rich black)
+  - `src/lib/text-print-check.ts` (pengecek spasi ganda, tanda baca, kapital berlebihan, nomor HP pendek)
+  - `src/lib/font-size-distance.ts` (ukuran huruf minimum berdasarkan jarak pandang)
+  - `src/lib/file-name-cleaner.ts` (standarisasi nama file produksi)
+  - `src/lib/bleed-preset.ts` (preset bleed & safe margin percetakan)
+- **Gelombang 11–15 — Share Nota & Analitik Pelanggan**:
+  - `src/components/ui/OrderShareButton.tsx` (Web Share API + fallback clipboard di `NotaPage.tsx`, ikon `Send` dari `d2-icons.ts`)
+  - `src/lib/faq-quick-picks.ts`, `src/lib/review-insights.ts`, `src/lib/portal-summary.ts`
+- **Gelombang 16–20 — Intelijen Operasional Admin**:
+  - `src/lib/production-bottleneck.ts`, `src/lib/cashflow-summary.ts`, `src/lib/vendor-score.ts`, `src/lib/order-sla-risk.ts`, `src/lib/csv-safe.ts`
+- **Gelombang 21–25 — Tes, Verifikasi, Commit & Push**:
+  - Tes baru: `src/lib/upgrade-wave3-batch-b.test.ts`, `src/lib/upgrade-wave3-batch-cd.test.ts` (10 tes; sempat menemukan regex nomor pendek di `text-print-check.ts`, sudah diperbaiki dan seluruh 10/10 lulus).
+  - `npm run lint` (`tsc --noEmit`) → exit 0
+  - `npm test` → 1.291/1.292 pada eksekusi penuh + 10/10 pada eksekusi ulang tes target setelah perbaikan regex `text-print-check.ts` (0 gagal)
+  - `npm run build` (`build:web` + `build:api`) → exit 0
+
+### Belum terbukti
+
+- Uji visual interaktif pada perangkat fisik iOS Safari / Android Chrome belum dilakukan pada putaran ini.
+
+---
+
+## Massive Upgrade — 25 Gelombang Tambahan (2026-12-25)
+
+### Ringkasan Perubahan (Gelombang 1–25)
+
+- **Gelombang 1–5 — Mesin Harga & Estimasi**:
+  - `src/lib/promo-simulator.ts` (simulasi margin diskon promo, break-even qty, peringatan rugi/margin tipis)
+  - `src/lib/bundling-engine.ts` (paket bundling hemat UMKM/event/kemasan)
+  - `src/lib/express-tier.ts` (kalkulator biaya prioritas Reguler, Express 24 Jam, Kilat Hari Sama)
+  - `src/lib/bulk-quote-compare.ts` (tabel tier kuantitas grosir 10–500 pcs & penanda best value)
+  - `src/lib/payment-installment.ts` (skema DP 30/50/70/100% & sisa tagihan)
+  - Tes: `src/lib/pricing-upgrade-batch-a.test.ts` (5 tes)
+- **Gelombang 6–10 — Pre-press & Produksi Cetak**:
+  - `src/lib/artwork-validator.ts` (validator DPI efektif & kecocokan rasio aspek file cetak)
+  - `src/lib/banner-layout.ts` (tata letak mata ayam, selongsong, & estimasi berat spanduk)
+  - `src/lib/packaging-cost.ts` (estimasi biaya kemasan & bubble wrap)
+  - `src/lib/sheet-nesting.ts` (optimizer pcs per lembar A3+/Plano normal vs rotasi 90°)
+  - `src/lib/ink-coverage.ts` (estimasi konsumsi tinta mL & biaya)
+  - Tes: `src/lib/prepress-upgrade-batch-b.test.ts` (5 tes)
+- **Gelombang 11–15 — Customer Self-Service & Mobile UX**:
+  - `src/lib/order-checklist.ts` (checklist kesiapan file cetak)
+  - `src/components/ui/ArtworkChecklistModal.tsx` (modal/bottom-sheet checklist + cek DPI cepat)
+  - `src/components/ui/BulkTierTable.tsx` (grid tier harga grosir responsif)
+  - `src/lib/order-share-card.ts` (ringkasan teks pesanan siap bagikan)
+  - `src/lib/search-history.ts` (riwayat pencarian katalog di `localStorage`)
+  - Tes: `src/lib/customer-ux-batch-c.test.ts` (3 tes)
+- **Gelombang 16–20 — Admin Ops & Analitik**:
+  - `src/lib/deadline-alerts.ts` (klasifikasi urgensi deadline & skor prioritas antrean)
+  - `src/lib/daily-report.ts` (generator laporan harian WA siap kirim ke Owner)
+  - `src/lib/customer-segment.ts` (segmentasi VIP/Repeat/Aktif/Baru/Pasif)
+  - `src/lib/stock-forecast.ts` (ramalan habis stok & rekomendasi reorder)
+  - `src/lib/export-json-backup.ts` (snapshot JSON tervalidasi dengan checksum FNV-1a)
+  - Tes: `src/lib/admin-ops-batch-d.test.ts` (5 tes)
+- **Gelombang 21–24 — Integrasi UI & Polish Mobile**:
+  - `OrderPage.tsx`: tombol **Cek file** membuka `ArtworkChecklistModal`
+  - `CalculatorPage.tsx`: menampilkan `BulkTierTable` untuk layanan `per_unit`
+  - `CatalogPage.tsx`: chip **Riwayat cari** dari `search-history.ts` + tombol hapus
+  - `ScrollToTopButton.tsx` terpasang di `App.tsx` (di atas bottom nav dengan safe-area)
+- **Gelombang 25 — Verifikasi Penuh**:
+  - `npm run lint` (`tsc --noEmit`) → exit 0
+  - `npm test` → **1.282/1.282 lulus, 0 gagal** (exit 0)
+  - `npm run build` (`build:web` + `build:api`) → exit 0
+
+### Belum terbukti
+
+- Uji visual interaktif di perangkat fisik iOS Safari / Android Chrome untuk bottom-sheet modal baru, `BulkTierTable`, dan `ScrollToTopButton` belum dijalankan.
+- Perubahan belum di-commit/push ke GitHub.
+
+---
+
+## Upgrade & Perbaikan Mobile UI/UX — 10 Gelombang (2026-12-25)
+
+### Ringkasan Perubahan (Gelombang 1–10)
+
+1. **Gelombang 1 — Stacking overlay & modal mobile**:
+   - Menurunkan `z-[9999]` pada `MobileBottomNav.tsx` dan `AdminShell.tsx` (`admin-mobile-bottom-nav`) ke `z-40` agar tidak menutupi drawer (`z-[90]`), popover (`z-[70]`), `StudioModal` (`z-[95]`), `ConfirmationDialog` (`z-[100]`), `CommandPalette` (`z-[110]`), dan `Toast` (`z-[120]`).
+   - Memindahkan `StudioModal` dan `ConfirmationDialog` ke `createPortal(..., document.body)` dengan tampilan bottom-sheet di layar kecil, drag-handle indikator, safe-area inset bawah, body scroll lock, backdrop dismiss, dan tombol tutup `>= 44px`.
+   - Memperluas target sentuh tombol tutup `Toast.tsx` (`before:-inset-1.5`) serta posisi safe-area.
+2. **Gelombang 2 — Input mobile, drawer & bottom nav**:
+   - `Input.tsx`: `text-base sm:text-sm` mencegah auto-zoom iOS Safari saat fokus; dropdown `Select` dibatasi `max-h-[min(15rem,48dvh)]` dengan `overscroll-contain`.
+   - `Header.tsx`: drawer mobile dinaikkan ke `z-[90]`, padding bawah safe-area agar tema/WhatsApp tidak tertimpa, popover keranjang `z-[70]`.
+   - `MobileBottomNav.tsx`: label dinaikkan ke `text-[11px]` dengan kontras `--accent-on-soft` saat aktif dan umpan balik `active:scale-95`.
+   - Menambahkan tes penjaga `src/lib/mobile-overlay-stacking.test.ts` (4 tes).
+3. **Gelombang 3 — Chat mobile & balasan cepat**:
+   - `ChatPage.tsx`: tinggi kontainer dinamis berbasis `100dvh` agar kolom tulis tidak terdorong keluar layar di ponsel pendek.
+   - `ChatWorkspace.tsx`: `text-base sm:text-sm` pada composer, padding safe-area bawah, dan baris chip **balasan cepat** untuk pelanggan & admin saat composer kosong.
+4. **Gelombang 4 — Sticky CTA bar di Kalkulator & Order**:
+   - `CalculatorPage.tsx` & `OrderPage.tsx`: bilah sticky mobile (`md:hidden`) di atas bottom nav yang menampilkan estimasi/total langsung dan tombol aksi utama (`Pesan` / `Kirim Pesanan` + shortcut WhatsApp di kalkulator).
+5. **Gelombang 5 — Katalog, Lacak & Nota mobile**:
+   - `CatalogPage.tsx`: filter kategori horizontal scroll di mobile (`flex-nowrap overflow-x-auto sm:flex-wrap`) dan perluasan target sentuh `>= 44px` pada tombol salin tautan & favorit kartu.
+   - `TrackPage.tsx`: riwayat kode pesanan `Terakhir dicek` menjadi strip horizontal scroll dengan chip `comfort-target`.
+   - `NotaPage.tsx`: tombol kembali `min-h-11`, bar aksi responsif, dan perataan nomor referensi yang rapi di layar sempit.
+6. **Gelombang 6 — Fitur baru: Panduan Pilih Bahan (`PrintGuideModal`)**:
+   - Modul murni `src/lib/print-guide.ts` + tes `src/lib/print-guide.test.ts` (6 tes) untuk rekomendasi bahan cetak (Flexi 280/340/440, Vinyl, Chromo, Art Carton 260/310, DTF, Albatros) berdasarkan kebutuhan, lokasi indoor/outdoor, dan anggaran.
+   - Terintegrasi ke `CalculatorPage.tsx` dan `OrderPage.tsx` lewat `src/components/ui/PrintGuideModal.tsx`.
+7. **Gelombang 7 — Admin mobile & Command Palette**:
+   - `AdminShell.tsx`: menambahkan tombol ikon pencarian `CommandPalette` khusus mobile (`sm:hidden`, target sentuh `>= 44px`).
+   - `CommandPalette.tsx`: `z-[110]`, posisi aman terhadap keyboard virtual (`mt-[max(1rem,env(safe-area-inset-top))] sm:mt-[10vh]`), input `text-base sm:text-sm`, item `min-h-11`.
+8. **Gelombang 8 — Fitur baru: Pembentuk Pesan WhatsApp**:
+   - Modul murni `src/lib/wa-quote-builder.ts` + tes `src/lib/wa-quote-builder.test.ts` (5 tes) untuk konfirmasi pesanan, info siap ambil, pengingat pembayaran, dan follow-up penawaran.
+9. **Gelombang 9 — Beranda & Footer**:
+   - `HomePage.tsx`: strip akses cepat `Pesanan terakhir` bagi pengunjung kembali yang memiliki riwayat di `localStorage`.
+   - `Footer.tsx`: padding bawah `pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]` agar aman dari indikator home iOS/Android dan bottom nav.
+10. **Gelombang 10 — Verifikasi penuh**:
+    - `node scripts/recovery/restore-mutations.mjs --check` → `tidak ada sisa mutasi.` (exit 0)
+    - `npm run lint` (`tsc --noEmit`) → exit 0
+    - `npm test` → **1.264/1.264 lulus, 0 gagal** (exit 0)
+    - `npm run build` (`build:web` + `build:api`) → exit 0 (`dist/` + `api/index.js` segar)
+
+### Belum terbukti
+
+- Uji visual interaktif di perangkat fisik iOS Safari / Android Chrome (termasuk perilaku keyboard virtual, safe-area notch/home indicator nyata, dan animasi bottom-sheet) belum dijalankan pada putaran ini.
+- Perubahan belum di-commit/push ke remote GitHub karena menunggu konfirmasi pemilik repositori.
+
+---
+
 ## Redesain beranda: pencarian cepat + pintasan (2026-12-19)
 
 ### Permintaan

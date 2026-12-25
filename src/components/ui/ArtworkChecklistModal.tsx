@@ -1,0 +1,177 @@
+import { useState } from 'react';
+import { CheckCircle2, FileCheck2, ShieldAlert } from './d2-icons';
+import { StudioModal } from './StudioModal';
+import { Button } from './Button';
+import { ARTWORK_CHECKLIST_ITEMS, artworkChecklistProgress } from '../../lib/order-checklist';
+import { validateArtworkResolution } from '../../lib/artwork-validator';
+
+interface ArtworkChecklistModalProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalProps) {
+  const [checked, setChecked] = useState<string[]>(['format', 'typo']);
+  const [pixelW, setPixelW] = useState('2400');
+  const [pixelH, setPixelH] = useState('1600');
+  const [printW, setPrintW] = useState('30');
+  const [printH, setPrintH] = useState('20');
+  const [largeFormat, setLargeFormat] = useState(false);
+
+  const toggle = (id: string) => {
+    setChecked((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const progress = artworkChecklistProgress(checked);
+  const dpiCheck = validateArtworkResolution({
+    pixelWidth: Number(pixelW) || 0,
+    pixelHeight: Number(pixelH) || 0,
+    printWidthCm: Number(printW) || 1,
+    printHeightCm: Number(printH) || 1,
+    isLargeFormat: largeFormat,
+  });
+
+  return (
+    <StudioModal
+      open={open}
+      onClose={onClose}
+      eyebrow="Cek cepat sebelum upload"
+      title="Checklist kesiapan file"
+      maxWidthClass="max-w-lg"
+      footer={
+        <Button size="sm" onClick={onClose}>
+          Selesai &amp; lanjut pesan
+        </Button>
+      }
+    >
+      <div className="space-y-5">
+        {/* Progress bar */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-medium text-[var(--text-primary)]">
+              Progres kesiapan ({progress.checked}/{progress.total})
+            </span>
+            <span
+              className={`font-mono font-semibold ${
+                progress.criticalReady ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'
+              }`}
+            >
+              {progress.percent}%
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+            <div
+              className="h-full rounded-full bg-[image:var(--gradient-brand)] transition-all duration-300"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Checklist items */}
+        <ul className="space-y-2">
+          {ARTWORK_CHECKLIST_ITEMS.map((item) => {
+            const isChecked = checked.includes(item.id);
+            return (
+              <li key={item.id}>
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--border-strong)]">
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => toggle(item.id)}
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+                      {item.label}
+                      {item.critical && (
+                        <span className="rounded-full bg-[var(--accent-soft)] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[var(--accent-on-soft)]">
+                          Wajib
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-[var(--text-muted)]">{item.hint}</span>
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Quick DPI Estimator */}
+        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)]">
+              <FileCheck2 aria-hidden="true" className="size-3.5 text-[var(--accent-on-soft)]" />
+              Cek cepat ketajaman gambar (DPI)
+            </p>
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={largeFormat}
+                onChange={(e) => setLargeFormat(e.target.checked)}
+              />
+              Spanduk besar
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+            <label className="space-y-1">
+              <span className="text-[10px] text-[var(--text-muted)]">Lebar (px)</span>
+              <input
+                type="number"
+                value={pixelW}
+                onChange={(e) => setPixelW(e.target.value)}
+                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] text-[var(--text-muted)]">Tinggi (px)</span>
+              <input
+                type="number"
+                value={pixelH}
+                onChange={(e) => setPixelH(e.target.value)}
+                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] text-[var(--text-muted)]">Cetak L (cm)</span>
+              <input
+                type="number"
+                value={printW}
+                onChange={(e) => setPrintW(e.target.value)}
+                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] text-[var(--text-muted)]">Cetak T (cm)</span>
+              <input
+                type="number"
+                value={printH}
+                onChange={(e) => setPrintH(e.target.value)}
+                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 font-mono text-base sm:text-xs"
+              />
+            </label>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-md bg-[var(--bg)] px-3 py-2 text-xs">
+            {dpiCheck.readyToPrint ? (
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--success)]" />
+            ) : (
+              <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--warning)]" />
+            )}
+            <div className="space-y-0.5">
+              <p className="font-medium text-[var(--text-primary)]">
+                Hasil: <span className="font-mono">{dpiCheck.effectiveDpi} DPI</span> ({dpiCheck.quality})
+              </p>
+              {dpiCheck.warnings.length > 0 ? (
+                <p className="text-[11px] text-[var(--text-muted)]">{dpiCheck.warnings[0]}</p>
+              ) : (
+                <p className="text-[11px] text-[var(--text-muted)]">Aman untuk ukuran cetak yang dimasukkan.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </StudioModal>
+  );
+}

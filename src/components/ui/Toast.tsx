@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="no-print fixed inset-x-4 bottom-20 md:inset-x-auto md:bottom-5 md:right-5 z-50 flex md:w-full md:max-w-sm flex-col gap-2 pointer-events-none"
+        className="no-print fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:inset-x-auto md:bottom-5 md:right-5 z-[120] flex md:w-full md:max-w-sm flex-col gap-2 pointer-events-none"
       >
         {toasts.map((toast) => (
           <div
@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => dismiss(toast.id)}
               aria-label="Tutup notifikasi"
-              className="shrink-0 rounded p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              className="comfort-target relative inline-flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] before:absolute before:-inset-1.5 before:content-[''] cursor-pointer"
             >
               <X className="size-3.5" />
             </button>

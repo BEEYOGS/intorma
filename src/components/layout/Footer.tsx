@@ -30,7 +30,7 @@ export function Footer() {
 
   return (
     <footer className="no-print relative overflow-hidden border-t border-[var(--border)] bg-[var(--bg-subtle)]">
-      <div className="shell relative pb-28 pt-14 md:pb-16 md:pt-20">
+      <div className="shell relative pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-14 md:pb-16 md:pt-20">
         <div className="grid grid-cols-2 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="col-span-2 lg:col-span-5">
             <AppLink href="/" aria-label="in.torma beranda" className="relative inline-flex items-center before:absolute before:-inset-y-3 before:inset-x-0 before:content-['']">

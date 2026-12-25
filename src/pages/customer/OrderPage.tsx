@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, CheckCircle2, Minus, Plus, Tag, X } from '../../components/ui/d2-icons';
+import { ArrowRight, Check, CheckCircle2, Minus, Plus, Sparkles, Tag, X } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
@@ -31,6 +31,8 @@ import { FileUploadZone } from '../../components/ui/FileUploadZone';
 import { GeistCalendar } from '../../components/ui/GeistCalendar';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { GeistSection } from '../../components/ui/GeistGrid';
+import { PrintGuideModal } from '../../components/ui/PrintGuideModal';
+import { ArtworkChecklistModal } from '../../components/ui/ArtworkChecklistModal';
 import { useToast } from '../../components/ui/Toast';
 import {
   clearOrderDraft,
@@ -143,6 +145,8 @@ export function OrderPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [errors, setErrors] = useState<OrderErrors>({});
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [checklistOpen, setChecklistOpen] = useState(false);
 
   // Simpan draf otomatis (debounce 900 ms) hanya setelah ada isian berarti,
   // supaya pengunjung yang sekadar melihat tidak meninggalkan data.
@@ -477,8 +481,8 @@ export function OrderPage() {
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)]">
-          <form onSubmit={handleSubmit} className="shell py-8 md:py-10" noValidate>
+        <section className="bg-[var(--bg-subtle)] pb-24 md:pb-0">
+          <form id="order-form" onSubmit={handleSubmit} className="shell py-8 md:py-10" noValidate>
             {showRestoreBanner && draftNotice !== null && (
               <div
                 role="status"
@@ -504,13 +508,31 @@ export function OrderPage() {
               <div className="lg:col-span-7 space-y-6">
                 {/* Step 1: Service & Specs */}
                 <section id="order-spec" tabIndex={-1} className="card space-y-5 p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
-                  <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                     <h2 className="font-display text-base font-semibold">
                       01. Layanan &amp; Spesifikasi
                     </h2>
-                    <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
-                      ± {service.days} hari
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setGuideOpen(true)}
+                        className="chip comfort-target h-8 px-2.5 text-[11px] cursor-pointer"
+                      >
+                        <Sparkles aria-hidden="true" className="size-3 text-[var(--accent-on-soft)]" />
+                        <span>Panduan bahan</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChecklistOpen(true)}
+                        className="chip comfort-target h-8 px-2.5 text-[11px] cursor-pointer"
+                      >
+                        <CheckCircle2 aria-hidden="true" className="size-3 text-[var(--success)]" />
+                        <span>Cek file</span>
+                      </button>
+                      <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                        ± {service.days} hari
+                      </span>
+                    </div>
                   </div>
 
                   <FormField id="order-service" label="Pilih Layanan" required>
@@ -1022,6 +1044,36 @@ export function OrderPage() {
           </form>
         </section>
       </main>
+
+      {/* Sticky Mobile Total & Submit Bar */}
+      <div
+        data-testid="order-mobile-cta-bar"
+        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl shadow-[0_-6px_20px_rgba(0,0,0,0.08)] md:hidden"
+      >
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              Total Tagihan
+            </p>
+            <p className="truncate font-mono text-base font-semibold tabular-nums text-[var(--accent)]">
+              {finalTotal != null ? rupiah(finalTotal) : 'Sesuai brief'}
+            </p>
+          </div>
+          <Button type="submit" form="order-form" size="md" loading={submitting}>
+            <span>Kirim Pesanan</span>
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      <PrintGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onSelectService={(id) => {
+          if (services.some((s) => s.id === id)) handleServiceChange(id);
+        }}
+      />
+      <ArtworkChecklistModal open={checklistOpen} onClose={() => setChecklistOpen(false)} />
 
       <Footer />
     </div>

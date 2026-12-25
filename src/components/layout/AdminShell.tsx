@@ -378,7 +378,7 @@ export function AdminShell({
 
       {/* Mobile Sidebar Overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-[90] flex lg:hidden">
           <div
             className="fixed inset-0 bg-black/70"
             onClick={() => setSidebarOpen(false)}
@@ -426,6 +426,14 @@ export function AdminShell({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
+              aria-label="Cari halaman atau alat admin"
+              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-1 before:content-[''] sm:hidden cursor-pointer"
+            >
+              <Search aria-hidden="true" className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
               aria-label="Cari perintah admin (Ctrl K)"
               className="hidden h-8 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer before:absolute before:inset-y-[-6px] before:inset-x-0 before:content-[''] relative"
             >
@@ -450,7 +458,7 @@ export function AdminShell({
             <nav
               aria-label="Navigasi bawah admin seluler"
               data-testid="admin-mobile-bottom-nav"
-              className="no-print fixed bottom-0 left-0 right-0 z-[9999] lg:hidden border-t border-[var(--border)] bg-[var(--bg)]/92 backdrop-blur-xl"
+              className="no-print fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-xl"
               style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
             >
               <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">
