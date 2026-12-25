@@ -1111,8 +1111,15 @@ html[data-comfort="1"] .comfort-target {
   animation: badge-pop 280ms var(--motion-ease);
 }
 
+/*
+ * JANGAN pakai fill-mode `both`/`forwards` di sini. Keyframe akhir `rise-in`
+ * adalah `transform: translateY(0)`; dengan `both`, transform itu dipertahankan
+ * setelah animasi selesai, sehingga `.route-enter` menjadi containing block
+ * bagi semua `.fixed` di dalamnya. Akibatnya modal/drawer terpusat di tinggi
+ * seluruh dokumen (bukan viewport) dan bisa terbuka di luar layar.
+ */
 .route-enter {
-  animation: rise-in 380ms var(--motion-ease) both;
+  animation: rise-in 380ms var(--motion-ease) backwards;
 }
 
 .live-dot {

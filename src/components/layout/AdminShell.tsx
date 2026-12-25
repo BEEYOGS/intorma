@@ -388,9 +388,9 @@ export function AdminShell({
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Tutup menu admin"
-              className="absolute right-3 top-3 z-10 inline-flex size-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-2 before:content-['']"
+              className="comfort-target absolute right-3 top-3 z-10 inline-flex size-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-2 before:content-['']"
             >
-              <X className="size-4" />
+              <X className="size-7" />
             </button>
             {navContent}
           </aside>
@@ -405,9 +405,9 @@ export function AdminShell({
               type="button"
               onClick={() => setSidebarOpen(true)}
               aria-label="Buka navigasi admin"
-              className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)] before:absolute before:-inset-1 before:content-[''] lg:hidden"
+              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)] before:absolute before:-inset-1 before:content-[''] lg:hidden"
             >
-              <Menu className="size-4" />
+              <Menu className="size-5" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
               <span className="text-[var(--text-muted)] hidden sm:inline">Admin</span>

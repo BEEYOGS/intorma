@@ -1526,8 +1526,8 @@ export function AdminOrdersPage() {
                 <h2 id="drawer-create-order-title" className="text-lg font-semibold tracking-tight">Buat Pesanan Baru</h2>
                 <p className="mt-1 text-xs text-[var(--text-muted)]">Untuk order WhatsApp / datang ke toko. Tetap masuk ke alur tracking yang sama.</p>
               </div>
-              <button type="button" onClick={() => setShowCreate(false)} className="rounded-md border border-[var(--border)] p-2 hover:bg-[var(--surface-hover)] cursor-pointer" aria-label="Tutup">
-                <X className="size-4" />
+              <button type="button" onClick={() => setShowCreate(false)} aria-label="Tutup drawer buat order" className="comfort-target rounded-md p-2 size-5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer">
+                <X className="size-5" />
               </button>
             </div>
 
@@ -1590,8 +1590,8 @@ export function AdminOrdersPage() {
               </div>
 
               <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
-                <Button type="button" variant="secondary" onClick={() => setShowCreate(false)}>Batal</Button>
-                <Button type="submit" loading={creating}>
+                <Button type="button" variant="secondary" size="md" comfort-target onClick={() => setShowCreate(false)}>Batal</Button>
+                <Button type="submit" size="md" loading={creating}>
                   <Check className="size-4" />
                   <span>Buat Order</span>
                 </Button>
@@ -1635,15 +1635,15 @@ export function AdminOrdersPage() {
                 <button
                   type="button"
                   onClick={() => setActiveOrder(null)}
-                  aria-label="Tutup panel pesanan"
-                  className="comfort-target rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                  aria-label="Tutup drawer pesanan aktif"
+                  className="comfort-target rounded-md p-2 size-5 text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  <X className="size-4" />
+                  <X className="size-5" />
                 </button>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <Button type="submit" form="order-edit-form" size="sm" loading={savingOrder}>
-                  <Check className="size-3.5" />
+                <Button type="submit" form="order-edit-form" size="md" loading={savingOrder}>
+                  <Check className="size-4" />
                   <span>Simpan</span>
                 </Button>
                 <a
@@ -1653,16 +1653,16 @@ export function AdminOrdersPage() {
                   )}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="comfort-target inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
+                  className="comfort-target inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
                 >
                   <span>Chat WA</span>
-                  <ExternalLink className="size-3.5" />
+                  <ExternalLink className="size-4" />
                 </a>
                 <AppLink
                   href={`/nota/${activeOrder.code}`}
-                  className="comfort-target inline-flex min-h-9 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
+                  className="comfort-target inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs font-medium transition-colors hover:bg-[var(--surface-hover)]"
                 >
-                  <Receipt className="size-3.5" />
+                  <Receipt className="size-4" />
                   <span>Nota</span>
                 </AppLink>
               </div>

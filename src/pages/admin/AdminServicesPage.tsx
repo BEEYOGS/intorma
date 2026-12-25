@@ -712,10 +712,10 @@ export function AdminServicesPage() {
               </div>
 
               <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
-                <Button variant="secondary" type="button" onClick={() => setModalOpen(false)}>
+                <Button variant="secondary" size="md" comfort-target type="button" onClick={() => setModalOpen(false)}>
                   Batal
                 </Button>
-                <Button type="submit" loading={saving}>
+                <Button type="submit" size="md" comfort-target loading={saving}>
                   {editingService ? 'Simpan Perubahan' : 'Buat Layanan'}
                 </Button>
               </div>
