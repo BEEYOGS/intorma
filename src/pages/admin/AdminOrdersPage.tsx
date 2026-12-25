@@ -48,6 +48,8 @@ import {
 import { STATUS_META, STATUSES, allowedStatuses } from '../../lib/status';
 import { computeOrderMetrics } from '../../lib/analytics';
 import { productionProgress } from '../../lib/production';
+import { detectProductionBottleneck } from '../../lib/production-bottleneck';
+import { buildDailyOwnerReport } from '../../lib/daily-report';
 import { qcCompletionBlocker, qcMetrics } from '../../lib/qc';
 import { workflowCompletionBlocker, workflowMetrics } from '../../lib/workflow';
 import { useLiveNow } from '../../lib/use-live-now';
@@ -430,6 +432,37 @@ export function AdminOrdersPage() {
     [orders],
   );
 
+  const bottleneck = useMemo(
+    () => detectProductionBottleneck(orders.map((order) => order.status)),
+    [orders],
+  );
+
+  const handleCopyDailyReport = async () => {
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const newOrders = orders.filter((order) => order.created_at.slice(0, 10) === todayKey).length;
+    const completedOrders = orders.filter((order) => order.status === 'selesai').length;
+    const paidRevenue = orders
+      .filter((order) => order.paid && order.status !== 'batal')
+      .reduce((sum, order) => sum + (order.price ?? 0), 0);
+    const unpaidBalance = orders
+      .filter((order) => !order.paid && order.status !== 'batal')
+      .reduce((sum, order) => sum + (order.price ?? 0), 0);
+    const report = buildDailyOwnerReport({
+      dateLabel: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+      newOrders,
+      completedOrders,
+      paidRevenue,
+      unpaidBalance,
+      overdueCount: deadlineWatch.overdue,
+    });
+    const res = await copyText(report);
+    if (res.ok) {
+      showToast('Laporan harian WA disalin.', 'success');
+    } else {
+      showToast(copyFailureMessage('laporan harian', res), 'error');
+    }
+  };
+
   const applyDateQuery = (value: string) => {
     setDateQuery(value);
     setDatePreset('');
@@ -704,7 +737,7 @@ export function AdminOrdersPage() {
             aria-label="Tampilan tabel"
             title="Tampilan tabel"
             aria-pressed={viewMode === 'table'}
-            className={`inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors sm:px-2.5 ${
+            className={`comfort-target relative inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] sm:px-2.5 ${
               viewMode === 'table'
                 ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -719,7 +752,7 @@ export function AdminOrdersPage() {
             aria-label="Tampilan papan produksi"
             title="Tampilan papan produksi"
             aria-pressed={viewMode === 'board'}
-            className={`inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors sm:px-2.5 ${
+            className={`comfort-target relative inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] sm:px-2.5 ${
               viewMode === 'board'
                 ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -764,6 +797,33 @@ export function AdminOrdersPage() {
                 <AnimatedRupiah value={metrics.revenue} />
               </p>
             </div>
+          </div>
+
+          {/* Bottleneck Produksi & Laporan Harian WA */}
+          <div className="flex flex-col gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+              <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                Beban antrean
+              </span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {bottleneck.totalActive} aktif
+                {bottleneck.bottleneckStage ? ` · terpadat: ${bottleneck.bottleneckStage}` : ''}
+              </span>
+              {bottleneck.revisionRatioPercent > 0 && (
+                <span className="font-mono text-[11px] text-[var(--warning-fg)]">
+                  revisi {bottleneck.revisionRatioPercent}%
+                </span>
+              )}
+              {bottleneck.overloaded && (
+                <span className="rounded-full bg-[var(--danger)]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger-fg)]">
+                  Overload
+                </span>
+              )}
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => void handleCopyDailyReport()}>
+              <Copy aria-hidden="true" className="size-3.5" />
+              <span>Salin Laporan WA</span>
+            </Button>
           </div>
 
           {/* Pita fokus: membantu studio memprioritaskan pesanan yang mepet tenggat. */}
