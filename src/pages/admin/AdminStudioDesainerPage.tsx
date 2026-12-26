@@ -12,6 +12,7 @@ import {
 } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { BrandAppIcon } from '../../components/admin/BrandAppIcon';
+import { MockupProdukComposer } from '../../components/admin/MockupProdukComposer';
 import { QuickCanvasComposer } from '../../components/admin/QuickCanvasComposer';
 import { AppLink } from '../../lib/router';
 import { copyText } from '../../lib/clipboard';
@@ -42,7 +43,7 @@ interface PngAssetItem {
   license: string;
 }
 
-type StudioTab = 'browser' | 'composer' | 'tools' | 'engine' | 'assets';
+type StudioTab = 'browser' | 'composer' | 'mockup' | 'tools' | 'engine' | 'assets';
 type ViewportMode = 'full' | 'tablet' | 'mobile';
 
 export function AdminStudioDesainerPage() {
@@ -223,6 +224,7 @@ export function AdminStudioDesainerPage() {
             {([
               { id: 'browser', label: 'Search & App PC' },
               { id: 'composer', label: 'Kanvas Mini' },
+              { id: 'mockup', label: 'Mockup Produk' },
               { id: 'tools', label: `All Tools (${DESIGNER_APPS.length + INTERNAL_STUDIO_TOOLS.length})` },
               { id: 'engine', label: 'Designer Engine' },
               { id: 'assets', label: `Aset PNG (${pngAssets.length})` },
@@ -597,6 +599,9 @@ export function AdminStudioDesainerPage() {
 
         {/* 1B. NATIVE QUICK CANVAS COMPOSER */}
         {tab === 'composer' && <QuickCanvasComposer assets={pngAssets} />}
+
+        {/* 1C. CLIENT PROOF PRODUCT MOCKUP GENERATOR */}
+        {tab === 'mockup' && <MockupProdukComposer assets={pngAssets} />}
 
         {/* 2. ALL TOOLS IN APP (Built-in + Open Source Launcher) */}
         {tab === 'tools' && (
