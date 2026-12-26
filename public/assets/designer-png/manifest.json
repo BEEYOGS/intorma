@@ -1,0 +1,82 @@
+[
+  {
+    "file": "badge-promo.png",
+    "url": "/assets/designer-png/badge-promo.png",
+    "title": "Badge Promo Spesial",
+    "category": "Label",
+    "width": 600,
+    "height": 600,
+    "bytes": 40646,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "badge-best-seller.png",
+    "url": "/assets/designer-png/badge-best-seller.png",
+    "title": "Badge Best Seller",
+    "category": "Label",
+    "width": 600,
+    "height": 600,
+    "bytes": 41877,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "ribbon-sale.png",
+    "url": "/assets/designer-png/ribbon-sale.png",
+    "title": "Pita Diskon / Sale",
+    "category": "Ribbon",
+    "width": 800,
+    "height": 260,
+    "bytes": 10062,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "badge-gratis-ongkir.png",
+    "url": "/assets/designer-png/badge-gratis-ongkir.png",
+    "title": "Stiker Gratis Ongkir",
+    "category": "Label",
+    "width": 720,
+    "height": 260,
+    "bytes": 15869,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "badge-new-arrival.png",
+    "url": "/assets/designer-png/badge-new-arrival.png",
+    "title": "Badge New Arrival",
+    "category": "Label",
+    "width": 600,
+    "height": 600,
+    "bytes": 27578,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "stamp-original.png",
+    "url": "/assets/designer-png/stamp-original.png",
+    "title": "Stempel 100% Original",
+    "category": "Stamp",
+    "width": 600,
+    "height": 600,
+    "bytes": 34953,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "frame-gold-corner.png",
+    "url": "/assets/designer-png/frame-gold-corner.png",
+    "title": "Bingkai Sudut Emas",
+    "category": "Frame",
+    "width": 800,
+    "height": 800,
+    "bytes": 5545,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "stamp-siap-cetak.png",
+    "url": "/assets/designer-png/stamp-siap-cetak.png",
+    "title": "Stamp Siap Cetak ACC",
+    "category": "Stamp",
+    "width": 720,
+    "height": 320,
+    "bytes": 31957,
+    "license": "CC0 (Open Source lokal in.torma)"
+  }
+]
