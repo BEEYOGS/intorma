@@ -5,6 +5,7 @@ import { Footer } from '../../components/layout/Footer';
 import { useApp } from '../../lib/router';
 import { prependUnique, STORAGE_KEYS } from '../../lib/local-store';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
+import { STUDIO_BUNDLES, calculateBundleQuote } from '../../lib/bundling-engine';
 import {
   calculateQuote,
   clampCountInput,
@@ -88,6 +89,12 @@ export function OrderPage() {
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null);
 
   const queryParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const selectedBundle = useMemo(() => {
+    const paketId = queryParams.get('paket');
+    if (!paketId) return null;
+    const pkg = STUDIO_BUNDLES.find((b) => b.id === paketId);
+    return pkg ? { pkg, quote: calculateBundleQuote(pkg) } : null;
+  }, [queryParams]);
   const initialServiceId = useMemo(() => {
     const param = queryParams.get('layanan');
     if (param && services.some((s) => s.id === param)) return param;
@@ -506,6 +513,53 @@ export function OrderPage() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Form Column */}
               <div className="lg:col-span-7 space-y-6">
+                {selectedBundle && (
+                  <div className="relative overflow-hidden rounded-2xl rounded-bl-none border border-[var(--accent)]/60 bg-[#0b0b0f] p-5 text-zinc-100">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent"
+                    />
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                          Paket dipilih · Hemat {selectedBundle.quote.savingsPercent}%
+                        </p>
+                        <h3 className="mt-1 font-display text-lg font-semibold tracking-tight text-white">
+                          {selectedBundle.pkg.name}
+                        </h3>
+                        <p className="mt-0.5 text-xs text-zinc-400">{selectedBundle.pkg.tagline}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono text-[11px] tabular-nums text-zinc-500 line-through">
+                          {rupiah(selectedBundle.quote.normalTotal)}
+                        </p>
+                        <p className="font-display text-xl font-bold tabular-nums text-[var(--accent)]">
+                          {rupiah(selectedBundle.quote.bundleTotal)}
+                        </p>
+                      </div>
+                    </div>
+                    <ul className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.08] pt-3">
+                      {selectedBundle.pkg.items.map((item) => (
+                        <li
+                          key={item.label}
+                          className="rounded-md rounded-bl-none border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-zinc-200"
+                        >
+                          {item.label}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-400">
+                      <span>Hemat <strong className="text-white">{rupiah(selectedBundle.quote.discountAmount)}</strong> dibanding pesan satuan.</span>
+                      <AppLink
+                        href={'/order?layanan=' + encodeURIComponent(serviceId)}
+                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 hover:text-white"
+                      >
+                        Lepas paket
+                      </AppLink>
+                    </div>
+                  </div>
+                )}
+
                 {/* Step 1: Service & Specs */}
                 <section id="order-spec" tabIndex={-1} className="card space-y-5 p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">

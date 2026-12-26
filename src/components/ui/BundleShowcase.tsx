@@ -125,7 +125,7 @@ export function BundleShowcase() {
 
                 {/* Cohesive Brand CTA (signature shape: rounded-bl-none) */}
                 <AppLink
-                  href={`/order?layanan=${encodeURIComponent(primaryService)}`}
+                  href={`/order?layanan=${encodeURIComponent(primaryService)}&paket=${encodeURIComponent(pkg.id)}`}
                   className={`relative mt-7 inline-flex min-h-11 w-full items-center justify-between rounded-lg rounded-bl-none px-4 text-[13px] font-semibold transition-all duration-200 ${
                     featured
                       ? 'bg-[var(--accent)] text-[var(--on-accent)] hover:opacity-90'
