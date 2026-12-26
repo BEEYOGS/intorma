@@ -255,12 +255,12 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
         aria-label={ariaLabel}
         onClick={() => !disabled && setOpen((v) => !v)}
         onKeyDown={handleKeyDown}
-        className={`flex w-full items-center justify-between gap-2 rounded-md border bg-[var(--bg)] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${paddingCls} ${
+        className={`flex w-full items-center justify-between gap-2 rounded-md rounded-bl-none border bg-[var(--bg)] dark:bg-[#08080b] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${paddingCls} ${
           hasError
             ? 'border-[var(--danger)]'
             : open
               ? 'border-[var(--accent)]'
-              : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+              : 'border-[var(--border)] dark:border-white/[0.1] hover:border-[var(--border-strong)]'
         }`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
@@ -292,7 +292,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
               ? { top: position.top, left: position.left, width: position.width }
               : { top: 0, left: 0, visibility: 'hidden' }
           }
-          className="fixed z-[80] max-h-[min(15rem,48dvh)] overflow-y-auto overscroll-contain rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+          className="fixed z-[80] max-h-[min(15rem,48dvh)] overflow-y-auto overscroll-contain rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg)] dark:bg-[#0a0a0d] p-1 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6)]"
         >
           {parsedOptions.map((opt, idx) => {
             const isSelected = opt.value === currentValue;
@@ -306,7 +306,7 @@ export const Select = React.forwardRef<HTMLButtonElement, GeistSelectProps>(func
                 disabled={opt.disabled}
                 onMouseEnter={() => setHighlightIndex(idx)}
                 onClick={() => !opt.disabled && commitValue(opt.value)}
-                className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors ${
+                className={`flex w-full items-center justify-between gap-2 rounded-md rounded-bl-none px-2.5 py-2 text-left transition-colors ${
                   size === 'sm' ? 'text-xs' : 'text-sm'
                 } ${
                   opt.disabled
