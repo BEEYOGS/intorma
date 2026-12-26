@@ -28,6 +28,7 @@ const ADMIN_LINKS = [
   { href: '/admin/owner', label: 'Ruang Pemilik', Icon: Crown },
   { href: '/admin/engine', label: 'High Engine System', Icon: ServerCog },
   { href: '/admin/autopilot', label: 'Autopilot v2', Icon: Crown },
+  { href: '/admin/milestone-200', label: 'Wave 200 Hub', Icon: Crown },
   { href: '/admin', label: 'Pesanan', Icon: ClipboardList },
   { href: '/admin/pembayaran', label: 'Pembayaran', Icon: CreditCard },
   { href: '/admin/kasir', label: 'Tutup Kasir & QC', Icon: CheckSquare },
