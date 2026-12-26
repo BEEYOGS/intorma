@@ -1,0 +1,213 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Send } from '../../../src/components/ui/d2-icons';
+import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
+import { Select } from '../../../src/components/ui/Input';
+import { computeDynamicSlaPromise } from '../../../src/lib/smart-sla-engine';
+import { simulateMarginBands } from '../../../src/lib/margin-optimizer';
+import { computeRfmScore } from '../../../src/lib/rfm-engine';
+import { forecastWeeklyCapacity } from '../../../src/lib/capacity-forecast';
+import { groupJobsByMedia } from '../../../src/lib/production-batcher';
+import { buildOwnerDailyDigest } from '../../../src/lib/whatsapp-digest';
+import { type PriorityTier } from '../../../src/lib/rush-surcharge';
+import { rupiah } from '../../../src/lib/format';
+
+export default function AdminAutopilotPage() {
+  const [queueCount, setQueueCount] = useState('14');
+  const [dailyCap, setDailyCap] = useState('6');
+  const [priority, setPriority] = useState<PriorityTier>('reguler');
+
+  const [hpp, setHpp] = useState('45000');
+
+  const [rfmDays, setRfmDays] = useState('18');
+  const [rfmFreq, setRfmFreq] = useState('9');
+  const [rfmSpend, setRfmSpend] = useState('5200000');
+
+  const [sending, setSending] = useState(false);
+  const [sentNote, setSentNote] = useState('');
+
+  const sla = useMemo(
+    () => computeDynamicSlaPromise({ activeQueueOrders: Number(queueCount) || 0, dailyCapacity: Number(dailyCap) || 6, priority }),
+    [queueCount, dailyCap, priority],
+  );
+  const bands = useMemo(() => simulateMarginBands(Number(hpp) || 0), [hpp]);
+  const rfm = useMemo(
+    () => computeRfmScore({ daysSinceLastOrder: Number(rfmDays) || 0, orderCount: Number(rfmFreq) || 0, totalSpent: Number(rfmSpend) || 0 }),
+    [rfmDays, rfmFreq, rfmSpend],
+  );
+  const forecast = useMemo(() => forecastWeeklyCapacity([5, 6, 9, 7, 8, 4], Number(dailyCap) || 6), [dailyCap]);
+  const batches = useMemo(
+    () =>
+      groupJobsByMedia([
+        { code: 'INT-261201', media: 'Flexi 340g', areaM2: 3.0 },
+        { code: 'INT-261202', media: 'Stiker Vinyl A3+', areaM2: 0.9 },
+        { code: 'INT-261203', media: 'Flexi 340g', areaM2: 4.5 },
+        { code: 'INT-261204', media: 'Korcin 440g', areaM2: 8.0 },
+        { code: 'INT-261205', media: 'Stiker Vinyl A3+', areaM2: 1.5 },
+      ]),
+    [],
+  );
+
+  const digestText = useMemo(
+    () =>
+      buildOwnerDailyDigest({
+        dateLabel: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+        revenueToday: 3_450_000,
+        ordersIn: Number(queueCount) || 0,
+        ordersPaid: Math.max(0, (Number(queueCount) || 0) - 3),
+        ordersOverdue: sla.confidence === 'KETAT' ? 2 : 0,
+        bottleneckLabel: forecast.overtimeDaysCount > 0 ? `${forecast.peakDay?.day} (${forecast.peakDay?.utilizationPercent}%)` : null,
+        lowStockItems: ['Flexi 340g'],
+      }),
+    [queueCount, sla.confidence, forecast],
+  );
+
+  const sendDigest = async () => {
+    setSending(true);
+    setSentNote('');
+    try {
+      const res = await fetch('/api/admin/wa/gowa/send', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${getNextAdminToken()}`,
+        },
+        body: JSON.stringify({ phone: '6289617607952', message: digestText }),
+      });
+      setSentNote(res.ok ? 'Digest berhasil dikirim ke WA Owner (089617607952)!' : `Gagal kirim (HTTP ${res.status}).`);
+    } catch {
+      setSentNote('Gagal menghubungi gateway WhatsApp.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <NextAdminShell title="Autopilot Engine v2">
+      <div className="space-y-6">
+        <div className="space-y-1">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent)]">
+            High Engine System v2
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">Autopilot Operasional Studio</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Dynamic SLA promise, elastisitas margin, RFM scoring, proyeksi kapasitas mingguan, batching bahan, &amp; kirim digest WA otomatis.
+          </p>
+        </div>
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          {/* 1. Dynamic SLA */}
+          <section className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold">1. Dynamic SLA Promise</h2>
+            <div className="grid grid-cols-3 gap-3">
+              <label className="text-xs text-[var(--text-muted)]">Antrean<input type="number" min={0} value={queueCount} onChange={(e) => setQueueCount(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+              <label className="text-xs text-[var(--text-muted)]">Kapasitas/hr<input type="number" min={1} value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+              <div>
+                <span className="mb-1 block text-xs text-[var(--text-muted)]">Prioritas</span>
+                <Select aria-label="Prioritas SLA" value={priority} onChange={(e) => setPriority(e.target.value as PriorityTier)}>
+                  <option value="reguler">Reguler</option>
+                  <option value="ekspres_24h">Ekspres</option>
+                  <option value="kilat_sameday">Kilat</option>
+                </Select>
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+              <div>
+                <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Janji Selesai Realistis</p>
+                <p className="mt-1 text-lg font-semibold text-[var(--accent)]">{sla.promiseLabel}</p>
+              </div>
+              <span className={`font-mono text-xs font-semibold ${sla.confidence === 'KETAT' ? 'text-[var(--danger-fg)]' : sla.confidence === 'SEDANG' ? 'text-amber-400' : 'text-emerald-400'}`}>
+                {sla.confidence}
+              </span>
+            </div>
+          </section>
+
+          {/* 2. RFM Scoring */}
+          <section className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold">2. Customer RFM Scoring (1–5)</h2>
+            <div className="grid grid-cols-3 gap-3">
+              <label className="text-xs text-[var(--text-muted)]">Recency (hr)<input type="number" min={0} value={rfmDays} onChange={(e) => setRfmDays(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+              <label className="text-xs text-[var(--text-muted)]">Frequency<input type="number" min={0} value={rfmFreq} onChange={(e) => setRfmFreq(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+              <label className="text-xs text-[var(--text-muted)]">Monetary<input type="number" min={0} value={rfmSpend} onChange={(e) => setRfmSpend(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+              <span className="font-mono text-sm">R:{rfm.r} · F:{rfm.f} · M:{rfm.m} (Total {rfm.total}/15)</span>
+              <span className="rounded-full bg-[var(--accent-soft)] px-3 py-0.5 font-mono text-xs font-semibold text-[var(--accent-on-soft)]">
+                {rfm.segment}
+              </span>
+            </div>
+          </section>
+
+          {/* 3. Margin Elasticity */}
+          <section className="card space-y-4 p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">3. Simulasi Elastisitas Margin</h2>
+              <input type="number" value={hpp} onChange={(e) => setHpp(e.target.value)} className="min-h-9 w-32 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 font-mono text-xs text-[var(--text-primary)]" aria-label="HPP dasar" />
+            </div>
+            <div className="space-y-1.5 text-xs">
+              {bands.map((b) => (
+                <div key={b.targetMarginPercent} className="flex items-center justify-between rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
+                  <span className="font-mono">Margin {b.targetMarginPercent}%</span>
+                  <span className="font-mono font-semibold text-[var(--accent)]">{rupiah(b.sellingPrice)}</span>
+                  <span className="text-[var(--text-muted)]">Ruang diskon ≤{b.maxPromoDiscountPercent}%</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 4. Weekly Capacity Forecast */}
+          <section className="card space-y-4 p-6">
+            <h2 className="text-base font-semibold">4. Proyeksi Kapasitas Mingguan</h2>
+            <div className="grid grid-cols-6 gap-2 text-center">
+              {forecast.days.map((d) => (
+                <div key={d.day} className={`rounded-md border p-2 ${d.needsOvertime ? 'border-amber-500/50 bg-amber-500/10' : 'border-[var(--border)] bg-[var(--bg)]'}`}>
+                  <p className="font-mono text-[10px] text-[var(--text-muted)]">{d.day}</p>
+                  <p className="mt-1 font-mono text-sm font-semibold">{d.projectedOrders}</p>
+                  <p className={`font-mono text-[10px] ${d.needsOvertime ? 'text-amber-400' : 'text-emerald-400'}`}>{d.utilizationPercent}%</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              Puncak: <strong>{forecast.peakDay?.day}</strong> ({forecast.peakDay?.utilizationPercent}%) · {forecast.overtimeDaysCount} hari berpotensi lembur.
+            </p>
+          </section>
+        </div>
+
+        {/* 5. Smart Job Batching */}
+        <section className="card space-y-3 p-6">
+          <h2 className="text-base font-semibold">5. Smart Job Batching (Hemat Ganti Roll)</h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {batches.map((g) => (
+              <div key={g.media} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs space-y-1">
+                <p className="font-semibold text-[var(--text-primary)]">{g.media}</p>
+                <p className="font-mono text-[var(--accent)]">{g.jobCount} order · {g.totalAreaM2} m²</p>
+                <p className="font-mono text-[10px] text-[var(--text-muted)]">{g.codes.join(', ')}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 6. Owner Digest WA Sender */}
+        <section className="card space-y-3 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-semibold">6. Kirim Digest Harian ke WA Owner</h2>
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => void sendDigest()}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60"
+            >
+              <Send className="size-3.5" aria-hidden="true" />
+              {sending ? 'Mengirim…' : 'Kirim via GoWA'}
+            </button>
+          </div>
+          <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
+            {digestText}
+          </pre>
+          {sentNote && <p className="text-xs font-medium text-emerald-400">{sentNote}</p>}
+        </section>
+      </div>
+    </NextAdminShell>
+  );
+}
