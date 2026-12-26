@@ -1514,3 +1514,15 @@ html[data-comfort="1"] .comfort-target {
   0% { transform: translateX(-120%) skewX(-14deg); }
   100% { transform: translateX(220%) skewX(-14deg); }
 }
+
+/* --- in.torma Signature Design System Shape Tokens --- */
+/* Rounded on top-left, top-right, bottom-right; sharp 90deg bottom-left. */
+.intorma-shape-card {
+  border-radius: 1rem 1rem 1rem 0;
+}
+.intorma-shape-btn {
+  border-radius: 0.5rem 0.5rem 0.5rem 0;
+}
+.intorma-shape-badge {
+  border-radius: 0.375rem 0.375rem 0.375rem 0;
+}

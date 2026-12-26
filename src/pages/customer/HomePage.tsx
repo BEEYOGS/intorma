@@ -233,7 +233,7 @@ export function HomePage() {
                 <form
                   role="search"
                   onSubmit={submitSearch}
-                  className="mt-5 flex w-full max-w-lg items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-sm)] transition-colors focus-within:border-[var(--accent)] sm:mt-7"
+                  className="mt-5 flex w-full max-w-lg items-center gap-2 rounded-xl rounded-bl-none border border-white/[0.12] bg-[#0a0a0d] p-1.5 shadow-[var(--shadow-sm)] transition-colors focus-within:border-[var(--accent)] sm:mt-7"
                 >
                   <Search aria-hidden="true" className="ml-2.5 size-4 shrink-0 text-[var(--text-muted)]" />
                   <input
@@ -244,13 +244,19 @@ export function HomePage() {
                     aria-label="Cari layanan"
                     className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] placeholder:text-[var(--text-muted)]"
                   />
-                  <button type="submit" className="btn btn-primary btn-sm shrink-0">
+                  <button
+                    type="submit"
+                    className="inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg rounded-bl-none bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90"
+                  >
                     Cari
                   </button>
                 </form>
 
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-6">
-                  <AppLink href="/order" className="btn btn-outline btn-sm">
+                  <AppLink
+                    href="/order"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg rounded-bl-none border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-zinc-100 transition-colors hover:border-[var(--accent)]/60 hover:bg-white/[0.08]"
+                  >
                     Mulai pesan
                     <ArrowRight aria-hidden="true" className="size-4" />
                   </AppLink>
@@ -418,14 +424,14 @@ export function HomePage() {
                         <div className="flex flex-wrap items-center gap-2.5 border-t border-white/[0.08] pt-4">
                           <AppLink
                             href={'/order?layanan=' + encodeURIComponent(activeHeroService.id)}
-                            className="inline-flex min-h-11 flex-1 items-center justify-between rounded-lg rounded-bl-none bg-zinc-50 px-4 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white sm:text-sm"
+                            className="inline-flex min-h-11 flex-1 items-center justify-between rounded-lg rounded-bl-none bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 sm:text-sm"
                           >
                             <span>Pesan layanan ini</span>
                             <ArrowUpRight aria-hidden="true" className="size-4" />
                           </AppLink>
                           <AppLink
                             href="/kalkulator"
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg rounded-bl-none border border-white/15 bg-white/[0.03] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/30 hover:bg-white/[0.08] sm:text-sm"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg rounded-bl-none border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-[var(--accent)]/60 hover:bg-white/[0.08] sm:text-sm"
                           >
                             Kalkulator
                           </AppLink>
@@ -445,10 +451,10 @@ export function HomePage() {
                   <li key={action.href}>
                     <AppLink
                       href={action.href}
-                      className="group flex h-full items-center gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--accent)] sm:p-4"
+                      className="group flex h-full items-center gap-3 rounded-xl rounded-bl-none border border-white/[0.1] bg-[#08080b] p-3 transition-all hover:border-[var(--accent)]/60 hover:bg-[#0d0d11] sm:p-4"
                     >
                       <span
-                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-md)]"
+                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg rounded-bl-none"
                         style={{ background: action.soft, color: action.color }}
                       >
                         <Icon aria-hidden="true" className="size-4" />
