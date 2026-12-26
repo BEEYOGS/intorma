@@ -38,6 +38,7 @@ const ADMIN_LINKS = [
   { href: '/admin/wa-broadcast', label: 'Broadcast WA', Icon: MessageCircle },
   { href: '/admin/wa-parser', label: 'Parser Order WA', Icon: ClipboardList },
   { href: '/admin/studio', label: 'Studio & SPK', Icon: Palette },
+  { href: '/admin/studio-desainer', label: 'Studio Desainer', Icon: Palette },
   { href: '/admin/deadline', label: 'Radar Deadline', Icon: Clock },
   { href: '/admin/template-wa', label: 'Template WA', Icon: MessageCircle },
   { href: '/admin/lapangan', label: 'Tim Lapangan', Icon: Truck },
@@ -171,6 +172,13 @@ export function NextAdminShell({
           </div>
 
           <div className="flex items-center gap-2 text-xs sm:gap-3">
+            <Link
+              href="/admin/studio-desainer"
+              className="hidden min-h-10 items-center gap-1.5 rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 text-xs font-semibold text-[var(--accent-on-soft)] hover:opacity-90 md:inline-flex"
+            >
+              <Palette className="size-3.5" aria-hidden="true" />
+              Studio Desainer
+            </Link>
             <button
               type="button"
               onClick={() => setCmdOpen(true)}

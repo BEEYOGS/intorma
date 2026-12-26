@@ -25,6 +25,7 @@ const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Broadcast WhatsApp Aman', href: '/admin/wa-broadcast', group: 'Operasional', keywords: 'blast kirim massal wa gowa' },
   { label: 'Parser Order WhatsApp', href: '/admin/wa-parser', group: 'Operasional', keywords: 'ekstrak order wa sla countdown' },
   { label: 'Studio & SPK', href: '/admin/studio', group: 'Produksi', keywords: 'desain pdf folder' },
+  { label: 'Studio Desainer (Browser in App)', href: '/admin/studio-desainer', group: 'Produksi', keywords: 'photopea excalidraw drawio penpot png aset warna palette' },
   { label: 'Tim Lapangan', href: '/admin/lapangan', group: 'Produksi', keywords: 'pasang antar signage' },
   { label: 'Batch Jersey & Roster', href: '/admin/batch', group: 'Produksi', keywords: 'jersey csv nama nomor' },
   { label: 'Konversi Data', href: '/admin/konversi', group: 'Alat', keywords: 'csv tsv json excel' },
