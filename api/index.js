@@ -197,6 +197,13 @@ var PRODUCTION = {
 		"blob:"
 	],
 	"connect-src": ["'self'"],
+	"frame-src": [
+		"'self'",
+		"https://www.photopea.com",
+		"https://excalidraw.com",
+		"https://app.diagrams.net",
+		"https://svgomg.net"
+	],
 	"worker-src": ["'self'"],
 	"manifest-src": ["'self'"]
 };
@@ -9251,8 +9258,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "279eef89",
-		builtAt: "2026-12-25T13:49:31.522Z",
+		commit: "82feeda7",
+		builtAt: "2026-12-26T04:05:15.614Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

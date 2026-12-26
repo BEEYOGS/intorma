@@ -89,6 +89,9 @@ const AdminOwnerPage = lazy(() =>
 const AdminStudioPage = lazy(() =>
   import('./pages/admin/AdminStudioPage').then((m) => ({ default: m.AdminStudioPage })),
 );
+const AdminStudioDesainerPage = lazy(() =>
+  import('./pages/admin/AdminStudioDesainerPage').then((m) => ({ default: m.AdminStudioDesainerPage })),
+);
 const AdminFieldPage = lazy(() =>
   import('./pages/admin/AdminFieldPage').then((m) => ({ default: m.AdminFieldPage })),
 );
@@ -257,6 +260,7 @@ function RouteSwitch() {
   }
   if (path === '/admin/pemilik') return <AdminOwnerPage />;
   if (path === '/admin/studio') return <AdminStudioPage />;
+  if (path === '/admin/studio-desainer') return <CreativeToolGuard><AdminStudioDesainerPage /></CreativeToolGuard>;
   if (path === '/admin/lapangan') return <AdminFieldPage />;
   if (path === '/admin/tools') return <CreativeToolGuard><AdminDesignToolsPage /></CreativeToolGuard>;
   if (path === '/admin/stiker') return <CreativeToolGuard><AdminStickerToolPage /></CreativeToolGuard>;

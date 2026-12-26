@@ -150,6 +150,7 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/pesanan': { title: `Pesanan Masuk — Admin ${SITE_NAME}`, description: 'Daftar dan status seluruh pesanan in.torma.', noindex: true },
   '/admin/pemilik': { title: `Ringkasan Pemilik — Admin ${SITE_NAME}`, description: 'Ringkasan bisnis, pendapatan, dan kesehatan operasional studio.', noindex: true },
   '/admin/studio': { title: `Studio — Admin ${SITE_NAME}`, description: 'Progres pekerjaan desain dan produksi studio in.torma.', noindex: true },
+  '/admin/studio-desainer': { title: `Studio Desainer — Admin ${SITE_NAME}`, description: 'Browser-in-app open source, Designer Engine (kanvas/bleed/DPI/CMYK), peluncur tools, dan aset PNG transparan CC0.', noindex: true },
   '/admin/lapangan': { title: `Lapangan — Admin ${SITE_NAME}`, description: 'Tugas lapangan, pemasangan, dan bukti penyelesaian.', noindex: true },
   '/admin/kalender': { title: `Kalender — Admin ${SITE_NAME}`, description: 'Jadwal produksi dan tenggat pesanan in.torma.', noindex: true },
   '/admin/vendor': { title: `Vendor — Admin ${SITE_NAME}`, description: 'Pemasok dan mitra produksi in.torma.', noindex: true },

@@ -78,5 +78,85 @@
     "height": 320,
     "bytes": 31957,
     "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "badge-terlaris.png",
+    "url": "/assets/designer-png/badge-terlaris.png",
+    "title": "Badge Terlaris",
+    "category": "Label",
+    "width": 600,
+    "height": 600,
+    "bytes": 40752,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "badge-diskon-50.png",
+    "url": "/assets/designer-png/badge-diskon-50.png",
+    "title": "Badge Diskon 50%",
+    "category": "Label",
+    "width": 600,
+    "height": 600,
+    "bytes": 32925,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "stamp-lunas.png",
+    "url": "/assets/designer-png/stamp-lunas.png",
+    "title": "Stempel Lunas",
+    "category": "Stamp",
+    "width": 720,
+    "height": 300,
+    "bytes": 21246,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "stamp-draft.png",
+    "url": "/assets/designer-png/stamp-draft.png",
+    "title": "Stempel Draft Preview",
+    "category": "Stamp",
+    "width": 720,
+    "height": 300,
+    "bytes": 24760,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "stamp-urgent.png",
+    "url": "/assets/designer-png/stamp-urgent.png",
+    "title": "Stempel Urgent Kilat",
+    "category": "Stamp",
+    "width": 720,
+    "height": 300,
+    "bytes": 25167,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "label-fragile.png",
+    "url": "/assets/designer-png/label-fragile.png",
+    "title": "Label Fragile Paket",
+    "category": "Label",
+    "width": 720,
+    "height": 280,
+    "bytes": 11688,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "ribbon-baru.png",
+    "url": "/assets/designer-png/ribbon-baru.png",
+    "title": "Pita Produk Baru",
+    "category": "Ribbon",
+    "width": 800,
+    "height": 260,
+    "bytes": 10711,
+    "license": "CC0 (Open Source lokal in.torma)"
+  },
+  {
+    "file": "frame-modern-dark.png",
+    "url": "/assets/designer-png/frame-modern-dark.png",
+    "title": "Bingkai Modern Oranye",
+    "category": "Frame",
+    "width": 800,
+    "height": 800,
+    "bytes": 9281,
+    "license": "CC0 (Open Source lokal in.torma)"
   }
 ]

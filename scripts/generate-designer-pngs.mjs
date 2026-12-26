@@ -106,6 +106,102 @@ const assets = [
       </g>
     </svg>`,
   },
+  {
+    file: 'badge-terlaris.png',
+    title: 'Badge Terlaris',
+    category: 'Label',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#dc2626"/></linearGradient></defs>
+      <circle cx="300" cy="300" r="250" fill="url(#g)"/>
+      <circle cx="300" cy="300" r="224" fill="none" stroke="#fef3c7" stroke-width="6"/>
+      <text x="300" y="268" font-family="Arial,sans-serif" font-size="68" font-weight="900" text-anchor="middle" fill="#ffffff" letter-spacing="3">TERLARIS</text>
+      <text x="300" y="346" font-family="Arial,sans-serif" font-size="40" font-weight="700" text-anchor="middle" fill="#fef3c7" letter-spacing="6">FAVORIT</text>
+    </svg>`,
+  },
+  {
+    file: 'badge-diskon-50.png',
+    title: 'Badge Diskon 50%',
+    category: 'Label',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+      <circle cx="300" cy="300" r="250" fill="#e11d48"/>
+      <circle cx="300" cy="300" r="226" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="5" stroke-dasharray="14 10"/>
+      <text x="300" y="220" font-family="Arial,sans-serif" font-size="48" font-weight="800" text-anchor="middle" fill="#ffe4e6" letter-spacing="6">DISKON</text>
+      <text x="300" y="355" font-family="Arial,sans-serif" font-size="148" font-weight="900" text-anchor="middle" fill="#ffffff">50%</text>
+    </svg>`,
+  },
+  {
+    file: 'stamp-lunas.png',
+    title: 'Stempel Lunas',
+    category: 'Stamp',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300">
+      <g transform="rotate(-7 360 150)">
+        <rect x="40" y="45" width="640" height="210" rx="22" fill="none" stroke="#22c55e" stroke-width="18"/>
+        <rect x="64" y="69" width="592" height="162" rx="14" fill="none" stroke="#22c55e" stroke-width="5"/>
+        <text x="360" y="182" font-family="Arial,sans-serif" font-size="112" font-weight="900" text-anchor="middle" fill="#22c55e" letter-spacing="18">LUNAS</text>
+      </g>
+    </svg>`,
+  },
+  {
+    file: 'stamp-draft.png',
+    title: 'Stempel Draft Preview',
+    category: 'Stamp',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300">
+      <g transform="rotate(-8 360 150)">
+        <rect x="40" y="45" width="640" height="210" rx="22" fill="none" stroke="#94a3b8" stroke-width="16" stroke-dasharray="28 14"/>
+        <text x="360" y="168" font-family="Arial,sans-serif" font-size="96" font-weight="900" text-anchor="middle" fill="#94a3b8" letter-spacing="12">DRAFT</text>
+        <text x="360" y="218" font-family="Arial,sans-serif" font-size="28" font-weight="700" text-anchor="middle" fill="#cbd5e1" letter-spacing="6">BELUM FINAL</text>
+      </g>
+    </svg>`,
+  },
+  {
+    file: 'stamp-urgent.png',
+    title: 'Stempel Urgent Kilat',
+    category: 'Stamp',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300">
+      <g transform="rotate(-5 360 150)">
+        <rect x="40" y="45" width="640" height="210" rx="22" fill="#dc2626"/>
+        <rect x="64" y="69" width="592" height="162" rx="14" fill="none" stroke="#fecaca" stroke-width="5"/>
+        <text x="360" y="166" font-family="Arial,sans-serif" font-size="92" font-weight="900" text-anchor="middle" fill="#ffffff" letter-spacing="10">URGENT</text>
+        <text x="360" y="216" font-family="Arial,sans-serif" font-size="30" font-weight="700" text-anchor="middle" fill="#fee2e2" letter-spacing="8">PRIORITAS CETAK</text>
+      </g>
+    </svg>`,
+  },
+  {
+    file: 'label-fragile.png',
+    title: 'Label Fragile Paket',
+    category: 'Label',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="280" viewBox="0 0 720 280">
+      <rect x="20" y="20" width="680" height="240" rx="20" fill="#dc2626"/>
+      <rect x="38" y="38" width="644" height="204" rx="12" fill="none" stroke="#ffffff" stroke-width="6"/>
+      <text x="360" y="138" font-family="Arial,sans-serif" font-size="86" font-weight="900" text-anchor="middle" fill="#ffffff" letter-spacing="10">FRAGILE</text>
+      <text x="360" y="198" font-family="Arial,sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="#fee2e2" letter-spacing="4">JANGAN DIBANTING</text>
+    </svg>`,
+  },
+  {
+    file: 'ribbon-baru.png',
+    title: 'Pita Produk Baru',
+    category: 'Ribbon',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="260" viewBox="0 0 800 260">
+      <polygon points="0,55 95,55 95,205 0,205 42,130" fill="#1d4ed8"/>
+      <polygon points="800,55 705,55 705,205 800,205 758,130" fill="#1d4ed8"/>
+      <rect x="85" y="35" width="630" height="150" rx="16" fill="#2563eb"/>
+      <rect x="102" y="52" width="596" height="116" rx="10" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="3" stroke-dasharray="12 8"/>
+      <text x="400" y="132" font-family="Arial,sans-serif" font-size="72" font-weight="900" text-anchor="middle" fill="#ffffff" letter-spacing="8">BARU RILIS</text>
+    </svg>`,
+  },
+  {
+    file: 'frame-modern-dark.png',
+    title: 'Bingkai Modern Oranye',
+    category: 'Frame',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+      <rect x="30" y="30" width="740" height="740" rx="28" fill="none" stroke="#f97316" stroke-width="12"/>
+      <rect x="54" y="54" width="692" height="692" rx="18" fill="none" stroke="#3f3f46" stroke-width="4" stroke-dasharray="18 12"/>
+      <circle cx="30" cy="30" r="14" fill="#f97316"/>
+      <circle cx="770" cy="30" r="14" fill="#f97316"/>
+      <circle cx="30" cy="770" r="14" fill="#f97316"/>
+      <circle cx="770" cy="770" r="14" fill="#f97316"/>
+    </svg>`,
+  },
 ];
 
 const manifest = [];

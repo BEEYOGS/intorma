@@ -52,6 +52,16 @@ export const DESIGNER_APPS: readonly DesignerWebApp[] = [
     accent: '#f08705',
   },
   {
+    id: 'svgomg',
+    name: 'SVGOMG',
+    url: 'https://svgomg.net',
+    category: 'Utilitas',
+    license: 'MIT Open Source',
+    embeddable: true,
+    tagline: 'Optimizer SVG open-source untuk merapikan file vektor sebelum cetak/web.',
+    accent: '#00bcd4',
+  },
+  {
     id: 'penpot',
     name: 'Penpot',
     url: 'https://design.penpot.app',
@@ -60,6 +70,36 @@ export const DESIGNER_APPS: readonly DesignerWebApp[] = [
     embeddable: false,
     tagline: 'Alternatif Figma 100% open-source berbasis SVG standar.',
     accent: '#31efb8',
+  },
+  {
+    id: 'inkscape',
+    name: 'Inkscape',
+    url: 'https://inkscape.org',
+    category: 'Vektor',
+    license: 'GPLv2+ Open Source',
+    embeddable: false,
+    tagline: 'Editor vektor desktop standar industri (alternatif CorelDRAW/AI).',
+    accent: '#e2e8f0',
+  },
+  {
+    id: 'krita',
+    name: 'Krita',
+    url: 'https://krita.org',
+    category: 'Raster',
+    license: 'GPLv3 Open Source',
+    embeddable: false,
+    tagline: 'Software ilustrasi & digital painting open-source dengan CMYK native.',
+    accent: '#38bdf8',
+  },
+  {
+    id: 'gimp',
+    name: 'GIMP',
+    url: 'https://www.gimp.org',
+    category: 'Raster',
+    license: 'GPLv3 Open Source',
+    embeddable: false,
+    tagline: 'Editor foto & manipulasi raster gratis lintas OS.',
+    accent: '#94a3b8',
   },
   {
     id: 'svgrepo',
@@ -293,6 +333,71 @@ export function generateDesignerPalette(baseHex: string): PaletteSwatch[] {
       contrastOnLight: checkColorContrast(item.hex, '#ffffff').ratio,
     };
   });
+}
+
+export interface InternalStudioTool {
+  id: string;
+  label: string;
+  href: string;
+  description: string;
+  badge: string;
+}
+
+/** All built-in creative tools already available inside in.torma. */
+export const INTERNAL_STUDIO_TOOLS: readonly InternalStudioTool[] = [
+  { id: 'stiker', label: 'Alat Stiker & Label', href: '/admin/stiker', description: 'Generator stiker nama, label undangan & price tag siap cetak.', badge: 'PDF/SVG' },
+  { id: 'gambar', label: 'Alat Gambar & AI', href: '/admin/gambar', description: 'Edit, kompres, tingkatkan resolusi, & hapus latar gambar.', badge: 'Raster' },
+  { id: 'batch', label: 'Batch Jersey & Roster', href: '/admin/batch', description: 'Generate nama punggung, nomor, & ID card massal dari CSV/Excel.', badge: 'Batch' },
+  { id: 'qr', label: 'QR & Barcode', href: '/admin/qr', description: 'Buat QR presensi, label SKU, & barcode Code 128.', badge: 'Kode' },
+  { id: 'tools', label: 'Studio Desain (Imposition)', href: '/admin/tools', description: 'Konversi satuan, mata ayam, imposition, & preflight cetak.', badge: 'Cetak' },
+  { id: 'konversi-data', label: 'Konversi Data', href: '/admin/konversi-data', description: 'Ubah Excel, CSV, JSON, HTML & Markdown untuk produksi.', badge: 'Data' },
+  { id: 'fisika', label: 'Lab Fisika Cetak', href: '/admin/fisika', description: 'Estimasi gulungan, tinta, waktu kering, & berat kertas.', badge: 'Lab' },
+  { id: 'studio', label: 'Studio & SPK', href: '/admin/studio', description: 'Brief desain, verifikasi file Drive, & pengajuan SPK.', badge: 'SPK' },
+];
+
+export function assessPrintDpi(widthCm: number, dpi: number): {
+  status: 'Bagus' | 'Cukup' | 'Kurang';
+  note: string;
+} {
+  const safeDpi = Math.max(1, Number(dpi) || 0);
+  const largeFormat = widthCm >= 50;
+  if (largeFormat) {
+    if (safeDpi >= 100) return { status: 'Bagus', note: 'Tajam untuk spanduk/banner jarak pandang ≥ 1 m.' };
+    if (safeDpi >= 72) return { status: 'Cukup', note: 'Aman untuk baliho/outdoor jarak pandang ≥ 2 m.' };
+    return { status: 'Kurang', note: 'Naikkan minimal 72–120 DPI agar teks tidak pecah.' };
+  }
+  if (safeDpi >= 300) return { status: 'Bagus', note: 'Standar cetak offset/digital presisi jarak dekat.' };
+  if (safeDpi >= 200) return { status: 'Cukup', note: 'Masih layak untuk flyer/poster, idealnya 300 DPI.' };
+  return { status: 'Kurang', note: 'Berisiko blur saat cetak kecil. Gunakan 300 DPI.' };
+}
+
+export function buildCanvasSpecSvg(input: {
+  label: string;
+  widthCm: number;
+  heightCm: number;
+  bleedMm: number;
+  safeMm: number;
+  dpi: number;
+}): string {
+  const c = computeDesignerCanvas(input);
+  const ratio = c.canvasWidthCm / Math.max(0.1, c.canvasHeightCm);
+  const drawW = ratio >= 1 ? 520 : Math.max(160, Math.round(320 * ratio));
+  const drawH = ratio >= 1 ? Math.max(160, Math.round(520 / ratio)) : 320;
+  const ox = Math.round((800 - drawW) / 2);
+  const oy = Math.round((560 - drawH) / 2);
+  const bleedPx = Math.max(8, Math.round((input.bleedMm / 10 / Math.max(1, c.canvasWidthCm)) * drawW));
+  const safePx = Math.max(16, Math.round(((input.bleedMm + input.safeMm) / 10 / Math.max(1, c.canvasWidthCm)) * drawW));
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#09090b"/>
+  <text x="400" y="42" font-family="Arial,sans-serif" font-size="22" font-weight="700" text-anchor="middle" fill="#f4f4f5">TEMPLATE KANVAS — ${input.label}</text>
+  <text x="400" y="68" font-family="monospace" font-size="13" text-anchor="middle" fill="#a1a1aa">Kanvas ${c.canvasWidthCm}×${c.canvasHeightCm} cm · ${c.pixelWidth}×${c.pixelHeight} px · ${input.dpi} DPI</text>
+  <rect x="${ox}" y="${oy}" width="${drawW}" height="${drawH}" fill="#18181b" stroke="#f97316" stroke-width="2"/>
+  <rect x="${ox + bleedPx}" y="${oy + bleedPx}" width="${Math.max(40, drawW - bleedPx * 2)}" height="${Math.max(40, drawH - bleedPx * 2)}" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="8 6"/>
+  <rect x="${ox + safePx}" y="${oy + safePx}" width="${Math.max(20, drawW - safePx * 2)}" height="${Math.max(20, drawH - safePx * 2)}" fill="none" stroke="#22c55e" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="400" y="556" font-family="monospace" font-size="12" text-anchor="middle" fill="#f97316">Oranye: Bleed (+${input.bleedMm} mm)</text>
+  <text x="400" y="576" font-family="monospace" font-size="12" text-anchor="middle" fill="#22c55e">Biru: Potong (${input.widthCm}×${input.heightCm} cm) · Hijau: Area Aman (${c.safeWidthCm}×${c.safeHeightCm} cm)</text>
+</svg>`;
 }
 
 export function isAllowedEmbedUrl(rawUrl: string): boolean {
