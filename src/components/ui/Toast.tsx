@@ -41,7 +41,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--text-primary)] shadow-xl"
+            className="pointer-events-auto flex items-center justify-between gap-3 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg)] dark:bg-[#0a0a0d] px-4 py-3 text-sm text-[var(--text-primary)] shadow-2xl"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               {toast.tone === 'success' && (

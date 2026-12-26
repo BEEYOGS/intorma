@@ -153,8 +153,8 @@ export function Header() {
     >
       <header
         className={cx(
-          'no-print sticky top-0 z-50 border-b border-[var(--border)] transition-colors duration-200',
-        scrolled ? 'bg-[var(--bg)]/85 backdrop-blur-xl' : 'bg-[var(--bg)]',
+          'no-print sticky top-0 z-50 border-b border-[var(--border)] dark:border-white/[0.08] transition-colors duration-200',
+        scrolled ? 'bg-[var(--bg)]/85 dark:bg-[#050506]/85 backdrop-blur-xl' : 'bg-[var(--bg)] dark:bg-[#050506]',
       )}
     >
       <div className="shell flex h-16 items-center justify-between gap-3 lg:h-[var(--header-h)]">

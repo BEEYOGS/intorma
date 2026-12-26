@@ -91,10 +91,10 @@ function StudioQrisCard({
   const qrisPayload = `00020101021126660014ID.CO.QRIS.WWW01189360091400000000303UMI51440014ID.CO.QRIS.WWW0215ID202300000000303UMI0303UMI53033605802ID5913${holder.toUpperCase()}6007JAKARTA61051234063041234${numericAmount}`;
 
   return (
-    <div className="rounded-lg border border-[var(--bg)]/10 bg-[var(--text-primary)] text-[var(--bg)] p-5 space-y-4">
+    <div className="rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] text-[var(--text-primary)] p-5 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--bg)]/60">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
             QRIS Dinamis · Scan untuk bayar
           </p>
           <p className="mt-0.5 font-display text-sm font-semibold">{holder} · in.torma</p>

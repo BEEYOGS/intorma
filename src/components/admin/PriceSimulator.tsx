@@ -108,7 +108,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
       aria-labelledby="price-simulator-title"
       className="fixed inset-0 z-[70] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:items-center"
     >
-      <div className="w-full max-w-3xl rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-2xl">
+      <div className="w-full max-w-3xl rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg)] dark:bg-[#0a0a0d] shadow-2xl">
         <header className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
           <div>
             <h2 id="price-simulator-title" className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
@@ -211,7 +211,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
           )}
 
           {service && service.option_groups.length > 0 && (
-            <div className="space-y-4 rounded-lg border border-[var(--border)] p-4">
+            <div className="space-y-4 rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-transparent dark:bg-[#050506] p-4">
               <p className="text-xs font-medium text-[var(--text-secondary)]">Opsi terpilih</p>
               {service.option_groups.map((group) => (
                 <div key={group.code} className="space-y-2">
@@ -299,7 +299,7 @@ export function PriceSimulator({ services, initialServiceId, onClose }: PriceSim
           )}
 
           {result && (
-            <div className="space-y-3 rounded-lg border border-[var(--border)] p-4">
+            <div className="space-y-3 rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-transparent dark:bg-[#050506] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-medium text-[var(--text-secondary)]">Rincian dari server</p>
                 <span

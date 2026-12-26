@@ -29,7 +29,7 @@ export function Footer() {
   const { settings } = bootstrap;
 
   return (
-    <footer className="no-print relative overflow-hidden border-t border-[var(--border)] bg-[var(--bg-subtle)]">
+    <footer className="no-print relative overflow-hidden border-t border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#050506]">
       <div className="shell relative pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-14 md:pb-16 md:pt-20">
         <div className="grid grid-cols-2 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="col-span-2 lg:col-span-5">

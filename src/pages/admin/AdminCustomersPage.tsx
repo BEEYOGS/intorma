@@ -79,23 +79,23 @@ export function AdminCustomersPage() {
   return (
     <AdminShell active="customers" title="Pelanggan">
       <div className="space-y-6">
-        {/* KPI Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)]">
-          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-[var(--text-muted)]">Total Pelanggan</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+        {/* KPI Strip (Geist × Nyx × in.torma rounded-bl-none) */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--border)] dark:bg-white/[0.08]">
+          <div className="bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Pelanggan</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
               {kpis.total}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-[var(--text-muted)]">Pelanggan Repeat (2+)</p>
-            <p className="mt-1 font-mono text-xl sm:text-2xl font-semibold tabular-nums text-[var(--text-primary)]">
+          <div className="bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Pelanggan Repeat (2+)</p>
+            <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
               {kpis.repeatCount}
             </p>
           </div>
-          <div className="bg-[var(--bg)] p-3.5 sm:p-4 min-w-0">
-            <p className="text-xs text-[var(--text-muted)]">Total Belanja Lunas</p>
-            <p className="mt-1 font-mono text-lg sm:text-2xl font-semibold tabular-nums truncate text-[var(--success-fg)]">
+          <div className="bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 min-w-0">
+            <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Belanja Lunas</p>
+            <p className="mt-1.5 font-display text-xl sm:text-2xl font-medium tracking-[-0.03em] tabular-nums truncate text-[var(--success-fg)]">
               {rupiah(kpis.totalSpent)}
             </p>
           </div>
@@ -159,7 +159,7 @@ export function AdminCustomersPage() {
                   key={cust.wa}
                   type="button"
                   onClick={() => setSelectedCustomer(cust)}
-                  className="w-full text-left rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2.5 hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+                  className="w-full text-left rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 space-y-2.5 hover:border-[var(--accent)]/60 cursor-pointer transition-colors"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -193,7 +193,7 @@ export function AdminCustomersPage() {
             </div>
 
             {/* Desktop Customer Table */}
-            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
+            <div className="hidden md:block overflow-x-auto rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d]">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
