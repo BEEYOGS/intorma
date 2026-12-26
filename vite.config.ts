@@ -59,7 +59,13 @@ export default defineConfig(() => {
           // Kecualikan chunk admin berat dari precache SW agar install awal
           // pelanggan tidak mengunduh alat admin (stiker/mockup/xlsx) yang
           // hanya dibuka on-demand oleh admin.
-          globIgnores: ['**/AdminStickerToolPage-*.js', '**/Mockup3D-*.js', '**/xlsx-*.js'],
+          globIgnores: [
+            '**/AdminStickerToolPage-*.js',
+            '**/AdminStudioDesainerPage-*.js',
+            '**/AdminCoreEnginePage-*.js',
+            '**/Mockup3D-*.js',
+            '**/xlsx-*.js',
+          ],
           importScripts: ['/push-sw.js'],
           runtimeCaching: [
             {

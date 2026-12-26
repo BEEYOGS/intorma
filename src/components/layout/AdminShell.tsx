@@ -19,6 +19,7 @@ import {
   Truck,
   Wallet,
   X,
+  Zap,
 } from '../ui/d2-icons';
 import { InboxButtons } from './InboxButtons';
 import { AppLink, useApp } from '../../lib/router';
@@ -422,10 +423,20 @@ export function AdminShell({
               <AppLink
                 href="/admin/studio-desainer"
                 aria-label="Buka Studio Desainer"
-                className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 text-xs font-semibold text-[var(--accent-on-soft)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--on-accent)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
+                className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md rounded-bl-none border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 text-xs font-semibold text-[var(--accent-on-soft)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--on-accent)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
               >
                 <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="hidden md:inline">Studio Desainer</span>
+              </AppLink>
+            )}
+            {canAccessNavKey(workspaceRole, 'core-engine') && (
+              <AppLink
+                href="/admin/core-engine"
+                aria-label="Buka Core Engine"
+                className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text-primary)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
+              >
+                <Zap aria-hidden="true" className="size-3.5 shrink-0 text-[var(--accent)]" />
+                <span className="hidden xl:inline">Core Engine</span>
               </AppLink>
             )}
             <InboxButtons

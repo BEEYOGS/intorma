@@ -561,7 +561,7 @@ export function OrderPage() {
                 )}
 
                 {/* Step 1: Service & Specs */}
-                <section id="order-spec" tabIndex={-1} className="card space-y-5 p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
+                <section id="order-spec" tabIndex={-1} className="card space-y-5 rounded-xl rounded-bl-none p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                     <h2 className="font-display text-base font-semibold">
                       01. Layanan &amp; Spesifikasi
