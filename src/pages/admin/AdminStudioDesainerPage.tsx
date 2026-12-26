@@ -11,6 +11,7 @@ import {
   Wrench,
 } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { QuickCanvasComposer } from '../../components/admin/QuickCanvasComposer';
 import { AppLink } from '../../lib/router';
 import { copyText } from '../../lib/clipboard';
 import {
@@ -40,7 +41,7 @@ interface PngAssetItem {
   license: string;
 }
 
-type StudioTab = 'browser' | 'tools' | 'engine' | 'assets';
+type StudioTab = 'browser' | 'composer' | 'tools' | 'engine' | 'assets';
 type ViewportMode = 'full' | 'tablet' | 'mobile';
 
 export function AdminStudioDesainerPage() {
@@ -218,7 +219,8 @@ export function AdminStudioDesainerPage() {
           </div>
           <div className="flex flex-wrap gap-1.5">
             {([
-              { id: 'browser', label: 'Browser in App' },
+              { id: 'browser', label: 'Search & App PC' },
+              { id: 'composer', label: 'Kanvas Mini' },
               { id: 'tools', label: `All Tools (${DESIGNER_APPS.length + INTERNAL_STUDIO_TOOLS.length})` },
               { id: 'engine', label: 'Designer Engine' },
               { id: 'assets', label: `Aset PNG (${pngAssets.length})` },
@@ -379,12 +381,13 @@ export function AdminStudioDesainerPage() {
               </div>
 
               {showRegConfig && (
-                <div className="mt-3 grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
                   {DESKTOP_DESIGN_APPS.filter((a) => !a.nativeProtocol).map((app) => (
                     <label key={app.id} className="text-[11px] text-[var(--text-muted)]">
                       {app.name} (<code>{app.protocol}</code>)
                       <input
                         value={customExePaths[app.id] ?? app.defaultExePath}
+                        title={customExePaths[app.id] ?? app.defaultExePath}
                         onChange={(e) =>
                           setCustomExePaths((prev) => ({ ...prev, [app.id]: e.target.value }))
                         }
@@ -392,7 +395,7 @@ export function AdminStudioDesainerPage() {
                       />
                     </label>
                   ))}
-                  <p className="sm:col-span-2 text-[11px] text-[var(--text-muted)]">
+                  <p className="text-[11px] text-[var(--text-muted)]">
                     Setelah menyesuaikan lokasi file <code>.exe</code> sesuai PC desainer, klik <strong>Download Setup Windows (.reg)</strong> lalu klik 2× file tersebut untuk mengaktifkan auto-launch dari browser.
                   </p>
                 </div>
@@ -592,6 +595,9 @@ export function AdminStudioDesainerPage() {
           </section>
           </div>
         )}
+
+        {/* 1B. NATIVE QUICK CANVAS COMPOSER */}
+        {tab === 'composer' && <QuickCanvasComposer assets={pngAssets} />}
 
         {/* 2. ALL TOOLS IN APP (Built-in + Open Source Launcher) */}
         {tab === 'tools' && (

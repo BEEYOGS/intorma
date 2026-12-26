@@ -47,8 +47,8 @@ export const DESIGNER_APPS: readonly DesignerWebApp[] = [
     url: 'https://app.diagrams.net/?embed=0&ui=dark',
     category: 'Diagram',
     license: 'Apache-2.0 Open Source',
-    embeddable: true,
-    tagline: 'Editor diagram, denah event, & bagan produksi gratis.',
+    embeddable: false,
+    tagline: 'Editor diagram, denah event, & bagan produksi gratis (buka tab baru).',
     accent: '#f08705',
   },
   {
