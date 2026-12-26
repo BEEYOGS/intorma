@@ -83,6 +83,11 @@ export function NextAdminShell({
   const [checking, setChecking] = useState(true);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [unreadTotal, setUnreadTotal] = useState(0);
+  const [navFilter, setNavFilter] = useState('');
+
+  const filteredLinks = navFilter.trim()
+    ? ADMIN_LINKS.filter((item) => item.label.toLowerCase().includes(navFilter.trim().toLowerCase()))
+    : ADMIN_LINKS;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -193,8 +198,19 @@ export function NextAdminShell({
       </header>
 
       <div className="shell grid gap-6 py-6 md:grid-cols-[220px_1fr]">
-        <aside className="flex gap-1 overflow-x-auto md:flex-col">
-          {ADMIN_LINKS.map(({ href, label, Icon }) => {
+        <aside className="flex flex-col gap-2">
+          <div className="relative hidden md:block">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+            <input
+              value={navFilter}
+              onChange={(e) => setNavFilter(e.target.value)}
+              placeholder="Filter menu…"
+              aria-label="Filter menu admin"
+              className="min-h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+          <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Menu admin">
+          {filteredLinks.map(({ href, label, Icon }) => {
             const active = pathname === href;
             return (
               <Link
@@ -222,6 +238,7 @@ export function NextAdminShell({
               </Link>
             );
           })}
+          </nav>
         </aside>
 
         <main className="min-w-0 space-y-6">{children}</main>
