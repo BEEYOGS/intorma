@@ -45,8 +45,8 @@ export function BundleShowcase() {
           </div>
         </div>
 
-        {/* Seamless 1px Hairline Matrix (Geist × Nyx) */}
-        <div className="grid grid-cols-1 divide-y divide-white/[0.08] overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02] md:grid-cols-3 md:divide-x md:divide-y-0">
+        {/* Seamless 1px Hairline Matrix (Geist × Nyx × in.torma signature shape: rounded-bl-none) */}
+        <div className="grid grid-cols-1 divide-y divide-white/[0.08] overflow-hidden rounded-2xl rounded-bl-none border border-white/[0.08] bg-white/[0.02] md:grid-cols-3 md:divide-x md:divide-y-0">
           {STUDIO_BUNDLES.map((pkg, idx) => {
             const quote = calculateBundleQuote(pkg);
             const primaryService = pkg.items[0]?.serviceId ?? 'logo';
@@ -83,7 +83,7 @@ export function BundleShowcase() {
                     {featured ? ' · PALING HEMAT' : ''}
                   </span>
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] ${
+                    className={`rounded-md rounded-bl-none border px-2.5 py-0.5 font-mono text-[10px] font-medium tracking-[0.06em] ${
                       featured
                         ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]'
                         : 'border-white/10 bg-white/[0.03] text-zinc-300'
@@ -119,10 +119,10 @@ export function BundleShowcase() {
                   </p>
                 </div>
 
-                {/* Precision CTA */}
+                {/* Precision CTA (signature shape: rounded-bl-none) */}
                 <AppLink
                   href={`/order?layanan=${encodeURIComponent(primaryService)}`}
-                  className={`relative mt-7 inline-flex min-h-11 w-full items-center justify-between rounded-md px-4 text-[13px] font-medium transition-all duration-200 ${
+                  className={`relative mt-7 inline-flex min-h-11 w-full items-center justify-between rounded-lg rounded-bl-none px-4 text-[13px] font-medium transition-all duration-200 ${
                     featured
                       ? 'bg-zinc-50 text-zinc-950 hover:bg-white'
                       : 'border border-white/12 bg-white/[0.03] text-zinc-100 hover:border-white/25 hover:bg-white/[0.08]'

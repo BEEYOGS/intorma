@@ -295,88 +295,140 @@ export function HomePage() {
               <div className="lg:col-span-6">
                 {activeHeroService && (
                   <BlurFade delay={0.06}>
-                    <article className="relative isolate overflow-hidden rounded-[var(--radius-xl)] bg-[var(--text-primary)] text-[var(--bg)] shadow-[var(--shadow-pop)]">
+                    <article className="relative isolate overflow-hidden rounded-2xl rounded-bl-none border border-white/[0.1] bg-[#08080b] text-zinc-100 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+                      {/* Signature Nyx top spotlight beam */}
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 opacity-[0.12]"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.12),transparent_70%)]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 opacity-[0.06]"
                         style={{
                           backgroundImage:
-                            'linear-gradient(to right, var(--bg) 1px, transparent 1px), linear-gradient(to bottom, var(--bg) 1px, transparent 1px)',
-                          backgroundSize: '32px 32px',
-                          maskImage: 'radial-gradient(ellipse at 50% 45%, black 15%, transparent 78%)',
+                            'linear-gradient(to right, #ffffff 1px, transparent 1px), linear-gradient(to bottom, #ffffff 1px, transparent 1px)',
+                          backgroundSize: '36px 36px',
+                          maskImage: 'radial-gradient(ellipse at 50% 35%, black 15%, transparent 78%)',
                         }}
                       />
-                      <div className="relative flex min-h-[240px] flex-col p-3 sm:min-h-[380px] sm:p-7 lg:min-h-[430px]">
-                        <div className="flex items-center justify-between gap-4">
-                          <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-[var(--bg)]/70 sm:text-[10px]">
-                            Pilihan studio
-                          </p>
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--bg)]/55">
-                            {String(heroIdx + 1).padStart(2, '0')} / {String(showcaseServices.length).padStart(2, '0')}
-                          </span>
-                        </div>
 
-                        <div className="relative flex flex-1 items-center justify-center py-1 sm:py-5">
-                          <div
-                            aria-hidden="true"
-                            className="absolute h-[72%] w-[68%] rotate-[-3deg] rounded-sm border border-[var(--bg)]/20 bg-[var(--bg)]/12 shadow-[0_24px_70px_rgba(0,0,0,0.16)] transition-transform duration-500"
-                          />
-                          <div className="relative flex h-[112px] w-[76%] max-w-[360px] items-center justify-center border border-[var(--bg)]/15 bg-[var(--bg)] px-5 shadow-[0_16px_44px_rgba(0,0,0,0.14)] sm:h-[270px] sm:px-6 lg:h-[300px]">
-                            <span className="absolute left-2.5 top-2.5 font-mono text-[7px] uppercase tracking-[0.14em] text-[var(--text-muted)] sm:left-3 sm:top-3 sm:text-[8px] sm:tracking-[0.16em]">
-                              in.torma / studi {String(heroIdx + 1).padStart(2, '0')}
-                            </span>
-                            <ServiceIllustration
-                              service={activeHeroService}
-                              framed={false}
-                              className="relative h-[72%] w-full max-w-[310px] text-[var(--text-primary)]"
-                            />
-                            <span className="absolute bottom-2.5 right-2.5 font-mono text-[7px] uppercase tracking-[0.12em] text-[var(--text-muted)] sm:bottom-3 sm:right-3 sm:text-[8px] sm:tracking-[0.14em]">
-                              {activeHeroService.category} / karya
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--bg)]/20 pt-2 sm:items-end sm:pt-4">
-                          <div className="min-w-0">
-                            <div className="mb-1 inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.14em] text-[var(--bg)]/60 sm:mb-1.5 sm:text-[9px] sm:tracking-[0.16em]">
-                              <activeCategory.icon aria-hidden="true" className="size-3" />
-                              {activeCategory.label} · ± {activeHeroService.days} hari
-                            </div>
-                            <h2 className="truncate font-display text-base font-semibold tracking-[-0.035em] sm:text-xl">
-                              {activeHeroService.name}
-                            </h2>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-3">
-                            <p className="font-mono text-[11px] font-medium tabular-nums text-[var(--bg)]/80 sm:text-xs">
-                              {priceLabel(activeHeroService)}
+                      <div className="relative flex flex-col justify-between p-5 sm:p-7">
+                        {/* Top Bar + Interactive Service Switcher Tabs */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
+                          <div className="flex items-center gap-2">
+                            <span className="size-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-400">
+                              Layanan unggulan
                             </p>
-                            <div
-                              role="tablist"
-                              aria-label="Pilih pratinjau layanan"
-                              className="flex min-h-11 items-center gap-2 border-l border-[var(--bg)]/20 pl-3"
-                            >
-                              {showcaseServices.map((service, index) => (
+                          </div>
+
+                          <div
+                            role="tablist"
+                            aria-label="Pilih pratinjau layanan"
+                            className="flex flex-wrap items-center gap-1.5"
+                          >
+                            {showcaseServices.map((service, index) => {
+                              const active = index === heroIdx;
+                              const label = HERO_TAB_LABELS[service.id] ?? service.name.split(' ')[0];
+                              return (
                                 <button
                                   key={service.id}
                                   type="button"
                                   role="tab"
-                                  aria-label={'Pratinjau ' + (HERO_TAB_LABELS[service.id] ?? service.name)}
-                                  aria-selected={index === heroIdx}
+                                  aria-label={'Pratinjau ' + label}
+                                  aria-selected={active}
                                   onClick={() => setHeroIdx(index)}
-                                  className="group inline-flex size-11 cursor-pointer items-center justify-center rounded-full"
+                                  className={`min-h-8 cursor-pointer rounded-md rounded-bl-none border px-2.5 font-mono text-[10px] font-medium transition-colors ${
+                                    active
+                                      ? 'border-[var(--accent)]/60 bg-[var(--accent)]/15 text-white'
+                                      : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                                  }`}
                                 >
-                                  <span
-                                    aria-hidden="true"
-                                    className={
-                                      index === heroIdx
-                                        ? 'size-2.5 rounded-full bg-[var(--bg)]'
-                                        : 'size-2.5 rounded-full border border-[var(--bg)]/50 transition-colors group-hover:bg-[var(--bg)]/60'
-                                    }
-                                  />
+                                  0{index + 1} · {label}
                                 </button>
-                              ))}
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Clear Service Info (No confusing abstract box!) */}
+                        <div className="py-6 sm:py-8">
+                          <div className="inline-flex items-center gap-2 rounded-md rounded-bl-none border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-300">
+                            <activeCategory.icon aria-hidden="true" className="size-3.5 text-[var(--accent)]" />
+                            <span>{activeCategory.label}</span>
+                            <span className="text-zinc-600">·</span>
+                            <span className="text-zinc-400">± {activeHeroService.days} hari</span>
+                          </div>
+
+                          <h2 className="mt-4 font-display text-2xl font-medium tracking-[-0.035em] text-white sm:text-[2rem] sm:leading-tight">
+                            {activeHeroService.name}
+                          </h2>
+                          <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
+                            {activeHeroService.desc || 'Desain rapi, spesifikasi transparan, dan file produksi siap cetak di studio Singkawang.'}
+                          </p>
+
+                          {/* 3-Column Hairline Spec Grid */}
+                          <div className="mt-6 grid grid-cols-3 divide-x divide-white/[0.08] overflow-hidden rounded-lg rounded-bl-none border border-white/[0.08] bg-white/[0.02]">
+                            <div className="p-3 sm:p-4">
+                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-500">
+                                Harga mulai
+                              </p>
+                              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-white sm:text-sm">
+                                {priceLabel(activeHeroService).replace(/^Mulai\s+/i, '')}
+                              </p>
+                            </div>
+                            <div className="p-3 sm:p-4">
+                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-500">
+                                Estimasi
+                              </p>
+                              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-white sm:text-sm">
+                                ± {activeHeroService.days} hari
+                              </p>
+                            </div>
+                            <div className="p-3 sm:p-4">
+                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-500">
+                                Standar file
+                              </p>
+                              <p className="mt-1 font-mono text-xs font-semibold text-[var(--accent)] sm:text-sm">
+                                CMYK · PDF
+                              </p>
                             </div>
                           </div>
+
+                          {/* CMYK Studio Bar + Key Guarantees */}
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[10px]">
+                              <span className="size-2 rounded-full bg-cyan-400" aria-hidden="true" />
+                              <span className="size-2 rounded-full bg-pink-500" aria-hidden="true" />
+                              <span className="size-2 rounded-full bg-yellow-400" aria-hidden="true" />
+                              <span className="size-2 rounded-full bg-zinc-400" aria-hidden="true" />
+                              <span className="ml-1 uppercase tracking-[0.1em] text-zinc-500">Siap cetak studio</span>
+                            </span>
+                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">
+                              Preview ACC · Garansi revisi
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Clear Action Bar */}
+                        <div className="flex flex-wrap items-center gap-2.5 border-t border-white/[0.08] pt-4">
+                          <AppLink
+                            href={'/order?layanan=' + encodeURIComponent(activeHeroService.id)}
+                            className="inline-flex min-h-11 flex-1 items-center justify-between rounded-lg rounded-bl-none bg-zinc-50 px-4 text-xs font-semibold text-zinc-950 transition-colors hover:bg-white sm:text-sm"
+                          >
+                            <span>Pesan layanan ini</span>
+                            <ArrowUpRight aria-hidden="true" className="size-4" />
+                          </AppLink>
+                          <AppLink
+                            href="/kalkulator"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg rounded-bl-none border border-white/15 bg-white/[0.03] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-white/30 hover:bg-white/[0.08] sm:text-sm"
+                          >
+                            Kalkulator
+                          </AppLink>
                         </div>
                       </div>
                     </article>
