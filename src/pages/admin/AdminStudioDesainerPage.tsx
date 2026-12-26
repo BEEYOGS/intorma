@@ -11,6 +11,7 @@ import {
   Wrench,
 } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { BrandAppIcon } from '../../components/admin/BrandAppIcon';
 import { QuickCanvasComposer } from '../../components/admin/QuickCanvasComposer';
 import { AppLink } from '../../lib/router';
 import { copyText } from '../../lib/clipboard';
@@ -60,6 +61,7 @@ export function AdminStudioDesainerPage() {
   const [searchEngineId, setSearchEngineId] = useState('google');
   const [showRegConfig, setShowRegConfig] = useState(false);
   const [customExePaths, setCustomExePaths] = useState<Record<string, string>>({});
+  const [preprintChecks, setPreprintChecks] = useState<Record<string, boolean>>({});
 
   const activeSearchEngine = useMemo(
     () => DESIGNER_SEARCH_ENGINES.find((e) => e.id === searchEngineId) ?? DESIGNER_SEARCH_ENGINES[0],
@@ -293,13 +295,13 @@ export function AdminStudioDesainerPage() {
                       if (searchQuery.trim()) runWebSearch(searchQuery, eng.id);
                     }}
                     title={eng.hint}
-                    className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3 text-[11px] font-medium transition-colors ${
                       searchEngineId === eng.id
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
                         : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
-                    <span className="inline-block size-2 rounded-full" style={{ backgroundColor: eng.accent }} />
+                    <BrandAppIcon id={eng.id} className="size-5 rounded-md" />
                     {eng.label}
                   </button>
                 ))}
@@ -358,22 +360,19 @@ export function AdminStudioDesainerPage() {
                     key={app.id}
                     href={app.protocol}
                     title={`${app.name} — ${app.note}`}
-                    className="group flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 text-center transition-colors hover:border-[var(--accent)]"
+                    className="group flex min-h-24 flex-col items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-center transition-all hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-lg"
                   >
-                    <span
-                      className="inline-flex size-10 items-center justify-center rounded-lg font-mono text-sm font-black shadow-sm"
-                      style={{
-                        backgroundColor: app.bg,
-                        color: app.color,
-                        border: `1.5px solid ${app.color}`,
-                      }}
-                    >
-                      {app.shortCode}
-                    </span>
+                    <BrandAppIcon id={app.id} className="size-11" />
                     <span className="truncate text-[11px] font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
                       {app.name.replace('Adobe ', '').replace(' Desktop', '')}
                     </span>
-                    <span className="font-mono text-[9px] text-[var(--text-muted)]">
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
+                        app.nativeProtocol
+                          ? 'bg-emerald-500/15 text-emerald-400'
+                          : 'bg-zinc-500/15 text-[var(--text-muted)]'
+                      }`}
+                    >
                       {app.nativeProtocol ? 'Auto' : 'Perlu .reg'}
                     </span>
                   </a>
@@ -414,13 +413,13 @@ export function AdminStudioDesainerPage() {
                       setActiveAppId(app.id);
                       setFrameKey((k) => k + 1);
                     }}
-                    className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${
+                    className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-3 text-xs font-medium transition-colors ${
                       activeAppId === app.id
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
                         : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
-                    <span className="inline-block size-2 rounded-full" style={{ backgroundColor: app.accent }} />
+                    <BrandAppIcon id={app.id} className="size-5 rounded-md" />
                     {app.name}
                   </button>
                 ))}
@@ -668,8 +667,8 @@ export function AdminStudioDesainerPage() {
                   <article key={app.id} className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 text-sm font-semibold">
-                          <span className="inline-block size-2.5 rounded-full" style={{ backgroundColor: app.accent }} />
+                        <span className="inline-flex items-center gap-2.5 text-sm font-semibold">
+                          <BrandAppIcon id={app.id} className="size-8 rounded-lg" />
                           {app.name}
                         </span>
                         <span className="rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
@@ -812,6 +811,53 @@ export function AdminStudioDesainerPage() {
                       <p className="text-[var(--text-muted)]">Kontras gelap {sw.contrastOnDark}:1</p>
                     </div>
                   </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Pre-Print Quality Checklist */}
+            <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5 sm:p-6 lg:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-semibold">Checklist Siap Cetak (Pre-Print QC)</h3>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Pastikan 6 poin ini beres sebelum kirim file ke mesin produksi atau ACC klien.
+                  </p>
+                </div>
+                <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1 font-mono text-xs font-semibold text-[var(--accent)]">
+                  {Object.values(preprintChecks).filter(Boolean).length}/6 selesai
+                </span>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  { id: 'cmyk', title: 'Mode Warna CMYK', desc: 'Dokumen cetak memakai CMYK (bukan RGB neon).' },
+                  { id: 'bleed', title: 'Bleed ≥ 3 mm', desc: 'Background penuh sampai garis lebih potong.' },
+                  { id: 'safe', title: 'Area Aman Teks', desc: 'Teks & logo penting jauh dari tepi potong.' },
+                  { id: 'curves', title: 'Font Convert Curves', desc: 'Semua font sudah di-outline agar tidak berubah.' },
+                  { id: 'dpi', title: 'Resolusi DPI Cukup', desc: '300 DPI cetak kecil, 72–120 DPI spanduk besar.' },
+                  { id: 'export', title: 'Ekspor PDF / TIFF', desc: 'Format produksi siap RIP + crop mark bila perlu.' },
+                ].map((item) => (
+                  <label
+                    key={item.id}
+                    className={`flex min-h-16 cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors ${
+                      preprintChecks[item.id]
+                        ? 'border-emerald-500/40 bg-emerald-500/10'
+                        : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)]'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={Boolean(preprintChecks[item.id])}
+                      onChange={(e) =>
+                        setPreprintChecks((prev) => ({ ...prev, [item.id]: e.target.checked }))
+                      }
+                      className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-xs font-semibold text-[var(--text-primary)]">{item.title}</span>
+                      <span className="block text-[11px] text-[var(--text-muted)]">{item.desc}</span>
+                    </span>
+                  </label>
                 ))}
               </div>
             </section>
