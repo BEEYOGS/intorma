@@ -308,9 +308,19 @@ html.dark {
     height: 0;
   }
 
+  /* ::selection tidak mendukung linear-gradient; gunakan warna solid kontras tinggi. */
   ::selection {
-    background: var(--gradient-brand);
-    color: #ffffff;
+    background-color: var(--accent, #f97316);
+    color: var(--on-accent, #09090b);
+  }
+  ::-moz-selection {
+    background-color: var(--accent, #f97316);
+    color: var(--on-accent, #09090b);
+  }
+  input::selection,
+  textarea::selection {
+    background-color: var(--accent, #f97316);
+    color: var(--on-accent, #09090b);
   }
 
   input[type='number']::-webkit-inner-spin-button,
