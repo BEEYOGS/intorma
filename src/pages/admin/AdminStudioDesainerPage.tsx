@@ -16,9 +16,13 @@ import { copyText } from '../../lib/clipboard';
 import {
   assessPrintDpi,
   buildCanvasSpecSvg,
+  buildWindowsProtocolReg,
   computeDesignerCanvas,
   DESIGNER_APPS,
   DESIGNER_CANVAS_PRESETS,
+  DESIGNER_SEARCH_CHIPS,
+  DESIGNER_SEARCH_ENGINES,
+  DESKTOP_DESIGN_APPS,
   generateDesignerPalette,
   INTERNAL_STUDIO_TOOLS,
   isAllowedEmbedUrl,
@@ -44,11 +48,41 @@ export function AdminStudioDesainerPage() {
 
   // Browser in App
   const embeddableApps = useMemo(() => DESIGNER_APPS.filter((a) => a.embeddable), []);
-  const [activeAppId, setActiveAppId] = useState(embeddableApps[0]?.id ?? 'photopea');
+  const [activeAppId, setActiveAppId] = useState('svgomg');
   const [frameKey, setFrameKey] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [viewport, setViewport] = useState<ViewportMode>('full');
   const [splitDrawer, setSplitDrawer] = useState<'none' | 'assets' | 'palette'>('none');
+
+  // Google & Multi-Engine Search
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchEngineId, setSearchEngineId] = useState('google');
+  const [showRegConfig, setShowRegConfig] = useState(false);
+  const [customExePaths, setCustomExePaths] = useState<Record<string, string>>({});
+
+  const activeSearchEngine = useMemo(
+    () => DESIGNER_SEARCH_ENGINES.find((e) => e.id === searchEngineId) ?? DESIGNER_SEARCH_ENGINES[0],
+    [searchEngineId],
+  );
+
+  const runWebSearch = (overrideQuery?: string, overrideEngineId?: string) => {
+    const q = (overrideQuery ?? searchQuery).trim() || 'badge promo png transparent';
+    const eng =
+      DESIGNER_SEARCH_ENGINES.find((e) => e.id === (overrideEngineId ?? searchEngineId)) ??
+      DESIGNER_SEARCH_ENGINES[0];
+    window.open(eng.buildUrl(q), '_blank', 'noopener,noreferrer');
+  };
+
+  const downloadWindowsReg = () => {
+    const content = buildWindowsProtocolReg(customExePaths);
+    const blob = new Blob([content], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'intorma-desktop-apps.reg';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const activeApp = useMemo(
     () => embeddableApps.find((a) => a.id === activeAppId) ?? embeddableApps[0],
@@ -207,7 +241,166 @@ export function AdminStudioDesainerPage() {
 
         {/* 1. BROWSER IN APP */}
         {tab === 'browser' && (
-          <section className={`overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] ${expanded ? 'fixed inset-2 z-[120] flex flex-col shadow-2xl' : ''}`}>
+          <div className="space-y-4">
+            {/* Google Search & Asset Finder Bar */}
+            <section className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Google &amp; Asset Search Hub
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Ketik kata kunci sekali lalu cari langsung di Google, Google PNG Transparan, SVG Repo, Unsplash, Pexels, Pinterest, atau Google Fonts.
+                  </p>
+                </div>
+                <span className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 font-mono text-[10px] text-[var(--text-muted)]">
+                  Google memblokir iframe — dibuka cepat di tab baru
+                </span>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  runWebSearch();
+                }}
+                className="flex flex-wrap gap-2"
+              >
+                <label className="relative min-w-[240px] flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari di Google / PNG / SVG / Mockup / Font (mis. badge promo png)..."
+                    className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
+                >
+                  <ExternalLink className="size-3.5" aria-hidden="true" />
+                  Cari di {activeSearchEngine.label}
+                </button>
+              </form>
+              <div className="flex flex-wrap gap-1.5">
+                {DESIGNER_SEARCH_ENGINES.map((eng) => (
+                  <button
+                    key={eng.id}
+                    type="button"
+                    onClick={() => {
+                      setSearchEngineId(eng.id);
+                      if (searchQuery.trim()) runWebSearch(searchQuery, eng.id);
+                    }}
+                    title={eng.hint}
+                    className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[11px] font-medium transition-colors ${
+                      searchEngineId === eng.id
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
+                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                    }`}
+                  >
+                    <span className="inline-block size-2 rounded-full" style={{ backgroundColor: eng.accent }} />
+                    {eng.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Cepat:</span>
+                {DESIGNER_SEARCH_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery(chip);
+                      runWebSearch(chip, 'google_png');
+                    }}
+                    className="min-h-8 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Quick Desktop PC App Icons Strip */}
+            <section className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                    Buka App Desktop di PC Desainer (1-Klik)
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Klik ikon untuk membuka langsung aplikasi di PC (Figma/Canva/VS Code native; Photoshop/Illustrator/CorelDRAW/InDesign/Inkscape aktif setelah 1× jalankan file <code>.reg</code>).
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowRegConfig((v) => !v)}
+                    className="min-h-9 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-[11px] font-medium hover:bg-[var(--surface-hover)]"
+                  >
+                    {showRegConfig ? 'Tutup Path .exe' : 'Atur Path .exe'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={downloadWindowsReg}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] px-3 text-[11px] font-semibold text-[var(--accent-on-soft)]"
+                  >
+                    <Download className="size-3.5" aria-hidden="true" />
+                    Download Setup Windows (.reg)
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
+                {DESKTOP_DESIGN_APPS.map((app) => (
+                  <a
+                    key={app.id}
+                    href={app.protocol}
+                    title={`${app.name} — ${app.note}`}
+                    className="group flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5 text-center transition-colors hover:border-[var(--accent)]"
+                  >
+                    <span
+                      className="inline-flex size-10 items-center justify-center rounded-lg font-mono text-sm font-black shadow-sm"
+                      style={{
+                        backgroundColor: app.bg,
+                        color: app.color,
+                        border: `1.5px solid ${app.color}`,
+                      }}
+                    >
+                      {app.shortCode}
+                    </span>
+                    <span className="truncate text-[11px] font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)]">
+                      {app.name.replace('Adobe ', '').replace(' Desktop', '')}
+                    </span>
+                    <span className="font-mono text-[9px] text-[var(--text-muted)]">
+                      {app.nativeProtocol ? 'Auto' : 'Perlu .reg'}
+                    </span>
+                  </a>
+                ))}
+              </div>
+
+              {showRegConfig && (
+                <div className="mt-3 grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 sm:grid-cols-2">
+                  {DESKTOP_DESIGN_APPS.filter((a) => !a.nativeProtocol).map((app) => (
+                    <label key={app.id} className="text-[11px] text-[var(--text-muted)]">
+                      {app.name} (<code>{app.protocol}</code>)
+                      <input
+                        value={customExePaths[app.id] ?? app.defaultExePath}
+                        onChange={(e) =>
+                          setCustomExePaths((prev) => ({ ...prev, [app.id]: e.target.value }))
+                        }
+                        className="mt-1 min-h-9 w-full rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 font-mono text-[11px] text-[var(--text-primary)]"
+                      />
+                    </label>
+                  ))}
+                  <p className="sm:col-span-2 text-[11px] text-[var(--text-muted)]">
+                    Setelah menyesuaikan lokasi file <code>.exe</code> sesuai PC desainer, klik <strong>Download Setup Windows (.reg)</strong> lalu klik 2× file tersebut untuk mengaktifkan auto-launch dari browser.
+                  </p>
+                </div>
+              )}
+            </section>
+
+            {/* Embedded Tool Viewer (Default: SVGOMG) */}
+            <section className={`overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] ${expanded ? 'fixed inset-2 z-[120] flex flex-col shadow-2xl' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg)] p-2.5 sm:p-3">
               <div className="flex flex-wrap gap-1.5">
                 {embeddableApps.map((app) => (
@@ -397,6 +590,7 @@ export function AdminStudioDesainerPage() {
               )}
             </div>
           </section>
+          </div>
         )}
 
         {/* 2. ALL TOOLS IN APP (Built-in + Open Source Launcher) */}

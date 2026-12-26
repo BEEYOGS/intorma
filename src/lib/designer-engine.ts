@@ -413,3 +413,227 @@ export function isAllowedEmbedUrl(rawUrl: string): boolean {
     return false;
   }
 }
+
+export interface SearchEngineItem {
+  id: string;
+  label: string;
+  buildUrl: (query: string) => string;
+  accent: string;
+  hint: string;
+}
+
+export const DESIGNER_SEARCH_ENGINES: readonly SearchEngineItem[] = [
+  {
+    id: 'google',
+    label: 'Google Web',
+    buildUrl: (q) => `https://www.google.com/search?q=${encodeURIComponent(q)}`,
+    accent: '#4285f4',
+    hint: 'Cari referensi, tutorial, & download aset',
+  },
+  {
+    id: 'google_png',
+    label: 'Google PNG Transparan',
+    buildUrl: (q) =>
+      `https://www.google.com/search?tbm=isch&tbs=ic:trans&q=${encodeURIComponent(`${q} png transparent`)}`,
+    accent: '#34a853',
+    hint: 'Filter gambar latar transparan otomatis',
+  },
+  {
+    id: 'svgrepo',
+    label: 'SVG Repo',
+    buildUrl: (q) => `https://www.svgrepo.com/vectors/${encodeURIComponent(q.replace(/\s+/g, '-'))}/`,
+    accent: '#60a5fa',
+    hint: 'Ikon & vektor SVG open-source',
+  },
+  {
+    id: 'unsplash',
+    label: 'Unsplash',
+    buildUrl: (q) => `https://unsplash.com/s/photos/${encodeURIComponent(q.replace(/\s+/g, '-'))}`,
+    accent: '#e4e4e7',
+    hint: 'Foto HD bebas royalti',
+  },
+  {
+    id: 'pexels',
+    label: 'Pexels',
+    buildUrl: (q) => `https://www.pexels.com/search/${encodeURIComponent(q)}/`,
+    accent: '#10b981',
+    hint: 'Stok foto komersial gratis',
+  },
+  {
+    id: 'pinterest',
+    label: 'Pinterest',
+    buildUrl: (q) => `https://www.pinterest.com/search/pins/?q=${encodeURIComponent(q)}`,
+    accent: '#ef4444',
+    hint: 'Inspirasi layout & moodboard',
+  },
+  {
+    id: 'googlefonts',
+    label: 'Google Fonts',
+    buildUrl: (q) => `https://fonts.google.com/?query=${encodeURIComponent(q)}`,
+    accent: '#f59e0b',
+    hint: 'Tipografi open-source OFL',
+  },
+];
+
+export const DESIGNER_SEARCH_CHIPS: readonly string[] = [
+  'badge promo png',
+  'mockup spanduk outdoor',
+  'background gelap abstrak',
+  'ikon whatsapp vector svg',
+  'stiker label kopi',
+  'font display bold',
+  'ribbon diskon merah',
+  'frame undangan emas',
+];
+
+export interface DesktopDesignApp {
+  id: string;
+  name: string;
+  shortCode: string;
+  protocol: string;
+  scheme: string;
+  color: string;
+  bg: string;
+  category: string;
+  defaultExePath: string;
+  nativeProtocol: boolean;
+  note: string;
+}
+
+/**
+ * Desktop apps commonly installed on a print/design studio PC.
+ * Apps with `nativeProtocol: true` register their own URL handler when installed.
+ * Other apps work immediately after running the generated Windows `.reg` setup once.
+ */
+export const DESKTOP_DESIGN_APPS: readonly DesktopDesignApp[] = [
+  {
+    id: 'photoshop',
+    name: 'Adobe Photoshop',
+    shortCode: 'Ps',
+    protocol: 'photoshop://',
+    scheme: 'photoshop',
+    color: '#31a8ff',
+    bg: '#001e36',
+    category: 'Raster',
+    defaultExePath: 'C:\\Program Files\\Adobe\\Adobe Photoshop 2024\\Photoshop.exe',
+    nativeProtocol: false,
+    note: 'Butuh file Setup Protokol (.reg) 1× di PC desainer.',
+  },
+  {
+    id: 'illustrator',
+    name: 'Adobe Illustrator',
+    shortCode: 'Ai',
+    protocol: 'illustrator://',
+    scheme: 'illustrator',
+    color: '#ff9a00',
+    bg: '#330000',
+    category: 'Vektor',
+    defaultExePath: 'C:\\Program Files\\Adobe\\Adobe Illustrator 2024\\Support Files\\Contents\\Windows\\Illustrator.exe',
+    nativeProtocol: false,
+    note: 'Butuh file Setup Protokol (.reg) 1× di PC desainer.',
+  },
+  {
+    id: 'coreldraw',
+    name: 'CorelDRAW',
+    shortCode: 'Cdr',
+    protocol: 'coreldraw://',
+    scheme: 'coreldraw',
+    color: '#65b32e',
+    bg: '#0b2407',
+    category: 'Vektor',
+    defaultExePath: 'C:\\Program Files\\Corel\\CorelDRAW Graphics Suite 2024\\Programs64\\CorelDRW.exe',
+    nativeProtocol: false,
+    note: 'Butuh file Setup Protokol (.reg) 1× di PC desainer.',
+  },
+  {
+    id: 'indesign',
+    name: 'Adobe InDesign',
+    shortCode: 'Id',
+    protocol: 'indesign://',
+    scheme: 'indesign',
+    color: '#ff3366',
+    bg: '#49021f',
+    category: 'Layout',
+    defaultExePath: 'C:\\Program Files\\Adobe\\Adobe InDesign 2024\\InDesign.exe',
+    nativeProtocol: false,
+    note: 'Butuh file Setup Protokol (.reg) 1× di PC desainer.',
+  },
+  {
+    id: 'figma',
+    name: 'Figma Desktop',
+    shortCode: 'Fg',
+    protocol: 'figma://',
+    scheme: 'figma',
+    color: '#a259ff',
+    bg: '#1e1033',
+    category: 'UI/Vektor',
+    defaultExePath: '',
+    nativeProtocol: true,
+    note: 'Langsung jalan jika Figma Desktop terpasang.',
+  },
+  {
+    id: 'canva',
+    name: 'Canva Desktop',
+    shortCode: 'Cv',
+    protocol: 'canva://',
+    scheme: 'canva',
+    color: '#00c4cc',
+    bg: '#042a2e',
+    category: 'Layout',
+    defaultExePath: '',
+    nativeProtocol: true,
+    note: 'Langsung jalan jika Canva Desktop terpasang.',
+  },
+  {
+    id: 'vscode',
+    name: 'VS Code',
+    shortCode: 'VS',
+    protocol: 'vscode://',
+    scheme: 'vscode',
+    color: '#38bdf8',
+    bg: '#0c2333',
+    category: 'Dev/SVG',
+    defaultExePath: '',
+    nativeProtocol: true,
+    note: 'Langsung jalan jika VS Code terpasang.',
+  },
+  {
+    id: 'inkscape_pc',
+    name: 'Inkscape PC',
+    shortCode: 'Ik',
+    protocol: 'inkscape://',
+    scheme: 'inkscape',
+    color: '#e5e7eb',
+    bg: '#18181b',
+    category: 'Vektor',
+    defaultExePath: 'C:\\Program Files\\Inkscape\\bin\\inkscape.exe',
+    nativeProtocol: false,
+    note: 'Open-source. Butuh Setup Protokol (.reg) 1× di PC.',
+  },
+];
+
+/** Builds a Windows Registry (.reg) script so custom URL schemes launch local desktop apps cleanly. */
+export function buildWindowsProtocolReg(customPaths?: Record<string, string>): string {
+  const lines: string[] = [
+    'Windows Registry Editor Version 5.00',
+    '; in.torma Studio Desainer — Windows Protocol Launcher Setup',
+    '; Klik 2x file ini di PC desainer agar ikon Photoshop/CorelDRAW/Illustrator langsung terbuka dari browser.',
+    '',
+  ];
+
+  for (const app of DESKTOP_DESIGN_APPS) {
+    if (app.nativeProtocol) continue;
+    const rawPath = (customPaths?.[app.id] ?? app.defaultExePath).trim();
+    if (!rawPath) continue;
+    const escaped = rawPath.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const key = `HKEY_CURRENT_USER\\Software\\Classes\\${app.scheme}`;
+    lines.push(`[${key}]`);
+    lines.push(`@="URL:${app.name} Protocol"`);
+    lines.push('"URL Protocol"=""');
+    lines.push(`[${key}\\shell\\open\\command]`);
+    lines.push(`@="\\"${escaped}\\""`);
+    lines.push('');
+  }
+
+  return lines.join('\r\n');
+}
