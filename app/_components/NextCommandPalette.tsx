@@ -14,6 +14,7 @@ export interface NextCommandItem {
 const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Ruang Pemilik', href: '/admin/owner', group: 'Eksekutif', keywords: 'owner dashboard omzet' },
   { label: 'High Engine System', href: '/admin/engine', group: 'Eksekutif', keywords: 'scheduler bottleneck churn reorder rop guard imposisi kpi' },
+  { label: 'Autopilot Engine v2', href: '/admin/autopilot', group: 'Eksekutif', keywords: 'sla rfm margin elasticity batching digest wa' },
   { label: 'Pesanan', href: '/admin', group: 'Operasional', keywords: 'order antrean' },
   { label: 'Pembayaran & DP', href: '/admin/pembayaran', group: 'Operasional', keywords: 'lunas piutang bayar' },
   { label: 'Tutup Kasir, QC & Roll', href: '/admin/kasir', group: 'Operasional', keywords: 'kasir laci qc checklist roll promo' },
@@ -65,6 +66,7 @@ const DEFAULT_COMMANDS: NextCommandItem[] = [
   { label: 'Program Referral & FAQ', href: '/referral', group: 'Publik', keywords: 'bonus teman diskon faq' },
   { label: 'Promo Musiman Singkawang', href: '/promo-musiman', group: 'Publik', keywords: 'cap go meh ramadan hut ri cashback' },
   { label: 'Smart Quote Penawaran Cepat', href: '/penawaran-cepat', group: 'Publik', keywords: 'estimasi cepat smart quote grosir dp ppn' },
+  { label: 'Bandingkan 3 Pilihan Cetak', href: '/bandingkan-paket', group: 'Publik', keywords: 'ekonomis standar premium bandingkan' },
   { label: 'Kalender Event', href: '/admin/kalender', group: 'Laporan', keywords: 'jadwal musiman' },
   { label: 'Sistem & Audit', href: '/admin/sistem', group: 'Sistem', keywords: 'gateway backup log' },
   { label: 'Pengaturan Studio', href: '/admin/pengaturan', group: 'Sistem', keywords: 'rekening user role' },

@@ -32,6 +32,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/referral',
     '/promo-musiman',
     '/penawaran-cepat',
+    '/bandingkan-paket',
   ];
   return routes.map((route) => ({
     url: `${BASE_URL.replace(/\/$/, '')}${route}`,
