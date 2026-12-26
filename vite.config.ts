@@ -61,7 +61,6 @@ export default defineConfig(() => {
           // hanya dibuka on-demand oleh admin.
           globIgnores: [
             '**/AdminStickerToolPage-*.js',
-            '**/AdminMissionControlPage-*.js',
             '**/AdminStudioDesainerPage-*.js',
             '**/AdminCoreEnginePage-*.js',
             '**/Mockup3D-*.js',

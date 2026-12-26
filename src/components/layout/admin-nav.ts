@@ -35,7 +35,6 @@ import {
 export type AdminNavKey =
   | 'owner'
   | 'studio'
-  | 'mission-control'
   | 'studio-desainer'
   | 'core-engine'
   | 'field'
@@ -138,14 +137,6 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: PenTool,
     keywords: ['spk', 'desainer', 'verifikasi', 'folder', 'brief'],
-  },
-  {
-    key: 'mission-control',
-    href: '/admin/mission-control',
-    label: 'Mission Control',
-    group: 'Produksi',
-    icon: Activity,
-    keywords: ['mission control', 'antigravity', 'acc', 'antrean', '3 pane', 'produksi', 'review'],
   },
   {
     key: 'studio-desainer',
