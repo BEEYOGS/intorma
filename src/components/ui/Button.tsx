@@ -14,7 +14,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 /** Tombol aksi utama memakai tinta monokrom dan token tema bersama. */
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] border border-transparent shadow-[var(--shadow-brand)] hover:-translate-y-0.5 hover:shadow-[var(--shadow-brand-soft)] active:translate-y-0 disabled:hover:translate-y-0',
+    'bg-[var(--accent)] text-[var(--on-accent)] border border-transparent hover:opacity-90 active:opacity-100 disabled:hover:opacity-50',
   secondary:
     'bg-[var(--bg)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--accent-soft)] hover:border-[var(--accent)] hover:text-[var(--accent-on-soft)]',
   ghost:
@@ -43,7 +43,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md rounded-bl-none font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...rest}
     >
       {loading && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}

@@ -638,7 +638,7 @@ html.dark {
     height: 2.75rem;
     padding-inline: 1.25rem;
     border: 1px solid transparent;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-md) var(--radius-md) var(--radius-md) 0;
     font-size: 0.875rem;
     font-weight: 500;
     line-height: 1;
@@ -1026,7 +1026,7 @@ html.dark {
     width: 100%;
     height: 2.75rem;
     border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-md) var(--radius-md) var(--radius-md) 0;
     background: var(--bg);
     padding-inline: 0.875rem;
     font-size: 0.875rem;
