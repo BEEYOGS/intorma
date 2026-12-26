@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, CheckCircle2, Minus, Plus, Sparkles, Tag, X } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
-import { useApp } from '../../lib/router';
+import { AppLink, useApp } from '../../lib/router';
 import { prependUnique, STORAGE_KEYS } from '../../lib/local-store';
 import { api, getSavedCustomer, setSavedCustomer } from '../../lib/api';
 import { STUDIO_BUNDLES, calculateBundleQuote } from '../../lib/bundling-engine';

@@ -374,7 +374,7 @@ export function HomePage() {
                             {activeHeroService.name}
                           </h2>
                           <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
-                            {activeHeroService.desc || 'Desain rapi, spesifikasi transparan, dan file produksi siap cetak di studio Singkawang.'}
+                            {activeHeroService.blurb || 'Desain rapi, spesifikasi transparan, dan file produksi siap cetak di studio Singkawang.'}
                           </p>
 
                           {/* 3-Column Hairline Spec Grid */}
