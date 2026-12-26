@@ -29,12 +29,14 @@ import {
   Wallet,
   Wand2,
   Wrench,
+  Zap,
 } from '../ui/d2-icons';
 
 export type AdminNavKey =
   | 'owner'
   | 'studio'
   | 'studio-desainer'
+  | 'core-engine'
   | 'field'
   | 'tools'
   | 'stiker'
@@ -143,6 +145,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: Sparkles,
     keywords: ['studio desainer', 'browser', 'photopea', 'excalidraw', 'draw.io', 'svgomg', 'png', 'engine', 'palet', 'cmyk'],
+  },
+  {
+    key: 'core-engine',
+    href: '/admin/core-engine',
+    label: 'Core Engine',
+    group: 'Produksi',
+    icon: Zap,
+    keywords: ['core engine', 'culori', 'oklch', 'delta-e', 'gamut', 'cmyk', 'quote', 'readiness', 'upsell'],
   },
   {
     key: 'field',

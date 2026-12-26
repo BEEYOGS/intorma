@@ -345,6 +345,7 @@ export interface InternalStudioTool {
 
 /** All built-in creative tools already available inside in.torma. */
 export const INTERNAL_STUDIO_TOOLS: readonly InternalStudioTool[] = [
+  { id: 'core-engine', label: 'in.torma Core Engine', href: '/admin/core-engine', description: 'Simulasi gamut warna culori (OKLCH/Delta-E), smart quote, & readiness score.', badge: 'Engine' },
   { id: 'stiker', label: 'Alat Stiker & Label', href: '/admin/stiker', description: 'Generator stiker nama, label undangan & price tag siap cetak.', badge: 'PDF/SVG' },
   { id: 'gambar', label: 'Alat Gambar & AI', href: '/admin/gambar', description: 'Edit, kompres, tingkatkan resolusi, & hapus latar gambar.', badge: 'Raster' },
   { id: 'batch', label: 'Batch Jersey & Roster', href: '/admin/batch', description: 'Generate nama punggung, nomor, & ID card massal dari CSV/Excel.', badge: 'Batch' },
