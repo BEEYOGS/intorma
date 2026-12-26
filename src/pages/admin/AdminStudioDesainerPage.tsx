@@ -207,7 +207,11 @@ export function AdminStudioDesainerPage() {
     <AdminShell active="studio-desainer" title="Studio Desainer">
       <div className="space-y-5">
         {/* Hero Header + Primary Mode Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-4 sm:p-5">
+        <div className="relative flex flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-4 sm:p-5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/70 to-transparent"
+          />
           <div>
             <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent)]">
               <Sparkles className="size-3.5" aria-hidden="true" />
@@ -233,10 +237,10 @@ export function AdminStudioDesainerPage() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`min-h-11 cursor-pointer rounded-md border px-3.5 text-xs font-semibold transition-colors ${
+                className={`min-h-11 cursor-pointer rounded-lg rounded-bl-none border px-3.5 text-xs font-semibold transition-colors ${
                   tab === item.id
                     ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--on-accent)]'
-                    : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
+                    : 'border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-white/[0.02] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 {item.label}

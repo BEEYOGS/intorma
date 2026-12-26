@@ -80,7 +80,11 @@ export function AdminCoreEnginePage() {
     <AdminShell active="core-engine" title="Core Engine">
       <div className="space-y-6">
         {/* Hero */}
-        <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5">
+        <section className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/70 to-transparent"
+          />
           <div>
             <p className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--accent)]">
               <Zap className="size-3.5" aria-hidden="true" />
@@ -116,7 +120,7 @@ export function AdminCoreEnginePage() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* 1. PERCEPTUAL COLOR & PRINT GAMUT ENGINE */}
-          <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5">
+          <section className="space-y-4 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-[var(--accent)]" aria-hidden="true" />
@@ -186,7 +190,7 @@ export function AdminCoreEnginePage() {
           </section>
 
           {/* 2. SMART PRINT READINESS SCORE */}
-          <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5">
+          <section className="space-y-4 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5">
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-[var(--accent)]" aria-hidden="true" />
               <h3 className="text-base font-semibold">Print Readiness Evaluator (0–100)</h3>
@@ -237,7 +241,7 @@ export function AdminCoreEnginePage() {
         </div>
 
         {/* 3. SMART QUOTE, MATERIAL & WA FORMATTER */}
-        <section className="grid gap-6 rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] p-5 lg:grid-cols-[1.1fr_0.9fr]">
+        <section className="grid gap-6 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="space-y-4">
             <h3 className="text-base font-semibold">Smart Quote, Material &amp; Bundle Engine</h3>
             <div className="flex flex-wrap gap-1.5">

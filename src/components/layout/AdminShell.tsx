@@ -372,9 +372,9 @@ export function AdminShell({
   );
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)] flex">
+    <div className="min-h-dvh bg-[var(--bg)] dark:bg-[#050506] text-[var(--text-primary)] flex">
       {/* Desktop Sidebar */}
-      <aside className="relative hidden lg:block w-60 shrink-0 border-r border-[var(--border)] bg-[var(--bg-subtle)] sticky top-0 h-dvh overflow-hidden">
+      <aside className="relative hidden lg:block w-60 shrink-0 border-r border-[var(--border)] dark:border-white/[0.07] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] sticky top-0 h-dvh overflow-hidden">
         {navContent}
       </aside>
 
@@ -401,7 +401,7 @@ export function AdminShell({
 
       {/* Main Content Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--border)] bg-[var(--bg)]/85 px-3 py-2 backdrop-blur-md sm:h-14 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
+        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--border)] dark:border-white/[0.07] bg-[var(--bg)]/85 dark:bg-[#08080b]/90 px-3 py-2 backdrop-blur-xl sm:h-14 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
@@ -457,7 +457,7 @@ export function AdminShell({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Cari perintah admin (Ctrl K)"
-              className="hidden h-8 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer before:absolute before:inset-y-[-6px] before:inset-x-0 before:content-[''] relative"
+              className="hidden h-8 items-center gap-2 rounded-md rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg)] dark:bg-white/[0.03] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent)]/60 hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer before:absolute before:inset-y-[-6px] before:inset-x-0 before:content-[''] relative"
             >
               <Search aria-hidden="true" className="size-3.5" />
               <span className="hidden md:inline">Cari</span>
