@@ -1,0 +1,19 @@
+[package]
+name = "intorma"
+version = "1.0.0"
+description = "Aplikasi native in.torma - Studio Desain & Cetak"
+authors = ["in.torma"]
+license = ""
+repository = ""
+edition = "2021"
+
+[lib]
+name = "intorma_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+open = "5"

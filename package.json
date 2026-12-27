@@ -13,6 +13,10 @@
     "build": "npm run build:web && npm run build:api",
     "start": "tsx server.ts",
     "preview": "vite preview",
+    "native:dev": "tauri dev",
+    "native:build": "tauri build",
+    "native:check": "cargo check --manifest-path src-tauri/Cargo.toml",
+    "native:test": "cargo test --manifest-path src-tauri/Cargo.toml",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "tsx --test src/lib/*.test.ts src/lib/**/*.test.ts server/*.test.ts server/lib/**/*.test.ts server/gateways/*.test.ts server/routes/*.test.ts"
@@ -60,6 +64,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4.3.5",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.15.0",

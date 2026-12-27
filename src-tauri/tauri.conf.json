@@ -1,0 +1,33 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "in.torma",
+  "version": "1.0.0",
+  "identifier": "id.intorma.app",
+  "build": {
+    "frontendDist": "https://in-torma.vercel.app",
+    "devUrl": "http://localhost:3000",
+    "beforeDevCommand": "npm run dev"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "shortDescription": "Studio desain dan cetak presisi",
+    "longDescription": "Aplikasi native in.torma untuk memesan layanan desain dan cetak, memantau produksi, serta mengelola studio.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "android": {
+      "debugApplicationIdSuffix": ".debug"
+    }
+  }
+}
