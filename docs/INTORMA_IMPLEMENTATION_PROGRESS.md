@@ -7,6 +7,52 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Putaran kedua: upgrade dependensi mayor & Jurnal Follow-Up Pelanggan (2026-12-27)
+
+### Upgrade dependensi mayor (`02c3cc9`)
+- `three` dan `@types/three` -> `0.188.0`; `helmet` -> `9.0.0`; `motion` -> `15.0.3`; `@fontsource-variable/geist` -> `6.0.1`; `@types/node` -> `26.6.12`.
+- TypeScript sengaja dipertahankan di `5.9.3`: TypeScript 7.x belum diuji dengan Next.js 16 dan tipe-tipe repo ini.
+- Verifikasi: `npm audit` -> 0 vulnerabilities; `npm run lint` -> exit 0; `npm test` -> 1339/1339 lulus, 0 gagal; `npm run build` -> exit 0; `npm run next:build` -> exit 0. `api/index.js` diregenerasi dan ikut di-commit.
+
+### Fitur baru - Jurnal Follow-Up Pelanggan (`b3d6fe7`)
+- **Mesin murni** `src/lib/customer-followup.ts`: empat hasil resmi (`terhubung`, `minat`, `tidak_terjawab`, `tidak_minat`), validasi input lewat `parseCustomerFollowUpInput` (catatan maks. 280 karakter, jadwal berikutnya opsional dalam bentuk tanggal saja atau ISO dan tidak boleh di masa lalu), `indexCustomerFollowUps` (nomor WhatsApp dinormalisasi `62...`, urut terbaru dulu, tanpa memutasi input), dan `summarizeCustomerFollowUps` (total catatan, pelanggan unik, jadwal terlambat, jatuh tempo <= 7 hari; hanya jadwal terbaru per pelanggan yang dihitung).
+- **Skema aditif** `db/migrations/0019-customer-followups.sql` (+ `.down.sql`) membuat tabel `customer_follow_ups` dengan constraint `outcome` dan dua indeks. DDL yang sama ditambahkan ke `ensureNeonSchema()` di `server/store.ts` **di luar** blok `if (!hasOrders)` agar database produksi lama ikut dibuatkan saat deploy. Paritas migrasi vs runtime diuji di PGlite (`server/customer-followup-schema.test.ts`, termasuk idempotensi, rollback, dan penolakan outcome asing).
+- **Penyimpanan** `server/store.ts`: `customerFollowUps` di state JSON lokal (dipotong 10.000 catatan) serta `getCustomerFollowUps({ customerWa?, limit? })` dan `createCustomerFollowUp(...)` untuk jalur JSON maupun SQL (id `cfu-...`, nomor WA dan catatan dinormalisasi/dirapikan, validasi hasil, jadwal disimpan sebagai ISO). Jalur SQL asli diuji dengan PGlite (`server/customer-followup-store.test.ts`).
+- **Izin & API**: izin baru `customers:followup` hanya untuk `OWNER` (semua izin) dan `ADMIN`; `DESIGNER`, `PRODUCTION`, `INVENTORY_QC`, `FIELD_TEAM` tidak mendapatkannya. Endpoint `GET`/`POST /api/admin/customers/followups` memakai `checkAdminPermission(..., 'customers:followup')`; `POST` memvalidasi input murni, membalas 404 untuk pelanggan tak dikenal, dan mencatat audit `CUSTOMER_FOLLOWUP_LOGGED` (nomor pelanggan tidak mentah karena disamarkan `addAudit`). Dashboard hanya membawa `customerFollowUps` + `canFollowUpCustomers` untuk role berizin; role lain menerima `[]` dan `false`.
+- **UI** `src/pages/admin/AdminCustomersPage.tsx`: kartu ringkasan "Jurnal Follow-Up" (total, terlambat, jatuh tempo) hanya untuk role berizin, bagian "Jurnal Follow-Up / Riwayat Kontak" di drawer pelanggan dengan formulir hasil + catatan + jadwal berikutnya, linimasa catatan terbaru dengan penanda "Lewat jadwal"/"Berikutnya", status simpan jujur (`role="alert"`/`role="status"`), kontrol `min-h-11` (44px), bentuk `rounded-bl-none`, dan teks tombol aksen `text-[var(--on-accent)]`. Role tanpa izin melihat keterangan bahwa mereka tidak dapat mencatat follow-up.
+- **Tes baru (+18 tes; 1339 -> 1357)**: `src/lib/customer-followup.test.ts` (5 tes murni), `src/lib/customer-followup-ui.test.ts` (3 penjaga UI), `server/customer-followup-schema.test.ts` (3 tes PGlite), `server/customer-followup-store.test.ts` (1 tes PGlite), `server/lib/rbac.test.ts` (+1 tes izin), `server/routes/customer-followups.test.ts` (4 tes integrasi HTTP: 401, normalisasi/audit/dashboard, validasi 400/404, role 403 + dashboard tidak bocor), serta `server/schema-legacy-db.test.ts` (diperluas untuk `customer_follow_ups`).
+- Verifikasi gerbang: `npm run lint` -> exit 0; `npm test` -> 1357/1357 lulus, 0 gagal; `npm run build` -> exit 0 (`api/index.js` 590,58 kB; metadata `b3d6fe75` di-commit bersama dokumen ini).
+
+### Uji mutasi (setelah commit `b3d6fe7`)
+Dijalankan dengan `scripts/recovery/run-mutation.mjs` (spesifikasi di luar repo, setiap pemulihan diverifikasi byte-identik); **17/17 mutasi menggigit**:
+- M80 validasi panjang catatan (280) dihapus -> tes murni gagal.
+- M81 validasi tanggal lampau (input tanggal) dihapus -> tes murni gagal.
+- M82 urutan linimasa follow-up dibalik -> tes murni gagal.
+- M83 ringkasan memakai jadwal terlama per pelanggan -> tes murni gagal.
+- M84 validasi hasil follow-up asing dilewati di parser -> tes rute gagal (tidak lagi 400).
+- M85 izin `customers:followup` dicabut dari `ADMIN` -> tes RBAC gagal.
+- M86 cek pelanggan tak dikenal (404) dilewati -> tes rute gagal.
+- M87 aksi audit `CUSTOMER_FOLLOWUP_LOGGED` diubah -> tes rute gagal (audit tidak ditemukan).
+- M88 dashboard selalu mengambil jurnal tanpa cek izin -> tes rute role DESIGNER gagal (bocor).
+- M89 filter `?wa=` tidak valid tidak ditolak 400 -> tes rute gagal.
+- M90 POST follow-up dicek dengan izin `dashboard:own` -> tes rute gagal (DESIGNER lolos).
+- M91 normalisasi WA di `createCustomerFollowUp` SQL dihapus -> tes PGlite gagal. (Percobaan pertama target tidak cocok karena indentasi sehingga dilaporkan "tidak bisa disimpulkan"; target diperbaiki, diverifikasi berubah, lalu menggigit.)
+- M92 tipe kolom `next_follow_up_at` di DDL `ensureNeonSchema()` diubah -> tes paritas skema gagal.
+- M93 pemetaan `customerFollowUps` dari berkas JSON dikosongkan -> tes rute gagal (POST 201 tetapi GET kosong).
+- M94 gate izin formulir follow-up dihapus (`canManageFollowUps = true`) -> penjaga UI gagal.
+- M95 tombol simpan follow-up kehilangan `text-[var(--on-accent)]` -> penjaga UI gagal.
+- M96 target sentuh tombol simpan follow-up diturunkan ke `min-h-9` -> penjaga UI gagal.
+- Setiap mutasi dipulihkan otomatis; `node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: lint exit 0, test 1357/1357 lulus 0 gagal, build exit 0.
+
+### Belum terbukti
+- **Push & deploy belum terjadi pada putaran kedua.** Token GitHub yang diberikan ditolak (`401 Bad credentials`); `git push` gagal sehingga commit `1976561`, `02c3cc9`, `b3d6fe7`, dan commit dokumen ini masih lokal (belum di `origin/main`). Produksi masih melaporkan commit `79370b0a`; perlu token baru dengan akses Contents read/write ke `BEEYOGS/intorma` (atau kredensial Git tersimpan) sebelum push dan verifikasi `GET /api/health` bisa dilakukan.
+- **Tabel `customer_follow_ups` belum ada/terverifikasi di Neon produksi.** Bukti skema baru dari PGlite dan tes mock `ensureNeonSchema()`; DDL akan dibuat saat deploy berikutnya. Migrasi `0019` belum dijalankan ke database produksi (dan rollback belum diuji di luar PGlite).
+- **Render browser UI follow-up belum diukur.** Penjaga UI (`customer-followup-ui.test.ts`) bersifat statis atas sumber; drawer, formulir, linimasa, dan tata letak 320/390/768/1280 px belum diuji di Chromium/CDP, belum ada screenshot/konsol, dan belum diuji dengan akun role ADMIN/DESIGNER nyata.
+- **Next.js 16.5.3** hanya lolos `next:build`; runtime `next start` dan cutover aplikasi Next.js paralel tetap belum diuji. Produksi memakai SPA Vite.
+- Alur pesanan/pembayaran tidak diubah dan tidak diuji ulang di luar suite yang ada; verifikasi produksi tetap GET-only dan tidak ada data pelanggan nyata yang disentuh.
+
+---
+
 ## Update repo, upgrade dependensi & fitur Intelijen Pelanggan (2026-12-27)
 
 ### Update repo
