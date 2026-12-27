@@ -7,6 +7,52 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Putaran ketiga: aplikasi native desktop Tauri 2 + Rust (`c1dba1c`, 2026-12-27)
+
+### Keputusan arsitektur
+- Permintaan: "jadikan native app mungkin pkai rust". Dipilih **Tauri 2** (cangkang native Rust + WebView2 di Windows) alih-alih Capacitor/Electron karena binary Rust lebih kecil, memakai WebView sistem, dan proyek Tauri 2 yang sama siap dilanjutkan ke Android/iOS.
+- Rilis desktop memuat situs produksi `https://in-torma.vercel.app` di jendela native; backend (Neon, Midtrans, WhatsApp, Drive) tetap di server sehingga **tidak ada secret yang dibundel**. Mode dev memuat `http://localhost:3000` (default `server.ts`; `beforeDevCommand: npm run dev`). URL dapat ditimpa lewat `INTORMA_NATIVE_URL`, hanya `https://...` atau `http://localhost`/`127.0.0.1`/`[::1]`; nilai lain diabaikan dan kembali ke bawaan.
+- Tidak ada IPC Tauri yang diekspos ke halaman remote (`dangerousRemoteDomainIpcAccess` tidak dipakai, capability hanya `core:default`).
+
+### Perubahan
+- `src-tauri/tauri.conf.json`: `productName: in.torma`, versi `1.0.0` (sama dengan `package.json`), identifier `id.intorma.app`, `frontendDist` produksi, `devUrl` lokal, `beforeDevCommand: npm run dev`, `windows: []` (jendela dibuat Rust agar handler navigasi aktif), tanpa `beforeBuildCommand` (tidak membangun ulang dist lokal).
+- `src-tauri/src/lib.rs`: `WebviewWindowBuilder` membuat jendela `main` 1280x820 (minimum 360x600, terpusat, tema gelap, latar `#09090b`), memasang `on_navigation` dan `on_new_window`; tautan `http`/`https`/`mailto`/`tel` ke origin lain dibuka di browser/aplikasi sistem lewat `open::that` di thread terpisah; `window.open`/`target="_blank"` selalu ditolak sebagai jendela WebView baru dan diserahkan ke sistem; skema berbahaya diblokir.
+- `src-tauri/src/policy.rs`: kebijakan URL murni + 6 tes Rust (`configured_app_url`, `parse_app_url`, `same_origin`, `decide_navigation`, `is_openable_external`).
+- `src-tauri/Cargo.toml` + `Cargo.lock`: paket `intorma` 1.0.0 (edisi 2021), dependensi `tauri = "2"` dan `open = "5"`; tidak ada plugin shell/HTTP bebas. `src-tauri/capabilities/default.json`: `core:default` untuk jendela `main`.
+- Ikon merek hasil `npx tauri icon public/pwa-512x512.png`: 52 berkas (desktop `.ico`/`.icns`/PNG, Android mipmap, iOS AppIcon) total ~360 KB.
+- `package.json`: skrip `native:dev`, `native:build`, `native:check`, `native:test`; devDependency `@tauri-apps/cli` `^2.13.1`. `src-tauri/README.md`: pemandu build, kebijakan URL, mobile, dan batasan.
+- `src/lib/native-app.test.ts`: 4 penjaga Node (skrip native, konfigurasi Tauri + tanpa IPC remote, kebijakan Rust, ikon biner nyata). Total tes Node 1357 -> **1361** (4 penjaga native baru).
+- Toolchain Rust lokal: `rustup default stable` memasang Rust 1.101.0 (`%USERPROFILE%\.cargo\bin`, belum ada di PATH default shell); MSVC Build Tools 18 dan WebView2 159 sudah tersedia di mesin ini.
+
+### Verifikasi (dijalankan)
+- `cargo test --manifest-path src-tauri/Cargo.toml` -> **6/6 lulus** (lib) + 0 tes bin.
+- `npx tauri build` -> exit 0. Artefak: `src-tauri/target/release/intorma.exe`; `.../bundle/msi/in.torma_1.0.0_x64_en-US.msi` (2,72 MiB); `.../bundle/nsis/in.torma_1.0.0_x64-setup.exe` (1,81 MiB).
+- **Runtime WebView2 lewat CDP** (`intorma.exe` rilis + `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=...`):
+  - Terhadap server lokal (data temp, port 3300, `INTORMA_NATIVE_URL=http://localhost:3300`): target `http://localhost:3300/`, judul "in.torma — Studio Desain & Cetak", viewport 1280x820, `scrollWidth === clientWidth` (1280), `#root` terisi, H1 "Ide kamu,dibikin kelihatan.", 0 error konsol, 0 respons HTTP >= 400; screenshot halaman beranda gelap diperiksa dan cocok dengan merek in.torma. Mengubah hash internal tetap di origin aplikasi; `javascript:` diblokir (href tidak berubah).
+  - Tanpa override (default rilis): target `https://in-torma.vercel.app/` (hanya GET), judul dan H1 termuat, `#root` terisi, `scrollWidth === clientWidth` 1280, 0 error konsol.
+- `npm run lint` -> exit 0; `npm test` -> **1361/1361 lulus, 0 gagal**; `npm run build` -> exit 0. `api/index.js` metadata `c1dba1c` di-commit bersama dokumen ini.
+
+### Uji mutasi native (setelah commit `c1dba1c`)
+Dijalankan dengan `scripts/recovery/run-mutation.mjs`; **8/8 mutasi menggigit**:
+- MN1 `is_openable_external` selalu true (skema berbahaya dianggap aman) -> 1 tes Rust gagal.
+- MN2 aturan HTTP loopback dihapus -> 1 tes Rust gagal.
+- MN3 origin sama tidak lagi diizinkan di WebView -> 1 tes Rust gagal.
+- MN4 URL produksi diubah ke host lain -> 2 tes Rust gagal.
+- MN5 `NewWindowResponse::Deny` diubah menjadi `Allow` (pop-up WebView diizinkan) -> penjaga Node gagal.
+- MN6 `frontendDist` diubah ke `../dist` -> penjaga Node gagal.
+- MN7 capability diberi izin `shell:allow-open` -> penjaga Node gagal.
+- MN8 skrip `native:build` diubah menjadi `tauri build --no-bundle` -> penjaga Node gagal.
+- Semua dipulihkan otomatis; `node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: lint exit 0, test 1361/1361 lulus 0 gagal, cargo test 6/6 lulus, build exit 0.
+
+### Belum terbukti
+- **Target mobile Android/iOS belum diinisialisasi.** Mesin ini tidak punya Android SDK/NDK (hanya JDK 21) dan iOS butuh macOS/Xcode. Ikon Android/iOS sudah disiapkan, tetapi `npx tauri android init`/`ios init`, build APK/IPA, dan uji perangkat belum dijalankan.
+- **Hanya Windows x64 yang dibangun.** MSI dan NSIS ada di `src-tauri/target/release/bundle/` (diabaikan git), belum diuji instalasi/upgrade dari installer pada mesin bersih; macOS (`dmg`)/Linux (`deb`/`AppImage`) belum dibangun. Installer **belum ditandatangani** (SmartScreen akan memperingatkan).
+- **Fitur WebView2 lanjutan belum diuji runtime:** unggah/unduh berkas (Google Drive), pop-up/redirect pembayaran Midtrans, dialog cetak nota (`window.print`), klik nyata tautan WhatsApp/mailto/tel yang membuka aplikasi sistem, Web Push/service worker, serta persistensi localStorage antar-restart. Bukti CDP terbatas pada render, routing hash, dan blokir `javascript:`.
+- **Belum di-push.** Kredensial GitHub masih belum ada, jadi `c1dba1c` dan commit dokumentasi ini tetap lokal; produksi masih `79370b0a` sehingga aplikasi native default memuat versi produksi lama sampai deploy berikutnya. Fitur jurnal follow-up baru terlihat di native lewat override URL ke server lokal.
+- Tidak ada mode offline/backend lokal tertanam; aplikasi native membutuhkan koneksi ke backend produksi.
+
+---
+
 ## Putaran kedua: upgrade dependensi mayor & Jurnal Follow-Up Pelanggan (2026-12-27)
 
 ### Upgrade dependensi mayor (`02c3cc9`)
