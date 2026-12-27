@@ -7,6 +7,42 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Update repo, upgrade dependensi & fitur Intelijen Pelanggan (2026-12-27)
+
+### Update repo
+- Repo kerja sebelumnya tertinggal di `695ea10`; `git fetch` + `git pull --ff-only origin main` memajukan ke `1d8380e` (2026-12-26). Perubahan lama pada dokumen ini tetap disimpan di `stash@{0}` dan tidak dipop.
+- Dua salinan repo bersarang (`intorma/`, `anti-ai/`) dipindahkan ke luar repo (tidak dihapus) agar working tree bersih; `npm install` dijalankan ulang (Node v26.3.1, npm 11.16.0).
+
+### Upgrade dependensi (`e1dc024`)
+- `npm audit` awal: 7 advisory (4 moderate, 2 high, 1 critical) pada `next` (termasuk `postcss` bawaan dan `sharp`), serta `glob`/`minimatch` lewat `workbox-build`.
+- `npm update` menaikkan paket dalam rentang semver; `next` dinaikkan ke `16.5.3` (dari 15.5.x), React/React DOM ke `19.3.1`, Vite ke `8.4.6`, PostCSS ke `8.5.35`. Override `glob` `^14.0.9` dipakai untuk jalur `workbox-build` tanpa menurunkan `vite-plugin-pwa`.
+- Typegen Next 16 memperbarui `tsconfig.json` (`jsx: react-jsx`, include `.next/dev/types`) dan `next-env.d.ts`.
+- Verifikasi: `npm audit` -> 0 vulnerabilities; `npm run lint` -> exit 0; `npm test` -> 1327/1327 lulus; `npm run build` -> exit 0 (api 581,59 kB); `npm run next:build` -> exit 0.
+
+### Fitur - Intelijen Pelanggan di `/admin/pelanggan` (`36ccec7`)
+- Mesin murni baru `src/lib/customer-intel.ts` menggabungkan `rfm-engine`, `churn-predictor`, dan `crm-segment`: skor RFM 1-5, risiko churn 0-100, segmen VIP/Repeat/Berisiko/Baru, prioritas follow-up (TINGGI/SEDANG/RENDAH), skor prioritas, alasan, serta draf pesan follow-up WhatsApp yang deterministik. `rankCustomersByFollowUp`, `compareCustomerIntelPriority`, dan `summarizeCustomerIntel` disediakan untuk pengurutan dan ringkasan.
+- `src/pages/admin/AdminCustomersPage.tsx`: panel ringkasan Intelijen Pelanggan (perlu follow-up, risiko churn tinggi, VIP), filter segmen dengan jumlah dan status `aria-pressed`, urutan prioritas/belanja/terbaru, badge segmen dan risiko di kartu mobile/tabel desktop, empty state dengan reset filter, serta drawer pelanggan berisi skor RFM, progress risiko churn, tombol kirim WhatsApp memakai draf follow-up, dan tombol salin draf lewat `copyText` yang melaporkan kegagalan. Semua kontrol baru memakai target sentuh minimal 44px (`min-h-11`) dan bentuk `rounded-bl-none`.
+- Tes baru: `src/lib/customer-intel.test.ts` (8 tes) dan `src/lib/customer-intel-ui.test.ts` (4 penjaga integrasi UI).
+- Verifikasi gerbang: `npm run lint` -> exit 0; `npm test` -> 1339/1339 lulus, 0 gagal; `npm run build` -> exit 0.
+
+### Uji mutasi (setelah commit `36ccec7`)
+Dijalankan dengan `scripts/recovery/run-mutation.mjs`; **5/5 mutasi menggigit**:
+- M-ci-1 menurunkan VIP+PERHATIAN dari TINGGI ke SEDANG -> tes prioritas gagal.
+- M-ci-2 menumpuk saran churn pada draf prioritas RENDAH -> tes draf follow-up gagal.
+- M-ci-3 membalik urutan skor prioritas -> tes ranking gagal.
+- M-ci-4 mengecilkan chip filter ke `min-h-6` -> penjaga UI gagal.
+- M-ci-5 menghapus draf follow-up dari tautan WhatsApp -> penjaga UI gagal.
+- Setiap mutasi dipulihkan otomatis oleh skrip; `node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: lint exit 0, test 1339/1339 lulus 0 gagal, build exit 0.
+
+### Belum terbukti
+- Render interaktif panel Intelijen Pelanggan di browser (320/390/768/1280 px) belum diukur pada putaran ini; belum ada bukti screenshot/DOM atau uji konsol browser.
+- Halaman `/admin/pelanggan` dengan data nyata atau sesi admin produksi belum dibuka; verifikasi produksi tetap GET-only.
+- Fitur hanya menyentuh frontend admin dan memakai ulang mesin murni yang sudah ada; alur pesanan/pembayaran/API tidak diubah dan tidak diuji ulang di luar suite yang ada.
+- Next.js 16.5.3 lolos `next:build`, tetapi runtime `next start` dan cutover aplikasi Next.js paralel belum diuji; produksi tetap memakai SPA Vite.
+- Push ke remote dan verifikasi health check produksi belum dilakukan pada saat catatan ini ditulis.
+
+---
+
 ## Massive Upgrade Gelombang Lanjutan — 25 Gelombang (2026-12-25)
 
 ### Ringkasan Perubahan (Gelombang 1–25)
