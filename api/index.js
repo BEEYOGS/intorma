@@ -3512,6 +3512,7 @@ var init_rbac = __esmMin((() => {
 		"field:update",
 		"whatsapp:send",
 		"reviews:manage",
+		"customers:followup",
 		"users:manage",
 		"settings:manage"
 	];
@@ -3525,7 +3526,8 @@ var init_rbac = __esmMin((() => {
 			"field:view",
 			"field:update",
 			"whatsapp:send",
-			"reviews:manage"
+			"reviews:manage",
+			"customers:followup"
 		],
 		DESIGNER: [
 			"dashboard:own",
@@ -3554,6 +3556,116 @@ var init_rbac = __esmMin((() => {
 			"field:update"
 		]
 	};
+}));
+// src/lib/customer-followup.ts
+function isCustomerFollowUpOutcome(value) {
+	return typeof value === "string" && FOLLOW_UP_OUTCOMES.includes(value);
+}
+function parseNextFollowUpAt(raw, now) {
+	if (raw === null || raw === void 0) return {
+		ok: true,
+		value: null
+	};
+	const text = String(raw).trim();
+	if (!text) return {
+		ok: true,
+		value: null
+	};
+	const dateOnly = DATE_ONLY_RE.exec(text);
+	if (dateOnly) {
+		const year = Number(dateOnly[1]);
+		const month = Number(dateOnly[2]);
+		const day = Number(dateOnly[3]);
+		const utcMs = Date.UTC(year, month - 1, day);
+		const date = new Date(utcMs);
+		if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return {
+			ok: false,
+			error: "Tanggal follow-up berikutnya tidak valid."
+		};
+		if (text < new Date(now.getTime()).toISOString().slice(0, 10)) return {
+			ok: false,
+			error: "Tanggal follow-up berikutnya tidak boleh di masa lalu."
+		};
+		return {
+			ok: true,
+			value: date.toISOString()
+		};
+	}
+	const parsedMs = Date.parse(text);
+	if (!Number.isFinite(parsedMs)) return {
+		ok: false,
+		error: "Tanggal follow-up berikutnya tidak valid."
+	};
+	if (parsedMs < now.getTime() - 6e4) return {
+		ok: false,
+		error: "Tanggal follow-up berikutnya tidak boleh di masa lalu."
+	};
+	return {
+		ok: true,
+		value: new Date(parsedMs).toISOString()
+	};
+}
+/** Validasi + normalisasi input formulir follow-up; dipakai klien dan server. */
+function parseCustomerFollowUpInput(input, now = /* @__PURE__ */ new Date()) {
+	const source = input && typeof input === "object" ? input : {};
+	const outcome = source.outcome;
+	if (!isCustomerFollowUpOutcome(outcome)) return {
+		ok: false,
+		error: "Pilih hasil follow-up yang valid."
+	};
+	const rawNote = source.note;
+	const note = rawNote === null || rawNote === void 0 ? "" : String(rawNote).trim();
+	if (note.length > 280) return {
+		ok: false,
+		error: `Catatan follow-up maksimal 280 karakter.`
+	};
+	const next = parseNextFollowUpAt(source.nextFollowUpAt ?? source.next_follow_up_at, now);
+	if (!next.ok) return next;
+	return {
+		ok: true,
+		value: {
+			outcome,
+			note,
+			nextFollowUpAt: next.value
+		}
+	};
+}
+var FOLLOW_UP_OUTCOMES, FOLLOW_UP_OUTCOME_META, DATE_ONLY_RE;
+var init_customer_followup = __esmMin((() => {
+	FOLLOW_UP_OUTCOMES = [
+		"terhubung",
+		"minat",
+		"tidak_terjawab",
+		"tidak_minat"
+	];
+	FOLLOW_UP_OUTCOME_META = {
+		terhubung: {
+			id: "terhubung",
+			label: "Terhubung",
+			hint: "Sudah bicara langsung dengan pelanggan.",
+			tone: "neutral"
+		},
+		minat: {
+			id: "minat",
+			label: "Minat order",
+			hint: "Minta penawaran atau siap membuat pesanan.",
+			tone: "success"
+		},
+		tidak_terjawab: {
+			id: "tidak_terjawab",
+			label: "Belum dijawab",
+			hint: "Pesan terkirim, belum ada balasan.",
+			tone: "warning"
+		},
+		tidak_minat: {
+			id: "tidak_minat",
+			label: "Tidak minat",
+			hint: "Minta tidak dihubungi lagi.",
+			tone: "danger"
+		}
+	};
+	FOLLOW_UP_OUTCOMES.map((id) => FOLLOW_UP_OUTCOME_META[id]);
+	DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 }));
 // src/lib/procurement.ts
 function normalizeSupplierInput(input) {
@@ -4007,6 +4119,19 @@ async function ensureNeonSchema(sql, databaseUrl) {
         primary key (provider, event_key)
       )`);
 			await sql.query(`create index if not exists webhook_events_order_idx on webhook_events (order_code, received_at desc)`);
+			await sql.query(`create table if not exists customer_follow_ups (
+        id text primary key,
+        customer_wa text not null,
+        outcome text not null check (outcome in ('terhubung', 'minat', 'tidak_terjawab', 'tidak_minat')),
+        note text not null default '',
+        next_follow_up_at timestamptz,
+        created_by text not null default 'admin',
+        created_at timestamptz not null default now()
+      )`);
+			await sql.query(`create index if not exists customer_follow_ups_wa_created_idx
+        on customer_follow_ups (customer_wa, created_at desc)`);
+			await sql.query(`create index if not exists customer_follow_ups_next_idx
+        on customer_follow_ups (next_follow_up_at) where next_follow_up_at is not null`);
 			await sql.query(`create table if not exists inventory_items (
         id text primary key,
         name text not null,
@@ -4509,6 +4634,7 @@ function createInitialLocalState() {
 		uploads: [],
 		payments: [],
 		customers: [],
+		customerFollowUps: [],
 		inventoryItems: [],
 		inventoryMovements: [],
 		suppliers: [],
@@ -4554,6 +4680,7 @@ function readLocalStore() {
 			orderMessages: parsed.orderMessages ?? [],
 			orderProofs: parsed.orderProofs ?? [],
 			customers: parsed.customers ?? [],
+			customerFollowUps: Array.isArray(parsed.customerFollowUps) ? parsed.customerFollowUps : [],
 			inventoryItems: parsed.inventoryItems ?? [],
 			inventoryMovements: parsed.inventoryMovements ?? [],
 			suppliers: (parsed.suppliers ?? []).map((supplier) => ({
@@ -4862,6 +4989,18 @@ function summarizeCustomerProfile(wa, registeredName, orders, firstSeenAt) {
 		last_at: lastOrder?.created_at ?? null
 	};
 }
+function mapPgCustomerFollowUp(row) {
+	const outcome = String(row.outcome ?? "");
+	return {
+		id: String(row.id ?? ""),
+		customer_wa: String(row.customer_wa ?? ""),
+		outcome: isCustomerFollowUpOutcome(outcome) ? outcome : "terhubung",
+		note: String(row.note ?? ""),
+		next_follow_up_at: isoOrNull(row.next_follow_up_at),
+		created_by: String(row.created_by ?? "admin"),
+		created_at: isoOrNull(row.created_at) ?? (/* @__PURE__ */ new Date(0)).toISOString()
+	};
+}
 async function hashScryptPassword(password) {
 	const salt = crypto.randomBytes(16).toString("hex");
 	return `${salt}:${(await scryptAsync(password, salt, 64)).toString("hex")}`;
@@ -4889,6 +5028,7 @@ var init_store = __esmMin((() => {
 	init_inventory();
 	init_phone_mask();
 	init_rbac();
+	init_customer_followup();
 	init_procurement();
 	scryptAsync = promisify(crypto.scrypt);
 	SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
@@ -5796,6 +5936,67 @@ var init_store = __esmMin((() => {
 				return null;
 			}
 			return this.getCustomerProfile(wa);
+		},
+		async getCustomerFollowUps(options = {}) {
+			const rawWa = String(options.customerWa ?? "").trim();
+			const wa = rawWa ? normalizeWA(rawWa) : "";
+			if (rawWa && !wa) return [];
+			const max = Math.max(1, Math.min(1e3, Math.floor(Number(options.limit) || 500)));
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().customerFollowUps ?? []).filter((row) => {
+				if (!wa) return true;
+				return (normalizeWA(row.customer_wa) || String(row.customer_wa ?? "").trim()) === wa;
+			}).slice().sort((a, b) => {
+				const diff = Date.parse(b.created_at) - Date.parse(a.created_at);
+				return Number.isFinite(diff) && diff !== 0 ? diff : String(b.id).localeCompare(String(a.id));
+			}).slice(0, max);
+			try {
+				return (await sql.query(`select id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at
+ from customer_follow_ups
+ where ($1::text is null or customer_wa = $1)
+ order by created_at desc, id desc
+ limit $2`, [wa || null, max])).map(mapPgCustomerFollowUp);
+			} catch {
+				return [];
+			}
+		},
+		async createCustomerFollowUp(input) {
+			const wa = normalizeWA(String(input?.customerWa ?? ""));
+			if (!wa) throw new Error("Nomor WhatsApp pelanggan tidak valid.");
+			if (!isCustomerFollowUpOutcome(input?.outcome)) throw new Error("Hasil follow-up pelanggan tidak valid.");
+			const note = String(input?.note ?? "").trim().slice(0, 280);
+			const nextDate = input?.nextFollowUpAt ? new Date(String(input.nextFollowUpAt)) : null;
+			const nextFollowUpAt = nextDate && !Number.isNaN(nextDate.getTime()) ? nextDate.toISOString() : null;
+			const createdBy = String(input?.createdBy ?? "").trim().slice(0, 80) || "admin";
+			const createdAt = (/* @__PURE__ */ new Date()).toISOString();
+			const record = {
+				id: `cfu-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
+				customer_wa: wa,
+				outcome: input.outcome,
+				note,
+				next_follow_up_at: nextFollowUpAt,
+				created_by: createdBy,
+				created_at: createdAt
+			};
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				store.customerFollowUps = [record, ...store.customerFollowUps ?? []].slice(0, 1e4);
+				writeLocalStore(store);
+				return record;
+			}
+			return mapPgCustomerFollowUp((await sql.query(`insert into customer_follow_ups
+   (id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at)
+ values ($1, $2, $3, $4, $5, $6, $7)
+ returning id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at`, [
+				record.id,
+				record.customer_wa,
+				record.outcome,
+				record.note,
+				record.next_follow_up_at,
+				record.created_by,
+				record.created_at
+			]))[0] ?? {});
 		},
 		async createOrder(input) {
 			const sql = await getReadySql();
@@ -9294,8 +9495,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "19765614",
-		builtAt: "2026-12-27T13:40:03.089Z",
+		commit: "02c3cc97",
+		builtAt: "2026-12-27T13:50:51.160Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -13565,6 +13766,7 @@ init_env();
 init_store();
 init_gateway_config();
 init_status();
+init_customer_followup();
 init_production();
 init_qc();
 init_workflow();
@@ -13767,7 +13969,8 @@ function mountAdminRoutes(app) {
 		if (!auth) return;
 		const canViewAll = rolesHavePermission(auth.roles, "dashboard:all");
 		const isFieldOnly = rolesHavePermission(auth.roles, "field:view") && !rolesHavePermission(auth.roles, "order:review") && !rolesHavePermission(auth.roles, "production:view_queue");
-		const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
+		const canFollowUpCustomers = rolesHavePermission(auth.roles, "customers:followup");
+		const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus, customerFollowUps] = await Promise.all([
 			storeRepo.getOrders(),
 			storeRepo.getServices(true),
 			storeRepo.getPromos(false),
@@ -13775,7 +13978,8 @@ function mountAdminRoutes(app) {
 			storeRepo.getSettings(),
 			canViewAll ? storeRepo.getAudits(60) : Promise.resolve([]),
 			storeRepo.getStudioUnreadMessageCounts(),
-			storeRepo.getLatestProofStatusByOrder()
+			storeRepo.getLatestProofStatusByOrder(),
+			canFollowUpCustomers ? storeRepo.getCustomerFollowUps({ limit: 1e3 }) : Promise.resolve([])
 		]);
 		const orders = isFieldOnly ? allOrders.filter((order) => order.workflow.field.enabled) : allOrders;
 		const customers = isFieldOnly ? [] : buildCustomerSummaries(orders);
@@ -13785,11 +13989,42 @@ function mountAdminRoutes(app) {
 			promos,
 			reviews,
 			customers,
+			customerFollowUps,
+			canFollowUpCustomers,
 			settings,
 			audits,
 			messageUnread,
 			proofStatus
 		});
+	});
+	app.get("/api/admin/customers/followups", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "customers:followup")) return;
+		const rawWa = String(req.query.wa ?? "").trim();
+		const wa = rawWa ? normalizeWA(rawWa) : "";
+		if (rawWa && !wa) return res.status(400).json({ error: "Nomor WhatsApp pelanggan tidak valid." });
+		const followUps = await storeRepo.getCustomerFollowUps({
+			...wa ? { customerWa: wa } : {},
+			limit: 500
+		});
+		res.json({ followUps });
+	});
+	app.post("/api/admin/customers/followups", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "customers:followup");
+		if (!auth) return;
+		const wa = normalizeWA(String(req.body?.customerWa ?? req.body?.customer_wa ?? "").trim());
+		if (!wa) return res.status(400).json({ error: "Nomor WhatsApp pelanggan tidak valid." });
+		const parsed = parseCustomerFollowUpInput(req.body ?? {}, /* @__PURE__ */ new Date());
+		if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+		if (!await storeRepo.getCustomerProfile(wa)) return res.status(404).json({ error: "Pelanggan tidak ditemukan." });
+		const followUp = await storeRepo.createCustomerFollowUp({
+			customerWa: wa,
+			outcome: parsed.value.outcome,
+			note: parsed.value.note,
+			nextFollowUpAt: parsed.value.nextFollowUpAt,
+			createdBy: auth.actor
+		});
+		await storeRepo.addAudit(auth.actor, "CUSTOMER_FOLLOWUP_LOGGED", "jurnal-followup", `Follow-up pelanggan dicatat: ${followUp.outcome}${followUp.next_follow_up_at ? ` (jadwal berikutnya ${followUp.next_follow_up_at})` : ""}.`);
+		res.status(201).json({ followUp });
 	});
 	app.get("/api/admin/orders/:code/spk.pdf", async (req, res) => {
 		if (!await checkAdminAnyPermission(req, res, [

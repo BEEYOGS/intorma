@@ -3,14 +3,25 @@ import { ExternalLink, RotateCw, Search, Sparkles, X } from '../../components/ui
 import { AdminShell } from '../../components/layout/AdminShell';
 import { useAdminData } from './useAdminData';
 import { AppLink } from '../../lib/router';
-import { rupiah, tanggal, waHref, normalizeWA } from '../../lib/format';
+import { api } from '../../lib/api';
+import { rupiah, tanggal, tanggalJam, waHref, normalizeWA } from '../../lib/format';
 import { copyText } from '../../lib/clipboard';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
-import type { CustomerSummary } from '../../lib/types';
+import type { CustomerFollowUp, CustomerFollowUpOutcome, CustomerSummary } from '../../lib/types';
 import { BADGE_TONE_CLASS, evaluateCustomerBadges } from '../../lib/customer-badges';
 import { buildReorderHref } from '../../lib/reorder';
 import type { CustomerSegment } from '../../lib/crm-segment';
+import {
+  FOLLOW_UP_NOTE_MAX,
+  FOLLOW_UP_OUTCOME_META,
+  FOLLOW_UP_OUTCOME_OPTIONS,
+  followUpOutcomeLabel,
+  indexCustomerFollowUps,
+  parseCustomerFollowUpInput,
+  summarizeCustomerFollowUps,
+  type FollowUpOutcomeTone,
+} from '../../lib/customer-followup';
 import {
   buildCustomerIntel,
   compareCustomerIntelPriority,
@@ -47,6 +58,13 @@ const PRIORITY_TONE_CLASS: Record<CustomerIntel['priority'], string> = {
   RENDAH: 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)]',
 };
 
+const FOLLOW_UP_TONE_CLASS: Record<FollowUpOutcomeTone, string> = {
+  neutral: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+  success: 'border-[var(--success)]/40 bg-[var(--success)]/10 text-[var(--success-fg)]',
+  warning: 'border-[var(--warning)]/40 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
+  danger: 'border-[var(--danger)]/40 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
+};
+
 const filterChipClass = (active: boolean) =>
   `inline-flex min-h-11 items-center gap-1.5 rounded-md rounded-bl-none border px-3 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
     active
@@ -64,6 +82,13 @@ export function AdminCustomersPage() {
   const [sortMode, setSortMode] = useState<CustomerSortMode>('prioritas');
   const [copiedFollowUp, setCopiedFollowUp] = useState<string | null>(null);
   const [copyFollowUpError, setCopyFollowUpError] = useState('');
+  const [savedFollowUps, setSavedFollowUps] = useState<CustomerFollowUp[]>([]);
+  const [followUpOutcome, setFollowUpOutcome] = useState<CustomerFollowUpOutcome>('terhubung');
+  const [followUpNote, setFollowUpNote] = useState('');
+  const [followUpNextDate, setFollowUpNextDate] = useState('');
+  const [followUpSaving, setFollowUpSaving] = useState(false);
+  const [followUpError, setFollowUpError] = useState('');
+  const [followUpSaved, setFollowUpSaved] = useState(false);
 
   const customers = data?.customers ?? [];
   const services = data?.services ?? [];
@@ -89,11 +114,30 @@ export function AdminCustomersPage() {
   const selectedIntel = selectedCustomer
     ? (intelByWa.get(selectedCustomer.wa) ?? buildCustomerIntel(selectedCustomer, intelNow))
     : null;
+  const canManageFollowUps = data?.canFollowUpCustomers === true;
+  const todayDateInput = intelNow.toISOString().slice(0, 10);
+  const followUpByIdx = useMemo(
+    () => indexCustomerFollowUps(savedFollowUps),
+    [savedFollowUps],
+  );
+  const selectedFollowUps = useMemo(() => {
+    if (!selectedCustomer) return [];
+    const key = normalizeWA(selectedCustomer.wa) || selectedCustomer.wa;
+    return followUpByIdx.get(key) ?? [];
+  }, [followUpByIdx, selectedCustomer]);
+  const followUpSummary = useMemo(
+    () => summarizeCustomerFollowUps(savedFollowUps, intelNow),
+    [savedFollowUps, intelNow],
+  );
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 250);
     return () => window.clearTimeout(t);
   }, [query]);
+
+  useEffect(() => {
+    setSavedFollowUps(data?.customerFollowUps ?? []);
+  }, [data?.customerFollowUps]);
 
   useEffect(() => {
     if (!selectedCustomer) return;
@@ -107,7 +151,12 @@ export function AdminCustomersPage() {
   useEffect(() => {
     setCopiedFollowUp(null);
     setCopyFollowUpError('');
-  }, [selectedCustomer]);
+    setFollowUpOutcome('terhubung');
+    setFollowUpNote('');
+    setFollowUpNextDate('');
+    setFollowUpError('');
+    setFollowUpSaved(false);
+  }, [selectedCustomer?.wa]);
 
   const filtered = useMemo(() => {
     const q = debouncedQuery.toLowerCase();
@@ -190,6 +239,49 @@ export function AdminCustomersPage() {
     );
   };
 
+  const handleSubmitFollowUp = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!selectedCustomer || followUpSaving) return;
+    const parsed = parseCustomerFollowUpInput(
+      {
+        outcome: followUpOutcome,
+        note: followUpNote,
+        nextFollowUpAt: followUpNextDate || null,
+      },
+      new Date(),
+    );
+    if (!parsed.ok) {
+      setFollowUpSaved(false);
+      setFollowUpError(parsed.error);
+      return;
+    }
+    setFollowUpSaving(true);
+    setFollowUpError('');
+    setFollowUpSaved(false);
+    try {
+      const res = await api.adminCreateCustomerFollowUp({
+        customerWa: selectedCustomer.wa,
+        outcome: parsed.value.outcome,
+        note: parsed.value.note,
+        nextFollowUpAt: parsed.value.nextFollowUpAt,
+      });
+      setSavedFollowUps((prev) => [
+        res.followUp,
+        ...prev.filter((row) => row.id !== res.followUp.id),
+      ]);
+      setFollowUpOutcome('terhubung');
+      setFollowUpNote('');
+      setFollowUpNextDate('');
+      setFollowUpSaved(true);
+    } catch (err) {
+      setFollowUpError(
+        err instanceof Error ? err.message : 'Gagal menyimpan catatan follow-up.',
+      );
+    } finally {
+      setFollowUpSaving(false);
+    }
+  };
+
   return (
     <AdminShell active="customers" title="Pelanggan">
       <div className="space-y-6">
@@ -251,7 +343,11 @@ export function AdminCustomersPage() {
               {intelSummary.total} pelanggan
             </span>
           </div>
-          <div className="mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--border)] dark:bg-white/[0.08] sm:grid-cols-3">
+          <div
+            className={`mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--border)] dark:bg-white/[0.08] ${
+              canManageFollowUps ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
+            }`}
+          >
             <div className="min-w-0 bg-[var(--bg-subtle)] dark:bg-[#08080b] p-3.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Perlu Follow-Up
@@ -285,6 +381,19 @@ export function AdminCustomersPage() {
                 prioritas retensi
               </p>
             </div>
+            {canManageFollowUps && (
+              <div className="min-w-0 bg-[var(--bg-subtle)] dark:bg-[#08080b] p-3.5">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  Jurnal Follow-Up
+                </p>
+                <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+                  {followUpSummary.total}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                  {followUpSummary.overdue} terlambat · {followUpSummary.dueSoon} jatuh tempo
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
@@ -735,6 +844,163 @@ export function AdminCustomersPage() {
                 </div>
               </section>
             )}
+
+            <section
+              aria-labelledby="customer-followup-title"
+              className="mt-4 space-y-3 rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#08080b] p-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                    Jurnal Follow-Up
+                  </p>
+                  <h3
+                    id="customer-followup-title"
+                    className="mt-1 text-sm font-semibold text-[var(--text-primary)]"
+                  >
+                    Riwayat Kontak ({selectedFollowUps.length})
+                  </h3>
+                </div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                  Tersimpan di server
+                </span>
+              </div>
+
+              {canManageFollowUps ? (
+                <form onSubmit={handleSubmitFollowUp} className="space-y-2.5" noValidate>
+                  <div>
+                    <label
+                      htmlFor="customer-followup-outcome"
+                      className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                    >
+                      Hasil follow-up
+                    </label>
+                    <select
+                      id="customer-followup-outcome"
+                      value={followUpOutcome}
+                      onChange={(e) => setFollowUpOutcome(e.target.value as CustomerFollowUpOutcome)}
+                      className="mt-1 min-h-11 w-full rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      {FOLLOW_UP_OUTCOME_OPTIONS.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label} — {option.hint}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="customer-followup-note"
+                      className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                    >
+                      Catatan
+                    </label>
+                    <textarea
+                      id="customer-followup-note"
+                      value={followUpNote}
+                      onChange={(e) => setFollowUpNote(e.target.value)}
+                      maxLength={FOLLOW_UP_NOTE_MAX}
+                      rows={2}
+                      placeholder="Mis. minta dihubungi lagi minggu depan."
+                      className="mt-1 min-h-11 w-full rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] p-2.5 text-base sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    />
+                    <p className="mt-1 text-right font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                      {followUpNote.length}/{FOLLOW_UP_NOTE_MAX}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                    <div className="min-w-0 flex-1">
+                      <label
+                        htmlFor="customer-followup-next"
+                        className="block text-[11px] font-medium text-[var(--text-secondary)]"
+                      >
+                        Jadwal berikutnya (opsional)
+                      </label>
+                      <input
+                        id="customer-followup-next"
+                        type="date"
+                        value={followUpNextDate}
+                        min={todayDateInput}
+                        onChange={(e) => setFollowUpNextDate(e.target.value)}
+                        className="mt-1 min-h-11 w-full rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] px-3 text-base sm:text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={followUpSaving}
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md rounded-bl-none bg-[image:var(--gradient-brand)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                    >
+                      {followUpSaving ? 'Menyimpan…' : 'Simpan follow-up'}
+                    </button>
+                  </div>
+                  {followUpError && (
+                    <p role="alert" className="text-[11px] text-[var(--danger-fg)]">
+                      {followUpError}
+                    </p>
+                  )}
+                  <span role="status" className="block text-[11px] text-[var(--success-fg)]">
+                    {followUpSaved ? 'Catatan follow-up tersimpan.' : ''}
+                  </span>
+                </form>
+              ) : (
+                <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  Role Anda dapat melihat halaman ini, tetapi tidak memiliki izin mencatat
+                  follow-up pelanggan.
+                </p>
+              )}
+
+              {selectedFollowUps.length > 0 ? (
+                <ol className="space-y-2">
+                  {selectedFollowUps.map((entry) => {
+                    const meta = FOLLOW_UP_OUTCOME_META[entry.outcome];
+                    const overdue =
+                      entry.next_follow_up_at !== null &&
+                      Date.parse(entry.next_follow_up_at) < intelNow.getTime();
+                    return (
+                      <li
+                        key={entry.id}
+                        className="rounded-lg rounded-bl-none border border-[var(--border)] bg-[var(--bg)] p-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex rounded-md rounded-bl-none border px-1.5 py-0.5 text-[10px] font-medium ${
+                              FOLLOW_UP_TONE_CLASS[meta?.tone ?? 'neutral']
+                            }`}
+                          >
+                            {followUpOutcomeLabel(entry.outcome)}
+                          </span>
+                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
+                            {tanggalJam(entry.created_at)}
+                          </span>
+                        </div>
+                        {entry.note && (
+                          <p className="mt-1.5 whitespace-pre-wrap break-words leading-relaxed text-[var(--text-secondary)]">
+                            {entry.note}
+                          </p>
+                        )}
+                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text-muted)]">
+                          <span>oleh {entry.created_by}</span>
+                          {entry.next_follow_up_at && (
+                            <span
+                              className={`font-mono tabular-nums ${
+                                overdue ? 'text-[var(--danger-fg)]' : 'text-[var(--warning-fg)]'
+                              }`}
+                            >
+                              {overdue ? 'Lewat jadwal ' : 'Berikutnya '}
+                              {tanggal(entry.next_follow_up_at)}
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Belum ada catatan follow-up untuk pelanggan ini.
+                </p>
+              )}
+            </section>
 
             <div className="mt-6 space-y-3">
               <h3 className="text-xs font-medium text-[var(--text-muted)]">

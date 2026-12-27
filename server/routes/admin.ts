@@ -14,6 +14,7 @@ import { extractDriveFileId, getDriveFileMeta } from '../gateways/drive';
 import { normalizeCode, normalizeWA } from '../../src/lib/format';
 import { asStatus, canTransition, STATUS_META } from '../../src/lib/status';
 import { buildCustomerSummaries } from '../../src/lib/analytics';
+import { parseCustomerFollowUpInput } from '../../src/lib/customer-followup';
 import { generateSpkPdfBytes } from '../lib/spk-pdf';
 import { sanitizeProductionTasks } from '../../src/lib/production';
 import { normalizeQcRecord, qcCompletionBlocker, sanitizeQcPatch } from '../../src/lib/qc';
@@ -280,7 +281,8 @@ export function mountAdminRoutes(app: express.Express): void {
       rolesHavePermission(auth.roles, 'field:view') &&
       !rolesHavePermission(auth.roles, 'order:review') &&
       !rolesHavePermission(auth.roles, 'production:view_queue');
-    const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
+    const canFollowUpCustomers = rolesHavePermission(auth.roles, 'customers:followup');
+    const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus, customerFollowUps] = await Promise.all([
       storeRepo.getOrders(),
       storeRepo.getServices(true),
       storeRepo.getPromos(false),
@@ -289,10 +291,71 @@ export function mountAdminRoutes(app: express.Express): void {
       canViewAll ? storeRepo.getAudits(60) : Promise.resolve([]),
       storeRepo.getStudioUnreadMessageCounts(),
       storeRepo.getLatestProofStatusByOrder(),
+      canFollowUpCustomers ? storeRepo.getCustomerFollowUps({ limit: 1000 }) : Promise.resolve([]),
     ]);
     const orders = isFieldOnly ? allOrders.filter((order) => order.workflow.field.enabled) : allOrders;
     const customers = isFieldOnly ? [] : buildCustomerSummaries(orders);
-    res.json({ orders, services, promos, reviews, customers, settings, audits, messageUnread, proofStatus });
+    res.json({
+      orders,
+      services,
+      promos,
+      reviews,
+      customers,
+      customerFollowUps,
+      canFollowUpCustomers,
+      settings,
+      audits,
+      messageUnread,
+      proofStatus,
+    });
+  });
+
+  // Jurnal follow-up pelanggan (hanya role dengan izin customers:followup).
+  app.get('/api/admin/customers/followups', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'customers:followup');
+    if (!auth) return;
+    const rawWa = String(req.query.wa ?? '').trim();
+    const wa = rawWa ? normalizeWA(rawWa) : '';
+    if (rawWa && !wa) {
+      return res.status(400).json({ error: 'Nomor WhatsApp pelanggan tidak valid.' });
+    }
+    const followUps = await storeRepo.getCustomerFollowUps({
+      ...(wa ? { customerWa: wa } : {}),
+      limit: 500,
+    });
+    res.json({ followUps });
+  });
+
+  app.post('/api/admin/customers/followups', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'customers:followup');
+    if (!auth) return;
+    const rawWa = String(req.body?.customerWa ?? req.body?.customer_wa ?? '').trim();
+    const wa = normalizeWA(rawWa);
+    if (!wa) {
+      return res.status(400).json({ error: 'Nomor WhatsApp pelanggan tidak valid.' });
+    }
+    const parsed = parseCustomerFollowUpInput(req.body ?? {}, new Date());
+    if (!parsed.ok) {
+      return res.status(400).json({ error: parsed.error });
+    }
+    const customer = await storeRepo.getCustomerProfile(wa);
+    if (!customer) {
+      return res.status(404).json({ error: 'Pelanggan tidak ditemukan.' });
+    }
+    const followUp = await storeRepo.createCustomerFollowUp({
+      customerWa: wa,
+      outcome: parsed.value.outcome,
+      note: parsed.value.note,
+      nextFollowUpAt: parsed.value.nextFollowUpAt,
+      createdBy: auth.actor,
+    });
+    await storeRepo.addAudit(
+      auth.actor,
+      'CUSTOMER_FOLLOWUP_LOGGED',
+      'jurnal-followup',
+      `Follow-up pelanggan dicatat: ${followUp.outcome}${followUp.next_follow_up_at ? ` (jadwal berikutnya ${followUp.next_follow_up_at})` : ''}.`,
+    );
+    res.status(201).json({ followUp });
   });
 
   // Generator SPK PDF otomatis (A4 siap cetak) beserta nama folder kerja.

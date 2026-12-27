@@ -4,6 +4,8 @@ import type {
   ChatConversation,
   ChatMessage,
   ChatMessagePage,
+  CustomerFollowUp,
+  CustomerFollowUpOutcome,
   CustomerLookupResult,
   CustomerProfile,
   CustomerSummary,
@@ -103,6 +105,9 @@ export interface AdminDashboardResponse {
   promos: PromoCode[];
   reviews: Review[];
   customers: CustomerSummary[];
+  /** Jurnal follow-up pelanggan; hanya terisi untuk role dengan izin customers:followup. */
+  customerFollowUps?: CustomerFollowUp[];
+  canFollowUpCustomers?: boolean;
   settings: PaymentSettings;
   audits: AuditEntry[];
   /** Jumlah pesan pelanggan yang belum dibaca studio, per kode pesanan. */
@@ -507,6 +512,18 @@ export const api = {
   adminDashboard: () =>
     requestJson<AdminDashboardResponse>('/api/admin/dashboard', {
       headers: adminHeaders(),
+    }),
+
+  adminCreateCustomerFollowUp: (payload: {
+    customerWa: string;
+    outcome: CustomerFollowUpOutcome;
+    note: string;
+    nextFollowUpAt: string | null;
+  }) =>
+    requestJson<{ followUp: CustomerFollowUp }>('/api/admin/customers/followups', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
     }),
 
   adminCreateOrder: (payload: {

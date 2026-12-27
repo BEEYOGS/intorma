@@ -44,6 +44,7 @@ export type PermissionKey =
   | 'field:update'
   | 'whatsapp:send'
   | 'reviews:manage'
+  | 'customers:followup'
   | 'users:manage'
   | 'settings:manage';
 
@@ -65,6 +66,7 @@ const ALL: readonly PermissionKey[] = [
   'field:update',
   'whatsapp:send',
   'reviews:manage',
+  'customers:followup',
   'users:manage',
   'settings:manage',
 ];
@@ -80,6 +82,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'field:update',
     'whatsapp:send',
     'reviews:manage',
+    'customers:followup',
   ],
   DESIGNER: [
     'dashboard:own',
