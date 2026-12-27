@@ -34,12 +34,15 @@ Dijalankan dengan `scripts/recovery/run-mutation.mjs`; **5/5 mutasi menggigit**:
 - M-ci-5 menghapus draf follow-up dari tautan WhatsApp -> penjaga UI gagal.
 - Setiap mutasi dipulihkan otomatis oleh skrip; `node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: lint exit 0, test 1339/1339 lulus 0 gagal, build exit 0.
 
+### Push & verifikasi produksi (setelah commit `79370b0`)
+- `git push origin main` berhasil: `1d8380e..79370b0 main -> main` (3 commit: `e1dc024`, `36ccec7`, `79370b0`). Token GitHub diberikan pemilik saat sesi berjalan, tidak disimpan di repo/konfigurasi git.
+- Auto-deploy Vercel terverifikasi lewat `GET https://in-torma.vercel.app/api/health?cb=...` (hanya GET): `ok:true`, `db:"postgres"`, `gateways.midtrans:true`, `wa:true`, `drive:true`, `build.commit:"79370b0a"`, `builtAt:"2026-12-27T13:30:10.008Z"`, `uptimeSec:24`.
+
 ### Belum terbukti
 - Render interaktif panel Intelijen Pelanggan di browser (320/390/768/1280 px) belum diukur pada putaran ini; belum ada bukti screenshot/DOM atau uji konsol browser.
 - Halaman `/admin/pelanggan` dengan data nyata atau sesi admin produksi belum dibuka; verifikasi produksi tetap GET-only.
 - Fitur hanya menyentuh frontend admin dan memakai ulang mesin murni yang sudah ada; alur pesanan/pembayaran/API tidak diubah dan tidak diuji ulang di luar suite yang ada.
 - Next.js 16.5.3 lolos `next:build`, tetapi runtime `next start` dan cutover aplikasi Next.js paralel belum diuji; produksi tetap memakai SPA Vite.
-- Push ke remote dan verifikasi health check produksi belum dilakukan pada saat catatan ini ditulis.
 
 ---
 
