@@ -3186,6 +3186,14 @@ function sanitizeQuietHours(patch) {
 }
 var DEFAULT_TIMEZONE, HHMM;
 var init_quiet_hours = __esmMin((() => {
+	/**
+	* Jam tenang (quiet hours) untuk notifikasi push.
+	*
+	* Aturannya sederhana tetapi mudah salah: rentang jam tenang boleh melewati
+	* tengah malam (mis. 21:00 → 07:00), dan zona waktunya harus zona pengguna,
+	* bukan zona server. Vercel berjalan di UTC, jadi memakai jam server akan
+	* membuat "jam tenang" meleset 7 jam untuk pelanggan di WIB.
+	*/
 	DEFAULT_TIMEZONE = "Asia/Jakarta";
 	HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 }));
@@ -3429,6 +3437,20 @@ function maskPhonesInText(text) {
 }
 var KANDIDAT;
 var init_phone_mask = __esmMin((() => {
+	/**
+	* Penyamaran nomor telepon untuk log teknis.
+	*
+	* Nomor telepon pelanggan tidak boleh bocor ke log. Modul ini menyediakan
+	* fungsi penyamaran yang menyisakan beberapa digit terakhir saja, plus
+	* deteksi nomor telepon di dalam teks bebas untuk disamarkan.
+	*
+	* Kandidat angka hanya disamarkan bila benar-benar nomor seluler Indonesia
+	* (`62 8xx` setelah normalisasi) dan berdiri sendiri - tidak menempel pada
+	* huruf atau tanda hubung. Tanpa syarat itu, kode pesanan seperti
+	* `INT-0812260012` (12 digit, diawali `08`) ikut tersamar dan menghilangkan
+	* jejak yang justru dibutuhkan audit.
+	*/
+	/** Kandidat deret angka; batas kiri/kanan menolak potongan dari kode seperti INT-... */
 	KANDIDAT = /(?<![\w-])\+?\d[\d\s\-()]{6,}\d(?![\w-])/g;
 }));
 // src/lib/rbac.ts
@@ -3458,6 +3480,12 @@ function normalizeRole(value) {
 }
 var ROLE_KEYS, ALL, ROLE_PERMISSIONS;
 var init_rbac = __esmMin((() => {
+	/**
+	* Fondasi RBAC (Phase 1 roadmap PMS).
+	*
+	* Role berasal dari server/database. Konstanta ini hanya definisi stabil
+	* untuk dipakai UI + server; tidak memberi akses dengan sendirinya.
+	*/
 	ROLE_KEYS = [
 		"OWNER",
 		"ADMIN",
@@ -3707,12 +3735,8 @@ var init_procurement = __esmMin((() => {}));
 var store_exports = /* @__PURE__ */ __exportAll({
 	ensureNeonSchema: () => ensureNeonSchema,
 	getPgSql: () => getPgSql,
-	setStoreSqlForTests: () => setStoreSqlForTests,
 	storeRepo: () => storeRepo
 });
-function setStoreSqlForTests(sql) {
-	sqlOverrideForTests = sql;
-}
 function createPgSql(databaseUrl) {
 	const pool = new Pool({
 		connectionString: databaseUrl,
@@ -4870,7 +4894,22 @@ var init_store = __esmMin((() => {
 	SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 	schemaReadyForUrl = null;
 	schemaInitPromise = null;
+	/**
+	* Koneksi SQL pengganti khusus uji (mis. PGlite/WASM) agar jalur query asli
+	* `storeRepo` dapat diuji terhadap Postgres nyata, bukan hanya cadangan JSON.
+	* Tidak pernah diisi di produksi.
+	*/
 	sqlOverrideForTests = null;
+	/**
+	* Satu koneksi SQL bersama untuk modul di luar `storeRepo`.
+	*
+	* Kenapa perlu ada: `getReadySql()` membuat `new Pool(...)` SETIAP panggilan.
+	* Modul seperti penyimpanan rate limit dipanggil pada setiap permintaan, jadi
+	* memakai fungsi itu akan membocorkan koneksi sampai Postgres menolak
+	* sambungan baru. Fungsi ini menyimpan satu instance per `DATABASE_URL` dan
+	* mengembalikan `null` bila database belum dikonfigurasi, sehingga pemanggil
+	* bisa jatuh ke perilaku cadangan (mis. MemoryStore untuk limiter).
+	*/
 	sharedPgSql = null;
 	sharedPgSqlUrl = null;
 	storeRepo = {
@@ -8639,10 +8678,7 @@ function round2(value) {
 function normalizeSelection(selected) {
 	const out = {};
 	if (!selected) return out;
-	for (const [key, value] of Object.entries(selected)) {
-		const list = Array.isArray(value) ? value : value ? [value] : [];
-		out[key] = Array.from(new Set(list.filter((v) => typeof v === "string" && v.length > 0)));
-	}
+	for (const [key, value] of Object.entries(selected)) out[key] = Array.from(new Set((Array.isArray(value) ? value : value ? [value] : []).filter((v) => typeof v === "string" && v.length > 0)));
 	return out;
 }
 function emptyQuote(unit, error) {
@@ -9258,8 +9294,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "82feeda7",
-		builtAt: "2026-12-26T04:05:15.614Z",
+		commit: "1d8380e7",
+		builtAt: "2026-12-27T13:06:05.081Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -12723,7 +12759,6 @@ function cekKelengkapanSpk(spk) {
 init_workflow();
 init_qc();
 var JAM_MS = 36e5;
-24 * JAM_MS;
 function orderAktif$1(order) {
 	return order.status !== "selesai" && order.status !== "batal";
 }
