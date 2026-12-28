@@ -221,10 +221,14 @@ test('aksi Next mendukung leave_request, attendance_adjustment, dan event istira
   assert.match(leaveBlock, /days: body\.days/);
   assert.match(leaveBlock, /reason: body\.reason/);
   assert.match(leaveBlock, /\{ status: 201 \}/);
-  assert.match(leaveBlock, /opsRepo\.decideLeaveRequest\(\{/);
-  assert.match(leaveBlock, /decision: body\.decision/);
-  assert.match(leaveBlock, /note: body\.note/);
-  assert.match(leaveBlock, /opsRepo\.upsertLeaveBalance\(/);
+  assert.match(
+    leaveBlock,
+    /opsRepo\.decideLeaveRequest\(\{\s+id: body\.id,\s+decision: body\.decision,\s+note: body\.note,\s+actor: auth\.actor,\s+\}\)/,
+  );
+  assert.match(
+    leaveBlock,
+    /opsRepo\.upsertLeaveBalance\(\{\s+employeeId: body\.employeeId,\s+year: body\.year,\s+entitlementDays: body\.entitlementDays,\s+carryoverDays: body\.carryoverDays,\s+note: body\.note,/,
+  );
 
   const attStart = actions.indexOf("if (body.kind === 'attendance')", leaveEnd);
   assert.ok(attStart > 0, 'handler event absensi Next ditemukan');
