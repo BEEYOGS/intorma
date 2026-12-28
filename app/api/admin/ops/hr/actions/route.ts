@@ -57,6 +57,19 @@ const actionSchema = z.discriminatedUnion('kind', [
     note: z.string().trim().max(200).optional().default(''),
   }),
   z.object({
+    kind: z.literal('salary_revision'),
+    employeeId: z.string().trim().min(2).max(80),
+    effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    basicSalary: z.number().int().min(1).max(1_000_000_000),
+    fixedAllowances: z.number().int().min(0).max(500_000_000).optional().default(0),
+    nonFixedAllowances: z.number().int().min(0).max(500_000_000).optional().default(0),
+    reason: z.string().trim().max(200).optional().default(''),
+  }),
+  z.object({
+    kind: z.literal('salary_revision_clear'),
+    id: z.string().trim().min(2).max(120),
+  }),
+  z.object({
     kind: z.literal('payroll_adjustment'),
     employeeId: z.string().trim().min(2).max(80),
     periodKey: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
@@ -151,6 +164,27 @@ export async function POST(req: Request) {
     const r = await opsRepo.setPayrollPeriodStatus({
       periodKey: body.periodKey,
       targetStatus: body.targetStatus,
+      reason: body.reason,
+      actor: auth.actor,
+    });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r);
+  }
+
+  if (body.kind === 'salary_revision' || body.kind === 'salary_revision_clear') {
+    const auth = await authorizeNextAdmin(req, ['hr:manage']);
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    if (body.kind === 'salary_revision_clear') {
+      const r = await opsRepo.clearSalaryRevision({ id: body.id, actor: auth.actor });
+      if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      return NextResponse.json(r);
+    }
+    const r = await opsRepo.setSalaryRevision({
+      employeeId: body.employeeId,
+      effectiveDate: body.effectiveDate,
+      basicSalary: body.basicSalary,
+      fixedAllowances: body.fixedAllowances,
+      nonFixedAllowances: body.nonFixedAllowances,
       reason: body.reason,
       actor: auth.actor,
     });

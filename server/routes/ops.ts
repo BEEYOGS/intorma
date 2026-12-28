@@ -122,6 +122,15 @@ const leaveBalanceSchema = z.object({
   note: z.string().trim().max(200).optional().default(''),
 });
 
+const salaryRevisionSchema = z.object({
+  employeeId: z.string().trim().min(2).max(80),
+  effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  basicSalary: z.number().int().min(1).max(1_000_000_000),
+  fixedAllowances: z.number().int().min(0).max(500_000_000).optional().default(0),
+  nonFixedAllowances: z.number().int().min(0).max(500_000_000).optional().default(0),
+  reason: z.string().trim().max(200).optional().default(''),
+});
+
 const workScheduleSchema = z.object({
   shiftStartTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   shiftEndTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
@@ -335,6 +344,27 @@ export function mountOpsRoutes(app: express.Express): void {
     const parsed = leaveBalanceSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Saldo cuti tidak valid.' });
     const result = await opsRepo.upsertLeaveBalance({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.put('/api/admin/ops/hr/salary-revisions', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = salaryRevisionSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Revisi gaji tidak valid.' });
+    const result = await opsRepo.setSalaryRevision({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.delete('/api/admin/ops/hr/salary-revisions/:id', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const result = await opsRepo.clearSalaryRevision({
+      id: String(req.params.id),
+      actor: auth.actor,
+    });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json(result);
   });

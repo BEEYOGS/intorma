@@ -7,6 +7,26 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur & Skema `0028`: Revisi Gaji Berkala per Karyawan (2026-12-28)
+
+- **Celah yang ditutup:** gaji pokok dan tunjangan karyawan hanya bisa diubah dengan menimpa data master `employees`, tanpa tanggal efektif dan tanpa riwayat; satu perubahan langsung memengaruhi semua periode.
+- **Skema baru (`db/migrations/0028-employee-salary-revisions.sql` + `.down.sql`):** tabel aditif `employee_salary_revisions` (PK `id`, `employee_id` FK `employees`, `effective_date date`, `basic_salary bigint` check 1–1.000.000.000, `fixed_allowances` dan `non_fixed_allowances` check 0–500.000.000, `reason`, `created_by`, `created_at`, `updated_by`, `updated_at`, unik `(employee_id, effective_date)`), indeks `idx_employee_salary_revisions_emp_date (employee_id, effective_date desc)`. `ensureOpsSchema()` di `server/lib/ops-store.ts` membuat tabel/indeks yang sama. Rollback `.down.sql` menolak bila masih ada revisi, lalu menghapus tabel bila kosong.
+- **Store (`server/lib/ops-store.ts`):**
+  - `SalaryRevisionRecord`; `getHrSnapshot()` mengembalikan `salaryRevisions` di jalur JSON dan SQL (urut karyawan lalu tanggal efektif terbaru).
+  - `setSalaryRevision()`: validasi tanggal kalender nyata (`isValidIsoDate`) dan rentang 2000–2100, nominal bilangan bulat dalam batas, alasan dibersihkan `sanitizeText`; karyawan hantu 404; upsert per `(employee_id, effective_date)` (JSON & SQL `on conflict do update`) mempertahankan `id` dan `created_at`; audit `SALARY_REVISION_SET`.
+  - `clearSalaryRevision()`: id tak dikenal 404; hapus baris di JSON/SQL; audit `SALARY_REVISION_DELETED`.
+  - `generatePayrollPreview()` memilih revisi terbaru per karyawan dengan `effective_date <= ${periodKey}-28` (tanggal acuan periode) dan memakainya untuk cek UMK, dasar lembur, serta `calculatePayrollItem` (gaji pokok, tunjangan tetap, tunjangan tidak tetap); bila tidak ada revisi memakai data master. Baris preview mencatat `salaryRevisionId` dan `salaryEffectiveDate` (`null` bila memakai master). Revisi tidak mengubah tabel `employees`.
+- **Route & aksi Next:** `PUT /api/admin/ops/hr/salary-revisions` dan `DELETE /api/admin/ops/hr/salary-revisions/:id` (`hr:manage`) di `server/routes/ops.ts`; aksi Next `salary_revision` dan `salary_revision_clear` di `app/api/admin/ops/hr/actions/route.ts`.
+- **UI (`src/pages/admin/AdminHrPage.tsx`, tab Karyawan):** form "Revisi Gaji Karyawan" (pilih karyawan dengan prefill gaji master/revisi terakhir, tanggal efektif, gaji pokok, tunjangan tetap, tunjangan tidak tetap, alasan; upsert), daftar revisi, dan tombol Hapus (44px, `DELETE` tanpa body).
+- **Tes baru:**
+  - `server/salary-revisions.test.ts`: migrasi 0028 idempoten, check nominal/FK/unique, rollback ditolak saat berisi lalu sukses setelah kosong; API JSON (validasi 400 tanggal/nominal/alasan, karyawan hantu 404, RBAC PRODUCTION 403, upsert mempertahankan id, preview Desember 2026 memakai master, Januari 2027 memakai revisi 15 Jan hanya untuk karyawan terkait, revisi 29 Jan belum berlaku di Januari tapi berlaku Februari, hapus revisi mengembalikan Januari ke master); PGlite dengan seluruh migrasi (validasi, upsert SQL, snapshot, preview, hapus).
+  - `src/lib/hr-salary-ui.test.ts`: penjaga sumber UI dan aksi Next/route Express.
+- **Uji browser nyata (Chromium/CDP lokal):** server produksi lokal terisolasi (`127.0.0.1:3410`, `INTORMA_DATA_DIR` direktori sementara, `INTORMA_ALLOW_EPHEMERAL_STORE=1`, `DATABASE_URL=''`, build `dist` + API lokal) — bukan data produksi. Alur di `/admin/hr`: (1) tab Karyawan, simpan revisi gaji `Rp6.500.000` efektif 2026-12-28 → notice muncul, API `salaryRevisions` berisi 1 baris, klik tombol **Hapus revisi gaji** → baris hilang, pesan "Belum ada revisi gaji" muncul, API `salaryRevisions: []`, 0 error console; (2) tab Payroll, simpan penyesuaian Bonus Rp750.000 periode 2026-12 → daftar "1 baris", klik **Hapus** → daftar "0 baris", pesan "Belum ada penyesuaian untuk periode 2026-12.", API `payrollAdjustments: []`, 0 error console.
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.438/1.438 lulus, 0 gagal** · `npm run build` exit 0 (`api/index.js` 846,77 kB) · `npm run next:build` exit 0.
+- **Belum terbukti:** halaman Next.js `app/admin/hr/page.tsx` belum menampilkan form revisi gaji (baru SPA + route aksi Next); revisi tidak mengubah data master karyawan sehingga gaji master di daftar karyawan tetap nilai lama; tanggal acuan periode dibakukan ke tanggal 28 sehingga revisi efektif tanggal 29–31 baru berlaku di periode berikutnya; preview payroll tetap belum membaca event absensi; migrasi 0028 belum dijalankan manual di database staging/produksi; uji browser hanya pada lebar 800px (bukan matriks 320–1280px) dan belum menguji tampilan error jaringan/409.
+
+---
+
 ## Fitur & Skema `0027`: Penyesuaian Payroll per Karyawan & Periode (2026-12-28)
 
 - **Celah yang ditutup:** mesin payroll (`calculatePayrollItem`) sudah menerima bonus, komisi, pendapatan lain, penyesuaian pendapatan, BPJS pekerja/pemberi, PPh 21, kasbon, potongan lain, dan beban pemberi kerja lain, tetapi `generatePayrollPreview()` selalu mengirim semua nilai itu `0` dan belum ada cara admin mengisinya per karyawan/periode.

@@ -16,6 +16,7 @@ interface HrSnapshot {
     regency_code: string;
     basic_salary: number;
     fixed_allowances: number;
+    non_fixed_allowances: number;
     linked_username?: string | null;
   }>;
   attendanceEvents: Array<{
@@ -75,6 +76,18 @@ interface HrSnapshot {
     kind: string;
     amount: number;
     note: string;
+    updated_by?: string;
+    updated_at?: string;
+  }>;
+  salaryRevisions?: Array<{
+    id: string;
+    employee_id: string;
+    effective_date: string;
+    basic_salary: number;
+    fixed_allowances: number;
+    non_fixed_allowances: number;
+    reason: string;
+    created_by?: string;
     updated_by?: string;
     updated_at?: string;
   }>;
@@ -199,6 +212,14 @@ export function AdminHrPage() {
   const [lvCarryover, setLvCarryover] = useState('0');
   const [lvBalanceNote, setLvBalanceNote] = useState('');
 
+  // Salary revision form (effective-dated basic salary & allowances)
+  const [srEmpId, setSrEmpId] = useState('');
+  const [srEffectiveDate, setSrEffectiveDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [srBasic, setSrBasic] = useState('');
+  const [srFixed, setSrFixed] = useState('');
+  const [srNonFixed, setSrNonFixed] = useState('');
+  const [srReason, setSrReason] = useState('');
+
   // Payroll adjustment form (manual earning/deduction/employer cost per employee & period)
   const [paEmpId, setPaEmpId] = useState('');
   const [paKind, setPaKind] = useState('bonus');
@@ -222,6 +243,11 @@ export function AdminHrPage() {
         setLvEmpId((v) => v || firstId);
         setLvBalanceEmpId((v) => v || firstId);
         setPaEmpId((v) => v || firstId);
+        setSrEmpId((v) => v || firstId);
+        const firstEmp = json.employees[0];
+        setSrBasic((v) => v || String(firstEmp.basic_salary));
+        setSrFixed((v) => v || String(firstEmp.fixed_allowances ?? 0));
+        setSrNonFixed((v) => v || String(firstEmp.non_fixed_allowances ?? 0));
       }
       const cfgRes = await adminFetch('/api/admin/config', undefined, () => navigate('/admin/login'));
       if (cfgRes.ok) {
@@ -315,7 +341,25 @@ export function AdminHrPage() {
   };
 
   const wsOverrideFor = (id: string) => (data?.workSchedules ?? []).find((w) => w.employee_id === id);
+  const salaryRevisions = data?.salaryRevisions ?? [];
   const periodAdjustments = (data?.payrollAdjustments ?? []).filter((a) => a.period_key === periodKey);
+
+  const fillSalaryFromEmployee = (id: string) => {
+    const emp = data?.employees.find((e) => e.id === id);
+    const today = new Date().toISOString().slice(0, 10);
+    const rev = salaryRevisions
+      .filter((r) => r.employee_id === id && r.effective_date <= today)
+      .sort((a, b) => b.effective_date.localeCompare(a.effective_date))[0];
+    if (rev) {
+      setSrBasic(String(rev.basic_salary));
+      setSrFixed(String(rev.fixed_allowances));
+      setSrNonFixed(String(rev.non_fixed_allowances));
+    } else if (emp) {
+      setSrBasic(String(emp.basic_salary));
+      setSrFixed(String(emp.fixed_allowances ?? 0));
+      setSrNonFixed(String(emp.non_fixed_allowances ?? 0));
+    }
+  };
 
   const fillWsFromEmployee = (id: string) => {
     const row = wsOverrideFor(id);
@@ -458,6 +502,144 @@ export function AdminHrPage() {
                 </div>
               ))}
               {(data?.employees.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada data karyawan.</p>}
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+              <div>
+                <p className="text-sm font-semibold">Revisi Gaji Karyawan</p>
+                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                  Revisi berlaku pada preview payroll periode yang tanggal acuannya (tanggal 28) sudah melewati tanggal efektif.
+                  Data master karyawan tidak diubah otomatis.
+                </p>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void send(
+                    '/api/admin/ops/hr/salary-revisions',
+                    'PUT',
+                    {
+                      employeeId: srEmpId,
+                      effectiveDate: srEffectiveDate,
+                      basicSalary: Number.parseInt(srBasic, 10) || 0,
+                      fixedAllowances: Number.parseInt(srFixed, 10) || 0,
+                      nonFixedAllowances: Number.parseInt(srNonFixed, 10) || 0,
+                      reason: srReason,
+                    },
+                    `Revisi gaji ${empName(srEmpId)} efektif ${srEffectiveDate} disimpan.`,
+                    () => setSrReason(''),
+                  );
+                }}
+                className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                <Select
+                  aria-label="Karyawan revisi gaji"
+                  value={srEmpId}
+                  onChange={(e) => {
+                    setSrEmpId(e.target.value);
+                    fillSalaryFromEmployee(e.target.value);
+                  }}
+                >
+                  {(data?.employees ?? []).map((emp) => (
+                    <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>
+                  ))}
+                </Select>
+                <input
+                  required
+                  aria-label="Tanggal efektif revisi gaji"
+                  type="date"
+                  value={srEffectiveDate}
+                  onChange={(e) => setSrEffectiveDate(e.target.value)}
+                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+                />
+                <input
+                  required
+                  aria-label="Gaji pokok revisi"
+                  type="number"
+                  min={1}
+                  max={1000000000}
+                  step={1}
+                  value={srBasic}
+                  onChange={(e) => setSrBasic(e.target.value)}
+                  placeholder="Gaji pokok (Rp)"
+                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
+                />
+                <input
+                  aria-label="Tunjangan tetap revisi"
+                  type="number"
+                  min={0}
+                  max={500000000}
+                  step={1}
+                  value={srFixed}
+                  onChange={(e) => setSrFixed(e.target.value)}
+                  placeholder="Tunjangan tetap (Rp)"
+                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
+                />
+                <input
+                  aria-label="Tunjangan tidak tetap revisi"
+                  type="number"
+                  min={0}
+                  max={500000000}
+                  step={1}
+                  value={srNonFixed}
+                  onChange={(e) => setSrNonFixed(e.target.value)}
+                  placeholder="Tunjangan tidak tetap (Rp)"
+                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
+                />
+                <input
+                  aria-label="Alasan revisi gaji"
+                  maxLength={200}
+                  value={srReason}
+                  onChange={(e) => setSrReason(e.target.value)}
+                  placeholder="Alasan revisi (opsional)"
+                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs lg:col-span-2"
+                />
+                <button
+                  type="submit"
+                  disabled={!srEmpId || !srBasic}
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50"
+                >
+                  Simpan Revisi Gaji
+                </button>
+              </form>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold">Daftar Revisi Gaji</p>
+                  <span className="text-[11px] text-[var(--text-muted)]">{salaryRevisions.length} baris</span>
+                </div>
+                {salaryRevisions.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium">{empName(r.employee_id)} · Efektif {r.effective_date}</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                        Gaji pokok {rupiah(r.basic_salary)} · Tunjangan tetap {rupiah(r.fixed_allowances)} · Tunjangan tidak tetap {rupiah(r.non_fixed_allowances)}
+                        {r.reason ? ` · ${r.reason}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label={`Hapus revisi gaji ${r.effective_date} ${empName(r.employee_id)}`}
+                      onClick={() =>
+                        void send(
+                          `/api/admin/ops/hr/salary-revisions/${encodeURIComponent(r.id)}`,
+                          'DELETE',
+                          undefined,
+                          `Revisi gaji efektif ${r.effective_date} dihapus.`,
+                        )
+                      }
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                ))}
+                {salaryRevisions.length === 0 && (
+                  <p className="text-[11px] text-[var(--text-muted)]">Belum ada revisi gaji. Preview payroll memakai gaji master karyawan.</p>
+                )}
+              </div>
             </div>
           </div>
         )}

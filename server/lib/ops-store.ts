@@ -190,6 +190,20 @@ export interface PayrollAdjustmentRecord {
   updated_at: string;
 }
 
+export interface SalaryRevisionRecord {
+  id: string;
+  employee_id: string;
+  effective_date: string;
+  basic_salary: number;
+  fixed_allowances: number;
+  non_fixed_allowances: number;
+  reason: string;
+  created_by: string;
+  created_at: string;
+  updated_by: string;
+  updated_at: string;
+}
+
 export interface PayrollPreviewRow {
   employeeId: string;
   employeeCode: string;
@@ -206,6 +220,8 @@ export interface PayrollPreviewRow {
   adjustmentEarnings?: number;
   adjustmentDeductions?: number;
   adjustmentEmployerCosts?: number;
+  salaryRevisionId?: string | null;
+  salaryEffectiveDate?: string | null;
   payroll: PayrollItemResult;
 }
 
@@ -332,6 +348,7 @@ interface LocalOpsState {
   workSchedules: EmployeeWorkScheduleRecord[];
   overtimeRequests: OvertimeRequestRecord[];
   payrollAdjustments: PayrollAdjustmentRecord[];
+  salaryRevisions: SalaryRevisionRecord[];
   payrollPeriods: PayrollPeriodRecord[];
   collectionCases: CollectionCaseRecord[];
   collectionActivities: CollectionActivityRecord[];
@@ -365,6 +382,7 @@ function emptyOpsState(): LocalOpsState {
     workSchedules: [],
     overtimeRequests: [],
     payrollAdjustments: [],
+    salaryRevisions: [],
     payrollPeriods: [],
     collectionCases: [],
     collectionActivities: [],
@@ -539,6 +557,22 @@ export async function ensureOpsSchema(sql: PgCompatSql): Promise<void> {
   )`);
   await sql.query(`create index if not exists idx_payroll_adjustments_period_emp
     on payroll_adjustments (period_key, employee_id)`);
+  await sql.query(`create table if not exists employee_salary_revisions (
+    id text primary key,
+    employee_id text not null references employees(id),
+    effective_date date not null,
+    basic_salary bigint not null check (basic_salary > 0 and basic_salary <= 1000000000),
+    fixed_allowances bigint not null default 0 check (fixed_allowances >= 0 and fixed_allowances <= 500000000),
+    non_fixed_allowances bigint not null default 0 check (non_fixed_allowances >= 0 and non_fixed_allowances <= 500000000),
+    reason text not null default '',
+    created_by text not null,
+    created_at timestamptz not null default now(),
+    updated_by text not null,
+    updated_at timestamptz not null default now(),
+    unique (employee_id, effective_date)
+  )`);
+  await sql.query(`create index if not exists idx_employee_salary_revisions_emp_date
+    on employee_salary_revisions (employee_id, effective_date desc)`);
   await sql.query(`create table if not exists collection_cases (
     id text primary key,
     order_code text unique not null,
@@ -679,6 +713,22 @@ function mapPayrollAdjustmentRow(r: Record<string, unknown>): PayrollAdjustmentR
   };
 }
 
+function mapSalaryRevisionRow(r: Record<string, unknown>): SalaryRevisionRecord {
+  return {
+    id: String(r.id),
+    employee_id: String(r.employee_id),
+    effective_date: asDateStr(r.effective_date),
+    basic_salary: Number(r.basic_salary),
+    fixed_allowances: Number(r.fixed_allowances),
+    non_fixed_allowances: Number(r.non_fixed_allowances),
+    reason: String(r.reason ?? ''),
+    created_by: String(r.created_by ?? ''),
+    created_at: asIsoStr(r.created_at),
+    updated_by: String(r.updated_by ?? r.created_by ?? ''),
+    updated_at: asIsoStr(r.updated_at ?? r.created_at),
+  };
+}
+
 export const opsRepo = {
   async getHrSnapshot(): Promise<{
     employees: EmployeeRecord[];
@@ -689,6 +739,7 @@ export const opsRepo = {
     workSchedules: EmployeeWorkScheduleRecord[];
     overtimeRequests: OvertimeRequestRecord[];
     payrollAdjustments: PayrollAdjustmentRecord[];
+    salaryRevisions: SalaryRevisionRecord[];
     payrollPeriods: PayrollPeriodRecord[];
   }> {
     const sql = await getReadyPgSql();
@@ -742,11 +793,18 @@ export const opsRepo = {
               a.employee_id.localeCompare(b.employee_id) ||
               a.kind.localeCompare(b.kind),
           ),
+        salaryRevisions: (s.salaryRevisions ?? [])
+          .map((r) => ({ ...r }))
+          .sort(
+            (a, b) =>
+              a.employee_id.localeCompare(b.employee_id) ||
+              b.effective_date.localeCompare(a.effective_date),
+          ),
         payrollPeriods: s.payrollPeriods,
       };
     }
     await ensureOpsSchema(sql);
-    const [emps, evs, adjs, leaves, balances, usedRows, schedules, ots, adjustments, periods] = await Promise.all([
+    const [emps, evs, adjs, leaves, balances, usedRows, schedules, ots, adjustments, revisions, periods] = await Promise.all([
       sql.query('select * from employees order by employee_code asc'),
       sql.query('select * from attendance_events order by event_at desc limit 100'),
       sql.query('select * from attendance_adjustments order by created_at desc limit 100'),
@@ -762,6 +820,7 @@ export const opsRepo = {
       sql.query('select * from employee_work_schedules order by employee_id asc'),
       sql.query('select * from overtime_requests order by created_at desc limit 100'),
       sql.query('select * from payroll_adjustments order by period_key desc, employee_id asc, kind asc'),
+      sql.query('select * from employee_salary_revisions order by employee_id asc, effective_date desc, created_at desc'),
       sql.query('select * from payroll_periods order by period_key desc limit 24'),
     ]);
     const mappedEmployees = (emps as Array<Record<string, unknown>>).map((r) => ({
@@ -806,6 +865,7 @@ export const opsRepo = {
         decided_at: r.decided_at ? asIsoStr(r.decided_at) : null,
       })) as OvertimeRequestRecord[],
       payrollAdjustments: (adjustments as Array<Record<string, unknown>>).map(mapPayrollAdjustmentRow),
+      salaryRevisions: (revisions as Array<Record<string, unknown>>).map(mapSalaryRevisionRow),
       payrollPeriods: (periods as Array<Record<string, unknown>>).map((r) => ({
         ...r,
         total_gross: Number(r.total_gross),
@@ -1940,6 +2000,152 @@ export const opsRepo = {
     return { ok: true, leave };
   },
 
+  async setSalaryRevision(input: {
+    employeeId: string;
+    effectiveDate: string;
+    basicSalary: number;
+    fixedAllowances?: number;
+    nonFixedAllowances?: number;
+    reason?: string;
+    actor: string;
+  }): Promise<{ ok: true; revision: SalaryRevisionRecord } | { ok: false; status: number; error: string }> {
+    if (!isValidIsoDate(input.effectiveDate)) {
+      return { ok: false, status: 400, error: 'Tanggal efektif revisi gaji tidak valid (YYYY-MM-DD).' };
+    }
+    if (input.effectiveDate < '2000-01-01' || input.effectiveDate > '2100-12-31') {
+      return { ok: false, status: 400, error: 'Tanggal efektif revisi gaji harus di antara 2000 dan 2100.' };
+    }
+    if (!Number.isInteger(input.basicSalary) || input.basicSalary < 1 || input.basicSalary > 1_000_000_000) {
+      return { ok: false, status: 400, error: 'Gaji pokok revisi harus bilangan bulat 1 sampai 1.000.000.000 rupiah.' };
+    }
+    const fixedAllowances = input.fixedAllowances ?? 0;
+    const nonFixedAllowances = input.nonFixedAllowances ?? 0;
+    if (!Number.isInteger(fixedAllowances) || fixedAllowances < 0 || fixedAllowances > 500_000_000) {
+      return { ok: false, status: 400, error: 'Tunjangan tetap revisi harus bilangan bulat 0 sampai 500.000.000 rupiah.' };
+    }
+    if (!Number.isInteger(nonFixedAllowances) || nonFixedAllowances < 0 || nonFixedAllowances > 500_000_000) {
+      return { ok: false, status: 400, error: 'Tunjangan tidak tetap revisi harus bilangan bulat 0 sampai 500.000.000 rupiah.' };
+    }
+    const reason = sanitizeText(input.reason ?? '', 200);
+    const now = new Date().toISOString();
+    const sql = await getReadyPgSql();
+    let revision: SalaryRevisionRecord;
+    if (!sql) {
+      const s = readLocalOps();
+      if (!s.employees.some((e) => e.id === input.employeeId)) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
+      const rows = (s.salaryRevisions ??= []);
+      const existing = rows.find(
+        (r) => r.employee_id === input.employeeId && r.effective_date === input.effectiveDate,
+      );
+      if (existing) {
+        existing.basic_salary = input.basicSalary;
+        existing.fixed_allowances = fixedAllowances;
+        existing.non_fixed_allowances = nonFixedAllowances;
+        existing.reason = reason;
+        existing.updated_by = input.actor;
+        existing.updated_at = now;
+        revision = existing;
+      } else {
+        revision = {
+          id: `salrev-${crypto.randomUUID()}`,
+          employee_id: input.employeeId,
+          effective_date: input.effectiveDate,
+          basic_salary: input.basicSalary,
+          fixed_allowances: fixedAllowances,
+          non_fixed_allowances: nonFixedAllowances,
+          reason,
+          created_by: input.actor,
+          created_at: now,
+          updated_by: input.actor,
+          updated_at: now,
+        };
+        rows.unshift(revision);
+      }
+      writeLocalOps(s);
+    } else {
+      await ensureOpsSchema(sql);
+      const outcome = await sql.transaction<
+        { ok: true; revision: SalaryRevisionRecord } | { ok: false; status: number; error: string }
+      >(async (tx) => {
+        const employee = await tx.query('select id from employees where id = $1 limit 1', [input.employeeId]);
+        if (!employee.length) {
+          return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+        }
+        const rows = (await tx.query(
+          `insert into employee_salary_revisions (
+             id, employee_id, effective_date, basic_salary, fixed_allowances, non_fixed_allowances,
+             reason, created_by, created_at, updated_by, updated_at
+           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$8,$9)
+           on conflict (employee_id, effective_date) do update set
+             basic_salary = excluded.basic_salary,
+             fixed_allowances = excluded.fixed_allowances,
+             non_fixed_allowances = excluded.non_fixed_allowances,
+             reason = excluded.reason,
+             updated_by = excluded.updated_by,
+             updated_at = excluded.updated_at
+           returning *`,
+          [
+            `salrev-${crypto.randomUUID()}`,
+            input.employeeId,
+            input.effectiveDate,
+            input.basicSalary,
+            fixedAllowances,
+            nonFixedAllowances,
+            reason,
+            input.actor,
+            now,
+          ],
+        )) as Array<Record<string, unknown>>;
+        return { ok: true, revision: mapSalaryRevisionRow(rows[0]) };
+      });
+      if (!outcome.ok) return outcome;
+      revision = outcome.revision;
+    }
+    await storeRepo.addAudit(
+      input.actor,
+      'SALARY_REVISION_SET',
+      input.employeeId,
+      `${input.effectiveDate} gaji Rp${input.basicSalary.toLocaleString('id-ID')}${reason ? `: ${reason}` : ''}`,
+    );
+    return { ok: true, revision };
+  },
+
+  async clearSalaryRevision(input: {
+    id: string;
+    actor: string;
+  }): Promise<
+    { ok: true; deleted: true; revision: SalaryRevisionRecord } | { ok: false; status: number; error: string }
+  > {
+    const sql = await getReadyPgSql();
+    let removed: SalaryRevisionRecord;
+    if (!sql) {
+      const s = readLocalOps();
+      const rows = s.salaryRevisions ?? [];
+      const row = rows.find((r) => r.id === input.id);
+      if (!row) return { ok: false, status: 404, error: 'Revisi gaji tidak ditemukan.' };
+      s.salaryRevisions = rows.filter((r) => r.id !== input.id);
+      writeLocalOps(s);
+      removed = row;
+    } else {
+      await ensureOpsSchema(sql);
+      const rows = (await sql.query(
+        'delete from employee_salary_revisions where id = $1 returning *',
+        [input.id],
+      )) as Array<Record<string, unknown>>;
+      if (!rows[0]) return { ok: false, status: 404, error: 'Revisi gaji tidak ditemukan.' };
+      removed = mapSalaryRevisionRow(rows[0]);
+    }
+    await storeRepo.addAudit(
+      input.actor,
+      'SALARY_REVISION_DELETED',
+      removed.employee_id,
+      `${removed.effective_date} gaji Rp${removed.basic_salary.toLocaleString('id-ID')}`,
+    );
+    return { ok: true, deleted: true, revision: removed };
+  },
+
   async setPayrollAdjustment(input: {
     employeeId: string;
     periodKey: string;
@@ -2131,12 +2337,21 @@ export const opsRepo = {
 
     for (const emp of hr.employees.filter((e) => e.active)) {
       const tenureMonths = completedMonthsBetween(emp.employment_start_date, asOfDate);
+      const activeRevision =
+        hr.salaryRevisions
+          .filter((r) => r.employee_id === emp.id && r.effective_date <= asOfDate)
+          .sort((a, b) => b.effective_date.localeCompare(a.effective_date))[0] ?? null;
+      const effectiveBasicSalary = activeRevision ? Number(activeRevision.basic_salary) : emp.basic_salary;
+      const effectiveFixedAllowances = activeRevision ? Number(activeRevision.fixed_allowances) : emp.fixed_allowances;
+      const effectiveNonFixedAllowances = activeRevision
+        ? Number(activeRevision.non_fixed_allowances)
+        : emp.non_fixed_allowances;
       const minWage = resolveMinimumWageRule(wageRules, emp.regency_code, `${periodKey}-01`);
       const wageCheck = validateMinimumWage({
         tenureMonths,
-        basicSalary: emp.basic_salary,
-        fixedAllowances: emp.fixed_allowances,
-        nonFixedAllowances: emp.non_fixed_allowances,
+        basicSalary: effectiveBasicSalary,
+        fixedAllowances: effectiveFixedAllowances,
+        nonFixedAllowances: effectiveNonFixedAllowances,
         minimumRule: minWage.rule,
         grade: emp.job_grade,
         microSmallVerifiedException: microException,
@@ -2150,8 +2365,8 @@ export const opsRepo = {
         (o) => o.employee_id === emp.id && o.work_date.startsWith(periodKey),
       );
       const ot = calculateLegalOvertime({
-        basicSalary: emp.basic_salary,
-        fixedAllowances: emp.fixed_allowances,
+        basicSalary: effectiveBasicSalary,
+        fixedAllowances: effectiveFixedAllowances,
         entries: monthOts.map((o) => ({ hours: o.hours, status: o.status })),
         policy,
       });
@@ -2184,9 +2399,9 @@ export const opsRepo = {
         employeeId: emp.id,
         periodKey,
         periodStatus: 'CALCULATED',
-        basicSalary: emp.basic_salary,
-        fixedAllowances: emp.fixed_allowances,
-        nonFixedAllowancesEarned: emp.non_fixed_allowances,
+        basicSalary: effectiveBasicSalary,
+        fixedAllowances: effectiveFixedAllowances,
+        nonFixedAllowancesEarned: effectiveNonFixedAllowances,
         overtimePay: ot.totalOvertimePay,
         approvedCommission: adjAmount('commission'),
         approvedBonus: adjAmount('bonus'),
@@ -2219,6 +2434,8 @@ export const opsRepo = {
         adjustmentEarnings,
         adjustmentDeductions,
         adjustmentEmployerCosts,
+        salaryRevisionId: activeRevision?.id ?? null,
+        salaryEffectiveDate: activeRevision?.effective_date ?? null,
         payroll,
       });
     }
