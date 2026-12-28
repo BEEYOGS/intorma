@@ -30,30 +30,6 @@ const STATIC_ROUTES: Record<string, RouteMeta> = {
     title: `${SITE_NAME} — Studio Desain & Cetak`,
     description: DEFAULT_DESCRIPTION,
   },
-  /*
-   * Rute eksplorasi desain. `noindex` wajib: ini muka alternatif yang belum
-   * dipilih pemilik, bukan halaman untuk dilihat pelanggan atau mesin pencari.
-   */
-  '/varian': {
-    title: `Perbandingan Varian Desain — ${SITE_NAME}`,
-    description: 'Tiga arah desain beranda untuk dibandingkan dan dipilih.',
-    noindex: true,
-  },
-  '/varian/a': {
-    title: `Varian A — Rak Katalog — ${SITE_NAME}`,
-    description: 'Arah desain beranda: merah studio, tipografi padat, angka besar.',
-    noindex: true,
-  },
-  '/varian/b': {
-    title: `Varian B — Konsol Pertanyaan — ${SITE_NAME}`,
-    description: 'Arah desain beranda: putih bersih, satu kotak pencarian besar.',
-    noindex: true,
-  },
-  '/varian/c': {
-    title: `Varian C — Lembar Kerja — ${SITE_NAME}`,
-    description: 'Arah desain beranda: kertas hangat, blok besar, alur 1-2-3.',
-    noindex: true,
-  },
   '/katalog': {
     title: `Katalog Layanan — ${SITE_NAME}`,
     description:
@@ -193,7 +169,7 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/promo': { title: `Promo — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/ulasan': { title: `Ulasan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/pengaturan': { title: `Pengaturan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
-  '/admin/pengaturan/control-center': { title: `Owner Control Center — Admin ${SITE_NAME}`, description: 'Pusat pengaturan kebijakan bisnis berversi dan master UMK.', noindex: true },
+  '/admin/pengaturan/control-center': { title: `Pusat Kebijakan & UMK — Admin ${SITE_NAME}`, description: 'Pusat pengaturan kebijakan bisnis berversi dan acuan UMK daerah.', noindex: true },
   '/admin/hr': { title: `HR & Payroll — Admin ${SITE_NAME}`, description: 'Data karyawan, absensi append-only, lembur, dan preview payroll.', noindex: true },
   '/admin/penagihan': { title: `Piutang & Penagihan — Admin ${SITE_NAME}`, description: 'Aging piutang, janji bayar, dan dispute pause reminder.', noindex: true },
   '/admin/insiden': { title: `Insiden & Masalah — Admin ${SITE_NAME}`, description: 'Pelaporan masalah staf dan manajemen insiden P0–P3.', noindex: true },

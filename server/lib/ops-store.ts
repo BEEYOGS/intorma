@@ -641,7 +641,10 @@ export const opsRepo = {
     source?: string;
     note?: string;
     actor: string;
-  }): Promise<{ ok: true; event: AttendanceEventRecord } | { ok: false; status: number; error: string }> {
+  }): Promise<
+    | { ok: true; event: AttendanceEventRecord; attendanceCheck: { lateToleranceMinutes: number; lateMinutes: number; isLate: boolean } }
+    | { ok: false; status: number; error: string }
+  > {
     const now = new Date().toISOString();
     const ev: AttendanceEventRecord = {
       id: `att-${crypto.randomUUID()}`,
@@ -653,6 +656,18 @@ export const opsRepo = {
       recorded_by: input.actor,
       created_at: now,
     };
+
+    const tolCfg = await configRepo.resolveValue('hr.late_tolerance_minutes').catch(() => null);
+    const parsedTol = Number(tolCfg?.value);
+    const lateToleranceMinutes = Number.isFinite(parsedTol) && parsedTol >= 0 ? Math.round(parsedTol) : 15;
+    let lateMinutes = 0;
+    if (ev.event_type === 'clock_in') {
+      const dt = new Date(ev.event_at);
+      const wibMinutesOfDay = ((dt.getUTCHours() + 7) % 24) * 60 + dt.getUTCMinutes();
+      const shiftStartMinutes = 8 * 60; // 08:00 WIB
+      lateMinutes = Math.max(0, wibMinutesOfDay - shiftStartMinutes);
+    }
+    const isLate = ev.event_type === 'clock_in' && lateMinutes > lateToleranceMinutes;
 
     const sql = await getReadyPgSql();
     if (!sql) {
@@ -670,8 +685,13 @@ export const opsRepo = {
         [ev.id, ev.employee_id, ev.event_type, ev.event_at, ev.source, ev.note, ev.recorded_by],
       );
     }
-    await storeRepo.addAudit(input.actor, 'ATTENDANCE_RECORDED', input.employeeId, `${ev.event_type} @ ${ev.event_at}`);
-    return { ok: true, event: ev };
+    await storeRepo.addAudit(
+      input.actor,
+      'ATTENDANCE_RECORDED',
+      input.employeeId,
+      `${ev.event_type} @ ${ev.event_at}${isLate ? ` (terlambat ${lateMinutes}m > toleransi ${lateToleranceMinutes}m)` : ''}`,
+    );
+    return { ok: true, event: ev, attendanceCheck: { lateToleranceMinutes, lateMinutes, isLate } };
   },
 
   async requestAttendanceAdjustment(input: {

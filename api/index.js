@@ -6380,6 +6380,16 @@ var init_ops_store = __esmMin((() => {
 				recorded_by: input.actor,
 				created_at: now
 			};
+			const tolCfg = await configRepo.resolveValue("hr.late_tolerance_minutes").catch(() => null);
+			const parsedTol = Number(tolCfg?.value);
+			const lateToleranceMinutes = Number.isFinite(parsedTol) && parsedTol >= 0 ? Math.round(parsedTol) : 15;
+			let lateMinutes = 0;
+			if (ev.event_type === "clock_in") {
+				const dt = new Date(ev.event_at);
+				const wibMinutesOfDay = (dt.getUTCHours() + 7) % 24 * 60 + dt.getUTCMinutes();
+				lateMinutes = Math.max(0, wibMinutesOfDay - 480);
+			}
+			const isLate = ev.event_type === "clock_in" && lateMinutes > lateToleranceMinutes;
 			const sql = await getReadyPgSql();
 			if (!sql) {
 				const s = readLocalOps();
@@ -6403,10 +6413,15 @@ var init_ops_store = __esmMin((() => {
 					ev.recorded_by
 				]);
 			}
-			await storeRepo.addAudit(input.actor, "ATTENDANCE_RECORDED", input.employeeId, `${ev.event_type} @ ${ev.event_at}`);
+			await storeRepo.addAudit(input.actor, "ATTENDANCE_RECORDED", input.employeeId, `${ev.event_type} @ ${ev.event_at}${isLate ? ` (terlambat ${lateMinutes}m > toleransi ${lateToleranceMinutes}m)` : ""}`);
 			return {
 				ok: true,
-				event: ev
+				event: ev,
+				attendanceCheck: {
+					lateToleranceMinutes,
+					lateMinutes,
+					isLate
+				}
 			};
 		},
 		async requestAttendanceAdjustment(input) {
@@ -13886,8 +13901,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "fd731a72",
-		builtAt: "2026-12-28T02:01:20.282Z",
+		commit: "be522026",
+		builtAt: "2026-12-28T02:37:20.834Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

@@ -7,6 +7,41 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blueprint v4 — Gelombang 8: Form Verifikasi UMK, Fix Export Auth, Tab Audit & Toleransi Hadir (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Pusat Kebijakan & UMK (`src/pages/admin/AdminControlCenterPage.tsx`):**
+   - **Perbaikan bug `401` pada tombol `Ekspor Pengaturan`:** mengganti `<a href="/api/admin/config/export">` (tanpa header auth) menjadi unduhan Blob melalui `adminFetch()`.
+   - **Form interaktif `UMK`:** tambah, edit (`Muat ke Form`), dan verifikasi SK Gubernur lengkap (`decree_number` & `source_document_url` wajib saat status `Terverifikasi SK resmi`, ditegakkan server-side dan constraint DB).
+   - **Tab `Riwayat Audit`:** menampilkan `auditLogs` konfigurasi langsung dari `GET /api/admin/config`.
+2. **Metadata Produksi (`src/lib/route-meta.ts`, `src/lib/route-meta.test.ts`):**
+   - Menghapus entri metadata `/varian`, `/varian/a`, `/varian/b`, `/varian/c` agar produksi benar-benar menampilkan judul `Halaman Tidak Ditemukan — in.torma`.
+   - Menyelaraskan judul `/admin/pengaturan/control-center` menjadi `Pusat Kebijakan & UMK — Admin in.torma`.
+   - `route-meta.test.ts` memindai rute produksi (mengabaikan blok `if (import.meta.env.DEV)`).
+3. **Consumer Toleransi Kehadiran (`server/lib/ops-store.ts`):**
+   - `recordAttendance()` membaca `hr.late_tolerance_minutes` dari `configRepo.resolveValue()` untuk menghitung `attendanceCheck` (`lateToleranceMinutes`, `lateMinutes`, `isLate`) terhadap `08:00 WIB` dan mencatat keterlambatan pada log audit.
+4. **Tes Baru (`server/v4-wave8.test.ts`):**
+   - Verifikasi metadata `/varian` & Pusat Kebijakan, `hr.late_tolerance_minutes` (`08:18 WIB` tepat waktu vs `08:25 WIB` terlambat pada toleransi 20 menit), penolakan `UMK verified` tanpa nomor SK/URL (`400`) & sukses dengan SK lengkap (`201`), serta proteksi auth pada `/api/admin/config/export` (`401` tanpa token, `200` dengan token).
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.370/1.370 lulus, 0 gagal (51,3 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 774,03 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- Eksekusi migrasi `0019`–`0022` pada Postgres staging/produksi belum dijalankan (baru terbukti di PGlite/WASM lokal).
+- Uji klik langsung form `UMK` & tombol `Ekspor Pengaturan` pasca-login pada side browser menunggu Anda masuk ulang setelah restart server.
+- Konsolidasi runtime tunggal (`vite/express` vs `next`), penyelarasan cron `/api/cron/notifications` di `vercel.json`, penambahan role baru di `ROLE_KEYS`, verifikasi SK Gubernur UMK Kalbar 2027, dan `UPLOAD_TOKEN_SECRET` / OTP pelanggan masih menunggu keputusan pemilik.
+
+---
+
 ## Blueprint v4 — Gelombang 7: Remediasi Audit Remote (Guard 401, `/varian` Dev-Only, Font Lokal, Ruang Pemilik & Copywriting) (2026-12-28)
 
 ### Ringkasan Perubahan

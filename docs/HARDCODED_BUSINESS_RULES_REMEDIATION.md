@@ -12,4 +12,6 @@ Status pemindahan konstanta kebijakan dari kode ke Configuration Registry (acuan
   - `billing.dp_min_percent`, `notifications.quiet_hours_start`, `notifications.quiet_hours_end` → diekspos non-rahasia melalui `GET /api/bootstrap` (`policies`).
   - `billing.max_discount_percent_admin` → ditegakkan server-side pada `POST /api/admin/promos` (`server/routes/admin.ts`) untuk setiap peran non-`OWNER` yang kelak diberi izin kelola promo (`settings:manage` saat ini khusus `OWNER`).
   - `inventory.reorder_lead_days` → menjadi fallback otomatis `lead_days` pada `POST /api/admin/suppliers` (`server/routes/admin.ts`) bila input kosong.
-- **Tahap berikutnya (consumer lanjutan):** menyambungkan diskon grosir/referral/rush surcharge serta default `billing.payment_terms_days` & `hr.late_tolerance_minutes` lintas modul kalkulator/HR.
+  - `billing.payment_terms_days` → dibaca langsung oleh `opsRepo.getReceivables()` (`server/lib/ops-store.ts`).
+  - `hr.late_tolerance_minutes` → dibaca langsung oleh `opsRepo.recordAttendance()` (`server/lib/ops-store.ts`) untuk menghitung `attendanceCheck` (`lateMinutes`, `isLate`, `lateToleranceMinutes`) terhadap `08:00 WIB`.
+- **Tahap berikutnya (consumer lanjutan):** menyambungkan diskon grosir/referral/rush surcharge lintas modul kalkulator publik.

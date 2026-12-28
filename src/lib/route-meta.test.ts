@@ -87,7 +87,8 @@ test('setiap rute yang benar-benar dirender App.tsx punya metadata sendiri', () 
   // metadata generik atau 404. Daftar rute dibaca LANGSUNG dari App.tsx
   // supaya tidak bisa lupa diperbarui.
   const appSource = fs.readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
-  const rendered = [...appSource.matchAll(/path === '([^']+)'/g)]
+  const prodSource = appSource.replace(/if\s*\(\s*import\.meta\.env\.DEV\s*\)\s*\{[^}]*\}/g, '');
+  const rendered = [...prodSource.matchAll(/path === '([^']+)'/g)]
     .map((match) => match[1])
     .filter((value) => value.startsWith('/'));
 
