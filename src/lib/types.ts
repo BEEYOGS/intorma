@@ -640,6 +640,20 @@ export interface CustomerProfile {
   last_at: string | null;
 }
 
+/** Hasil follow-up yang dapat dicatat admin pada jurnal pelanggan. */
+export type CustomerFollowUpOutcome = 'terhubung' | 'minat' | 'tidak_terjawab' | 'tidak_minat';
+
+/** Satu catatan jurnal follow-up pelanggan (disimpan di server, bukan di browser). */
+export interface CustomerFollowUp {
+  id: string;
+  customer_wa: string;
+  outcome: CustomerFollowUpOutcome;
+  note: string;
+  next_follow_up_at: string | null;
+  created_by: string;
+  created_at: string;
+}
+
 export type CustomerLookupKind = 'code' | 'wa' | 'nama' | 'none';
 
 export interface CustomerOrderMatch {

@@ -7,6 +7,15 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Merge ke `main` — Blueprint v4 (Gelombang 1–9) + Upgrade Next 16.5.3 / CRM / Tauri 2 (2026-12-28)
+
+- Menggabungkan `origin/main` (`3bb0c48`: Next `16.5.3`, Helmet `9`, Three `0.188`, Motion `15`, Geist `6`, `@types/node` `26`, CRM Intelijen Pelanggan + jurnal follow-up, aplikasi desktop Tauri 2 + Rust) ke `feat/nextjs-migration` (`61ceba3`: Blueprint v4 Gelombang 1–9 + redesign Pusat Kebijakan & UMK).
+- Resolusi konflik: `src/lib/rbac.ts` mempertahankan `customers:followup` + `payroll:view_own` pada `ADMIN`, `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` menggabungkan kedua riwayat, dan `api/index.js` dibangun ulang penuh (`784,33 kB`).
+- Catatan migrasi: terdapat dua berkas SQL aditif berawalan `0019-` (`0019-customer-followups.sql` dari `main` dan `0019-config-registry.sql` dari Blueprint v4); keduanya terpisah, aman dieksekusi berurutan sesuai nama berkas, dan juga dibuat idempoten saat runtime oleh `ensureNeonSchema()`.
+- Verifikasi gabungan: `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.404/1.404 lulus, 0 gagal** (55,2 detik) · `npm run build` exit 0 · `npm run next:build` exit 0 (Next.js 16.5.3 Turbopack).
+
+---
+
 ## UI/UX Polish — Redesign Pusat Kebijakan & UMK (Owner Control Center) (2026-12-28)
 
 ### Ringkasan Perubahan
@@ -349,6 +358,137 @@ npm run next:build -> exit 0 (Next.js 15.5.12)
 - **Modul HR/Payroll penuh** (tabel `employees`, `attendance_events`, `payroll_runs`, `payslips`), **AR/Collection/Invoice**, **Multi-SPK**, **Job Costing**, **Maintenance**, dan **System Health/Incident** belum diimplementasikan (masih di roadmap).
 - **Data UMK Kalimantan Barat 2027** masih `draft` (`NEEDS_VERIFICATION`) — wajib dicocokkan dengan salinan SK Gubernur asli sebelum dipakai payroll nyata.
 - **Perbaikan `UPLOAD_TOKEN_SECRET` terpisah & OTP pelanggan** tetap menunggu keputusan serta env produksi pemilik.
+
+---
+
+## Putaran ketiga: aplikasi native desktop Tauri 2 + Rust (`c1dba1c`, 2026-12-27)
+
+### Keputusan arsitektur
+- Permintaan: "jadikan native app mungkin pkai rust". Dipilih **Tauri 2** (cangkang native Rust + WebView2 di Windows) alih-alih Capacitor/Electron karena binary Rust lebih kecil, memakai WebView sistem, dan proyek Tauri 2 yang sama siap dilanjutkan ke Android/iOS.
+- Rilis desktop memuat situs produksi `https://in-torma.vercel.app` di jendela native; backend (Neon, Midtrans, WhatsApp, Drive) tetap di server sehingga **tidak ada secret yang dibundel**. Mode dev memuat `http://localhost:3000` (default `server.ts`; `beforeDevCommand: npm run dev`). URL dapat ditimpa lewat `INTORMA_NATIVE_URL`, hanya `https://...` atau `http://localhost`/`127.0.0.1`/`[::1]`; nilai lain diabaikan dan kembali ke bawaan.
+- Tidak ada IPC Tauri yang diekspos ke halaman remote (`dangerousRemoteDomainIpcAccess` tidak dipakai, capability hanya `core:default`).
+
+### Perubahan
+- `src-tauri/tauri.conf.json`: `productName: in.torma`, versi `1.0.0` (sama dengan `package.json`), identifier `id.intorma.app`, `frontendDist` produksi, `devUrl` lokal, `beforeDevCommand: npm run dev`, `windows: []` (jendela dibuat Rust agar handler navigasi aktif), tanpa `beforeBuildCommand` (tidak membangun ulang dist lokal).
+- `src-tauri/src/lib.rs`: `WebviewWindowBuilder` membuat jendela `main` 1280x820 (minimum 360x600, terpusat, tema gelap, latar `#09090b`), memasang `on_navigation` dan `on_new_window`; tautan `http`/`https`/`mailto`/`tel` ke origin lain dibuka di browser/aplikasi sistem lewat `open::that` di thread terpisah; `window.open`/`target="_blank"` selalu ditolak sebagai jendela WebView baru dan diserahkan ke sistem; skema berbahaya diblokir.
+- `src-tauri/src/policy.rs`: kebijakan URL murni + 6 tes Rust (`configured_app_url`, `parse_app_url`, `same_origin`, `decide_navigation`, `is_openable_external`).
+- `src-tauri/Cargo.toml` + `Cargo.lock`: paket `intorma` 1.0.0 (edisi 2021), dependensi `tauri = "2"` dan `open = "5"`; tidak ada plugin shell/HTTP bebas. `src-tauri/capabilities/default.json`: `core:default` untuk jendela `main`.
+- Ikon merek hasil `npx tauri icon public/pwa-512x512.png`: 52 berkas (desktop `.ico`/`.icns`/PNG, Android mipmap, iOS AppIcon) total ~360 KB.
+- `package.json`: skrip `native:dev`, `native:build`, `native:check`, `native:test`; devDependency `@tauri-apps/cli` `^2.13.1`. `src-tauri/README.md`: pemandu build, kebijakan URL, mobile, dan batasan.
+- `src/lib/native-app.test.ts`: 4 penjaga Node (skrip native, konfigurasi Tauri + tanpa IPC remote, kebijakan Rust, ikon biner nyata). Total tes Node 1357 -> **1361** (4 penjaga native baru).
+- Toolchain Rust lokal: `rustup default stable` memasang Rust 1.101.0 (`%USERPROFILE%\.cargo\bin`, belum ada di PATH default shell); MSVC Build Tools 18 dan WebView2 159 sudah tersedia di mesin ini.
+
+### Verifikasi (dijalankan)
+- `cargo test --manifest-path src-tauri/Cargo.toml` -> **6/6 lulus** (lib) + 0 tes bin.
+- `npx tauri build` -> exit 0. Artefak: `src-tauri/target/release/intorma.exe`; `.../bundle/msi/in.torma_1.0.0_x64_en-US.msi` (2,72 MiB); `.../bundle/nsis/in.torma_1.0.0_x64-setup.exe` (1,81 MiB).
+- **Runtime WebView2 lewat CDP** (`intorma.exe` rilis + `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=...`):
+  - Terhadap server lokal (data temp, port 3300, `INTORMA_NATIVE_URL=http://localhost:3300`): target `http://localhost:3300/`, judul "in.torma — Studio Desain & Cetak", viewport 1280x820, `scrollWidth === clientWidth` (1280), `#root` terisi, H1 "Ide kamu,dibikin kelihatan.", 0 error konsol, 0 respons HTTP >= 400; screenshot halaman beranda gelap diperiksa dan cocok dengan merek in.torma. Mengubah hash internal tetap di origin aplikasi; `javascript:` diblokir (href tidak berubah).
+  - Tanpa override (default rilis): target `https://in-torma.vercel.app/` (hanya GET), judul dan H1 termuat, `#root` terisi, `scrollWidth === clientWidth` 1280, 0 error konsol.
+- `npm run lint` -> exit 0; `npm test` -> **1361/1361 lulus, 0 gagal**; `npm run build` -> exit 0. `api/index.js` metadata `c1dba1c` di-commit bersama dokumen ini.
+
+### Uji mutasi native (setelah commit `c1dba1c`)
+Dijalankan dengan `scripts/recovery/run-mutation.mjs`; **8/8 mutasi menggigit**:
+- MN1 `is_openable_external` selalu true (skema berbahaya dianggap aman) -> 1 tes Rust gagal.
+- MN2 aturan HTTP loopback dihapus -> 1 tes Rust gagal.
+- MN3 origin sama tidak lagi diizinkan di WebView -> 1 tes Rust gagal.
+- MN4 URL produksi diubah ke host lain -> 2 tes Rust gagal.
+- MN5 `NewWindowResponse::Deny` diubah menjadi `Allow` (pop-up WebView diizinkan) -> penjaga Node gagal.
+- MN6 `frontendDist` diubah ke `../dist` -> penjaga Node gagal.
+- MN7 capability diberi izin `shell:allow-open` -> penjaga Node gagal.
+- MN8 skrip `native:build` diubah menjadi `tauri build --no-bundle` -> penjaga Node gagal.
+- Semua dipulihkan otomatis; `node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: lint exit 0, test 1361/1361 lulus 0 gagal, cargo test 6/6 lulus, build exit 0.
+
+### Belum terbukti
+- **Target mobile Android/iOS belum diinisialisasi.** Mesin ini tidak punya Android SDK/NDK (hanya JDK 21) dan iOS butuh macOS/Xcode. Ikon Android/iOS sudah disiapkan, tetapi `npx tauri android init`/`ios init`, build APK/IPA, dan uji perangkat belum dijalankan.
+- **Hanya Windows x64 yang dibangun.** MSI dan NSIS ada di `src-tauri/target/release/bundle/` (diabaikan git), belum diuji instalasi/upgrade dari installer pada mesin bersih; macOS (`dmg`)/Linux (`deb`/`AppImage`) belum dibangun. Installer **belum ditandatangani** (SmartScreen akan memperingatkan).
+- **Fitur WebView2 lanjutan belum diuji runtime:** unggah/unduh berkas (Google Drive), pop-up/redirect pembayaran Midtrans, dialog cetak nota (`window.print`), klik nyata tautan WhatsApp/mailto/tel yang membuka aplikasi sistem, Web Push/service worker, serta persistensi localStorage antar-restart. Bukti CDP terbatas pada render, routing hash, dan blokir `javascript:`.
+- **Push & deploy terverifikasi (tindak lanjut).** Setelah kredensial GitHub valid tersedia, `git push origin main` mendorong `79370b0..9ca36d3` (termasuk `c1dba1c`, `02c3cc9`, `b3d6fe7`, `0f5dc15`, `9ca36d3`). `GET https://in-torma.vercel.app/api/health` -> `ok:true`, `db:"postgres"`, `build.commit:"9ca36d33"`, `builtAt:"2026-12-27T14:15:59.983Z"`; `GET /api/admin/customers/followups` tanpa auth -> 401 (kode endpoint baru sudah termuat di produksi). `intorma.exe` rilis default dijalankan ulang lewat CDP setelah deploy: memuat `https://in-torma.vercel.app/`, H1 dan `#root` termuat, `scrollWidth === clientWidth` 1280, 0 error konsol (hanya GET).
+- Tidak ada mode offline/backend lokal tertanam; aplikasi native membutuhkan koneksi ke backend produksi.
+
+---
+
+## Putaran kedua: upgrade dependensi mayor & Jurnal Follow-Up Pelanggan (2026-12-27)
+
+### Upgrade dependensi mayor (`02c3cc9`)
+- `three` dan `@types/three` -> `0.188.0`; `helmet` -> `9.0.0`; `motion` -> `15.0.3`; `@fontsource-variable/geist` -> `6.0.1`; `@types/node` -> `26.6.12`.
+- TypeScript sengaja dipertahankan di `5.9.3`: TypeScript 7.x belum diuji dengan Next.js 16 dan tipe-tipe repo ini.
+- Verifikasi: `npm audit` -> 0 vulnerabilities; `npm run lint` -> exit 0; `npm test` -> 1339/1339 lulus, 0 gagal; `npm run build` -> exit 0; `npm run next:build` -> exit 0. `api/index.js` diregenerasi dan ikut di-commit.
+
+### Fitur baru - Jurnal Follow-Up Pelanggan (`b3d6fe7`)
+- **Mesin murni** `src/lib/customer-followup.ts`: empat hasil resmi (`terhubung`, `minat`, `tidak_terjawab`, `tidak_minat`), validasi input lewat `parseCustomerFollowUpInput` (catatan maks. 280 karakter, jadwal berikutnya opsional dalam bentuk tanggal saja atau ISO dan tidak boleh di masa lalu), `indexCustomerFollowUps` (nomor WhatsApp dinormalisasi `62...`, urut terbaru dulu, tanpa memutasi input), dan `summarizeCustomerFollowUps` (total catatan, pelanggan unik, jadwal terlambat, jatuh tempo <= 7 hari; hanya jadwal terbaru per pelanggan yang dihitung).
+- **Skema aditif** `db/migrations/0019-customer-followups.sql` (+ `.down.sql`) membuat tabel `customer_follow_ups` dengan constraint `outcome` dan dua indeks. DDL yang sama ditambahkan ke `ensureNeonSchema()` di `server/store.ts` **di luar** blok `if (!hasOrders)` agar database produksi lama ikut dibuatkan saat deploy. Paritas migrasi vs runtime diuji di PGlite (`server/customer-followup-schema.test.ts`, termasuk idempotensi, rollback, dan penolakan outcome asing).
+- **Penyimpanan** `server/store.ts`: `customerFollowUps` di state JSON lokal (dipotong 10.000 catatan) serta `getCustomerFollowUps({ customerWa?, limit? })` dan `createCustomerFollowUp(...)` untuk jalur JSON maupun SQL (id `cfu-...`, nomor WA dan catatan dinormalisasi/dirapikan, validasi hasil, jadwal disimpan sebagai ISO). Jalur SQL asli diuji dengan PGlite (`server/customer-followup-store.test.ts`).
+- **Izin & API**: izin baru `customers:followup` hanya untuk `OWNER` (semua izin) dan `ADMIN`; `DESIGNER`, `PRODUCTION`, `INVENTORY_QC`, `FIELD_TEAM` tidak mendapatkannya. Endpoint `GET`/`POST /api/admin/customers/followups` memakai `checkAdminPermission(..., 'customers:followup')`; `POST` memvalidasi input murni, membalas 404 untuk pelanggan tak dikenal, dan mencatat audit `CUSTOMER_FOLLOWUP_LOGGED` (nomor pelanggan tidak mentah karena disamarkan `addAudit`). Dashboard hanya membawa `customerFollowUps` + `canFollowUpCustomers` untuk role berizin; role lain menerima `[]` dan `false`.
+- **UI** `src/pages/admin/AdminCustomersPage.tsx`: kartu ringkasan "Jurnal Follow-Up" (total, terlambat, jatuh tempo) hanya untuk role berizin, bagian "Jurnal Follow-Up / Riwayat Kontak" di drawer pelanggan dengan formulir hasil + catatan + jadwal berikutnya, linimasa catatan terbaru dengan penanda "Lewat jadwal"/"Berikutnya", status simpan jujur (`role="alert"`/`role="status"`), kontrol `min-h-11` (44px), bentuk `rounded-bl-none`, dan teks tombol aksen `text-[var(--on-accent)]`. Role tanpa izin melihat keterangan bahwa mereka tidak dapat mencatat follow-up.
+- **Tes baru (+18 tes; 1339 -> 1357)**: `src/lib/customer-followup.test.ts` (5 tes murni), `src/lib/customer-followup-ui.test.ts` (3 penjaga UI), `server/customer-followup-schema.test.ts` (3 tes PGlite), `server/customer-followup-store.test.ts` (1 tes PGlite), `server/lib/rbac.test.ts` (+1 tes izin), `server/routes/customer-followups.test.ts` (4 tes integrasi HTTP: 401, normalisasi/audit/dashboard, validasi 400/404, role 403 + dashboard tidak bocor), serta `server/schema-legacy-db.test.ts` (diperluas untuk `customer_follow_ups`).
+- Verifikasi gerbang: `npm run lint` -> exit 0; `npm test` -> 1357/1357 lulus, 0 gagal; `npm run build` -> exit 0 (`api/index.js` 590,58 kB; metadata `b3d6fe75` di-commit bersama dokumen ini).
+
+### Uji mutasi (setelah commit `b3d6fe7`)
+Dijalankan dengan `scripts/recovery/run-mutation.mjs` (spesifikasi di luar repo, setiap pemulihan diverifikasi byte-identik); **17/17 mutasi menggigit**:
+- M80 validasi panjang catatan (280) dihapus -> tes murni gagal.
+- M81 validasi tanggal lampau (input tanggal) dihapus -> tes murni gagal.
+- M82 urutan linimasa follow-up dibalik -> tes murni gagal.
+- M83 ringkasan memakai jadwal terlama per pelanggan -> tes murni gagal.
+- M84 validasi hasil follow-up asing dilewati di parser -> tes rute gagal (tidak lagi 400).
+- M85 izin `customers:followup` dicabut dari `ADMIN` -> tes RBAC gagal.
+- M86 cek pelanggan tak dikenal (404) dilewati -> tes rute gagal.
+- M87 aksi audit `CUSTOMER_FOLLOWUP_LOGGED` diubah -> tes rute gagal (audit tidak ditemukan).
+- M88 dashboard selalu mengambil jurnal tanpa cek izin -> tes rute role DESIGNER gagal (bocor).
+- M89 filter `?wa=` tidak valid tidak ditolak 400 -> tes rute gagal.
+- M90 POST follow-up dicek dengan izin `dashboard:own` -> tes rute gagal (DESIGNER lolos).
+- M91 normalisasi WA di `createCustomerFollowUp` SQL dihapus -> tes PGlite gagal. (Percobaan pertama target tidak cocok karena indentasi sehingga dilaporkan "tidak bisa disimpulkan"; target diperbaiki, diverifikasi berubah, lalu menggigit.)
+- M92 tipe kolom `next_follow_up_at` di DDL `ensureNeonSchema()` diubah -> tes paritas skema gagal.
+- M93 pemetaan `customerFollowUps` dari berkas JSON dikosongkan -> tes rute gagal (POST 201 tetapi GET kosong).
+- M94 gate izin formulir follow-up dihapus (`canManageFollowUps = true`) -> penjaga UI gagal.
+- M95 tombol simpan follow-up kehilangan `text-[var(--on-accent)]` -> penjaga UI gagal.
+- M96 target sentuh tombol simpan follow-up diturunkan ke `min-h-9` -> penjaga UI gagal.
+- Setiap mutasi dipulihkan otomatis; `node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: lint exit 0, test 1357/1357 lulus 0 gagal, build exit 0.
+
+### Belum terbukti
+- **Push & deploy putaran kedua: selesai (tindak lanjut).** Token GitHub yang diberikan sebelumnya ditolak (`401 Bad credentials`); setelah kredensial valid tersedia, seluruh commit `1976561..9ca36d3` berhasil di-push ke `origin/main` dan produksi terverifikasi lewat `GET /api/health` melaporkan `build.commit:"9ca36d33"` (lihat bagian putaran ketiga).
+- **Tabel `customer_follow_ups` belum diverifikasi langsung di Neon produksi.** Bukti skema baru dari PGlite dan tes mock `ensureNeonSchema()`; setelah deploy, `GET /api/admin/customers/followups` tanpa auth mengembalikan 401 (kode baru termuat), tetapi isi tabel/DDL nyata di Neon tidak dapat dibaca tanpa kredensial DB/admin (verifikasi produksi GET-only).
+- **Render browser UI follow-up belum diukur.** Penjaga UI (`customer-followup-ui.test.ts`) bersifat statis atas sumber; drawer, formulir, linimasa, dan tata letak 320/390/768/1280 px belum diuji di Chromium/CDP, belum ada screenshot/konsol, dan belum diuji dengan akun role ADMIN/DESIGNER nyata.
+- **Next.js 16.5.3** hanya lolos `next:build`; runtime `next start` dan cutover aplikasi Next.js paralel tetap belum diuji. Produksi memakai SPA Vite.
+- Alur pesanan/pembayaran tidak diubah dan tidak diuji ulang di luar suite yang ada; verifikasi produksi tetap GET-only dan tidak ada data pelanggan nyata yang disentuh.
+
+---
+
+## Update repo, upgrade dependensi & fitur Intelijen Pelanggan (2026-12-27)
+
+### Update repo
+- Repo kerja sebelumnya tertinggal di `695ea10`; `git fetch` + `git pull --ff-only origin main` memajukan ke `1d8380e` (2026-12-26). Perubahan lama pada dokumen ini tetap disimpan di `stash@{0}` dan tidak dipop.
+- Dua salinan repo bersarang (`intorma/`, `anti-ai/`) dipindahkan ke luar repo (tidak dihapus) agar working tree bersih; `npm install` dijalankan ulang (Node v26.3.1, npm 11.16.0).
+
+### Upgrade dependensi (`e1dc024`)
+- `npm audit` awal: 7 advisory (4 moderate, 2 high, 1 critical) pada `next` (termasuk `postcss` bawaan dan `sharp`), serta `glob`/`minimatch` lewat `workbox-build`.
+- `npm update` menaikkan paket dalam rentang semver; `next` dinaikkan ke `16.5.3` (dari 15.5.x), React/React DOM ke `19.3.1`, Vite ke `8.4.6`, PostCSS ke `8.5.35`. Override `glob` `^14.0.9` dipakai untuk jalur `workbox-build` tanpa menurunkan `vite-plugin-pwa`.
+- Typegen Next 16 memperbarui `tsconfig.json` (`jsx: react-jsx`, include `.next/dev/types`) dan `next-env.d.ts`.
+- Verifikasi: `npm audit` -> 0 vulnerabilities; `npm run lint` -> exit 0; `npm test` -> 1327/1327 lulus; `npm run build` -> exit 0 (api 581,59 kB); `npm run next:build` -> exit 0.
+
+### Fitur - Intelijen Pelanggan di `/admin/pelanggan` (`36ccec7`)
+- Mesin murni baru `src/lib/customer-intel.ts` menggabungkan `rfm-engine`, `churn-predictor`, dan `crm-segment`: skor RFM 1-5, risiko churn 0-100, segmen VIP/Repeat/Berisiko/Baru, prioritas follow-up (TINGGI/SEDANG/RENDAH), skor prioritas, alasan, serta draf pesan follow-up WhatsApp yang deterministik. `rankCustomersByFollowUp`, `compareCustomerIntelPriority`, dan `summarizeCustomerIntel` disediakan untuk pengurutan dan ringkasan.
+- `src/pages/admin/AdminCustomersPage.tsx`: panel ringkasan Intelijen Pelanggan (perlu follow-up, risiko churn tinggi, VIP), filter segmen dengan jumlah dan status `aria-pressed`, urutan prioritas/belanja/terbaru, badge segmen dan risiko di kartu mobile/tabel desktop, empty state dengan reset filter, serta drawer pelanggan berisi skor RFM, progress risiko churn, tombol kirim WhatsApp memakai draf follow-up, dan tombol salin draf lewat `copyText` yang melaporkan kegagalan. Semua kontrol baru memakai target sentuh minimal 44px (`min-h-11`) dan bentuk `rounded-bl-none`.
+- Tes baru: `src/lib/customer-intel.test.ts` (8 tes) dan `src/lib/customer-intel-ui.test.ts` (4 penjaga integrasi UI).
+- Verifikasi gerbang: `npm run lint` -> exit 0; `npm test` -> 1339/1339 lulus, 0 gagal; `npm run build` -> exit 0.
+
+### Uji mutasi (setelah commit `36ccec7`)
+Dijalankan dengan `scripts/recovery/run-mutation.mjs`; **5/5 mutasi menggigit**:
+- M-ci-1 menurunkan VIP+PERHATIAN dari TINGGI ke SEDANG -> tes prioritas gagal.
+- M-ci-2 menumpuk saran churn pada draf prioritas RENDAH -> tes draf follow-up gagal.
+- M-ci-3 membalik urutan skor prioritas -> tes ranking gagal.
+- M-ci-4 mengecilkan chip filter ke `min-h-6` -> penjaga UI gagal.
+- M-ci-5 menghapus draf follow-up dari tautan WhatsApp -> penjaga UI gagal.
+- Setiap mutasi dipulihkan otomatis oleh skrip; `node scripts/recovery/restore-mutations.mjs --check` -> bersih (exit 0). Gerbang penuh diulang setelah pemulihan: lint exit 0, test 1339/1339 lulus 0 gagal, build exit 0.
+
+### Push & verifikasi produksi (setelah commit `79370b0`)
+- `git push origin main` berhasil: `1d8380e..79370b0 main -> main` (3 commit: `e1dc024`, `36ccec7`, `79370b0`). Token GitHub diberikan pemilik saat sesi berjalan, tidak disimpan di repo/konfigurasi git.
+- Auto-deploy Vercel terverifikasi lewat `GET https://in-torma.vercel.app/api/health?cb=...` (hanya GET): `ok:true`, `db:"postgres"`, `gateways.midtrans:true`, `wa:true`, `drive:true`, `build.commit:"79370b0a"`, `builtAt:"2026-12-27T13:30:10.008Z"`, `uptimeSec:24`.
+
+### Belum terbukti
+- Render interaktif panel Intelijen Pelanggan di browser (320/390/768/1280 px) belum diukur pada putaran ini; belum ada bukti screenshot/DOM atau uji konsol browser.
+- Halaman `/admin/pelanggan` dengan data nyata atau sesi admin produksi belum dibuka; verifikasi produksi tetap GET-only.
+- Fitur hanya menyentuh frontend admin dan memakai ulang mesin murni yang sudah ada; alur pesanan/pembayaran/API tidak diubah dan tidak diuji ulang di luar suite yang ada.
+- Next.js 16.5.3 lolos `next:build`, tetapi runtime `next start` dan cutover aplikasi Next.js paralel belum diuji; produksi tetap memakai SPA Vite.
 
 ---
 

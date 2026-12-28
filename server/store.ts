@@ -26,6 +26,10 @@ import { calculateInventoryBalance } from '../src/lib/inventory';
 import { maskPhonesInText } from '../src/lib/phone-mask';
 import { ROLE_KEYS } from '../src/lib/rbac';
 import {
+  FOLLOW_UP_NOTE_MAX,
+  isCustomerFollowUpOutcome,
+} from '../src/lib/customer-followup';
+import {
   normalizePurchaseOrderReceipts,
   remainingPurchaseOrderQuantity,
   roundQuantity,
@@ -36,6 +40,8 @@ import type {
   ChatMessage,
   ChatMessagePage,
   ChatSender,
+  CustomerFollowUp,
+  CustomerFollowUpOutcome,
   CustomerProfile,
   NotificationItem,
   NotificationKind,
@@ -233,6 +239,7 @@ interface LocalStoreState {
   uploads: UploadRecord[];
   payments: PaymentRecord[];
   customers: CustomerProfile[];
+  customerFollowUps: CustomerFollowUp[];
   inventoryItems: InventoryItem[];
   inventoryMovements: InventoryMovement[];
   suppliers: Supplier[];
@@ -609,6 +616,24 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
       )`);
 
       await sql.query(`create index if not exists webhook_events_order_idx on webhook_events (order_code, received_at desc)`);
+
+      /*
+       * Jurnal follow-up pelanggan (migrasi 0019). DI LUAR `if (!hasOrders)`
+       * agar database produksi yang sudah berisi tabel orders ikut dibuatkan.
+       */
+      await sql.query(`create table if not exists customer_follow_ups (
+        id text primary key,
+        customer_wa text not null,
+        outcome text not null check (outcome in ('terhubung', 'minat', 'tidak_terjawab', 'tidak_minat')),
+        note text not null default '',
+        next_follow_up_at timestamptz,
+        created_by text not null default 'admin',
+        created_at timestamptz not null default now()
+      )`);
+      await sql.query(`create index if not exists customer_follow_ups_wa_created_idx
+        on customer_follow_ups (customer_wa, created_at desc)`);
+      await sql.query(`create index if not exists customer_follow_ups_next_idx
+        on customer_follow_ups (next_follow_up_at) where next_follow_up_at is not null`);
 
       await sql.query(`create table if not exists inventory_items (
         id text primary key,
@@ -1266,6 +1291,7 @@ function createInitialLocalState(): LocalStoreState {
     uploads: [],
     payments: [],
     customers: [],
+    customerFollowUps: [],
     inventoryItems: [],
     inventoryMovements: [],
     suppliers: [],
@@ -1318,6 +1344,7 @@ function readLocalStore(): LocalStoreState {
       orderMessages: parsed.orderMessages ?? [],
       orderProofs: parsed.orderProofs ?? [],
       customers: parsed.customers ?? [],
+      customerFollowUps: Array.isArray(parsed.customerFollowUps) ? parsed.customerFollowUps : [],
       inventoryItems: parsed.inventoryItems ?? [],
       inventoryMovements: parsed.inventoryMovements ?? [],
       suppliers: (parsed.suppliers ?? []).map((supplier) => ({
@@ -1683,6 +1710,20 @@ function summarizeCustomerProfile(
  last_at: lastOrder?.created_at ?? null,
  };
 }
+
+function mapPgCustomerFollowUp(row: Record<string, unknown>): CustomerFollowUp {
+ const outcome = String(row.outcome ?? '');
+ return {
+ id: String(row.id ?? ''),
+ customer_wa: String(row.customer_wa ?? ''),
+ outcome: (isCustomerFollowUpOutcome(outcome) ? outcome : 'terhubung') as CustomerFollowUpOutcome,
+ note: String(row.note ?? ''),
+ next_follow_up_at: isoOrNull(row.next_follow_up_at),
+ created_by: String(row.created_by ?? 'admin'),
+ created_at: isoOrNull(row.created_at) ?? new Date(0).toISOString(),
+ };
+}
+
 async function hashScryptPassword(password: string): Promise<string> {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = (await scryptAsync(password, salt, 64)) as Buffer;
@@ -2700,6 +2741,81 @@ export const storeRepo = {
  return null;
  }
  return this.getCustomerProfile(wa);
+ },
+ async getCustomerFollowUps(options: { customerWa?: string; limit?: number } = {}): Promise<CustomerFollowUp[]> {
+ const rawWa = String(options.customerWa ?? '').trim();
+ const wa = rawWa ? normalizeWA(rawWa) : '';
+ if (rawWa && !wa) return [];
+ const max = Math.max(1, Math.min(1000, Math.floor(Number(options.limit) || 500)));
+ const sql = await getReadySql();
+ if (!sql) {
+ const rows = (readLocalStore().customerFollowUps ?? []).filter((row) => {
+ if (!wa) return true;
+ return (normalizeWA(row.customer_wa) || String(row.customer_wa ?? '').trim()) === wa;
+ });
+ return rows
+ .slice()
+ .sort((a, b) => {
+ const diff = Date.parse(b.created_at) - Date.parse(a.created_at);
+ return Number.isFinite(diff) && diff !== 0 ? diff : String(b.id).localeCompare(String(a.id));
+ })
+ .slice(0, max);
+ }
+ try {
+ const rows = (await sql.query(
+ `select id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at
+ from customer_follow_ups
+ where ($1::text is null or customer_wa = $1)
+ order by created_at desc, id desc
+ limit $2`,
+ [wa || null, max],
+ )) as Array<Record<string, unknown>>;
+ return rows.map(mapPgCustomerFollowUp);
+ } catch {
+ return [];
+ }
+ },
+ async createCustomerFollowUp(input: {
+ customerWa: string;
+ outcome: CustomerFollowUpOutcome;
+ note?: string;
+ nextFollowUpAt?: string | null;
+ createdBy?: string;
+ }): Promise<CustomerFollowUp> {
+ const wa = normalizeWA(String(input?.customerWa ?? ''));
+ if (!wa) throw new Error('Nomor WhatsApp pelanggan tidak valid.');
+ if (!isCustomerFollowUpOutcome(input?.outcome)) {
+ throw new Error('Hasil follow-up pelanggan tidak valid.');
+ }
+ const note = String(input?.note ?? '').trim().slice(0, FOLLOW_UP_NOTE_MAX);
+ const nextDate = input?.nextFollowUpAt ? new Date(String(input.nextFollowUpAt)) : null;
+ const nextFollowUpAt = nextDate && !Number.isNaN(nextDate.getTime()) ? nextDate.toISOString() : null;
+ const createdBy = String(input?.createdBy ?? '').trim().slice(0, 80) || 'admin';
+ const createdAt = new Date().toISOString();
+ const record: CustomerFollowUp = {
+ id: `cfu-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+ customer_wa: wa,
+ outcome: input.outcome,
+ note,
+ next_follow_up_at: nextFollowUpAt,
+ created_by: createdBy,
+ created_at: createdAt,
+ };
+ const sql = await getReadySql();
+ if (!sql) {
+ const store = readLocalStore();
+ store.customerFollowUps = [record, ...(store.customerFollowUps ?? [])].slice(0, 10_000);
+ writeLocalStore(store);
+ return record;
+ }
+ const rows = (await sql.query(
+ `insert into customer_follow_ups
+   (id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at)
+ values ($1, $2, $3, $4, $5, $6, $7)
+ returning id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at`,
+ [record.id, record.customer_wa, record.outcome, record.note, record.next_follow_up_at, record.created_by, record.created_at],
+ )) as Array<Record<string, unknown>>;
+ return mapPgCustomerFollowUp(rows[0] ?? {});
  },
  async createOrder(input: {
     service: Service;

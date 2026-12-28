@@ -3186,6 +3186,14 @@ function sanitizeQuietHours(patch) {
 }
 var DEFAULT_TIMEZONE, HHMM;
 var init_quiet_hours = __esmMin((() => {
+	/**
+	* Jam tenang (quiet hours) untuk notifikasi push.
+	*
+	* Aturannya sederhana tetapi mudah salah: rentang jam tenang boleh melewati
+	* tengah malam (mis. 21:00 → 07:00), dan zona waktunya harus zona pengguna,
+	* bukan zona server. Vercel berjalan di UTC, jadi memakai jam server akan
+	* membuat "jam tenang" meleset 7 jam untuk pelanggan di WIB.
+	*/
 	DEFAULT_TIMEZONE = "Asia/Jakarta";
 	HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 }));
@@ -3429,6 +3437,20 @@ function maskPhonesInText(text) {
 }
 var KANDIDAT;
 var init_phone_mask = __esmMin((() => {
+	/**
+	* Penyamaran nomor telepon untuk log teknis.
+	*
+	* Nomor telepon pelanggan tidak boleh bocor ke log. Modul ini menyediakan
+	* fungsi penyamaran yang menyisakan beberapa digit terakhir saja, plus
+	* deteksi nomor telepon di dalam teks bebas untuk disamarkan.
+	*
+	* Kandidat angka hanya disamarkan bila benar-benar nomor seluler Indonesia
+	* (`62 8xx` setelah normalisasi) dan berdiri sendiri - tidak menempel pada
+	* huruf atau tanda hubung. Tanpa syarat itu, kode pesanan seperti
+	* `INT-0812260012` (12 digit, diawali `08`) ikut tersamar dan menghilangkan
+	* jejak yang justru dibutuhkan audit.
+	*/
+	/** Kandidat deret angka; batas kiri/kanan menolak potongan dari kode seperti INT-... */
 	KANDIDAT = /(?<![\w-])\+?\d[\d\s\-()]{6,}\d(?![\w-])/g;
 }));
 // src/lib/rbac.ts
@@ -3458,6 +3480,12 @@ function normalizeRole(value) {
 }
 var ROLE_KEYS, ALL, ROLE_PERMISSIONS;
 var init_rbac = __esmMin((() => {
+	/**
+	* Fondasi RBAC (Phase 1 roadmap PMS).
+	*
+	* Role berasal dari server/database. Konstanta ini hanya definisi stabil
+	* untuk dipakai UI + server; tidak memberi akses dengan sendirinya.
+	*/
 	ROLE_KEYS = [
 		"OWNER",
 		"ADMIN",
@@ -3484,6 +3512,7 @@ var init_rbac = __esmMin((() => {
 		"field:update",
 		"whatsapp:send",
 		"reviews:manage",
+		"customers:followup",
 		"users:manage",
 		"settings:manage",
 		"config:view",
@@ -3510,6 +3539,7 @@ var init_rbac = __esmMin((() => {
 			"field:update",
 			"whatsapp:send",
 			"reviews:manage",
+			"customers:followup",
 			"payroll:view_own"
 		],
 		DESIGNER: [
@@ -3543,6 +3573,116 @@ var init_rbac = __esmMin((() => {
 			"payroll:view_own"
 		]
 	};
+}));
+// src/lib/customer-followup.ts
+function isCustomerFollowUpOutcome(value) {
+	return typeof value === "string" && FOLLOW_UP_OUTCOMES.includes(value);
+}
+function parseNextFollowUpAt(raw, now) {
+	if (raw === null || raw === void 0) return {
+		ok: true,
+		value: null
+	};
+	const text = String(raw).trim();
+	if (!text) return {
+		ok: true,
+		value: null
+	};
+	const dateOnly = DATE_ONLY_RE.exec(text);
+	if (dateOnly) {
+		const year = Number(dateOnly[1]);
+		const month = Number(dateOnly[2]);
+		const day = Number(dateOnly[3]);
+		const utcMs = Date.UTC(year, month - 1, day);
+		const date = new Date(utcMs);
+		if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return {
+			ok: false,
+			error: "Tanggal follow-up berikutnya tidak valid."
+		};
+		if (text < new Date(now.getTime()).toISOString().slice(0, 10)) return {
+			ok: false,
+			error: "Tanggal follow-up berikutnya tidak boleh di masa lalu."
+		};
+		return {
+			ok: true,
+			value: date.toISOString()
+		};
+	}
+	const parsedMs = Date.parse(text);
+	if (!Number.isFinite(parsedMs)) return {
+		ok: false,
+		error: "Tanggal follow-up berikutnya tidak valid."
+	};
+	if (parsedMs < now.getTime() - 6e4) return {
+		ok: false,
+		error: "Tanggal follow-up berikutnya tidak boleh di masa lalu."
+	};
+	return {
+		ok: true,
+		value: new Date(parsedMs).toISOString()
+	};
+}
+/** Validasi + normalisasi input formulir follow-up; dipakai klien dan server. */
+function parseCustomerFollowUpInput(input, now = /* @__PURE__ */ new Date()) {
+	const source = input && typeof input === "object" ? input : {};
+	const outcome = source.outcome;
+	if (!isCustomerFollowUpOutcome(outcome)) return {
+		ok: false,
+		error: "Pilih hasil follow-up yang valid."
+	};
+	const rawNote = source.note;
+	const note = rawNote === null || rawNote === void 0 ? "" : String(rawNote).trim();
+	if (note.length > 280) return {
+		ok: false,
+		error: `Catatan follow-up maksimal 280 karakter.`
+	};
+	const next = parseNextFollowUpAt(source.nextFollowUpAt ?? source.next_follow_up_at, now);
+	if (!next.ok) return next;
+	return {
+		ok: true,
+		value: {
+			outcome,
+			note,
+			nextFollowUpAt: next.value
+		}
+	};
+}
+var FOLLOW_UP_OUTCOMES, FOLLOW_UP_OUTCOME_META, DATE_ONLY_RE;
+var init_customer_followup = __esmMin((() => {
+	FOLLOW_UP_OUTCOMES = [
+		"terhubung",
+		"minat",
+		"tidak_terjawab",
+		"tidak_minat"
+	];
+	FOLLOW_UP_OUTCOME_META = {
+		terhubung: {
+			id: "terhubung",
+			label: "Terhubung",
+			hint: "Sudah bicara langsung dengan pelanggan.",
+			tone: "neutral"
+		},
+		minat: {
+			id: "minat",
+			label: "Minat order",
+			hint: "Minta penawaran atau siap membuat pesanan.",
+			tone: "success"
+		},
+		tidak_terjawab: {
+			id: "tidak_terjawab",
+			label: "Belum dijawab",
+			hint: "Pesan terkirim, belum ada balasan.",
+			tone: "warning"
+		},
+		tidak_minat: {
+			id: "tidak_minat",
+			label: "Tidak minat",
+			hint: "Minta tidak dihubungi lagi.",
+			tone: "danger"
+		}
+	};
+	FOLLOW_UP_OUTCOMES.map((id) => FOLLOW_UP_OUTCOME_META[id]);
+	DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 }));
 // src/lib/procurement.ts
 function normalizeSupplierInput(input) {
@@ -4072,6 +4212,10 @@ function extractNonSecretConfigExport(definitions, versions) {
 var UNSUPPORTED_CAPABILITIES, CONFIG_DEFINITIONS, DEFINITIONS_BY_KEY, FORBIDDEN_SCRIPT_PATTERN, SCOPE_PRECEDENCE, VersionedConfigCache;
 var init_config_registry = __esmMin((() => {
 	init_rbac();
+	/**
+	* Daftar kapabilitas yang secara eksplisit memerlukan pengembangan kode,
+	* bukan tombol palsu di Owner Control Center (Blueprint v4 Bab 46.1 & 48.1).
+	*/
 	UNSUPPORTED_CAPABILITIES = [
 		{
 			id: "new_payment_provider",
@@ -4573,6 +4717,7 @@ var init_config_registry = __esmMin((() => {
 		"company",
 		"global"
 	];
+	/** Cache in-memory ringan berbasis config_version (Bab 49.4). */
 	VersionedConfigCache = class {
 		constructor() {
 			this.epoch = 0;
@@ -4922,6 +5067,10 @@ function assertPayrollEditable(status) {
 }
 var SAMPLE_KALBAR_UMK_2027, DEFAULT_GRADE_BANDS, DEFAULT_SALARY_POLICY;
 var init_payroll_engine = __esmMin((() => {
+	/**
+	* Data referensi awal Kalimantan Barat 2027 dari Blueprint Bab 32.2.
+	* Status SENGAJA `draft` (NEEDS_VERIFICATION) sampai HR mencocokkan SK Gubernur resmi.
+	*/
 	SAMPLE_KALBAR_UMK_2027 = [
 		{
 			id: "umk-6102-2027",
@@ -5020,6 +5169,7 @@ var init_payroll_engine = __esmMin((() => {
 			verification_status: "draft"
 		}
 	];
+	/** Rentang internal awal dari Blueprint Bab 34 (bukan ketentuan wajib pemerintah). */
 	DEFAULT_GRADE_BANDS = [
 		{
 			grade: "G1",
@@ -7145,7 +7295,6 @@ var init_ops_store = __esmMin((() => {
 */
 var ops_ext_store_exports = /* @__PURE__ */ __exportAll({
 	ensureOpsExtSchema: () => ensureOpsExtSchema,
-	isAssetAvailableForWindow: () => isAssetAvailableForWindow,
 	opsExtRepo: () => opsExtRepo,
 	summarizeJobCost: () => summarizeJobCost
 });
@@ -7323,28 +7472,6 @@ function computeBalance(account, txs) {
 		bal += t.tx_type === "in" ? t.amount : -t.amount;
 	}
 	return bal;
-}
-function isAssetAvailableForWindow(asset, tickets, windowStartIso, windowEndIso) {
-	if (asset.status === "maintenance" || asset.status === "broken" || asset.status === "retired") return {
-		available: false,
-		reason: `Mesin berstatus ${asset.status}; tidak boleh dijadwalkan.`
-	};
-	const ws = new Date(windowStartIso).getTime();
-	const we = new Date(windowEndIso).getTime();
-	for (const t of tickets) {
-		if (t.asset_id !== asset.id) continue;
-		if (t.status === "resolved" || t.status === "closed") continue;
-		if (!t.downtime_start) return {
-			available: false,
-			reason: "Mesin memiliki tiket maintenance aktif."
-		};
-		const ds = new Date(t.downtime_start).getTime();
-		if (ws < (t.downtime_end ? new Date(t.downtime_end).getTime() : Number.POSITIVE_INFINITY) && we > ds) return {
-			available: false,
-			reason: "Rentang jadwal bertabrakan dengan downtime maintenance mesin."
-		};
-	}
-	return { available: true };
 }
 function summarizeJobCost(entries) {
 	const byType = {};
@@ -8338,12 +8465,8 @@ var store_exports = /* @__PURE__ */ __exportAll({
 	ensureNeonSchema: () => ensureNeonSchema,
 	getPgSql: () => getPgSql,
 	getReadyPgSql: () => getReadyPgSql,
-	setStoreSqlForTests: () => setStoreSqlForTests,
 	storeRepo: () => storeRepo
 });
-function setStoreSqlForTests(sql) {
-	sqlOverrideForTests = sql;
-}
 function createPgSql(databaseUrl) {
 	const pool = new Pool({
 		connectionString: databaseUrl,
@@ -8614,6 +8737,19 @@ async function ensureNeonSchema(sql, databaseUrl) {
         primary key (provider, event_key)
       )`);
 			await sql.query(`create index if not exists webhook_events_order_idx on webhook_events (order_code, received_at desc)`);
+			await sql.query(`create table if not exists customer_follow_ups (
+        id text primary key,
+        customer_wa text not null,
+        outcome text not null check (outcome in ('terhubung', 'minat', 'tidak_terjawab', 'tidak_minat')),
+        note text not null default '',
+        next_follow_up_at timestamptz,
+        created_by text not null default 'admin',
+        created_at timestamptz not null default now()
+      )`);
+			await sql.query(`create index if not exists customer_follow_ups_wa_created_idx
+        on customer_follow_ups (customer_wa, created_at desc)`);
+			await sql.query(`create index if not exists customer_follow_ups_next_idx
+        on customer_follow_ups (next_follow_up_at) where next_follow_up_at is not null`);
 			await sql.query(`create table if not exists inventory_items (
         id text primary key,
         name text not null,
@@ -9127,6 +9263,7 @@ function createInitialLocalState() {
 		uploads: [],
 		payments: [],
 		customers: [],
+		customerFollowUps: [],
 		inventoryItems: [],
 		inventoryMovements: [],
 		suppliers: [],
@@ -9172,6 +9309,7 @@ function readLocalStore() {
 			orderMessages: parsed.orderMessages ?? [],
 			orderProofs: parsed.orderProofs ?? [],
 			customers: parsed.customers ?? [],
+			customerFollowUps: Array.isArray(parsed.customerFollowUps) ? parsed.customerFollowUps : [],
 			inventoryItems: parsed.inventoryItems ?? [],
 			inventoryMovements: parsed.inventoryMovements ?? [],
 			suppliers: (parsed.suppliers ?? []).map((supplier) => ({
@@ -9480,6 +9618,18 @@ function summarizeCustomerProfile(wa, registeredName, orders, firstSeenAt) {
 		last_at: lastOrder?.created_at ?? null
 	};
 }
+function mapPgCustomerFollowUp(row) {
+	const outcome = String(row.outcome ?? "");
+	return {
+		id: String(row.id ?? ""),
+		customer_wa: String(row.customer_wa ?? ""),
+		outcome: isCustomerFollowUpOutcome(outcome) ? outcome : "terhubung",
+		note: String(row.note ?? ""),
+		next_follow_up_at: isoOrNull(row.next_follow_up_at),
+		created_by: String(row.created_by ?? "admin"),
+		created_at: isoOrNull(row.created_at) ?? (/* @__PURE__ */ new Date(0)).toISOString()
+	};
+}
 async function hashScryptPassword(password) {
 	const salt = crypto.randomBytes(16).toString("hex");
 	return `${salt}:${(await scryptAsync(password, salt, 64)).toString("hex")}`;
@@ -9507,12 +9657,28 @@ var init_store = __esmMin((() => {
 	init_inventory();
 	init_phone_mask();
 	init_rbac();
+	init_customer_followup();
 	init_procurement();
 	scryptAsync = promisify(crypto.scrypt);
 	SCRYPT_HASH_RE = /^[0-9a-f]{32}:[0-9a-f]{128}$/i;
 	schemaReadyForUrl = null;
 	schemaInitPromise = null;
+	/**
+	* Koneksi SQL pengganti khusus uji (mis. PGlite/WASM) agar jalur query asli
+	* `storeRepo` dapat diuji terhadap Postgres nyata, bukan hanya cadangan JSON.
+	* Tidak pernah diisi di produksi.
+	*/
 	sqlOverrideForTests = null;
+	/**
+	* Satu koneksi SQL bersama untuk modul di luar `storeRepo`.
+	*
+	* Kenapa perlu ada: `getReadySql()` membuat `new Pool(...)` SETIAP panggilan.
+	* Modul seperti penyimpanan rate limit dipanggil pada setiap permintaan, jadi
+	* memakai fungsi itu akan membocorkan koneksi sampai Postgres menolak
+	* sambungan baru. Fungsi ini menyimpan satu instance per `DATABASE_URL` dan
+	* mengembalikan `null` bila database belum dikonfigurasi, sehingga pemanggil
+	* bisa jatuh ke perilaku cadangan (mis. MemoryStore untuk limiter).
+	*/
 	sharedPgSql = null;
 	sharedPgSqlUrl = null;
 	storeRepo = {
@@ -10399,6 +10565,67 @@ var init_store = __esmMin((() => {
 				return null;
 			}
 			return this.getCustomerProfile(wa);
+		},
+		async getCustomerFollowUps(options = {}) {
+			const rawWa = String(options.customerWa ?? "").trim();
+			const wa = rawWa ? normalizeWA(rawWa) : "";
+			if (rawWa && !wa) return [];
+			const max = Math.max(1, Math.min(1e3, Math.floor(Number(options.limit) || 500)));
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().customerFollowUps ?? []).filter((row) => {
+				if (!wa) return true;
+				return (normalizeWA(row.customer_wa) || String(row.customer_wa ?? "").trim()) === wa;
+			}).slice().sort((a, b) => {
+				const diff = Date.parse(b.created_at) - Date.parse(a.created_at);
+				return Number.isFinite(diff) && diff !== 0 ? diff : String(b.id).localeCompare(String(a.id));
+			}).slice(0, max);
+			try {
+				return (await sql.query(`select id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at
+ from customer_follow_ups
+ where ($1::text is null or customer_wa = $1)
+ order by created_at desc, id desc
+ limit $2`, [wa || null, max])).map(mapPgCustomerFollowUp);
+			} catch {
+				return [];
+			}
+		},
+		async createCustomerFollowUp(input) {
+			const wa = normalizeWA(String(input?.customerWa ?? ""));
+			if (!wa) throw new Error("Nomor WhatsApp pelanggan tidak valid.");
+			if (!isCustomerFollowUpOutcome(input?.outcome)) throw new Error("Hasil follow-up pelanggan tidak valid.");
+			const note = String(input?.note ?? "").trim().slice(0, 280);
+			const nextDate = input?.nextFollowUpAt ? new Date(String(input.nextFollowUpAt)) : null;
+			const nextFollowUpAt = nextDate && !Number.isNaN(nextDate.getTime()) ? nextDate.toISOString() : null;
+			const createdBy = String(input?.createdBy ?? "").trim().slice(0, 80) || "admin";
+			const createdAt = (/* @__PURE__ */ new Date()).toISOString();
+			const record = {
+				id: `cfu-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`,
+				customer_wa: wa,
+				outcome: input.outcome,
+				note,
+				next_follow_up_at: nextFollowUpAt,
+				created_by: createdBy,
+				created_at: createdAt
+			};
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				store.customerFollowUps = [record, ...store.customerFollowUps ?? []].slice(0, 1e4);
+				writeLocalStore(store);
+				return record;
+			}
+			return mapPgCustomerFollowUp((await sql.query(`insert into customer_follow_ups
+   (id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at)
+ values ($1, $2, $3, $4, $5, $6, $7)
+ returning id, customer_wa, outcome, note, next_follow_up_at, created_by, created_at`, [
+				record.id,
+				record.customer_wa,
+				record.outcome,
+				record.note,
+				record.next_follow_up_at,
+				record.created_by,
+				record.created_at
+			]))[0] ?? {});
 		},
 		async createOrder(input) {
 			const sql = await getReadySql();
@@ -13281,10 +13508,7 @@ function round2(value) {
 function normalizeSelection(selected) {
 	const out = {};
 	if (!selected) return out;
-	for (const [key, value] of Object.entries(selected)) {
-		const list = Array.isArray(value) ? value : value ? [value] : [];
-		out[key] = Array.from(new Set(list.filter((v) => typeof v === "string" && v.length > 0)));
-	}
+	for (const [key, value] of Object.entries(selected)) out[key] = Array.from(new Set((Array.isArray(value) ? value : value ? [value] : []).filter((v) => typeof v === "string" && v.length > 0)));
 	return out;
 }
 function emptyQuote(unit, error) {
@@ -13901,8 +14125,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "c06637c3",
-		builtAt: "2026-12-28T02:45:00.098Z",
+		commit: "61ceba38",
+		builtAt: "2026-12-28T02:50:23.541Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -17394,7 +17618,6 @@ function cekKelengkapanSpk(spk) {
 init_workflow();
 init_qc();
 var JAM_MS = 36e5;
-24 * JAM_MS;
 function orderAktif$1(order) {
 	return order.status !== "selesai" && order.status !== "batal";
 }
@@ -18202,6 +18425,7 @@ init_store();
 init_config_store();
 init_gateway_config();
 init_status();
+init_customer_followup();
 init_production();
 init_qc();
 init_workflow();
@@ -18404,7 +18628,8 @@ function mountAdminRoutes(app) {
 		if (!auth) return;
 		const canViewAll = rolesHavePermission(auth.roles, "dashboard:all");
 		const isFieldOnly = rolesHavePermission(auth.roles, "field:view") && !rolesHavePermission(auth.roles, "order:review") && !rolesHavePermission(auth.roles, "production:view_queue");
-		const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus] = await Promise.all([
+		const canFollowUpCustomers = rolesHavePermission(auth.roles, "customers:followup");
+		const [allOrders, services, promos, reviews, settings, audits, messageUnread, proofStatus, customerFollowUps] = await Promise.all([
 			storeRepo.getOrders(),
 			storeRepo.getServices(true),
 			storeRepo.getPromos(false),
@@ -18412,7 +18637,8 @@ function mountAdminRoutes(app) {
 			storeRepo.getSettings(),
 			canViewAll ? storeRepo.getAudits(60) : Promise.resolve([]),
 			storeRepo.getStudioUnreadMessageCounts(),
-			storeRepo.getLatestProofStatusByOrder()
+			storeRepo.getLatestProofStatusByOrder(),
+			canFollowUpCustomers ? storeRepo.getCustomerFollowUps({ limit: 1e3 }) : Promise.resolve([])
 		]);
 		const orders = isFieldOnly ? allOrders.filter((order) => order.workflow.field.enabled) : allOrders;
 		const customers = isFieldOnly ? [] : buildCustomerSummaries(orders);
@@ -18422,11 +18648,42 @@ function mountAdminRoutes(app) {
 			promos,
 			reviews,
 			customers,
+			customerFollowUps,
+			canFollowUpCustomers,
 			settings,
 			audits,
 			messageUnread,
 			proofStatus
 		});
+	});
+	app.get("/api/admin/customers/followups", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "customers:followup")) return;
+		const rawWa = String(req.query.wa ?? "").trim();
+		const wa = rawWa ? normalizeWA(rawWa) : "";
+		if (rawWa && !wa) return res.status(400).json({ error: "Nomor WhatsApp pelanggan tidak valid." });
+		const followUps = await storeRepo.getCustomerFollowUps({
+			...wa ? { customerWa: wa } : {},
+			limit: 500
+		});
+		res.json({ followUps });
+	});
+	app.post("/api/admin/customers/followups", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "customers:followup");
+		if (!auth) return;
+		const wa = normalizeWA(String(req.body?.customerWa ?? req.body?.customer_wa ?? "").trim());
+		if (!wa) return res.status(400).json({ error: "Nomor WhatsApp pelanggan tidak valid." });
+		const parsed = parseCustomerFollowUpInput(req.body ?? {}, /* @__PURE__ */ new Date());
+		if (!parsed.ok) return res.status(400).json({ error: parsed.error });
+		if (!await storeRepo.getCustomerProfile(wa)) return res.status(404).json({ error: "Pelanggan tidak ditemukan." });
+		const followUp = await storeRepo.createCustomerFollowUp({
+			customerWa: wa,
+			outcome: parsed.value.outcome,
+			note: parsed.value.note,
+			nextFollowUpAt: parsed.value.nextFollowUpAt,
+			createdBy: auth.actor
+		});
+		await storeRepo.addAudit(auth.actor, "CUSTOMER_FOLLOWUP_LOGGED", "jurnal-followup", `Follow-up pelanggan dicatat: ${followUp.outcome}${followUp.next_follow_up_at ? ` (jadwal berikutnya ${followUp.next_follow_up_at})` : ""}.`);
+		res.status(201).json({ followUp });
 	});
 	app.get("/api/admin/orders/:code/spk.pdf", async (req, res) => {
 		if (!await checkAdminAnyPermission(req, res, [

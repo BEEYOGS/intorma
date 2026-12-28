@@ -64,3 +64,16 @@ test('owner keeps full management permissions', () => {
   assert.equal(rolesHavePermission(['OWNER'], 'settings:manage'), true);
   assert.equal(rolesHavePermission(['OWNER'], 'tools:creative'), true);
 });
+
+test('hanya owner dan admin yang boleh mencatat follow-up pelanggan', () => {
+  assert.equal(rolesHavePermission(['OWNER'], 'customers:followup'), true);
+  assert.equal(rolesHavePermission(['ADMIN'], 'customers:followup'), true);
+  assert.equal(rolesHavePermission(['OWNER', 'DESIGNER'], 'customers:followup'), true);
+  for (const role of ['DESIGNER', 'PRODUCTION', 'INVENTORY_QC', 'FIELD_TEAM'] as const) {
+    assert.equal(
+      rolesHavePermission([role], 'customers:followup'),
+      false,
+      `${role} tidak boleh mencatat follow-up pelanggan`,
+    );
+  }
+});
