@@ -7,6 +7,25 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur & Skema `0027`: Penyesuaian Payroll per Karyawan & Periode (2026-12-28)
+
+- **Celah yang ditutup:** mesin payroll (`calculatePayrollItem`) sudah menerima bonus, komisi, pendapatan lain, penyesuaian pendapatan, BPJS pekerja/pemberi, PPh 21, kasbon, potongan lain, dan beban pemberi kerja lain, tetapi `generatePayrollPreview()` selalu mengirim semua nilai itu `0` dan belum ada cara admin mengisinya per karyawan/periode.
+- **Skema baru (`db/migrations/0027-payroll-adjustments.sql` + `.down.sql`):** tabel aditif `payroll_adjustments` (PK `id`, `employee_id` FK `employees`, `period_key` check `^[0-9]{4}-(0[1-9]|1[0-2])$`, `kind` check 10 jenis, `amount bigint > 0`, `note`, `updated_by`, `updated_at`, unik `(employee_id, period_key, kind)`), indeks `idx_payroll_adjustments_period_emp (period_key, employee_id)`. `ensureOpsSchema()` di `server/lib/ops-store.ts` membuat tabel/indeks yang sama. Rollback `.down.sql` menolak bila masih ada baris penyesuaian, lalu menghapus tabel bila kosong.
+- **Store (`server/lib/ops-store.ts`):**
+  - `PAYROLL_ADJUSTMENT_KINDS` (10 jenis) + `PayrollAdjustmentRecord`; `getHrSnapshot()` mengembalikan `payrollAdjustments` di jalur JSON dan SQL.
+  - `setPayrollAdjustment()`: validasi periode `YYYY-MM`, jenis dikenal, nominal bilangan bulat 1–500.000.000, catatan dibersihkan `sanitizeText`; karyawan hantu 404; periode berstatus terkunci/dibayar menolak 409 lewat `assertPayrollEditable`; upsert per `(employee_id, period_key, kind)` (JSON & SQL `on conflict do update`) sehingga tidak menggandakan baris; audit `PAYROLL_ADJUSTMENT_SET`.
+  - `clearPayrollAdjustment()`: id tak dikenal 404; periode terkunci 409; hapus baris di JSON/SQL; audit `PAYROLL_ADJUSTMENT_DELETED`.
+  - `generatePayrollPreview()` mengelompokkan penyesuaian per karyawan+periode ke input `calculatePayrollItem` (penghasilan menambah bruto, potongan pekerja mengurangi THP, beban pemberi kerja menambah total biaya) dan mencatat ringkasan `adjustmentEarnings`/`adjustmentDeductions`/`adjustmentEmployerCosts` per baris preview.
+- **Route & aksi Next:** `PUT /api/admin/ops/payroll/adjustments` dan `DELETE /api/admin/ops/payroll/adjustments/:id` (`payroll:manage` atau `payroll:approve`) di `server/routes/ops.ts`; aksi Next `payroll_adjustment` dan `payroll_adjustment_clear` di `app/api/admin/ops/hr/actions/route.ts`.
+- **UI (`src/pages/admin/AdminHrPage.tsx`, tab Payroll):** form "Penyesuaian Payroll per Karyawan" (pilih karyawan, jenis, nominal, catatan; simpan upsert), daftar penyesuaian periode terpilih dengan tombol Hapus (44px), ringkasan bruto/potongan/beban periode, dan rincian per karyawan pada riwayat periode.
+- **Tes baru:**
+  - `server/payroll-adjustments.test.ts`: migrasi 0027 idempoten, check periode/jenis/nominal/FK/unique, rollback ditolak saat berisi data lalu sukses setelah kosong; API JSON (validasi 400, karyawan hantu 404, RBAC PRODUCTION 403, upsert tanpa duplikat, preview 2027-01 hanya terpengaruh karyawan+periode terkait, kunci periode 409 untuk tambah/ubah/hapus, reopen lalu hapus dan preview ulang); PGlite dengan seluruh migrasi (jalur SQL upsert, lock/reopen, clear, snapshot, preview).
+  - `src/lib/hr-payroll-ui.test.ts`: penjaga sumber UI (label, filter periode, PUT/DELETE, tombol 44px, ringkasan) dan aksi Next/route Express (`payroll:manage`/`payroll:approve`, validasi nominal/kind).
+- **Verifikasi penuh:** `npm run lint` exit 0 · `npm test` **1.432/1.432 lulus, 0 gagal** · `npm run build` exit 0 · `npm run next:build` exit 0.
+- **Belum terbukti:** uji browser/CDP nyata untuk form penyesuaian di `/admin/hr` belum dijalankan; halaman Next.js `app/admin/hr/page.tsx` belum menampilkan form penyesuaian (baru SPA + route aksi Next); nominal penyesuaian hanya positif 1–500.000.000 (koreksi turun dilakukan dengan menghapus/menurunkan baris, bukan nominal negatif); penyesuaian tidak memengaruhi periode lain; preview payroll tetap belum membaca event absensi; migrasi 0027 belum dijalankan manual di database staging/produksi.
+
+---
+
 ## Fitur & Skema `0026`: Jadwal Kerja Khusus per Karyawan (2026-12-28)
 
 - **Celah yang ditutup:** jadwal kerja (jam masuk/pulang, durasi istirahat, toleransi telat) hanya global lewat Config Registry (`hr.shift_*`), sehingga karyawan dengan shift berbeda tidak bisa dinilai telat/pulang awal maupun melihat jadwalnya sendiri secara benar.

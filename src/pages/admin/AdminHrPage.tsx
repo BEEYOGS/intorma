@@ -68,11 +68,37 @@ interface HrSnapshot {
     reason: string;
     worker_consented: boolean;
   }>;
+  payrollAdjustments?: Array<{
+    id: string;
+    employee_id: string;
+    period_key: string;
+    kind: string;
+    amount: number;
+    note: string;
+    updated_by?: string;
+    updated_at?: string;
+  }>;
   payrollPeriods: Array<{
     period_key: string;
     status: string;
+    total_gross?: number;
+    total_deductions?: number;
     total_take_home: number;
-    snapshot_json: { anomalies?: string[] };
+    total_employer_cost?: number;
+    snapshot_json: {
+      anomalies?: string[];
+      rows?: Array<{
+        employeeId: string;
+        employeeCode: string;
+        fullName: string;
+        payroll: {
+          grossPay: number;
+          employeeDeductions: number;
+          takeHomePay: number;
+          employerTotalCost: number;
+        };
+      }>;
+    };
     updated_at: string;
   }>;
 }
@@ -98,6 +124,19 @@ const ATT_EVENT_LABEL: Record<string, string> = {
   break_start: 'Mulai istirahat',
   break_end: 'Selesai istirahat',
   clock_out: 'Pulang kerja',
+};
+
+const PAYROLL_ADJUSTMENT_LABEL: Record<string, string> = {
+  bonus: 'Bonus',
+  commission: 'Komisi',
+  other_earning: 'Pendapatan lain',
+  adjustment_earning: 'Penyesuaian pendapatan',
+  bpjs_employee: 'BPJS potongan pekerja',
+  tax: 'PPh 21 potongan pajak',
+  loan_repayment: 'Cicilan kasbon',
+  other_deduction: 'Potongan lain',
+  bpjs_employer: 'BPJS beban pemberi kerja',
+  other_employer_cost: 'Beban pemberi kerja lain',
 };
 
 export function AdminHrPage() {
@@ -160,6 +199,12 @@ export function AdminHrPage() {
   const [lvCarryover, setLvCarryover] = useState('0');
   const [lvBalanceNote, setLvBalanceNote] = useState('');
 
+  // Payroll adjustment form (manual earning/deduction/employer cost per employee & period)
+  const [paEmpId, setPaEmpId] = useState('');
+  const [paKind, setPaKind] = useState('bonus');
+  const [paAmount, setPaAmount] = useState('');
+  const [paNote, setPaNote] = useState('');
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -176,6 +221,7 @@ export function AdminHrPage() {
         setOtEmpId((v) => v || firstId);
         setLvEmpId((v) => v || firstId);
         setLvBalanceEmpId((v) => v || firstId);
+        setPaEmpId((v) => v || firstId);
       }
       const cfgRes = await adminFetch('/api/admin/config', undefined, () => navigate('/admin/login'));
       if (cfgRes.ok) {
@@ -269,6 +315,7 @@ export function AdminHrPage() {
   };
 
   const wsOverrideFor = (id: string) => (data?.workSchedules ?? []).find((w) => w.employee_id === id);
+  const periodAdjustments = (data?.payrollAdjustments ?? []).filter((a) => a.period_key === periodKey);
 
   const fillWsFromEmployee = (id: string) => {
     const row = wsOverrideFor(id);
@@ -829,13 +876,143 @@ export function AdminHrPage() {
                 Reopen Beralasan
               </button>
             </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(
+                  '/api/admin/ops/payroll/adjustments',
+                  'PUT',
+                  {
+                    employeeId: paEmpId,
+                    periodKey,
+                    kind: paKind,
+                    amount: Number(paAmount),
+                    note: paNote,
+                  },
+                  `Penyesuaian ${PAYROLL_ADJUSTMENT_LABEL[paKind] ?? paKind} untuk ${empName(paEmpId)} periode ${periodKey} disimpan.`,
+                  () => {
+                    setPaAmount('');
+                    setPaNote('');
+                  },
+                );
+              }}
+              className="grid gap-2.5 border-t border-[var(--border)] pt-3 sm:grid-cols-2 lg:grid-cols-5"
+            >
+              <div className="sm:col-span-2 lg:col-span-5">
+                <p className="text-sm font-semibold">Penyesuaian Payroll per Karyawan</p>
+                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                  Periode {periodKey}: bonus, komisi, pendapatan lain, potongan BPJS/pajak/kasbon, dan beban pemberi kerja.
+                  Simpan ulang kombinasi karyawan + jenis yang sama untuk mengubah nominal.
+                </p>
+              </div>
+              <Select aria-label="Karyawan penyesuaian payroll" value={paEmpId} onChange={(e) => setPaEmpId(e.target.value)}>
+                {(data?.employees ?? []).map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>
+                ))}
+              </Select>
+              <Select aria-label="Jenis penyesuaian payroll" value={paKind} onChange={(e) => setPaKind(e.target.value)}>
+                {Object.entries(PAYROLL_ADJUSTMENT_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </Select>
+              <input
+                required
+                aria-label="Nominal penyesuaian payroll"
+                type="number"
+                min={1}
+                max={500000000}
+                step={1}
+                value={paAmount}
+                onChange={(e) => setPaAmount(e.target.value)}
+                placeholder="Nominal (Rp)"
+                className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
+              />
+              <input
+                aria-label="Catatan penyesuaian payroll"
+                maxLength={200}
+                value={paNote}
+                onChange={(e) => setPaNote(e.target.value)}
+                placeholder="Catatan (opsional)"
+                className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={!paEmpId || !paAmount}
+                className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50"
+              >
+                Simpan Penyesuaian
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold">Daftar Penyesuaian Periode {periodKey}</p>
+                <span className="text-[11px] text-[var(--text-muted)]">{periodAdjustments.length} baris</span>
+              </div>
+              {periodAdjustments.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium">
+                      {empName(a.employee_id)} · {PAYROLL_ADJUSTMENT_LABEL[a.kind] ?? a.kind}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                      {a.note ? `${a.note} · ` : ''}Diperbarui {a.updated_by || 'admin'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono">{rupiah(a.amount)}</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void send(
+                          `/api/admin/ops/payroll/adjustments/${encodeURIComponent(a.id)}`,
+                          'DELETE',
+                          undefined,
+                          `Penyesuaian ${PAYROLL_ADJUSTMENT_LABEL[a.kind] ?? a.kind} dihapus.`,
+                        )
+                      }
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {periodAdjustments.length === 0 && (
+                <p className="text-[11px] text-[var(--text-muted)]">Belum ada penyesuaian untuk periode {periodKey}.</p>
+              )}
+            </div>
+
             {(data?.payrollPeriods ?? []).map((p) => (
               <div key={p.period_key} className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 text-xs">
                 <div className="flex flex-wrap justify-between gap-2 font-mono">
                   <span>{p.period_key} · {p.status}</span>
                   <span className="text-[var(--accent)]">THP {rupiah(p.total_take_home)}</span>
                 </div>
-                <p className="mt-1 text-[11px] text-[var(--text-muted)]">Update: {tanggalJam(p.updated_at)}</p>
+                <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                  Bruto {rupiah(p.total_gross ?? 0)} · Potongan {rupiah(p.total_deductions ?? 0)} · Beban {rupiah(p.total_employer_cost ?? 0)} · Update: {tanggalJam(p.updated_at)}
+                </p>
+                {(p.snapshot_json?.rows?.length ?? 0) > 0 && (
+                  <details className="mt-2">
+                    <summary className="inline-flex min-h-11 cursor-pointer items-center text-[11px] font-medium">
+                      Rincian {p.snapshot_json.rows!.length} karyawan
+                    </summary>
+                    <ul className="mt-1 space-y-1 text-[11px]">
+                      {p.snapshot_json.rows!.map((r) => (
+                        <li key={r.employeeId} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-1">
+                          <span>{r.employeeCode} · {r.fullName}</span>
+                          <span className="font-mono">
+                            Bruto {rupiah(r.payroll.grossPay)} · Potongan {rupiah(r.payroll.employeeDeductions)} · THP {rupiah(r.payroll.takeHomePay)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 {(p.snapshot_json?.anomalies?.length ?? 0) > 0 && (
                   <ul className="mt-2 list-disc pl-5 text-[11px] text-[var(--warning-fg)]">
                     {p.snapshot_json.anomalies?.map((a, i) => <li key={i}>{a}</li>)}

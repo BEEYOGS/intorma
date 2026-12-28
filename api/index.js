@@ -6215,6 +6215,7 @@ function computePaymentBalance(input) {
 * - Tidak menyimpan password/token/API key atau nomor telepon mentah dalam log insiden.
 */
 var ops_store_exports = /* @__PURE__ */ __exportAll({
+	PAYROLL_ADJUSTMENT_KINDS: () => PAYROLL_ADJUSTMENT_KINDS,
 	ensureOpsSchema: () => ensureOpsSchema,
 	opsRepo: () => opsRepo
 });
@@ -6236,6 +6237,7 @@ function emptyOpsState() {
 		leaveBalances: [],
 		workSchedules: [],
 		overtimeRequests: [],
+		payrollAdjustments: [],
 		payrollPeriods: [],
 		collectionCases: [],
 		collectionActivities: [],
@@ -6393,6 +6395,23 @@ async function ensureOpsSchema(sql) {
     reopen_reason text not null default '',
     updated_at timestamptz not null default now()
   )`);
+	await sql.query(`create table if not exists payroll_adjustments (
+    id text primary key,
+    employee_id text not null references employees(id),
+    period_key text not null check (period_key ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+    kind text not null check (kind in (
+      'bonus', 'commission', 'other_earning', 'adjustment_earning',
+      'bpjs_employee', 'tax', 'loan_repayment', 'other_deduction',
+      'bpjs_employer', 'other_employer_cost'
+    )),
+    amount bigint not null check (amount > 0),
+    note text not null default '',
+    updated_by text not null,
+    updated_at timestamptz not null default now(),
+    unique (employee_id, period_key, kind)
+  )`);
+	await sql.query(`create index if not exists idx_payroll_adjustments_period_emp
+    on payroll_adjustments (period_key, employee_id)`);
 	await sql.query(`create table if not exists collection_cases (
     id text primary key,
     order_code text unique not null,
@@ -6510,12 +6529,36 @@ function mapWorkScheduleRow(r) {
 		updated_at: asIsoStr(r.updated_at)
 	};
 }
-var DEFAULT_ANNUAL_LEAVE_DAYS, opsRepo;
+function mapPayrollAdjustmentRow(r) {
+	return {
+		id: String(r.id),
+		employee_id: String(r.employee_id),
+		period_key: String(r.period_key),
+		kind: String(r.kind),
+		amount: Number(r.amount),
+		note: String(r.note ?? ""),
+		updated_by: String(r.updated_by ?? ""),
+		updated_at: asIsoStr(r.updated_at)
+	};
+}
+var PAYROLL_ADJUSTMENT_KINDS, DEFAULT_ANNUAL_LEAVE_DAYS, opsRepo;
 var init_ops_store = __esmMin((() => {
 	init_phone_mask();
 	init_payroll_engine();
 	init_store();
 	init_config_store();
+	PAYROLL_ADJUSTMENT_KINDS = [
+		"bonus",
+		"commission",
+		"other_earning",
+		"adjustment_earning",
+		"bpjs_employee",
+		"tax",
+		"loan_repayment",
+		"other_deduction",
+		"bpjs_employer",
+		"other_employer_cost"
+	];
 	DEFAULT_ANNUAL_LEAVE_DAYS = 12;
 	opsRepo = {
 		async getHrSnapshot() {
@@ -6551,11 +6594,12 @@ var init_ops_store = __esmMin((() => {
 					leaveBalances: buildSummaries(s.employees, s.leaveBalances ?? [], usedByEmp),
 					workSchedules: (s.workSchedules ?? []).map((w) => ({ ...w })),
 					overtimeRequests: s.overtimeRequests.slice(0, 100),
+					payrollAdjustments: (s.payrollAdjustments ?? []).map((a) => ({ ...a })).sort((a, b) => b.period_key.localeCompare(a.period_key) || a.employee_id.localeCompare(b.employee_id) || a.kind.localeCompare(b.kind)),
 					payrollPeriods: s.payrollPeriods
 				};
 			}
 			await ensureOpsSchema(sql);
-			const [emps, evs, adjs, leaves, balances, usedRows, schedules, ots, periods] = await Promise.all([
+			const [emps, evs, adjs, leaves, balances, usedRows, schedules, ots, adjustments, periods] = await Promise.all([
 				sql.query("select * from employees order by employee_code asc"),
 				sql.query("select * from attendance_events order by event_at desc limit 100"),
 				sql.query("select * from attendance_adjustments order by created_at desc limit 100"),
@@ -6567,6 +6611,7 @@ var init_ops_store = __esmMin((() => {
           group by employee_id`, [`${currentYear}-01-01`, `${currentYear + 1}-01-01`]),
 				sql.query("select * from employee_work_schedules order by employee_id asc"),
 				sql.query("select * from overtime_requests order by created_at desc limit 100"),
+				sql.query("select * from payroll_adjustments order by period_key desc, employee_id asc, kind asc"),
 				sql.query("select * from payroll_periods order by period_key desc limit 24")
 			]);
 			const mappedEmployees = emps.map((r) => ({
@@ -6604,6 +6649,7 @@ var init_ops_store = __esmMin((() => {
 					created_at: asIsoStr(r.created_at),
 					decided_at: r.decided_at ? asIsoStr(r.decided_at) : null
 				})),
+				payrollAdjustments: adjustments.map(mapPayrollAdjustmentRow),
 				payrollPeriods: periods.map((r) => ({
 					...r,
 					total_gross: Number(r.total_gross),
@@ -7668,6 +7714,176 @@ var init_ops_store = __esmMin((() => {
 				leave
 			};
 		},
+		async setPayrollAdjustment(input) {
+			if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.periodKey)) return {
+				ok: false,
+				status: 400,
+				error: "Periode payroll harus berformat YYYY-MM."
+			};
+			if (!PAYROLL_ADJUSTMENT_KINDS.includes(input.kind)) return {
+				ok: false,
+				status: 400,
+				error: "Jenis penyesuaian payroll tidak dikenal."
+			};
+			if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 5e8) return {
+				ok: false,
+				status: 400,
+				error: "Nominal penyesuaian harus bilangan bulat 1 sampai 500.000.000 rupiah."
+			};
+			const note = sanitizeText(input.note ?? "", 200);
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const sql = await getReadyPgSql();
+			let adjustment;
+			if (!sql) {
+				const s = readLocalOps();
+				const period = s.payrollPeriods.find((p) => p.period_key === input.periodKey);
+				if (period) {
+					const editCheck = assertPayrollEditable(period.status);
+					if (!editCheck.ok) return {
+						ok: false,
+						status: 409,
+						error: editCheck.error
+					};
+				}
+				if (!s.employees.some((e) => e.id === input.employeeId)) return {
+					ok: false,
+					status: 404,
+					error: "Karyawan tidak ditemukan."
+				};
+				const rows = s.payrollAdjustments ??= [];
+				const existing = rows.find((a) => a.employee_id === input.employeeId && a.period_key === input.periodKey && a.kind === input.kind);
+				if (existing) {
+					existing.amount = input.amount;
+					existing.note = note;
+					existing.updated_by = input.actor;
+					existing.updated_at = now;
+					adjustment = existing;
+				} else {
+					adjustment = {
+						id: `padj-${crypto.randomUUID()}`,
+						employee_id: input.employeeId,
+						period_key: input.periodKey,
+						kind: input.kind,
+						amount: input.amount,
+						note,
+						updated_by: input.actor,
+						updated_at: now
+					};
+					rows.unshift(adjustment);
+				}
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				const outcome = await sql.transaction(async (tx) => {
+					const periodRows = await tx.query("select status from payroll_periods where period_key = $1 for update", [input.periodKey]);
+					if (periodRows[0]) {
+						const editCheck = assertPayrollEditable(String(periodRows[0].status));
+						if (!editCheck.ok) return {
+							ok: false,
+							status: 409,
+							error: editCheck.error
+						};
+					}
+					if (!(await tx.query("select id from employees where id = $1 limit 1", [input.employeeId])).length) return {
+						ok: false,
+						status: 404,
+						error: "Karyawan tidak ditemukan."
+					};
+					return {
+						ok: true,
+						adjustment: mapPayrollAdjustmentRow((await tx.query(`insert into payroll_adjustments (id, employee_id, period_key, kind, amount, note, updated_by)
+           values ($1,$2,$3,$4,$5,$6,$7)
+           on conflict (employee_id, period_key, kind) do update set
+             amount = excluded.amount,
+             note = excluded.note,
+             updated_by = excluded.updated_by,
+             updated_at = now()
+           returning *`, [
+							`padj-${crypto.randomUUID()}`,
+							input.employeeId,
+							input.periodKey,
+							input.kind,
+							input.amount,
+							note,
+							input.actor
+						]))[0])
+					};
+				});
+				if (!outcome.ok) return outcome;
+				adjustment = outcome.adjustment;
+			}
+			await storeRepo.addAudit(input.actor, "PAYROLL_ADJUSTMENT_SET", input.employeeId, `${input.periodKey} ${input.kind} Rp${input.amount.toLocaleString("id-ID")}${note ? `: ${note}` : ""}`);
+			return {
+				ok: true,
+				adjustment
+			};
+		},
+		async clearPayrollAdjustment(input) {
+			const sql = await getReadyPgSql();
+			let removed;
+			if (!sql) {
+				const s = readLocalOps();
+				const rows = s.payrollAdjustments ?? [];
+				const row = rows.find((a) => a.id === input.id);
+				if (!row) return {
+					ok: false,
+					status: 404,
+					error: "Penyesuaian payroll tidak ditemukan."
+				};
+				const period = s.payrollPeriods.find((p) => p.period_key === row.period_key);
+				if (period) {
+					const editCheck = assertPayrollEditable(period.status);
+					if (!editCheck.ok) return {
+						ok: false,
+						status: 409,
+						error: editCheck.error
+					};
+				}
+				s.payrollAdjustments = rows.filter((a) => a.id !== input.id);
+				writeLocalOps(s);
+				removed = row;
+			} else {
+				await ensureOpsSchema(sql);
+				const outcome = await sql.transaction(async (tx) => {
+					const peek = await tx.query("select period_key from payroll_adjustments where id = $1", [input.id]);
+					if (!peek[0]) return {
+						ok: false,
+						status: 404,
+						error: "Penyesuaian payroll tidak ditemukan."
+					};
+					const periodKey = String(peek[0].period_key);
+					const periodRows = await tx.query("select status from payroll_periods where period_key = $1 for update", [periodKey]);
+					if (periodRows[0]) {
+						const editCheck = assertPayrollEditable(String(periodRows[0].status));
+						if (!editCheck.ok) return {
+							ok: false,
+							status: 409,
+							error: editCheck.error
+						};
+					}
+					const rows = await tx.query("select * from payroll_adjustments where id = $1 for update", [input.id]);
+					if (!rows[0]) return {
+						ok: false,
+						status: 404,
+						error: "Penyesuaian payroll tidak ditemukan."
+					};
+					const existing = mapPayrollAdjustmentRow(rows[0]);
+					await tx.query("delete from payroll_adjustments where id = $1", [input.id]);
+					return {
+						ok: true,
+						adjustment: existing
+					};
+				});
+				if (!outcome.ok) return outcome;
+				removed = outcome.adjustment;
+			}
+			await storeRepo.addAudit(input.actor, "PAYROLL_ADJUSTMENT_DELETED", removed.employee_id, `${removed.period_key} ${removed.kind} Rp${removed.amount.toLocaleString("id-ID")}`);
+			return {
+				ok: true,
+				deleted: true,
+				adjustment: removed
+			};
+		},
 		async generatePayrollPreview(periodKey, actor) {
 			const hr = await this.getHrSnapshot();
 			const existingPeriod = hr.payrollPeriods.find((p) => p.period_key === periodKey);
@@ -7719,6 +7935,17 @@ var init_ops_store = __esmMin((() => {
 				if (ot.excludedHours > 0) anomalies.push(`${emp.employee_code}: ${ot.excludedHours} jam lembur belum disetujui (tidak dihitung).`);
 				const paidLeaveDays = hr.leaveRequests.filter((l) => l.employee_id === emp.id && l.status === "approved" && l.leave_type !== "unpaid" && l.start_date.startsWith(periodKey)).reduce((s, l) => s + l.days, 0);
 				const unpaidDays = hr.leaveRequests.filter((l) => l.employee_id === emp.id && l.status === "approved" && l.leave_type === "unpaid" && l.start_date.startsWith(periodKey)).reduce((s, l) => s + l.days, 0);
+				const adjustmentByKind = /* @__PURE__ */ new Map();
+				for (const adj of hr.payrollAdjustments) {
+					if (adj.employee_id !== emp.id || adj.period_key !== periodKey) continue;
+					const amount = Number(adj.amount);
+					if (!Number.isFinite(amount) || amount <= 0) continue;
+					adjustmentByKind.set(adj.kind, (adjustmentByKind.get(adj.kind) ?? 0) + amount);
+				}
+				const adjAmount = (kind) => adjustmentByKind.get(kind) ?? 0;
+				const adjustmentEarnings = adjAmount("bonus") + adjAmount("commission") + adjAmount("other_earning") + adjAmount("adjustment_earning");
+				const adjustmentDeductions = adjAmount("bpjs_employee") + adjAmount("tax") + adjAmount("loan_repayment") + adjAmount("other_deduction");
+				const adjustmentEmployerCosts = adjAmount("bpjs_employer") + adjAmount("other_employer_cost");
 				const payroll = calculatePayrollItem({
 					employeeId: emp.id,
 					periodKey,
@@ -7727,12 +7954,16 @@ var init_ops_store = __esmMin((() => {
 					fixedAllowances: emp.fixed_allowances,
 					nonFixedAllowancesEarned: emp.non_fixed_allowances,
 					overtimePay: ot.totalOvertimePay,
-					approvedCommission: 0,
-					approvedBonus: 0,
-					employeeSocialSecurityShare: 0,
-					incomeTaxWithholding: 0,
-					authorizedLoanRepayment: 0,
-					employerSocialSecurityShare: 0,
+					approvedCommission: adjAmount("commission"),
+					approvedBonus: adjAmount("bonus"),
+					otherEarnings: adjAmount("other_earning"),
+					approvedAdjustments: adjAmount("adjustment_earning"),
+					employeeSocialSecurityShare: adjAmount("bpjs_employee"),
+					incomeTaxWithholding: adjAmount("tax"),
+					authorizedLoanRepayment: adjAmount("loan_repayment"),
+					otherLawfulDeductions: adjAmount("other_deduction"),
+					employerSocialSecurityShare: adjAmount("bpjs_employer"),
+					otherEmployerCosts: adjAmount("other_employer_cost"),
 					paidLeaveDays,
 					unpaidAbsentDaysVerified: unpaidDays,
 					policyVersion: `cfg-epoch-${configRepo.getCacheEpoch()}`
@@ -7750,6 +7981,9 @@ var init_ops_store = __esmMin((() => {
 					verificationWarning: wageCheck.verificationWarning,
 					overtimeEligibleHours: ot.eligibleHours,
 					overtimeExcludedHours: ot.excludedHours,
+					adjustmentEarnings,
+					adjustmentDeductions,
+					adjustmentEmployerCosts,
 					payroll
 				});
 			}
@@ -15071,8 +15305,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "22e42630",
-		builtAt: "2026-12-28T08:44:34.616Z",
+		commit: "ee5d3496",
+		builtAt: "2026-12-28T09:01:20.627Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -21335,6 +21569,13 @@ var workScheduleSchema = z.object({
 	lateToleranceMinutes: z.number().int().min(0).max(60)
 });
 var payrollPreviewSchema = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/) });
+var payrollAdjustmentSchema = z.object({
+	employeeId: z.string().trim().min(2).max(80),
+	periodKey: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+	kind: z.enum(PAYROLL_ADJUSTMENT_KINDS),
+	amount: z.number().int().min(1).max(5e8),
+	note: z.string().trim().max(200).optional().default("")
+});
 var payrollStatusSchema = z.object({
 	targetStatus: z.enum(["LOCKED", "REOPENED_WITH_APPROVAL"]),
 	reason: z.string().trim().max(300).optional().default("")
@@ -21563,6 +21804,28 @@ function mountOpsRoutes(app) {
 		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Saldo cuti tidak valid." });
 		const result = await opsRepo.upsertLeaveBalance({
 			...parsed.data,
+			actor: auth.actor
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.put("/api/admin/ops/payroll/adjustments", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["payroll:manage", "payroll:approve"]);
+		if (!auth) return;
+		const parsed = payrollAdjustmentSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Penyesuaian payroll tidak valid." });
+		const result = await opsRepo.setPayrollAdjustment({
+			...parsed.data,
+			actor: auth.actor
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.delete("/api/admin/ops/payroll/adjustments/:id", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["payroll:manage", "payroll:approve"]);
+		if (!auth) return;
+		const result = await opsRepo.clearPayrollAdjustment({
+			id: String(req.params.id),
 			actor: auth.actor
 		});
 		if (!result.ok) return res.status(result.status).json({ error: result.error });

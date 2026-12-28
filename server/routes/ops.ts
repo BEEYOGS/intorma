@@ -7,7 +7,7 @@
 import express from 'express';
 import { z } from 'zod';
 import { checkAdminAnyPermission, checkAdminPermission } from '../lib/middleware';
-import { opsRepo } from '../lib/ops-store';
+import { opsRepo, PAYROLL_ADJUSTMENT_KINDS } from '../lib/ops-store';
 import { normalizeCode } from '../../src/lib/format';
 
 const employeeSchema = z.object({
@@ -131,6 +131,14 @@ const workScheduleSchema = z.object({
 
 const payrollPreviewSchema = z.object({
   periodKey: z.string().regex(/^\d{4}-\d{2}$/),
+});
+
+const payrollAdjustmentSchema = z.object({
+  employeeId: z.string().trim().min(2).max(80),
+  periodKey: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  kind: z.enum(PAYROLL_ADJUSTMENT_KINDS),
+  amount: z.number().int().min(1).max(500_000_000),
+  note: z.string().trim().max(200).optional().default(''),
 });
 
 const payrollStatusSchema = z.object({
@@ -327,6 +335,29 @@ export function mountOpsRoutes(app: express.Express): void {
     const parsed = leaveBalanceSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Saldo cuti tidak valid.' });
     const result = await opsRepo.upsertLeaveBalance({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.put('/api/admin/ops/payroll/adjustments', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['payroll:manage', 'payroll:approve']);
+    if (!auth) return;
+    const parsed = payrollAdjustmentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Penyesuaian payroll tidak valid.' });
+    }
+    const result = await opsRepo.setPayrollAdjustment({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.delete('/api/admin/ops/payroll/adjustments/:id', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['payroll:manage', 'payroll:approve']);
+    if (!auth) return;
+    const result = await opsRepo.clearPayrollAdjustment({
+      id: String(req.params.id),
+      actor: auth.actor,
+    });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json(result);
   });

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { opsRepo } from '../../../../../../server/lib/ops-store';
+import { opsRepo, PAYROLL_ADJUSTMENT_KINDS } from '../../../../../../server/lib/ops-store';
 import { authorizeNextAdmin } from '../../../../../_lib/next-auth';
 
 export const dynamic = 'force-dynamic';
@@ -55,6 +55,18 @@ const actionSchema = z.discriminatedUnion('kind', [
     entitlementDays: z.number().int().min(0).max(365),
     carryoverDays: z.number().int().min(0).max(365).optional().default(0),
     note: z.string().trim().max(200).optional().default(''),
+  }),
+  z.object({
+    kind: z.literal('payroll_adjustment'),
+    employeeId: z.string().trim().min(2).max(80),
+    periodKey: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    adjustmentKind: z.enum(PAYROLL_ADJUSTMENT_KINDS),
+    amount: z.number().int().min(1).max(500_000_000),
+    note: z.string().trim().max(200).optional().default(''),
+  }),
+  z.object({
+    kind: z.literal('payroll_adjustment_clear'),
+    id: z.string().trim().min(2).max(120),
   }),
   z.object({
     kind: z.literal('payroll_preview'),
@@ -140,6 +152,26 @@ export async function POST(req: Request) {
       periodKey: body.periodKey,
       targetStatus: body.targetStatus,
       reason: body.reason,
+      actor: auth.actor,
+    });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r);
+  }
+
+  if (body.kind === 'payroll_adjustment' || body.kind === 'payroll_adjustment_clear') {
+    const auth = await authorizeNextAdmin(req, ['payroll:manage', 'payroll:approve']);
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    if (body.kind === 'payroll_adjustment_clear') {
+      const r = await opsRepo.clearPayrollAdjustment({ id: body.id, actor: auth.actor });
+      if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      return NextResponse.json(r);
+    }
+    const r = await opsRepo.setPayrollAdjustment({
+      employeeId: body.employeeId,
+      periodKey: body.periodKey,
+      kind: body.adjustmentKind,
+      amount: body.amount,
+      note: body.note,
       actor: auth.actor,
     });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });

@@ -1,0 +1,83 @@
+/**
+ * Penjaga UI & aksi Next untuk penyesuaian payroll per karyawan & periode (migrasi 0027).
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+const page = readFileSync(join(process.cwd(), 'src/pages/admin/AdminHrPage.tsx'), 'utf8').replace(/\r\n/g, '\n');
+const actions = readFileSync(join(process.cwd(), 'app/api/admin/ops/hr/actions/route.ts'), 'utf8').replace(
+  /\r\n/g,
+  '\n',
+);
+const routes = readFileSync(join(process.cwd(), 'server/routes/ops.ts'), 'utf8').replace(/\r\n/g, '\n');
+
+test('AdminHrPage punya form, daftar, dan tombol hapus penyesuaian payroll per periode', () => {
+  assert.match(page, /Penyesuaian Payroll per Karyawan/);
+  assert.match(page, /PAYROLL_ADJUSTMENT_LABEL/);
+  assert.match(page, /bonus: 'Bonus'/);
+  assert.match(page, /commission: 'Komisi'/);
+  assert.match(page, /other_earning: 'Pendapatan lain'/);
+  assert.match(page, /adjustment_earning: 'Penyesuaian pendapatan'/);
+  assert.match(page, /bpjs_employee: 'BPJS potongan pekerja'/);
+  assert.match(page, /tax: 'PPh 21 potongan pajak'/);
+  assert.match(page, /loan_repayment: 'Cicilan kasbon'/);
+  assert.match(page, /other_deduction: 'Potongan lain'/);
+  assert.match(page, /bpjs_employer: 'BPJS beban pemberi kerja'/);
+  assert.match(page, /other_employer_cost: 'Beban pemberi kerja lain'/);
+  assert.match(
+    page,
+    /\.filter\(\(a\) => a\.period_key === periodKey\)/,
+    'daftar penyesuaian difilter sesuai periode terpilih',
+  );
+  assert.match(page, /'\/api\/admin\/ops\/payroll\/adjustments'/);
+  assert.match(page, /method.*'PUT'|'PUT'/);
+  assert.match(
+    page,
+    /Simpan Penyesuaian/,
+    'tombol simpan penyesuaian payroll harus berlabel jelas',
+  );
+  const saveBtn = page.slice(page.indexOf('Simpan Penyesuaian') - 500, page.indexOf('Simpan Penyesuaian'));
+  assert.match(
+    saveBtn,
+    /inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-\[var\(--accent\)\]/,
+    'tombol simpan penyesuaian minimal 44px',
+  );
+  const deleteCall = page.slice(page.indexOf('`/api/admin/ops/payroll/adjustments/${encodeURIComponent(a.id)}`'));
+  assert.ok(deleteCall.length > 0, 'tombol hapus memanggil endpoint penyesuaian berdasarkan id');
+  assert.match(deleteCall, /'DELETE',\s*\n\s*undefined/, 'tombol hapus memanggil DELETE tanpa body');
+  const deleteBtn = deleteCall.slice(0, deleteCall.indexOf('Hapus'));
+  assert.match(
+    deleteBtn,
+    /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--danger\)\]\/40/,
+    'tombol hapus penyesuaian minimal 44px',
+  );
+  assert.match(page, /Bruto \{rupiah\(p\.total_gross \?\? 0\)\}/);
+  assert.match(page, /Rincian \{p\.snapshot_json\.rows!\.length\} karyawan/);
+});
+
+test('aksi Next mendukung payroll_adjustment & payroll_adjustment_clear dengan hak payroll', () => {
+  assert.match(actions, /PAYROLL_ADJUSTMENT_KINDS/);
+  assert.match(actions, /kind: z\.literal\('payroll_adjustment'\)/);
+  assert.match(actions, /adjustmentKind: z\.enum\(PAYROLL_ADJUSTMENT_KINDS\)/);
+  assert.match(actions, /kind: z\.literal\('payroll_adjustment_clear'\)/);
+  assert.match(actions, /opsRepo\.setPayrollAdjustment\(/);
+  assert.match(actions, /opsRepo\.clearPayrollAdjustment\(/);
+  const block = actions.slice(actions.indexOf("body.kind === 'payroll_adjustment'"));
+  assert.match(block, /authorizeNextAdmin\(req, \['payroll:manage', 'payroll:approve'\]\)/);
+  assert.match(block, /kind: body\.adjustmentKind/);
+  assert.match(block, /amount: body\.amount/);
+});
+
+test('route Express penyesuaian payroll memakai validasi, izin payroll, dan method PUT/DELETE', () => {
+  assert.match(routes, /PAYROLL_ADJUSTMENT_KINDS/);
+  assert.match(routes, /kind: z\.enum\(PAYROLL_ADJUSTMENT_KINDS\)/);
+  assert.match(routes, /amount: z\.number\(\)\.int\(\)\.min\(1\)\.max\(500_000_000\)/);
+  const putBlock = routes.slice(routes.indexOf("app.put('/api/admin/ops/payroll/adjustments'"));
+  assert.match(putBlock.slice(0, 700), /checkAdminAnyPermission\(req, res, \['payroll:manage', 'payroll:approve'\]\)/);
+  assert.match(putBlock.slice(0, 1400), /opsRepo\.setPayrollAdjustment/);
+  const delBlock = routes.slice(routes.indexOf("app.delete('/api/admin/ops/payroll/adjustments/:id'"));
+  assert.match(delBlock.slice(0, 600), /checkAdminAnyPermission\(req, res, \['payroll:manage', 'payroll:approve'\]\)/);
+  assert.match(delBlock.slice(0, 1000), /opsRepo\.clearPayrollAdjustment/);
+});
