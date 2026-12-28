@@ -204,7 +204,7 @@ export function NextAdminShell({
       </header>
 
       <div className="shell grid gap-6 py-6 md:grid-cols-[220px_1fr]">
-        <aside className="flex flex-col gap-2">
+        <aside className="flex min-w-0 flex-col gap-2">
           <div className="relative hidden md:block">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden="true" />
             <input
