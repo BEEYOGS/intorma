@@ -159,6 +159,9 @@ const AdminReviewsPage = lazy(() =>
 const AdminSettingsPage = lazy(() =>
   import('./pages/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
 );
+const AdminControlCenterPage = lazy(() =>
+  import('./pages/admin/AdminControlCenterPage').then((m) => ({ default: m.AdminControlCenterPage })),
+);
 const AdminChatPage = lazy(() =>
   import('./pages/admin/AdminChatPage').then((m) => ({ default: m.AdminChatPage })),
 );
@@ -285,6 +288,7 @@ function RouteSwitch() {
   if (path === '/admin/promo') return <AdminPromosPage />;
   if (path === '/admin/ulasan') return <AdminReviewsPage />;
   if (path === '/admin/pengaturan') return <AdminSettingsPage />;
+  if (path === '/admin/pengaturan/control-center') return <AdminControlCenterPage />;
   if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (

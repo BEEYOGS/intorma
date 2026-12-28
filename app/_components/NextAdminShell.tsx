@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { BarChart3, Boxes, Calculator, CalendarDays, CheckSquare, ClipboardList, Clock, CreditCard, Crown, FileSpreadsheet, LayoutGrid, LogOut, MessageCircle, MessageSquare, Package, Palette, Percent, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from '../../src/components/ui/d2-icons';
+import { Activity, BarChart3, Boxes, Calculator, CalendarDays, CheckSquare, ClipboardList, Clock, CreditCard, Crown, FileSpreadsheet, LayoutGrid, LogOut, MessageCircle, MessageSquare, Package, Palette, Percent, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from '../../src/components/ui/d2-icons';
 import { NextCommandPalette } from './NextCommandPalette';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
@@ -67,7 +67,12 @@ const ADMIN_LINKS = [
   { href: '/admin/keuangan', label: 'Keuangan & Stok', Icon: BarChart3 },
   { href: '/admin/kalender', label: 'Kalender', Icon: CalendarDays },
   { href: '/admin/sistem', label: 'Sistem & Audit', Icon: ServerCog },
+  { href: '/admin/insiden', label: 'Insiden & Masalah', Icon: Activity },
+  { href: '/admin/hr', label: 'HR & Payroll', Icon: Users },
+  { href: '/admin/aset-training', label: 'Kas, Aset & Training', Icon: Boxes },
+  { href: '/admin/penagihan', label: 'Piutang & Tagihan', Icon: CreditCard },
   { href: '/admin/pengaturan', label: 'Pengaturan', Icon: Settings2 },
+  { href: '/admin/pengaturan/control-center', label: 'Control Center', Icon: Crown },
 ] as const;
 
 export function NextAdminShell({

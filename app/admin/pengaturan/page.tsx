@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Download, ShieldCheck } from '../../../src/components/ui/d2-icons';
+import Link from 'next/link';
+import { Download, Settings2, ShieldCheck } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
 import { ROLE_KEYS, type RoleKey } from '../../../src/lib/rbac';
@@ -85,14 +86,23 @@ export default function AdminPengaturanPage() {
     <NextAdminShell title="Pengaturan & Backup">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Pengaturan, Akun &amp; Backup</h1>
-        <button
-          type="button"
-          onClick={() => void downloadBackup()}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--on-accent)] cursor-pointer"
-        >
-          <Download className="size-3.5" aria-hidden="true" />
-          Ekspor Backup JSON
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/pengaturan/control-center"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3.5 text-xs font-semibold hover:bg-[var(--surface-hover)]"
+          >
+            <Settings2 className="size-3.5" aria-hidden="true" />
+            Owner Control Center
+          </Link>
+          <button
+            type="button"
+            onClick={() => void downloadBackup()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--on-accent)] cursor-pointer"
+          >
+            <Download className="size-3.5" aria-hidden="true" />
+            Ekspor Backup JSON
+          </button>
+        </div>
       </div>
 
       {message && <p className="text-xs text-[var(--success-fg)]">{message}</p>}

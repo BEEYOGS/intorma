@@ -59,6 +59,7 @@ export type AdminNavKey =
   | 'promos'
   | 'reviews'
   | 'settings'
+  | 'control-center'
   | 'system';
 
 export interface AdminNavItem {
@@ -329,6 +330,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pengelolaan',
     icon: Settings2,
     keywords: ['setting', 'config', 'integrasi', 'password'],
+  },
+  {
+    key: 'control-center',
+    href: '/admin/pengaturan/control-center',
+    label: 'Control Center',
+    group: 'Pengelolaan',
+    icon: Crown,
+    keywords: ['owner', 'kebijakan', 'umk', 'payroll', 'versi', 'rollback'],
   },
   {
     key: 'system',

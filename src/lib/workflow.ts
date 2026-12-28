@@ -327,8 +327,14 @@ export interface WorkflowAlert {
   message: string;
 }
 
-/** Peringatan pre-flight sebelum desain masuk produksi. */
-export function workflowAlerts(orders: readonly Order[], now = Date.now()): WorkflowAlert[] {
+/** Peringatan pre-flight sebelum desain masuk produksi (SLA dapat dikonfigurasi Owner). */
+export function workflowAlerts(
+  orders: readonly Order[],
+  now = Date.now(),
+  options?: { criticalHours?: number; warningHours?: number },
+): WorkflowAlert[] {
+  const criticalHours = Math.max(1, Number(options?.criticalHours ?? 24));
+  const warningHours = Math.max(criticalHours, Number(options?.warningHours ?? 72));
   const alerts: WorkflowAlert[] = [];
   for (const order of orders) {
     if (order.status === 'selesai' || order.status === 'batal') continue;
@@ -339,15 +345,16 @@ export function workflowAlerts(orders: readonly Order[], now = Date.now()): Work
     if (workflow.design_stage === 'revisi') {
       alerts.push({ orderCode: order.code, level: 'kritis', message: `Revisi desain: ${order.code}` });
     }
-    if (workflow.design_stage === 'verifikasi' && remaining < 24 * 3_600_000) {
+    if (workflow.design_stage === 'verifikasi' && remaining < criticalHours * 3_600_000) {
       alerts.push({ orderCode: order.code, level: 'kritis', message: `Verifikasi mepet deadline: ${order.code}` });
     }
     if (
       workflow.design_stage !== 'siap' &&
       workflow.design_stage !== 'tidak_wajib' &&
-      remaining < 72 * 3_600_000
+      remaining < warningHours * 3_600_000
     ) {
-      alerts.push({ orderCode: order.code, level: 'peringatan', message: `Desain belum siap, deadline < 3 hari: ${order.code}` });
+      const daysLabel = warningHours % 24 === 0 ? `${warningHours / 24} hari` : `${warningHours} jam`;
+      alerts.push({ orderCode: order.code, level: 'peringatan', message: `Desain belum siap, deadline < ${daysLabel}: ${order.code}` });
     }
     if (workflow.field.enabled && workflow.field.status === 'dijadwalkan' && workflow.field.scheduled_at) {
       const schedule = new Date(workflow.field.scheduled_at).getTime() - now;

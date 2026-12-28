@@ -1,0 +1,245 @@
+/**
+ * Express routes untuk modul perusahaan Blueprint v4:
+ * - HR, Absensi append-only, Lembur, Cuti, Payroll Preview & Lock (`/api/admin/ops/hr*`, `/api/admin/ops/payroll*`)
+ * - Billing / AR Receivables & Collection (`/api/admin/ops/receivables*`)
+ * - System Incidents & Staff Issue Reporter (`/api/admin/ops/incidents*`, `/api/admin/ops/issues`)
+ */
+import express from 'express';
+import { z } from 'zod';
+import { checkAdminAnyPermission, checkAdminPermission } from '../lib/middleware';
+import { opsRepo } from '../lib/ops-store';
+import { normalizeCode } from '../../src/lib/format';
+
+const employeeSchema = z.object({
+  employee_code: z.string().trim().min(2).max(40),
+  full_name: z.string().trim().min(2).max(120),
+  phone: z.string().trim().max(30).optional().default(''),
+  department: z.string().trim().max(60).optional().default('Produksi'),
+  position_title: z.string().trim().max(80).optional().default('Operator'),
+  job_grade: z.enum(['G1', 'G2', 'G3', 'G4', 'G5', 'G6']).default('G1'),
+  work_location_id: z.string().trim().max(60).optional().default('default'),
+  regency_code: z.string().trim().min(2).max(20).default('6172'),
+  employment_type: z.enum(['PKWTT', 'PKWT', 'DAILY', 'APPRENTICESHIP']),
+  employment_start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  employment_end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
+  has_probation_flag: z.boolean().optional().default(false),
+  probation_months: z.number().int().min(0).max(12).optional().default(0),
+  has_written_contract: z.boolean().optional().default(true),
+  social_security_enrolled: z.boolean().optional().default(true),
+  apprenticeship_agreement_ref: z.string().trim().max(120).optional().default(''),
+  apprenticeship_mentor: z.string().trim().max(100).optional().default(''),
+  apprenticeship_has_allowance: z.boolean().optional().default(false),
+  apprenticeship_has_coverage: z.boolean().optional().default(false),
+  apprenticeship_duration_months: z.number().int().min(0).max(12).optional().default(0),
+  basic_salary: z.number().int().min(0).max(500_000_000),
+  fixed_allowances: z.number().int().min(0).max(500_000_000).optional().default(0),
+  non_fixed_allowances: z.number().int().min(0).max(500_000_000).optional().default(0),
+});
+
+const attendanceSchema = z.object({
+  employeeId: z.string().trim().min(2).max(80),
+  eventType: z.enum(['clock_in', 'clock_out']),
+  eventAt: z.string().trim().max(60).optional(),
+  source: z.string().trim().max(40).optional(),
+  note: z.string().trim().max(200).optional(),
+});
+
+const adjustmentSchema = z.object({
+  employeeId: z.string().trim().min(2).max(80),
+  originalEventId: z.string().trim().max(80).nullable().optional(),
+  eventType: z.enum(['clock_in', 'clock_out']),
+  adjustedEventAt: z.string().trim().min(8).max(60),
+  reason: z.string().trim().min(5).max(300),
+});
+
+const overtimeSchema = z.object({
+  employeeId: z.string().trim().min(2).max(80),
+  workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  hours: z.number().positive().max(16),
+  reason: z.string().trim().min(3).max(300),
+  workerConsented: z.boolean(),
+});
+
+const overtimeDecisionSchema = z.object({
+  decision: z.enum(['APPROVED_AND_VERIFIED', 'REJECTED']),
+});
+
+const leaveSchema = z.object({
+  employeeId: z.string().trim().min(2).max(80),
+  leaveType: z.enum(['annual', 'sick', 'permit', 'unpaid']),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  days: z.number().int().min(1).max(90),
+  reason: z.string().trim().max(300).optional().default(''),
+});
+
+const payrollPreviewSchema = z.object({
+  periodKey: z.string().regex(/^\d{4}-\d{2}$/),
+});
+
+const payrollStatusSchema = z.object({
+  targetStatus: z.enum(['LOCKED', 'REOPENED_WITH_APPROVAL']),
+  reason: z.string().trim().max(300).optional().default(''),
+});
+
+const collectionActivitySchema = z.object({
+  orderCode: z.string().trim().min(4).max(40),
+  channel: z.enum(['wa', 'call', 'email', 'visit', 'internal']),
+  outcome: z.string().trim().min(2).max(120),
+  note: z.string().trim().max(400).optional().default(''),
+  status: z.enum(['not_due', 'due_soon', 'overdue', 'promise_to_pay', 'disputed', 'collection_hold', 'settled', 'written_off']).optional(),
+  promiseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  disputeReason: z.string().trim().max(300).optional(),
+});
+
+const issueSchema = z.object({
+  category: z.string().trim().min(2).max(60).default('bug'),
+  module: z.string().trim().min(2).max(60).default('general'),
+  description: z.string().trim().min(5).max(1000),
+  severity: z.enum(['P0', 'P1', 'P2', 'P3']).optional(),
+});
+
+const incidentUpdateSchema = z.object({
+  status: z.enum(['detected', 'acknowledged', 'assigned', 'investigating', 'mitigated', 'resolved', 'closed']),
+  note: z.string().trim().max(500).optional().default(''),
+  assignedTo: z.string().trim().max(80).optional(),
+  rootCause: z.string().trim().max(500).optional(),
+  mitigation: z.string().trim().max(500).optional(),
+});
+
+export function mountOpsRoutes(app: express.Express): void {
+  app.get('/api/admin/ops/hr', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['hr:manage', 'payroll:view_all']);
+    if (!auth) return;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await opsRepo.getHrSnapshot());
+  });
+
+  app.post('/api/admin/ops/hr/employees', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = employeeSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Data karyawan tidak valid.' });
+    const result = await opsRepo.createEmployee(parsed.data, auth.actor);
+    if (!result.ok) return res.status(result.status).json({ error: result.error, code: result.code });
+    res.status(201).json(result);
+  });
+
+  app.post('/api/admin/ops/hr/attendance', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = attendanceSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Data absensi tidak valid.' });
+    const result = await opsRepo.recordAttendance({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.status(201).json(result);
+  });
+
+  app.post('/api/admin/ops/hr/attendance/adjustments', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = adjustmentSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Koreksi absensi tidak valid.' });
+    const adjustment = await opsRepo.requestAttendanceAdjustment({ ...parsed.data, actor: auth.actor });
+    res.status(201).json({ adjustment });
+  });
+
+  app.post('/api/admin/ops/hr/overtime', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = overtimeSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Pengajuan lembur tidak valid.' });
+    const overtime = await opsRepo.createOvertimeRequest({ ...parsed.data, actor: auth.actor });
+    res.status(201).json({ overtime });
+  });
+
+  app.patch('/api/admin/ops/hr/overtime/:id', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'payroll:approve');
+    if (!auth) return;
+    const parsed = overtimeDecisionSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Keputusan lembur tidak valid.' });
+    const result = await opsRepo.decideOvertime({ id: String(req.params.id), decision: parsed.data.decision, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.post('/api/admin/ops/hr/leave', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = leaveSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Pengajuan cuti tidak valid.' });
+    const leave = await opsRepo.createLeaveRequest({ ...parsed.data, actor: auth.actor });
+    res.status(201).json({ leave });
+  });
+
+  app.post('/api/admin/ops/payroll/preview', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['payroll:manage', 'payroll:approve']);
+    if (!auth) return;
+    const parsed = payrollPreviewSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Format periode harus YYYY-MM.' });
+    const result = await opsRepo.generatePayrollPreview(parsed.data.periodKey, auth.actor);
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.post('/api/admin/ops/payroll/periods/:periodKey/status', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'payroll:approve');
+    if (!auth) return;
+    const parsed = payrollStatusSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Status periode tidak valid.' });
+    const result = await opsRepo.setPayrollPeriodStatus({
+      periodKey: String(req.params.periodKey),
+      targetStatus: parsed.data.targetStatus,
+      reason: parsed.data.reason,
+      actor: auth.actor,
+    });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.get('/api/admin/ops/receivables', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['billing:collect', 'payment:confirm']);
+    if (!auth) return;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await opsRepo.getReceivables());
+  });
+
+  app.post('/api/admin/ops/receivables/activity', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['billing:collect', 'payment:confirm']);
+    if (!auth) return;
+    const parsed = collectionActivitySchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Aktivitas penagihan tidak valid.' });
+    const result = await opsRepo.logCollectionActivity({
+      ...parsed.data,
+      orderCode: normalizeCode(parsed.data.orderCode),
+      actor: auth.actor,
+    });
+    res.status(201).json(result);
+  });
+
+  app.post('/api/admin/ops/issues', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    const parsed = issueSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Laporan masalah tidak valid.' });
+    const result = await opsRepo.createIssueAndIncident({ ...parsed.data, actor: auth.actor });
+    res.status(201).json(result);
+  });
+
+  app.get('/api/admin/ops/incidents', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['settings:manage', 'dashboard:all']);
+    if (!auth) return;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await opsRepo.getIncidentsSnapshot());
+  });
+
+  app.patch('/api/admin/ops/incidents/:id', async (req, res) => {
+    const auth = await checkAdminAnyPermission(req, res, ['settings:manage', 'dashboard:all']);
+    if (!auth) return;
+    const parsed = incidentUpdateSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Pembaruan insiden tidak valid.' });
+    const result = await opsRepo.updateIncident({ id: String(req.params.id), ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+}

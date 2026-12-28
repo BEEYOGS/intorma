@@ -22,6 +22,9 @@ import { pushRoutes } from './routes/push';
 import { mountInboxRoutes } from './routes/inbox';
 import { mountChatRoutes } from './routes/chat';
 import { mountNotificationRoutes } from './routes/notifications';
+import { mountConfigRoutes } from './routes/config';
+import { mountOpsRoutes } from './routes/ops';
+import { mountOpsExtRoutes } from './routes/ops-ext';
 
 export function createApiApp(): express.Express {
   const app = express();
@@ -87,6 +90,9 @@ export function createApiApp(): express.Express {
   pushRoutes(app);
   mountChatRoutes(app);
   mountNotificationRoutes(app);
+  mountConfigRoutes(app);
+  mountOpsRoutes(app);
+  mountOpsExtRoutes(app);
 
   return app;
 }

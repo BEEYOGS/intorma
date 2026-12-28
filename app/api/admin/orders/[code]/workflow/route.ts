@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { isValidCode, normalizeCode } from '../../../../../../src/lib/format';
+import { sanitizeWorkflowPatch } from '../../../../../../src/lib/workflow';
 import { buildDriveFolderName, normalizeDesignerCode } from '../../../../../../src/lib/spk-folder';
 import { storeRepo } from '../../../../../../server/store';
 import { authorizeNextAdmin } from '../../../../../_lib/next-auth';
@@ -11,6 +12,7 @@ const patchSchema = z.object({
   design_stage: z.enum(['brief', 'desain', 'verifikasi', 'revisi', 'siap', 'tidak_wajib']).optional(),
   designer: z.string().max(40).optional(),
   design_note: z.string().max(1000).optional(),
+  preflight_note: z.string().max(500).optional(),
   folder_url: z.string().max(500).optional(),
 });
 
@@ -18,7 +20,7 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ code: string }> },
 ) {
-  const auth = await authorizeNextAdmin(req, ['spk:draft', 'production:update', 'order:review']);
+  const auth = await authorizeNextAdmin(req, ['design:final_check']);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
 
   const { code: rawCode } = await context.params;
@@ -39,21 +41,18 @@ export async function PATCH(
     parsed.data.designer !== undefined
       ? normalizeDesignerCode(parsed.data.designer)
       : existing.workflow.designer;
-  const nextWorkflow = {
-    ...existing.workflow,
-    design_stage: parsed.data.design_stage ?? existing.workflow.design_stage,
-    designer,
-    design_note: parsed.data.design_note ?? existing.workflow.design_note,
-    folder_url: parsed.data.folder_url ?? existing.workflow.folder_url,
-    verified_at:
-      parsed.data.design_stage === 'siap'
-        ? existing.workflow.verified_at ?? new Date().toISOString()
-        : existing.workflow.verified_at,
-    verified_by:
-      parsed.data.design_stage === 'siap'
-        ? auth.actor
-        : existing.workflow.verified_by,
-  };
+  const nextWorkflow = sanitizeWorkflowPatch(
+    {
+      ...parsed.data,
+      designer,
+    },
+    existing.workflow,
+    auth.actor,
+    code,
+  );
+  if (typeof nextWorkflow === 'string') {
+    return NextResponse.json({ error: nextWorkflow }, { status: 400 });
+  }
   const updated = await storeRepo.updateOrder(code, { workflow: nextWorkflow });
   const folderName = buildDriveFolderName(existing.name, designer);
   await storeRepo

@@ -7,6 +7,127 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blueprint v4 — Gelombang 3: Kas/Costing, Aset/Maintenance, Reservasi Stok SPK & Training (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Migrasi `0021` & Extended Ops Store:**
+   - `db/migrations/0021-finance-assets-training-reservations.sql` (+ `.down.sql` aman yang menolak rollback saat berisi data) & `ensureOpsExtSchema()` di `ensureNeonSchema()` (`server/store.ts`).
+   - `server/lib/ops-ext-store.ts`:
+     - Akun kas, `cash_transactions` append-only, `expense_requests`, `cash_closings` (wajib `variance_note` minimal 5 karakter bila ada selisih kas — dikunci constraint DB dan validasi server), serta `job_cost_entries` dengan label keyakinan `estimated`/`partial_actual`/`actual_complete`.
+     - `assets` & `maintenance_tickets` (membuka tiket otomatis menandai aset `maintenance`/`broken`; `isAssetAvailableForWindow()` menolak penjadwalan bentrok downtime).
+     - `stock_reservations` per SPK (`available = physical - reserved`, menolak `409` bila kurang, mendukung `released`/`consumed`).
+     - `training_programs` & `employee_competencies` level `L0`–`L4`.
+2. **API & UI:**
+   - Express API `server/routes/ops-ext.ts` (dipasang di `server/app.ts`) & Next.js Route Handler `app/api/admin/ops-ext/route.ts`.
+   - Halaman Next.js `app/admin/aset-training/page.tsx` (`/admin/aset-training`), ditautkan di `app/_components/NextAdminShell.tsx`.
+3. **Tes Baru (`server/ops-ext-wave3.test.ts`, +3 tes integrasi/PGlite):**
+   - Migrasi `0021` di PGlite (idempoten, constraint selisih kas, rollback guard), confidence job costing, blocking jadwal downtime mesin, tutup kas beralasan, reservasi stok fisik − reservasi (`409` + release + re-reserve), dan RBAC `FIELD_TEAM` ditolak `403`.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.361/1.361 lulus, 0 gagal (50,7 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 752,13 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- **Uji visual/interaktif di browser** untuk `/admin/pengaturan/control-center`, `/admin/hr`, `/admin/penagihan`, `/admin/insiden`, dan `/admin/aset-training` belum dilakukan.
+- **Migrasi `0019`–`0021`** baru diuji pada PGlite/WASM lokal, belum dijalankan di Postgres staging/produksi.
+- **Padanan halaman Vite SPA** untuk HR/Penagihan/Insiden/Aset-Training belum dibuat (Control Center sudah tersedia di Vite + Next.js; API Express seluruhnya siap).
+- **Multi-item order / multi-SPK & role tambahan** (`HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE`) pada `ROLE_KEYS` masih menunggu gelombang berikutnya.
+- **Secret produksi (`ADMIN_SECRET`, `UPLOAD_TOKEN_SECRET` terpisah, `CRON_SECRET`) & verifikasi SK Gubernur UMK Kalbar 2027** masih menunggu tindakan pemilik.
+
+---
+
+## Blueprint v4 — Gelombang 2: Wiring Config, Control Center Vite, HR/Absensi/Payroll, AR & Insiden (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Consumer Wiring ke Configuration Registry:**
+   - `server/routes/orders.ts` & `app/api/admin/orders/[code]/proofs/route.ts`: kuota revisi default proof kini membaca `design.default_revision_quota` (fallback aman `3`).
+   - `server/routes/public.ts` & `app/api/studio/capacity/route.ts`: kapasitas harian studio membaca `production.daily_capacity` (fallback `env.studioDailyCapacity`) dan menyertakan `dailyCapacity` pada respons JSON.
+   - `src/lib/workflow.ts`: `workflowAlerts(orders, now, { criticalHours, warningHours })` mendukung ambang SLA kustom Owner.
+2. **Paritas Owner Control Center di Vite SPA (`vercel.json`):**
+   - `src/pages/admin/AdminControlCenterPage.tsx` di `/admin/pengaturan/control-center`, dipasang di `src/App.tsx`, `src/lib/route-meta.ts`, `src/components/layout/admin-nav.ts`, serta ditautkan dari `src/pages/admin/AdminSettingsPage.tsx`.
+3. **Migrasi `0020` & Modul Operasional DB-backed (HR/Payroll, AR/Penagihan, System Incidents):**
+   - `db/migrations/0020-hr-ar-incidents.sql` (+ `.down.sql` aman yang menolak rollback saat sudah berisi data) & `ensureOpsSchema()` di `ensureNeonSchema()` (`server/store.ts`).
+   - `server/lib/ops-store.ts`: master karyawan (validasi `validateEmploymentRules` PKWT/PKWTT/pemagangan), `attendance_events` append-only + `attendance_adjustments`, lembur (`worker_consented` wajib sebelum approve), cuti, `payroll_periods` (preview otomatis + `UPAH_MINIMUM_SHORTFALL`/`NEEDS_VERIFICATION` + lock/reopen beralasan), AR aging & dispute pause reminder, serta insiden/laporan masalah staf tersanitasi (masking nomor HP & redaksi `Bearer`/password/token).
+   - Express API (`server/routes/ops.ts`, dipasang di `server/app.ts`) & Next.js Route Handlers (`app/api/admin/ops/hr/route.ts`, `hr/actions/route.ts`, `receivables/route.ts`, `incidents/route.ts`).
+   - UI Next.js: `app/admin/hr/page.tsx` (`/admin/hr`), `app/admin/penagihan/page.tsx` (`/admin/penagihan`), `app/admin/insiden/page.tsx` (`/admin/insiden`), ditautkan di `app/_components/NextAdminShell.tsx`.
+4. **Tes Baru (`server/ops-and-config-wiring.test.ts`, +3 tes integrasi/PGlite):**
+   - Migrasi `0020` di PGlite (idempoten + rollback guard), `workflowAlerts` SLA kustom, wiring `production.daily_capacity` ke `/api/studio/capacity` (termasuk `loadPercent`), RBAC HR/Payroll/AR/Incidents, validasi PKWT probation, absensi append-only, lembur tanpa consent ditolak, preview payroll + lock `409`, AR dispute pause, dan sanitasi secret/HP pada laporan masalah.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.358/1.358 lulus, 0 gagal (48,0 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 718,76 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- **Belum di-commit / belum di-push / belum di-deploy** ke GitHub maupun produksi.
+- **Belum diuji visual/interaktif di browser** untuk `/admin/pengaturan/control-center`, `/admin/hr`, `/admin/penagihan`, dan `/admin/insiden`.
+- **Migrasi `0019` & `0020`** baru diuji pada PGlite/WASM lokal, belum dijalankan di Postgres staging/produksi.
+- **Modul HR/Penagihan/Insiden versi Vite SPA** belum dibuat (saat ini baru Owner Control Center yang memiliki halaman Vite + Next.js; HR/AR/Insiden baru tersedia di Next.js + API Express).
+- **Sisa modul roadmap Blueprint v4:** multi-item order/multi-SPK, reservasi stok per SPK, kas/bank & job costing aktual, aset/preventive maintenance mesin, training/kompetensi UI, serta role tambahan (`HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE`) di `ROLE_KEYS`.
+
+---
+
+## Blueprint v4 — Audit, Perbaikan P0, Owner Control Center, Rule Engine & Payroll/UMK Engine (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Audit Fase 0 & Tahap A (seluruh dokumentasi wajib Bab 18, 44, 59–60):**
+   - `docs/CURRENT_STATE_AUDIT.md`, `docs/ROUTES_AND_MODULES.md`, `docs/DATABASE_MAP.md`, `docs/ORDER_WORKFLOW.md`, `docs/IMPLEMENTATION_ROADMAP.md`, `docs/CONFIGURATION_AUDIT.md`, `docs/role-permission-matrix.md` (diperbarui), `docs/OWNER_CONTROL_CENTER.md`, `docs/CONFIG_SCHEMA_REGISTRY.md`, `docs/CONFIGURATION_SECURITY.md`, `docs/WORKFLOW_RULE_BUILDER.md`, `docs/CONFIGURATION_VERSIONING.md`, `docs/CONFIGURATION_TEST_MATRIX.md`, `docs/HARDCODED_BUSINESS_RULES_REMEDIATION.md`, `docs/HR_PAYROLL_RULES.md`.
+2. **Perbaikan P0 Keamanan & Paritas Gerbang:**
+   - `app/api/admin/orders/[code]/route.ts`: menegakkan `blokirPenyelesaianSpk` (proof/desain/QC/lapangan) saat `status='selesai'` dan membatasi `GET` bagi `FIELD_TEAM` hanya ke pesanan tugas lapangan.
+   - `app/api/admin/orders/bulk/route.ts`: menegakkan `canTransition`, `blokirMulaiProduksi`, dan `blokirPenyelesaianSpk` per pesanan beserta peta `errors`.
+   - `app/api/admin/orders/[code]/workflow/route.ts`: mewajibkan izin `design:final_check` (menutup bypass `production:update`/`order:review`) dan memakai `sanitizeWorkflowPatch` sehingga `designer`, `folder_url`, alasan revisi, serta `workflow.history` terjaga.
+   - `server/routes/drive.ts`: `GET /api/upload/:code` kini memakai `resolveCustomerCaller(req).wa` agar sesi pelanggan bertanda tangan diprioritaskan.
+   - `src/lib/rbac.ts`: menambahkan permission granular v4 (`config:*`, `payroll:*`, `hr:manage`, `wage_rules:manage`, `billing:collect`) secara fail-closed (non-`OWNER` hanya mendapat `payroll:view_own` tambahan).
+3. **Owner-Configurable Control Center Foundation (Tahap B, Migrasi `0019`):**
+   - `db/migrations/0019-config-registry.sql` (+ `.down.sql` aman yang menolak rollback bila sudah berisi data) & sinkronisasi `ensureConfigSchema()` di `ensureNeonSchema()` (`server/store.ts`).
+   - `src/lib/config-registry.ts`: 24 definisi awal (10 domain, termasuk 3 guardrail terkunci), resolusi scope deterministik, validasi anti-script, simulasi dampak read-only, cache berbasis `config_version`, export non-secret, dan hash deterministik 64-bit murni JS (bebas `node:*` sehingga aman di bundle client Next.js).
+   - `server/lib/config-store.ts`: persistensi PostgreSQL + fallback JSON lokal (`intorma-config.json`), lifecycle draft → publish → rollback non-destruktif, audit append-only, dan master `wage_minimum_rules`.
+   - API lengkap ganda di Express (`server/routes/config.ts`, dipasang di `server/app.ts`) dan Next.js (`app/api/admin/config/**`).
+   - UI `app/admin/pengaturan/control-center/page.tsx` terhubung dari `app/admin/pengaturan/page.tsx` dan `app/_components/NextAdminShell.tsx`.
+4. **Rule Engine Allowlist & Payroll/UMK Engine (Bab 51 & Addendum v3 Bab 31–42):**
+   - `src/lib/rule-engine.ts`: evaluator deterministik berbasis allowlist (tanpa `eval`/JS/SQL), deteksi konflik, dan idempotency key.
+   - `src/lib/payroll-engine.ts`: aritmetika integer rupiah, referensi Kalbar 2027 berstatus `draft` / `NEEDS_VERIFICATION`, validasi UMK vs struktur skala upah G1–G6, validasi PKWT/PKWTT/pemagangan, kenaikan berkala anti-double-count, lembur `APPROVED_AND_VERIFIED`, THR terpisah (perbaikan kalkulasi tanggal H-7 memakai UTC calendar math agar tidak bergeser 1 hari di zona `Asia/Jakarta`), dan proteksi lock periode.
+5. **Pengujian Baru (+28 tes):**
+   - `src/lib/config-registry.test.ts`, `src/lib/rule-engine.test.ts`, `src/lib/payroll-engine.test.ts` (15 skenario Bab 42), `server/config-migration-and-api.test.ts` (PGlite `0019` + HTTP Express API), `server/next-security-gates.test.ts` (Route Handler Next.js).
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.355/1.355 lulus, 0 gagal (42,8 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 650,40 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- **Belum di-commit / belum di-push / belum di-deploy** ke GitHub maupun produksi; seluruh perubahan masih berada di working tree lokal branch `feat/nextjs-migration` (`C:\Users\Deskprint\.gemini\antigravity\scratch\intorma-upgrade`).
+- **Uji visual/interaktif di browser** untuk `/admin/pengaturan/control-center` (desktop, tablet, mobile) belum dijalankan pada putaran ini.
+- **Eksekusi migrasi `0019` pada Postgres produksi/staging** belum dilakukan (baru terbukti lewat PGlite/WASM lokal).
+- **Consumer lama** (`workflow.ts`, `orders.ts`, `env.ts`, `wholesale-tier.ts`, `referral-reward.ts`) belum seluruhnya disambungkan membaca nilai aktif dari `configRepo.resolveValue()`.
+- **Modul HR/Payroll penuh** (tabel `employees`, `attendance_events`, `payroll_runs`, `payslips`), **AR/Collection/Invoice**, **Multi-SPK**, **Job Costing**, **Maintenance**, dan **System Health/Incident** belum diimplementasikan (masih di roadmap).
+- **Data UMK Kalimantan Barat 2027** masih `draft` (`NEEDS_VERIFICATION`) — wajib dicocokkan dengan salinan SK Gubernur asli sebelum dipakai payroll nyata.
+- **Perbaikan `UPLOAD_TOKEN_SECRET` terpisah & OTP pelanggan** tetap menunggu keputusan serta env produksi pemilik.
+
+---
+
 ## Massive Upgrade Gelombang Lanjutan — 25 Gelombang (2026-12-25)
 
 ### Ringkasan Perubahan (Gelombang 1–25)

@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { storeRepo } from '../../../../../server/store';
 import { normalizeCode } from '../../../../../src/lib/format';
 import { asStatus, canTransition } from '../../../../../src/lib/status';
-import { blokirMulaiProduksi } from '../../../../../src/lib/spk-engine';
+import { blokirMulaiProduksi, blokirPenyelesaianSpk } from '../../../../../src/lib/spk-engine';
+import { workflowCompletionBlocker } from '../../../../../src/lib/workflow';
+import { qcCompletionBlocker } from '../../../../../src/lib/qc';
 import { rolesHavePermission } from '../../../../../src/lib/rbac';
 import { adminOrderPatchRequestSchema } from '../../../../../server/lib/request-schemas';
 import type { PaymentReviewStatus } from '../../../../../src/lib/types';
@@ -23,6 +25,14 @@ export async function GET(
   const order = await storeRepo.getOrderByCode(code);
   if (!order) {
     return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 });
+  }
+  const isFieldOnly =
+    rolesHavePermission(auth.roles, 'field:view') &&
+    !rolesHavePermission(auth.roles, 'order:review') &&
+    !rolesHavePermission(auth.roles, 'production:view_queue') &&
+    !rolesHavePermission(auth.roles, 'design:final_check');
+  if (isFieldOnly && !order.workflow.field.enabled) {
+    return NextResponse.json({ error: 'Akses ditolak: pesanan ini tidak memiliki tugas lapangan.' }, { status: 403 });
   }
   return NextResponse.json({ order }, { headers: { 'cache-control': 'no-store' } });
 }
@@ -80,6 +90,28 @@ export async function PATCH(
     if (requestedStatus === 'dikerjakan' || requestedStatus === 'selesai') {
       const blocker = blokirMulaiProduksi({ paid: effectivePaid, payment_status: effectivePs });
       if (blocker) return NextResponse.json({ error: blocker }, { status: 409 });
+    }
+  }
+  if (requestedStatus === 'selesai') {
+    const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+    const completionBlocker = blokirPenyelesaianSpk(
+      { workflow: existing.workflow, qc: existing.qc },
+      { proofStatus: latestProof?.status },
+    );
+    if (completionBlocker) {
+      if (workflowCompletionBlocker(existing.workflow)) {
+        return NextResponse.json(
+          { error: completionBlocker, designStage: existing.workflow.design_stage },
+          { status: 409 },
+        );
+      }
+      if (qcCompletionBlocker(existing.qc)) {
+        return NextResponse.json(
+          { error: completionBlocker, qcStatus: existing.qc.status },
+          { status: 409 },
+        );
+      }
+      return NextResponse.json({ error: completionBlocker }, { status: 409 });
     }
   }
 

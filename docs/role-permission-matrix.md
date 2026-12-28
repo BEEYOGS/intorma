@@ -1,62 +1,51 @@
-# Role / Permission Matrix (Phase 0)
+# Role / Permission Matrix (Phase 0 → Blueprint v4)
 
-Tanggal audit: 2026-03-13. Berdasarkan kode aktual (bukan asumsi).
+**Diperbarui:** 28 Desember 2026 (Audit Blueprint v4).  
+Catatan historis Phase 0 (2026-03-13) tetap diringkas di bawah; bagian **Kondisi Aktual** dan **Blueprint v4** mencerminkan kode `src/lib/rbac.ts`, `server/lib/middleware.ts`, `app/_lib/next-auth.ts`, dan `db/migrations/0009` + `0014`.
 
-## Kondisi aktual (bukti)
+## 1. Kondisi Aktual (Per Kode `1d8380e` + Putaran Blueprint v4)
 
-- **Role yang ada di kode:** tidak ada enum role PMS. `admin_accounts.role` default `'admin'` (string bebas), token admin membawa `actor` string. Tidak ada tabel `roles`, `user_roles`, `permissions`, `role_permissions`.
-- **Guard aktual:** `verifyAdminHeader()` / `requireAdmin` hanya memvalidasi token admin; tidak memeriksa kemampuan/role. Route admin memanggil `verifyAdminHeader(req)` per handler.
-- **Akses tools kreatif aktual:** halaman Studio Desain/Alat Stiker/Alat Gambar/QR/Lab Fisika/Konversi Data hanya berada di area `/admin/*` tetapi **tidak dibatasi per role** (siapa pun yang punya token admin bisa akses).
-- **Pelanggan:** akses berbasis kepemilikan WA (`x-customer-wa`) + admin override pada beberapa endpoint.
+- **Role aktif (`ROLE_KEYS`):** `OWNER`, `ADMIN`, `DESIGNER`, `PRODUCTION`, `INVENTORY_QC`, `FIELD_TEAM`.
+- **Enforcement:** Server-side fail-closed melalui `resolveAdminRoles()`, `checkAdminPermission()`, `checkAdminAnyPermission()` (Express) dan `authorizeNextAdmin()` (Next.js). DB error → `[]` (tidak pernah eskalasi ke `OWNER`).
+- **Self-lockout protection:** `storeRepo.setAdminAccountRoles()` menolak penghapusan `OWNER` terakhir yang aktif.
+- **Role tambahan Blueprint v4 (roadmap):** `HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE` belum ditambahkan ke `ROLE_KEYS` agar tidak merusak `workspace-session.test.ts` dan constraint DB `0014` sebelum UI workspace masing-masing siap; permission granular untuk config/payroll/HR sudah disiapkan lebih awal agar backend langsung fail-closed.
 
-## Matriks aktual (efektif)
+## 2. Matriks Permission Aktual + Granular v4
 
-| Fitur | Admin token (satu-satunya role admin saat ini) | Pelanggan (WA) | Publik |
-|---|:---:|:---:|:---:|
-| Login admin | ✓ | - | - |
-| Semua halaman `/admin/*` | ✓ | - | - |
-| Semua endpoint `/api/admin/*` | ✓ (token valid) | - | - |
-| Studio Desain / Stiker / Gambar / QR / Fisika / Konversi Data | ✓ | - | - |
-| Kelola order/layanan/promo/pelanggan/inventori/pengadaan/pengaturan | ✓ | - | - |
-| Lihat order sendiri (lacak/nota/chat) | ✓ (override) | ✓ (WA cocok) | terbatas |
-| Buat order / upload / quote / review | - | ✓ | ✓ |
+| Permission | OWNER | ADMIN | DESIGNER | PRODUCTION | INVENTORY_QC | FIELD_TEAM |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| `dashboard:own` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `dashboard:all` | ✓ | - | - | - | - | - |
+| `tools:creative` | ✓ | - | ✓ | - | - | - |
+| `spk:draft` / `spk:submit` / `design:final_check` | ✓ | - | ✓ | - | - | - |
+| `order:review` | ✓ | ✓ | - | - | - | - |
+| `payment:confirm` | ✓ | ✓ | - | - | - | - |
+| `production:view_queue` | ✓ | ✓ | ✓ | ✓ | ✓ | - |
+| `production:update` | ✓ | - | - | ✓ | - | - |
+| `inventory:manage` / `qc:manage` / `pickup:manage` | ✓ | - | - | - | ✓ | - |
+| `field:view` / `field:update` | ✓ | ✓ | - | - | - | ✓ |
+| `whatsapp:send` | ✓ | ✓ | - | - | ✓ | - |
+| `reviews:manage` | ✓ | ✓ | - | - | - | - |
+| `users:manage` | ✓ | - | - | - | - | - |
+| `settings:manage` | ✓ | - | - | - | - | - |
+| `config:view` / `config:draft` / `config:publish` / `config:approve_critical` / `config:rollback` | ✓ | - | - | - | - | - |
+| `payroll:view_own` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `payroll:view_all` / `payroll:manage` / `payroll:approve` / `hr:manage` / `wage_rules:manage` | ✓ | - | - | - | - | - |
 
-**Temuan penting:** model saat ini adalah "single admin power" — belum memenuhi prinsip least-privilege roadmap.
+> **Prinsip v4:** Admin, Produksi, Desainer, Gudang/QC, dan Tim Lapangan **ditolak (403)** oleh backend saat mengakses `/api/admin/config/*`, `payroll.*`, dan `wage-rules`, meskipun request dibuat manual tanpa UI.
 
-## Matriks target (roadmap PMS, fase implementasi)
+## 3. Matriks Target Saat Divisi Diperluas (Fase 8–10)
 
-Role key stabil: `OWNER`, `ADMIN`, `DESIGNER`, `PRODUCTION`, `INVENTORY_QC`.
+| Divisi Target | Permission Utama Tambahan | Tidak Diizinkan |
+|---|---|---|
+| `HR` | `hr:manage`, `payroll:view_all`, `payroll:manage`, `wage_rules:manage` (draft) | `payment:confirm`, `payroll:approve` tunggal, `settings:manage` |
+| `FINANCE` | `payment:confirm`, `billing:collect`, `payroll:view_all` (verifikasi), laporan kas | `users:manage`, `config:approve_critical`, hapus transaksi |
+| `PURCHASING` | PR/PO/supplier/goods receipt | `payment:confirm`, `payroll:*`, `users:manage` |
+| `ACCOUNTING` | rekonsiliasi, costing, tutup periode, export | `users:manage`, ubah data order/QC |
+| `MAINTENANCE` | aset mesin, preventive maintenance, tiket kerusakan, spare parts | pembayaran, payroll, data pelanggan |
 
-| Fitur | OWNER | ADMIN | DESIGNER | PRODUCTION | INVENTORY_QC |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Dashboard divisi sendiri | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Semua dashboard/laporan | ✓ | terbatas | terbatas | terbatas | terbatas |
-| Semua tools desain (Studio/Stiker/Gambar/QR/Fisika/Konversi) | ✓ | - | ✓ | - | - |
-| Buat draft desain/SPK | ✓ | - | ✓ | - | - |
-| Kirim SPK ke Admin | ✓ | - | ✓ | - | - |
-| Review order dan buat nota | ✓ | ✓ | - | - | - |
-| Konfirmasi pembayaran | ✓ | ✓ | - | - | - |
-| Final check file/spesifikasi siap produksi | ✓ | - | ✓ | - | - |
-| Lihat antrean produksi | ✓ | monitor | status | ✓ | status terbatas |
-| Update progres cetak | ✓ | - | - | ✓ | - |
-| Kelola stok/bahan | ✓ | lihat terbatas | lihat kebutuhan | lihat ketersediaan | ✓ |
-| QC/rework/lulus QC | ✓ | lihat | lihat | lihat terkait | ✓ |
-| Barang siap ambil / pengambilan | ✓ | lihat | lihat status | lihat status | ✓ |
-| Kirim pemberitahuan WhatsApp | ✓ | ✓ (opsional) | - | - | ✓ |
-| Kelola user/role | ✓ | - | - | - | - |
-| Pengaturan sistem/audit log | ✓ | - | - | - | - |
+## 4. Aturan Pemisahan Tugas
 
-## Rencana enforcement (Phase 1+)
-
-1. Tambah model membership/role di DB (migration) + seed owner awal yang aman.
-2. Tambah `requireAuth` + `requirePermission/requireRole` server-side (default deny).
-3. Lindungi endpoint sensitif per kemampuan (terutama tools desain, pembayaran, stok, user/role).
-4. Workspace selector UI hanya menampilkan role yang dimiliki akun; pilihan UI bukan bukti akses.
-5. Sembunyikan menu berdasarkan izin, tapi tetap tolak di server.
-6. Tes akses: role salah ke endpoint terlarang harus 401/403; akses URL langsung ditolak.
-
-## Catatan keamanan
-
-- Jangan pernah memberi akses tools kreatif ke Admin/Produksi/Stok&QC.
-- Role harus berasal dari DB/sesi server, bukan body/query/localStorage.
-- Perubahan role/pembayaran/status/stok harus masuk audit log.
+1. Pembuat perubahan konfigurasi `critical` / payroll idealnya bukan satu-satunya penyetuju (four-eyes bila tersedia).
+2. `OWNER` terakhir yang aktif tidak dapat dihapus atau kehilangan role `OWNER`.
+3. Perubahan role, permission, konfigurasi, pembayaran, proof, dan QC selalu tercatat di audit log.

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { storeRepo } from '../../../../../../server/store';
+import { configRepo } from '../../../../../../server/lib/config-store';
 import { normalizeCode } from '../../../../../../src/lib/format';
 import {
   latestProof,
@@ -47,11 +48,16 @@ export async function POST(
   const noteErr = proofNoteError(note);
   if (noteErr) return NextResponse.json({ error: noteErr }, { status: 400 });
 
+  const configuredQuota = await configRepo
+    .resolveValue('design.default_revision_quota')
+    .then((r) => Number(r.value))
+    .catch(() => 3);
+  const defaultQuota = Number.isFinite(configuredQuota) && configuredQuota >= 0 ? Math.min(20, Math.floor(configuredQuota)) : 3;
   const rawQuota = body?.revisionQuota;
   const quota =
     rawQuota !== undefined && rawQuota !== null && rawQuota !== ''
       ? Math.max(0, Math.min(20, Math.floor(Number(rawQuota))))
-      : 3;
+      : defaultQuota;
 
   const existing = await storeRepo.getOrderByCode(code);
   if (!existing) return NextResponse.json({ error: 'Pesanan tidak ditemukan.' }, { status: 404 });

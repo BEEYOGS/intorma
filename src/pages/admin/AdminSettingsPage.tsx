@@ -355,6 +355,18 @@ export function AdminSettingsPage() {
         <ErrorState description={error} onRetry={reload} />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-12 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-soft)]/30 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-[var(--text-primary)]">Owner Control Center (Blueprint v4)</p>
+              <p className="text-xs text-[var(--text-secondary)]">Kelola DP minimum, kuota revisi, kapasitas harian, SLA, kebijakan payroll, dan master UMK berversi dengan audit &amp; rollback.</p>
+            </div>
+            <a
+              href="/admin/pengaturan/control-center"
+              className="inline-flex min-h-11 items-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]"
+            >
+              Buka Control Center
+            </a>
+          </div>
           {/* Payment & WhatsApp Settings */}
           <form
             onSubmit={handleSave}

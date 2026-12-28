@@ -10,6 +10,7 @@ import { getEnv } from '../env';
 import { logger } from '../logger';
 import { getPushConfigState } from '../gateways/push';
 import { storeRepo } from '../store';
+import { configRepo } from '../lib/config-store';
 import { studioCapacity } from '../../src/lib/capacity';
 import { calculatePromoDiscount } from '../../src/lib/pricing';
 import { writeLimiter } from '../lib/rate-limit';
@@ -102,13 +103,21 @@ export function mountPublicRoutes(app: express.Express): void {
   app.get('/api/studio/capacity', async (_req, res) => {
     try {
       const env = getEnv();
-      const orders = await storeRepo.getOrders();
+      const [orders, capacityCfg] = await Promise.all([
+        storeRepo.getOrders(),
+        configRepo.resolveValue('production.daily_capacity').catch(() => null),
+      ]);
+      const cfgDaily = Number(capacityCfg?.value);
+      const dailyCapacity =
+        capacityCfg && capacityCfg.source !== 'system_default' && Number.isFinite(cfgDaily) && cfgDaily >= 1
+          ? Math.round(cfgDaily)
+          : env.studioDailyCapacity;
       const capacity = studioCapacity(orders, {
         now: new Date(),
-        dailyCapacity: env.studioDailyCapacity,
+        dailyCapacity,
       });
       res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=240');
-      res.json({ capacity });
+      res.json({ capacity, dailyCapacity });
     } catch (error) {
       logger.warn('studio-capacity', {
         msg: 'gagal menghitung kapasitas',

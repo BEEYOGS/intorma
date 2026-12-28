@@ -7,6 +7,7 @@
 import express from 'express';
 import { getEnv } from '../env';
 import { storeRepo } from '../store';
+import { configRepo } from '../lib/config-store';
 import { logger } from '../logger';
 import { formatStudioWhatsAppOrderCreated } from '../../src/lib/gateway-config';
 import { sendWhatsAppMessage } from '../gateways/whatsapp';
@@ -485,11 +486,16 @@ export function mountOrderRoutes(app: express.Express): void {
     const note = normalizeProofNote(req.body?.note);
     const noteError = proofNoteError(note);
     if (noteError) return res.status(400).json({ error: noteError });
+    const configuredQuota = await configRepo
+      .resolveValue('design.default_revision_quota')
+      .then((r) => Number(r.value))
+      .catch(() => 3);
+    const defaultQuota = Number.isFinite(configuredQuota) && configuredQuota >= 0 ? Math.min(20, Math.floor(configuredQuota)) : 3;
     const rawQuota = req.body?.revisionQuota;
     const revisionQuota =
       rawQuota !== undefined && rawQuota !== null && rawQuota !== ''
         ? Math.max(0, Math.min(20, Math.floor(Number(rawQuota))))
-        : 3;
+        : defaultQuota;
 
     const existing = await storeRepo.getOrderByCode(code);
     if (!existing) return res.status(404).json({ error: 'Pesanan tidak ditemukan.' });

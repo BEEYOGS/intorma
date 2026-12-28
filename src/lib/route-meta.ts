@@ -193,6 +193,7 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/promo': { title: `Promo — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/ulasan': { title: `Ulasan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/pengaturan': { title: `Pengaturan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
+  '/admin/pengaturan/control-center': { title: `Owner Control Center — Admin ${SITE_NAME}`, description: 'Pusat pengaturan kebijakan bisnis berversi dan master UMK.', noindex: true },
   '/admin/pesan': { title: `Pesan Pelanggan — Admin ${SITE_NAME}`, description: 'Kotak masuk dan percakapan pelanggan in.torma.', noindex: true },
   '/admin/notifikasi': { title: `Notifikasi — Admin ${SITE_NAME}`, description: 'Notifikasi operasional in.torma.', noindex: true },
 };

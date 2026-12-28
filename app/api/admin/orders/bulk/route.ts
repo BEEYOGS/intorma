@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { normalizeCode } from '../../../../../src/lib/format';
-import { asStatus } from '../../../../../src/lib/status';
+import { asStatus, canTransition } from '../../../../../src/lib/status';
+import { blokirMulaiProduksi, blokirPenyelesaianSpk } from '../../../../../src/lib/spk-engine';
 import { rolesHavePermission } from '../../../../../src/lib/rbac';
 import { storeRepo } from '../../../../../server/store';
 import { authorizeNextAdmin } from '../../../../_lib/next-auth';
@@ -39,18 +40,61 @@ export async function POST(req: Request) {
 
   let updated = 0;
   const failed: string[] = [];
+  const errors: Record<string, string> = {};
 
   for (const rawCode of codes) {
     const code = normalizeCode(rawCode);
     try {
-      const res =
-        action === 'mark_paid'
-          ? await storeRepo.updateOrder(code, { paid: true, payment_status: 'approved' })
-          : await storeRepo.updateOrder(code, { status: asStatus(status!) });
+      if (action === 'mark_paid') {
+        const res = await storeRepo.updateOrder(code, { paid: true, payment_status: 'approved' });
+        if (res) updated += 1;
+        else {
+          failed.push(code);
+          errors[code] = 'Pesanan tidak ditemukan.';
+        }
+        continue;
+      }
+
+      const targetStatus = asStatus(status!);
+      const existing = await storeRepo.getOrderByCode(code);
+      if (!existing) {
+        failed.push(code);
+        errors[code] = 'Pesanan tidak ditemukan.';
+        continue;
+      }
+      if (!canTransition(existing.status, targetStatus)) {
+        failed.push(code);
+        errors[code] = `Transisi ${existing.status} -> ${targetStatus} tidak valid.`;
+        continue;
+      }
+      if (targetStatus === 'dikerjakan' || targetStatus === 'selesai') {
+        const paymentBlocker = blokirMulaiProduksi(existing);
+        if (paymentBlocker) {
+          failed.push(code);
+          errors[code] = paymentBlocker;
+          continue;
+        }
+      }
+      if (targetStatus === 'selesai') {
+        const [latestProof] = await storeRepo.getOrderProofs(code, 1);
+        const completionBlocker = blokirPenyelesaianSpk(existing, {
+          proofStatus: latestProof?.status,
+        });
+        if (completionBlocker) {
+          failed.push(code);
+          errors[code] = completionBlocker;
+          continue;
+        }
+      }
+      const res = await storeRepo.updateOrder(code, { status: targetStatus });
       if (res) updated += 1;
-      else failed.push(code);
+      else {
+        failed.push(code);
+        errors[code] = 'Gagal memperbarui pesanan.';
+      }
     } catch {
       failed.push(code);
+      errors[code] = 'Terjadi kesalahan saat memperbarui pesanan.';
     }
   }
 
@@ -59,9 +103,9 @@ export async function POST(req: Request) {
       auth.actor,
       'ORDER_BULK_UPDATE',
       `${updated}/${codes.length}`,
-      `action=${action}${status ? ` status=${status}` : ''}`,
+      `action=${action}${status ? ` status=${status}` : ''}${failed.length ? ` blocked=${failed.length}` : ''}`,
     )
     .catch(() => undefined);
 
-  return NextResponse.json({ ok: true, updated, failed });
+  return NextResponse.json({ ok: true, updated, failed, errors });
 }

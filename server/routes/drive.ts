@@ -213,10 +213,10 @@ export function mountDriveRoutes(app: express.Express): void {
     let allowed = verifyFileAccessToken(code, req.query.t);
     // 2) Admin.
     if (!allowed) allowed = verifyAdminHeader(req).ok;
-    // 3) Pelanggan pemilik pesanan. Relasi dipakai apa adanya dari data yang
-    //    sudah ada: kolom tautan berkas di pesanan memuat kode upload ini.
+    // 3) Pelanggan pemilik pesanan. Gunakan resolveCustomerCaller agar sesi
+    //    bertanda tangan diprioritaskan di atas header lama `x-customer-wa`.
     if (!allowed) {
-      const wa = normalizeWA(String(req.get('x-customer-wa') ?? ''));
+      const wa = normalizeWA(resolveCustomerCaller(req).wa);
       if (wa) {
         const orders = await storeRepo.getOrders();
         allowed = orders.some(

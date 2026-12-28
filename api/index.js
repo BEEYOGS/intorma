@@ -3485,7 +3485,19 @@ var init_rbac = __esmMin((() => {
 		"whatsapp:send",
 		"reviews:manage",
 		"users:manage",
-		"settings:manage"
+		"settings:manage",
+		"config:view",
+		"config:draft",
+		"config:publish",
+		"config:approve_critical",
+		"config:rollback",
+		"billing:collect",
+		"hr:manage",
+		"wage_rules:manage",
+		"payroll:view_own",
+		"payroll:view_all",
+		"payroll:manage",
+		"payroll:approve"
 	];
 	ROLE_PERMISSIONS = {
 		OWNER: ALL,
@@ -3497,7 +3509,8 @@ var init_rbac = __esmMin((() => {
 			"field:view",
 			"field:update",
 			"whatsapp:send",
-			"reviews:manage"
+			"reviews:manage",
+			"payroll:view_own"
 		],
 		DESIGNER: [
 			"dashboard:own",
@@ -3505,12 +3518,14 @@ var init_rbac = __esmMin((() => {
 			"spk:draft",
 			"spk:submit",
 			"design:final_check",
-			"production:view_queue"
+			"production:view_queue",
+			"payroll:view_own"
 		],
 		PRODUCTION: [
 			"dashboard:own",
 			"production:view_queue",
-			"production:update"
+			"production:update",
+			"payroll:view_own"
 		],
 		INVENTORY_QC: [
 			"dashboard:own",
@@ -3518,12 +3533,14 @@ var init_rbac = __esmMin((() => {
 			"inventory:manage",
 			"qc:manage",
 			"pickup:manage",
-			"whatsapp:send"
+			"whatsapp:send",
+			"payroll:view_own"
 		],
 		FIELD_TEAM: [
 			"dashboard:own",
 			"field:view",
-			"field:update"
+			"field:update",
+			"payroll:view_own"
 		]
 	};
 }));
@@ -3703,10 +3720,4133 @@ function validatePurchaseOrderInput(input) {
 	return null;
 }
 var init_procurement = __esmMin((() => {}));
+// src/lib/config-registry.ts
+function getConfigDefinition(key) {
+	return DEFINITIONS_BY_KEY.get(key);
+}
+/**
+* Kontrol akses domain konfigurasi di backend.
+* Saat ini hanya OWNER yang memegang config:view/config:draft/config:publish.
+*/
+function canAccessConfigDomain(roles, domain) {
+	if (rolesHavePermission(roles, "config:view") || rolesHavePermission(roles, "settings:manage")) return true;
+	if (domain === "payroll" || domain === "hr") return rolesHavePermission(roles, "payroll:manage") || rolesHavePermission(roles, "hr:manage");
+	return false;
+}
+function validateConfigValue(def, value) {
+	if (def.lockedGuardrail && def.validation.requiredTrue && value !== true) return {
+		ok: false,
+		error: `Guardrail wajib "${def.label}" (${def.key}) dikunci sistem dan tidak dapat dinonaktifkan.`
+	};
+	switch (def.valueType) {
+		case "boolean":
+			if (typeof value !== "boolean") return {
+				ok: false,
+				error: "Nilai harus berupa boolean (true/false)."
+			};
+			if (def.validation.requiredTrue && value !== true) return {
+				ok: false,
+				error: "Pengaturan wajib ini tidak boleh bernilai false."
+			};
+			return {
+				ok: true,
+				value
+			};
+		case "integer": {
+			const n = typeof value === "number" ? value : Number(value);
+			if (!Number.isFinite(n) || !Number.isInteger(n)) return {
+				ok: false,
+				error: "Nilai harus berupa bilangan bulat."
+			};
+			if (def.validation.min !== void 0 && n < def.validation.min) return {
+				ok: false,
+				error: `Nilai minimal ${def.validation.min}.`
+			};
+			if (def.validation.max !== void 0 && n > def.validation.max) return {
+				ok: false,
+				error: `Nilai maksimal ${def.validation.max}.`
+			};
+			return {
+				ok: true,
+				value: n
+			};
+		}
+		case "decimal": {
+			const n = typeof value === "number" ? value : Number(value);
+			if (!Number.isFinite(n)) return {
+				ok: false,
+				error: "Nilai harus berupa angka valid."
+			};
+			if (def.validation.min !== void 0 && n < def.validation.min) return {
+				ok: false,
+				error: `Nilai minimal ${def.validation.min}.`
+			};
+			if (def.validation.max !== void 0 && n > def.validation.max) return {
+				ok: false,
+				error: `Nilai maksimal ${def.validation.max}.`
+			};
+			return {
+				ok: true,
+				value: Math.round(n * 1e4) / 1e4
+			};
+		}
+		case "string":
+		case "time": {
+			if (typeof value !== "string") return {
+				ok: false,
+				error: "Nilai harus berupa teks."
+			};
+			const trimmed = value.trim();
+			if (FORBIDDEN_SCRIPT_PATTERN.test(trimmed)) return {
+				ok: false,
+				error: "Input mengandung pola skrip berbahaya yang ditolak sistem."
+			};
+			if (def.validation.minLength !== void 0 && trimmed.length < def.validation.minLength) return {
+				ok: false,
+				error: `Minimal ${def.validation.minLength} karakter.`
+			};
+			if (def.validation.maxLength !== void 0 && trimmed.length > def.validation.maxLength) return {
+				ok: false,
+				error: `Maksimal ${def.validation.maxLength} karakter.`
+			};
+			if (def.validation.pattern) {
+				if (!new RegExp(def.validation.pattern).test(trimmed)) return {
+					ok: false,
+					error: "Format nilai tidak sesuai ketentuan."
+				};
+			}
+			return {
+				ok: true,
+				value: trimmed
+			};
+		}
+		case "enum":
+			if (typeof value !== "string" || !def.validation.enumValues?.includes(value)) return {
+				ok: false,
+				error: `Pilihan tidak valid. Nilai yang diizinkan: ${(def.validation.enumValues ?? []).join(", ")}.`
+			};
+			return {
+				ok: true,
+				value
+			};
+		case "string_list": {
+			if (!Array.isArray(value)) return {
+				ok: false,
+				error: "Nilai harus berupa daftar teks."
+			};
+			const maxItems = def.validation.maxItems ?? 100;
+			if (value.length > maxItems) return {
+				ok: false,
+				error: `Maksimal ${maxItems} item.`
+			};
+			const cleaned = [];
+			for (const item of value) {
+				if (typeof item !== "string") return {
+					ok: false,
+					error: "Setiap item harus berupa teks."
+				};
+				const trimmed = item.trim();
+				if (FORBIDDEN_SCRIPT_PATTERN.test(trimmed)) return {
+					ok: false,
+					error: "Daftar mengandung pola skrip berbahaya."
+				};
+				if (trimmed) cleaned.push(trimmed.slice(0, 200));
+			}
+			return {
+				ok: true,
+				value: cleaned
+			};
+		}
+		case "json": return {
+			ok: false,
+			error: "Tipe json bebas tidak didukung tanpa skema khusus."
+		};
+	}
+}
+function matchesScope(version, ctx) {
+	const companyId = ctx.companyId ?? "default";
+	if (version.scope_type === "global") return true;
+	if (version.company_id !== companyId) return false;
+	if (version.scope_type === "company") return true;
+	if (version.scope_type === "location") return Boolean(ctx.locationId) && version.location_id === ctx.locationId;
+	if (version.scope_type === "department") return Boolean(ctx.departmentId) && version.scope_id === ctx.departmentId;
+	if (version.scope_type === "grade") return Boolean(ctx.gradeId) && version.scope_id === ctx.gradeId;
+	return false;
+}
+/**
+* Resolusi konfigurasi deterministik:
+* system_default -> company -> location -> department -> grade
+* hanya memakai versi berstatus `published` dan aktif pada tanggal `at`.
+*/
+function resolveEffectiveConfig(key, versions, ctx = {}) {
+	const def = getConfigDefinition(key);
+	if (!def) throw new Error(`Config key tidak terdaftar di registry: ${key}`);
+	const atMs = ctx.at ? new Date(ctx.at).getTime() : Date.now();
+	const candidates = versions.filter((v) => {
+		if (v.config_key !== key || v.status !== "published") return false;
+		const fromMs = new Date(v.effective_from).getTime();
+		const untilMs = v.effective_until ? new Date(v.effective_until).getTime() : Number.POSITIVE_INFINITY;
+		if (!Number.isFinite(fromMs) || fromMs > atMs || atMs >= untilMs) return false;
+		return matchesScope(v, ctx);
+	});
+	for (const scope of SCOPE_PRECEDENCE) {
+		const matched = candidates.filter((v) => v.scope_type === scope).sort((a, b) => {
+			const diffFrom = new Date(b.effective_from).getTime() - new Date(a.effective_from).getTime();
+			return diffFrom !== 0 ? diffFrom : b.version_number - a.version_number;
+		})[0];
+		if (matched) return {
+			key,
+			value: matched.value_json,
+			source: matched.scope_type,
+			versionId: matched.id,
+			versionNumber: matched.version_number,
+			effectiveFrom: matched.effective_from
+		};
+	}
+	return {
+		key,
+		value: def.defaultValue,
+		source: "system_default",
+		versionId: null,
+		versionNumber: 0,
+		effectiveFrom: null
+	};
+}
+function fnv1a32(input, seed) {
+	let h = seed >>> 0;
+	for (let i = 0; i < input.length; i += 1) {
+		h ^= input.charCodeAt(i);
+		h = Math.imul(h, 16777619) >>> 0;
+	}
+	return h.toString(16).padStart(8, "0");
+}
+/** Hash deterministik 64-bit murni JS agar config-registry aman di browser & server. */
+function hashConfigValue(value) {
+	const serialized = JSON.stringify(value ?? null);
+	return `${fnv1a32(serialized, 0x811c9dc5)}${fnv1a32(serialized, 0x9e3779b9)}`;
+}
+function computeConfigDiff(before, after) {
+	const beforeHash = hashConfigValue(before);
+	const afterHash = hashConfigValue(after);
+	return {
+		changed: beforeHash !== afterHash,
+		before,
+		after,
+		beforeHash,
+		afterHash
+	};
+}
+function checkEffectiveWindowOverlap(candidate, existingPublished) {
+	const cStart = new Date(candidate.effective_from).getTime();
+	const cEnd = candidate.effective_until ? new Date(candidate.effective_until).getTime() : Number.POSITIVE_INFINITY;
+	for (const row of existingPublished) {
+		if (row.id === candidate.id || row.status !== "published") continue;
+		if (row.config_key !== candidate.config_key || row.company_id !== candidate.company_id || row.location_id !== candidate.location_id || row.scope_type !== candidate.scope_type || row.scope_id !== candidate.scope_id) continue;
+		const rStart = new Date(row.effective_from).getTime();
+		const rEnd = row.effective_until ? new Date(row.effective_until).getTime() : Number.POSITIVE_INFINITY;
+		if (rStart === cStart || rStart > cStart && rStart < cEnd || cStart > rStart && cStart < rEnd) return row;
+	}
+	return null;
+}
+function checkPublishEligibility(input) {
+	const { def, draft, roles, existingPublished } = input;
+	if (def.lockedGuardrail) return {
+		ok: false,
+		status: 403,
+		error: `Pengaturan "${def.label}" adalah guardrail wajib sistem dan tidak boleh diubah dari Control Center.`
+	};
+	if (!def.allowedScopes.includes(draft.scope_type)) return {
+		ok: false,
+		status: 400,
+		error: `Scope "${draft.scope_type}" tidak diizinkan untuk ${def.key}.`
+	};
+	const valueCheck = validateConfigValue(def, draft.value_json);
+	if (!valueCheck.ok) return {
+		ok: false,
+		status: 400,
+		error: valueCheck.error
+	};
+	if (def.riskLevel === "critical") {
+		if (!rolesHavePermission(roles, "config:approve_critical")) return {
+			ok: false,
+			status: 403,
+			error: "Konfigurasi berisiko CRITICAL memerlukan izin config:approve_critical."
+		};
+		if (!draft.reason.trim() || draft.reason.trim().length < 5) return {
+			ok: false,
+			status: 400,
+			error: "Perubahan CRITICAL wajib menyertakan alasan minimal 5 karakter."
+		};
+		if (!draft.source_document.trim()) return {
+			ok: false,
+			status: 400,
+			error: "Perubahan CRITICAL wajib menyertakan nomor/URL dokumen sumber resmi."
+		};
+	} else if (def.riskLevel === "high") {
+		if (!rolesHavePermission(roles, "config:publish")) return {
+			ok: false,
+			status: 403,
+			error: "Izin config:publish diperlukan."
+		};
+		if (!draft.reason.trim() || draft.reason.trim().length < 5) return {
+			ok: false,
+			status: 400,
+			error: "Perubahan HIGH wajib menyertakan alasan minimal 5 karakter."
+		};
+	} else if (!rolesHavePermission(roles, "config:publish")) return {
+		ok: false,
+		status: 403,
+		error: "Izin config:publish diperlukan."
+	};
+	const overlap = checkEffectiveWindowOverlap(draft, existingPublished);
+	if (overlap && new Date(overlap.effective_from).getTime() === new Date(draft.effective_from).getTime()) return {
+		ok: false,
+		status: 409,
+		error: `Tanggal efektif bertabrakan dengan versi aktif v${overlap.version_number} (${overlap.effective_from}). Gunakan tanggal efektif berbeda.`
+	};
+	return { ok: true };
+}
+/**
+* Simulasi dampak read-only sebelum publish (Bab 57).
+* Tidak pernah mengubah pesanan, invoice, stok, atau payroll nyata.
+*/
+function simulateConfigImpact(input) {
+	const sampleOrder = input.sampleOrderTotal ?? 5e5;
+	const sampleSalary = input.sampleBaseSalary ?? 3533412;
+	const examples = [];
+	let summary = "Perubahan berlaku untuk transaksi/proses baru sesuai tanggal efektif.";
+	if (input.key === "billing.dp_min_percent") {
+		const bPct = Number(input.before) || 0;
+		const aPct = Number(input.after) || 0;
+		examples.push({
+			label: `DP minimum untuk order Rp${sampleOrder.toLocaleString("id-ID")}`,
+			before: `Rp${Math.round(sampleOrder * bPct / 100).toLocaleString("id-ID")} (${bPct}%)`,
+			after: `Rp${Math.round(sampleOrder * aPct / 100).toLocaleString("id-ID")} (${aPct}%)`
+		});
+		summary = "Hanya memengaruhi order baru; order & DP yang sudah tercatat tidak berubah.";
+	} else if (input.key === "payroll.overtime_divisor") {
+		const bDiv = Math.max(1, Number(input.before) || 173);
+		const aDiv = Math.max(1, Number(input.after) || 173);
+		examples.push({
+			label: `Upah sejam lembur (gaji dasar Rp${sampleSalary.toLocaleString("id-ID")})`,
+			before: `Rp${Math.round(sampleSalary / bDiv).toLocaleString("id-ID")}/jam`,
+			after: `Rp${Math.round(sampleSalary / aDiv).toLocaleString("id-ID")}/jam`
+		});
+		summary = "Hanya berlaku untuk periode payroll baru sesuai tanggal efektif; payroll terkunci tetap utuh.";
+	} else if (input.key === "payroll.tenure_increase_rate_pct") {
+		const bRate = Number(input.before) || 0;
+		const aRate = Number(input.after) || 0;
+		examples.push({
+			label: `Usulan kenaikan 1 tahun masa kerja (gaji Rp${sampleSalary.toLocaleString("id-ID")})`,
+			before: `+Rp${Math.round(sampleSalary * bRate / 100).toLocaleString("id-ID")} (${bRate}%)`,
+			after: `+Rp${Math.round(sampleSalary * aRate / 100).toLocaleString("id-ID")} (${aRate}%)`
+		});
+		summary = "Menjadi usulan pada siklus review berikutnya dan tetap memerlukan persetujuan manusia.";
+	} else if (input.key === "billing.reminder_days_before_due") {
+		examples.push({
+			label: "Jadwal reminder otomatis",
+			before: `H-${String(input.before)} sebelum jatuh tempo`,
+			after: `H-${String(input.after)} sebelum jatuh tempo`
+		});
+		summary = "Tidak langsung mengirim ulang reminder lama secara massal tanpa preview & konfirmasi.";
+	} else examples.push({
+		label: input.key,
+		before: String(input.before ?? "-"),
+		after: String(input.after ?? "-")
+	});
+	return {
+		summary,
+		appliesToExistingTransactions: false,
+		examples
+	};
+}
+/** Export backup konfigurasi non-secret saja (Bab 56). */
+function extractNonSecretConfigExport(definitions, versions) {
+	const safeDefKeys = new Set(definitions.filter((d) => !d.sensitive).map((d) => d.key));
+	return {
+		exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+		definitions: definitions.filter((d) => !d.sensitive),
+		publishedVersions: versions.filter((v) => safeDefKeys.has(v.config_key) && v.status === "published")
+	};
+}
+var UNSUPPORTED_CAPABILITIES, CONFIG_DEFINITIONS, DEFINITIONS_BY_KEY, FORBIDDEN_SCRIPT_PATTERN, SCOPE_PRECEDENCE, VersionedConfigCache;
+var init_config_registry = __esmMin((() => {
+	init_rbac();
+	UNSUPPORTED_CAPABILITIES = [
+		{
+			id: "new_payment_provider",
+			area: "Integrasi",
+			title: "Tambah payment gateway baru (di luar Midtrans / transfer manual)",
+			reason: "Belum didukung — perlu pengembangan adaptor API, verifikasi signature webhook, dan uji idempotency."
+		},
+		{
+			id: "custom_code_formula",
+			area: "Rule Builder",
+			title: "Menjalankan JavaScript, SQL, HTML bebas, atau webhook arbitrer",
+			reason: "Dilarang demi keamanan. Gunakan Rule Builder allowlist deterministik."
+		},
+		{
+			id: "fingerprint_hardware",
+			area: "HR & Absensi",
+			title: "Integrasi langsung mesin fingerprint merek tertentu",
+			reason: "Belum didukung — perlu pengembangan adaptor impor/API perangkat setelah modul absensi aktif."
+		},
+		{
+			id: "auto_bank_payout",
+			area: "Payroll",
+			title: "Auto-transfer payroll langsung ke rekening karyawan",
+			reason: "Belum didukung — payroll tetap memerlukan preview, approval, lock periode, dan bukti transfer manual."
+		},
+		{
+			id: "wa_business_webhook_auto",
+			area: "Notifikasi",
+			title: "Template resmi Meta WhatsApp Business & automasi penuh multi-kanal",
+			reason: "Belum didukung penuh — perlu persetujuan template Meta dan secret provider di server."
+		}
+	];
+	CONFIG_DEFINITIONS = [
+		{
+			key: "company.name",
+			domain: "company",
+			label: "Nama Badan Usaha / Studio",
+			valueType: "string",
+			defaultValue: "in.torma",
+			validation: {
+				minLength: 2,
+				maxLength: 100
+			},
+			allowedScopes: ["company"],
+			riskLevel: "low",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Nama resmi studio yang muncul pada nota, invoice, dan portal pelanggan.",
+			helpText: "Perubahan berlaku langsung untuk dokumen baru; snapshot lama tidak berubah."
+		},
+		{
+			key: "company.timezone",
+			domain: "company",
+			label: "Zona Waktu Operasional",
+			valueType: "enum",
+			defaultValue: "Asia/Pontianak",
+			validation: { enumValues: [
+				"Asia/Pontianak",
+				"Asia/Jakarta",
+				"Asia/Makassar",
+				"Asia/Jayapura"
+			] },
+			allowedScopes: ["company", "location"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Zona waktu tampilan deadline, absensi, dan laporan cabang.",
+			helpText: "Database tetap menyimpan timestamp dalam UTC."
+		},
+		{
+			key: "company.operating_hours_label",
+			domain: "company",
+			label: "Jam Operasional Studio",
+			valueType: "string",
+			defaultValue: "Senin–Sabtu, 08:30–17:30 WIB",
+			validation: {
+				minLength: 4,
+				maxLength: 120
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "low",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Teks jam buka yang ditampilkan ke pelanggan.",
+			helpText: "Dapat diatur berbeda per cabang."
+		},
+		{
+			key: "billing.dp_min_percent",
+			domain: "billing",
+			label: "Persentase DP Minimum",
+			valueType: "integer",
+			defaultValue: 50,
+			validation: {
+				min: 0,
+				max: 100
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Persentase uang muka minimum sebelum pesanan dapat dilepas ke produksi.",
+			unit: "%",
+			helpText: "0% hanya berlaku bila perusahaan mengizinkan termin kredit yang disetujui."
+		},
+		{
+			key: "billing.payment_terms_days",
+			domain: "billing",
+			label: "Termin Jatuh Tempo Default",
+			valueType: "integer",
+			defaultValue: 7,
+			validation: {
+				min: 0,
+				max: 90
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Jumlah hari jatuh tempo invoice untuk pelanggan termin.",
+			unit: "hari",
+			helpText: "Invoice yang sudah terbit tetap menyimpan tanggal jatuh tempo aslinya."
+		},
+		{
+			key: "billing.reminder_days_before_due",
+			domain: "billing",
+			label: "Reminder Sebelum Jatuh Tempo",
+			valueType: "integer",
+			defaultValue: 2,
+			validation: {
+				min: 0,
+				max: 30
+			},
+			allowedScopes: ["company"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "H-berapa hari reminder penagihan sopan dibuat sebelum jatuh tempo.",
+			unit: "hari",
+			helpText: "Perubahan tidak langsung mengirim ulang reminder lama secara massal."
+		},
+		{
+			key: "billing.max_discount_percent_admin",
+			domain: "billing",
+			label: "Batas Diskon Maksimum Admin",
+			valueType: "integer",
+			defaultValue: 10,
+			validation: {
+				min: 0,
+				max: 50
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "high",
+			requiresApproval: true,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Diskon di atas batas ini memerlukan persetujuan Owner.",
+			unit: "%",
+			helpText: "Perubahan berisiko tinggi: wajib alasan & audit."
+		},
+		{
+			key: "order.sla_warning_hours",
+			domain: "order",
+			label: "Ambang Peringatan SLA",
+			valueType: "integer",
+			defaultValue: 72,
+			validation: {
+				min: 6,
+				max: 720
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Batas jam menjelang deadline ketika desain belum siap diberi peringatan.",
+			unit: "jam",
+			helpText: "Contoh: 72 jam = 3 hari sebelum target selesai."
+		},
+		{
+			key: "order.sla_critical_hours",
+			domain: "order",
+			label: "Ambang Kritis Verifikasi SLA",
+			valueType: "integer",
+			defaultValue: 24,
+			validation: {
+				min: 1,
+				max: 168
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Batas jam menjelang deadline ketika antrean verifikasi masuk prioritas kritis.",
+			unit: "jam",
+			helpText: "Harus lebih kecil dari ambang peringatan SLA."
+		},
+		{
+			key: "design.default_revision_quota",
+			domain: "design",
+			label: "Kuota Revisi Proof Default",
+			valueType: "integer",
+			defaultValue: 3,
+			validation: {
+				min: 0,
+				max: 20
+			},
+			allowedScopes: ["company"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Jumlah revisi desain default pada tautan ACC baru.",
+			unit: "kali",
+			helpText: "Proof yang sudah terbit tetap memakai kuota snapshot awalnya."
+		},
+		{
+			key: "production.daily_capacity",
+			domain: "production",
+			label: "Kapasitas Pesanan Harian Studio",
+			valueType: "integer",
+			defaultValue: 6,
+			validation: {
+				min: 1,
+				max: 500
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Acuan jumlah pesanan/SPK per hari untuk estimasi antrean & express.",
+			unit: "order/hari",
+			helpText: "Dapat dibedakan per cabang."
+		},
+		{
+			key: "inventory.reorder_lead_days",
+			domain: "inventory",
+			label: "Lead Time Restock Default",
+			valueType: "integer",
+			defaultValue: 3,
+			validation: {
+				min: 0,
+				max: 60
+			},
+			allowedScopes: ["company", "location"],
+			riskLevel: "low",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Estimasi waktu kedatangan bahan default bila pemasok belum memiliki nilai sendiri.",
+			unit: "hari",
+			helpText: "Dipakai untuk saran restock dan peringatan stok menipis."
+		},
+		{
+			key: "notifications.quiet_hours_start",
+			domain: "notifications",
+			label: "Mulai Jam Tenang Notifikasi",
+			valueType: "time",
+			defaultValue: "21:00",
+			validation: { pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+			allowedScopes: ["company", "location"],
+			riskLevel: "low",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Jam mulai penahanan push/pengingat non-darurat.",
+			helpText: "Format 24 jam HH:mm."
+		},
+		{
+			key: "notifications.quiet_hours_end",
+			domain: "notifications",
+			label: "Selesai Jam Tenang Notifikasi",
+			valueType: "time",
+			defaultValue: "07:00",
+			validation: { pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+			allowedScopes: ["company", "location"],
+			riskLevel: "low",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Jam berakhirnya penahanan notifikasi.",
+			helpText: "Format 24 jam HH:mm."
+		},
+		{
+			key: "hr.late_tolerance_minutes",
+			domain: "hr",
+			label: "Toleransi Keterlambatan Absensi",
+			valueType: "integer",
+			defaultValue: 10,
+			validation: {
+				min: 0,
+				max: 60
+			},
+			allowedScopes: [
+				"company",
+				"location",
+				"department"
+			],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Batas menit toleransi sebelum status kehadiran ditandai terlambat.",
+			unit: "menit",
+			helpText: "Keterlambatan tidak otomatis menjadi potongan gaji."
+		},
+		{
+			key: "hr.salary_review_cycle_months",
+			domain: "hr",
+			label: "Siklus Review Gaji Berkala",
+			valueType: "integer",
+			defaultValue: 12,
+			validation: {
+				min: 3,
+				max: 24
+			},
+			allowedScopes: ["company"],
+			riskLevel: "high",
+			requiresApproval: true,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Interval peninjauan struktur & skala upah, masa kerja, dan performa.",
+			unit: "bulan",
+			helpText: "Hanya menghasilkan usulan review; perubahan gaji tetap butuh approval."
+		},
+		{
+			key: "payroll.tenure_increase_rate_pct",
+			domain: "payroll",
+			label: "Tarif Kenaikan Masa Kerja / Tahun",
+			valueType: "decimal",
+			defaultValue: 1.5,
+			validation: {
+				min: 0,
+				max: 10
+			},
+			allowedScopes: ["company", "grade"],
+			riskLevel: "high",
+			requiresApproval: true,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Contoh kebijakan internal untuk usulan kenaikan per tahun masa kerja penuh.",
+			unit: "%",
+			helpText: "Bukan angka wajib UU; berlaku sebagai usulan dan hanya untuk periode baru."
+		},
+		{
+			key: "payroll.tenure_increase_cap_pct",
+			domain: "payroll",
+			label: "Batas Akumulasi Kenaikan Masa Kerja",
+			valueType: "decimal",
+			defaultValue: 10,
+			validation: {
+				min: 0,
+				max: 50
+			},
+			allowedScopes: ["company", "grade"],
+			riskLevel: "high",
+			requiresApproval: true,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Batas akumulasi kenaikan masa kerja dalam grade yang sama.",
+			unit: "%",
+			helpText: "Mencegah gaji keluar dari rentang grade tanpa promosi."
+		},
+		{
+			key: "payroll.max_cycle_increase_pct",
+			domain: "payroll",
+			label: "Batas Maksimal Kenaikan per Siklus",
+			valueType: "decimal",
+			defaultValue: 5,
+			validation: {
+				min: 0,
+				max: 30
+			},
+			allowedScopes: ["company"],
+			riskLevel: "high",
+			requiresApproval: true,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Batas gabungan usulan kenaikan masa kerja + merit sebelum promosi/penyesuaian hukum.",
+			unit: "%",
+			helpText: "Penyesuaian upah minimum wajib diproses terpisah."
+		},
+		{
+			key: "payroll.overtime_divisor",
+			domain: "payroll",
+			label: "Pembagi Upah Sejam Lembur",
+			valueType: "integer",
+			defaultValue: 173,
+			validation: {
+				min: 100,
+				max: 250
+			},
+			allowedScopes: ["company"],
+			riskLevel: "critical",
+			requiresApproval: true,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Pembagi bulanan (upah pokok + tunjangan tetap) untuk menghitung upah lembur sejam.",
+			helpText: "Acuan UU 27/2026: 173. Perubahan wajib menyertakan nomor/URL dasar hukum resmi."
+		},
+		{
+			key: "payroll.micro_small_exception_verified",
+			domain: "payroll",
+			label: "Pengecualian Usaha Mikro/Kecil (Terverifikasi)",
+			valueType: "boolean",
+			defaultValue: false,
+			validation: {},
+			allowedScopes: ["company"],
+			riskLevel: "critical",
+			requiresApproval: true,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Default nonaktif. Hanya boleh diaktifkan setelah klasifikasi usaha & kesepakatan tertulis diverifikasi ahli.",
+			helpText: "Jangan mengaktifkan hanya karena badan usaha berbentuk CV."
+		},
+		{
+			key: "security.audit_log.enabled",
+			domain: "security",
+			label: "Audit Log Wajib",
+			valueType: "boolean",
+			defaultValue: true,
+			validation: { requiredTrue: true },
+			allowedScopes: ["global"],
+			riskLevel: "critical",
+			requiresApproval: true,
+			lockedGuardrail: true,
+			sensitive: false,
+			editableWithoutDeploy: false,
+			description: "Mencatat seluruh aksi sensitif (harga, pembayaran, proof, QC, stok, role, konfigurasi).",
+			helpText: "Dikunci sistem — tidak dapat dinonaktifkan oleh siapa pun."
+		},
+		{
+			key: "security.proof_approval_gate.enabled",
+			domain: "security",
+			label: "Gerbang Persetujuan Proof Wajib",
+			valueType: "boolean",
+			defaultValue: true,
+			validation: { requiredTrue: true },
+			allowedScopes: ["global"],
+			riskLevel: "critical",
+			requiresApproval: true,
+			lockedGuardrail: true,
+			sensitive: false,
+			editableWithoutDeploy: false,
+			description: "Menolak penyelesaian SPK bila proof terbaru masih menunggu atau revisi.",
+			helpText: "Dikunci sistem — tidak dapat dinonaktifkan melalui workflow/settings."
+		},
+		{
+			key: "payroll.enforce_legal_minimum",
+			domain: "security",
+			label: "Validasi Upah Minimum Wajib",
+			valueType: "boolean",
+			defaultValue: true,
+			validation: { requiredTrue: true },
+			allowedScopes: ["global"],
+			riskLevel: "critical",
+			requiresApproval: true,
+			lockedGuardrail: true,
+			sensitive: false,
+			editableWithoutDeploy: false,
+			description: "Memblokir payroll yang berada di bawah UMK/UMP lokasi kerja yang berlaku.",
+			helpText: "Dikunci sistem — tidak dapat dimatikan dari Owner Control Center."
+		}
+	];
+	DEFINITIONS_BY_KEY = new Map(CONFIG_DEFINITIONS.map((def) => [def.key, def]));
+	FORBIDDEN_SCRIPT_PATTERN = /<\s*script\b|javascript:|eval\s*\(|new\s+Function\b/i;
+	SCOPE_PRECEDENCE = [
+		"grade",
+		"department",
+		"location",
+		"company",
+		"global"
+	];
+	VersionedConfigCache = class {
+		constructor() {
+			this.epoch = 0;
+			this.entries = /* @__PURE__ */ new Map();
+		}
+		getVersionEpoch() {
+			return this.epoch;
+		}
+		invalidate() {
+			this.epoch += 1;
+			this.entries.clear();
+		}
+		resolve(key, versions, ctx = {}) {
+			const cacheKey = JSON.stringify({
+				key,
+				companyId: ctx.companyId ?? "default",
+				locationId: ctx.locationId ?? "",
+				departmentId: ctx.departmentId ?? "",
+				gradeId: ctx.gradeId ?? "",
+				at: ctx.at ? new Date(ctx.at).toISOString().slice(0, 13) : "now"
+			});
+			const hit = this.entries.get(cacheKey);
+			if (hit && hit.epoch === this.epoch) return hit.result;
+			const result = resolveEffectiveConfig(key, versions, ctx);
+			this.entries.set(cacheKey, {
+				epoch: this.epoch,
+				result
+			});
+			return result;
+		}
+	};
+}));
+// src/lib/payroll-engine.ts
+function toIntRupiah(value) {
+	if (!Number.isFinite(value)) return 0;
+	return Math.round(value);
+}
+/** Pilih aturan UMK/UMP aktif berdasarkan lokasi kerja & tanggal efektif. */
+function resolveMinimumWageRule(rules, regencyCode, effectiveDate, options) {
+	const sectorCode = options?.sectorCode ?? "";
+	const chosen = rules.filter((r) => {
+		if (r.regency_code !== regencyCode) return false;
+		if (r.sector_code && r.sector_code !== sectorCode) return false;
+		if (r.verification_status === "superseded") return false;
+		if (r.valid_from > effectiveDate) return false;
+		if (r.valid_to && r.valid_to < effectiveDate) return false;
+		return true;
+	}).sort((a, b) => {
+		if (a.verification_status !== b.verification_status) return a.verification_status === "verified" ? -1 : 1;
+		return b.valid_from.localeCompare(a.valid_from);
+	})[0] ?? null;
+	if (!chosen) return {
+		rule: null,
+		status: "MISSING"
+	};
+	if (chosen.verification_status !== "verified") return {
+		rule: options?.requireVerified ? null : chosen,
+		status: "NEEDS_VERIFICATION"
+	};
+	return {
+		rule: chosen,
+		status: "OK"
+	};
+}
+/** Validasi aturan hukum UMK/UMP sebelum dipublikasikan sebagai `verified`. */
+function validateWageMinimumRulePublish(rule) {
+	if (!rule.regency_code?.trim() || !rule.regency_name?.trim()) return {
+		ok: false,
+		error: "Kode dan nama kabupaten/kota wajib diisi."
+	};
+	if (!Number.isInteger(rule.amount) || (rule.amount ?? -1) < 0) return {
+		ok: false,
+		error: "Nominal upah minimum harus berupa integer rupiah (>= 0)."
+	};
+	if (!rule.valid_from || !/^\d{4}-\d{2}-\d{2}$/.test(rule.valid_from)) return {
+		ok: false,
+		error: "Tanggal mulai berlaku wajib format YYYY-MM-DD."
+	};
+	if (rule.valid_to && rule.valid_to < rule.valid_from) return {
+		ok: false,
+		error: "Tanggal akhir berlaku tidak boleh lebih awal dari valid_from."
+	};
+	if (rule.verification_status === "verified") {
+		if (!rule.decree_number?.trim()) return {
+			ok: false,
+			error: "Status verified wajib menyertakan nomor SK Gubernur (decree_number)."
+		};
+		if (!rule.source_document_url?.trim()) return {
+			ok: false,
+			error: "Status verified wajib menyertakan tautan/referensi dokumen sumber resmi."
+		};
+	}
+	return { ok: true };
+}
+function completedMonthsBetween(startDate, asOfDate) {
+	const s = /* @__PURE__ */ new Date(`${startDate}T00:00:00+07:00`);
+	const a = /* @__PURE__ */ new Date(`${asOfDate}T00:00:00+07:00`);
+	if (Number.isNaN(s.getTime()) || Number.isNaN(a.getTime()) || a < s) return 0;
+	let months = (a.getUTCFullYear() - s.getUTCFullYear()) * 12 + (a.getUTCMonth() - s.getUTCMonth());
+	if (a.getUTCDate() < s.getUTCDate()) months -= 1;
+	return Math.max(0, months);
+}
+function validateEmploymentRules(input) {
+	if (input.employmentType === "PKWT" && input.hasProbationFlag) return {
+		ok: false,
+		code: "PKWT_PROBATION_FORBIDDEN",
+		error: "PKWT tidak boleh memiliki masa percobaan (batal demi hukum)."
+	};
+	if (input.employmentType === "PKWTT" && input.hasProbationFlag) {
+		if (!input.hasWrittenContract) return {
+			ok: false,
+			code: "PROBATION_DOC_MISSING",
+			error: "Masa percobaan PKWTT wajib dicantumkan secara tertulis."
+		};
+		if ((input.probationMonths ?? 0) > 3) return {
+			ok: false,
+			code: "PROBATION_DURATION_EXCEEDED",
+			error: "Masa percobaan PKWTT maksimal 3 bulan."
+		};
+		if (input.positionSalary && input.probationSalary !== void 0) {
+			const min75 = Math.ceil(input.positionSalary * .75);
+			if (input.probationSalary < min75) return {
+				ok: false,
+				code: "PROBATION_SALARY_BELOW_75PCT",
+				error: `Upah masa percobaan minimal 75% dari upah jabatan (Rp${min75.toLocaleString("id-ID")}).`
+			};
+		}
+		if (input.applicableMinimumWage !== void 0 && input.probationSalary !== void 0 && input.probationSalary < input.applicableMinimumWage) return {
+			ok: false,
+			code: "PROBATION_SALARY_BELOW_UMK",
+			error: `Upah masa percobaan tidak boleh di bawah upah minimum (Rp${input.applicableMinimumWage.toLocaleString("id-ID")}).`
+		};
+		if (input.socialSecurityEnrolled === false) return {
+			ok: false,
+			code: "PROBATION_BPJS_MISSING",
+			error: "Pekerja dalam masa percobaan tetap wajib terdaftar jaminan sosial."
+		};
+	}
+	if (input.employmentType === "APPRENTICESHIP") {
+		const app = input.apprenticeship;
+		if (!app || !app.hasWrittenAgreement) return {
+			ok: false,
+			code: "APPRENTICESHIP_AGREEMENT_MISSING",
+			error: "Status pemagangan tidak boleh disahkan tanpa perjanjian pemagangan tertulis."
+		};
+		if (!app.hasMentor) return {
+			ok: false,
+			code: "APPRENTICESHIP_MENTOR_MISSING",
+			error: "Program pemagangan wajib memiliki mentor."
+		};
+		if (!app.hasAllowance) return {
+			ok: false,
+			code: "APPRENTICESHIP_ALLOWANCE_MISSING",
+			error: "Peserta pemagangan wajib menerima uang saku."
+		};
+		if (!app.hasWorkAccidentAndDeathCoverage) return {
+			ok: false,
+			code: "APPRENTICESHIP_COVERAGE_MISSING",
+			error: "Peserta pemagangan wajib dilindungi jaminan kecelakaan kerja & kematian."
+		};
+		if (app.durationMonths > 6) return {
+			ok: false,
+			code: "APPRENTICESHIP_DURATION_EXCEEDED",
+			error: "Durasi pemagangan maksimal 6 bulan sesuai ketentuan acuan."
+		};
+	}
+	return { ok: true };
+}
+/**
+* Validasi kelayakan upah minimum:
+* - Masa kerja < 12 bulan: hanya upah pokok + tunjangan tetap yang dihitung.
+*   Tunjangan tidak tetap (uang makan/transport hadir) TIDAK boleh menutup kekurangan UMK.
+* - Jika ada komponen tidak tetap dan aturan UU mengharuskan pokok >= UMK,
+*   set `requireBasicAtLeastMinimum: true`.
+* - Masa kerja >= 12 bulan: mengarahkan ke struktur & skala upah (grade band).
+*/
+function validateMinimumWage(input) {
+	if (!input.minimumRule) return {
+		validationType: "LEGAL_MINIMUM_VALIDATION",
+		ok: false,
+		code: "UMK_RULE_MISSING",
+		countedAmount: toIntRupiah(input.basicSalary + input.fixedAllowances),
+		minimumRequired: 0,
+		shortfall: 0,
+		message: "Aturan UMK/UMP untuk lokasi kerja dan periode ini belum tersedia."
+	};
+	const verificationWarning = input.minimumRule.verification_status !== "verified" ? "NEEDS_VERIFICATION: nilai UMK masih draft dan wajib dicocokkan dengan SK Gubernur resmi." : void 0;
+	if (input.tenureMonths >= 12) {
+		if (!input.grade) return {
+			validationType: "INTERNAL_PAY_SCALE_VALIDATION",
+			ok: false,
+			code: "SALARY_GRADE_REQUIRED",
+			countedAmount: toIntRupiah(input.basicSalary + input.fixedAllowances),
+			minimumRequired: input.minimumRule.amount,
+			shortfall: 0,
+			message: "Pekerja masa kerja >= 1 tahun wajib dipetakan ke grade & struktur/skala upah perusahaan.",
+			verificationWarning
+		};
+		const band = (input.gradeBands ?? DEFAULT_GRADE_BANDS).find((b) => b.grade === input.grade);
+		if (!band) return {
+			validationType: "INTERNAL_PAY_SCALE_VALIDATION",
+			ok: false,
+			code: "SALARY_GRADE_UNKNOWN",
+			countedAmount: toIntRupiah(input.basicSalary + input.fixedAllowances),
+			minimumRequired: input.minimumRule.amount,
+			shortfall: 0,
+			message: `Grade "${input.grade}" tidak terdaftar dalam struktur skala upah.`,
+			verificationWarning
+		};
+		const minBand = toIntRupiah(input.minimumRule.amount * band.minMultiplier);
+		const maxBand = toIntRupiah(input.minimumRule.amount * band.maxMultiplier);
+		const base = toIntRupiah(input.basicSalary + input.fixedAllowances);
+		if (base < minBand) return {
+			validationType: "INTERNAL_PAY_SCALE_VALIDATION",
+			ok: false,
+			code: "PAY_SCALE_BELOW_BAND",
+			countedAmount: base,
+			minimumRequired: minBand,
+			shortfall: minBand - base,
+			message: `Upah tetap di bawah batas bawah band ${band.grade} (kurang Rp${(minBand - base).toLocaleString("id-ID")}).`,
+			verificationWarning
+		};
+		if (base > maxBand) return {
+			validationType: "INTERNAL_PAY_SCALE_VALIDATION",
+			ok: true,
+			code: "PAY_SCALE_ABOVE_BAND_WARN",
+			countedAmount: base,
+			minimumRequired: minBand,
+			shortfall: 0,
+			message: `Upah tetap melampaui batas atas band ${band.grade} (Rp${maxBand.toLocaleString("id-ID")}); tinjau promosi grade.`,
+			verificationWarning
+		};
+		return {
+			validationType: "INTERNAL_PAY_SCALE_VALIDATION",
+			ok: true,
+			code: "OK",
+			countedAmount: base,
+			minimumRequired: minBand,
+			shortfall: 0,
+			message: `Sesuai struktur skala upah band ${band.grade}.`,
+			verificationWarning
+		};
+	}
+	if (input.microSmallVerifiedException) return {
+		validationType: "LEGAL_MINIMUM_VALIDATION",
+		ok: true,
+		code: "MICRO_SMALL_EXCEPTION_VERIFIED",
+		countedAmount: toIntRupiah(input.basicSalary + input.fixedAllowances),
+		minimumRequired: input.minimumRule.amount,
+		shortfall: 0,
+		message: "Menggunakan pengecualian usaha mikro/kecil yang telah diverifikasi tertulis.",
+		verificationWarning
+	};
+	const counted = input.requireBasicAtLeastMinimum && input.nonFixedAllowances > 0 ? toIntRupiah(input.basicSalary) : toIntRupiah(input.basicSalary + input.fixedAllowances);
+	if (counted < input.minimumRule.amount) {
+		const shortfall = input.minimumRule.amount - counted;
+		return {
+			validationType: "LEGAL_MINIMUM_VALIDATION",
+			ok: false,
+			code: "UPAH_MINIMUM_SHORTFALL",
+			countedAmount: counted,
+			minimumRequired: input.minimumRule.amount,
+			shortfall,
+			message: `UPAH_MINIMUM_SHORTFALL: ${input.requireBasicAtLeastMinimum && input.nonFixedAllowances > 0 ? "upah pokok" : "upah pokok + tunjangan tetap"} kurang Rp${shortfall.toLocaleString("id-ID")} dari ${input.minimumRule.minimum_type} ${input.minimumRule.regency_name} yang berlaku.`,
+			verificationWarning
+		};
+	}
+	return {
+		validationType: "LEGAL_MINIMUM_VALIDATION",
+		ok: true,
+		code: "OK",
+		countedAmount: counted,
+		minimumRequired: input.minimumRule.amount,
+		shortfall: 0,
+		message: `Memenuhi ${input.minimumRule.minimum_type} ${input.minimumRule.regency_name}.`,
+		verificationWarning
+	};
+}
+/** Lembur sesuai UU 27/2026: hanya jam berstatus APPROVED_AND_VERIFIED. */
+function calculateLegalOvertime(input) {
+	const policy = input.policy ?? DEFAULT_SALARY_POLICY;
+	const hourlyRate = toIntRupiah(Math.max(0, toIntRupiah(input.basicSalary + input.fixedAllowances)) / Math.max(1, policy.overtimeDivisor));
+	let eligibleHours = 0;
+	let excludedHours = 0;
+	let firstHourPay = 0;
+	let extraHoursPay = 0;
+	let dailyOverLimit = false;
+	for (const entry of input.entries) {
+		const h = Math.max(0, Number(entry.hours) || 0);
+		if (entry.status !== "APPROVED_AND_VERIFIED") {
+			excludedHours += h;
+			continue;
+		}
+		if (h > 4) dailyOverLimit = true;
+		eligibleHours += h;
+		const first = Math.min(1, h);
+		const rest = Math.max(0, h - 1);
+		firstHourPay += toIntRupiah(first * hourlyRate * policy.overtimeFirstHourMultiplier);
+		extraHoursPay += toIntRupiah(rest * hourlyRate * policy.overtimeNextHourMultiplier);
+	}
+	let warning;
+	if (dailyOverLimit) warning = "Terdapat entri lembur > 4 jam/hari; periksa batas ketentuan lembur.";
+	else if (eligibleHours > 18) warning = "Total lembur > 18 jam/minggu; periksa batas ketentuan lembur.";
+	return {
+		hourlyRate,
+		eligibleHours,
+		excludedHours,
+		firstHourPay,
+		extraHoursPay,
+		totalOvertimePay: firstHourPay + extraHoursPay,
+		warning
+	};
+}
+/**
+* Hitung komponen payroll satu karyawan (tanpa auto-deduct cuti/sakit berhak upah).
+* Porsi iuran pemberi kerja dipisahkan dari potongan pekerja.
+*/
+function calculatePayrollItem(input) {
+	const workDays = Math.max(1, input.workingDaysInPeriod ?? 25);
+	const unpaidDays = Math.max(0, input.unpaidAbsentDaysVerified ?? 0);
+	const unpaidAbsenceDeduction = unpaidDays > 0 ? toIntRupiah((input.basicSalary + input.fixedAllowances) / workDays * unpaidDays) : 0;
+	const grossPay = toIntRupiah(input.basicSalary + input.fixedAllowances + input.nonFixedAllowancesEarned + input.overtimePay + input.approvedCommission + input.approvedBonus + (input.otherEarnings ?? 0) + (input.approvedAdjustments ?? 0));
+	const employeeDeductions = toIntRupiah(input.employeeSocialSecurityShare + input.incomeTaxWithholding + input.authorizedLoanRepayment + (input.otherLawfulDeductions ?? 0) + unpaidAbsenceDeduction);
+	const takeHomePay = grossPay - employeeDeductions;
+	const employerTotalCost = toIntRupiah(grossPay + input.employerSocialSecurityShare + (input.otherEmployerCosts ?? 0));
+	return {
+		employeeId: input.employeeId,
+		periodKey: input.periodKey,
+		grossPay,
+		employeeDeductions,
+		takeHomePay,
+		employerTotalCost,
+		bonusAmount: toIntRupiah(input.approvedBonus),
+		thrSeparateAmount: toIntRupiah(input.thrSeparateAmount ?? 0),
+		unpaidAbsenceDeduction,
+		paidLeaveDeducted: false,
+		policyVersion: input.policyVersion ?? "v3-default"
+	};
+}
+/** Lindungi periode payroll yang sudah dikunci dari perubahan langsung (Bab 36.6). */
+function assertPayrollEditable(status) {
+	if (status === "LOCKED" || status === "PAYMENT_PROCESSING" || status === "PAID") return {
+		ok: false,
+		error: `Periode payroll berstatus ${status} terkunci. Gunakan adjustment periode berikutnya atau proses REOPENED_WITH_APPROVAL dengan audit.`
+	};
+	return { ok: true };
+}
+var SAMPLE_KALBAR_UMK_2027, DEFAULT_GRADE_BANDS, DEFAULT_SALARY_POLICY;
+var init_payroll_engine = __esmMin((() => {
+	SAMPLE_KALBAR_UMK_2027 = [
+		{
+			id: "umk-6102-2027",
+			country_code: "ID",
+			province_code: "61",
+			province_name: "Kalimantan Barat",
+			regency_code: "6102",
+			regency_name: "Kabupaten Mempawah",
+			minimum_type: "UMK",
+			sector_code: "",
+			amount: 3533412,
+			valid_from: "2027-01-01",
+			valid_to: "2027-12-31",
+			decree_number: "",
+			source_document_url: "",
+			verification_status: "draft"
+		},
+		{
+			id: "umk-6104-2027",
+			country_code: "ID",
+			province_code: "61",
+			province_name: "Kalimantan Barat",
+			regency_code: "6104",
+			regency_name: "Kabupaten Ketapang",
+			minimum_type: "UMK",
+			sector_code: "",
+			amount: 3837128,
+			valid_from: "2027-01-01",
+			valid_to: "2027-12-31",
+			decree_number: "",
+			source_document_url: "",
+			verification_status: "draft"
+		},
+		{
+			id: "umk-6171-2027",
+			country_code: "ID",
+			province_code: "61",
+			province_name: "Kalimantan Barat",
+			regency_code: "6171",
+			regency_name: "Kota Pontianak",
+			minimum_type: "UMK",
+			sector_code: "",
+			amount: 3481574,
+			valid_from: "2027-01-01",
+			valid_to: "2027-12-31",
+			decree_number: "",
+			source_document_url: "",
+			verification_status: "draft"
+		},
+		{
+			id: "umk-6112-2027",
+			country_code: "ID",
+			province_code: "61",
+			province_name: "Kalimantan Barat",
+			regency_code: "6112",
+			regency_name: "Kabupaten Kubu Raya",
+			minimum_type: "UMK",
+			sector_code: "",
+			amount: 3367918,
+			valid_from: "2027-01-01",
+			valid_to: "2027-12-31",
+			decree_number: "",
+			source_document_url: "",
+			verification_status: "draft"
+		},
+		{
+			id: "umk-6101-2027",
+			country_code: "ID",
+			province_code: "61",
+			province_name: "Kalimantan Barat",
+			regency_code: "6101",
+			regency_name: "Kabupaten Sambas",
+			minimum_type: "UMK",
+			sector_code: "",
+			amount: 3455833,
+			valid_from: "2027-01-01",
+			valid_to: "2027-12-31",
+			decree_number: "",
+			source_document_url: "",
+			verification_status: "draft"
+		},
+		{
+			id: "umk-6172-2027",
+			country_code: "ID",
+			province_code: "61",
+			province_name: "Kalimantan Barat",
+			regency_code: "6172",
+			regency_name: "Kota Singkawang",
+			minimum_type: "UMK",
+			sector_code: "",
+			amount: 3563682,
+			valid_from: "2027-01-01",
+			valid_to: "2027-12-31",
+			decree_number: "",
+			source_document_url: "",
+			verification_status: "draft"
+		}
+	];
+	DEFAULT_GRADE_BANDS = [
+		{
+			grade: "G1",
+			label: "Support",
+			minMultiplier: 1,
+			maxMultiplier: 1.05
+		},
+		{
+			grade: "G2",
+			label: "Junior",
+			minMultiplier: 1.05,
+			maxMultiplier: 1.12
+		},
+		{
+			grade: "G3",
+			label: "Skilled",
+			minMultiplier: 1.12,
+			maxMultiplier: 1.22
+		},
+		{
+			grade: "G4",
+			label: "Senior/Specialist",
+			minMultiplier: 1.22,
+			maxMultiplier: 1.4
+		},
+		{
+			grade: "G5",
+			label: "Team Lead",
+			minMultiplier: 1.4,
+			maxMultiplier: 1.6
+		},
+		{
+			grade: "G6",
+			label: "Supervisor/Manager",
+			minMultiplier: 1.6,
+			maxMultiplier: 1.9
+		}
+	];
+	DEFAULT_SALARY_POLICY = {
+		tenureRatePerYearPct: 1.5,
+		tenureCapPct: 10,
+		performanceRatesPct: {
+			A: 3.5,
+			B: 2.5,
+			C: .5,
+			D: 0
+		},
+		maxCycleIncreasePct: 5,
+		overtimeDivisor: 173,
+		overtimeFirstHourMultiplier: 1.5,
+		overtimeNextHourMultiplier: 2
+	};
+}));
+// server/lib/config-store.ts
+/**
+* Versioned Configuration Registry & UMK Repository (Blueprint v4 Bab 49, 53, 55, 56).
+*
+* - Mendukung PostgreSQL (termasuk PGlite uji via sqlOverride) dan cadangan JSON lokal.
+* - Tidak pernah menyimpan secret/password/token ke JSON konfigurasi.
+* - Setiap publish/rollback menulis `config_publish_events` dan `config_audit_logs`
+*   secara append-only lalu meng-invalidate VersionedConfigCache.
+*/
+var config_store_exports = /* @__PURE__ */ __exportAll({
+	configRepo: () => configRepo,
+	ensureConfigSchema: () => ensureConfigSchema
+});
+async function ensureConfigSchema(sql) {
+	await sql.query(`create table if not exists config_definitions (
+    key text primary key,
+    domain text not null,
+    value_type text not null check (
+      value_type in ('string', 'integer', 'decimal', 'boolean', 'enum', 'time', 'json', 'string_list')
+    ),
+    default_json jsonb not null default 'null'::jsonb,
+    validation_json jsonb not null default '{}'::jsonb,
+    allowed_scopes jsonb not null default '["global","company"]'::jsonb,
+    risk_level text not null check (risk_level in ('low', 'medium', 'high', 'critical')),
+    requires_approval boolean not null default false,
+    locked_guardrail boolean not null default false,
+    sensitive boolean not null default false,
+    editable_without_deploy boolean not null default true,
+    description text not null default '',
+    help_text text not null default '',
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create index if not exists config_definitions_domain_idx on config_definitions (domain)`);
+	await sql.query(`create table if not exists config_versions (
+    id text primary key,
+    config_key text not null references config_definitions(key),
+    company_id text not null default 'default',
+    location_id text not null default '',
+    scope_type text not null default 'company' check (
+      scope_type in ('global', 'company', 'location', 'department', 'grade')
+    ),
+    scope_id text not null default 'default',
+    value_json jsonb not null,
+    version_number integer not null check (version_number >= 1),
+    status text not null default 'draft' check (
+      status in ('draft', 'published', 'superseded', 'rolled_back')
+    ),
+    effective_from timestamptz not null default now(),
+    effective_until timestamptz,
+    reason text not null default '',
+    source_document text not null default '',
+    diff_json jsonb not null default '{}'::jsonb,
+    impact_summary_json jsonb not null default '{}'::jsonb,
+    rolled_back_from_id text,
+    created_by text not null,
+    approved_by text,
+    published_by text,
+    created_at timestamptz not null default now(),
+    approved_at timestamptz,
+    published_at timestamptz,
+    constraint config_versions_effective_window_check
+      check (effective_until is null or effective_until > effective_from)
+  )`);
+	await sql.query(`create unique index if not exists config_versions_scope_number_key
+      on config_versions (config_key, company_id, location_id, scope_type, scope_id, version_number)`);
+	await sql.query(`create index if not exists config_versions_lookup_idx
+      on config_versions (company_id, config_key, status, effective_from desc)`);
+	await sql.query(`create table if not exists config_change_requests (
+    id text primary key,
+    version_id text not null references config_versions(id),
+    config_key text not null references config_definitions(key),
+    status text not null default 'draft' check (
+      status in ('draft', 'pending_approval', 'approved', 'rejected', 'published', 'cancelled')
+    ),
+    reason text not null default '',
+    diff_json jsonb not null default '{}'::jsonb,
+    impact_summary_json jsonb not null default '{}'::jsonb,
+    requested_by text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists config_approvals (
+    id text primary key,
+    change_request_id text not null references config_change_requests(id),
+    approver text not null,
+    decision text not null check (decision in ('approved', 'rejected')),
+    comment text not null default '',
+    auth_context text not null default 'session',
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists config_publish_events (
+    id text primary key,
+    version_id text not null references config_versions(id),
+    config_key text not null references config_definitions(key),
+    event_type text not null check (event_type in ('published', 'rollback', 'superseded')),
+    actor text not null,
+    environment text not null default 'development',
+    outcome text not null default 'ok',
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists config_audit_logs (
+    id bigserial primary key,
+    config_key text not null,
+    version_id text,
+    action text not null,
+    actor text not null,
+    before_hash text not null default '',
+    after_hash text not null default '',
+    diff_json jsonb not null default '{}'::jsonb,
+    reason text not null default '',
+    correlation_id text not null default '',
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create index if not exists config_audit_logs_key_created_idx on config_audit_logs (config_key, created_at desc)`);
+	await sql.query(`create table if not exists wage_minimum_rules (
+    id text primary key,
+    country_code text not null default 'ID',
+    province_code text not null,
+    province_name text not null,
+    regency_code text not null,
+    regency_name text not null,
+    minimum_type text not null check (minimum_type in ('UMP', 'UMK', 'UMSP', 'UMSK')),
+    sector_code text not null default '',
+    amount bigint not null check (amount >= 0),
+    valid_from date not null,
+    valid_to date,
+    decree_number text not null default '',
+    source_document_url text not null default '',
+    verification_status text not null default 'draft' check (
+      verification_status in ('draft', 'verified', 'superseded')
+    ),
+    verified_by text,
+    verified_at timestamptz,
+    created_by text not null default 'system',
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    constraint wage_minimum_rules_window_check
+      check (valid_to is null or valid_to >= valid_from),
+    constraint wage_minimum_rules_verified_source_check
+      check (
+        verification_status <> 'verified'
+        or (length(btrim(decree_number)) > 0 and length(btrim(source_document_url)) > 0)
+      )
+  )`);
+	await sql.query(`create index if not exists wage_minimum_rules_lookup_idx
+      on wage_minimum_rules (regency_code, minimum_type, verification_status, valid_from desc)`);
+}
+async function seedConfigDefinitions(sql) {
+	for (const def of CONFIG_DEFINITIONS) await sql.query(`insert into config_definitions (
+         key, domain, value_type, default_json, validation_json, allowed_scopes,
+         risk_level, requires_approval, locked_guardrail, sensitive, editable_without_deploy,
+         description, help_text
+       ) values ($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb,$7,$8,$9,$10,$11,$12,$13)
+       on conflict (key) do update set
+         domain = excluded.domain,
+         value_type = excluded.value_type,
+         default_json = excluded.default_json,
+         validation_json = excluded.validation_json,
+         allowed_scopes = excluded.allowed_scopes,
+         risk_level = excluded.risk_level,
+         requires_approval = excluded.requires_approval,
+         locked_guardrail = excluded.locked_guardrail,
+         sensitive = excluded.sensitive,
+         editable_without_deploy = excluded.editable_without_deploy,
+         description = excluded.description,
+         help_text = excluded.help_text,
+         updated_at = now()`, [
+		def.key,
+		def.domain,
+		def.valueType,
+		JSON.stringify(def.defaultValue),
+		JSON.stringify(def.validation),
+		JSON.stringify(def.allowedScopes),
+		def.riskLevel,
+		def.requiresApproval,
+		def.lockedGuardrail,
+		def.sensitive,
+		def.editableWithoutDeploy,
+		def.description,
+		def.helpText
+	]);
+}
+function resolveLocalConfigPath() {
+	const overrideDir = (process.env.INTORMA_DATA_DIR || "").trim();
+	const dir = overrideDir ? path.resolve(overrideDir) : path.resolve(process.cwd(), ".data");
+	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+	return path.join(dir, "intorma-config.json");
+}
+function readLocalConfig() {
+	const file = resolveLocalConfigPath();
+	if (!fs.existsSync(file)) return {
+		versions: [],
+		publishEvents: [],
+		auditLogs: [],
+		wageRules: SAMPLE_KALBAR_UMK_2027.map((r) => ({ ...r }))
+	};
+	try {
+		const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+		return {
+			versions: Array.isArray(parsed.versions) ? parsed.versions : [],
+			publishEvents: Array.isArray(parsed.publishEvents) ? parsed.publishEvents : [],
+			auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+			wageRules: Array.isArray(parsed.wageRules) && parsed.wageRules.length > 0 ? parsed.wageRules : SAMPLE_KALBAR_UMK_2027.map((r) => ({ ...r }))
+		};
+	} catch {
+		return {
+			versions: [],
+			publishEvents: [],
+			auditLogs: [],
+			wageRules: SAMPLE_KALBAR_UMK_2027.map((r) => ({ ...r }))
+		};
+	}
+}
+function writeLocalConfig(state) {
+	const file = resolveLocalConfigPath();
+	const tmp = `${file}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+	fs.renameSync(tmp, file);
+}
+function mapVersionRow(row) {
+	return {
+		id: String(row.id),
+		config_key: String(row.config_key),
+		company_id: String(row.company_id ?? "default"),
+		location_id: String(row.location_id ?? ""),
+		scope_type: row.scope_type ?? "company",
+		scope_id: String(row.scope_id ?? "default"),
+		value_json: row.value_json,
+		version_number: Number(row.version_number ?? 1),
+		status: row.status,
+		effective_from: new Date(String(row.effective_from)).toISOString(),
+		effective_until: row.effective_until ? new Date(String(row.effective_until)).toISOString() : null,
+		reason: String(row.reason ?? ""),
+		source_document: String(row.source_document ?? ""),
+		diff_json: row.diff_json ?? {},
+		impact_summary_json: row.impact_summary_json ?? {},
+		rolled_back_from_id: row.rolled_back_from_id ? String(row.rolled_back_from_id) : null,
+		created_by: String(row.created_by ?? ""),
+		approved_by: row.approved_by ? String(row.approved_by) : null,
+		published_by: row.published_by ? String(row.published_by) : null,
+		created_at: new Date(String(row.created_at)).toISOString(),
+		approved_at: row.approved_at ? new Date(String(row.approved_at)).toISOString() : null,
+		published_at: row.published_at ? new Date(String(row.published_at)).toISOString() : null
+	};
+}
+function mapAuditRow(row) {
+	return {
+		id: String(row.id),
+		config_key: String(row.config_key),
+		version_id: row.version_id ? String(row.version_id) : null,
+		action: String(row.action),
+		actor: String(row.actor),
+		before_hash: String(row.before_hash ?? ""),
+		after_hash: String(row.after_hash ?? ""),
+		diff_json: row.diff_json ?? {},
+		reason: String(row.reason ?? ""),
+		correlation_id: String(row.correlation_id ?? ""),
+		created_at: new Date(String(row.created_at)).toISOString()
+	};
+}
+function mapWageRow(row) {
+	return {
+		id: String(row.id),
+		country_code: String(row.country_code ?? "ID"),
+		province_code: String(row.province_code),
+		province_name: String(row.province_name),
+		regency_code: String(row.regency_code),
+		regency_name: String(row.regency_name),
+		minimum_type: row.minimum_type,
+		sector_code: String(row.sector_code ?? ""),
+		amount: Number(row.amount),
+		valid_from: row.valid_from instanceof Date ? row.valid_from.toISOString().slice(0, 10) : String(row.valid_from).slice(0, 10),
+		valid_to: row.valid_to ? row.valid_to instanceof Date ? row.valid_to.toISOString().slice(0, 10) : String(row.valid_to).slice(0, 10) : null,
+		decree_number: String(row.decree_number ?? ""),
+		source_document_url: String(row.source_document_url ?? ""),
+		verification_status: row.verification_status,
+		verified_by: row.verified_by ? String(row.verified_by) : null,
+		verified_at: row.verified_at ? new Date(String(row.verified_at)).toISOString() : null
+	};
+}
+async function listAllVersions() {
+	const sql = await getReadyPgSql();
+	if (!sql) return readLocalConfig().versions;
+	await ensureConfigSchema(sql);
+	return (await sql.query("select * from config_versions order by config_key asc, version_number desc")).map(mapVersionRow);
+}
+var configCache, configRepo;
+var init_config_store = __esmMin((() => {
+	init_config_registry();
+	init_payroll_engine();
+	init_store();
+	configCache = new VersionedConfigCache();
+	configRepo = {
+		getCacheEpoch() {
+			return configCache.getVersionEpoch();
+		},
+		invalidateCache() {
+			configCache.invalidate();
+		},
+		async resolveValue(key, ctx = {}) {
+			const versions = await listAllVersions();
+			return configCache.resolve(key, versions, ctx);
+		},
+		async getSnapshot(roles, ctx = {}) {
+			const visibleDefs = CONFIG_DEFINITIONS.filter((d) => canAccessConfigDomain(roles, d.domain));
+			const visibleKeys = new Set(visibleDefs.map((d) => d.key));
+			const sql = await getReadyPgSql();
+			let allVersions;
+			let auditLogs;
+			let wageRules;
+			if (!sql) {
+				const local = readLocalConfig();
+				allVersions = local.versions;
+				auditLogs = local.auditLogs.slice(0, 100);
+				wageRules = local.wageRules;
+			} else {
+				await ensureConfigSchema(sql);
+				await seedConfigDefinitions(sql);
+				const [vRows, aRows, wRows] = await Promise.all([
+					sql.query("select * from config_versions order by created_at desc limit 500"),
+					sql.query("select * from config_audit_logs order by created_at desc limit 100"),
+					sql.query("select * from wage_minimum_rules order by regency_code asc, valid_from desc")
+				]);
+				allVersions = vRows.map(mapVersionRow);
+				auditLogs = aRows.map(mapAuditRow);
+				wageRules = wRows.length > 0 ? wRows.map(mapWageRow) : SAMPLE_KALBAR_UMK_2027.map((r) => ({ ...r }));
+			}
+			const effective = {};
+			for (const def of visibleDefs) effective[def.key] = resolveEffectiveConfig(def.key, allVersions, ctx);
+			return {
+				cacheEpoch: configCache.getVersionEpoch(),
+				definitions: visibleDefs,
+				effective,
+				versions: allVersions.filter((v) => visibleKeys.has(v.config_key)),
+				auditLogs: auditLogs.filter((a) => visibleKeys.has(a.config_key) || a.config_key.startsWith("wage_rule.")),
+				wageRules,
+				unsupportedCapabilities: UNSUPPORTED_CAPABILITIES
+			};
+		},
+		async createDraft(input) {
+			const def = getConfigDefinition(input.key);
+			if (!def) return {
+				ok: false,
+				status: 400,
+				error: `Konfigurasi "${input.key}" belum didukung — perlu pengembangan schema registry.`
+			};
+			if (!canAccessConfigDomain(input.roles, def.domain)) return {
+				ok: false,
+				status: 403,
+				error: "Akses ditolak untuk domain konfigurasi ini."
+			};
+			if (def.lockedGuardrail) return {
+				ok: false,
+				status: 403,
+				error: `Guardrail wajib "${def.label}" dikunci sistem dan tidak dapat diubah dari Owner Control Center.`
+			};
+			const scopeType = input.scopeType ?? def.allowedScopes[0] ?? "company";
+			if (!def.allowedScopes.includes(scopeType)) return {
+				ok: false,
+				status: 400,
+				error: `Scope "${scopeType}" tidak diizinkan untuk ${def.key}.`
+			};
+			const valueCheck = validateConfigValue(def, input.value);
+			if (!valueCheck.ok) return {
+				ok: false,
+				status: 400,
+				error: valueCheck.error
+			};
+			const companyId = (input.companyId ?? "default").trim() || "default";
+			const locationId = scopeType === "location" ? (input.locationId ?? "").trim() : "";
+			const scopeId = scopeType === "location" ? locationId || "default" : (input.scopeId ?? companyId).trim() || "default";
+			if (scopeType === "location" && !locationId) return {
+				ok: false,
+				status: 400,
+				error: "locationId wajib diisi untuk scope location."
+			};
+			const effectiveFrom = input.effectiveFrom ? new Date(input.effectiveFrom).toISOString() : (/* @__PURE__ */ new Date()).toISOString();
+			const effectiveUntil = input.effectiveUntil ? new Date(input.effectiveUntil).toISOString() : null;
+			if (Number.isNaN(new Date(effectiveFrom).getTime())) return {
+				ok: false,
+				status: 400,
+				error: "Tanggal efektif tidak valid."
+			};
+			if (effectiveUntil && new Date(effectiveUntil).getTime() <= new Date(effectiveFrom).getTime()) return {
+				ok: false,
+				status: 400,
+				error: "effectiveUntil harus setelah effectiveFrom."
+			};
+			const versions = await listAllVersions();
+			const currentResolved = resolveEffectiveConfig(def.key, versions, {
+				companyId,
+				locationId: locationId || void 0,
+				departmentId: scopeType === "department" ? scopeId : void 0,
+				gradeId: scopeType === "grade" ? scopeId : void 0,
+				at: effectiveFrom
+			});
+			const diff = computeConfigDiff(currentResolved.value, valueCheck.value);
+			const impact = simulateConfigImpact({
+				key: def.key,
+				before: currentResolved.value,
+				after: valueCheck.value
+			});
+			const maxVersion = versions.filter((v) => v.config_key === def.key && v.company_id === companyId && v.location_id === locationId && v.scope_type === scopeType && v.scope_id === scopeId).reduce((m, v) => Math.max(m, v.version_number), 0);
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const draft = {
+				id: `cfg-${crypto.randomUUID()}`,
+				config_key: def.key,
+				company_id: companyId,
+				location_id: locationId,
+				scope_type: scopeType,
+				scope_id: scopeId,
+				value_json: valueCheck.value,
+				version_number: maxVersion + 1,
+				status: "draft",
+				effective_from: effectiveFrom,
+				effective_until: effectiveUntil,
+				reason: String(input.reason ?? "").trim().slice(0, 500),
+				source_document: String(input.sourceDocument ?? "").trim().slice(0, 500),
+				diff_json: {
+					before: diff.before,
+					after: diff.after,
+					changed: diff.changed
+				},
+				impact_summary_json: impact,
+				rolled_back_from_id: null,
+				created_by: input.actor,
+				approved_by: null,
+				published_by: null,
+				created_at: now,
+				approved_at: null,
+				published_at: null
+			};
+			const auditEntry = {
+				id: `ca-${crypto.randomUUID()}`,
+				config_key: def.key,
+				version_id: draft.id,
+				action: "CONFIG_DRAFT_CREATED",
+				actor: input.actor,
+				before_hash: diff.beforeHash,
+				after_hash: diff.afterHash,
+				diff_json: draft.diff_json,
+				reason: draft.reason,
+				correlation_id: crypto.randomBytes(6).toString("hex"),
+				created_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const local = readLocalConfig();
+				local.versions.unshift(draft);
+				local.auditLogs.unshift(auditEntry);
+				writeLocalConfig(local);
+				return {
+					ok: true,
+					draft,
+					impact
+				};
+			}
+			await ensureConfigSchema(sql);
+			await seedConfigDefinitions(sql);
+			await sql.transaction(async (tx) => {
+				await tx.query(`insert into config_versions (
+           id, config_key, company_id, location_id, scope_type, scope_id,
+           value_json, version_number, status, effective_from, effective_until,
+           reason, source_document, diff_json, impact_summary_json, created_by
+         ) values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,'draft',$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15)`, [
+					draft.id,
+					draft.config_key,
+					draft.company_id,
+					draft.location_id,
+					draft.scope_type,
+					draft.scope_id,
+					JSON.stringify(draft.value_json),
+					draft.version_number,
+					draft.effective_from,
+					draft.effective_until,
+					draft.reason,
+					draft.source_document,
+					JSON.stringify(draft.diff_json),
+					JSON.stringify(draft.impact_summary_json),
+					draft.created_by
+				]);
+				await tx.query(`insert into config_audit_logs (
+           config_key, version_id, action, actor, before_hash, after_hash, diff_json, reason, correlation_id
+         ) values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)`, [
+					auditEntry.config_key,
+					auditEntry.version_id,
+					auditEntry.action,
+					auditEntry.actor,
+					auditEntry.before_hash,
+					auditEntry.after_hash,
+					JSON.stringify(auditEntry.diff_json),
+					auditEntry.reason,
+					auditEntry.correlation_id
+				]);
+			});
+			return {
+				ok: true,
+				draft,
+				impact
+			};
+		},
+		async publishVersion(input) {
+			const versions = await listAllVersions();
+			const draft = versions.find((v) => v.id === input.versionId);
+			if (!draft) return {
+				ok: false,
+				status: 404,
+				error: "Versi konfigurasi tidak ditemukan."
+			};
+			if (draft.status !== "draft") return {
+				ok: false,
+				status: 409,
+				error: `Hanya versi draft yang dapat dipublikasikan (status saat ini: ${draft.status}).`
+			};
+			const def = getConfigDefinition(draft.config_key);
+			if (!def) return {
+				ok: false,
+				status: 400,
+				error: "Definisi konfigurasi tidak dikenal."
+			};
+			const check = checkPublishEligibility({
+				def,
+				draft,
+				roles: input.roles,
+				existingPublished: versions.filter((v) => v.status === "published"),
+				actor: input.actor
+			});
+			if (!check.ok) return check;
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const updated = {
+				...draft,
+				status: "published",
+				approved_by: input.actor,
+				approved_at: now,
+				published_by: input.actor,
+				published_at: now
+			};
+			const diff = computeConfigDiff(draft.diff_json.before, draft.value_json);
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const local = readLocalConfig();
+				local.versions = local.versions.map((v) => v.id === updated.id ? updated : v);
+				local.publishEvents.unshift({
+					id: `pe-${crypto.randomUUID()}`,
+					version_id: updated.id,
+					config_key: updated.config_key,
+					event_type: "published",
+					actor: input.actor,
+					environment: input.environment ?? process.env.NODE_ENV ?? "development",
+					outcome: "ok",
+					created_at: now
+				});
+				local.auditLogs.unshift({
+					id: `ca-${crypto.randomUUID()}`,
+					config_key: updated.config_key,
+					version_id: updated.id,
+					action: "CONFIG_PUBLISHED",
+					actor: input.actor,
+					before_hash: diff.beforeHash,
+					after_hash: diff.afterHash,
+					diff_json: draft.diff_json,
+					reason: updated.reason,
+					correlation_id: crypto.randomBytes(6).toString("hex"),
+					created_at: now
+				});
+				writeLocalConfig(local);
+				configCache.invalidate();
+				return {
+					ok: true,
+					published: updated,
+					cacheEpoch: configCache.getVersionEpoch()
+				};
+			}
+			await ensureConfigSchema(sql);
+			await sql.transaction(async (tx) => {
+				await tx.query(`update config_versions
+            set status = 'published', approved_by = $2, approved_at = $3,
+                published_by = $2, published_at = $3
+          where id = $1 and status = 'draft'`, [
+					updated.id,
+					input.actor,
+					now
+				]);
+				await tx.query(`insert into config_publish_events (id, version_id, config_key, event_type, actor, environment, outcome)
+         values ($1,$2,$3,'published',$4,$5,'ok')`, [
+					`pe-${crypto.randomUUID()}`,
+					updated.id,
+					updated.config_key,
+					input.actor,
+					input.environment ?? process.env.NODE_ENV ?? "development"
+				]);
+				await tx.query(`insert into config_audit_logs (
+           config_key, version_id, action, actor, before_hash, after_hash, diff_json, reason, correlation_id
+         ) values ($1,$2,'CONFIG_PUBLISHED',$3,$4,$5,$6::jsonb,$7,$8)`, [
+					updated.config_key,
+					updated.id,
+					input.actor,
+					diff.beforeHash,
+					diff.afterHash,
+					JSON.stringify(draft.diff_json),
+					updated.reason,
+					crypto.randomBytes(6).toString("hex")
+				]);
+			});
+			configCache.invalidate();
+			return {
+				ok: true,
+				published: updated,
+				cacheEpoch: configCache.getVersionEpoch()
+			};
+		},
+		/**
+		* Rollback non-destruktif: membuat versi BARU yang mengembalikan nilai lama,
+		* tanpa menghapus histori perubahan dan tanpa mengubah transaksi lama.
+		*/
+		async rollbackToVersion(input) {
+			const versions = await listAllVersions();
+			const target = versions.find((v) => v.id === input.versionId);
+			if (!target) return {
+				ok: false,
+				status: 404,
+				error: "Versi target rollback tidak ditemukan."
+			};
+			if (target.status !== "published" && target.status !== "superseded") return {
+				ok: false,
+				status: 409,
+				error: "Rollback hanya dapat memulihkan versi yang pernah dipublikasikan."
+			};
+			const def = getConfigDefinition(target.config_key);
+			if (!def || def.lockedGuardrail) return {
+				ok: false,
+				status: 403,
+				error: "Pengaturan guardrail wajib tidak dapat di-rollback."
+			};
+			if (!canAccessConfigDomain(input.roles, def.domain)) return {
+				ok: false,
+				status: 403,
+				error: "Akses ditolak untuk rollback domain konfigurasi ini."
+			};
+			const reason = input.reason.trim();
+			if (reason.length < 5) return {
+				ok: false,
+				status: 400,
+				error: "Alasan rollback wajib diisi minimal 5 karakter."
+			};
+			const maxVersion = versions.filter((v) => v.config_key === target.config_key && v.company_id === target.company_id && v.location_id === target.location_id && v.scope_type === target.scope_type && v.scope_id === target.scope_id).reduce((m, v) => Math.max(m, v.version_number), 0);
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const restored = {
+				...target,
+				id: `cfg-${crypto.randomUUID()}`,
+				version_number: maxVersion + 1,
+				status: "published",
+				effective_from: now,
+				effective_until: null,
+				reason: `Rollback ke v${target.version_number}: ${reason}`,
+				rolled_back_from_id: target.id,
+				created_by: input.actor,
+				approved_by: input.actor,
+				published_by: input.actor,
+				created_at: now,
+				approved_at: now,
+				published_at: now,
+				diff_json: {
+					restoredFromVersion: target.version_number,
+					value: target.value_json
+				}
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const local = readLocalConfig();
+				local.versions.unshift(restored);
+				local.publishEvents.unshift({
+					id: `pe-${crypto.randomUUID()}`,
+					version_id: restored.id,
+					config_key: restored.config_key,
+					event_type: "rollback",
+					actor: input.actor,
+					environment: process.env.NODE_ENV ?? "development",
+					outcome: "ok",
+					created_at: now
+				});
+				local.auditLogs.unshift({
+					id: `ca-${crypto.randomUUID()}`,
+					config_key: restored.config_key,
+					version_id: restored.id,
+					action: "CONFIG_ROLLED_BACK",
+					actor: input.actor,
+					before_hash: "",
+					after_hash: hashConfigValue(restored.value_json),
+					diff_json: restored.diff_json,
+					reason: restored.reason,
+					correlation_id: crypto.randomBytes(6).toString("hex"),
+					created_at: now
+				});
+				writeLocalConfig(local);
+				configCache.invalidate();
+				return {
+					ok: true,
+					restored,
+					cacheEpoch: configCache.getVersionEpoch()
+				};
+			}
+			await ensureConfigSchema(sql);
+			await sql.transaction(async (tx) => {
+				await tx.query(`insert into config_versions (
+           id, config_key, company_id, location_id, scope_type, scope_id,
+           value_json, version_number, status, effective_from, effective_until,
+           reason, source_document, diff_json, impact_summary_json, rolled_back_from_id,
+           created_by, approved_by, published_by, approved_at, published_at
+         ) values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,'published',$9,null,$10,$11,$12::jsonb,$13::jsonb,$14,$15,$15,$15,$9,$9)`, [
+					restored.id,
+					restored.config_key,
+					restored.company_id,
+					restored.location_id,
+					restored.scope_type,
+					restored.scope_id,
+					JSON.stringify(restored.value_json),
+					restored.version_number,
+					now,
+					restored.reason,
+					restored.source_document,
+					JSON.stringify(restored.diff_json),
+					JSON.stringify(restored.impact_summary_json),
+					restored.rolled_back_from_id,
+					input.actor
+				]);
+				await tx.query(`insert into config_publish_events (id, version_id, config_key, event_type, actor, environment, outcome)
+         values ($1,$2,$3,'rollback',$4,$5,'ok')`, [
+					`pe-${crypto.randomUUID()}`,
+					restored.id,
+					restored.config_key,
+					input.actor,
+					process.env.NODE_ENV ?? "development"
+				]);
+				await tx.query(`insert into config_audit_logs (
+           config_key, version_id, action, actor, before_hash, after_hash, diff_json, reason, correlation_id
+         ) values ($1,$2,'CONFIG_ROLLED_BACK',$3,'',$4,$5::jsonb,$6,$7)`, [
+					restored.config_key,
+					restored.id,
+					input.actor,
+					hashConfigValue(restored.value_json),
+					JSON.stringify(restored.diff_json),
+					restored.reason,
+					crypto.randomBytes(6).toString("hex")
+				]);
+			});
+			configCache.invalidate();
+			return {
+				ok: true,
+				restored,
+				cacheEpoch: configCache.getVersionEpoch()
+			};
+		},
+		async listWageRules() {
+			const sql = await getReadyPgSql();
+			if (!sql) return readLocalConfig().wageRules;
+			await ensureConfigSchema(sql);
+			const rows = await sql.query("select * from wage_minimum_rules order by regency_code asc, valid_from desc");
+			return rows.length > 0 ? rows.map(mapWageRow) : SAMPLE_KALBAR_UMK_2027.map((r) => ({ ...r }));
+		},
+		async upsertWageRule(input, actor) {
+			const check = validateWageMinimumRulePublish(input);
+			if (!check.ok) return {
+				ok: false,
+				status: 400,
+				error: check.error
+			};
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const saved = {
+				...input,
+				id: input.id?.trim() || `umk-${input.regency_code}-${input.valid_from.slice(0, 4)}`,
+				verified_by: input.verification_status === "verified" ? actor : input.verified_by ?? null,
+				verified_at: input.verification_status === "verified" ? now : input.verified_at ?? null
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const local = readLocalConfig();
+				const idx = local.wageRules.findIndex((r) => r.id === saved.id);
+				if (idx >= 0) local.wageRules[idx] = saved;
+				else local.wageRules.push(saved);
+				local.auditLogs.unshift({
+					id: `ca-${crypto.randomUUID()}`,
+					config_key: `wage_rule.${saved.regency_code}`,
+					version_id: saved.id,
+					action: saved.verification_status === "verified" ? "WAGE_RULE_VERIFIED" : "WAGE_RULE_SAVED",
+					actor,
+					before_hash: "",
+					after_hash: hashConfigValue(saved),
+					diff_json: {
+						amount: saved.amount,
+						status: saved.verification_status,
+						decree_number: saved.decree_number
+					},
+					reason: saved.decree_number || "Draft UMK",
+					correlation_id: crypto.randomBytes(6).toString("hex"),
+					created_at: now
+				});
+				writeLocalConfig(local);
+				return {
+					ok: true,
+					rule: saved
+				};
+			}
+			await ensureConfigSchema(sql);
+			await sql.transaction(async (tx) => {
+				await tx.query(`insert into wage_minimum_rules (
+           id, country_code, province_code, province_name, regency_code, regency_name,
+           minimum_type, sector_code, amount, valid_from, valid_to, decree_number,
+           source_document_url, verification_status, verified_by, verified_at, created_by
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         on conflict (id) do update set
+           amount = excluded.amount,
+           valid_from = excluded.valid_from,
+           valid_to = excluded.valid_to,
+           decree_number = excluded.decree_number,
+           source_document_url = excluded.source_document_url,
+           verification_status = excluded.verification_status,
+           verified_by = excluded.verified_by,
+           verified_at = excluded.verified_at,
+           updated_at = now()`, [
+					saved.id,
+					saved.country_code || "ID",
+					saved.province_code,
+					saved.province_name,
+					saved.regency_code,
+					saved.regency_name,
+					saved.minimum_type,
+					saved.sector_code || "",
+					saved.amount,
+					saved.valid_from,
+					saved.valid_to,
+					saved.decree_number || "",
+					saved.source_document_url || "",
+					saved.verification_status,
+					saved.verified_by ?? null,
+					saved.verified_at ?? null,
+					actor
+				]);
+				await tx.query(`insert into config_audit_logs (
+           config_key, version_id, action, actor, before_hash, after_hash, diff_json, reason, correlation_id
+         ) values ($1,$2,$3,$4,'',$5,$6::jsonb,$7,$8)`, [
+					`wage_rule.${saved.regency_code}`,
+					saved.id,
+					saved.verification_status === "verified" ? "WAGE_RULE_VERIFIED" : "WAGE_RULE_SAVED",
+					actor,
+					hashConfigValue(saved),
+					JSON.stringify({
+						amount: saved.amount,
+						status: saved.verification_status,
+						decree_number: saved.decree_number
+					}),
+					saved.decree_number || "Draft UMK",
+					crypto.randomBytes(6).toString("hex")
+				]);
+			});
+			return {
+				ok: true,
+				rule: saved
+			};
+		},
+		async exportNonSecretConfig() {
+			const versions = await listAllVersions();
+			return extractNonSecretConfigExport(CONFIG_DEFINITIONS, versions);
+		}
+	};
+}));
+// src/lib/dp-payment.ts
+function computePaymentBalance(input) {
+	const totalAmount = typeof input.total === "number" && Number.isFinite(input.total) && input.total > 0 ? Math.round(input.total) : 0;
+	if (input.paid) return {
+		state: "PAID",
+		totalAmount,
+		dpAmount: totalAmount,
+		remainingAmount: 0,
+		paidPercent: totalAmount > 0 ? 100 : 0
+	};
+	const rawDp = typeof input.dpAmount === "number" && Number.isFinite(input.dpAmount) && input.dpAmount > 0 ? Math.round(input.dpAmount) : 0;
+	const dpAmount = totalAmount > 0 ? Math.min(rawDp, totalAmount) : rawDp;
+	const remainingAmount = Math.max(0, totalAmount - dpAmount);
+	if (totalAmount > 0 && dpAmount >= totalAmount) return {
+		state: "PAID",
+		totalAmount,
+		dpAmount: totalAmount,
+		remainingAmount: 0,
+		paidPercent: 100
+	};
+	if (dpAmount > 0) return {
+		state: "DP_PAID",
+		totalAmount,
+		dpAmount,
+		remainingAmount,
+		paidPercent: totalAmount > 0 ? Math.round(dpAmount / totalAmount * 100) : 0
+	};
+	return {
+		state: "UNPAID",
+		totalAmount,
+		dpAmount: 0,
+		remainingAmount: totalAmount,
+		paidPercent: 0
+	};
+}
+// server/lib/ops-store.ts
+/**
+* Operational Repository: HR/Absensi/Payroll Periods, Billing/AR Collection, dan System Incidents.
+*
+* - Mendukung PostgreSQL (termasuk PGlite uji) dan fallback JSON lokal (`intorma-ops.json`).
+* - Attendance events bersifat append-only (koreksi disimpan di `attendance_adjustments`).
+* - Periode payroll LOCKED menolak kalkulasi/edit ulang kecuali di-reopen dengan alasan + audit.
+* - Tidak menyimpan password/token/API key atau nomor telepon mentah dalam log insiden.
+*/
+var ops_store_exports = /* @__PURE__ */ __exportAll({
+	ensureOpsSchema: () => ensureOpsSchema,
+	opsRepo: () => opsRepo
+});
+function sanitizeText(raw, max = 500) {
+	return maskPhonesInText(String(raw ?? "").trim()).replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]").replace(/(password|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi, "$1=[REDACTED]").slice(0, max);
+}
+function resolveOpsFile() {
+	const override = (process.env.INTORMA_DATA_DIR || "").trim();
+	const dir = override ? path.resolve(override) : path.resolve(process.cwd(), ".data");
+	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+	return path.join(dir, "intorma-ops.json");
+}
+function emptyOpsState() {
+	return {
+		employees: [],
+		attendanceEvents: [],
+		attendanceAdjustments: [],
+		leaveRequests: [],
+		overtimeRequests: [],
+		payrollPeriods: [],
+		collectionCases: [],
+		collectionActivities: [],
+		incidents: [],
+		incidentUpdates: [],
+		issueReports: []
+	};
+}
+function readLocalOps() {
+	const file = resolveOpsFile();
+	if (!fs.existsSync(file)) return emptyOpsState();
+	try {
+		return {
+			...emptyOpsState(),
+			...JSON.parse(fs.readFileSync(file, "utf8"))
+		};
+	} catch {
+		return emptyOpsState();
+	}
+}
+function writeLocalOps(state) {
+	const file = resolveOpsFile();
+	const tmp = `${file}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+	fs.renameSync(tmp, file);
+}
+async function ensureOpsSchema(sql) {
+	await sql.query(`create table if not exists employees (
+    id text primary key,
+    employee_code text unique not null,
+    full_name text not null,
+    phone text not null default '',
+    department text not null default '',
+    position_title text not null default '',
+    job_grade text not null default 'G1',
+    work_location_id text not null default 'default',
+    regency_code text not null default '6172',
+    employment_type text not null check (employment_type in ('PKWTT', 'PKWT', 'DAILY', 'APPRENTICESHIP')),
+    employment_start_date date not null,
+    employment_end_date date,
+    has_probation_flag boolean not null default false,
+    probation_months integer not null default 0 check (probation_months >= 0 and probation_months <= 12),
+    has_written_contract boolean not null default true,
+    social_security_enrolled boolean not null default true,
+    apprenticeship_agreement_ref text not null default '',
+    apprenticeship_mentor text not null default '',
+    apprenticeship_has_allowance boolean not null default false,
+    apprenticeship_has_coverage boolean not null default false,
+    apprenticeship_duration_months integer not null default 0,
+    basic_salary bigint not null check (basic_salary >= 0),
+    fixed_allowances bigint not null default 0 check (fixed_allowances >= 0),
+    non_fixed_allowances bigint not null default 0 check (non_fixed_allowances >= 0),
+    active boolean not null default true,
+    created_by text not null default 'admin',
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists attendance_events (
+    id text primary key,
+    employee_id text not null references employees(id),
+    event_type text not null check (event_type in ('clock_in', 'clock_out')),
+    event_at timestamptz not null,
+    source text not null default 'app',
+    note text not null default '',
+    recorded_by text not null,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists attendance_adjustments (
+    id text primary key,
+    employee_id text not null references employees(id),
+    original_event_id text references attendance_events(id),
+    event_type text not null check (event_type in ('clock_in', 'clock_out')),
+    adjusted_event_at timestamptz not null,
+    reason text not null,
+    status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+    requested_by text not null,
+    approved_by text,
+    created_at timestamptz not null default now(),
+    decided_at timestamptz
+  )`);
+	await sql.query(`create table if not exists leave_requests (
+    id text primary key,
+    employee_id text not null references employees(id),
+    leave_type text not null check (leave_type in ('annual', 'sick', 'permit', 'unpaid')),
+    start_date date not null,
+    end_date date not null,
+    days integer not null check (days >= 1),
+    reason text not null default '',
+    status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+    requested_by text not null,
+    approved_by text,
+    created_at timestamptz not null default now(),
+    decided_at timestamptz
+  )`);
+	await sql.query(`create table if not exists overtime_requests (
+    id text primary key,
+    employee_id text not null references employees(id),
+    work_date date not null,
+    hours numeric(5,2) not null check (hours > 0 and hours <= 16),
+    reason text not null,
+    worker_consented boolean not null default false,
+    status text not null default 'PENDING' check (status in ('PENDING', 'APPROVED_AND_VERIFIED', 'REJECTED')),
+    requested_by text not null,
+    approved_by text,
+    created_at timestamptz not null default now(),
+    decided_at timestamptz
+  )`);
+	await sql.query(`create table if not exists payroll_periods (
+    period_key text primary key,
+    status text not null default 'DRAFT' check (
+      status in (
+        'DRAFT', 'CALCULATED', 'HR_REVIEW', 'FINANCE_REVIEW',
+        'OWNER_APPROVED', 'LOCKED', 'PAYMENT_PROCESSING', 'PAID', 'REOPENED_WITH_APPROVAL'
+      )
+    ),
+    snapshot_json jsonb not null default '{}'::jsonb,
+    total_gross bigint not null default 0,
+    total_deductions bigint not null default 0,
+    total_take_home bigint not null default 0,
+    total_employer_cost bigint not null default 0,
+    locked_by text,
+    locked_at timestamptz,
+    reopen_reason text not null default '',
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists collection_cases (
+    id text primary key,
+    order_code text unique not null,
+    status text not null default 'not_due' check (
+      status in ('not_due', 'due_soon', 'overdue', 'promise_to_pay', 'disputed', 'collection_hold', 'settled', 'written_off')
+    ),
+    due_date date,
+    promise_date date,
+    assigned_to text not null default '',
+    dispute_reason text not null default '',
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists collection_activities (
+    id text primary key,
+    case_id text not null references collection_cases(id),
+    order_code text not null,
+    channel text not null check (channel in ('wa', 'call', 'email', 'visit', 'internal')),
+    outcome text not null default '',
+    promise_date date,
+    note text not null default '',
+    actor text not null,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists system_incidents (
+    id text primary key,
+    title text not null,
+    module text not null default 'app',
+    severity text not null check (severity in ('P0', 'P1', 'P2', 'P3')),
+    status text not null default 'detected' check (
+      status in ('detected', 'acknowledged', 'assigned', 'investigating', 'mitigated', 'resolved', 'closed')
+    ),
+    correlation_id text not null default '',
+    summary text not null default '',
+    assigned_to text not null default '',
+    root_cause text not null default '',
+    mitigation text not null default '',
+    reported_by text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists incident_updates (
+    id text primary key,
+    incident_id text not null references system_incidents(id),
+    status text not null,
+    note text not null,
+    actor text not null,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists user_issue_reports (
+    id text primary key,
+    category text not null default 'bug',
+    module text not null default 'general',
+    description text not null,
+    correlation_id text not null default '',
+    reported_by text not null,
+    incident_id text references system_incidents(id),
+    created_at timestamptz not null default now()
+  )`);
+}
+function asDateStr(val) {
+	if (!val) return "";
+	if (val instanceof Date) return val.toISOString().slice(0, 10);
+	return String(val).slice(0, 10);
+}
+function asIsoStr(val) {
+	if (!val) return (/* @__PURE__ */ new Date()).toISOString();
+	return new Date(String(val)).toISOString();
+}
+var opsRepo;
+var init_ops_store = __esmMin((() => {
+	init_phone_mask();
+	init_payroll_engine();
+	init_store();
+	init_config_store();
+	opsRepo = {
+		async getHrSnapshot() {
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				return {
+					employees: s.employees,
+					attendanceEvents: s.attendanceEvents.slice(0, 100),
+					attendanceAdjustments: s.attendanceAdjustments.slice(0, 100),
+					leaveRequests: s.leaveRequests.slice(0, 100),
+					overtimeRequests: s.overtimeRequests.slice(0, 100),
+					payrollPeriods: s.payrollPeriods
+				};
+			}
+			await ensureOpsSchema(sql);
+			const [emps, evs, adjs, leaves, ots, periods] = await Promise.all([
+				sql.query("select * from employees order by employee_code asc"),
+				sql.query("select * from attendance_events order by event_at desc limit 100"),
+				sql.query("select * from attendance_adjustments order by created_at desc limit 100"),
+				sql.query("select * from leave_requests order by created_at desc limit 100"),
+				sql.query("select * from overtime_requests order by created_at desc limit 100"),
+				sql.query("select * from payroll_periods order by period_key desc limit 24")
+			]);
+			return {
+				employees: emps.map((r) => ({
+					...r,
+					employment_start_date: asDateStr(r.employment_start_date),
+					employment_end_date: r.employment_end_date ? asDateStr(r.employment_end_date) : null,
+					basic_salary: Number(r.basic_salary),
+					fixed_allowances: Number(r.fixed_allowances),
+					non_fixed_allowances: Number(r.non_fixed_allowances),
+					created_at: asIsoStr(r.created_at),
+					updated_at: asIsoStr(r.updated_at)
+				})),
+				attendanceEvents: evs.map((r) => ({
+					...r,
+					event_at: asIsoStr(r.event_at),
+					created_at: asIsoStr(r.created_at)
+				})),
+				attendanceAdjustments: adjs.map((r) => ({
+					...r,
+					adjusted_event_at: asIsoStr(r.adjusted_event_at),
+					created_at: asIsoStr(r.created_at),
+					decided_at: r.decided_at ? asIsoStr(r.decided_at) : null
+				})),
+				leaveRequests: leaves.map((r) => ({
+					...r,
+					start_date: asDateStr(r.start_date),
+					end_date: asDateStr(r.end_date),
+					days: Number(r.days),
+					created_at: asIsoStr(r.created_at),
+					decided_at: r.decided_at ? asIsoStr(r.decided_at) : null
+				})),
+				overtimeRequests: ots.map((r) => ({
+					...r,
+					work_date: asDateStr(r.work_date),
+					hours: Number(r.hours),
+					created_at: asIsoStr(r.created_at),
+					decided_at: r.decided_at ? asIsoStr(r.decided_at) : null
+				})),
+				payrollPeriods: periods.map((r) => ({
+					...r,
+					total_gross: Number(r.total_gross),
+					total_deductions: Number(r.total_deductions),
+					total_take_home: Number(r.total_take_home),
+					total_employer_cost: Number(r.total_employer_cost),
+					locked_at: r.locked_at ? asIsoStr(r.locked_at) : null,
+					updated_at: asIsoStr(r.updated_at)
+				}))
+			};
+		},
+		async createEmployee(input, actor) {
+			const minWage = resolveMinimumWageRule(await configRepo.listWageRules(), input.regency_code, input.employment_start_date);
+			const empCheck = validateEmploymentRules({
+				employmentType: input.employment_type,
+				hasProbationFlag: input.has_probation_flag,
+				probationMonths: input.probation_months,
+				hasWrittenContract: input.has_written_contract,
+				probationSalary: input.has_probation_flag ? input.basic_salary + input.fixed_allowances : void 0,
+				applicableMinimumWage: minWage.rule?.amount,
+				socialSecurityEnrolled: input.social_security_enrolled,
+				apprenticeship: input.employment_type === "APPRENTICESHIP" ? {
+					hasWrittenAgreement: Boolean(input.apprenticeship_agreement_ref.trim()),
+					hasMentor: Boolean(input.apprenticeship_mentor.trim()),
+					hasAllowance: input.apprenticeship_has_allowance,
+					hasWorkAccidentAndDeathCoverage: input.apprenticeship_has_coverage,
+					durationMonths: input.apprenticeship_duration_months
+				} : void 0
+			});
+			if (!empCheck.ok) return {
+				ok: false,
+				status: 400,
+				error: empCheck.error,
+				code: empCheck.code
+			};
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const emp = {
+				...input,
+				id: `emp-${crypto.randomUUID()}`,
+				active: true,
+				created_by: actor,
+				created_at: now,
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				if (s.employees.some((e) => e.employee_code === emp.employee_code)) return {
+					ok: false,
+					status: 409,
+					error: "Kode karyawan sudah terdaftar."
+				};
+				s.employees.push(emp);
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				try {
+					await sql.query(`insert into employees (
+             id, employee_code, full_name, phone, department, position_title, job_grade,
+             work_location_id, regency_code, employment_type, employment_start_date, employment_end_date,
+             has_probation_flag, probation_months, has_written_contract, social_security_enrolled,
+             apprenticeship_agreement_ref, apprenticeship_mentor, apprenticeship_has_allowance,
+             apprenticeship_has_coverage, apprenticeship_duration_months,
+             basic_salary, fixed_allowances, non_fixed_allowances, active, created_by
+           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,true,$25)`, [
+						emp.id,
+						emp.employee_code,
+						emp.full_name,
+						emp.phone,
+						emp.department,
+						emp.position_title,
+						emp.job_grade,
+						emp.work_location_id,
+						emp.regency_code,
+						emp.employment_type,
+						emp.employment_start_date,
+						emp.employment_end_date,
+						emp.has_probation_flag,
+						emp.probation_months,
+						emp.has_written_contract,
+						emp.social_security_enrolled,
+						emp.apprenticeship_agreement_ref,
+						emp.apprenticeship_mentor,
+						emp.apprenticeship_has_allowance,
+						emp.apprenticeship_has_coverage,
+						emp.apprenticeship_duration_months,
+						emp.basic_salary,
+						emp.fixed_allowances,
+						emp.non_fixed_allowances,
+						emp.created_by
+					]);
+				} catch (err) {
+					return {
+						ok: false,
+						status: 409,
+						error: err instanceof Error && /unique|duplicate/i.test(err.message) ? "Kode karyawan sudah terdaftar." : "Gagal menyimpan data karyawan."
+					};
+				}
+			}
+			await storeRepo.addAudit(actor, "EMPLOYEE_CREATED", emp.employee_code, `${emp.full_name} (${emp.employment_type})`);
+			return {
+				ok: true,
+				employee: emp
+			};
+		},
+		async recordAttendance(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const ev = {
+				id: `att-${crypto.randomUUID()}`,
+				employee_id: input.employeeId,
+				event_type: input.eventType,
+				event_at: input.eventAt ? new Date(input.eventAt).toISOString() : now,
+				source: input.source ?? "app",
+				note: sanitizeText(input.note ?? "", 200),
+				recorded_by: input.actor,
+				created_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				if (!s.employees.some((e) => e.id === input.employeeId)) return {
+					ok: false,
+					status: 404,
+					error: "Karyawan tidak ditemukan."
+				};
+				s.attendanceEvents.unshift(ev);
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				await sql.query(`insert into attendance_events (id, employee_id, event_type, event_at, source, note, recorded_by)
+         values ($1,$2,$3,$4,$5,$6,$7)`, [
+					ev.id,
+					ev.employee_id,
+					ev.event_type,
+					ev.event_at,
+					ev.source,
+					ev.note,
+					ev.recorded_by
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "ATTENDANCE_RECORDED", input.employeeId, `${ev.event_type} @ ${ev.event_at}`);
+			return {
+				ok: true,
+				event: ev
+			};
+		},
+		async requestAttendanceAdjustment(input) {
+			const rec = {
+				id: `adj-${crypto.randomUUID()}`,
+				employee_id: input.employeeId,
+				original_event_id: input.originalEventId ?? null,
+				event_type: input.eventType,
+				adjusted_event_at: new Date(input.adjustedEventAt).toISOString(),
+				reason: sanitizeText(input.reason, 300),
+				status: "pending",
+				requested_by: input.actor,
+				approved_by: null,
+				created_at: (/* @__PURE__ */ new Date()).toISOString(),
+				decided_at: null
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				s.attendanceAdjustments.unshift(rec);
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				await sql.query(`insert into attendance_adjustments (
+           id, employee_id, original_event_id, event_type, adjusted_event_at, reason, status, requested_by
+         ) values ($1,$2,$3,$4,$5,$6,'pending',$7)`, [
+					rec.id,
+					rec.employee_id,
+					rec.original_event_id,
+					rec.event_type,
+					rec.adjusted_event_at,
+					rec.reason,
+					rec.requested_by
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "ATTENDANCE_ADJUSTMENT_REQUESTED", input.employeeId, rec.reason);
+			return rec;
+		},
+		async createOvertimeRequest(input) {
+			const rec = {
+				id: `ot-${crypto.randomUUID()}`,
+				employee_id: input.employeeId,
+				work_date: input.workDate,
+				hours: input.hours,
+				reason: sanitizeText(input.reason, 300),
+				worker_consented: input.workerConsented,
+				status: "PENDING",
+				requested_by: input.actor,
+				approved_by: null,
+				created_at: (/* @__PURE__ */ new Date()).toISOString(),
+				decided_at: null
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				s.overtimeRequests.unshift(rec);
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				await sql.query(`insert into overtime_requests (id, employee_id, work_date, hours, reason, worker_consented, status, requested_by)
+         values ($1,$2,$3,$4,$5,$6,'PENDING',$7)`, [
+					rec.id,
+					rec.employee_id,
+					rec.work_date,
+					rec.hours,
+					rec.reason,
+					rec.worker_consented,
+					rec.requested_by
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "OVERTIME_REQUESTED", input.employeeId, `${rec.work_date} ${rec.hours}j`);
+			return rec;
+		},
+		async decideOvertime(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				const row = s.overtimeRequests.find((r) => r.id === input.id);
+				if (!row) return {
+					ok: false,
+					status: 404,
+					error: "Permintaan lembur tidak ditemukan."
+				};
+				if (input.decision === "APPROVED_AND_VERIFIED" && !row.worker_consented) return {
+					ok: false,
+					status: 400,
+					error: "Persetujuan pekerja wajib ada sebelum lembur disetujui."
+				};
+				row.status = input.decision;
+				row.approved_by = input.actor;
+				row.decided_at = now;
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				const rows = await sql.query("select worker_consented from overtime_requests where id = $1", [input.id]);
+				if (!rows[0]) return {
+					ok: false,
+					status: 404,
+					error: "Permintaan lembur tidak ditemukan."
+				};
+				if (input.decision === "APPROVED_AND_VERIFIED" && !rows[0].worker_consented) return {
+					ok: false,
+					status: 400,
+					error: "Persetujuan pekerja wajib ada sebelum lembur disetujui."
+				};
+				await sql.query("update overtime_requests set status = $2, approved_by = $3, decided_at = $4 where id = $1", [
+					input.id,
+					input.decision,
+					input.actor,
+					now
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "OVERTIME_DECIDED", input.id, input.decision);
+			return { ok: true };
+		},
+		async createLeaveRequest(input) {
+			const rec = {
+				id: `lv-${crypto.randomUUID()}`,
+				employee_id: input.employeeId,
+				leave_type: input.leaveType,
+				start_date: input.startDate,
+				end_date: input.endDate,
+				days: input.days,
+				reason: sanitizeText(input.reason, 300),
+				status: "pending",
+				requested_by: input.actor,
+				approved_by: null,
+				created_at: (/* @__PURE__ */ new Date()).toISOString(),
+				decided_at: null
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				s.leaveRequests.unshift(rec);
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				await sql.query(`insert into leave_requests (id, employee_id, leave_type, start_date, end_date, days, reason, status, requested_by)
+         values ($1,$2,$3,$4,$5,$6,$7,'pending',$8)`, [
+					rec.id,
+					rec.employee_id,
+					rec.leave_type,
+					rec.start_date,
+					rec.end_date,
+					rec.days,
+					rec.reason,
+					rec.requested_by
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "LEAVE_REQUESTED", input.employeeId, `${rec.leave_type} ${rec.days} hari`);
+			return rec;
+		},
+		async generatePayrollPreview(periodKey, actor) {
+			const hr = await this.getHrSnapshot();
+			const existingPeriod = hr.payrollPeriods.find((p) => p.period_key === periodKey);
+			if (existingPeriod) {
+				const editCheck = assertPayrollEditable(existingPeriod.status);
+				if (!editCheck.ok) return {
+					ok: false,
+					status: 409,
+					error: editCheck.error
+				};
+			}
+			const [wageRules, divisorCfg, microExCfg] = await Promise.all([
+				configRepo.listWageRules(),
+				configRepo.resolveValue("payroll.overtime_divisor").catch(() => null),
+				configRepo.resolveValue("payroll.micro_small_exception_verified").catch(() => null)
+			]);
+			const policy = {
+				...DEFAULT_SALARY_POLICY,
+				overtimeDivisor: Number(divisorCfg?.value) > 0 ? Number(divisorCfg?.value) : DEFAULT_SALARY_POLICY.overtimeDivisor
+			};
+			const microException = microExCfg?.value === true;
+			const asOfDate = `${periodKey}-28`;
+			const rows = [];
+			const anomalies = [];
+			for (const emp of hr.employees.filter((e) => e.active)) {
+				const tenureMonths = completedMonthsBetween(emp.employment_start_date, asOfDate);
+				const minWage = resolveMinimumWageRule(wageRules, emp.regency_code, `${periodKey}-01`);
+				const wageCheck = validateMinimumWage({
+					tenureMonths,
+					basicSalary: emp.basic_salary,
+					fixedAllowances: emp.fixed_allowances,
+					nonFixedAllowances: emp.non_fixed_allowances,
+					minimumRule: minWage.rule,
+					grade: emp.job_grade,
+					microSmallVerifiedException: microException
+				});
+				if (!wageCheck.ok) anomalies.push(`${emp.employee_code} (${emp.full_name}): ${wageCheck.message}`);
+				if (wageCheck.verificationWarning) anomalies.push(`${emp.employee_code}: ${wageCheck.verificationWarning}`);
+				const monthOts = hr.overtimeRequests.filter((o) => o.employee_id === emp.id && o.work_date.startsWith(periodKey));
+				const ot = calculateLegalOvertime({
+					basicSalary: emp.basic_salary,
+					fixedAllowances: emp.fixed_allowances,
+					entries: monthOts.map((o) => ({
+						hours: o.hours,
+						status: o.status
+					})),
+					policy
+				});
+				if (ot.excludedHours > 0) anomalies.push(`${emp.employee_code}: ${ot.excludedHours} jam lembur belum disetujui (tidak dihitung).`);
+				const paidLeaveDays = hr.leaveRequests.filter((l) => l.employee_id === emp.id && l.status === "approved" && l.leave_type !== "unpaid" && l.start_date.startsWith(periodKey)).reduce((s, l) => s + l.days, 0);
+				const unpaidDays = hr.leaveRequests.filter((l) => l.employee_id === emp.id && l.status === "approved" && l.leave_type === "unpaid" && l.start_date.startsWith(periodKey)).reduce((s, l) => s + l.days, 0);
+				const payroll = calculatePayrollItem({
+					employeeId: emp.id,
+					periodKey,
+					periodStatus: "CALCULATED",
+					basicSalary: emp.basic_salary,
+					fixedAllowances: emp.fixed_allowances,
+					nonFixedAllowancesEarned: emp.non_fixed_allowances,
+					overtimePay: ot.totalOvertimePay,
+					approvedCommission: 0,
+					approvedBonus: 0,
+					employeeSocialSecurityShare: 0,
+					incomeTaxWithholding: 0,
+					authorizedLoanRepayment: 0,
+					employerSocialSecurityShare: 0,
+					paidLeaveDays,
+					unpaidAbsentDaysVerified: unpaidDays,
+					policyVersion: `cfg-epoch-${configRepo.getCacheEpoch()}`
+				});
+				rows.push({
+					employeeId: emp.id,
+					employeeCode: emp.employee_code,
+					fullName: emp.full_name,
+					jobGrade: emp.job_grade,
+					regencyCode: emp.regency_code,
+					tenureMonths,
+					minimumWageStatus: minWage.status,
+					minimumWageCheckOk: wageCheck.ok,
+					minimumWageMessage: wageCheck.message,
+					verificationWarning: wageCheck.verificationWarning,
+					overtimeEligibleHours: ot.eligibleHours,
+					overtimeExcludedHours: ot.excludedHours,
+					payroll
+				});
+			}
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const period = {
+				period_key: periodKey,
+				status: "CALCULATED",
+				snapshot_json: {
+					generatedAt: now,
+					rows,
+					anomalies
+				},
+				total_gross: rows.reduce((s, r) => s + r.payroll.grossPay, 0),
+				total_deductions: rows.reduce((s, r) => s + r.payroll.employeeDeductions, 0),
+				total_take_home: rows.reduce((s, r) => s + r.payroll.takeHomePay, 0),
+				total_employer_cost: rows.reduce((s, r) => s + r.payroll.employerTotalCost, 0),
+				locked_by: null,
+				locked_at: null,
+				reopen_reason: existingPeriod?.reopen_reason ?? "",
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				const idx = s.payrollPeriods.findIndex((p) => p.period_key === periodKey);
+				if (idx >= 0) s.payrollPeriods[idx] = period;
+				else s.payrollPeriods.unshift(period);
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				await sql.query(`insert into payroll_periods (
+           period_key, status, snapshot_json, total_gross, total_deductions,
+           total_take_home, total_employer_cost, reopen_reason, updated_at
+         ) values ($1,$2,$3::jsonb,$4,$5,$6,$7,$8,$9)
+         on conflict (period_key) do update set
+           status = excluded.status,
+           snapshot_json = excluded.snapshot_json,
+           total_gross = excluded.total_gross,
+           total_deductions = excluded.total_deductions,
+           total_take_home = excluded.total_take_home,
+           total_employer_cost = excluded.total_employer_cost,
+           updated_at = excluded.updated_at`, [
+					period.period_key,
+					period.status,
+					JSON.stringify(period.snapshot_json),
+					period.total_gross,
+					period.total_deductions,
+					period.total_take_home,
+					period.total_employer_cost,
+					period.reopen_reason,
+					period.updated_at
+				]);
+			}
+			await storeRepo.addAudit(actor, "PAYROLL_PREVIEW_GENERATED", periodKey, `${rows.length} karyawan, THP Rp${period.total_take_home.toLocaleString("id-ID")}`);
+			return {
+				ok: true,
+				period
+			};
+		},
+		async setPayrollPeriodStatus(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const existing = (await this.getHrSnapshot()).payrollPeriods.find((p) => p.period_key === input.periodKey);
+			if (!existing) return {
+				ok: false,
+				status: 404,
+				error: "Periode payroll belum dihitung."
+			};
+			if (input.targetStatus === "REOPENED_WITH_APPROVAL" && input.reason.trim().length < 5) return {
+				ok: false,
+				status: 400,
+				error: "Alasan buka ulang periode wajib minimal 5 karakter."
+			};
+			const updated = {
+				...existing,
+				status: input.targetStatus,
+				locked_by: input.targetStatus === "LOCKED" ? input.actor : existing.locked_by,
+				locked_at: input.targetStatus === "LOCKED" ? now : existing.locked_at,
+				reopen_reason: input.targetStatus === "REOPENED_WITH_APPROVAL" ? sanitizeText(input.reason, 300) : existing.reopen_reason,
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				const idx = s.payrollPeriods.findIndex((p) => p.period_key === input.periodKey);
+				if (idx >= 0) s.payrollPeriods[idx] = updated;
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				await sql.query(`update payroll_periods set status = $2, locked_by = $3, locked_at = $4, reopen_reason = $5, updated_at = $6
+          where period_key = $1`, [
+					updated.period_key,
+					updated.status,
+					updated.locked_by,
+					updated.locked_at,
+					updated.reopen_reason,
+					updated.updated_at
+				]);
+			}
+			await storeRepo.addAudit(input.actor, `PAYROLL_${input.targetStatus}`, input.periodKey, input.reason || "Status periode diperbarui");
+			return {
+				ok: true,
+				period: updated
+			};
+		},
+		async getReceivables() {
+			const [orders, termsCfg, remCfg] = await Promise.all([
+				storeRepo.getOrders(),
+				configRepo.resolveValue("billing.payment_terms_days").catch(() => null),
+				configRepo.resolveValue("billing.reminder_days_before_due").catch(() => null)
+			]);
+			const paymentTermsDays = Number.isFinite(Number(termsCfg?.value)) ? Number(termsCfg?.value) : 7;
+			const reminderDaysBeforeDue = Number.isFinite(Number(remCfg?.value)) ? Number(remCfg?.value) : 2;
+			let cases = [];
+			let activities = [];
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				cases = s.collectionCases;
+				activities = s.collectionActivities;
+			} else {
+				await ensureOpsSchema(sql);
+				const [cRows, aRows] = await Promise.all([sql.query("select * from collection_cases"), sql.query("select * from collection_activities order by created_at desc limit 500")]);
+				cases = cRows.map((r) => ({
+					...r,
+					due_date: r.due_date ? asDateStr(r.due_date) : null,
+					promise_date: r.promise_date ? asDateStr(r.promise_date) : null,
+					updated_at: asIsoStr(r.updated_at)
+				}));
+				activities = aRows.map((r) => ({
+					...r,
+					promise_date: r.promise_date ? asDateStr(r.promise_date) : null,
+					created_at: asIsoStr(r.created_at)
+				}));
+			}
+			const caseByOrder = new Map(cases.map((c) => [c.order_code, c]));
+			const todayMs = (/* @__PURE__ */ new Date(`${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}T00:00:00Z`)).getTime();
+			const items = [];
+			for (const o of orders) {
+				if (o.status === "batal" || o.price == null || o.price <= 0) continue;
+				const balance = computePaymentBalance({
+					total: o.price,
+					paid: o.paid
+				});
+				if (balance.remainingAmount <= 0) continue;
+				const existing = caseByOrder.get(o.code);
+				const baseCreated = new Date(o.created_at);
+				const fallbackDue = new Date(baseCreated.getTime() + paymentTermsDays * 864e5).toISOString().slice(0, 10);
+				const dueDate = existing?.due_date || fallbackDue;
+				const dueMs = (/* @__PURE__ */ new Date(`${dueDate}T00:00:00Z`)).getTime();
+				const daysOverdue = Math.floor((todayMs - dueMs) / 864e5);
+				const agingBucket = daysOverdue <= 0 ? "not_due" : daysOverdue <= 7 ? "1_7" : daysOverdue <= 30 ? "8_30" : daysOverdue <= 60 ? "31_60" : "over_60";
+				const derivedStatus = existing?.status ? existing.status : daysOverdue > 0 ? "overdue" : daysOverdue >= -reminderDaysBeforeDue ? "due_soon" : "not_due";
+				items.push({
+					orderCode: o.code,
+					customerName: o.name,
+					customerWaMasked: maskPhonesInText(o.wa),
+					totalAmount: balance.totalAmount,
+					paidAmount: balance.dpAmount,
+					remainingAmount: balance.remainingAmount,
+					dueDate,
+					daysOverdue: Math.max(0, daysOverdue),
+					agingBucket,
+					collectionStatus: derivedStatus,
+					promiseDate: existing?.promise_date ?? null,
+					disputeReason: existing?.dispute_reason ?? "",
+					reminderPaused: derivedStatus === "disputed" || derivedStatus === "collection_hold",
+					activities: activities.filter((a) => a.order_code === o.code).slice(0, 10)
+				});
+			}
+			items.sort((a, b) => b.daysOverdue - a.daysOverdue || b.remainingAmount - a.remainingAmount);
+			return {
+				paymentTermsDays,
+				reminderDaysBeforeDue,
+				totals: {
+					totalOutstanding: items.reduce((s, i) => s + i.remainingAmount, 0),
+					overdueAmount: items.filter((i) => i.daysOverdue > 0).reduce((s, i) => s + i.remainingAmount, 0),
+					disputedCount: items.filter((i) => i.collectionStatus === "disputed").length,
+					count: items.length
+				},
+				items
+			};
+		},
+		async logCollectionActivity(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const sql = await getReadyPgSql();
+			let caseId = `col-${crypto.randomUUID()}`;
+			const nextStatus = input.status ?? (input.promiseDate ? "promise_to_pay" : "overdue");
+			if (!sql) {
+				const s = readLocalOps();
+				let col = s.collectionCases.find((c) => c.order_code === input.orderCode);
+				if (!col) {
+					col = {
+						id: caseId,
+						order_code: input.orderCode,
+						status: nextStatus,
+						due_date: null,
+						promise_date: input.promiseDate ?? null,
+						assigned_to: input.actor,
+						dispute_reason: sanitizeText(input.disputeReason ?? "", 300),
+						updated_at: now
+					};
+					s.collectionCases.push(col);
+				} else {
+					caseId = col.id;
+					col.status = input.status ?? col.status;
+					if (input.promiseDate !== void 0) col.promise_date = input.promiseDate;
+					if (input.disputeReason !== void 0) col.dispute_reason = sanitizeText(input.disputeReason, 300);
+					col.updated_at = now;
+				}
+				const activity = {
+					id: `cact-${crypto.randomUUID()}`,
+					case_id: caseId,
+					order_code: input.orderCode,
+					channel: input.channel,
+					outcome: sanitizeText(input.outcome, 120),
+					promise_date: input.promiseDate ?? null,
+					note: sanitizeText(input.note, 400),
+					actor: input.actor,
+					created_at: now
+				};
+				s.collectionActivities.unshift(activity);
+				writeLocalOps(s);
+				await storeRepo.addAudit(input.actor, "COLLECTION_ACTIVITY", input.orderCode, `${input.channel}: ${activity.outcome}`);
+				return {
+					case: col,
+					activity
+				};
+			}
+			await ensureOpsSchema(sql);
+			const existing = await sql.query("select id from collection_cases where order_code = $1 limit 1", [input.orderCode]);
+			if (existing[0]) {
+				caseId = existing[0].id;
+				await sql.query(`update collection_cases set status = $2, promise_date = coalesce($3, promise_date),
+            dispute_reason = case when $4 <> '' then $4 else dispute_reason end, updated_at = $5
+          where id = $1`, [
+					caseId,
+					nextStatus,
+					input.promiseDate ?? null,
+					sanitizeText(input.disputeReason ?? "", 300),
+					now
+				]);
+			} else await sql.query(`insert into collection_cases (id, order_code, status, promise_date, assigned_to, dispute_reason, updated_at)
+         values ($1,$2,$3,$4,$5,$6,$7)`, [
+				caseId,
+				input.orderCode,
+				nextStatus,
+				input.promiseDate ?? null,
+				input.actor,
+				sanitizeText(input.disputeReason ?? "", 300),
+				now
+			]);
+			const activity = {
+				id: `cact-${crypto.randomUUID()}`,
+				case_id: caseId,
+				order_code: input.orderCode,
+				channel: input.channel,
+				outcome: sanitizeText(input.outcome, 120),
+				promise_date: input.promiseDate ?? null,
+				note: sanitizeText(input.note, 400),
+				actor: input.actor,
+				created_at: now
+			};
+			await sql.query(`insert into collection_activities (id, case_id, order_code, channel, outcome, promise_date, note, actor)
+       values ($1,$2,$3,$4,$5,$6,$7,$8)`, [
+				activity.id,
+				activity.case_id,
+				activity.order_code,
+				activity.channel,
+				activity.outcome,
+				activity.promise_date,
+				activity.note,
+				activity.actor
+			]);
+			await storeRepo.addAudit(input.actor, "COLLECTION_ACTIVITY", input.orderCode, `${input.channel}: ${activity.outcome}`);
+			return {
+				case: {
+					id: caseId,
+					order_code: input.orderCode,
+					status: nextStatus,
+					due_date: null,
+					promise_date: input.promiseDate ?? null,
+					assigned_to: input.actor,
+					dispute_reason: sanitizeText(input.disputeReason ?? "", 300),
+					updated_at: now
+				},
+				activity
+			};
+		},
+		async getIncidentsSnapshot() {
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				return {
+					incidents: s.incidents.slice(0, 100),
+					updates: s.incidentUpdates.slice(0, 200),
+					issueReports: s.issueReports.slice(0, 100)
+				};
+			}
+			await ensureOpsSchema(sql);
+			const [incRows, updRows, repRows] = await Promise.all([
+				sql.query("select * from system_incidents order by updated_at desc limit 100"),
+				sql.query("select * from incident_updates order by created_at desc limit 200"),
+				sql.query("select * from user_issue_reports order by created_at desc limit 100")
+			]);
+			return {
+				incidents: incRows.map((r) => ({
+					...r,
+					created_at: asIsoStr(r.created_at),
+					updated_at: asIsoStr(r.updated_at)
+				})),
+				updates: updRows.map((r) => ({
+					...r,
+					created_at: asIsoStr(r.created_at)
+				})),
+				issueReports: repRows.map((r) => ({
+					...r,
+					created_at: asIsoStr(r.created_at)
+				}))
+			};
+		},
+		async createIssueAndIncident(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const corr = crypto.randomBytes(6).toString("hex");
+			const cleanDesc = sanitizeText(input.description, 1e3);
+			const incident = {
+				id: `inc-${crypto.randomUUID()}`,
+				title: sanitizeText(`[${input.module}] ${cleanDesc.slice(0, 80)}`, 140),
+				module: sanitizeText(input.module, 60),
+				severity: input.severity ?? "P2",
+				status: "detected",
+				correlation_id: corr,
+				summary: cleanDesc,
+				assigned_to: "",
+				root_cause: "",
+				mitigation: "",
+				reported_by: input.actor,
+				created_at: now,
+				updated_at: now
+			};
+			const report = {
+				id: `rep-${crypto.randomUUID()}`,
+				category: sanitizeText(input.category, 60),
+				module: sanitizeText(input.module, 60),
+				description: cleanDesc,
+				correlation_id: corr,
+				reported_by: input.actor,
+				incident_id: incident.id,
+				created_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				s.incidents.unshift(incident);
+				s.issueReports.unshift(report);
+				s.incidentUpdates.unshift({
+					id: `iupd-${crypto.randomUUID()}`,
+					incident_id: incident.id,
+					status: "detected",
+					note: "Laporan masalah diterima dan disanitasi.",
+					actor: input.actor,
+					created_at: now
+				});
+				writeLocalOps(s);
+			} else {
+				await ensureOpsSchema(sql);
+				await sql.transaction(async (tx) => {
+					await tx.query(`insert into system_incidents (id, title, module, severity, status, correlation_id, summary, reported_by)
+           values ($1,$2,$3,$4,'detected',$5,$6,$7)`, [
+						incident.id,
+						incident.title,
+						incident.module,
+						incident.severity,
+						corr,
+						cleanDesc,
+						input.actor
+					]);
+					await tx.query(`insert into user_issue_reports (id, category, module, description, correlation_id, reported_by, incident_id)
+           values ($1,$2,$3,$4,$5,$6,$7)`, [
+						report.id,
+						report.category,
+						report.module,
+						cleanDesc,
+						corr,
+						input.actor,
+						incident.id
+					]);
+					await tx.query(`insert into incident_updates (id, incident_id, status, note, actor)
+           values ($1,$2,'detected','Laporan masalah diterima dan disanitasi.',$3)`, [
+						`iupd-${crypto.randomUUID()}`,
+						incident.id,
+						input.actor
+					]);
+				});
+			}
+			await storeRepo.addAudit(input.actor, "INCIDENT_REPORTED", incident.id, `${incident.severity} ${incident.module}`);
+			return {
+				report,
+				incident
+			};
+		},
+		async updateIncident(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const note = sanitizeText(input.note, 500);
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocalOps();
+				const row = s.incidents.find((i) => i.id === input.id);
+				if (!row) return {
+					ok: false,
+					status: 404,
+					error: "Insiden tidak ditemukan."
+				};
+				row.status = input.status;
+				if (input.assignedTo !== void 0) row.assigned_to = sanitizeText(input.assignedTo, 80);
+				if (input.rootCause !== void 0) row.root_cause = sanitizeText(input.rootCause, 500);
+				if (input.mitigation !== void 0) row.mitigation = sanitizeText(input.mitigation, 500);
+				row.updated_at = now;
+				s.incidentUpdates.unshift({
+					id: `iupd-${crypto.randomUUID()}`,
+					incident_id: row.id,
+					status: input.status,
+					note: note || `Status diubah ke ${input.status}`,
+					actor: input.actor,
+					created_at: now
+				});
+				writeLocalOps(s);
+				await storeRepo.addAudit(input.actor, "INCIDENT_UPDATED", row.id, `status=${input.status}`);
+				return {
+					ok: true,
+					incident: row
+				};
+			}
+			await ensureOpsSchema(sql);
+			const existing = await sql.query("select * from system_incidents where id = $1 limit 1", [input.id]);
+			if (!existing[0]) return {
+				ok: false,
+				status: 404,
+				error: "Insiden tidak ditemukan."
+			};
+			await sql.transaction(async (tx) => {
+				await tx.query(`update system_incidents set status = $2,
+            assigned_to = coalesce($3, assigned_to),
+            root_cause = coalesce($4, root_cause),
+            mitigation = coalesce($5, mitigation),
+            updated_at = $6
+          where id = $1`, [
+					input.id,
+					input.status,
+					input.assignedTo !== void 0 ? sanitizeText(input.assignedTo, 80) : null,
+					input.rootCause !== void 0 ? sanitizeText(input.rootCause, 500) : null,
+					input.mitigation !== void 0 ? sanitizeText(input.mitigation, 500) : null,
+					now
+				]);
+				await tx.query(`insert into incident_updates (id, incident_id, status, note, actor) values ($1,$2,$3,$4,$5)`, [
+					`iupd-${crypto.randomUUID()}`,
+					input.id,
+					input.status,
+					note || `Status diubah ke ${input.status}`,
+					input.actor
+				]);
+			});
+			await storeRepo.addAudit(input.actor, "INCIDENT_UPDATED", input.id, `status=${input.status}`);
+			const row = existing[0];
+			return {
+				ok: true,
+				incident: {
+					...row,
+					status: input.status,
+					assigned_to: input.assignedTo !== void 0 ? sanitizeText(input.assignedTo, 80) : String(row.assigned_to ?? ""),
+					root_cause: input.rootCause !== void 0 ? sanitizeText(input.rootCause, 500) : String(row.root_cause ?? ""),
+					mitigation: input.mitigation !== void 0 ? sanitizeText(input.mitigation, 500) : String(row.mitigation ?? ""),
+					created_at: asIsoStr(row.created_at),
+					updated_at: now
+				}
+			};
+		}
+	};
+}));
+// server/lib/ops-ext-store.ts
+/**
+* Extended Ops Store (Blueprint v4 Gelombang 3):
+* - Kas, pengeluaran/reimbursement, tutup kas harian, dan job costing per order
+* - Aset mesin, tiket maintenance & downtime scheduling guard
+* - Reservasi stok per SPK (available = physical - reserved)
+* - Training program & asesmen kompetensi L0-L4
+*/
+var ops_ext_store_exports = /* @__PURE__ */ __exportAll({
+	ensureOpsExtSchema: () => ensureOpsExtSchema,
+	isAssetAvailableForWindow: () => isAssetAvailableForWindow,
+	opsExtRepo: () => opsExtRepo,
+	summarizeJobCost: () => summarizeJobCost
+});
+function resolveFile() {
+	const override = (process.env.INTORMA_DATA_DIR || "").trim();
+	const dir = override ? path.resolve(override) : path.resolve(process.cwd(), ".data");
+	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+	return path.join(dir, "intorma-ops-ext.json");
+}
+function emptyState() {
+	return {
+		cashAccounts: [],
+		cashTransactions: [],
+		expenseRequests: [],
+		cashClosings: [],
+		jobCostEntries: [],
+		assets: [],
+		maintenanceTickets: [],
+		stockReservations: [],
+		trainingPrograms: [],
+		competencies: []
+	};
+}
+function readLocal() {
+	const file = resolveFile();
+	if (!fs.existsSync(file)) return emptyState();
+	try {
+		return {
+			...emptyState(),
+			...JSON.parse(fs.readFileSync(file, "utf8"))
+		};
+	} catch {
+		return emptyState();
+	}
+}
+function writeLocal(state) {
+	const file = resolveFile();
+	const tmp = `${file}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
+	fs.renameSync(tmp, file);
+}
+async function ensureOpsExtSchema(sql) {
+	await sql.query(`create table if not exists cash_accounts (
+    id text primary key,
+    code text unique not null,
+    name text not null,
+    account_type text not null check (account_type in ('cash', 'petty_cash', 'bank', 'gateway')),
+    opening_balance bigint not null default 0,
+    active boolean not null default true,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists cash_transactions (
+    id text primary key,
+    account_id text not null references cash_accounts(id),
+    tx_type text not null check (tx_type in ('in', 'out')),
+    category text not null,
+    amount bigint not null check (amount > 0),
+    order_code text not null default '',
+    counterparty text not null default '',
+    proof_ref text not null default '',
+    note text not null default '',
+    actor text not null,
+    tx_date date not null default current_date,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists expense_requests (
+    id text primary key,
+    category text not null,
+    amount bigint not null check (amount > 0),
+    description text not null,
+    proof_ref text not null default '',
+    is_reimbursement boolean not null default false,
+    status text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'paid')),
+    requested_by text not null,
+    approved_by text,
+    created_at timestamptz not null default now(),
+    decided_at timestamptz
+  )`);
+	await sql.query(`create table if not exists cash_closings (
+    id text primary key,
+    account_id text not null references cash_accounts(id),
+    closing_date date not null,
+    expected_balance bigint not null,
+    counted_balance bigint not null,
+    variance bigint not null,
+    variance_note text not null default '',
+    closed_by text not null,
+    approved_by text,
+    created_at timestamptz not null default now(),
+    unique (account_id, closing_date),
+    constraint cash_closings_variance_note_check
+      check (variance = 0 or length(btrim(variance_note)) >= 5)
+  )`);
+	await sql.query(`create table if not exists job_cost_entries (
+    id text primary key,
+    order_code text not null,
+    cost_type text not null check (
+      cost_type in ('material', 'ink', 'machine', 'labor', 'finishing', 'packaging', 'rework', 'overhead')
+    ),
+    amount bigint not null check (amount >= 0),
+    confidence text not null default 'estimated' check (
+      confidence in ('estimated', 'partial_actual', 'actual_complete')
+    ),
+    note text not null default '',
+    actor text not null,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists assets (
+    id text primary key,
+    asset_code text unique not null,
+    name text not null,
+    machine_type text not null default 'printer',
+    brand_model text not null default '',
+    location text not null default 'Utama',
+    status text not null default 'active' check (status in ('active', 'idle', 'maintenance', 'broken', 'retired')),
+    hourly_rate bigint not null default 0 check (hourly_rate >= 0),
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists maintenance_tickets (
+    id text primary key,
+    asset_id text not null references assets(id),
+    priority text not null default 'medium' check (priority in ('low', 'medium', 'high', 'critical')),
+    symptom text not null,
+    status text not null default 'open' check (status in ('open', 'in_progress', 'resolved', 'closed')),
+    downtime_start timestamptz,
+    downtime_end timestamptz,
+    cost bigint not null default 0 check (cost >= 0),
+    root_cause text not null default '',
+    resolution_note text not null default '',
+    reported_by text not null,
+    resolved_by text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists stock_reservations (
+    id text primary key,
+    order_code text not null,
+    inventory_item_id text not null,
+    item_name text not null,
+    reserved_qty numeric(12,3) not null check (reserved_qty > 0),
+    status text not null default 'reserved' check (status in ('reserved', 'consumed', 'released')),
+    note text not null default '',
+    created_by text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists training_programs (
+    id text primary key,
+    code text unique not null,
+    title text not null,
+    department text not null default 'Umum',
+    duration_hours integer not null default 4 check (duration_hours >= 1),
+    target_level text not null default 'L2' check (target_level in ('L1', 'L2', 'L3', 'L4')),
+    mentor text not null default '',
+    active boolean not null default true,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists employee_competencies (
+    id text primary key,
+    employee_id text not null,
+    competency_name text not null,
+    machine_or_area text not null default '',
+    level text not null check (level in ('L0', 'L1', 'L2', 'L3', 'L4')),
+    assessed_by text not null,
+    assessed_at timestamptz not null default now(),
+    evidence_note text not null default '',
+    expires_at date
+  )`);
+}
+function computeBalance(account, txs) {
+	let bal = account.opening_balance;
+	for (const t of txs) {
+		if (t.account_id !== account.id) continue;
+		bal += t.tx_type === "in" ? t.amount : -t.amount;
+	}
+	return bal;
+}
+function isAssetAvailableForWindow(asset, tickets, windowStartIso, windowEndIso) {
+	if (asset.status === "maintenance" || asset.status === "broken" || asset.status === "retired") return {
+		available: false,
+		reason: `Mesin berstatus ${asset.status}; tidak boleh dijadwalkan.`
+	};
+	const ws = new Date(windowStartIso).getTime();
+	const we = new Date(windowEndIso).getTime();
+	for (const t of tickets) {
+		if (t.asset_id !== asset.id) continue;
+		if (t.status === "resolved" || t.status === "closed") continue;
+		if (!t.downtime_start) return {
+			available: false,
+			reason: "Mesin memiliki tiket maintenance aktif."
+		};
+		const ds = new Date(t.downtime_start).getTime();
+		if (ws < (t.downtime_end ? new Date(t.downtime_end).getTime() : Number.POSITIVE_INFINITY) && we > ds) return {
+			available: false,
+			reason: "Rentang jadwal bertabrakan dengan downtime maintenance mesin."
+		};
+	}
+	return { available: true };
+}
+function summarizeJobCost(entries) {
+	const byType = {};
+	let totalCost = 0;
+	for (const e of entries) {
+		totalCost += e.amount;
+		byType[e.cost_type] = (byType[e.cost_type] ?? 0) + e.amount;
+	}
+	const hasActualMaterial = entries.some((e) => e.cost_type === "material" && e.confidence !== "estimated");
+	const confidence = entries.length > 0 && entries.every((e) => e.confidence === "actual_complete") ? "actual_complete" : hasActualMaterial ? "partial_actual" : "estimated";
+	return {
+		totalCost,
+		confidence,
+		byType
+	};
+}
+var opsExtRepo;
+var init_ops_ext_store = __esmMin((() => {
+	init_store();
+	opsExtRepo = {
+		async getSnapshot() {
+			const sql = await getReadyPgSql();
+			let s;
+			if (!sql) s = readLocal();
+			else {
+				await ensureOpsExtSchema(sql);
+				const [accs, txs, exps, closings, costs, assets, tickets, resvs, progs, comps] = await Promise.all([
+					sql.query("select * from cash_accounts order by code asc"),
+					sql.query("select * from cash_transactions order by created_at desc limit 200"),
+					sql.query("select * from expense_requests order by created_at desc limit 100"),
+					sql.query("select * from cash_closings order by closing_date desc limit 60"),
+					sql.query("select * from job_cost_entries order by created_at desc limit 200"),
+					sql.query("select * from assets order by asset_code asc"),
+					sql.query("select * from maintenance_tickets order by created_at desc limit 100"),
+					sql.query("select * from stock_reservations order by created_at desc limit 200"),
+					sql.query("select * from training_programs order by code asc"),
+					sql.query("select * from employee_competencies order by assessed_at desc limit 200")
+				]);
+				const iso = (v) => new Date(String(v ?? Date.now())).toISOString();
+				const d = (v) => v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").slice(0, 10);
+				s = {
+					cashAccounts: accs.map((r) => ({
+						...r,
+						opening_balance: Number(r.opening_balance),
+						created_at: iso(r.created_at)
+					})),
+					cashTransactions: txs.map((r) => ({
+						...r,
+						amount: Number(r.amount),
+						tx_date: d(r.tx_date),
+						created_at: iso(r.created_at)
+					})),
+					expenseRequests: exps.map((r) => ({
+						...r,
+						amount: Number(r.amount),
+						created_at: iso(r.created_at),
+						decided_at: r.decided_at ? iso(r.decided_at) : null
+					})),
+					cashClosings: closings.map((r) => ({
+						...r,
+						closing_date: d(r.closing_date),
+						expected_balance: Number(r.expected_balance),
+						counted_balance: Number(r.counted_balance),
+						variance: Number(r.variance),
+						created_at: iso(r.created_at)
+					})),
+					jobCostEntries: costs.map((r) => ({
+						...r,
+						amount: Number(r.amount),
+						created_at: iso(r.created_at)
+					})),
+					assets: assets.map((r) => ({
+						...r,
+						hourly_rate: Number(r.hourly_rate),
+						created_at: iso(r.created_at),
+						updated_at: iso(r.updated_at)
+					})),
+					maintenanceTickets: tickets.map((r) => ({
+						...r,
+						cost: Number(r.cost),
+						downtime_start: r.downtime_start ? iso(r.downtime_start) : null,
+						downtime_end: r.downtime_end ? iso(r.downtime_end) : null,
+						created_at: iso(r.created_at),
+						updated_at: iso(r.updated_at)
+					})),
+					stockReservations: resvs.map((r) => ({
+						...r,
+						reserved_qty: Number(r.reserved_qty),
+						created_at: iso(r.created_at),
+						updated_at: iso(r.updated_at)
+					})),
+					trainingPrograms: progs.map((r) => ({
+						...r,
+						duration_hours: Number(r.duration_hours),
+						created_at: iso(r.created_at)
+					})),
+					competencies: comps.map((r) => ({
+						...r,
+						assessed_at: iso(r.assessed_at),
+						expires_at: r.expires_at ? d(r.expires_at) : null
+					}))
+				};
+			}
+			const accountBalances = s.cashAccounts.map((acc) => ({
+				...acc,
+				currentBalance: computeBalance(acc, s.cashTransactions)
+			}));
+			const stockSummary = (await storeRepo.getInventoryItems()).map((item) => {
+				const reserved = s.stockReservations.filter((r) => r.inventory_item_id === item.id && r.status === "reserved").reduce((sum, r) => sum + r.reserved_qty, 0);
+				return {
+					id: item.id,
+					name: item.name,
+					unit: item.unit,
+					physicalQty: item.quantity,
+					reservedQty: reserved,
+					availableQty: Math.max(0, item.quantity - reserved)
+				};
+			});
+			return {
+				...s,
+				accountBalances,
+				stockSummary
+			};
+		},
+		async createCashAccount(input, actor) {
+			const rec = {
+				id: `acc-${crypto.randomUUID()}`,
+				code: input.code.toUpperCase(),
+				name: input.name,
+				account_type: input.accountType,
+				opening_balance: Math.round(input.openingBalance),
+				active: true,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.cashAccounts.push(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into cash_accounts (id, code, name, account_type, opening_balance) values ($1,$2,$3,$4,$5)`, [
+					rec.id,
+					rec.code,
+					rec.name,
+					rec.account_type,
+					rec.opening_balance
+				]);
+			}
+			await storeRepo.addAudit(actor, "CASH_ACCOUNT_CREATED", rec.code, rec.name);
+			return rec;
+		},
+		async recordCashTransaction(input) {
+			const rec = {
+				id: `ctx-${crypto.randomUUID()}`,
+				account_id: input.accountId,
+				tx_type: input.txType,
+				category: input.category,
+				amount: Math.round(input.amount),
+				order_code: input.orderCode ?? "",
+				counterparty: input.counterparty ?? "",
+				proof_ref: input.proofRef ?? "",
+				note: input.note ?? "",
+				actor: input.actor,
+				tx_date: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				if (!s.cashAccounts.some((a) => a.id === input.accountId)) return {
+					ok: false,
+					status: 404,
+					error: "Akun kas tidak ditemukan."
+				};
+				s.cashTransactions.unshift(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into cash_transactions (id, account_id, tx_type, category, amount, order_code, counterparty, proof_ref, note, actor, tx_date)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [
+					rec.id,
+					rec.account_id,
+					rec.tx_type,
+					rec.category,
+					rec.amount,
+					rec.order_code,
+					rec.counterparty,
+					rec.proof_ref,
+					rec.note,
+					rec.actor,
+					rec.tx_date
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "CASH_TX_RECORDED", rec.account_id, `${rec.tx_type} Rp${rec.amount.toLocaleString("id-ID")} ${rec.category}`);
+			return {
+				ok: true,
+				transaction: rec
+			};
+		},
+		async closeDailyCash(input) {
+			const acc = (await this.getSnapshot()).accountBalances.find((a) => a.id === input.accountId);
+			if (!acc) return {
+				ok: false,
+				status: 404,
+				error: "Akun kas tidak ditemukan."
+			};
+			const expected = acc.currentBalance;
+			const counted = Math.round(input.countedBalance);
+			const variance = counted - expected;
+			if (variance !== 0 && input.varianceNote.trim().length < 5) return {
+				ok: false,
+				status: 400,
+				error: "Selisih kas wajib dijelaskan (minimal 5 karakter)."
+			};
+			const rec = {
+				id: `cls-${crypto.randomUUID()}`,
+				account_id: input.accountId,
+				closing_date: input.closingDate,
+				expected_balance: expected,
+				counted_balance: counted,
+				variance,
+				variance_note: input.varianceNote.trim(),
+				closed_by: input.actor,
+				approved_by: null,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.cashClosings.unshift(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into cash_closings (id, account_id, closing_date, expected_balance, counted_balance, variance, variance_note, closed_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8)`, [
+					rec.id,
+					rec.account_id,
+					rec.closing_date,
+					rec.expected_balance,
+					rec.counted_balance,
+					rec.variance,
+					rec.variance_note,
+					rec.closed_by
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "CASH_CLOSED", rec.account_id, `closing=${rec.closing_date} variance=${variance}`);
+			return {
+				ok: true,
+				closing: rec
+			};
+		},
+		async addJobCost(input) {
+			const rec = {
+				id: `jce-${crypto.randomUUID()}`,
+				order_code: input.orderCode,
+				cost_type: input.costType,
+				amount: Math.round(input.amount),
+				confidence: input.confidence,
+				note: input.note,
+				actor: input.actor,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.jobCostEntries.unshift(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into job_cost_entries (id, order_code, cost_type, amount, confidence, note, actor) values ($1,$2,$3,$4,$5,$6,$7)`, [
+					rec.id,
+					rec.order_code,
+					rec.cost_type,
+					rec.amount,
+					rec.confidence,
+					rec.note,
+					rec.actor
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "JOB_COST_RECORDED", rec.order_code, `${rec.cost_type} Rp${rec.amount.toLocaleString("id-ID")}`);
+			return {
+				entry: rec,
+				summary: summarizeJobCost((await this.getSnapshot()).jobCostEntries.filter((e) => e.order_code === rec.order_code))
+			};
+		},
+		async createAsset(input, actor) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const rec = {
+				id: `ast-${crypto.randomUUID()}`,
+				asset_code: input.assetCode.toUpperCase(),
+				name: input.name,
+				machine_type: input.machineType,
+				brand_model: input.brandModel,
+				location: input.location,
+				status: "active",
+				hourly_rate: Math.round(input.hourlyRate),
+				created_at: now,
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.assets.push(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into assets (id, asset_code, name, machine_type, brand_model, location, status, hourly_rate) values ($1,$2,$3,$4,$5,$6,'active',$7)`, [
+					rec.id,
+					rec.asset_code,
+					rec.name,
+					rec.machine_type,
+					rec.brand_model,
+					rec.location,
+					rec.hourly_rate
+				]);
+			}
+			await storeRepo.addAudit(actor, "ASSET_CREATED", rec.asset_code, rec.name);
+			return rec;
+		},
+		async createMaintenanceTicket(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const ticket = {
+				id: `mnt-${crypto.randomUUID()}`,
+				asset_id: input.assetId,
+				priority: input.priority,
+				symptom: input.symptom,
+				status: "open",
+				downtime_start: input.downtimeStart ?? now,
+				downtime_end: input.downtimeEnd ?? null,
+				cost: 0,
+				root_cause: "",
+				resolution_note: "",
+				reported_by: input.actor,
+				resolved_by: null,
+				created_at: now,
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				const asset = s.assets.find((a) => a.id === input.assetId);
+				if (!asset) return {
+					ok: false,
+					status: 404,
+					error: "Aset mesin tidak ditemukan."
+				};
+				asset.status = input.priority === "critical" ? "broken" : "maintenance";
+				asset.updated_at = now;
+				s.maintenanceTickets.unshift(ticket);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.transaction(async (tx) => {
+					await tx.query(`insert into maintenance_tickets (id, asset_id, priority, symptom, status, downtime_start, downtime_end, reported_by)
+           values ($1,$2,$3,$4,'open',$5,$6,$7)`, [
+						ticket.id,
+						ticket.asset_id,
+						ticket.priority,
+						ticket.symptom,
+						ticket.downtime_start,
+						ticket.downtime_end,
+						ticket.reported_by
+					]);
+					await tx.query(`update assets set status = $2, updated_at = $3 where id = $1`, [
+						input.assetId,
+						input.priority === "critical" ? "broken" : "maintenance",
+						now
+					]);
+				});
+			}
+			await storeRepo.addAudit(input.actor, "MAINTENANCE_TICKET_OPENED", input.assetId, ticket.symptom);
+			return {
+				ok: true,
+				ticket
+			};
+		},
+		async reserveStock(input) {
+			const item = (await storeRepo.getInventoryItems()).find((i) => i.id === input.inventoryItemId);
+			if (!item || !item.active) return {
+				ok: false,
+				status: 404,
+				error: "Bahan inventaris tidak ditemukan atau diarsipkan."
+			};
+			const reserved = (await this.getSnapshot()).stockReservations.filter((r) => r.inventory_item_id === item.id && r.status === "reserved").reduce((sum, r) => sum + r.reserved_qty, 0);
+			const available = item.quantity - reserved;
+			if (input.qty > available) return {
+				ok: false,
+				status: 409,
+				error: `Stok tersedia tidak cukup (${available} ${item.unit} tersedia dari ${item.quantity} fisik − ${reserved} direservasi).`
+			};
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const rec = {
+				id: `rsv-${crypto.randomUUID()}`,
+				order_code: input.orderCode,
+				inventory_item_id: item.id,
+				item_name: item.name,
+				reserved_qty: input.qty,
+				status: "reserved",
+				note: input.note,
+				created_by: input.actor,
+				created_at: now,
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.stockReservations.unshift(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into stock_reservations (id, order_code, inventory_item_id, item_name, reserved_qty, status, note, created_by)
+         values ($1,$2,$3,$4,$5,'reserved',$6,$7)`, [
+					rec.id,
+					rec.order_code,
+					rec.inventory_item_id,
+					rec.item_name,
+					rec.reserved_qty,
+					rec.note,
+					rec.created_by
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "STOCK_RESERVED", input.orderCode, `${input.qty} ${item.unit} ${item.name}`);
+			return {
+				ok: true,
+				reservation: rec
+			};
+		},
+		async setReservationStatus(id, status, actor) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				const row = s.stockReservations.find((r) => r.id === id);
+				if (!row) return {
+					ok: false,
+					status: 404,
+					error: "Reservasi tidak ditemukan."
+				};
+				row.status = status;
+				row.updated_at = now;
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`update stock_reservations set status = $2, updated_at = $3 where id = $1`, [
+					id,
+					status,
+					now
+				]);
+			}
+			await storeRepo.addAudit(actor, `STOCK_RESERVATION_${status.toUpperCase()}`, id, `status=${status}`);
+			return { ok: true };
+		},
+		async createTrainingProgram(input, actor) {
+			const rec = {
+				...input,
+				id: `trn-${crypto.randomUUID()}`,
+				active: true,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.trainingPrograms.push(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into training_programs (id, code, title, department, duration_hours, target_level, mentor)
+         values ($1,$2,$3,$4,$5,$6,$7)`, [
+					rec.id,
+					rec.code,
+					rec.title,
+					rec.department,
+					rec.duration_hours,
+					rec.target_level,
+					rec.mentor
+				]);
+			}
+			await storeRepo.addAudit(actor, "TRAINING_PROGRAM_CREATED", rec.code, rec.title);
+			return rec;
+		},
+		async recordCompetencyAssessment(input, actor) {
+			const rec = {
+				...input,
+				id: `cmp-${crypto.randomUUID()}`,
+				assessed_by: actor,
+				assessed_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.competencies.unshift(rec);
+				writeLocal(s);
+			} else {
+				await ensureOpsExtSchema(sql);
+				await sql.query(`insert into employee_competencies (id, employee_id, competency_name, machine_or_area, level, assessed_by, evidence_note, expires_at)
+         values ($1,$2,$3,$4,$5,$6,$7,$8)`, [
+					rec.id,
+					rec.employee_id,
+					rec.competency_name,
+					rec.machine_or_area,
+					rec.level,
+					rec.assessed_by,
+					rec.evidence_note,
+					rec.expires_at
+				]);
+			}
+			await storeRepo.addAudit(actor, "COMPETENCY_ASSESSED", rec.employee_id, `${rec.competency_name} -> ${rec.level}`);
+			return rec;
+		}
+	};
+}));
 // server/store.ts
 var store_exports = /* @__PURE__ */ __exportAll({
 	ensureNeonSchema: () => ensureNeonSchema,
 	getPgSql: () => getPgSql,
+	getReadyPgSql: () => getReadyPgSql,
 	setStoreSqlForTests: () => setStoreSqlForTests,
 	storeRepo: () => storeRepo
 });
@@ -4308,6 +8448,12 @@ async function ensureNeonSchema(sql, databaseUrl) {
 				}
 			}
 			await ensureChatSchema(sql);
+			const { ensureConfigSchema } = await Promise.resolve().then(() => (init_config_store(), config_store_exports));
+			await ensureConfigSchema(sql);
+			const { ensureOpsSchema } = await Promise.resolve().then(() => (init_ops_store(), ops_store_exports));
+			await ensureOpsSchema(sql);
+			const { ensureOpsExtSchema } = await Promise.resolve().then(() => (init_ops_ext_store(), ops_ext_store_exports));
+			await ensureOpsExtSchema(sql);
 			schemaReadyForUrl = databaseUrl;
 		} finally {
 			schemaInitPromise = null;
@@ -4419,6 +8565,9 @@ async function ensureChatSchema(sql) {
 	await sql.query(`create index if not exists chat_messages_unread_idx
     on chat_messages (conversation_id, created_at)
     where deleted_at is null`);
+}
+async function getReadyPgSql() {
+	return getReadySql();
 }
 async function getReadySql() {
 	if (sqlOverrideForTests) return sqlOverrideForTests;
@@ -9253,13 +13402,14 @@ function webhookLimiter() {
 // server/routes/public.ts
 init_env();
 init_store();
+init_config_store();
 /** Metadata artefak yang sedang berjalan; konstanta diisi plugin Vite. */
 function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "82feeda7",
-		builtAt: "2026-12-26T04:05:15.614Z",
+		commit: "1d8380e7",
+		builtAt: "2026-12-28T01:20:47.533Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -9324,12 +13474,18 @@ function mountPublicRoutes(app) {
 	app.get("/api/studio/capacity", async (_req, res) => {
 		try {
 			const env = getEnv();
-			const capacity = studioCapacity(await storeRepo.getOrders(), {
+			const [orders, capacityCfg] = await Promise.all([storeRepo.getOrders(), configRepo.resolveValue("production.daily_capacity").catch(() => null)]);
+			const cfgDaily = Number(capacityCfg?.value);
+			const dailyCapacity = capacityCfg && capacityCfg.source !== "system_default" && Number.isFinite(cfgDaily) && cfgDaily >= 1 ? Math.round(cfgDaily) : env.studioDailyCapacity;
+			const capacity = studioCapacity(orders, {
 				now: /* @__PURE__ */ new Date(),
-				dailyCapacity: env.studioDailyCapacity
+				dailyCapacity
 			});
 			res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=240");
-			res.json({ capacity });
+			res.json({
+				capacity,
+				dailyCapacity
+			});
 		} catch (error) {
 			logger.warn("studio-capacity", {
 				msg: "gagal menghitung kapasitas",
@@ -10834,6 +14990,7 @@ async function streamDriveFile(fileId, range) {
 // server/routes/orders.ts
 init_env();
 init_store();
+init_config_store();
 init_gateway_config();
 init_proofs();
 init_messages();
@@ -11183,8 +15340,10 @@ function mountOrderRoutes(app) {
 		const note = normalizeProofNote(req.body?.note);
 		const noteError = proofNoteError(note);
 		if (noteError) return res.status(400).json({ error: noteError });
+		const configuredQuota = await configRepo.resolveValue("design.default_revision_quota").then((r) => Number(r.value)).catch(() => 3);
+		const defaultQuota = Number.isFinite(configuredQuota) && configuredQuota >= 0 ? Math.min(20, Math.floor(configuredQuota)) : 3;
 		const rawQuota = req.body?.revisionQuota;
-		const revisionQuota = rawQuota !== void 0 && rawQuota !== null && rawQuota !== "" ? Math.max(0, Math.min(20, Math.floor(Number(rawQuota)))) : 3;
+		const revisionQuota = rawQuota !== void 0 && rawQuota !== null && rawQuota !== "" ? Math.max(0, Math.min(20, Math.floor(Number(rawQuota)))) : defaultQuota;
 		const existing = await storeRepo.getOrderByCode(code);
 		if (!existing) return res.status(404).json({ error: "Pesanan tidak ditemukan." });
 		if (existing.status === "selesai" || existing.status === "batal") return res.status(409).json({ error: "Pesanan sudah selesai atau dibatalkan, proof baru tidak diperlukan." });
@@ -12111,7 +16270,7 @@ function mountDriveRoutes(app) {
 		let allowed = verifyFileAccessToken(code, req.query.t);
 		if (!allowed) allowed = verifyAdminHeader(req).ok;
 		if (!allowed) {
-			const wa = normalizeWA(String(req.get("x-customer-wa") ?? ""));
+			const wa = normalizeWA(resolveCustomerCaller(req).wa);
 			if (wa) allowed = (await storeRepo.getOrders()).some((o) => normalizeWA(String(o.wa ?? "")) === wa && String(o.file_link ?? "").includes(code));
 		}
 		if (!allowed) return res.status(403).send("Tautan berkas tidak sah atau sudah tidak berlaku.");
@@ -15214,6 +19373,612 @@ function mountNotificationRoutes(app) {
 		res.json({ preferences });
 	});
 }
+// server/routes/config.ts
+init_config_store();
+var draftSchema = z.object({
+	key: z.string().trim().min(2).max(120),
+	value: z.unknown(),
+	companyId: z.string().trim().max(80).optional(),
+	locationId: z.string().trim().max(80).optional(),
+	scopeType: z.enum([
+		"global",
+		"company",
+		"location",
+		"department",
+		"grade"
+	]).optional(),
+	scopeId: z.string().trim().max(80).optional(),
+	effectiveFrom: z.string().trim().max(80).optional(),
+	effectiveUntil: z.string().trim().max(80).nullable().optional(),
+	reason: z.string().trim().max(500).optional(),
+	sourceDocument: z.string().trim().max(500).optional()
+});
+var rollbackSchema = z.object({ reason: z.string().trim().min(5, "Alasan rollback minimal 5 karakter.").max(500) });
+var wageRuleSchema = z.object({
+	id: z.string().trim().max(120).optional().default(""),
+	country_code: z.string().trim().max(8).optional().default("ID"),
+	province_code: z.string().trim().min(1).max(20),
+	province_name: z.string().trim().min(2).max(100),
+	regency_code: z.string().trim().min(1).max(20),
+	regency_name: z.string().trim().min(2).max(120),
+	minimum_type: z.enum([
+		"UMP",
+		"UMK",
+		"UMSP",
+		"UMSK"
+	]),
+	sector_code: z.string().trim().max(40).optional().default(""),
+	amount: z.number().int().min(0).max(1e8),
+	valid_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	valid_to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
+	decree_number: z.string().trim().max(160).optional().default(""),
+	source_document_url: z.string().trim().max(500).optional().default(""),
+	verification_status: z.enum([
+		"draft",
+		"verified",
+		"superseded"
+	]).default("draft")
+});
+function mountConfigRoutes(app) {
+	app.get("/api/admin/config", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "config:view");
+		if (!auth) return;
+		const companyId = typeof req.query.companyId === "string" ? req.query.companyId : void 0;
+		const locationId = typeof req.query.locationId === "string" ? req.query.locationId : void 0;
+		const snapshot = await configRepo.getSnapshot(auth.roles, {
+			companyId,
+			locationId
+		});
+		res.setHeader("Cache-Control", "no-store");
+		res.json(snapshot);
+	});
+	app.get("/api/admin/config/export", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "config:view")) return;
+		const payload = await configRepo.exportNonSecretConfig();
+		res.setHeader("Cache-Control", "no-store");
+		res.setHeader("Content-Disposition", "attachment; filename=\"intorma-config-non-secret.json\"");
+		res.json(payload);
+	});
+	app.post("/api/admin/config/draft", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "config:draft");
+		if (!auth) return;
+		const parsed = draftSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Draft konfigurasi tidak valid." });
+		const result = await configRepo.createDraft({
+			...parsed.data,
+			actor: auth.actor,
+			roles: auth.roles
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.status(201).json(result);
+	});
+	app.post("/api/admin/config/:versionId/publish", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "config:publish");
+		if (!auth) return;
+		const result = await configRepo.publishVersion({
+			versionId: String(req.params.versionId ?? ""),
+			actor: auth.actor,
+			roles: auth.roles
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.post("/api/admin/config/:versionId/rollback", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "config:rollback");
+		if (!auth) return;
+		const parsed = rollbackSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Alasan rollback tidak valid." });
+		const result = await configRepo.rollbackToVersion({
+			versionId: String(req.params.versionId ?? ""),
+			actor: auth.actor,
+			roles: auth.roles,
+			reason: parsed.data.reason
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.get("/api/admin/config/wage-rules", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "wage_rules:manage")) return;
+		const rules = await configRepo.listWageRules();
+		res.setHeader("Cache-Control", "no-store");
+		res.json({ rules });
+	});
+	app.post("/api/admin/config/wage-rules", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "wage_rules:manage");
+		if (!auth) return;
+		const parsed = wageRuleSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Aturan UMK/UMP tidak valid." });
+		const result = await configRepo.upsertWageRule(parsed.data, auth.actor);
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.status(201).json(result);
+	});
+}
+// server/routes/ops.ts
+init_ops_store();
+var employeeSchema = z.object({
+	employee_code: z.string().trim().min(2).max(40),
+	full_name: z.string().trim().min(2).max(120),
+	phone: z.string().trim().max(30).optional().default(""),
+	department: z.string().trim().max(60).optional().default("Produksi"),
+	position_title: z.string().trim().max(80).optional().default("Operator"),
+	job_grade: z.enum([
+		"G1",
+		"G2",
+		"G3",
+		"G4",
+		"G5",
+		"G6"
+	]).default("G1"),
+	work_location_id: z.string().trim().max(60).optional().default("default"),
+	regency_code: z.string().trim().min(2).max(20).default("6172"),
+	employment_type: z.enum([
+		"PKWTT",
+		"PKWT",
+		"DAILY",
+		"APPRENTICESHIP"
+	]),
+	employment_start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	employment_end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
+	has_probation_flag: z.boolean().optional().default(false),
+	probation_months: z.number().int().min(0).max(12).optional().default(0),
+	has_written_contract: z.boolean().optional().default(true),
+	social_security_enrolled: z.boolean().optional().default(true),
+	apprenticeship_agreement_ref: z.string().trim().max(120).optional().default(""),
+	apprenticeship_mentor: z.string().trim().max(100).optional().default(""),
+	apprenticeship_has_allowance: z.boolean().optional().default(false),
+	apprenticeship_has_coverage: z.boolean().optional().default(false),
+	apprenticeship_duration_months: z.number().int().min(0).max(12).optional().default(0),
+	basic_salary: z.number().int().min(0).max(5e8),
+	fixed_allowances: z.number().int().min(0).max(5e8).optional().default(0),
+	non_fixed_allowances: z.number().int().min(0).max(5e8).optional().default(0)
+});
+var attendanceSchema = z.object({
+	employeeId: z.string().trim().min(2).max(80),
+	eventType: z.enum(["clock_in", "clock_out"]),
+	eventAt: z.string().trim().max(60).optional(),
+	source: z.string().trim().max(40).optional(),
+	note: z.string().trim().max(200).optional()
+});
+var adjustmentSchema = z.object({
+	employeeId: z.string().trim().min(2).max(80),
+	originalEventId: z.string().trim().max(80).nullable().optional(),
+	eventType: z.enum(["clock_in", "clock_out"]),
+	adjustedEventAt: z.string().trim().min(8).max(60),
+	reason: z.string().trim().min(5).max(300)
+});
+var overtimeSchema = z.object({
+	employeeId: z.string().trim().min(2).max(80),
+	workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	hours: z.number().positive().max(16),
+	reason: z.string().trim().min(3).max(300),
+	workerConsented: z.boolean()
+});
+var overtimeDecisionSchema = z.object({ decision: z.enum(["APPROVED_AND_VERIFIED", "REJECTED"]) });
+var leaveSchema = z.object({
+	employeeId: z.string().trim().min(2).max(80),
+	leaveType: z.enum([
+		"annual",
+		"sick",
+		"permit",
+		"unpaid"
+	]),
+	startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	days: z.number().int().min(1).max(90),
+	reason: z.string().trim().max(300).optional().default("")
+});
+var payrollPreviewSchema = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/) });
+var payrollStatusSchema = z.object({
+	targetStatus: z.enum(["LOCKED", "REOPENED_WITH_APPROVAL"]),
+	reason: z.string().trim().max(300).optional().default("")
+});
+var collectionActivitySchema = z.object({
+	orderCode: z.string().trim().min(4).max(40),
+	channel: z.enum([
+		"wa",
+		"call",
+		"email",
+		"visit",
+		"internal"
+	]),
+	outcome: z.string().trim().min(2).max(120),
+	note: z.string().trim().max(400).optional().default(""),
+	status: z.enum([
+		"not_due",
+		"due_soon",
+		"overdue",
+		"promise_to_pay",
+		"disputed",
+		"collection_hold",
+		"settled",
+		"written_off"
+	]).optional(),
+	promiseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+	disputeReason: z.string().trim().max(300).optional()
+});
+var issueSchema = z.object({
+	category: z.string().trim().min(2).max(60).default("bug"),
+	module: z.string().trim().min(2).max(60).default("general"),
+	description: z.string().trim().min(5).max(1e3),
+	severity: z.enum([
+		"P0",
+		"P1",
+		"P2",
+		"P3"
+	]).optional()
+});
+var incidentUpdateSchema = z.object({
+	status: z.enum([
+		"detected",
+		"acknowledged",
+		"assigned",
+		"investigating",
+		"mitigated",
+		"resolved",
+		"closed"
+	]),
+	note: z.string().trim().max(500).optional().default(""),
+	assignedTo: z.string().trim().max(80).optional(),
+	rootCause: z.string().trim().max(500).optional(),
+	mitigation: z.string().trim().max(500).optional()
+});
+function mountOpsRoutes(app) {
+	app.get("/api/admin/ops/hr", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["hr:manage", "payroll:view_all"])) return;
+		res.setHeader("Cache-Control", "no-store");
+		res.json(await opsRepo.getHrSnapshot());
+	});
+	app.post("/api/admin/ops/hr/employees", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = employeeSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data karyawan tidak valid." });
+		const result = await opsRepo.createEmployee(parsed.data, auth.actor);
+		if (!result.ok) return res.status(result.status).json({
+			error: result.error,
+			code: result.code
+		});
+		res.status(201).json(result);
+	});
+	app.post("/api/admin/ops/hr/attendance", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = attendanceSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data absensi tidak valid." });
+		const result = await opsRepo.recordAttendance({
+			...parsed.data,
+			actor: auth.actor
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.status(201).json(result);
+	});
+	app.post("/api/admin/ops/hr/attendance/adjustments", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = adjustmentSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Koreksi absensi tidak valid." });
+		const adjustment = await opsRepo.requestAttendanceAdjustment({
+			...parsed.data,
+			actor: auth.actor
+		});
+		res.status(201).json({ adjustment });
+	});
+	app.post("/api/admin/ops/hr/overtime", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = overtimeSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Pengajuan lembur tidak valid." });
+		const overtime = await opsRepo.createOvertimeRequest({
+			...parsed.data,
+			actor: auth.actor
+		});
+		res.status(201).json({ overtime });
+	});
+	app.patch("/api/admin/ops/hr/overtime/:id", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "payroll:approve");
+		if (!auth) return;
+		const parsed = overtimeDecisionSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: "Keputusan lembur tidak valid." });
+		const result = await opsRepo.decideOvertime({
+			id: String(req.params.id),
+			decision: parsed.data.decision,
+			actor: auth.actor
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.post("/api/admin/ops/hr/leave", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = leaveSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Pengajuan cuti tidak valid." });
+		const leave = await opsRepo.createLeaveRequest({
+			...parsed.data,
+			actor: auth.actor
+		});
+		res.status(201).json({ leave });
+	});
+	app.post("/api/admin/ops/payroll/preview", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["payroll:manage", "payroll:approve"]);
+		if (!auth) return;
+		const parsed = payrollPreviewSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: "Format periode harus YYYY-MM." });
+		const result = await opsRepo.generatePayrollPreview(parsed.data.periodKey, auth.actor);
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.post("/api/admin/ops/payroll/periods/:periodKey/status", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "payroll:approve");
+		if (!auth) return;
+		const parsed = payrollStatusSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: "Status periode tidak valid." });
+		const result = await opsRepo.setPayrollPeriodStatus({
+			periodKey: String(req.params.periodKey),
+			targetStatus: parsed.data.targetStatus,
+			reason: parsed.data.reason,
+			actor: auth.actor
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.get("/api/admin/ops/receivables", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["billing:collect", "payment:confirm"])) return;
+		res.setHeader("Cache-Control", "no-store");
+		res.json(await opsRepo.getReceivables());
+	});
+	app.post("/api/admin/ops/receivables/activity", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["billing:collect", "payment:confirm"]);
+		if (!auth) return;
+		const parsed = collectionActivitySchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Aktivitas penagihan tidak valid." });
+		const result = await opsRepo.logCollectionActivity({
+			...parsed.data,
+			orderCode: normalizeCode(parsed.data.orderCode),
+			actor: auth.actor
+		});
+		res.status(201).json(result);
+	});
+	app.post("/api/admin/ops/issues", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "dashboard:own");
+		if (!auth) return;
+		const parsed = issueSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Laporan masalah tidak valid." });
+		const result = await opsRepo.createIssueAndIncident({
+			...parsed.data,
+			actor: auth.actor
+		});
+		res.status(201).json(result);
+	});
+	app.get("/api/admin/ops/incidents", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, ["settings:manage", "dashboard:all"])) return;
+		res.setHeader("Cache-Control", "no-store");
+		res.json(await opsRepo.getIncidentsSnapshot());
+	});
+	app.patch("/api/admin/ops/incidents/:id", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["settings:manage", "dashboard:all"]);
+		if (!auth) return;
+		const parsed = incidentUpdateSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Pembaruan insiden tidak valid." });
+		const result = await opsRepo.updateIncident({
+			id: String(req.params.id),
+			...parsed.data,
+			actor: auth.actor
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+}
+// server/routes/ops-ext.ts
+init_ops_ext_store();
+var cashAccountSchema = z.object({
+	code: z.string().trim().min(2).max(24),
+	name: z.string().trim().min(2).max(100),
+	accountType: z.enum([
+		"cash",
+		"petty_cash",
+		"bank",
+		"gateway"
+	]),
+	openingBalance: z.number().int().min(0).max(1e11)
+});
+var cashTxSchema = z.object({
+	accountId: z.string().trim().min(2).max(80),
+	txType: z.enum(["in", "out"]),
+	category: z.string().trim().min(2).max(80),
+	amount: z.number().int().positive().max(1e11),
+	orderCode: z.string().trim().max(40).optional(),
+	counterparty: z.string().trim().max(120).optional(),
+	proofRef: z.string().trim().max(300).optional(),
+	note: z.string().trim().max(400).optional()
+});
+var cashCloseSchema = z.object({
+	accountId: z.string().trim().min(2).max(80),
+	closingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	countedBalance: z.number().int().min(0).max(1e11),
+	varianceNote: z.string().trim().max(400).optional().default("")
+});
+var jobCostSchema = z.object({
+	orderCode: z.string().trim().min(4).max(40),
+	costType: z.enum([
+		"material",
+		"ink",
+		"machine",
+		"labor",
+		"finishing",
+		"packaging",
+		"rework",
+		"overhead"
+	]),
+	amount: z.number().int().min(0).max(1e11),
+	confidence: z.enum([
+		"estimated",
+		"partial_actual",
+		"actual_complete"
+	]).default("estimated"),
+	note: z.string().trim().max(300).optional().default("")
+});
+var assetSchema = z.object({
+	assetCode: z.string().trim().min(2).max(32),
+	name: z.string().trim().min(2).max(120),
+	machineType: z.string().trim().max(60).default("printer"),
+	brandModel: z.string().trim().max(120).optional().default(""),
+	location: z.string().trim().max(80).optional().default("Utama"),
+	hourlyRate: z.number().int().min(0).max(1e8).default(0)
+});
+var ticketSchema = z.object({
+	assetId: z.string().trim().min(2).max(80),
+	priority: z.enum([
+		"low",
+		"medium",
+		"high",
+		"critical"
+	]).default("medium"),
+	symptom: z.string().trim().min(4).max(500),
+	downtimeStart: z.string().trim().max(60).nullable().optional(),
+	downtimeEnd: z.string().trim().max(60).nullable().optional()
+});
+var reservationSchema = z.object({
+	orderCode: z.string().trim().min(4).max(40),
+	inventoryItemId: z.string().trim().min(1).max(80),
+	qty: z.number().positive().max(1e6),
+	note: z.string().trim().max(300).optional().default("")
+});
+var reservationStatusSchema = z.object({ status: z.enum(["consumed", "released"]) });
+var trainingSchema = z.object({
+	code: z.string().trim().min(2).max(32),
+	title: z.string().trim().min(3).max(120),
+	department: z.string().trim().max(60).default("Produksi"),
+	duration_hours: z.number().int().min(1).max(500).default(4),
+	target_level: z.enum([
+		"L1",
+		"L2",
+		"L3",
+		"L4"
+	]).default("L2"),
+	mentor: z.string().trim().max(100).optional().default("")
+});
+var competencySchema = z.object({
+	employee_id: z.string().trim().min(2).max(80),
+	competency_name: z.string().trim().min(2).max(120),
+	machine_or_area: z.string().trim().max(100).optional().default(""),
+	level: z.enum([
+		"L0",
+		"L1",
+		"L2",
+		"L3",
+		"L4"
+	]),
+	evidence_note: z.string().trim().max(400).optional().default(""),
+	expires_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null)
+});
+function mountOpsExtRoutes(app) {
+	app.get("/api/admin/ops-ext", async (req, res) => {
+		if (!await checkAdminAnyPermission(req, res, [
+			"settings:manage",
+			"dashboard:all",
+			"inventory:manage"
+		])) return;
+		res.setHeader("Cache-Control", "no-store");
+		res.json(await opsExtRepo.getSnapshot());
+	});
+	app.post("/api/admin/ops-ext/cash/accounts", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["settings:manage", "payment:confirm"]);
+		if (!auth) return;
+		const parsed = cashAccountSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Akun kas tidak valid." });
+		res.status(201).json({ account: await opsExtRepo.createCashAccount(parsed.data, auth.actor) });
+	});
+	app.post("/api/admin/ops-ext/cash/transactions", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["settings:manage", "payment:confirm"]);
+		if (!auth) return;
+		const parsed = cashTxSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Transaksi kas tidak valid." });
+		const r = await opsExtRepo.recordCashTransaction({
+			...parsed.data,
+			actor: auth.actor
+		});
+		if (!r.ok) return res.status(r.status).json({ error: r.error });
+		res.status(201).json(r);
+	});
+	app.post("/api/admin/ops-ext/cash/close", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["settings:manage", "payment:confirm"]);
+		if (!auth) return;
+		const parsed = cashCloseSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data tutup kas tidak valid." });
+		const r = await opsExtRepo.closeDailyCash({
+			...parsed.data,
+			actor: auth.actor
+		});
+		if (!r.ok) return res.status(r.status).json({ error: r.error });
+		res.status(201).json(r);
+	});
+	app.post("/api/admin/ops-ext/job-costs", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["settings:manage", "payment:confirm"]);
+		if (!auth) return;
+		const parsed = jobCostSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Biaya pekerjaan tidak valid." });
+		res.status(201).json(await opsExtRepo.addJobCost({
+			...parsed.data,
+			orderCode: normalizeCode(parsed.data.orderCode),
+			actor: auth.actor
+		}));
+	});
+	app.post("/api/admin/ops-ext/assets", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["settings:manage", "production:update"]);
+		if (!auth) return;
+		const parsed = assetSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Data aset tidak valid." });
+		res.status(201).json({ asset: await opsExtRepo.createAsset(parsed.data, auth.actor) });
+	});
+	app.post("/api/admin/ops-ext/maintenance", async (req, res) => {
+		const auth = await checkAdminAnyPermission(req, res, ["settings:manage", "production:update"]);
+		if (!auth) return;
+		const parsed = ticketSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Tiket maintenance tidak valid." });
+		const r = await opsExtRepo.createMaintenanceTicket({
+			...parsed.data,
+			actor: auth.actor
+		});
+		if (!r.ok) return res.status(r.status).json({ error: r.error });
+		res.status(201).json(r);
+	});
+	app.post("/api/admin/ops-ext/reservations", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
+		const parsed = reservationSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Reservasi stok tidak valid." });
+		const r = await opsExtRepo.reserveStock({
+			...parsed.data,
+			orderCode: normalizeCode(parsed.data.orderCode),
+			actor: auth.actor
+		});
+		if (!r.ok) return res.status(r.status).json({ error: r.error });
+		res.status(201).json(r);
+	});
+	app.patch("/api/admin/ops-ext/reservations/:id", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "inventory:manage");
+		if (!auth) return;
+		const parsed = reservationStatusSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: "Status reservasi tidak valid." });
+		const r = await opsExtRepo.setReservationStatus(String(req.params.id), parsed.data.status, auth.actor);
+		if (!r.ok) return res.status(r.status).json({ error: r.error });
+		res.json(r);
+	});
+	app.post("/api/admin/ops-ext/training", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = trainingSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Program training tidak valid." });
+		res.status(201).json({ program: await opsExtRepo.createTrainingProgram(parsed.data, auth.actor) });
+	});
+	app.post("/api/admin/ops-ext/competencies", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = competencySchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Asesmen kompetensi tidak valid." });
+		res.status(201).json({ competency: await opsExtRepo.recordCompetencyAssessment(parsed.data, auth.actor) });
+	});
+}
 // server/app.ts
 /**
 * Orkestrator aplikasi Express.
@@ -15269,6 +20034,9 @@ function createApiApp() {
 	pushRoutes(app);
 	mountChatRoutes(app);
 	mountNotificationRoutes(app);
+	mountConfigRoutes(app);
+	mountOpsRoutes(app);
+	mountOpsExtRoutes(app);
 	return app;
 }
 // server/api-entry.ts

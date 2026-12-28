@@ -1,0 +1,94 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { opsRepo } from '../../../../../../server/lib/ops-store';
+import { authorizeNextAdmin } from '../../../../../_lib/next-auth';
+
+export const dynamic = 'force-dynamic';
+
+const actionSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('attendance'),
+    employeeId: z.string().trim().min(2).max(80),
+    eventType: z.enum(['clock_in', 'clock_out']),
+    note: z.string().trim().max(200).optional(),
+  }),
+  z.object({
+    kind: z.literal('overtime'),
+    employeeId: z.string().trim().min(2).max(80),
+    workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    hours: z.number().positive().max(16),
+    reason: z.string().trim().min(3).max(300),
+    workerConsented: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal('overtime_decision'),
+    id: z.string().trim().min(2).max(80),
+    decision: z.enum(['APPROVED_AND_VERIFIED', 'REJECTED']),
+  }),
+  z.object({
+    kind: z.literal('payroll_preview'),
+    periodKey: z.string().regex(/^\d{4}-\d{2}$/),
+  }),
+  z.object({
+    kind: z.literal('payroll_status'),
+    periodKey: z.string().regex(/^\d{4}-\d{2}$/),
+    targetStatus: z.enum(['LOCKED', 'REOPENED_WITH_APPROVAL']),
+    reason: z.string().trim().max(300).optional().default(''),
+  }),
+]);
+
+export async function POST(req: Request) {
+  const raw = await req.json().catch(() => null);
+  const parsed = actionSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Permintaan HR/Payroll tidak valid.' }, { status: 400 });
+  }
+  const body = parsed.data;
+  if (body.kind === 'overtime_decision' || body.kind === 'payroll_status') {
+    const auth = await authorizeNextAdmin(req, ['payroll:approve']);
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    if (body.kind === 'overtime_decision') {
+      const r = await opsRepo.decideOvertime({ id: body.id, decision: body.decision, actor: auth.actor });
+      if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      return NextResponse.json(r);
+    }
+    const r = await opsRepo.setPayrollPeriodStatus({
+      periodKey: body.periodKey,
+      targetStatus: body.targetStatus,
+      reason: body.reason,
+      actor: auth.actor,
+    });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r);
+  }
+
+  if (body.kind === 'payroll_preview') {
+    const auth = await authorizeNextAdmin(req, ['payroll:manage', 'payroll:approve']);
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const r = await opsRepo.generatePayrollPreview(body.periodKey, auth.actor);
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r);
+  }
+
+  const auth = await authorizeNextAdmin(req, ['hr:manage']);
+  if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (body.kind === 'attendance') {
+    const r = await opsRepo.recordAttendance({
+      employeeId: body.employeeId,
+      eventType: body.eventType,
+      note: body.note,
+      actor: auth.actor,
+    });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r, { status: 201 });
+  }
+  const overtime = await opsRepo.createOvertimeRequest({
+    employeeId: body.employeeId,
+    workDate: body.workDate,
+    hours: body.hours,
+    reason: body.reason,
+    workerConsented: body.workerConsented,
+    actor: auth.actor,
+  });
+  return NextResponse.json({ overtime }, { status: 201 });
+}

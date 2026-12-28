@@ -45,7 +45,19 @@ export type PermissionKey =
   | 'whatsapp:send'
   | 'reviews:manage'
   | 'users:manage'
-  | 'settings:manage';
+  | 'settings:manage'
+  | 'config:view'
+  | 'config:draft'
+  | 'config:publish'
+  | 'config:approve_critical'
+  | 'config:rollback'
+  | 'billing:collect'
+  | 'hr:manage'
+  | 'wage_rules:manage'
+  | 'payroll:view_own'
+  | 'payroll:view_all'
+  | 'payroll:manage'
+  | 'payroll:approve';
 
 const ALL: readonly PermissionKey[] = [
   'dashboard:own',
@@ -67,6 +79,18 @@ const ALL: readonly PermissionKey[] = [
   'reviews:manage',
   'users:manage',
   'settings:manage',
+  'config:view',
+  'config:draft',
+  'config:publish',
+  'config:approve_critical',
+  'config:rollback',
+  'billing:collect',
+  'hr:manage',
+  'wage_rules:manage',
+  'payroll:view_own',
+  'payroll:view_all',
+  'payroll:manage',
+  'payroll:approve',
 ];
 
 export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
@@ -80,6 +104,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'field:update',
     'whatsapp:send',
     'reviews:manage',
+    'payroll:view_own',
   ],
   DESIGNER: [
     'dashboard:own',
@@ -88,8 +113,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'spk:submit',
     'design:final_check',
     'production:view_queue',
+    'payroll:view_own',
   ],
-  PRODUCTION: ['dashboard:own', 'production:view_queue', 'production:update'],
+  PRODUCTION: ['dashboard:own', 'production:view_queue', 'production:update', 'payroll:view_own'],
   INVENTORY_QC: [
     'dashboard:own',
     'production:view_queue',
@@ -97,8 +123,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly PermissionKey[]> = {
     'qc:manage',
     'pickup:manage',
     'whatsapp:send',
+    'payroll:view_own',
   ],
-  FIELD_TEAM: ['dashboard:own', 'field:view', 'field:update'],
+  FIELD_TEAM: ['dashboard:own', 'field:view', 'field:update', 'payroll:view_own'],
 };
 
 export function isRoleKey(value: unknown): value is RoleKey {

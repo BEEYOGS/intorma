@@ -1022,6 +1022,18 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
  // yang sama di sini supaya lingkungan baru tidak perlu langkah manual.
  await ensureChatSchema(sql as unknown as PgCompatSql);
 
+ // Configuration Registry & UMK master (migrasi 0019).
+ const { ensureConfigSchema } = await import('./lib/config-store');
+ await ensureConfigSchema(sql as unknown as PgCompatSql);
+
+ // HR, Attendance, Payroll Periods, AR Collection & System Incidents (migrasi 0020).
+ const { ensureOpsSchema } = await import('./lib/ops-store');
+ await ensureOpsSchema(sql as unknown as PgCompatSql);
+
+ // Cash, Job Costing, Assets/Maintenance, Stock Reservations & Training (migrasi 0021).
+ const { ensureOpsExtSchema } = await import('./lib/ops-ext-store');
+ await ensureOpsExtSchema(sql as unknown as PgCompatSql);
+
  schemaReadyForUrl = databaseUrl;
     } finally {
       schemaInitPromise = null;
@@ -1153,6 +1165,10 @@ async function ensureChatSchema(sql: PgCompatSql): Promise<void> {
   await sql.query(`create index if not exists chat_messages_unread_idx
     on chat_messages (conversation_id, created_at)
     where deleted_at is null`);
+}
+
+export async function getReadyPgSql(): Promise<PgCompatSql | null> {
+  return getReadySql();
 }
 
 async function getReadySql(): Promise<PgCompatSql | null> {
