@@ -376,7 +376,7 @@ export function AdminAbsenPage() {
                     {busy ? 'Menyimpan…' : 'Absen Pulang Kerja'}
                   </button>
                 </div>
-              ) : (
+              ) : status === 'belum_masuk' ? (
                 <button
                   type="button"
                   disabled={busy}
@@ -385,6 +385,14 @@ export function AdminAbsenPage() {
                 >
                   {busy ? 'Menyimpan…' : 'Absen Masuk Kerja'}
                 </button>
+              ) : (
+                <div
+                  role="status"
+                  className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-[var(--info)]/40 bg-[var(--info)]/10 px-5 text-center text-sm font-semibold text-[var(--info-fg)]"
+                >
+                  <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                  Absensi hari ini selesai — absen masuk hanya sekali per hari kerja.
+                </div>
               )}
               <p className="text-center text-[11px] text-[var(--text-muted)]">
                 Istirahat bersifat fleksibel — tetap bisa absen pulang bila istirahat dilewati atau menyesuaikan kendala lapangan.

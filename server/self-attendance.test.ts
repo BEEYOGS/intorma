@@ -195,6 +195,15 @@ test('absensi mandiri staf: isolasi akun, least privilege, clock-in/out beruruta
     assert.equal(co.status, 201);
     assert.equal(co.body.event.employee_id, emp1Id);
 
+    // Setelah pulang, clock_in kedua di hari yang sama WAJIB ditolak (409), bukan diterima.
+    const clockInAgain = await api('/api/admin/ops/me/attendance', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${prodToken}` },
+      body: JSON.stringify({ eventType: 'clock_in' }),
+    });
+    assert.equal(clockInAgain.status, 409);
+    assert.match(String(clockInAgain.body.error), /sudah absen pulang/i);
+
     // Koreksi mandiri sukses
     const adj = await api('/api/admin/ops/me/attendance/adjustments', {
       method: 'POST',

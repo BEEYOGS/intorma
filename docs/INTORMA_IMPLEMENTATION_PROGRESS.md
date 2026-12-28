@@ -7,6 +7,18 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Absensi: Tolak `clock_in` Kedua Setelah Pulang (2026-12-28)
+
+- **Bug yang diperbaiki:** `opsRepo.selfClock()` hanya menolak `clock_in` saat status `sudah_masuk`/`istirahat`. Setelah `clock_out` (`sudah_pulang`), staf bisa menekan `clock_in` lagi di hari WIB yang sama — bertentangan dengan dokumentasi `self-attendance` yang menyatakan double `clock_in` ditolak `409`. UI `/admin/absen` juga jatuh ke cabang `else` sehingga menampilkan tombol "Absen Masuk Kerja" lagi setelah shift selesai.
+- **Perbaikan:**
+  - `server/lib/ops-store.ts`: `clock_in` ditolak `409` bila `todayStatus !== 'belum_masuk'`; pesan khusus untuk `sudah_pulang` ("Absen masuk hanya sekali per hari kerja.").
+  - `src/pages/admin/AdminAbsenPage.tsx`: tombol `clock_in` hanya untuk status `belum_masuk`; status `sudah_pulang` menampilkan panel "Absensi hari ini selesai".
+- **Tes baru:** `server/self-attendance.test.ts` menambah kasus `clock_in` setelah `clock_out` wajib `409` dan jumlah event tetap 2; `src/lib/absen-page-guard.test.ts` mengunci sumber UI agar tidak ada fallback tombol `clock_in`.
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.412/1.412 lulus, 0 gagal** · `npm run build` exit 0 (`api/index.js` 799,33 kB) · `npm run next:build` exit 0.
+- **Belum terbukti:** uji browser/CDP untuk `/admin/absen` di 320–1280px belum dijalankan putaran ini (penjaga UI masih tes sumber); jalur SQL `selfClock` tidak diuji terpisah dengan PGlite (logika status dipakai bersama jalur JSON/PG).
+
+---
+
 ## Perbaikan Latensi Ping Kesehatan Postgres (`/admin/sistem`) (2026-12-28)
 
 - **Akar masalah:**

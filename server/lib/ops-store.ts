@@ -897,8 +897,15 @@ export const opsRepo = {
         error: 'Akun login Anda belum ditautkan ke data karyawan. Hubungi Owner di menu HR & Payroll → Karyawan.',
       };
     }
-    if (input.eventType === 'clock_in' && (state.todayStatus === 'sudah_masuk' || state.todayStatus === 'istirahat')) {
-      return { ok: false, status: 409, error: 'Anda sudah absen masuk hari ini. Lakukan absen pulang saat shift selesai.' };
+    if (input.eventType === 'clock_in' && state.todayStatus !== 'belum_masuk') {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          state.todayStatus === 'sudah_pulang'
+            ? 'Anda sudah absen pulang hari ini. Absen masuk hanya sekali per hari kerja.'
+            : 'Anda sudah absen masuk hari ini. Lakukan absen pulang saat shift selesai.',
+      };
     }
     if (input.eventType === 'break_start' && state.todayStatus !== 'sudah_masuk') {
       return {

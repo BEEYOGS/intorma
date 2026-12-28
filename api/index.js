@@ -6780,10 +6780,10 @@ var init_ops_store = __esmMin((() => {
 				status: 409,
 				error: "Akun login Anda belum ditautkan ke data karyawan. Hubungi Owner di menu HR & Payroll → Karyawan."
 			};
-			if (input.eventType === "clock_in" && (state.todayStatus === "sudah_masuk" || state.todayStatus === "istirahat")) return {
+			if (input.eventType === "clock_in" && state.todayStatus !== "belum_masuk") return {
 				ok: false,
 				status: 409,
-				error: "Anda sudah absen masuk hari ini. Lakukan absen pulang saat shift selesai."
+				error: state.todayStatus === "sudah_pulang" ? "Anda sudah absen pulang hari ini. Absen masuk hanya sekali per hari kerja." : "Anda sudah absen masuk hari ini. Lakukan absen pulang saat shift selesai."
 			};
 			if (input.eventType === "break_start" && state.todayStatus !== "sudah_masuk") return {
 				ok: false,
@@ -14442,8 +14442,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "241dfbdd",
-		builtAt: "2026-12-28T03:12:43.159Z",
+		commit: "affc3fac",
+		builtAt: "2026-12-28T08:07:00.889Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
