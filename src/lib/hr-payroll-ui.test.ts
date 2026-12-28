@@ -69,6 +69,11 @@ test('AdminHrPage menampilkan rekap kehadiran per baris payroll', () => {
 
 test('halaman Next HR menampilkan rincian baris payroll dan rekap kehadiran', () => {
   assert.match(nextPage, /Rincian \{p\.snapshot_json\.rows!\.length\} karyawan/);
+  assert.match(
+    nextPage,
+    /\{r\.attendanceSummary && \(/,
+    'baris payroll lama tanpa attendanceSummary tidak boleh membuat halaman crash',
+  );
   assert.match(nextPage, /Kehadiran: hadir \{r\.attendanceSummary\.presentDays\} hari/);
   assert.match(nextPage, /telat \{r\.attendanceSummary\.lateDays\} hari \(\{r\.attendanceSummary\.lateMinutes\} mnt\)/);
   assert.match(nextPage, /pulang awal \{r\.attendanceSummary\.earlyLeaveDays\} hari/);
