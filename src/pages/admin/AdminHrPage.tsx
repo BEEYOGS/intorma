@@ -104,6 +104,16 @@ interface HrSnapshot {
         employeeId: string;
         employeeCode: string;
         fullName: string;
+        attendanceSummary?: {
+          presentDays: number;
+          lateDays: number;
+          lateMinutes: number;
+          earlyLeaveDays: number;
+          earlyLeaveMinutes: number;
+          missingClockOutDays: number;
+          breakMinutes: number;
+          netWorkMinutes: number;
+        };
         payroll: {
           grossPay: number;
           employeeDeductions: number;
@@ -1185,11 +1195,19 @@ export function AdminHrPage() {
                     </summary>
                     <ul className="mt-1 space-y-1 text-[11px]">
                       {p.snapshot_json.rows!.map((r) => (
-                        <li key={r.employeeId} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-1">
-                          <span>{r.employeeCode} · {r.fullName}</span>
-                          <span className="font-mono">
-                            Bruto {rupiah(r.payroll.grossPay)} · Potongan {rupiah(r.payroll.employeeDeductions)} · THP {rupiah(r.payroll.takeHomePay)}
-                          </span>
+                        <li key={r.employeeId} className="border-t border-[var(--border)] pt-1">
+                          <div className="flex flex-wrap justify-between gap-2">
+                            <span>{r.employeeCode} · {r.fullName}</span>
+                            <span className="font-mono">
+                              Bruto {rupiah(r.payroll.grossPay)} · Potongan {rupiah(r.payroll.employeeDeductions)} · THP {rupiah(r.payroll.takeHomePay)}
+                            </span>
+                          </div>
+                          {r.attendanceSummary && (
+                            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                              Kehadiran: hadir {r.attendanceSummary.presentDays} hari · telat {r.attendanceSummary.lateDays} hari ({r.attendanceSummary.lateMinutes} mnt) · pulang awal {r.attendanceSummary.earlyLeaveDays} hari ({r.attendanceSummary.earlyLeaveMinutes} mnt) · kerja bersih {Math.floor(r.attendanceSummary.netWorkMinutes / 60)}j {r.attendanceSummary.netWorkMinutes % 60}m
+                              {r.attendanceSummary.missingClockOutDays > 0 ? ` · ${r.attendanceSummary.missingClockOutDays} hari belum absen pulang` : ''}
+                            </p>
+                          )}
                         </li>
                       ))}
                     </ul>

@@ -24,6 +24,11 @@ import {
   type PayrollItemResult,
   type PayrollPeriodStatus,
 } from '../../src/lib/payroll-engine';
+import {
+  summarizeAttendancePeriod,
+  wibDateOf,
+  type AttendanceRecap,
+} from '../../src/lib/attendance-recap';
 import { getReadyPgSql, storeRepo, type PgCompatSql } from '../store';
 import { configRepo } from './config-store';
 
@@ -222,6 +227,8 @@ export interface PayrollPreviewRow {
   adjustmentEmployerCosts?: number;
   salaryRevisionId?: string | null;
   salaryEffectiveDate?: string | null;
+  /** Rekap kehadiran periode ini (informatif; tidak mengubah nominal upah). */
+  attendanceSummary?: AttendanceRecap;
   payroll: PayrollItemResult;
 }
 
@@ -729,6 +736,125 @@ function mapSalaryRevisionRow(r: Record<string, unknown>): SalaryRevisionRecord 
   };
 }
 
+interface PayrollPeriodSources {
+  attendanceEvents: AttendanceEventRecord[];
+  attendanceAdjustments: AttendanceAdjustmentRecord[];
+  overtimeRequests: OvertimeRequestRecord[];
+  leaveRequests: LeaveRequestRecord[];
+}
+
+/** Tanggal 1 bulan berikutnya (YYYY-MM-01) dari kunci periode YYYY-MM. */
+function nextPeriodStart(periodKey: string): string {
+  const [y, m] = periodKey.split('-').map((n) => Number.parseInt(n, 10));
+  const nextMonth = m === 12 ? 1 : m + 1;
+  const nextYear = m === 12 ? y + 1 : y;
+  return `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+}
+
+/** Terapkan jadwal khusus karyawan di atas jadwal global; data tidak valid jatuh ke jadwal global. */
+function applyEmployeeScheduleOverride(
+  globalSchedule: WorkScheduleConfig,
+  row: EmployeeWorkScheduleRecord | null | undefined,
+): WorkScheduleConfig {
+  if (!row) return globalSchedule;
+  const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const ob = Number(row.break_duration_minutes);
+  const ot = Number(row.late_tolerance_minutes);
+  if (
+    !hhmm.test(row.shift_start_time) ||
+    !hhmm.test(row.shift_end_time) ||
+    !Number.isFinite(ob) ||
+    ob < 0 ||
+    ob > 240 ||
+    !Number.isFinite(ot) ||
+    ot < 0 ||
+    ot > 60
+  ) {
+    return globalSchedule;
+  }
+  return {
+    shiftStartTime: row.shift_start_time,
+    shiftEndTime: row.shift_end_time,
+    breakDurationMinutes: Math.round(ob),
+    lateToleranceMinutes: Math.round(ot),
+  };
+}
+
+/**
+ * Ambil data sumber payroll yang dibatasi ke periode (bukan snapshot 100 baris
+ * terbaru) agar preview periode lama tidak kehilangan lembur/cuti/absensi.
+ */
+async function loadPayrollPeriodSources(periodKey: string): Promise<PayrollPeriodSources> {
+  const startDate = `${periodKey}-01`;
+  const endDate = nextPeriodStart(periodKey);
+  const startIso = new Date(`${startDate}T00:00:00+07:00`).toISOString();
+  const endIso = new Date(`${endDate}T00:00:00+07:00`).toISOString();
+  const sql = await getReadyPgSql();
+  if (!sql) {
+    const s = readLocalOps();
+    const events = s.attendanceEvents.filter((ev) => wibDateOf(ev.event_at).startsWith(`${periodKey}-`));
+    const eventIds = new Set(events.map((ev) => ev.id));
+    return {
+      attendanceEvents: events,
+      attendanceAdjustments: (s.attendanceAdjustments ?? []).filter(
+        (a) => a.status === 'approved' && !!a.original_event_id && eventIds.has(a.original_event_id),
+      ),
+      overtimeRequests: s.overtimeRequests.filter((o) => o.work_date.startsWith(`${periodKey}-`)),
+      leaveRequests: (s.leaveRequests ?? []).filter((l) => l.start_date.startsWith(`${periodKey}-`)),
+    };
+  }
+  await ensureOpsSchema(sql);
+  const [evRows, adjRows, otRows, leaveRows] = await Promise.all([
+    sql.query(
+      'select * from attendance_events where event_at >= $1 and event_at < $2 order by event_at asc',
+      [startIso, endIso],
+    ),
+    sql.query(
+      `select * from attendance_adjustments
+        where status = 'approved' and original_event_id in (
+          select id from attendance_events where event_at >= $1 and event_at < $2
+        )`,
+      [startIso, endIso],
+    ),
+    sql.query(
+      'select * from overtime_requests where work_date >= $1 and work_date < $2 order by created_at desc',
+      [startDate, endDate],
+    ),
+    sql.query(
+      'select * from leave_requests where start_date >= $1 and start_date < $2 order by created_at desc',
+      [startDate, endDate],
+    ),
+  ]);
+  return {
+    attendanceEvents: (evRows as Array<Record<string, unknown>>).map((r) => ({
+      ...r,
+      event_at: asIsoStr(r.event_at),
+      created_at: asIsoStr(r.created_at),
+    })) as AttendanceEventRecord[],
+    attendanceAdjustments: (adjRows as Array<Record<string, unknown>>).map((r) => ({
+      id: String(r.id),
+      employee_id: String(r.employee_id),
+      original_event_id: r.original_event_id ? String(r.original_event_id) : null,
+      event_type: String(r.event_type) as AttendanceEventType,
+      adjusted_event_at: asIsoStr(r.adjusted_event_at),
+      reason: String(r.reason ?? ''),
+      status: String(r.status) as AttendanceAdjustmentRecord['status'],
+      requested_by: String(r.requested_by ?? ''),
+      approved_by: r.approved_by ? String(r.approved_by) : null,
+      created_at: asIsoStr(r.created_at),
+      decided_at: r.decided_at ? asIsoStr(r.decided_at) : null,
+    })),
+    overtimeRequests: (otRows as Array<Record<string, unknown>>).map((r) => ({
+      ...r,
+      work_date: asDateStr(r.work_date),
+      hours: Number(r.hours),
+      created_at: asIsoStr(r.created_at),
+      decided_at: r.decided_at ? asIsoStr(r.decided_at) : null,
+    })) as OvertimeRequestRecord[],
+    leaveRequests: (leaveRows as Array<Record<string, unknown>>).map(mapLeaveRow),
+  };
+}
+
 export const opsRepo = {
   async getHrSnapshot(): Promise<{
     employees: EmployeeRecord[];
@@ -1053,27 +1179,7 @@ export const opsRepo = {
       )) as Array<Record<string, unknown>>;
       row = rows[0] ? mapWorkScheduleRow(rows[0]) : null;
     }
-    if (!row) return globalSchedule;
-    const ob = Number(row.break_duration_minutes);
-    const ot = Number(row.late_tolerance_minutes);
-    if (
-      !hhmm.test(row.shift_start_time) ||
-      !hhmm.test(row.shift_end_time) ||
-      !Number.isFinite(ob) ||
-      ob < 0 ||
-      ob > 240 ||
-      !Number.isFinite(ot) ||
-      ot < 0 ||
-      ot > 60
-    ) {
-      return globalSchedule;
-    }
-    return {
-      shiftStartTime: row.shift_start_time,
-      shiftEndTime: row.shift_end_time,
-      breakDurationMinutes: Math.round(ob),
-      lateToleranceMinutes: Math.round(ot),
-    };
+    return applyEmployeeScheduleOverride(globalSchedule, row);
   },
 
   async setEmployeeWorkSchedule(input: {
@@ -1507,10 +1613,11 @@ export const opsRepo = {
     if (Number.isNaN(parsedDate.getTime())) {
       return { ok: false, status: 400, error: 'Waktu koreksi absensi tidak valid.' };
     }
+    const originalEventId = (input.originalEventId ?? '').trim() || null;
     const rec: AttendanceAdjustmentRecord = {
       id: `adj-${crypto.randomUUID()}`,
       employee_id: input.employeeId,
-      original_event_id: input.originalEventId ?? null,
+      original_event_id: originalEventId,
       event_type: input.eventType,
       adjusted_event_at: parsedDate.toISOString(),
       reason: sanitizeText(input.reason, 300),
@@ -1526,6 +1633,12 @@ export const opsRepo = {
       if (!s.employees.some((e) => e.id === input.employeeId)) {
         return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
       }
+      if (
+        originalEventId &&
+        !s.attendanceEvents.some((ev) => ev.id === originalEventId && ev.employee_id === input.employeeId)
+      ) {
+        return { ok: false, status: 404, error: 'Event absensi asli tidak ditemukan.' };
+      }
       s.attendanceAdjustments.unshift(rec);
       writeLocalOps(s);
     } else {
@@ -1533,6 +1646,15 @@ export const opsRepo = {
       const employee = await sql.query('select id from employees where id = $1 limit 1', [input.employeeId]);
       if (!employee.length) {
         return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
+      if (originalEventId) {
+        const original = await sql.query(
+          'select id from attendance_events where id = $1 and employee_id = $2 limit 1',
+          [originalEventId, input.employeeId],
+        );
+        if (!original.length) {
+          return { ok: false, status: 404, error: 'Event absensi asli tidak ditemukan.' };
+        }
       }
       await sql.query(
         `insert into attendance_adjustments (
@@ -2320,6 +2442,9 @@ export const opsRepo = {
       const editCheck = assertPayrollEditable(existingPeriod.status);
       if (!editCheck.ok) return { ok: false, status: 409, error: editCheck.error };
     }
+    // Sumber per periode dimuat khusus: snapshot HR dibatasi 100 baris terbaru.
+    const periodSources = await loadPayrollPeriodSources(periodKey);
+    const globalSchedule = await this.resolveWorkSchedule();
 
     const [wageRules, divisorCfg, microExCfg] = await Promise.all([
       configRepo.listWageRules(),
@@ -2361,7 +2486,7 @@ export const opsRepo = {
         anomalies.push(`${emp.employee_code}: ${wageCheck.verificationWarning}`);
       }
 
-      const monthOts = hr.overtimeRequests.filter(
+      const monthOts = periodSources.overtimeRequests.filter(
         (o) => o.employee_id === emp.id && o.work_date.startsWith(periodKey),
       );
       const ot = calculateLegalOvertime({
@@ -2374,12 +2499,37 @@ export const opsRepo = {
         anomalies.push(`${emp.employee_code}: ${ot.excludedHours} jam lembur belum disetujui (tidak dihitung).`);
       }
 
-      const paidLeaveDays = hr.leaveRequests
+      const paidLeaveDays = periodSources.leaveRequests
         .filter((l) => l.employee_id === emp.id && l.status === 'approved' && l.leave_type !== 'unpaid' && l.start_date.startsWith(periodKey))
         .reduce((s, l) => s + l.days, 0);
-      const unpaidDays = hr.leaveRequests
+      const unpaidDays = periodSources.leaveRequests
         .filter((l) => l.employee_id === emp.id && l.status === 'approved' && l.leave_type === 'unpaid' && l.start_date.startsWith(periodKey))
         .reduce((s, l) => s + l.days, 0);
+
+      const schedule = applyEmployeeScheduleOverride(
+        globalSchedule,
+        hr.workSchedules.find((w) => w.employee_id === emp.id) ?? null,
+      );
+      const attendanceSummary = summarizeAttendancePeriod({
+        periodKey,
+        employeeId: emp.id,
+        events: periodSources.attendanceEvents,
+        approvedAdjustments: periodSources.attendanceAdjustments,
+        schedule,
+      });
+      if (attendanceSummary.lateDays > 0) {
+        anomalies.push(
+          `${emp.employee_code}: terlambat ${attendanceSummary.lateDays} hari (total ${attendanceSummary.lateMinutes} menit).`,
+        );
+      }
+      if (attendanceSummary.earlyLeaveDays > 0) {
+        anomalies.push(
+          `${emp.employee_code}: pulang lebih awal ${attendanceSummary.earlyLeaveDays} hari (total ${attendanceSummary.earlyLeaveMinutes} menit).`,
+        );
+      }
+      if (attendanceSummary.missingClockOutDays > 0) {
+        anomalies.push(`${emp.employee_code}: ${attendanceSummary.missingClockOutDays} hari belum absen pulang.`);
+      }
 
       const adjustmentByKind = new Map<PayrollAdjustmentKind, number>();
       for (const adj of hr.payrollAdjustments) {
@@ -2436,6 +2586,7 @@ export const opsRepo = {
         adjustmentEmployerCosts,
         salaryRevisionId: activeRevision?.id ?? null,
         salaryEffectiveDate: activeRevision?.effective_date ?? null,
+        attendanceSummary,
         payroll,
       });
     }

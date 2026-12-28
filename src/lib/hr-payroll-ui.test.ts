@@ -57,6 +57,15 @@ test('AdminHrPage punya form, daftar, dan tombol hapus penyesuaian payroll per p
   assert.match(page, /Rincian \{p\.snapshot_json\.rows!\.length\} karyawan/);
 });
 
+test('AdminHrPage menampilkan rekap kehadiran per baris payroll', () => {
+  assert.match(page, /attendanceSummary\?: \{/);
+  assert.match(page, /Kehadiran: hadir \{r\.attendanceSummary\.presentDays\} hari/);
+  assert.match(page, /telat \{r\.attendanceSummary\.lateDays\} hari \(\{r\.attendanceSummary\.lateMinutes\} mnt\)/);
+  assert.match(page, /pulang awal \{r\.attendanceSummary\.earlyLeaveDays\} hari/);
+  assert.match(page, /kerja bersih \{Math\.floor\(r\.attendanceSummary\.netWorkMinutes \/ 60\)\}j/);
+  assert.match(page, /belum absen pulang/);
+});
+
 test('aksi Next mendukung payroll_adjustment & payroll_adjustment_clear dengan hak payroll', () => {
   assert.match(actions, /PAYROLL_ADJUSTMENT_KINDS/);
   assert.match(actions, /kind: z\.literal\('payroll_adjustment'\)/);
