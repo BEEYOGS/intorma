@@ -94,7 +94,7 @@ export default function OwnerControlCenterPage() {
         return next;
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memuat Owner Control Center.');
+      setError(err instanceof Error ? err.message : 'Gagal memuat Pusat Kebijakan.');
     } finally {
       setLoading(false);
     }
@@ -254,7 +254,7 @@ export default function OwnerControlCenterPage() {
       headers: { authorization: `Bearer ${getNextAdminToken()}` },
     });
     if (!res.ok) {
-      setError('Gagal mengekspor konfigurasi non-secret.');
+      setError('Gagal mengekspor pengaturan.');
       return;
     }
     const blob = await res.blob();
@@ -264,11 +264,11 @@ export default function OwnerControlCenterPage() {
     a.download = `intorma-config-non-secret-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice('Export konfigurasi non-secret berhasil diunduh.');
+    setNotice('Pengaturan berhasil diekspor (tanpa rahasia/kredensial).');
   };
 
   return (
-    <NextAdminShell title="Owner Control Center">
+    <NextAdminShell title="Pusat Kebijakan & UMK">
       <div className="space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -281,11 +281,11 @@ export default function OwnerControlCenterPage() {
             </Link>
             <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight">
               <ShieldCheck className="size-5 text-[var(--accent)]" aria-hidden="true" />
-              Owner Control Center
+              Pusat Kebijakan &amp; UMK
             </h1>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Ubah kebijakan bisnis berversi tanpa edit source code. Guardrail keamanan &amp; hukum tetap dikunci backend.
-              {data ? ` · Cache epoch: ${data.cacheEpoch}` : ''}
+              Atur kebijakan bisnis berversi tanpa mengubah kode. Aturan keamanan &amp; hukum wajib tetap dikunci sistem.
+              {data ? ` · Versi cache: ${data.cacheEpoch}` : ''}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -295,7 +295,7 @@ export default function OwnerControlCenterPage() {
               className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3.5 text-xs font-medium hover:bg-[var(--surface-hover)]"
             >
               <Download className="size-3.5" aria-hidden="true" />
-              Export Non-Secret
+              Ekspor Pengaturan
             </button>
             <button
               type="button"
@@ -344,9 +344,9 @@ export default function OwnerControlCenterPage() {
             {([
               ['all', 'Semua'],
               ...domains.map((d) => [d, CONFIG_DOMAIN_LABELS[d].split(',')[0]] as const),
-              ['umk', 'Master UMK'],
-              ['audit', 'Audit Log'],
-              ['unsupported', 'Perlu Dev'],
+              ['umk', 'UMK'],
+              ['audit', 'Riwayat Audit'],
+              ['unsupported', 'Belum Tersedia'],
             ] as const).map(([key, label]) => (
               <button
                 key={key}
@@ -369,8 +369,8 @@ export default function OwnerControlCenterPage() {
         ) : activeTab === 'umk' ? (
           <section className="space-y-3">
             <div className="card p-4 text-xs text-[var(--text-secondary)]">
-              <strong className="text-[var(--text-primary)]">Penting (Addendum v3 Bab 32):</strong> Nilai UMK Kalimantan Barat 2027 di bawah berstatus{' '}
-              <span className="font-mono text-[var(--warning-fg)]">NEEDS_VERIFICATION</span> sampai dicocokkan dengan salinan SK Gubernur resmi dan dokumen sumber diisi.
+              <strong className="text-[var(--text-primary)]">Penting:</strong> Nilai UMK Kalimantan Barat 2027 di bawah berstatus{' '}
+              <span className="font-mono text-[var(--warning-fg)]">Perlu verifikasi SK</span> sampai dicocokkan dengan salinan SK Gubernur resmi dan dokumen sumber diisi.
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {(data?.wageRules ?? []).map((rule) => {
@@ -391,7 +391,7 @@ export default function OwnerControlCenterPage() {
                             : 'border-[var(--warning)]/40 text-[var(--warning-fg)]'
                         }`}
                       >
-                        {rule.verification_status === 'verified' ? 'VERIFIED' : 'NEEDS_VERIFICATION'}
+                        {rule.verification_status === 'verified' ? 'Terverifikasi SK' : 'Perlu verifikasi SK'}
                       </span>
                     </div>
                     <p className="font-mono text-xl font-semibold tabular-nums text-[var(--accent)]">

@@ -371,6 +371,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
   });
   const [finish, setFinish] = useState<MockupFinish>('matte');
   const [snapNote, setSnapNote] = useState('');
+  const [showFxControls, setShowFxControls] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const floatRef = useRef<HTMLDivElement>(null);
@@ -851,19 +852,36 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
       </div>
 
       <div className="grid gap-2">
-        <div role="group" aria-label="Jenis animasi" className="flex flex-wrap gap-1.5">
-          {MOCKUP_ANIMATIONS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={anim === item.key}
-              onClick={() => setAnim(item.key)}
-              className={chipClass(anim === item.key)}
-            >
-              {item.label}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-expanded={showFxControls}
+            onClick={() => setShowFxControls((v) => !v)}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            {showFxControls ? 'Sembunyikan kontrol animasi & 3D' : 'Atur animasi & pratinjau 3D'}
+          </button>
+          {canWebgl && !showFxControls && (
+            <button type="button" aria-pressed={use3d} onClick={() => setUse3d((v) => !v)} className={chipClass(use3d)}>
+              Model 3D
             </button>
-          ))}
+          )}
         </div>
+        {showFxControls && (
+          <div role="group" aria-label="Jenis animasi" className="flex flex-wrap gap-1.5">
+            {MOCKUP_ANIMATIONS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={anim === item.key}
+                onClick={() => setAnim(item.key)}
+                className={chipClass(anim === item.key)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
         {profile.kind !== 'shirt' && hasTwoSidedOption && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
@@ -904,6 +922,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
             )}
           </div>
         )}
+        {showFxControls && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <label className="flex items-center gap-1.5 text-[var(--text-muted)]">
             Kecepatan
@@ -964,6 +983,7 @@ export function PrintMockup({ service, qty, selected, size, onOptionChange }: Pr
             Gerak halus
           </button>
         </div>
+        )}
       </div>
 
       <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">

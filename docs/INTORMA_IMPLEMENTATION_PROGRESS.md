@@ -7,6 +7,34 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blueprint v4 — Gelombang 9: Paritas Label Next.js Control Center & Penyederhanaan Kalkulator (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Paritas Copywriting Next.js Pusat Kebijakan & UMK (`app/admin/pengaturan/control-center/page.tsx`):**
+   - Menyelaraskan seluruh label ke bahasa Indonesia operasional (`Pusat Kebijakan & UMK`, `Ekspor Pengaturan`, `UMK`, `Riwayat Audit`, `Belum Tersedia`, `Perlu verifikasi SK`, `Terverifikasi SK`, `Versi cache`) agar identik dengan halaman Vite SPA (`AdminControlCenterPage.tsx`).
+   - Catatan: halaman Next.js sebelumnya sudah memiliki unduhan Blob terautentikasi `handleExportConfig`, tab `audit`, dan form verifikasi SK per kartu UMK.
+2. **Penyederhanaan Panel Pratinjau Kalkulator (`src/components/ui/PrintMockup.tsx`):**
+   - Menyembunyikan kontrol animasi, kecepatan, easing, latar, garis ukuran, dan gerak halus di balik toggle `Atur animasi & pratinjau 3D` (`aria-expanded`, default tertutup) sambil mempertahankan tombol cepat `Model 3D` dan opsi `Sisi depan / Sisi belakang` tetap mudah diakses.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.370/1.370 lulus, 0 gagal (49,6 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 774,03 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- Eksekusi migrasi `0019`–`0022` pada Postgres staging/produksi belum dijalankan (baru terbukti di PGlite/WASM lokal).
+- Uji interaksi visual panel kalkulator terlipat & form UMK pada side browser lokal.
+- Keputusan pemilik mengenai konsolidasi runtime tunggal (`vite/express` vs `next`), penyelarasan cron `/api/cron/notifications` di `vercel.json`, penambahan role baru di `ROLE_KEYS`, verifikasi SK Gubernur UMK Kalbar 2027, serta `UPLOAD_TOKEN_SECRET` / OTP pelanggan.
+
+---
+
 ## Blueprint v4 — Gelombang 8: Form Verifikasi UMK, Fix Export Auth, Tab Audit & Toleransi Hadir (2026-12-28)
 
 ### Ringkasan Perubahan
