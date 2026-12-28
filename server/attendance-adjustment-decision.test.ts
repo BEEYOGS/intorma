@@ -92,6 +92,25 @@ test('API: hanya hr:manage yang bisa memutuskan koreksi; APPROVED mencatat event
   assert.equal(emp.status, 201);
   const empId = String(emp.body.employee.id);
 
+  // Tanggal tidak valid pada absensi manual & koreksi HR wajib 400 (bukan 500).
+  const badAttendance = await api('/api/admin/ops/hr/attendance', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${ownerToken}` },
+    body: JSON.stringify({ employeeId: empId, eventType: 'clock_in', eventAt: 'bukan-tanggal' }),
+  });
+  assert.equal(badAttendance.status, 400);
+  const badAdjustment = await api('/api/admin/ops/hr/attendance/adjustments', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${ownerToken}` },
+    body: JSON.stringify({
+      employeeId: empId,
+      eventType: 'clock_in',
+      adjustedEventAt: 'bukan-tanggal',
+      reason: 'Tanggal salah format',
+    }),
+  });
+  assert.equal(badAdjustment.status, 400);
+
   const reason = 'Lupa tekan tombol masuk saat tiba di workshop';
   const adjustedAt = '2026-12-27T01:00:00.000Z';
   const req = await api('/api/admin/ops/hr/attendance/adjustments', {

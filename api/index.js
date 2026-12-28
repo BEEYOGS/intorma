@@ -14561,8 +14561,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "b0d4dcf2",
-		builtAt: "2026-12-28T08:12:11.745Z",
+		commit: "b2c22bd3",
+		builtAt: "2026-12-28T08:18:31.828Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -20759,10 +20759,12 @@ var attendanceEventTypeEnum = z.enum([
 	"break_start",
 	"break_end"
 ]);
+var eventAtSchema = z.string().trim().max(60).refine((value) => value === "" || Number.isFinite(Date.parse(value)), { message: "Waktu absensi tidak valid." });
+var adjustedEventAtSchema = z.string().trim().min(8).max(60).refine((value) => Number.isFinite(Date.parse(value)), { message: "Waktu koreksi absensi tidak valid." });
 var attendanceSchema = z.object({
 	employeeId: z.string().trim().min(2).max(80),
 	eventType: attendanceEventTypeEnum,
-	eventAt: z.string().trim().max(60).optional(),
+	eventAt: eventAtSchema.optional(),
 	source: z.string().trim().max(40).optional(),
 	note: z.string().trim().max(200).optional()
 });
@@ -20772,7 +20774,7 @@ var selfClockSchema = z.object({
 });
 var selfAdjustmentSchema = z.object({
 	eventType: attendanceEventTypeEnum,
-	adjustedEventAt: z.string().trim().min(8).max(60),
+	adjustedEventAt: adjustedEventAtSchema,
 	reason: z.string().trim().min(5).max(300)
 });
 var linkUserSchema = z.object({ username: z.string().trim().max(60) });
@@ -20780,7 +20782,7 @@ var adjustmentSchema = z.object({
 	employeeId: z.string().trim().min(2).max(80),
 	originalEventId: z.string().trim().max(80).nullable().optional(),
 	eventType: attendanceEventTypeEnum,
-	adjustedEventAt: z.string().trim().min(8).max(60),
+	adjustedEventAt: adjustedEventAtSchema,
 	reason: z.string().trim().min(5).max(300)
 });
 var attendanceDecisionSchema = z.object({ decision: z.enum(["APPROVED", "REJECTED"]) });

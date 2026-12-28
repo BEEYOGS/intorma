@@ -7,6 +7,16 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Absensi: Tanggal Tidak Valid Dibalas 400, Bukan 500 (2026-12-28)
+
+- **Bug yang diperbaiki:** `POST /api/admin/ops/hr/attendance` (`eventAt`), `POST /api/admin/ops/hr/attendance/adjustments` dan `POST /api/admin/ops/me/attendance/adjustments` (`adjustedEventAt`) hanya memeriksa panjang string. Nilai seperti `"bukan-tanggal"` lolos validasi lalu membuat `new Date(...).toISOString()` melempar `RangeError: Invalid time value` → respons 500.
+- **Perbaikan:** schema zod di `server/routes/ops.ts` kini memakai refine `Number.isFinite(Date.parse(value))` untuk `adjustedEventAt` (wajib) dan `eventAt` (string kosong tetap diterima seperti sebelumnya). Schema paralel di `app/api/admin/ops/me/attendance/route.ts` ikut diselaraskan.
+- **Tes diperluas:** `server/self-attendance.test.ts` (koreksi mandiri bertanggal tidak valid → 400 dan jumlah koreksi tetap 1) dan `server/attendance-adjustment-decision.test.ts` (absensi manual & koreksi HR bertanggal tidak valid → 400).
+- **Verifikasi penuh:** `npm run lint` exit 0 · `npm test` **1.415/1.415 lulus, 0 gagal** · `npm run build` exit 0 (`api/index.js` 804,21 kB) · `npm run next:build` exit 0.
+- **Belum terbukti:** route Next.js `app/api/admin/ops/me/attendance/route.ts` hanya diverifikasi lewat typecheck/next build, belum ada tes HTTP langsung untuk route Next; `opsRepo` yang dipanggil langsung (di luar HTTP) masih akan melempar bila diberi tanggal tidak valid.
+
+---
+
 ## Fitur: Persetujuan Koreksi Absensi HR (Setujui/Tolak) (2026-12-28)
 
 - **Celah yang ditutup:** `attendance_adjustments` sudah punya kolom `status`, `approved_by`, `decided_at`, dan pengajuan koreksi bisa dibuat lewat `POST /api/admin/ops/hr/attendance/adjustments` maupun `POST /api/admin/ops/me/attendance/adjustments`, tetapi tidak ada endpoint maupun UI untuk memutuskannya — semua pengajuan tertahan `pending` selamanya.

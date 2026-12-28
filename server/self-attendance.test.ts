@@ -217,6 +217,18 @@ test('absensi mandiri staf: isolasi akun, least privilege, clock-in/out beruruta
     assert.equal(adj.status, 201);
     assert.equal(adj.body.adjustment.employee_id, emp1Id);
 
+    // Tanggal koreksi tidak valid wajib 400 (bukan 500) dan tidak menambah data.
+    const badSelfAdj = await api('/api/admin/ops/me/attendance/adjustments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${prodToken}` },
+      body: JSON.stringify({
+        eventType: 'clock_in',
+        adjustedEventAt: 'bukan-tanggal',
+        reason: 'Tanggal salah format',
+      }),
+    });
+    assert.equal(badSelfAdj.status, 400);
+
     // Cek state akhir
     const me = await api('/api/admin/ops/me/attendance', {
       headers: { authorization: `Bearer ${prodToken}` },

@@ -38,10 +38,25 @@ const employeeSchema = z.object({
 
 const attendanceEventTypeEnum = z.enum(['clock_in', 'clock_out', 'break_start', 'break_end']);
 
+// `new Date(x).toISOString()` melempar RangeError untuk tanggal tidak valid;
+// validasi di sini agar permintaan buruk dibalas 400, bukan 500.
+const eventAtSchema = z
+  .string()
+  .trim()
+  .max(60)
+  .refine((value) => value === '' || Number.isFinite(Date.parse(value)), { message: 'Waktu absensi tidak valid.' });
+
+const adjustedEventAtSchema = z
+  .string()
+  .trim()
+  .min(8)
+  .max(60)
+  .refine((value) => Number.isFinite(Date.parse(value)), { message: 'Waktu koreksi absensi tidak valid.' });
+
 const attendanceSchema = z.object({
   employeeId: z.string().trim().min(2).max(80),
   eventType: attendanceEventTypeEnum,
-  eventAt: z.string().trim().max(60).optional(),
+  eventAt: eventAtSchema.optional(),
   source: z.string().trim().max(40).optional(),
   note: z.string().trim().max(200).optional(),
 });
@@ -53,7 +68,7 @@ const selfClockSchema = z.object({
 
 const selfAdjustmentSchema = z.object({
   eventType: attendanceEventTypeEnum,
-  adjustedEventAt: z.string().trim().min(8).max(60),
+  adjustedEventAt: adjustedEventAtSchema,
   reason: z.string().trim().min(5).max(300),
 });
 
@@ -65,7 +80,7 @@ const adjustmentSchema = z.object({
   employeeId: z.string().trim().min(2).max(80),
   originalEventId: z.string().trim().max(80).nullable().optional(),
   eventType: attendanceEventTypeEnum,
-  adjustedEventAt: z.string().trim().min(8).max(60),
+  adjustedEventAt: adjustedEventAtSchema,
   reason: z.string().trim().min(5).max(300),
 });
 

@@ -14,7 +14,12 @@ const postSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('adjustment'),
     eventType: z.enum(['clock_in', 'clock_out', 'break_start', 'break_end']),
-    adjustedEventAt: z.string().trim().min(8).max(60),
+    adjustedEventAt: z
+      .string()
+      .trim()
+      .min(8)
+      .max(60)
+      .refine((value) => Number.isFinite(Date.parse(value)), { message: 'Waktu koreksi absensi tidak valid.' }),
     reason: z.string().trim().min(5).max(300),
   }),
 ]);
