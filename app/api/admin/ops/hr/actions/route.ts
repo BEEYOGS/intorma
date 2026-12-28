@@ -5,12 +5,28 @@ import { authorizeNextAdmin } from '../../../../../_lib/next-auth';
 
 export const dynamic = 'force-dynamic';
 
+const attendanceEventTypeEnum = z.enum(['clock_in', 'clock_out', 'break_start', 'break_end']);
+const adjustedEventAtSchema = z
+  .string()
+  .trim()
+  .min(8)
+  .max(60)
+  .refine((value) => Number.isFinite(Date.parse(value)), { message: 'Waktu koreksi absensi tidak valid.' });
+
 const actionSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('attendance'),
     employeeId: z.string().trim().min(2).max(80),
-    eventType: z.enum(['clock_in', 'clock_out']),
+    eventType: attendanceEventTypeEnum,
     note: z.string().trim().max(200).optional(),
+  }),
+  z.object({
+    kind: z.literal('attendance_adjustment'),
+    employeeId: z.string().trim().min(2).max(80),
+    originalEventId: z.string().trim().max(80).nullable().optional(),
+    eventType: attendanceEventTypeEnum,
+    adjustedEventAt: adjustedEventAtSchema,
+    reason: z.string().trim().min(5).max(300),
   }),
   z.object({
     kind: z.literal('overtime'),
@@ -41,6 +57,15 @@ const actionSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('employee_schedule_clear'),
     employeeId: z.string().trim().min(2).max(80),
+  }),
+  z.object({
+    kind: z.literal('leave_request'),
+    employeeId: z.string().trim().min(2).max(80),
+    leaveType: z.enum(['annual', 'sick', 'permit', 'unpaid']),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    days: z.number().int().min(1).max(90),
+    reason: z.string().trim().max(300).optional().default(''),
   }),
   z.object({
     kind: z.literal('leave_decision'),
@@ -100,12 +125,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Permintaan HR/Payroll tidak valid.' }, { status: 400 });
   }
   const body = parsed.data;
-  if (body.kind === 'attendance_adjustment_decision') {
+  if (body.kind === 'attendance_adjustment' || body.kind === 'attendance_adjustment_decision') {
     const auth = await authorizeNextAdmin(req, ['hr:manage']);
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
-    const r = await opsRepo.decideAttendanceAdjustment({ id: body.id, decision: body.decision, actor: auth.actor });
+    if (body.kind === 'attendance_adjustment_decision') {
+      const r = await opsRepo.decideAttendanceAdjustment({ id: body.id, decision: body.decision, actor: auth.actor });
+      if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      return NextResponse.json(r);
+    }
+    const r = await opsRepo.requestAttendanceAdjustment({
+      employeeId: body.employeeId,
+      originalEventId: body.originalEventId ?? null,
+      eventType: body.eventType,
+      adjustedEventAt: body.adjustedEventAt,
+      reason: body.reason,
+      actor: auth.actor,
+    });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
-    return NextResponse.json(r);
+    return NextResponse.json(r, { status: 201 });
   }
 
   if (body.kind === 'employee_schedule' || body.kind === 'employee_schedule_clear') {
@@ -128,9 +165,22 @@ export async function POST(req: Request) {
     return NextResponse.json(r);
   }
 
-  if (body.kind === 'leave_decision' || body.kind === 'leave_balance') {
+  if (body.kind === 'leave_request' || body.kind === 'leave_decision' || body.kind === 'leave_balance') {
     const auth = await authorizeNextAdmin(req, ['hr:manage']);
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    if (body.kind === 'leave_request') {
+      const r = await opsRepo.createLeaveRequest({
+        employeeId: body.employeeId,
+        leaveType: body.leaveType,
+        startDate: body.startDate,
+        endDate: body.endDate,
+        days: body.days,
+        reason: body.reason,
+        actor: auth.actor,
+      });
+      if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      return NextResponse.json(r, { status: 201 });
+    }
     if (body.kind === 'leave_decision') {
       const r = await opsRepo.decideLeaveRequest({
         id: body.id,
