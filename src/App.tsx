@@ -162,6 +162,18 @@ const AdminSettingsPage = lazy(() =>
 const AdminControlCenterPage = lazy(() =>
   import('./pages/admin/AdminControlCenterPage').then((m) => ({ default: m.AdminControlCenterPage })),
 );
+const AdminHrPage = lazy(() =>
+  import('./pages/admin/AdminHrPage').then((m) => ({ default: m.AdminHrPage })),
+);
+const AdminReceivablesPage = lazy(() =>
+  import('./pages/admin/AdminReceivablesPage').then((m) => ({ default: m.AdminReceivablesPage })),
+);
+const AdminIncidentsPage = lazy(() =>
+  import('./pages/admin/AdminIncidentsPage').then((m) => ({ default: m.AdminIncidentsPage })),
+);
+const AdminOpsExtPage = lazy(() =>
+  import('./pages/admin/AdminOpsExtPage').then((m) => ({ default: m.AdminOpsExtPage })),
+);
 const AdminChatPage = lazy(() =>
   import('./pages/admin/AdminChatPage').then((m) => ({ default: m.AdminChatPage })),
 );
@@ -289,6 +301,10 @@ function RouteSwitch() {
   if (path === '/admin/ulasan') return <AdminReviewsPage />;
   if (path === '/admin/pengaturan') return <AdminSettingsPage />;
   if (path === '/admin/pengaturan/control-center') return <AdminControlCenterPage />;
+  if (path === '/admin/hr') return <AdminHrPage />;
+  if (path === '/admin/penagihan') return <AdminReceivablesPage />;
+  if (path === '/admin/insiden') return <AdminIncidentsPage />;
+  if (path === '/admin/aset-training') return <AdminOpsExtPage />;
   if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (

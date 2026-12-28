@@ -1034,6 +1034,10 @@ export async function ensureNeonSchema(sql: NeonQueryFunction<false, false>, dat
  const { ensureOpsExtSchema } = await import('./lib/ops-ext-store');
  await ensureOpsExtSchema(sql as unknown as PgCompatSql);
 
+ // Multi-item Order, Multi-SPK, Custom Fields & Business Rules (migrasi 0022).
+ const { ensureV4MetaSchema } = await import('./lib/v4-meta-store');
+ await ensureV4MetaSchema(sql as unknown as PgCompatSql);
+
  schemaReadyForUrl = databaseUrl;
     } finally {
       schemaInitPromise = null;

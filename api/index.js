@@ -7134,13 +7134,13 @@ var ops_ext_store_exports = /* @__PURE__ */ __exportAll({
 	opsExtRepo: () => opsExtRepo,
 	summarizeJobCost: () => summarizeJobCost
 });
-function resolveFile() {
+function resolveFile$1() {
 	const override = (process.env.INTORMA_DATA_DIR || "").trim();
 	const dir = override ? path.resolve(override) : path.resolve(process.cwd(), ".data");
 	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 	return path.join(dir, "intorma-ops-ext.json");
 }
-function emptyState() {
+function emptyState$1() {
 	return {
 		cashAccounts: [],
 		cashTransactions: [],
@@ -7154,20 +7154,20 @@ function emptyState() {
 		competencies: []
 	};
 }
-function readLocal() {
-	const file = resolveFile();
-	if (!fs.existsSync(file)) return emptyState();
+function readLocal$1() {
+	const file = resolveFile$1();
+	if (!fs.existsSync(file)) return emptyState$1();
 	try {
 		return {
-			...emptyState(),
+			...emptyState$1(),
 			...JSON.parse(fs.readFileSync(file, "utf8"))
 		};
 	} catch {
-		return emptyState();
+		return emptyState$1();
 	}
 }
-function writeLocal(state) {
-	const file = resolveFile();
+function writeLocal$1(state) {
+	const file = resolveFile$1();
 	const tmp = `${file}.tmp`;
 	fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
 	fs.renameSync(tmp, file);
@@ -7353,7 +7353,7 @@ var init_ops_ext_store = __esmMin((() => {
 		async getSnapshot() {
 			const sql = await getReadyPgSql();
 			let s;
-			if (!sql) s = readLocal();
+			if (!sql) s = readLocal$1();
 			else {
 				await ensureOpsExtSchema(sql);
 				const [accs, txs, exps, closings, costs, assets, tickets, resvs, progs, comps] = await Promise.all([
@@ -7466,9 +7466,9 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				s.cashAccounts.push(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into cash_accounts (id, code, name, account_type, opening_balance) values ($1,$2,$3,$4,$5)`, [
@@ -7499,14 +7499,14 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				if (!s.cashAccounts.some((a) => a.id === input.accountId)) return {
 					ok: false,
 					status: 404,
 					error: "Akun kas tidak ditemukan."
 				};
 				s.cashTransactions.unshift(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into cash_transactions (id, account_id, tx_type, category, amount, order_code, counterparty, proof_ref, note, actor, tx_date)
@@ -7559,9 +7559,9 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				s.cashClosings.unshift(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into cash_closings (id, account_id, closing_date, expected_balance, counted_balance, variance, variance_note, closed_by)
@@ -7595,9 +7595,9 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				s.jobCostEntries.unshift(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into job_cost_entries (id, order_code, cost_type, amount, confidence, note, actor) values ($1,$2,$3,$4,$5,$6,$7)`, [
@@ -7632,9 +7632,9 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				s.assets.push(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into assets (id, asset_code, name, machine_type, brand_model, location, status, hourly_rate) values ($1,$2,$3,$4,$5,$6,'active',$7)`, [
@@ -7670,7 +7670,7 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				const asset = s.assets.find((a) => a.id === input.assetId);
 				if (!asset) return {
 					ok: false,
@@ -7680,7 +7680,7 @@ var init_ops_ext_store = __esmMin((() => {
 				asset.status = input.priority === "critical" ? "broken" : "maintenance";
 				asset.updated_at = now;
 				s.maintenanceTickets.unshift(ticket);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.transaction(async (tx) => {
@@ -7736,9 +7736,9 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				s.stockReservations.unshift(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into stock_reservations (id, order_code, inventory_item_id, item_name, reserved_qty, status, note, created_by)
@@ -7762,7 +7762,7 @@ var init_ops_ext_store = __esmMin((() => {
 			const now = (/* @__PURE__ */ new Date()).toISOString();
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				const row = s.stockReservations.find((r) => r.id === id);
 				if (!row) return {
 					ok: false,
@@ -7771,7 +7771,7 @@ var init_ops_ext_store = __esmMin((() => {
 				};
 				row.status = status;
 				row.updated_at = now;
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`update stock_reservations set status = $2, updated_at = $3 where id = $1`, [
@@ -7792,9 +7792,9 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				s.trainingPrograms.push(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into training_programs (id, code, title, department, duration_hours, target_level, mentor)
@@ -7820,9 +7820,9 @@ var init_ops_ext_store = __esmMin((() => {
 			};
 			const sql = await getReadyPgSql();
 			if (!sql) {
-				const s = readLocal();
+				const s = readLocal$1();
 				s.competencies.unshift(rec);
-				writeLocal(s);
+				writeLocal$1(s);
 			} else {
 				await ensureOpsExtSchema(sql);
 				await sql.query(`insert into employee_competencies (id, employee_id, competency_name, machine_or_area, level, assessed_by, evidence_note, expires_at)
@@ -7839,6 +7839,482 @@ var init_ops_ext_store = __esmMin((() => {
 			}
 			await storeRepo.addAudit(actor, "COMPETENCY_ASSESSED", rec.employee_id, `${rec.competency_name} -> ${rec.level}`);
 			return rec;
+		}
+	};
+}));
+// src/lib/rule-engine.ts
+function validateRule(rule) {
+	if (!rule.id || !rule.name || rule.name.trim().length < 3) return {
+		ok: false,
+		error: "Nama rule minimal 3 karakter."
+	};
+	if (FORBIDDEN_PATTERN.test(rule.name) || FORBIDDEN_PATTERN.test(rule.trigger)) return {
+		ok: false,
+		error: "Rule mengandung pola skrip/SQL terlarang."
+	};
+	const allowedFields = ALLOWED_FIELDS_BY_DOMAIN[rule.domain];
+	if (!allowedFields) return {
+		ok: false,
+		error: `Domain rule "${rule.domain}" tidak didukung.`
+	};
+	if (!Array.isArray(rule.conditions) || rule.conditions.length === 0) return {
+		ok: false,
+		error: "Rule wajib memiliki minimal satu kondisi."
+	};
+	for (const cond of rule.conditions) {
+		if (cond.field.includes("__proto__") || cond.field.includes("constructor") || !allowedFields.includes(cond.field)) return {
+			ok: false,
+			error: `Field kondisi "${cond.field}" tidak terdaftar pada allowlist domain ${rule.domain}.`
+		};
+		if (!ALLOWED_OPERATORS.includes(cond.operator)) return {
+			ok: false,
+			error: `Operator "${cond.operator}" tidak diizinkan.`
+		};
+		if (typeof cond.value === "string" && FORBIDDEN_PATTERN.test(cond.value)) return {
+			ok: false,
+			error: "Nilai kondisi mengandung pola skrip terlarang."
+		};
+	}
+	if (!Array.isArray(rule.actions) || rule.actions.length === 0) return {
+		ok: false,
+		error: "Rule wajib memiliki minimal satu aksi."
+	};
+	for (const action of rule.actions) {
+		if (!ALLOWED_ACTIONS.includes(action.type)) return {
+			ok: false,
+			error: `Aksi "${String(action.type)}" tidak diizinkan. Rule otomatis tidak boleh melewati approval pembayaran/payroll/stok.`
+		};
+		if (action.note && FORBIDDEN_PATTERN.test(action.note)) return {
+			ok: false,
+			error: "Catatan aksi mengandung pola skrip terlarang."
+		};
+	}
+	if (rule.cooldownMinutes !== void 0 && (rule.cooldownMinutes < 0 || rule.cooldownMinutes > 43200)) return {
+		ok: false,
+		error: "Cooldown harus antara 0 sampai 43.200 menit."
+	};
+	return { ok: true };
+}
+function detectRuleConflicts(rules) {
+	const conflicts = [];
+	const enabled = rules.filter((r) => r.enabled);
+	for (let i = 0; i < enabled.length; i += 1) for (let j = i + 1; j < enabled.length; j += 1) {
+		const a = enabled[i];
+		const b = enabled[j];
+		if (a.trigger !== b.trigger) continue;
+		if (JSON.stringify(a.conditions) === JSON.stringify(b.conditions)) conflicts.push({
+			ruleA: a.id,
+			ruleB: b.id,
+			trigger: a.trigger,
+			message: `Rule "${a.name}" dan "${b.name}" memiliki trigger dan kondisi identik — berisiko aksi ganda.`
+		});
+	}
+	return conflicts;
+}
+var ALLOWED_OPERATORS, ALLOWED_FIELDS_BY_DOMAIN, ALLOWED_ACTIONS, FORBIDDEN_PATTERN;
+var init_rule_engine = __esmMin((() => {
+	ALLOWED_OPERATORS = [
+		"=",
+		"!=",
+		">",
+		">=",
+		"<",
+		"<=",
+		"in",
+		"contains"
+	];
+	ALLOWED_FIELDS_BY_DOMAIN = {
+		pricing: [
+			"product.category",
+			"order.qty",
+			"order.area_m2",
+			"order.subtotal",
+			"order.express"
+		],
+		order: [
+			"order.status",
+			"order.paid",
+			"order.total",
+			"order.hours_to_deadline",
+			"order.proof_approved",
+			"customer.tier"
+		],
+		billing: [
+			"invoice.balance_due",
+			"invoice.days_overdue",
+			"invoice.disputed",
+			"customer.reminder_opt_in",
+			"customer.tier"
+		],
+		inventory: [
+			"material.available_qty",
+			"material.min_qty",
+			"material.critical"
+		],
+		attendance: [
+			"attendance.late_minutes",
+			"attendance.missing_clock_out",
+			"attendance.is_holiday"
+		],
+		payroll: [
+			"employee.tenure_months",
+			"employee.grade",
+			"payroll.anomaly_flag"
+		],
+		qc: [
+			"qc.defect_count",
+			"qc.status",
+			"product.category"
+		],
+		notification: [
+			"event.severity",
+			"recipient.quiet_hours",
+			"recipient.opt_in"
+		]
+	};
+	ALLOWED_ACTIONS = [
+		"create_collection_task",
+		"queue_notification",
+		"create_purchase_draft",
+		"mark_attendance_late",
+		"flag_hr_review",
+		"flag_qc_rework",
+		"assign_role",
+		"hold_order_for_review"
+	];
+	FORBIDDEN_PATTERN = /<\s*script\b|javascript:|eval\s*\(|new\s+Function\b|drop\s+table|select\s+\*/i;
+}));
+// server/lib/v4-meta-store.ts
+/**
+* Store metadata Blueprint v4 (Migrasi 0022):
+* - Multi-item order (`order_items`) & multi-SPK (`work_orders`)
+* - Custom Fields Builder (`custom_field_definitions`) — nonaktif != hapus histori
+* - Business Rules allowlist (`business_rules`) + deteksi konflik
+*/
+var v4_meta_store_exports = /* @__PURE__ */ __exportAll({
+	ensureV4MetaSchema: () => ensureV4MetaSchema,
+	v4MetaRepo: () => v4MetaRepo
+});
+function resolveFile() {
+	const override = (process.env.INTORMA_DATA_DIR || "").trim();
+	const dir = override ? path.resolve(override) : path.resolve(process.cwd(), ".data");
+	if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+	return path.join(dir, "intorma-v4-meta.json");
+}
+function emptyState() {
+	return {
+		orderItems: [],
+		workOrders: [],
+		customFields: [],
+		rules: []
+	};
+}
+function readLocal() {
+	const file = resolveFile();
+	if (!fs.existsSync(file)) return emptyState();
+	try {
+		return {
+			...emptyState(),
+			...JSON.parse(fs.readFileSync(file, "utf8"))
+		};
+	} catch {
+		return emptyState();
+	}
+}
+function writeLocal(s) {
+	const file = resolveFile();
+	const tmp = `${file}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(s, null, 2));
+	fs.renameSync(tmp, file);
+}
+async function ensureV4MetaSchema(sql) {
+	await sql.query(`create table if not exists order_items (
+    id text primary key,
+    order_code text not null,
+    product_name text not null,
+    category text not null default 'print',
+    width_mm integer check (width_mm is null or width_mm > 0),
+    height_mm integer check (height_mm is null or height_mm > 0),
+    qty integer not null default 1 check (qty >= 1),
+    material text not null default '',
+    finishing text not null default '',
+    unit_price bigint not null default 0 check (unit_price >= 0),
+    line_total bigint not null default 0 check (line_total >= 0),
+    snapshot_json jsonb not null default '{}'::jsonb,
+    created_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists work_orders (
+    id text primary key,
+    spk_number text unique not null,
+    order_code text not null,
+    order_item_id text references order_items(id),
+    machine_code text not null default '',
+    assigned_operator text not null default '',
+    route_steps_json jsonb not null default '["prepress","print","finishing","qc"]'::jsonb,
+    status text not null default 'not_released' check (
+      status in (
+        'not_released', 'ready_to_schedule', 'scheduled', 'printing',
+        'finishing', 'qc_pending', 'rework', 'qc_passed', 'ready_for_handover', 'delivered'
+      )
+    ),
+    proof_version_ref text not null default '',
+    notes text not null default '',
+    due_at timestamptz,
+    created_by text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+	await sql.query(`create table if not exists custom_field_definitions (
+    id text primary key,
+    entity text not null check (entity in ('order', 'customer', 'product', 'employee')),
+    field_key text not null,
+    label text not null,
+    field_type text not null check (
+      field_type in ('text', 'long_text', 'number', 'decimal', 'currency', 'date', 'boolean', 'select', 'multi_select')
+    ),
+    required boolean not null default false,
+    options_json jsonb not null default '[]'::jsonb,
+    active boolean not null default true,
+    created_by text not null,
+    created_at timestamptz not null default now(),
+    unique (entity, field_key)
+  )`);
+	await sql.query(`create table if not exists business_rules (
+    id text primary key,
+    name text not null,
+    domain text not null check (
+      domain in ('pricing', 'order', 'billing', 'inventory', 'attendance', 'payroll', 'qc', 'notification')
+    ),
+    trigger text not null,
+    priority integer not null default 10,
+    enabled boolean not null default true,
+    conditions_json jsonb not null,
+    actions_json jsonb not null,
+    cooldown_minutes integer not null default 0 check (cooldown_minutes >= 0 and cooldown_minutes <= 43200),
+    created_by text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`);
+}
+var SCRIPT_RE, v4MetaRepo;
+var init_v4_meta_store = __esmMin((() => {
+	init_rule_engine();
+	init_store();
+	SCRIPT_RE = /<\s*script\b|javascript:|eval\s*\(|new\s+Function\b/i;
+	v4MetaRepo = {
+		async getSnapshot() {
+			const sql = await getReadyPgSql();
+			let s;
+			if (!sql) s = readLocal();
+			else {
+				await ensureV4MetaSchema(sql);
+				const [items, wos, fields, rules] = await Promise.all([
+					sql.query("select * from order_items order by created_at desc limit 200"),
+					sql.query("select * from work_orders order by created_at desc limit 200"),
+					sql.query("select * from custom_field_definitions order by entity asc, field_key asc"),
+					sql.query("select * from business_rules order by priority asc, name asc")
+				]);
+				const iso = (v) => new Date(String(v ?? Date.now())).toISOString();
+				s = {
+					orderItems: items.map((r) => ({
+						...r,
+						unit_price: Number(r.unit_price),
+						line_total: Number(r.line_total),
+						qty: Number(r.qty),
+						created_at: iso(r.created_at)
+					})),
+					workOrders: wos.map((r) => ({
+						...r,
+						due_at: r.due_at ? iso(r.due_at) : null,
+						created_at: iso(r.created_at),
+						updated_at: iso(r.updated_at)
+					})),
+					customFields: fields.map((r) => ({
+						...r,
+						created_at: iso(r.created_at)
+					})),
+					rules: rules.map((r) => ({
+						id: String(r.id),
+						name: String(r.name),
+						domain: r.domain,
+						trigger: String(r.trigger),
+						priority: Number(r.priority),
+						enabled: Boolean(r.enabled),
+						conditions: r.conditions_json,
+						actions: r.actions_json,
+						cooldownMinutes: Number(r.cooldown_minutes ?? 0)
+					}))
+				};
+			}
+			return {
+				...s,
+				ruleConflicts: detectRuleConflicts(s.rules)
+			};
+		},
+		async createOrderItem(input, actor) {
+			const rec = {
+				...input,
+				id: `oi-${crypto.randomUUID()}`,
+				line_total: Math.round(input.unit_price * input.qty),
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.orderItems.unshift(rec);
+				writeLocal(s);
+			} else {
+				await ensureV4MetaSchema(sql);
+				await sql.query(`insert into order_items (id, order_code, product_name, category, width_mm, height_mm, qty, material, finishing, unit_price, line_total, snapshot_json)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb)`, [
+					rec.id,
+					rec.order_code,
+					rec.product_name,
+					rec.category,
+					rec.width_mm,
+					rec.height_mm,
+					rec.qty,
+					rec.material,
+					rec.finishing,
+					rec.unit_price,
+					rec.line_total,
+					JSON.stringify(rec.snapshot_json)
+				]);
+			}
+			await storeRepo.addAudit(actor, "ORDER_ITEM_CREATED", rec.order_code, `${rec.product_name} x${rec.qty}`);
+			return rec;
+		},
+		async createWorkOrder(input) {
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const spkNumber = `SPK-${input.orderCode.replace(/^INT-/, "")}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+			const rec = {
+				id: `wo-${crypto.randomUUID()}`,
+				spk_number: spkNumber,
+				order_code: input.orderCode,
+				order_item_id: input.orderItemId ?? null,
+				machine_code: input.machineCode,
+				assigned_operator: input.assignedOperator ?? "",
+				route_steps_json: input.routeSteps?.length ? input.routeSteps : [
+					"prepress",
+					"print",
+					"finishing",
+					"qc"
+				],
+				status: "not_released",
+				proof_version_ref: input.proofVersionRef ?? "",
+				notes: input.notes ?? "",
+				due_at: null,
+				created_by: input.actor,
+				created_at: now,
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.workOrders.unshift(rec);
+				writeLocal(s);
+			} else {
+				await ensureV4MetaSchema(sql);
+				await sql.query(`insert into work_orders (id, spk_number, order_code, order_item_id, machine_code, assigned_operator, route_steps_json, status, proof_version_ref, notes, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7::jsonb,'not_released',$8,$9,$10)`, [
+					rec.id,
+					rec.spk_number,
+					rec.order_code,
+					rec.order_item_id,
+					rec.machine_code,
+					rec.assigned_operator,
+					JSON.stringify(rec.route_steps_json),
+					rec.proof_version_ref,
+					rec.notes,
+					rec.created_by
+				]);
+			}
+			await storeRepo.addAudit(input.actor, "WORK_ORDER_CREATED", rec.order_code, `${rec.spk_number} (${rec.machine_code})`);
+			return rec;
+		},
+		async createCustomField(input, actor) {
+			if (SCRIPT_RE.test(input.label) || SCRIPT_RE.test(input.field_key)) return {
+				ok: false,
+				status: 400,
+				error: "Custom field mengandung pola skrip berbahaya yang ditolak."
+			};
+			if (!/^[a-z][a-z0-9_]{1,48}$/.test(input.field_key)) return {
+				ok: false,
+				status: 400,
+				error: "field_key harus huruf kecil, angka, atau underscore (contoh: lokasi_pasang)."
+			};
+			const rec = {
+				...input,
+				id: `cf-${crypto.randomUUID()}`,
+				active: true,
+				created_by: actor,
+				created_at: (/* @__PURE__ */ new Date()).toISOString()
+			};
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				if (s.customFields.some((f) => f.entity === rec.entity && f.field_key === rec.field_key)) return {
+					ok: false,
+					status: 409,
+					error: "field_key sudah terdaftar pada entity ini."
+				};
+				s.customFields.push(rec);
+				writeLocal(s);
+			} else {
+				await ensureV4MetaSchema(sql);
+				await sql.query(`insert into custom_field_definitions (id, entity, field_key, label, field_type, required, options_json, active, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7::jsonb,true,$8)`, [
+					rec.id,
+					rec.entity,
+					rec.field_key,
+					rec.label,
+					rec.field_type,
+					rec.required,
+					JSON.stringify(rec.options_json),
+					rec.created_by
+				]);
+			}
+			await storeRepo.addAudit(actor, "CUSTOM_FIELD_CREATED", `${rec.entity}.${rec.field_key}`, rec.label);
+			return {
+				ok: true,
+				field: rec
+			};
+		},
+		async createRule(rule, actor) {
+			const check = validateRule(rule);
+			if (!check.ok) return {
+				ok: false,
+				status: 400,
+				error: check.error
+			};
+			const conflicts = detectRuleConflicts([...(await this.getSnapshot()).rules, rule]);
+			const sql = await getReadyPgSql();
+			if (!sql) {
+				const s = readLocal();
+				s.rules.push(rule);
+				writeLocal(s);
+			} else {
+				await ensureV4MetaSchema(sql);
+				await sql.query(`insert into business_rules (id, name, domain, trigger, priority, enabled, conditions_json, actions_json, cooldown_minutes, created_by)
+         values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10)`, [
+					rule.id,
+					rule.name,
+					rule.domain,
+					rule.trigger,
+					rule.priority,
+					rule.enabled,
+					JSON.stringify(rule.conditions),
+					JSON.stringify(rule.actions),
+					rule.cooldownMinutes ?? 0,
+					actor
+				]);
+			}
+			await storeRepo.addAudit(actor, "BUSINESS_RULE_CREATED", rule.id, `${rule.domain}:${rule.trigger}`);
+			return {
+				ok: true,
+				rule,
+				conflicts
+			};
 		}
 	};
 }));
@@ -8454,6 +8930,8 @@ async function ensureNeonSchema(sql, databaseUrl) {
 			await ensureOpsSchema(sql);
 			const { ensureOpsExtSchema } = await Promise.resolve().then(() => (init_ops_ext_store(), ops_ext_store_exports));
 			await ensureOpsExtSchema(sql);
+			const { ensureV4MetaSchema } = await Promise.resolve().then(() => (init_v4_meta_store(), v4_meta_store_exports));
+			await ensureV4MetaSchema(sql);
 			schemaReadyForUrl = databaseUrl;
 		} finally {
 			schemaInitPromise = null;
@@ -13408,8 +13886,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "1d8380e7",
-		builtAt: "2026-12-28T01:20:47.533Z",
+		commit: "4717965e",
+		builtAt: "2026-12-28T01:26:17.552Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -19979,6 +20457,97 @@ function mountOpsExtRoutes(app) {
 		res.status(201).json({ competency: await opsExtRepo.recordCompetencyAssessment(parsed.data, auth.actor) });
 	});
 }
+// server/routes/v4-meta.ts
+init_v4_meta_store();
+var orderItemSchema = z.object({
+	order_code: z.string().trim().min(4).max(40),
+	product_name: z.string().trim().min(2).max(120),
+	category: z.string().trim().max(40).default("print"),
+	width_mm: z.number().int().positive().nullable().optional().default(null),
+	height_mm: z.number().int().positive().nullable().optional().default(null),
+	qty: z.number().int().min(1).default(1),
+	material: z.string().trim().max(100).optional().default(""),
+	finishing: z.string().trim().max(100).optional().default(""),
+	unit_price: z.number().int().min(0).default(0),
+	snapshot_json: z.record(z.string(), z.unknown()).optional().default({})
+});
+var workOrderSchema = z.object({
+	orderCode: z.string().trim().min(4).max(40),
+	orderItemId: z.string().trim().max(80).nullable().optional(),
+	machineCode: z.string().trim().min(1).max(60),
+	assignedOperator: z.string().trim().max(80).optional(),
+	routeSteps: z.array(z.string().trim().min(2).max(40)).optional(),
+	proofVersionRef: z.string().trim().max(80).optional(),
+	notes: z.string().trim().max(500).optional()
+});
+var customFieldSchema = z.object({
+	entity: z.enum([
+		"order",
+		"customer",
+		"product",
+		"employee"
+	]),
+	field_key: z.string().trim().min(2).max(50),
+	label: z.string().trim().min(2).max(100),
+	field_type: z.enum([
+		"text",
+		"long_text",
+		"number",
+		"decimal",
+		"currency",
+		"date",
+		"boolean",
+		"select",
+		"multi_select"
+	]),
+	required: z.boolean().optional().default(false),
+	options_json: z.array(z.string().trim().max(80)).optional().default([])
+});
+function mountV4MetaRoutes(app) {
+	app.get("/api/admin/v4", async (req, res) => {
+		if (!await checkAdminPermission(req, res, "config:view")) return;
+		res.setHeader("Cache-Control", "no-store");
+		res.json(await v4MetaRepo.getSnapshot());
+	});
+	app.post("/api/admin/v4/order-items", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "order:review");
+		if (!auth) return;
+		const parsed = orderItemSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Item order tidak valid." });
+		res.status(201).json({ item: await v4MetaRepo.createOrderItem({
+			...parsed.data,
+			order_code: normalizeCode(parsed.data.order_code)
+		}, auth.actor) });
+	});
+	app.post("/api/admin/v4/work-orders", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "production:update");
+		if (!auth) return;
+		const parsed = workOrderSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "SPK tidak valid." });
+		res.status(201).json({ workOrder: await v4MetaRepo.createWorkOrder({
+			...parsed.data,
+			orderCode: normalizeCode(parsed.data.orderCode),
+			actor: auth.actor
+		}) });
+	});
+	app.post("/api/admin/v4/custom-fields", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "config:draft");
+		if (!auth) return;
+		const parsed = customFieldSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Custom field tidak valid." });
+		const r = await v4MetaRepo.createCustomField(parsed.data, auth.actor);
+		if (!r.ok) return res.status(r.status).json({ error: r.error });
+		res.status(201).json(r);
+	});
+	app.post("/api/admin/v4/rules", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "config:publish");
+		if (!auth) return;
+		const rule = req.body;
+		const r = await v4MetaRepo.createRule(rule, auth.actor);
+		if (!r.ok) return res.status(r.status).json({ error: r.error });
+		res.status(201).json(r);
+	});
+}
 // server/app.ts
 /**
 * Orkestrator aplikasi Express.
@@ -20037,6 +20606,7 @@ function createApiApp() {
 	mountConfigRoutes(app);
 	mountOpsRoutes(app);
 	mountOpsExtRoutes(app);
+	mountV4MetaRoutes(app);
 	return app;
 }
 // server/api-entry.ts

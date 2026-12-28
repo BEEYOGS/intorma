@@ -60,6 +60,10 @@ export type AdminNavKey =
   | 'reviews'
   | 'settings'
   | 'control-center'
+  | 'hr'
+  | 'receivables'
+  | 'incidents'
+  | 'aset-training'
   | 'system';
 
 export interface AdminNavItem {
@@ -338,6 +342,38 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pengelolaan',
     icon: Crown,
     keywords: ['owner', 'kebijakan', 'umk', 'payroll', 'versi', 'rollback'],
+  },
+  {
+    key: 'hr',
+    href: '/admin/hr',
+    label: 'HR & Payroll',
+    group: 'Operasional',
+    icon: UsersRound,
+    keywords: ['karyawan', 'absensi', 'lembur', 'gaji', 'umk'],
+  },
+  {
+    key: 'receivables',
+    href: '/admin/penagihan',
+    label: 'Piutang & Tagihan',
+    group: 'Operasional',
+    icon: Wallet,
+    keywords: ['ar', 'piutang', 'overdue', 'tagihan', 'janji bayar'],
+  },
+  {
+    key: 'aset-training',
+    href: '/admin/aset-training',
+    label: 'Kas, Aset & Training',
+    group: 'Operasional',
+    icon: Boxes,
+    keywords: ['kas', 'mesin', 'maintenance', 'reservasi', 'training'],
+  },
+  {
+    key: 'incidents',
+    href: '/admin/insiden',
+    label: 'Insiden & Masalah',
+    group: 'Pengelolaan',
+    icon: Activity,
+    keywords: ['error', 'bug', 'insiden', 'p0', 'p1'],
   },
   {
     key: 'system',

@@ -7,6 +7,35 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blueprint v4 — Gelombang 4: Paritas Vite SPA & Migrasi 0022 Multi-SPK / Rules / Custom Fields (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Paritas Penuh Vite SPA (`vercel.json`):**
+   - `src/pages/admin/AdminHrPage.tsx` (`/admin/hr`), `src/pages/admin/AdminReceivablesPage.tsx` (`/admin/penagihan`), `src/pages/admin/AdminIncidentsPage.tsx` (`/admin/insiden`), dan `src/pages/admin/AdminOpsExtPage.tsx` (`/admin/aset-training`), terpasang di `src/App.tsx`, `src/lib/route-meta.ts`, dan `src/components/layout/admin-nav.ts`.
+2. **Migrasi `0022` (Multi-Item Order, Multi-SPK, Custom Fields, Business Rules, Workflow Definitions):**
+   - `db/migrations/0022-multi-spk-rules-custom-fields.sql` (+ `.down.sql` aman yang menolak rollback saat berisi `work_orders`/`business_rules`) & `ensureV4MetaSchema()` di `ensureNeonSchema()` (`server/store.ts`).
+   - `server/lib/v4-meta-store.ts` & Express API `server/routes/v4-meta.ts` (dipasang di `server/app.ts`).
+   - Tes baru `server/v4-meta-wave4.test.ts` (+2 tes integrasi/PGlite mencakup `0022`, multi-SPK per item, custom field anti-script, business rules allowlist, dan RBAC).
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.363/1.363 lulus, 0 gagal (49,6 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 771,18 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- Eksekusi migrasi `0019`–`0022` pada Postgres staging/produksi belum dijalankan (baru terbukti di PGlite/WASM lokal).
+- Uji visual side browser lokal sedang dijalankan pada server `http://localhost:3300`.
+- Penambahan role (`HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE`) di `ROLE_KEYS`, verifikasi SK Gubernur UMK Kalbar 2027, dan konfigurasi `UPLOAD_TOKEN_SECRET` / OTP pelanggan masih menunggu keputusan pemilik.
+
+---
+
 ## Blueprint v4 — Gelombang 3: Kas/Costing, Aset/Maintenance, Reservasi Stok SPK & Training (2026-12-28)
 
 ### Ringkasan Perubahan

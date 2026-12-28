@@ -25,6 +25,7 @@ import { mountNotificationRoutes } from './routes/notifications';
 import { mountConfigRoutes } from './routes/config';
 import { mountOpsRoutes } from './routes/ops';
 import { mountOpsExtRoutes } from './routes/ops-ext';
+import { mountV4MetaRoutes } from './routes/v4-meta';
 
 export function createApiApp(): express.Express {
   const app = express();
@@ -93,6 +94,7 @@ export function createApiApp(): express.Express {
   mountConfigRoutes(app);
   mountOpsRoutes(app);
   mountOpsExtRoutes(app);
+  mountV4MetaRoutes(app);
 
   return app;
 }
