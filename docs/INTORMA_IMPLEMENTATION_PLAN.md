@@ -149,6 +149,7 @@ dan di `docs/INTORMA_IMPLEMENTATION_PROGRESS.md` pada commit yang sama.
 | B1 | `pickup-audit.ts` di route pickup | **Ditunda (desain tidak cocok)** | `validasiPickup` membutuhkan `{total, diserahkan, sisa, final}` yang tidak disimpan di `PickupRecord` (`{handed, history}`); route sudah menegakkan aturan lewat `applyPickup`/`pickupError`, jadi penjaga tambahan tidak bisa menggigit. Sesuai aturan B3: didokumentasikan, tidak dipaksakan. |
 | B2 | `payment-guard.ts` di gerbang produksi | Rencana | Butuh kebijakan pemilik: apakah produksi wajib lunas/DP? Saat ini hanya peringatan visual. |
 | B3 | `sla.ts` / `phone-mask.ts` / `audit-log.ts` | **Sebagian** | `phone-mask.ts` sudah dipakai untuk audit (A2). `sla.ts` tumpang tindih dengan `deadlineBadgeInfo`; `audit-log.maskSensitive` terlalu lebar (merusak kode pesanan) sehingga sengaja tidak dipakai. |
+| B4 | Parity halaman Next.js `/admin/hr` | **Sebagian** | Halaman Next kini menampilkan rincian baris preview payroll + `attendanceSummary`, seluruh anomali, total Bruto/Potongan/Beban, target sentuh 44px, dan shell admin tidak lagi overflow di 320–390px (diukur Chromium/CDP lokal). Form cuti, jadwal khusus, koreksi absensi, revisi gaji, dan penyesuaian payroll masih di SPA `/admin/hr` + route aksi Next. |
 
 ### C. UX & operasional
 

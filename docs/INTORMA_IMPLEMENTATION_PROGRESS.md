@@ -7,6 +7,24 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Parity Halaman Next HR: Rincian Preview Payroll + Rekap Kehadiran, Perbaikan Overflow 320–390px (2026-12-28)
+
+- **Celah yang ditutup:**
+  - `app/admin/hr/page.tsx` belum menampilkan rincian baris preview payroll (`snapshot_json.rows`) maupun `attendanceSummary`; anomali dipotong 4 baris; tombol Clock-in/Clock-out/Approve masih `min-h-9` (36px, di bawah 44px).
+  - Verifikasi Chromium/CDP menemukan dua overflow horizontal nyata: shell admin Next (`app/_components/NextAdminShell.tsx`) melebar 5.144px pada 390px karena `<aside>` di grid `.shell` tanpa `min-w-0` sementara 50 tautan nav `shrink-0`; halaman `/admin/hr` melebar 353px pada 320px karena grid base tanpa `grid-cols-1` memakai track auto dan Select berisi nama karyawan panjang memaksa lebar.
+- **Perubahan UI:**
+  - `app/admin/hr/page.tsx`: total Bruto/Potongan/Beban; `<details>` "Rincian N karyawan" berisi Bruto/Potongan/THP per karyawan dan baris `Kehadiran: hadir ... · telat ... · pulang awal ... · kerja bersih ...` + penanda belum absen pulang; guard `{r.attendanceSummary && (...)}` agar snapshot periode lama tidak membuat halaman crash; seluruh anomali ditampilkan (tanpa `slice(0, 4)`); tombol Clock-in/Clock-out/Approve menjadi `inline-flex min-h-11`; form karyawan, grid lembur, dan grid payroll mendapat `grid-cols-1` (`minmax(0,1fr)`) di layar sempit.
+  - `app/_components/NextAdminShell.tsx`: `<aside>` diberi `min-w-0`; halaman mengikuti lebar viewport di 320–390px dan menu nav tetap dapat digeser horizontal (`overflow-x-auto`).
+- **Tes baru (+4, total 1.452):**
+  - `src/lib/hr-payroll-ui.test.ts` (+3 tes): halaman Next menampilkan rincian baris payroll + rekap kehadiran + guard `attendanceSummary` + total Bruto dan anomali tanpa potongan; target sentuh 44px (Clock-in/Clock-out/Approve, tanpa `min-h-9`); tiga grid base wajib `grid-cols-1`.
+  - `src/lib/next-admin-shell-layout.test.ts` (+1 tes): grid shell, `<aside>` `min-w-0`, `<main>` `min-w-0`, dan `<nav>` `overflow-x-auto`.
+- **Uji browser nyata (Chromium/CDP lokal):** server Next produksi lokal terisolasi `127.0.0.1:3411` (`INTORMA_DATA_DIR` sementara, `INTORMA_ALLOW_EPHEMERAL_STORE=1`, `DATABASE_URL=''`, `ADMIN_SECRET`/`ADMIN_PASSWORD` khusus lokal yang tidak dipakai di produksi dan sudah dibersihkan). Alur: login API → buat karyawan `EMP-VERIFY-1` (Rp4.000.000) → `clock_in` + `clock_out` lewat route aksi Next → `payroll_preview` periode `2026-12` → buka `/admin/hr` dengan token sesi browser → klik "Rincian 1 karyawan". Terbukti: `details.open=true`, teks total `Bruto Rp4.000.000 · Potongan Rp0 · Beban Rp4.000.000`, teks baris `Kehadiran: hadir 1 hari · telat 1 hari (741 mnt) · pulang awal 0 hari (0 mnt) · kerja bersih 0j 0m`. Pengukuran 1280/768/390/320px: `scrollWidth === clientWidth` (1265/753/375/305), 12 `main button, main summary` semuanya target efektif ≥44px (`small=[]`; Select `comfort-target` 42px + `::before` 2px tiap sisi = 46px). Satu-satunya entri error jaringan adalah probe otomatis `/favicon.ico` 404 (`/icon.svg` 200); 0 error aplikasi di console.
+- **Uji mutasi:** M345–M352 (8 mutasi halaman Next: label rincian, label hadir, penanda belum absen pulang, potongan anomali 4 baris, Clock-in 36px, Approve 36px, label Bruto, guard `attendanceSummary`) dan M353–M358 (6 mutasi layout: `min-w-0` aside, `min-w-0` main, `overflow-x-auto` nav, tiga `grid-cols-1`) semuanya menggigit. `restore-mutations --check` bersih.
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 → `npm run lint` exit 0 → `npm test` **1.452/1.452 lulus, 0 gagal** → `npm run build` exit 0 (`api/index.js` 855,27 kB) → `npm run next:build` exit 0.
+- **Belum terbukti:** halaman Next `/admin/hr` masih belum memiliki form cuti, jadwal khusus, koreksi absensi, revisi gaji, dan penyesuaian payroll (baru ada di SPA `/admin/hr` + route aksi Next); `attendanceSummary` hanya tampil pada periode yang preview-nya dihitung setelah fitur (snapshot lama tidak memilikinya); uji browser hanya Chromium headless lokal dengan data sintetis satu karyawan dan belum mencakup WebKit/Firefox maupun perangkat sentuh nyata; angka telat 741 menit berasal dari clock-in pukul 20.xx WIB, bukan jam kerja normal; `/favicon.ico` masih 404; belum diuji pada data produksi.
+
+---
+
 ## Fitur: Rekap Absensi di Preview Payroll + Sumber Data per Periode (2026-12-28)
 
 - **Celah yang ditutup:**
