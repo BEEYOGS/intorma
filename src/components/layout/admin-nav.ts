@@ -64,6 +64,7 @@ export type AdminNavKey =
   | 'receivables'
   | 'incidents'
   | 'aset-training'
+  | 'rules-spk'
   | 'system';
 
 export interface AdminNavItem {
@@ -366,6 +367,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Operasional',
     icon: Boxes,
     keywords: ['kas', 'mesin', 'maintenance', 'reservasi', 'training'],
+  },
+  {
+    key: 'rules-spk',
+    href: '/admin/rules-spk',
+    label: 'Multi-SPK & Rules',
+    group: 'Pengelolaan',
+    icon: Layers3,
+    keywords: ['spk', 'multi-item', 'custom field', 'rule', 'otomasi'],
   },
   {
     key: 'incidents',

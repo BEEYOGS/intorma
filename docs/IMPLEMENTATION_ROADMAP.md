@@ -2,22 +2,19 @@
 
 **Diperbarui:** 28 Desember 2026
 
-| Fase | Lingkup | Status | Keluaran / Syarat Selesai |
+| Fase / Gelombang | Lingkup | Status | Keluaran / Syarat Selesai |
 |---|---|---|---|
-| Fase 0 & Tahap A | Audit kode, route, DB, RBAC, workflow, hardcode policy | **Selesai (putaran ini)** | `CURRENT_STATE_AUDIT.md`, `ROUTES_AND_MODULES.md`, `DATABASE_MAP.md`, `ORDER_WORKFLOW.md`, `CONFIGURATION_AUDIT.md`, `role-permission-matrix.md` |
-| P0 Security & Gate Parity | Samakan gerbang pembayaran/proof/desain/QC di Next.js API & `resolveCustomerCaller` di `drive.ts` | **Selesai (putaran ini)** | Tes integrasi membuktikan bypass ditolak 403/409/400 |
-| Tahap B (v4) | Configuration Registry berversi (`0019`), cache invalidation via `config_version`, lifecycle draft→preview→publish→rollback, audit append-only, Owner Control Center UI | **Selesai (putaran ini)** | PGlite test, API RBAC test, unit test lifecycle & guardrail lock |
-| Tahap D Awal (v4) | Rule Engine allowlist deterministik (`src/lib/rule-engine.ts`) | **Selesai (putaran ini)** | Nol `eval`, deteksi konflik, cooldown/idempotency, blokir bypass approval |
-| Addendum v3 Core | Master UMK (`wage_minimum_rules`), Payroll & Legal Validation Engine (`src/lib/payroll-engine.ts`) | **Selesai (putaran ini)** | 15/15 skenario uji Bab 42 lulus; Kalbar 2027 berstatus `draft` / `NEEDS_VERIFICATION` |
-| Fase 1–3 Lanjutan | Role baru (`HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE`), OTP pelanggan, `UPLOAD_TOKEN_SECRET` wajib terpisah, `order_items`, `quotations`, `invoices`, `payment_allocations` | Berikutnya | Keputusan pemilik soal OTP & secret produksi + migrasi aditif `0020+` |
-| Fase 4–6 Lanjutan | Multi-SPK per order item, jadwal mesin, reservasi stok SPK, pemakaian aktual vs waste, QC checklist template berversi | Backlog | Tidak ada SPK dilepas tanpa reservasi/keputusan bahan |
-| Fase 7–8 | Pickup code, AR/collection UI & outbox, modul HR/absensi append-only/cuti/lembur/payroll run/slip gaji privat | Backlog | Payroll preview dibanding hitung manual + lock periode |
-| Fase 9–10 | Kas/bank, kas kecil, reimbursement, job costing aktual, aset/maintenance mesin, system health & incident/DLQ | Backlog | Restore drill backup + alert P0/P1 |
-| Fase 11 / P3 | WhatsApp Business API otomatis, sinkronisasi Drive arsip, AI assistant dengan human-in-the-loop | Backlog | Setelah seluruh modul inti stabil |
+| Gelombang 1 — Audit & P0 Security | Audit kode/rute/DB/RBAC/workflow/hardcode, samakan gerbang proof/desain/QC di Next.js API, `resolveCustomerCaller` di `drive.ts` | **Selesai (commit `4717965`)** | 15 dokumen wajib di `docs/`, tes `next-security-gates.test.ts` |
+| Gelombang 1 — Config Registry & Rule/Payroll Engine (`0019`) | Configuration Registry berversi (`0019`), guardrail terkunci, Owner Control Center UI, Rule Engine allowlist (`rule-engine.ts`), Master UMK + Payroll Engine (`payroll-engine.ts`) | **Selesai (commit `4717965`)** | PGlite `0019`, 15/15 uji payroll Bab 42; Kalbar 2027 masih `draft` / `NEEDS_VERIFICATION` |
+| Gelombang 2 — Config Wiring & HR/AR/Insiden (`0020`) | Wiring `design.default_revision_quota`, `production.daily_capacity`, `workflowAlerts` thresholds; Vite Control Center; migrasi `0020` (HR, absensi append-only, lembur, cuti, payroll periode, AR, insiden) | **Selesai (commit `4717965`)** | PGlite `0020`, `ops-and-config-wiring.test.ts` |
+| Gelombang 3 — Kas/Aset/Reservasi/Training (`0021`) | Migrasi `0021` (akun kas, `cash_transactions`, tutup kas beralasan, job costing confidence, aset & tiket maintenance, reservasi stok SPK, program training & kompetensi `L0`–`L4`) | **Selesai (commit `4717965`)** | PGlite `0021`, `ops-ext-wave3.test.ts` |
+| Gelombang 4 — Paritas Vite SPA & Multi-SPK/Rules (`0022`) | Halaman Vite SPA `/admin/hr`, `/admin/penagihan`, `/admin/insiden`, `/admin/aset-training`; migrasi `0022` (`order_items`, `work_orders`, `custom_field_definitions`, `business_rules`, `workflow_definitions`) + Express `/api/admin/v4` | **Selesai (commit `aaf2513`)** | PGlite `0022`, `v4-meta-wave4.test.ts` (1.363/1.363 tes lulus) |
+| Gelombang 5 — UI Multi-SPK/Rules, HR Lengkap, Live Policies & Font Bundled | Next.js `app/api/admin/v4/route.ts`, UI `/admin/rules-spk` (Vite & Next.js), tab lengkap HR (absensi/koreksi/lembur/cuti/reopen payroll), `policies` live di `/api/bootstrap`, bundel lokal `@fontsource-variable/geist` di Vite SPA | **Selesai (verifikasi penuh lulus)** | `v4-wave5.test.ts`, lint/build/next:build exit 0, 1.364/1.364 tes lulus |
+| Fase Lanjutan / Keputusan Pemilik | Role baru (`HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE`) di `ROLE_KEYS`, OTP pelanggan, `UPLOAD_TOKEN_SECRET` terpisah, migrasi staging/prod `0019`–`0022`, WhatsApp Business API otomatis, AI assistant human-in-the-loop | Backlog | Menunggu keputusan pemilik & verifikasi SK Gubernur UMK Kalbar 2027 |
 
 ## Syarat Sebelum Deploy Produksi
 
 1. Verifikasi nilai `UMK` terhadap salinan SK Gubernur asli sebelum mengubah `verification_status` dari `draft` ke `verified`.
 2. Konfigurasi `ADMIN_SECRET`, `UPLOAD_TOKEN_SECRET` terpisah, dan `CRON_SECRET` di environment hosting oleh pemilik.
-3. Jalankan migrasi `0019-config-registry.sql` secara terkontrol (staging → produksi) dan verifikasi uji restore backup.
+3. Jalankan migrasi `0019`–`0022` secara terkontrol (staging → produksi) dan verifikasi uji restore backup.
 4. Persetujuan eksplisit Owner sebelum mengaktifkan kebijakan `critical` terhadap transaksi atau payroll riil.

@@ -7,6 +7,41 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blueprint v4 — Gelombang 5: UI Multi-SPK/Rules, HR Lengkap, Live Policies & Bundel Font Geist (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Bundel Font Lokal Vite SPA:**
+   - Menambahkan `import '@fontsource-variable/geist';` di `src/main.tsx` (menyamai `app/layout.tsx`) agar Vite SPA tidak bergantung tunggal pada CDN Google Fonts saat offline/browser terisolasi.
+2. **Paritas UI & Next.js API untuk Migrasi `0022` (`/admin/rules-spk`):**
+   - `app/api/admin/v4/route.ts` (GET + POST discriminated union dengan RBAC identik Express `server/routes/v4-meta.ts`).
+   - `src/pages/admin/AdminV4MetaPage.tsx` (Vite SPA) & `app/admin/rules-spk/page.tsx` (Next.js App Router) untuk Order Items, Multi-SPK Work Orders, Custom Field Definitions, dan Allowlisted Business Rules Builder lengkap dengan peringatan konflik rule.
+   - Terpasang di `src/App.tsx`, `src/lib/route-meta.ts`, `src/components/layout/admin-nav.ts`, dan `app/_components/NextAdminShell.tsx`.
+3. **Kelengkapan UI HR & Payroll (`src/pages/admin/AdminHrPage.tsx`):**
+   - Tab `Karyawan`, `Absensi` (event append-only + pengajuan koreksi beralasan), `Lembur` (pengajuan + keputusan `APPROVED_AND_VERIFIED`/`REJECTED`), `Cuti`, dan `Payroll` (preview, lock, tampilan anomali, dan `REOPENED_WITH_APPROVAL` beralasan).
+4. **Live Config Policies di `GET /api/bootstrap`:**
+   - `server/routes/public.ts` & `src/lib/api.ts` mengekspos `policies` non-rahasia (`dpMinPercent`, `slaWarningHours`, `slaCriticalHours`, `defaultRevisionQuota`, `quietHoursStart`, `quietHoursEnd`) dari `configRepo.resolveValue()`.
+5. **Tes Baru (`server/v4-wave5.test.ts`):**
+   - RBAC Next.js `/api/admin/v4` (`ADMIN` ditolak `403`, `OWNER` berhasil), multi-item + multi-SPK, penolakan XSS custom field (`400`), deteksi konflik business rule, dan verifikasi `GET /api/bootstrap` memantulkan perubahan Owner pada `billing.dp_min_percent` & `order.sla_warning_hours`.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.364/1.364 lulus, 0 gagal (50,6 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 772,26 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12; /admin/rules-spk & /api/admin/v4 terdaftar)
+```
+
+### Belum terbukti
+
+- Eksekusi migrasi `0019`–`0022` pada Postgres staging/produksi belum dijalankan (baru terbukti di PGlite/WASM lokal).
+- Uji visual aktual (piksel layar) pada side browser lokal dan alur login admin di `http://localhost:3300/admin/login` menunggu inspeksi langsung pengguna.
+- Penambahan role baru (`HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE`) di `ROLE_KEYS`, verifikasi SK Gubernur UMK Kalbar 2027, dan keputusan `UPLOAD_TOKEN_SECRET` / OTP pelanggan masih menunggu pemilik.
+
+---
+
 ## Blueprint v4 — Gelombang 4: Paritas Vite SPA & Migrasi 0022 Multi-SPK / Rules / Custom Fields (2026-12-28)
 
 ### Ringkasan Perubahan

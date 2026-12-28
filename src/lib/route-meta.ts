@@ -198,6 +198,7 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/penagihan': { title: `Piutang & Penagihan — Admin ${SITE_NAME}`, description: 'Aging piutang, janji bayar, dan dispute pause reminder.', noindex: true },
   '/admin/insiden': { title: `Insiden & Masalah — Admin ${SITE_NAME}`, description: 'Pelaporan masalah staf dan manajemen insiden P0–P3.', noindex: true },
   '/admin/aset-training': { title: `Kas, Aset & Training — Admin ${SITE_NAME}`, description: 'Akun kas, mesin, reservasi stok SPK, dan program training.', noindex: true },
+  '/admin/rules-spk': { title: `Multi-SPK & Rules — Admin ${SITE_NAME}`, description: 'Order items, multi-SPK, custom fields, dan business rules allowlist.', noindex: true },
   '/admin/pesan': { title: `Pesan Pelanggan — Admin ${SITE_NAME}`, description: 'Kotak masuk dan percakapan pelanggan in.torma.', noindex: true },
   '/admin/notifikasi': { title: `Notifikasi — Admin ${SITE_NAME}`, description: 'Notifikasi operasional in.torma.', noindex: true },
 };

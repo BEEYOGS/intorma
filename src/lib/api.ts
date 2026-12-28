@@ -71,6 +71,15 @@ export interface StudioCapacityResponse {
   capacity: StudioCapacity;
 }
 
+export interface BootstrapPolicies {
+  dpMinPercent: number;
+  slaWarningHours: number;
+  slaCriticalHours: number;
+  defaultRevisionQuota: number;
+  quietHoursStart: string;
+  quietHoursEnd: string;
+}
+
 export interface BootstrapResponse {
   services: Service[];
   settings: PaymentSettings;
@@ -81,6 +90,7 @@ export interface BootstrapResponse {
     status: OrderStatus;
     created_at: string;
   }>;
+  policies?: BootstrapPolicies;
   gateways?: GatewayFlags;
 }
 

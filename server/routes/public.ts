@@ -65,12 +65,36 @@ export function mountPublicRoutes(app: express.Express): void {
   // Public bootstrap data (privacy-safe)
   app.get('/api/bootstrap', async (_req, res) => {
     const env = getEnv();
-    const [activeServices, settings, approvedReviews, orders] = await Promise.all([
+    const [
+      activeServices,
+      settings,
+      approvedReviews,
+      orders,
+      dpMinCfg,
+      slaWarnCfg,
+      slaCritCfg,
+      revQuotaCfg,
+      quietStartCfg,
+      quietEndCfg,
+    ] = await Promise.all([
       storeRepo.getServices(false),
       storeRepo.getSettings(),
       storeRepo.getReviews(true),
       storeRepo.getOrders(),
+      configRepo.resolveValue('billing.dp_min_percent').catch(() => null),
+      configRepo.resolveValue('order.sla_warning_hours').catch(() => null),
+      configRepo.resolveValue('order.sla_critical_hours').catch(() => null),
+      configRepo.resolveValue('design.default_revision_quota').catch(() => null),
+      configRepo.resolveValue('notifications.quiet_hours_start').catch(() => null),
+      configRepo.resolveValue('notifications.quiet_hours_end').catch(() => null),
     ]);
+
+    const numOr = (val: unknown, fallback: number): number => {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const strOr = (val: unknown, fallback: string): string =>
+      typeof val === 'string' && val.trim() ? val.trim() : fallback;
 
     const publicActivity = orders
       .filter((o) => o.status !== 'batal')
@@ -87,6 +111,14 @@ export function mountPublicRoutes(app: express.Express): void {
       settings,
       reviews: approvedReviews,
       activity: publicActivity,
+      policies: {
+        dpMinPercent: numOr(dpMinCfg?.value, 50),
+        slaWarningHours: numOr(slaWarnCfg?.value, 48),
+        slaCriticalHours: numOr(slaCritCfg?.value, 12),
+        defaultRevisionQuota: numOr(revQuotaCfg?.value, 2),
+        quietHoursStart: strOr(quietStartCfg?.value, '22:00'),
+        quietHoursEnd: strOr(quietEndCfg?.value, '07:00'),
+      },
       gateways: {
         midtransEnabled: env.midtrans.enabled && !env.midtrans.mismatch,
         midtransEnvironment: env.midtrans.environment,

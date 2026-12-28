@@ -70,6 +70,7 @@ const ADMIN_LINKS = [
   { href: '/admin/insiden', label: 'Insiden & Masalah', Icon: Activity },
   { href: '/admin/hr', label: 'HR & Payroll', Icon: Users },
   { href: '/admin/aset-training', label: 'Kas, Aset & Training', Icon: Boxes },
+  { href: '/admin/rules-spk', label: 'Multi-SPK & Rules', Icon: LayoutGrid },
   { href: '/admin/penagihan', label: 'Piutang & Tagihan', Icon: CreditCard },
   { href: '/admin/pengaturan', label: 'Pengaturan', Icon: Settings2 },
   { href: '/admin/pengaturan/control-center', label: 'Control Center', Icon: Crown },

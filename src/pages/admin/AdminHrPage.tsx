@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Lock, RefreshCw, UsersRound } from '../../components/ui/d2-icons';
+import { Clock, Lock, RefreshCw, UsersRound } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { getAdminToken } from '../../lib/api';
 import { rupiah, tanggalJam } from '../../lib/format';
@@ -16,7 +16,40 @@ interface HrSnapshot {
     basic_salary: number;
     fixed_allowances: number;
   }>;
-  overtimeRequests: Array<{ id: string; work_date: string; hours: number; status: string }>;
+  attendanceEvents: Array<{
+    id: string;
+    employee_id: string;
+    event_type: string;
+    event_at: string;
+    source: string;
+    note: string;
+  }>;
+  attendanceAdjustments: Array<{
+    id: string;
+    employee_id: string;
+    event_type: string;
+    adjusted_event_at: string;
+    reason: string;
+    status: string;
+  }>;
+  leaveRequests: Array<{
+    id: string;
+    employee_id: string;
+    leave_type: string;
+    start_date: string;
+    end_date: string;
+    days: number;
+    status: string;
+  }>;
+  overtimeRequests: Array<{
+    id: string;
+    employee_id: string;
+    work_date: string;
+    hours: number;
+    status: string;
+    reason: string;
+    worker_consented: boolean;
+  }>;
   payrollPeriods: Array<{
     period_key: string;
     status: string;
@@ -26,18 +59,45 @@ interface HrSnapshot {
   }>;
 }
 
+type HrTab = 'karyawan' | 'absensi' | 'lembur' | 'cuti' | 'payroll';
+
 export function AdminHrPage() {
   const [data, setData] = useState<HrSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [tab, setTab] = useState<HrTab>('karyawan');
   const [periodKey, setPeriodKey] = useState(() => new Date().toISOString().slice(0, 7));
+  const [reopenReason, setReopenReason] = useState('');
 
+  // Employee form
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [empType, setEmpType] = useState<'PKWTT' | 'PKWT' | 'DAILY' | 'APPRENTICESHIP'>('PKWTT');
   const [regency, setRegency] = useState('6172');
   const [salary, setSalary] = useState('3563682');
+
+  // Attendance & adjustment form
+  const [attEmpId, setAttEmpId] = useState('');
+  const [attType, setAttType] = useState<'clock_in' | 'clock_out'>('clock_in');
+  const [attNote, setAttNote] = useState('');
+  const [adjReason, setAdjReason] = useState('');
+  const [adjTime, setAdjTime] = useState(() => `${new Date().toISOString().slice(0, 10)}T08:00`);
+
+  // Overtime form
+  const [otEmpId, setOtEmpId] = useState('');
+  const [otDate, setOtDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [otHours, setOtHours] = useState('2');
+  const [otReason, setOtReason] = useState('');
+  const [otConsented, setOtConsented] = useState(true);
+
+  // Leave form
+  const [lvEmpId, setLvEmpId] = useState('');
+  const [lvType, setLvType] = useState<'annual' | 'sick' | 'permit' | 'unpaid'>('annual');
+  const [lvStart, setLvStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [lvEnd, setLvEnd] = useState(() => new Date().toISOString().slice(0, 10));
+  const [lvDays, setLvDays] = useState('1');
+  const [lvReason, setLvReason] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,6 +107,12 @@ export function AdminHrPage() {
       const json = (await res.json().catch(() => ({}))) as HrSnapshot & { error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal memuat HR (${res.status}).`);
       setData(json);
+      const firstId = json.employees[0]?.id ?? '';
+      if (firstId) {
+        setAttEmpId((v) => v || firstId);
+        setOtEmpId((v) => v || firstId);
+        setLvEmpId((v) => v || firstId);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat HR.');
     } finally {
@@ -58,63 +124,36 @@ export function AdminHrPage() {
     void load();
   }, [load]);
 
-  const addEmployee = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const send = async (url: string, method: 'POST' | 'PATCH', body: unknown, okMsg: string, onOk?: () => void) => {
     setError('');
     setNotice('');
-    const res = await fetch('/api/admin/ops/hr/employees', {
-      method: 'POST',
+    const res = await fetch(url, {
+      method,
       headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
-      body: JSON.stringify({
-        employee_code: code,
-        full_name: name,
-        employment_type: empType,
-        regency_code: regency,
-        job_grade: 'G1',
-        employment_start_date: new Date().toISOString().slice(0, 10),
-        basic_salary: Number.parseInt(salary, 10) || 0,
-      }),
+      body: JSON.stringify(body),
     });
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
-      setError(json.error || 'Gagal menambah karyawan.');
+      setError(json.error || `Operasi gagal (${res.status}).`);
       return;
     }
-    setNotice(`Karyawan ${name} ditambahkan.`);
-    setCode('');
-    setName('');
+    setNotice(okMsg);
+    onOk?.();
     await load();
   };
 
-  const runPreview = async () => {
-    setError('');
-    const res = await fetch('/api/admin/ops/payroll/preview', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
-      body: JSON.stringify({ periodKey }),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) setError(json.error || 'Gagal hitung payroll.');
-    else {
-      setNotice(`Preview payroll ${periodKey} diperbarui.`);
-      await load();
-    }
+  const empName = (id: string) => {
+    const found = data?.employees.find((e) => e.id === id);
+    return found ? `${found.employee_code} · ${found.full_name}` : id;
   };
 
-  const lockPeriod = async () => {
-    setError('');
-    const res = await fetch(`/api/admin/ops/payroll/periods/${encodeURIComponent(periodKey)}/status`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
-      body: JSON.stringify({ targetStatus: 'LOCKED' }),
-    });
-    const json = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) setError(json.error || 'Gagal mengunci periode.');
-    else {
-      setNotice(`Periode ${periodKey} dikunci.`);
-      await load();
-    }
-  };
+  const tabs: Array<{ id: HrTab; label: string }> = [
+    { id: 'karyawan', label: `Karyawan (${data?.employees.length ?? 0})` },
+    { id: 'absensi', label: `Absensi (${data?.attendanceEvents?.length ?? 0})` },
+    { id: 'lembur', label: `Lembur (${data?.overtimeRequests?.length ?? 0})` },
+    { id: 'cuti', label: `Cuti (${data?.leaveRequests?.length ?? 0})` },
+    { id: 'payroll', label: `Payroll (${data?.payrollPeriods?.length ?? 0})` },
+  ];
 
   return (
     <AdminShell active="hr" title="HR & Payroll">
@@ -125,58 +164,285 @@ export function AdminHrPage() {
               <UsersRound className="size-5 text-[var(--accent)]" aria-hidden="true" />
               HR, Absensi Append-Only &amp; Payroll
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">Validasi UMK, PKWT/PKWTT, lembur, dan kunci periode.</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
+              Validasi UMK, PKWT/PKWTT, lembur terverifikasi, cuti, koreksi absensi, dan kunci periode.
+            </p>
           </div>
           <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs">
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Muat Ulang
           </button>
         </div>
-        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
-        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
-        <form onSubmit={addEmployee} className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5">
-          <input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="Kode (EMP-01)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-          <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama lengkap" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-          <Select aria-label="Jenis hubungan" value={empType} onChange={(e) => setEmpType(e.target.value as typeof empType)}>
-            <option value="PKWTT">PKWTT</option>
-            <option value="PKWT">PKWT</option>
-            <option value="DAILY">DAILY</option>
-            <option value="APPRENTICESHIP">APPRENTICESHIP</option>
-          </Select>
-          <Select aria-label="Wilayah UMK" value={regency} onChange={(e) => setRegency(e.target.value)}>
-            <option value="6172">Singkawang</option>
-            <option value="6102">Mempawah</option>
-            <option value="6171">Pontianak</option>
-            <option value="6104">Ketapang</option>
-          </Select>
-          <input type="number" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="Gaji pokok" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-          <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2 lg:col-span-5">
-            Tambah Karyawan
-          </button>
-        </form>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <input type="month" value={periodKey} onChange={(e) => setPeriodKey(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-            <button type="button" onClick={() => void runPreview()} className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">Hitung Preview</button>
-            <button type="button" onClick={() => void lockPeriod()} className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-[var(--border-strong)] px-3 text-xs">
-              <Lock className="size-3.5" aria-hidden="true" /> Kunci Periode
+
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Modul HR & Payroll">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`min-h-10 cursor-pointer rounded-md border px-3 text-xs font-medium ${
+                tab === t.id
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
+                  : 'border-[var(--border)] text-[var(--text-secondary)]'
+              }`}
+            >
+              {t.label}
             </button>
-          </div>
-          {(data?.employees ?? []).map((emp) => (
-            <div key={emp.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 text-xs">
-              <span><strong>{emp.employee_code}</strong> · {emp.full_name} ({emp.employment_type}/{emp.job_grade})</span>
-              <span className="font-mono">{rupiah(emp.basic_salary + emp.fixed_allowances)}</span>
-            </div>
-          ))}
-          {(data?.payrollPeriods ?? []).map((p) => (
-            <div key={p.period_key} className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 text-xs">
-              <div className="flex justify-between font-mono">
-                <span>{p.period_key} · {p.status}</span>
-                <span className="text-[var(--accent)]">THP {rupiah(p.total_take_home)}</span>
-              </div>
-              <p className="mt-1 text-[11px] text-[var(--text-muted)]">Update: {tanggalJam(p.updated_at)}</p>
-            </div>
           ))}
         </div>
+
+        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
+        {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
+
+        {tab === 'karyawan' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(
+                  '/api/admin/ops/hr/employees',
+                  'POST',
+                  {
+                    employee_code: code,
+                    full_name: name,
+                    employment_type: empType,
+                    regency_code: regency,
+                    job_grade: 'G1',
+                    employment_start_date: new Date().toISOString().slice(0, 10),
+                    basic_salary: Number.parseInt(salary, 10) || 0,
+                  },
+                  `Karyawan ${name} ditambahkan.`,
+                  () => {
+                    setCode('');
+                    setName('');
+                  },
+                );
+              }}
+              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5"
+            >
+              <input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="Kode (EMP-01)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama lengkap" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <Select aria-label="Jenis hubungan" value={empType} onChange={(e) => setEmpType(e.target.value as typeof empType)}>
+                <option value="PKWTT">PKWTT</option>
+                <option value="PKWT">PKWT</option>
+                <option value="DAILY">DAILY</option>
+                <option value="APPRENTICESHIP">APPRENTICESHIP</option>
+              </Select>
+              <Select aria-label="Wilayah UMK" value={regency} onChange={(e) => setRegency(e.target.value)}>
+                <option value="6172">Singkawang</option>
+                <option value="6102">Mempawah</option>
+                <option value="6171">Pontianak</option>
+                <option value="6104">Ketapang</option>
+                <option value="6101">Sambas</option>
+                <option value="6112">Kubu Raya</option>
+              </Select>
+              <input type="number" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="Gaji pokok" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2 lg:col-span-5">
+                Tambah Karyawan
+              </button>
+            </form>
+            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+              {(data?.employees ?? []).map((emp) => (
+                <div key={emp.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
+                  <span><strong>{emp.employee_code}</strong> · {emp.full_name} ({emp.employment_type}/{emp.job_grade} · {emp.regency_code})</span>
+                  <span className="font-mono">{rupiah(emp.basic_salary + emp.fixed_allowances)}</span>
+                </div>
+              ))}
+              {(data?.employees.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada data karyawan.</p>}
+            </div>
+          </div>
+        )}
+
+        {tab === 'absensi' && (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(
+                  '/api/admin/ops/hr/attendance',
+                  'POST',
+                  { employeeId: attEmpId, eventType: attType, source: 'admin-ui', note: attNote },
+                  `Event ${attType} tercatat.`,
+                  () => setAttNote(''),
+                );
+              }}
+              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4"
+            >
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Clock className="size-4 text-[var(--accent)]" aria-hidden="true" /> Catat Event Absensi</h3>
+              <Select aria-label="Karyawan absensi" value={attEmpId} onChange={(e) => setAttEmpId(e.target.value)}>
+                {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
+              </Select>
+              <Select aria-label="Jenis event" value={attType} onChange={(e) => setAttType(e.target.value as typeof attType)}>
+                <option value="clock_in">clock_in</option>
+                <option value="clock_out">clock_out</option>
+              </Select>
+              <input value={attNote} onChange={(e) => setAttNote(e.target.value)} placeholder="Catatan (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+                Simpan Event Append-Only
+              </button>
+            </form>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(
+                  '/api/admin/ops/hr/attendance/adjustments',
+                  'POST',
+                  { employeeId: attEmpId, eventType: attType, adjustedEventAt: new Date(adjTime).toISOString(), reason: adjReason },
+                  'Pengajuan koreksi absensi tersimpan (data asli tidak diubah).',
+                  () => setAdjReason(''),
+                );
+              }}
+              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4"
+            >
+              <h3 className="text-sm font-semibold">Koreksi Absensi (Append-Only)</h3>
+              <input type="datetime-local" value={adjTime} onChange={(e) => setAdjTime(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input required minLength={5} value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
+                Ajukan Koreksi
+              </button>
+            </form>
+            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs lg:col-span-2">
+              <h3 className="font-semibold">Riwayat Event &amp; Koreksi</h3>
+              {(data?.attendanceEvents ?? []).slice(0, 15).map((ev) => (
+                <div key={ev.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 font-mono">
+                  <span>{empName(ev.employee_id)} · {ev.event_type}</span>
+                  <span className="text-[var(--text-muted)]">{tanggalJam(ev.event_at)}</span>
+                </div>
+              ))}
+              {(data?.attendanceAdjustments ?? []).slice(0, 10).map((adj) => (
+                <div key={adj.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 text-[var(--warning-fg)]">
+                  <span>Koreksi {empName(adj.employee_id)} ({adj.event_type}): {adj.reason}</span>
+                  <span className="font-mono">{adj.status}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'lembur' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(
+                  '/api/admin/ops/hr/overtime',
+                  'POST',
+                  { employeeId: otEmpId, workDate: otDate, hours: Number(otHours) || 1, reason: otReason, workerConsented: otConsented },
+                  'Pengajuan lembur dibuat.',
+                  () => setOtReason(''),
+                );
+              }}
+              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <Select aria-label="Karyawan lembur" value={otEmpId} onChange={(e) => setOtEmpId(e.target.value)}>
+                {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
+              </Select>
+              <input type="date" value={otDate} onChange={(e) => setOtDate(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input type="number" step="0.5" min="0.5" max="16" value={otHours} onChange={(e) => setOtHours(e.target.value)} placeholder="Jam" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <label className="flex min-h-11 items-center gap-2 text-xs">
+                <input type="checkbox" checked={otConsented} onChange={(e) => setOtConsented(e.target.checked)} />
+                Persetujuan tertulis pekerja
+              </label>
+              <input required minLength={3} value={otReason} onChange={(e) => setOtReason(e.target.value)} placeholder="Alasan / SPK lembur" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-3" />
+              <button disabled={!otEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+                Ajukan Lembur
+              </button>
+            </form>
+            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+              {(data?.overtimeRequests ?? []).map((ot) => (
+                <div key={ot.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
+                  <span><strong>{empName(ot.employee_id)}</strong> · {ot.work_date} · {ot.hours} jam · {ot.reason} <span className="font-mono text-[var(--text-muted)]">({ot.status})</span></span>
+                  {ot.status === 'PENDING' && (
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void send(`/api/admin/ops/hr/overtime/${encodeURIComponent(ot.id)}`, 'PATCH', { decision: 'APPROVED_AND_VERIFIED' }, 'Lembur disetujui & diverifikasi.')} className="min-h-9 cursor-pointer rounded border border-[var(--success)]/40 px-2.5 text-[11px] text-[var(--success-fg)]">Setujui</button>
+                      <button type="button" onClick={() => void send(`/api/admin/ops/hr/overtime/${encodeURIComponent(ot.id)}`, 'PATCH', { decision: 'REJECTED' }, 'Lembur ditolak.')} className="min-h-9 cursor-pointer rounded border border-[var(--danger)]/40 px-2.5 text-[11px] text-[var(--danger-fg)]">Tolak</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {(data?.overtimeRequests?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada pengajuan lembur.</p>}
+            </div>
+          </div>
+        )}
+
+        {tab === 'cuti' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(
+                  '/api/admin/ops/hr/leave',
+                  'POST',
+                  { employeeId: lvEmpId, leaveType: lvType, startDate: lvStart, endDate: lvEnd, days: Math.max(1, Number.parseInt(lvDays, 10) || 1), reason: lvReason },
+                  'Pengajuan cuti tercatat.',
+                  () => setLvReason(''),
+                );
+              }}
+              className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5"
+            >
+              <Select aria-label="Karyawan cuti" value={lvEmpId} onChange={(e) => setLvEmpId(e.target.value)}>
+                {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
+              </Select>
+              <Select aria-label="Tipe cuti" value={lvType} onChange={(e) => setLvType(e.target.value as typeof lvType)}>
+                <option value="annual">annual</option>
+                <option value="sick">sick</option>
+                <option value="permit">permit</option>
+                <option value="unpaid">unpaid</option>
+              </Select>
+              <input type="date" value={lvStart} onChange={(e) => setLvStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input type="date" value={lvEnd} onChange={(e) => setLvEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input type="number" min={1} max={90} value={lvDays} onChange={(e) => setLvDays(e.target.value)} placeholder="Hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <input value={lvReason} onChange={(e) => setLvReason(e.target.value)} placeholder="Alasan cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-4" />
+              <button disabled={!lvEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+                Ajukan Cuti
+              </button>
+            </form>
+            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+              {(data?.leaveRequests ?? []).map((lv) => (
+                <div key={lv.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
+                  <span><strong>{empName(lv.employee_id)}</strong> · {lv.leave_type} · {lv.start_date} s/d {lv.end_date} ({lv.days} hari)</span>
+                  <span className="font-mono text-[var(--text-muted)]">{lv.status}</span>
+                </div>
+              ))}
+              {(data?.leaveRequests?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada pengajuan cuti.</p>}
+            </div>
+          </div>
+        )}
+
+        {tab === 'payroll' && (
+          <div className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
+            <div className="flex flex-wrap gap-2">
+              <input type="month" value={periodKey} onChange={(e) => setPeriodKey(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <button type="button" onClick={() => void send('/api/admin/ops/payroll/preview', 'POST', { periodKey }, `Preview payroll ${periodKey} diperbarui.`)} className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">
+                Hitung Preview
+              </button>
+              <button type="button" onClick={() => void send(`/api/admin/ops/payroll/periods/${encodeURIComponent(periodKey)}/status`, 'POST', { targetStatus: 'LOCKED' }, `Periode ${periodKey} dikunci.`)} className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-md border border-[var(--border-strong)] px-3 text-xs">
+                <Lock className="size-3.5" aria-hidden="true" /> Kunci Periode
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} placeholder="Alasan reopen periode terkunci (opsional audit)" className="min-h-11 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <button type="button" onClick={() => void send(`/api/admin/ops/payroll/periods/${encodeURIComponent(periodKey)}/status`, 'POST', { targetStatus: 'REOPENED_WITH_APPROVAL', reason: reopenReason }, `Periode ${periodKey} dibuka ulang dengan persetujuan.`, () => setReopenReason(''))} className="min-h-11 cursor-pointer rounded-md border border-[var(--warning)]/40 px-3 text-xs text-[var(--warning-fg)]">
+                Reopen Beralasan
+              </button>
+            </div>
+            {(data?.payrollPeriods ?? []).map((p) => (
+              <div key={p.period_key} className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-3 text-xs">
+                <div className="flex flex-wrap justify-between gap-2 font-mono">
+                  <span>{p.period_key} · {p.status}</span>
+                  <span className="text-[var(--accent)]">THP {rupiah(p.total_take_home)}</span>
+                </div>
+                <p className="mt-1 text-[11px] text-[var(--text-muted)]">Update: {tanggalJam(p.updated_at)}</p>
+                {(p.snapshot_json?.anomalies?.length ?? 0) > 0 && (
+                  <ul className="mt-2 list-disc pl-5 text-[11px] text-[var(--warning-fg)]">
+                    {p.snapshot_json.anomalies?.map((a, i) => <li key={i}>{a}</li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </AdminShell>
   );

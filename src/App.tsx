@@ -174,6 +174,9 @@ const AdminIncidentsPage = lazy(() =>
 const AdminOpsExtPage = lazy(() =>
   import('./pages/admin/AdminOpsExtPage').then((m) => ({ default: m.AdminOpsExtPage })),
 );
+const AdminV4MetaPage = lazy(() =>
+  import('./pages/admin/AdminV4MetaPage').then((m) => ({ default: m.AdminV4MetaPage })),
+);
 const AdminChatPage = lazy(() =>
   import('./pages/admin/AdminChatPage').then((m) => ({ default: m.AdminChatPage })),
 );
@@ -305,6 +308,7 @@ function RouteSwitch() {
   if (path === '/admin/penagihan') return <AdminReceivablesPage />;
   if (path === '/admin/insiden') return <AdminIncidentsPage />;
   if (path === '/admin/aset-training') return <AdminOpsExtPage />;
+  if (path === '/admin/rules-spk') return <AdminV4MetaPage />;
   if (path === '/admin/notifikasi') return <AdminNotificationsPage />;
 
   return (
