@@ -67,6 +67,24 @@ test('AdminHrPage menampilkan rekap kehadiran per baris payroll', () => {
   assert.match(page, /belum absen pulang/);
 });
 
+test('grid halaman Next HR punya kolom minmax(0,1fr) di layar sempit', () => {
+  assert.match(
+    nextPage,
+    /className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"/,
+    'form karyawan harus grid-cols-1 agar input tidak memaksa lebar di 320px',
+  );
+  assert.match(
+    nextPage,
+    /className="grid grid-cols-1 gap-6 lg:grid-cols-2"/,
+    'grid dua kolom lembur/payroll harus grid-cols-1 di bawah lg',
+  );
+  assert.match(
+    nextPage,
+    /className="grid grid-cols-1 gap-2 sm:grid-cols-2"/,
+    'grid lembur harus grid-cols-1 agar Select panjang bisa terpotong (truncate)',
+  );
+});
+
 test('halaman Next HR menampilkan rincian baris payroll dan rekap kehadiran', () => {
   assert.match(nextPage, /Rincian \{p\.snapshot_json\.rows!\.length\} karyawan/);
   assert.match(

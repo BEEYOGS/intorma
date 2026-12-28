@@ -148,7 +148,7 @@ export default function AdminHrPage() {
 
         <section className="card space-y-4 p-5">
           <h2 className="text-base font-semibold">Tambah Karyawan</h2>
-          <form onSubmit={handleAddEmployee} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <form onSubmit={handleAddEmployee} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <input required value={empCode} onChange={(e) => setEmpCode(e.target.value)} placeholder="Kode (mis. EMP-01)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
             <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nama lengkap" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
             <Select aria-label="Lokasi UMK" value={regencyCode} onChange={(e) => setRegencyCode(e.target.value)}>
@@ -223,10 +223,10 @@ export default function AdminHrPage() {
           </div>
         </section>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <section className="card space-y-3 p-5">
             <h2 className="text-base font-semibold">Ajukan &amp; Verifikasi Lembur</h2>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <Select aria-label="Pilih karyawan lembur" value={otEmpId} onChange={(e) => setOtEmpId(e.target.value)}>
                 {(data?.employees ?? []).map((e) => (
                   <option key={e.id} value={e.id}>{e.employee_code} — {e.full_name}</option>
