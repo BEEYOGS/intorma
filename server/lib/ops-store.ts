@@ -117,6 +117,27 @@ export interface LeaveRequestRecord {
   approved_by: string | null;
   created_at: string;
   decided_at: string | null;
+  decision_note: string;
+}
+
+export interface LeaveBalanceRecord {
+  id: string;
+  employee_id: string;
+  year: number;
+  entitlement_days: number;
+  carryover_days: number;
+  note: string;
+  updated_by: string;
+  updated_at: string;
+}
+
+export interface LeaveBalanceSummary {
+  employeeId: string;
+  year: number;
+  entitlementDays: number;
+  carryoverDays: number;
+  usedDays: number;
+  remainingDays: number;
 }
 
 export interface OvertimeRequestRecord {
@@ -268,6 +289,7 @@ interface LocalOpsState {
   attendanceEvents: AttendanceEventRecord[];
   attendanceAdjustments: AttendanceAdjustmentRecord[];
   leaveRequests: LeaveRequestRecord[];
+  leaveBalances: LeaveBalanceRecord[];
   overtimeRequests: OvertimeRequestRecord[];
   payrollPeriods: PayrollPeriodRecord[];
   collectionCases: CollectionCaseRecord[];
@@ -298,6 +320,7 @@ function emptyOpsState(): LocalOpsState {
     attendanceEvents: [],
     attendanceAdjustments: [],
     leaveRequests: [],
+    leaveBalances: [],
     overtimeRequests: [],
     payrollPeriods: [],
     collectionCases: [],
@@ -402,6 +425,20 @@ export async function ensureOpsSchema(sql: PgCompatSql): Promise<void> {
     created_at timestamptz not null default now(),
     decided_at timestamptz
   )`);
+  await sql.query(`alter table leave_requests add column if not exists decision_note text not null default ''`);
+  await sql.query(`create table if not exists leave_balances (
+    id text primary key,
+    employee_id text not null references employees(id),
+    year integer not null check (year >= 2000 and year <= 2100),
+    entitlement_days integer not null check (entitlement_days >= 0 and entitlement_days <= 365),
+    carryover_days integer not null default 0 check (carryover_days >= 0 and carryover_days <= 365),
+    note text not null default '',
+    updated_by text not null,
+    updated_at timestamptz not null default now(),
+    unique (employee_id, year)
+  )`);
+  await sql.query(`create index if not exists idx_leave_requests_emp_status_year
+    on leave_requests (employee_id, status, leave_type, start_date)`);
   await sql.query(`create table if not exists overtime_requests (
     id text primary key,
     employee_id text not null references employees(id),
@@ -504,47 +541,138 @@ function asIsoStr(val: unknown): string {
   return new Date(String(val)).toISOString();
 }
 
+const DEFAULT_ANNUAL_LEAVE_DAYS = 12;
+
+/** Validasi tanggal kalender YYYY-MM-DD (menolak 2026-02-31). */
+function isValidIsoDate(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? '').trim());
+  if (!m) return false;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
+}
+
+async function resolveDefaultAnnualLeaveDays(): Promise<number> {
+  const cfg = await configRepo.resolveValue('hr.annual_leave_days').catch(() => null);
+  const n = Number(cfg?.value);
+  return Number.isFinite(n) && n >= 0 && n <= 365 ? Math.round(n) : DEFAULT_ANNUAL_LEAVE_DAYS;
+}
+
+function mapLeaveRow(r: Record<string, unknown>): LeaveRequestRecord {
+  return {
+    ...r,
+    start_date: asDateStr(r.start_date),
+    end_date: asDateStr(r.end_date),
+    days: Number(r.days),
+    decision_note: String(r.decision_note ?? ''),
+    created_at: asIsoStr(r.created_at),
+    decided_at: r.decided_at ? asIsoStr(r.decided_at) : null,
+  } as LeaveRequestRecord;
+}
+
+function mapLeaveBalanceRow(r: Record<string, unknown>): LeaveBalanceRecord {
+  return {
+    id: String(r.id),
+    employee_id: String(r.employee_id),
+    year: Number(r.year),
+    entitlement_days: Number(r.entitlement_days),
+    carryover_days: Number(r.carryover_days),
+    note: String(r.note ?? ''),
+    updated_by: String(r.updated_by ?? ''),
+    updated_at: asIsoStr(r.updated_at),
+  };
+}
+
 export const opsRepo = {
   async getHrSnapshot(): Promise<{
     employees: EmployeeRecord[];
     attendanceEvents: AttendanceEventRecord[];
     attendanceAdjustments: AttendanceAdjustmentRecord[];
     leaveRequests: LeaveRequestRecord[];
+    leaveBalances: LeaveBalanceSummary[];
     overtimeRequests: OvertimeRequestRecord[];
     payrollPeriods: PayrollPeriodRecord[];
   }> {
     const sql = await getReadyPgSql();
+    const defaultAnnualLeaveDays = await resolveDefaultAnnualLeaveDays();
+    const currentYear = Number(new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 4));
+    const buildSummaries = (
+      employees: EmployeeRecord[],
+      balanceRows: LeaveBalanceRecord[],
+      usedByEmp: Map<string, number>,
+    ): LeaveBalanceSummary[] =>
+      employees.map((emp) => {
+        const row = balanceRows.find((b) => b.employee_id === emp.id && Number(b.year) === currentYear);
+        const entitlementDays = row ? Number(row.entitlement_days) : defaultAnnualLeaveDays;
+        const carryoverDays = row ? Number(row.carryover_days) : 0;
+        const usedDays = usedByEmp.get(emp.id) ?? 0;
+        return {
+          employeeId: emp.id,
+          year: currentYear,
+          entitlementDays,
+          carryoverDays,
+          usedDays,
+          remainingDays: Math.max(0, entitlementDays + carryoverDays - usedDays),
+        };
+      });
+
     if (!sql) {
       const s = readLocalOps();
+      const usedByEmp = new Map<string, number>();
+      for (const l of s.leaveRequests) {
+        if (
+          l.status === 'approved' &&
+          l.leave_type === 'annual' &&
+          String(l.start_date).slice(0, 4) === String(currentYear)
+        ) {
+          usedByEmp.set(l.employee_id, (usedByEmp.get(l.employee_id) ?? 0) + Number(l.days));
+        }
+      }
       return {
         employees: s.employees,
         attendanceEvents: s.attendanceEvents.slice(0, 100),
         attendanceAdjustments: s.attendanceAdjustments.slice(0, 100),
-        leaveRequests: s.leaveRequests.slice(0, 100),
+        leaveRequests: s.leaveRequests.slice(0, 100).map((l) => ({ ...l, decision_note: l.decision_note ?? '' })),
+        leaveBalances: buildSummaries(s.employees, s.leaveBalances ?? [], usedByEmp),
         overtimeRequests: s.overtimeRequests.slice(0, 100),
         payrollPeriods: s.payrollPeriods,
       };
     }
     await ensureOpsSchema(sql);
-    const [emps, evs, adjs, leaves, ots, periods] = await Promise.all([
+    const [emps, evs, adjs, leaves, balances, usedRows, ots, periods] = await Promise.all([
       sql.query('select * from employees order by employee_code asc'),
       sql.query('select * from attendance_events order by event_at desc limit 100'),
       sql.query('select * from attendance_adjustments order by created_at desc limit 100'),
       sql.query('select * from leave_requests order by created_at desc limit 100'),
+      sql.query('select * from leave_balances order by year desc'),
+      sql.query(
+        `select employee_id, coalesce(sum(days), 0)::int as used_days
+           from leave_requests
+          where status = 'approved' and leave_type = 'annual' and start_date >= $1 and start_date < $2
+          group by employee_id`,
+        [`${currentYear}-01-01`, `${currentYear + 1}-01-01`],
+      ),
       sql.query('select * from overtime_requests order by created_at desc limit 100'),
       sql.query('select * from payroll_periods order by period_key desc limit 24'),
     ]);
+    const mappedEmployees = (emps as Array<Record<string, unknown>>).map((r) => ({
+      ...r,
+      employment_start_date: asDateStr(r.employment_start_date),
+      employment_end_date: r.employment_end_date ? asDateStr(r.employment_end_date) : null,
+      basic_salary: Number(r.basic_salary),
+      fixed_allowances: Number(r.fixed_allowances),
+      non_fixed_allowances: Number(r.non_fixed_allowances),
+      created_at: asIsoStr(r.created_at),
+      updated_at: asIsoStr(r.updated_at),
+    })) as EmployeeRecord[];
+    const usedByEmp = new Map<string, number>();
+    for (const r of usedRows as Array<Record<string, unknown>>) {
+      usedByEmp.set(String(r.employee_id), Number(r.used_days ?? 0));
+    }
     return {
-      employees: (emps as Array<Record<string, unknown>>).map((r) => ({
-        ...r,
-        employment_start_date: asDateStr(r.employment_start_date),
-        employment_end_date: r.employment_end_date ? asDateStr(r.employment_end_date) : null,
-        basic_salary: Number(r.basic_salary),
-        fixed_allowances: Number(r.fixed_allowances),
-        non_fixed_allowances: Number(r.non_fixed_allowances),
-        created_at: asIsoStr(r.created_at),
-        updated_at: asIsoStr(r.updated_at),
-      })) as EmployeeRecord[],
+      employees: mappedEmployees,
       attendanceEvents: (evs as Array<Record<string, unknown>>).map((r) => ({
         ...r,
         event_at: asIsoStr(r.event_at),
@@ -556,14 +684,12 @@ export const opsRepo = {
         created_at: asIsoStr(r.created_at),
         decided_at: r.decided_at ? asIsoStr(r.decided_at) : null,
       })) as AttendanceAdjustmentRecord[],
-      leaveRequests: (leaves as Array<Record<string, unknown>>).map((r) => ({
-        ...r,
-        start_date: asDateStr(r.start_date),
-        end_date: asDateStr(r.end_date),
-        days: Number(r.days),
-        created_at: asIsoStr(r.created_at),
-        decided_at: r.decided_at ? asIsoStr(r.decided_at) : null,
-      })) as LeaveRequestRecord[],
+      leaveRequests: (leaves as Array<Record<string, unknown>>).map(mapLeaveRow),
+      leaveBalances: buildSummaries(
+        mappedEmployees,
+        (balances as Array<Record<string, unknown>>).map(mapLeaveBalanceRow),
+        usedByEmp,
+      ),
       overtimeRequests: (ots as Array<Record<string, unknown>>).map((r) => ({
         ...r,
         work_date: asDateStr(r.work_date),
@@ -1285,7 +1411,16 @@ export const opsRepo = {
     days: number;
     reason: string;
     actor: string;
-  }): Promise<LeaveRequestRecord> {
+  }): Promise<{ ok: true; leave: LeaveRequestRecord } | { ok: false; status: number; error: string }> {
+    if (!isValidIsoDate(input.startDate) || !isValidIsoDate(input.endDate)) {
+      return { ok: false, status: 400, error: 'Tanggal cuti tidak valid.' };
+    }
+    if (input.endDate < input.startDate) {
+      return { ok: false, status: 400, error: 'Tanggal selesai cuti tidak boleh sebelum tanggal mulai.' };
+    }
+    if (!Number.isInteger(input.days) || input.days < 1 || input.days > 90) {
+      return { ok: false, status: 400, error: 'Jumlah hari cuti harus 1 sampai 90 hari.' };
+    }
     const rec: LeaveRequestRecord = {
       id: `lv-${crypto.randomUUID()}`,
       employee_id: input.employeeId,
@@ -1299,14 +1434,22 @@ export const opsRepo = {
       approved_by: null,
       created_at: new Date().toISOString(),
       decided_at: null,
+      decision_note: '',
     };
     const sql = await getReadyPgSql();
     if (!sql) {
       const s = readLocalOps();
+      if (!s.employees.some((e) => e.id === input.employeeId)) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
       s.leaveRequests.unshift(rec);
       writeLocalOps(s);
     } else {
       await ensureOpsSchema(sql);
+      const employee = await sql.query('select id from employees where id = $1 limit 1', [input.employeeId]);
+      if (!employee.length) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
       await sql.query(
         `insert into leave_requests (id, employee_id, leave_type, start_date, end_date, days, reason, status, requested_by)
          values ($1,$2,$3,$4,$5,$6,$7,'pending',$8)`,
@@ -1314,7 +1457,219 @@ export const opsRepo = {
       );
     }
     await storeRepo.addAudit(input.actor, 'LEAVE_REQUESTED', input.employeeId, `${rec.leave_type} ${rec.days} hari`);
-    return rec;
+    return { ok: true, leave: rec };
+  },
+
+  /**
+   * Atur jatah cuti tahunan khusus untuk seorang karyawan (mengalahkan nilai
+   * bawaan `hr.annual_leave_days`). Satu baris per (employee_id, year).
+   */
+  async upsertLeaveBalance(input: {
+    employeeId: string;
+    year: number;
+    entitlementDays: number;
+    carryoverDays?: number;
+    note?: string;
+    actor: string;
+  }): Promise<{ ok: true; balance: LeaveBalanceRecord } | { ok: false; status: number; error: string }> {
+    const carryoverDays = input.carryoverDays ?? 0;
+    if (!Number.isInteger(input.year) || input.year < 2000 || input.year > 2100) {
+      return { ok: false, status: 400, error: 'Tahun saldo cuti tidak valid.' };
+    }
+    if (!Number.isInteger(input.entitlementDays) || input.entitlementDays < 0 || input.entitlementDays > 365) {
+      return { ok: false, status: 400, error: 'Jatah cuti tahunan harus 0 sampai 365 hari.' };
+    }
+    if (!Number.isInteger(carryoverDays) || carryoverDays < 0 || carryoverDays > 365) {
+      return { ok: false, status: 400, error: 'Carryover cuti harus 0 sampai 365 hari.' };
+    }
+    const now = new Date().toISOString();
+    const cleanNote = sanitizeText(input.note ?? '', 200);
+    const sql = await getReadyPgSql();
+    let balance: LeaveBalanceRecord;
+    if (!sql) {
+      const s = readLocalOps();
+      if (!s.employees.some((e) => e.id === input.employeeId)) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
+      const rows = (s.leaveBalances ??= []);
+      const existing = rows.find((b) => b.employee_id === input.employeeId && Number(b.year) === input.year);
+      if (existing) {
+        existing.entitlement_days = input.entitlementDays;
+        existing.carryover_days = carryoverDays;
+        existing.note = cleanNote;
+        existing.updated_by = input.actor;
+        existing.updated_at = now;
+        balance = existing;
+      } else {
+        balance = {
+          id: `lvb-${crypto.randomUUID()}`,
+          employee_id: input.employeeId,
+          year: input.year,
+          entitlement_days: input.entitlementDays,
+          carryover_days: carryoverDays,
+          note: cleanNote,
+          updated_by: input.actor,
+          updated_at: now,
+        };
+        rows.unshift(balance);
+      }
+      writeLocalOps(s);
+    } else {
+      await ensureOpsSchema(sql);
+      const employee = await sql.query('select id from employees where id = $1 limit 1', [input.employeeId]);
+      if (!employee.length) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
+      const rows = (await sql.query(
+        `insert into leave_balances (id, employee_id, year, entitlement_days, carryover_days, note, updated_by)
+         values ($1,$2,$3,$4,$5,$6,$7)
+         on conflict (employee_id, year) do update set
+           entitlement_days = excluded.entitlement_days,
+           carryover_days = excluded.carryover_days,
+           note = excluded.note,
+           updated_by = excluded.updated_by,
+           updated_at = now()
+         returning *`,
+        [
+          `lvb-${crypto.randomUUID()}`,
+          input.employeeId,
+          input.year,
+          input.entitlementDays,
+          carryoverDays,
+          cleanNote,
+          input.actor,
+        ],
+      )) as Array<Record<string, unknown>>;
+      balance = mapLeaveBalanceRow(rows[0]);
+    }
+    await storeRepo.addAudit(
+      input.actor,
+      'LEAVE_BALANCE_UPDATED',
+      input.employeeId,
+      `${input.year}: jatah ${input.entitlementDays} + carryover ${carryoverDays} hari`,
+    );
+    return { ok: true, balance };
+  },
+
+  /**
+   * Putuskan pengajuan cuti (APPROVED/REJECTED).
+   *
+   * Cuti tahunan yang disetujui tidak boleh melebihi saldo (jatah + carryover)
+   * tahun tanggal mulainya; pemakaian dihitung dari cuti berstatus approved.
+   * Keputusan kedua atas baris yang sama ditolak 409. Jalur SQL mengunci baris
+   * cuti dan baris karyawan agar dua persetujuan bersamaan tidak melampaui saldo.
+   */
+  async decideLeaveRequest(input: {
+    id: string;
+    decision: 'APPROVED' | 'REJECTED';
+    note?: string;
+    actor: string;
+  }): Promise<{ ok: true; leave: LeaveRequestRecord } | { ok: false; status: number; error: string }> {
+    const now = new Date().toISOString();
+    const nextStatus: LeaveRequestRecord['status'] = input.decision === 'APPROVED' ? 'approved' : 'rejected';
+    const cleanNote = sanitizeText(input.note ?? '', 200);
+    const defaultAnnualLeaveDays = await resolveDefaultAnnualLeaveDays();
+    const sql = await getReadyPgSql();
+    let leave: LeaveRequestRecord;
+
+    if (!sql) {
+      const s = readLocalOps();
+      const row = s.leaveRequests.find((l) => l.id === input.id);
+      if (!row) return { ok: false, status: 404, error: 'Pengajuan cuti tidak ditemukan.' };
+      if (row.status !== 'pending') {
+        return { ok: false, status: 409, error: `Pengajuan cuti sudah diputuskan (${row.status}).` };
+      }
+      if (input.decision === 'APPROVED' && row.leave_type === 'annual') {
+        const year = String(row.start_date).slice(0, 4);
+        const bal = (s.leaveBalances ?? []).find((b) => b.employee_id === row.employee_id && String(b.year) === year);
+        const entitlement = bal
+          ? Number(bal.entitlement_days) + Number(bal.carryover_days)
+          : defaultAnnualLeaveDays;
+        const used = s.leaveRequests
+          .filter(
+            (l) =>
+              l.id !== row.id &&
+              l.employee_id === row.employee_id &&
+              l.status === 'approved' &&
+              l.leave_type === 'annual' &&
+              String(l.start_date).slice(0, 4) === year,
+          )
+          .reduce((sum, l) => sum + Number(l.days), 0);
+        if (used + Number(row.days) > entitlement) {
+          return {
+            ok: false,
+            status: 409,
+            error: `Saldo cuti tahunan tidak cukup: sisa ${Math.max(0, entitlement - used)} hari, pengajuan ${row.days} hari.`,
+          };
+        }
+      }
+      row.status = nextStatus;
+      row.approved_by = input.actor;
+      row.decided_at = now;
+      row.decision_note = cleanNote;
+      writeLocalOps(s);
+      leave = row;
+    } else {
+      await ensureOpsSchema(sql);
+      const outcome = await sql.transaction<
+        | { ok: true; leave: LeaveRequestRecord }
+        | { ok: false; status: number; error: string }
+      >(async (tx) => {
+        const rows = (await tx.query('select * from leave_requests where id = $1 for update', [input.id])) as Array<
+          Record<string, unknown>
+        >;
+        const row = rows[0];
+        if (!row) return { ok: false, status: 404, error: 'Pengajuan cuti tidak ditemukan.' };
+        if (String(row.status) !== 'pending') {
+          return { ok: false, status: 409, error: `Pengajuan cuti sudah diputuskan (${String(row.status)}).` };
+        }
+        const current = mapLeaveRow(row);
+        if (input.decision === 'APPROVED' && current.leave_type === 'annual') {
+          const year = current.start_date.slice(0, 4);
+          await tx.query('select id from employees where id = $1 for update', [current.employee_id]);
+          const balRows = (await tx.query(
+            'select entitlement_days, carryover_days from leave_balances where employee_id = $1 and year = $2',
+            [current.employee_id, Number(year)],
+          )) as Array<Record<string, unknown>>;
+          const entitlement = balRows[0]
+            ? Number(balRows[0].entitlement_days) + Number(balRows[0].carryover_days)
+            : defaultAnnualLeaveDays;
+          const usedRows = (await tx.query(
+            `select coalesce(sum(days), 0)::int as used
+               from leave_requests
+              where employee_id = $1 and status = 'approved' and leave_type = 'annual'
+                and start_date >= $2 and start_date < $3`,
+            [current.employee_id, `${year}-01-01`, `${Number(year) + 1}-01-01`],
+          )) as Array<Record<string, unknown>>;
+          const used = Number(usedRows[0]?.used ?? 0);
+          if (used + current.days > entitlement) {
+            return {
+              ok: false,
+              status: 409,
+              error: `Saldo cuti tahunan tidak cukup: sisa ${Math.max(0, entitlement - used)} hari, pengajuan ${current.days} hari.`,
+            };
+          }
+        }
+        const updated = (await tx.query(
+          `update leave_requests
+              set status = $2, approved_by = $3, decided_at = $4, decision_note = $5
+            where id = $1
+            returning *`,
+          [input.id, nextStatus, input.actor, now, cleanNote],
+        )) as Array<Record<string, unknown>>;
+        return { ok: true, leave: mapLeaveRow(updated[0]) };
+      });
+      if (!outcome.ok) return outcome;
+      leave = outcome.leave;
+    }
+
+    await storeRepo.addAudit(
+      input.actor,
+      'LEAVE_DECIDED',
+      leave.employee_id,
+      `${input.decision} ${leave.id}${leave.decision_note ? `: ${leave.decision_note}` : ''}`,
+    );
+    return { ok: true, leave };
   },
 
   async generatePayrollPreview(

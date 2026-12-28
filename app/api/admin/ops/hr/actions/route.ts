@@ -31,6 +31,20 @@ const actionSchema = z.discriminatedUnion('kind', [
     decision: z.enum(['APPROVED', 'REJECTED']),
   }),
   z.object({
+    kind: z.literal('leave_decision'),
+    id: z.string().trim().min(2).max(80),
+    decision: z.enum(['APPROVED', 'REJECTED']),
+    note: z.string().trim().max(200).optional().default(''),
+  }),
+  z.object({
+    kind: z.literal('leave_balance'),
+    employeeId: z.string().trim().min(2).max(80),
+    year: z.number().int().min(2000).max(2100),
+    entitlementDays: z.number().int().min(0).max(365),
+    carryoverDays: z.number().int().min(0).max(365).optional().default(0),
+    note: z.string().trim().max(200).optional().default(''),
+  }),
+  z.object({
     kind: z.literal('payroll_preview'),
     periodKey: z.string().regex(/^\d{4}-\d{2}$/),
   }),
@@ -53,6 +67,31 @@ export async function POST(req: Request) {
     const auth = await authorizeNextAdmin(req, ['hr:manage']);
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const r = await opsRepo.decideAttendanceAdjustment({ id: body.id, decision: body.decision, actor: auth.actor });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r);
+  }
+
+  if (body.kind === 'leave_decision' || body.kind === 'leave_balance') {
+    const auth = await authorizeNextAdmin(req, ['hr:manage']);
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    if (body.kind === 'leave_decision') {
+      const r = await opsRepo.decideLeaveRequest({
+        id: body.id,
+        decision: body.decision,
+        note: body.note,
+        actor: auth.actor,
+      });
+      if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      return NextResponse.json(r);
+    }
+    const r = await opsRepo.upsertLeaveBalance({
+      employeeId: body.employeeId,
+      year: body.year,
+      entitlementDays: body.entitlementDays,
+      carryoverDays: body.carryoverDays,
+      note: body.note,
+      actor: auth.actor,
+    });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
     return NextResponse.json(r);
   }

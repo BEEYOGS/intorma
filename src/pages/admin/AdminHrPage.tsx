@@ -42,6 +42,15 @@ interface HrSnapshot {
     end_date: string;
     days: number;
     status: string;
+    decision_note?: string;
+  }>;
+  leaveBalances?: Array<{
+    employeeId: string;
+    year: number;
+    entitlementDays: number;
+    carryoverDays: number;
+    usedDays: number;
+    remainingDays: number;
   }>;
   overtimeRequests: Array<{
     id: string;
@@ -130,6 +139,12 @@ export function AdminHrPage() {
   const [lvEnd, setLvEnd] = useState(() => new Date().toISOString().slice(0, 10));
   const [lvDays, setLvDays] = useState('1');
   const [lvReason, setLvReason] = useState('');
+  const [lvDecisionNotes, setLvDecisionNotes] = useState<Record<string, string>>({});
+  const [lvBalanceEmpId, setLvBalanceEmpId] = useState('');
+  const [lvBalanceYear, setLvBalanceYear] = useState(() => String(new Date().getFullYear()));
+  const [lvEntitlement, setLvEntitlement] = useState('12');
+  const [lvCarryover, setLvCarryover] = useState('0');
+  const [lvBalanceNote, setLvBalanceNote] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -145,6 +160,7 @@ export function AdminHrPage() {
         setAttEmpId((v) => v || firstId);
         setOtEmpId((v) => v || firstId);
         setLvEmpId((v) => v || firstId);
+        setLvBalanceEmpId((v) => v || firstId);
       }
       const cfgRes = await adminFetch('/api/admin/config', undefined, () => navigate('/admin/login'));
       if (cfgRes.ok) {
@@ -167,7 +183,7 @@ export function AdminHrPage() {
     void load();
   }, [load]);
 
-  const send = async (url: string, method: 'POST' | 'PATCH', body: unknown, okMsg: string, onOk?: () => void) => {
+  const send = async (url: string, method: 'POST' | 'PATCH' | 'PUT', body: unknown, okMsg: string, onOk?: () => void) => {
     setError('');
     setNotice('');
     const res = await adminFetch(url, {
@@ -554,6 +570,51 @@ export function AdminHrPage() {
 
         {tab === 'cuti' && (
           <div className="space-y-4">
+            <div className="grid gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+              <h3 className="text-sm font-semibold">Saldo Cuti Tahunan {new Date().getFullYear()}</h3>
+              <div className="flex flex-wrap gap-2">
+                {(data?.leaveBalances ?? []).map((b) => (
+                  <div key={b.employeeId} className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5">
+                    <strong>{empName(b.employeeId)}</strong> · sisa{' '}
+                    <span className="font-mono font-semibold">{b.remainingDays}</span> hari
+                    <span className="text-[var(--text-muted)]"> (jatah {b.entitlementDays} + carryover {b.carryoverDays}, terpakai {b.usedDays})</span>
+                  </div>
+                ))}
+                {(data?.leaveBalances?.length ?? 0) === 0 && (
+                  <p className="text-[var(--text-muted)]">Belum ada data saldo cuti karyawan.</p>
+                )}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void send(
+                    '/api/admin/ops/hr/leave/balances',
+                    'PUT',
+                    {
+                      employeeId: lvBalanceEmpId,
+                      year: Number.parseInt(lvBalanceYear, 10) || new Date().getFullYear(),
+                      entitlementDays: Math.max(0, Number.parseInt(lvEntitlement, 10) || 0),
+                      carryoverDays: Math.max(0, Number.parseInt(lvCarryover, 10) || 0),
+                      note: lvBalanceNote,
+                    },
+                    'Saldo cuti tahunan diperbarui.',
+                    () => setLvBalanceNote(''),
+                  );
+                }}
+                className="grid gap-2 border-t border-[var(--border)] pt-3 sm:grid-cols-2 lg:grid-cols-6"
+              >
+                <Select aria-label="Karyawan saldo cuti" value={lvBalanceEmpId} onChange={(e) => setLvBalanceEmpId(e.target.value)}>
+                  {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
+                </Select>
+                <input type="number" min={2000} max={2100} aria-label="Tahun saldo cuti" value={lvBalanceYear} onChange={(e) => setLvBalanceYear(e.target.value)} placeholder="Tahun" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs" />
+                <input type="number" min={0} max={365} aria-label="Jatah cuti tahunan" value={lvEntitlement} onChange={(e) => setLvEntitlement(e.target.value)} placeholder="Jatah hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs" />
+                <input type="number" min={0} max={365} aria-label="Carryover cuti" value={lvCarryover} onChange={(e) => setLvCarryover(e.target.value)} placeholder="Carryover" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs" />
+                <input value={lvBalanceNote} onChange={(e) => setLvBalanceNote(e.target.value)} placeholder="Catatan saldo (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+                <button disabled={!lvBalanceEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
+                  Simpan Saldo
+                </button>
+              </form>
+            </div>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -586,9 +647,58 @@ export function AdminHrPage() {
             </form>
             <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
               {(data?.leaveRequests ?? []).map((lv) => (
-                <div key={lv.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
-                  <span><strong>{empName(lv.employee_id)}</strong> · {LEAVE_TYPE_LABEL[lv.leave_type] ?? lv.leave_type} · {lv.start_date} s/d {lv.end_date} ({lv.days} hari)</span>
-                  <span className="font-mono text-[var(--text-muted)]">{lv.status}</span>
+                <div key={lv.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
+                  <span className="min-w-0 text-[var(--text-secondary)]">
+                    <strong className="text-[var(--text-primary)]">{empName(lv.employee_id)}</strong> · {LEAVE_TYPE_LABEL[lv.leave_type] ?? lv.leave_type} · {lv.start_date} s/d {lv.end_date} ({lv.days} hari)
+                  </span>
+                  {lv.status === 'pending' ? (
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <input
+                        value={lvDecisionNotes[lv.id] ?? ''}
+                        onChange={(e) => setLvDecisionNotes((prev) => ({ ...prev, [lv.id]: e.target.value }))}
+                        placeholder="Catatan keputusan (opsional)"
+                        aria-label={`Catatan keputusan cuti ${empName(lv.employee_id)}`}
+                        className="min-h-11 w-48 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void send(
+                            `/api/admin/ops/hr/leave/${encodeURIComponent(lv.id)}`,
+                            'PATCH',
+                            { decision: 'APPROVED', note: lvDecisionNotes[lv.id] ?? '' },
+                            `Cuti ${empName(lv.employee_id)} disetujui.`,
+                          )
+                        }
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--success)]/40 px-3 text-[11px] font-semibold text-[var(--success-fg)]"
+                      >
+                        Setujui
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void send(
+                            `/api/admin/ops/hr/leave/${encodeURIComponent(lv.id)}`,
+                            'PATCH',
+                            { decision: 'REJECTED', note: lvDecisionNotes[lv.id] ?? '' },
+                            `Cuti ${empName(lv.employee_id)} ditolak.`,
+                          )
+                        }
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                      >
+                        Tolak
+                      </button>
+                    </div>
+                  ) : (
+                    <span
+                      className={
+                        'shrink-0 font-mono text-[10px] ' +
+                        (lv.status === 'approved' ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]')
+                      }
+                    >
+                      {lv.status}{lv.decision_note ? ` · ${lv.decision_note}` : ''}
+                    </span>
+                  )}
                 </div>
               ))}
               {(data?.leaveRequests?.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada pengajuan cuti.</p>}

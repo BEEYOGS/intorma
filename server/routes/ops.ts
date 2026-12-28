@@ -109,6 +109,19 @@ const leaveSchema = z.object({
   reason: z.string().trim().max(300).optional().default(''),
 });
 
+const leaveDecisionSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']),
+  note: z.string().trim().max(200).optional().default(''),
+});
+
+const leaveBalanceSchema = z.object({
+  employeeId: z.string().trim().min(2).max(80),
+  year: z.number().int().min(2000).max(2100),
+  entitlementDays: z.number().int().min(0).max(365),
+  carryoverDays: z.number().int().min(0).max(365).optional().default(0),
+  note: z.string().trim().max(200).optional().default(''),
+});
+
 const payrollPreviewSchema = z.object({
   periodKey: z.string().regex(/^\d{4}-\d{2}$/),
 });
@@ -256,8 +269,34 @@ export function mountOpsRoutes(app: express.Express): void {
     if (!auth) return;
     const parsed = leaveSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Pengajuan cuti tidak valid.' });
-    const leave = await opsRepo.createLeaveRequest({ ...parsed.data, actor: auth.actor });
-    res.status(201).json({ leave });
+    const result = await opsRepo.createLeaveRequest({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.status(201).json({ leave: result.leave });
+  });
+
+  app.patch('/api/admin/ops/hr/leave/:id', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = leaveDecisionSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Keputusan cuti tidak valid.' });
+    const result = await opsRepo.decideLeaveRequest({
+      id: String(req.params.id),
+      decision: parsed.data.decision,
+      note: parsed.data.note,
+      actor: auth.actor,
+    });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.put('/api/admin/ops/hr/leave/balances', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = leaveBalanceSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Saldo cuti tidak valid.' });
+    const result = await opsRepo.upsertLeaveBalance({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
   });
 
   app.post('/api/admin/ops/payroll/preview', async (req, res) => {

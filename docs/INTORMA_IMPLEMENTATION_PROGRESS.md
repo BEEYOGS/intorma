@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur & Skema `0025`: Persetujuan Cuti + Saldo Cuti Tahunan (2026-12-28)
+
+- **Celah yang ditutup:** `leave_requests` sudah punya kolom `status`, `approved_by`, `decided_at` dan payroll hanya menghitung cuti berstatus `approved`, tetapi tidak ada endpoint/UI untuk memutuskan cuti maupun batas saldo tahunan — semua pengajuan tertahan `pending` selamanya dan cuti tahunan tidak dibatasi.
+- **Skema baru (`db/migrations/0025-leave-approval-balance.sql` + `.down.sql`):**
+  - Kolom aditif `decision_note text not null default ''` pada `leave_requests`.
+  - Tabel baru `leave_balances` (PK `id`, `employee_id` FK, `year` 2000–2100, `entitlement_days` 0–365, `carryover_days` 0–365, `note`, `updated_by`, `updated_at`, unik `(employee_id, year)`).
+  - Indeks `idx_leave_requests_emp_status_year` untuk pengecekan pemakaian cuti per tahun.
+  - `ensureOpsSchema()` di `server/lib/ops-store.ts` ikut membuat kolom/tabel/indeks yang sama agar database yang belum menjalankan migrasi tetap sinkron.
+  - Rollback `.down.sql` menolak bila sudah ada keputusan cuti, `decision_note` terisi, atau baris saldo; bila bersih menghapus indeks, tabel, dan kolom.
+- **Registry (`src/lib/config-registry.ts`):** kunci baru `hr.annual_leave_days` (integer, default `12`, validasi 0–365, scope `company`/`department`) sebagai jatah cuti tahunan bawaan bila karyawan belum punya saldo khusus.
+- **Store & API (`server/lib/ops-store.ts`, `server/routes/ops.ts`, `app/api/admin/ops/hr/actions/route.ts`):**
+  - `opsRepo.getHrSnapshot()` kini mengembalikan `leaveBalances` (ringkasan tahun berjalan: jatah, carryover, terpakai dari cuti tahunan `approved`, sisa) dan setiap cuti membawa `decision_note`.
+  - `opsRepo.upsertLeaveBalance()` (JSON + SQL upsert `on conflict (employee_id, year)`), `PUT /api/admin/ops/hr/leave/balances` (`hr:manage`), dan aksi Next `kind: 'leave_balance'`; karyawan hantu ditolak 404, angka di luar rentang 400.
+  - `opsRepo.decideLeaveRequest()` (JSON + SQL transaksi dengan `select ... for update` pada baris cuti dan baris karyawan): `APPROVED`/`REJECTED`, keputusan kedua 409, id tak dikenal 404; cuti tahunan yang disetujui ditolak 409 bila melebihi saldo tahun tanggal mulai; cuti sakit/izin/unpaid tidak memakai saldo tahunan; audit `LEAVE_DECIDED`.
+  - `PATCH /api/admin/ops/hr/leave/:id` (`hr:manage`, `{ decision, note? }`) dan aksi Next `kind: 'leave_decision'`.
+  - `createLeaveRequest()` kini memvalidasi tanggal kalender nyata (menolak `2026-02-31`), urutan `startDate <= endDate`, rentang hari 1–90, dan keberadaan karyawan (404) di jalur JSON maupun SQL; mengembalikan union `{ ok, leave }` / `{ ok: false, status, error }`.
+- **UI (`src/pages/admin/AdminHrPage.tsx`, tab Cuti):** ringkasan saldo tiap karyawan untuk tahun berjalan, form atur saldo (karyawan, tahun, jatah, carryover, catatan), input catatan keputusan, serta tombol **Setujui**/**Tolak** 44px pada pengajuan `pending`; status akhir dan catatan ditampilkan berwarna.
+- **Tes baru:**
+  - `server/leave-approval.test.ts`: migrasi 0025 idempoten + check constraint + rollback ditolak saat ada data; API JSON (validasi 400/404, 403 untuk role PRODUCTION, keputusan 200/409, saldo awal 12, saldo khusus 10+2, penolakan kuota 409 tanpa mengubah status `pending`, cuti sakit tidak memakai saldo, nilai bawaan config `hr.annual_leave_days` berlaku); PGlite dengan seluruh migrasi (transaksi keputusan, saldo, keputusan ulang, penolakan kuota, ringkasan snapshot).
+  - `src/lib/hr-leave-ui.test.ts`: penjaga sumber UI (saldo, form saldo, tombol 44px, dua panggilan keputusan).
+- **Verifikasi penuh:** `npm run lint` exit 0 · `npm test` **1.421/1.421 lulus, 0 gagal** · `npm run build` exit 0 (`api/index.js` 819,85 kB) · `npm run next:build` exit 0.
+- **Belum terbukti:** uji browser/CDP nyata untuk tab Cuti di `/admin/hr` belum dijalankan; halaman Next.js `app/admin/hr/page.tsx` belum menampilkan form/keputusan cuti (baru SPA + route aksi Next); cuti yang melewati batas tahun hanya dibebankan ke tahun `start_date`; belum ada uji konkurensi dua persetujuan bersamaan (kunci baris SQL ada tetapi belum diuji paralel); migrasi 0025 belum dijalankan di database produksi/staging.
+
+---
+
 ## Perbaikan Absensi: Karyawan Tak Dikenal Ditolak 404 & Validasi Tanggal di `opsRepo` (2026-12-28)
 
 - **Bug yang diperbaiki:** `opsRepo.recordAttendance()` dan `requestAttendanceAdjustment()` pada jalur SQL (produksi) tidak memeriksa apakah `employeeId` ada; insert langsung melempar error foreign key → 500. Di jalur JSON lokal, `requestAttendanceAdjustment()` justru menerima karyawan hantu dan mengembalikan 201 (data yatim). Pemanggilan langsung `opsRepo` dengan tanggal tidak valid juga masih melempar `RangeError`.
