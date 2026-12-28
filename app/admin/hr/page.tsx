@@ -211,8 +211,8 @@ export default function AdminHrPage() {
                       <td className="px-3 py-2 font-mono tabular-nums">{rupiah(emp.basic_salary + emp.fixed_allowances)}</td>
                       <td className="px-3 py-2">
                         <div className="flex gap-2">
-                          <button type="button" onClick={() => void postHrAction({ kind: 'attendance', employeeId: emp.id, eventType: 'clock_in' }, `Clock-in ${emp.full_name} tercatat.`)} className="min-h-9 cursor-pointer rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] hover:bg-[var(--surface-hover)]">Clock-in</button>
-                          <button type="button" onClick={() => void postHrAction({ kind: 'attendance', employeeId: emp.id, eventType: 'clock_out' }, `Clock-out ${emp.full_name} tercatat.`)} className="min-h-9 cursor-pointer rounded-md border border-[var(--border)] px-2.5 text-[11px] hover:bg-[var(--surface-hover)]">Clock-out</button>
+                          <button type="button" onClick={() => void postHrAction({ kind: 'attendance', employeeId: emp.id, eventType: 'clock_in' }, `Clock-in ${emp.full_name} tercatat.`)} className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] hover:bg-[var(--surface-hover)]">Clock-in</button>
+                          <button type="button" onClick={() => void postHrAction({ kind: 'attendance', employeeId: emp.id, eventType: 'clock_out' }, `Clock-out ${emp.full_name} tercatat.`)} className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--border)] px-2.5 text-[11px] hover:bg-[var(--surface-hover)]">Clock-out</button>
                         </div>
                       </td>
                     </tr>
@@ -262,7 +262,7 @@ export default function AdminHrPage() {
                     <button
                       type="button"
                       onClick={() => void postHrAction({ kind: 'overtime_decision', id: ot.id, decision: 'APPROVED_AND_VERIFIED' }, 'Lembur disetujui.')}
-                      className="min-h-9 cursor-pointer rounded-md bg-[var(--accent)] px-2.5 text-[11px] font-semibold text-[var(--on-accent)]"
+                      className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-[var(--accent)] px-2.5 text-[11px] font-semibold text-[var(--on-accent)]"
                     >
                       Approve
                     </button>
@@ -295,18 +295,45 @@ export default function AdminHrPage() {
             <div className="space-y-2 border-t border-[var(--border)] pt-3">
               {(data?.payrollPeriods ?? []).map((p) => (
                 <div key={p.period_key} className="space-y-1 rounded-md border border-[var(--border)] bg-[var(--bg)] p-3 text-xs">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-semibold">{p.period_key} · {p.status}</span>
                     <span className="font-mono tabular-nums text-[var(--accent)]">THP {rupiah(p.total_take_home)}</span>
                   </div>
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Bruto {rupiah(p.total_gross ?? 0)} · Potongan {rupiah(p.total_deductions ?? 0)} · Beban {rupiah(p.total_employer_cost ?? 0)} · Update: {tanggalJam(p.updated_at)}
+                  </p>
+                  {(p.snapshot_json?.rows?.length ?? 0) > 0 && (
+                    <details className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-2">
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center text-[11px] font-medium">
+                        Rincian {p.snapshot_json.rows!.length} karyawan
+                      </summary>
+                      <ul className="mt-1 space-y-1 text-[11px]">
+                        {p.snapshot_json.rows!.map((r) => (
+                          <li key={r.employeeId} className="border-t border-[var(--border)] pt-1">
+                            <div className="flex flex-wrap justify-between gap-2">
+                              <span>{r.employeeCode} · {r.fullName}</span>
+                              <span className="font-mono">
+                                Bruto {rupiah(r.payroll.grossPay)} · Potongan {rupiah(r.payroll.employeeDeductions)} · THP {rupiah(r.payroll.takeHomePay)}
+                              </span>
+                            </div>
+                            {r.attendanceSummary && (
+                              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                                Kehadiran: hadir {r.attendanceSummary.presentDays} hari · telat {r.attendanceSummary.lateDays} hari ({r.attendanceSummary.lateMinutes} mnt) · pulang awal {r.attendanceSummary.earlyLeaveDays} hari ({r.attendanceSummary.earlyLeaveMinutes} mnt) · kerja bersih {Math.floor(r.attendanceSummary.netWorkMinutes / 60)}j {r.attendanceSummary.netWorkMinutes % 60}m
+                                {r.attendanceSummary.missingClockOutDays > 0 ? ` · ${r.attendanceSummary.missingClockOutDays} hari belum absen pulang` : ''}
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                   {(p.snapshot_json.anomalies ?? []).length > 0 && (
                     <ul className="list-disc pl-4 text-[11px] text-[var(--warning-fg)]">
-                      {(p.snapshot_json.anomalies ?? []).slice(0, 4).map((a, idx) => (
+                      {(p.snapshot_json.anomalies ?? []).map((a, idx) => (
                         <li key={idx}>{a}</li>
                       ))}
                     </ul>
                   )}
-                  <p className="text-[11px] text-[var(--text-muted)]">Update: {tanggalJam(p.updated_at)}</p>
                 </div>
               ))}
             </div>

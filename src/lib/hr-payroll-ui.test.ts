@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 const page = readFileSync(join(process.cwd(), 'src/pages/admin/AdminHrPage.tsx'), 'utf8').replace(/\r\n/g, '\n');
+const nextPage = readFileSync(join(process.cwd(), 'app/admin/hr/page.tsx'), 'utf8').replace(/\r\n/g, '\n');
 const actions = readFileSync(join(process.cwd(), 'app/api/admin/ops/hr/actions/route.ts'), 'utf8').replace(
   /\r\n/g,
   '\n',
@@ -64,6 +65,35 @@ test('AdminHrPage menampilkan rekap kehadiran per baris payroll', () => {
   assert.match(page, /pulang awal \{r\.attendanceSummary\.earlyLeaveDays\} hari/);
   assert.match(page, /kerja bersih \{Math\.floor\(r\.attendanceSummary\.netWorkMinutes \/ 60\)\}j/);
   assert.match(page, /belum absen pulang/);
+});
+
+test('halaman Next HR menampilkan rincian baris payroll dan rekap kehadiran', () => {
+  assert.match(nextPage, /Rincian \{p\.snapshot_json\.rows!\.length\} karyawan/);
+  assert.match(nextPage, /Kehadiran: hadir \{r\.attendanceSummary\.presentDays\} hari/);
+  assert.match(nextPage, /telat \{r\.attendanceSummary\.lateDays\} hari \(\{r\.attendanceSummary\.lateMinutes\} mnt\)/);
+  assert.match(nextPage, /pulang awal \{r\.attendanceSummary\.earlyLeaveDays\} hari/);
+  assert.match(nextPage, /kerja bersih \{Math\.floor\(r\.attendanceSummary\.netWorkMinutes \/ 60\)\}j/);
+  assert.match(nextPage, /belum absen pulang/);
+  assert.match(nextPage, /Bruto \{rupiah\(p\.total_gross \?\? 0\)\}/);
+  assert.doesNotMatch(
+    nextPage,
+    /anomalies \?\? \[\]\)\.slice\(0,\s*4\)/,
+    'anomali payroll di halaman Next tidak boleh dipotong 4 baris',
+  );
+});
+
+test('tombol aksi HR di halaman Next memenuhi target sentuh minimal 44px', () => {
+  assert.doesNotMatch(nextPage, /\bmin-h-9\b/, 'tidak boleh ada tombol min-h-9 (36px) di halaman HR Next');
+  for (const label of ['Clock-in', 'Clock-out']) {
+    const end = nextPage.indexOf(`>${label}</button>`);
+    assert.ok(end > 0, `tombol ${label} harus ada`);
+    const start = nextPage.lastIndexOf('<button', end);
+    assert.match(nextPage.slice(start, end), /min-h-11/, `tombol ${label} minimal 44px`);
+  }
+  const approveEnd = nextPage.lastIndexOf('Approve');
+  assert.ok(approveEnd > 0, 'tombol Approve harus ada');
+  const approveStart = nextPage.lastIndexOf('<button', approveEnd);
+  assert.match(nextPage.slice(approveStart, approveEnd), /min-h-11/, 'tombol Approve minimal 44px');
 });
 
 test('aksi Next mendukung payroll_adjustment & payroll_adjustment_clear dengan hak payroll', () => {
