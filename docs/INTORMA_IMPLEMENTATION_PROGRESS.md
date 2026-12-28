@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur: Rekap Absensi di Preview Payroll + Sumber Data per Periode (2026-12-28)
+
+- **Celah yang ditutup:**
+  - `generatePayrollPreview()` membaca `getHrSnapshot()` yang memotong `attendanceEvents`/`overtimeRequests`/`leaveRequests` ke 100 baris terbaru (JSON `.slice(0, 100)`, SQL `limit 100`). Periode lama atau data dengan >100 entri bulan berikutnya bisa kehilangan lembur/cuti sehingga upah salah hitung.
+  - Event absensi (`clock_in`/`clock_out`/`break_start`/`break_end`) belum pernah dibaca oleh preview payroll.
+  - `requestAttendanceAdjustment()` menerima `original_event_id` apa pun tanpa memeriksa kepemilikan karyawan (JSON maupun SQL).
+- **Fungsi murni baru (`src/lib/attendance-recap.ts`):**
+  - `summarizeAttendancePeriod()` mengelompokkan event per tanggal kalender WIB (UTC+7) dan per karyawan/periode, menggugurkan event asli bila ada koreksi `approved` dengan `original_event_id` yang cocok, lalu menghitung `presentDays`, `lateDays`, `lateMinutes`, `earlyLeaveDays`, `earlyLeaveMinutes`, `missingClockOutDays`, `breakMinutes`, dan `netWorkMinutes` (jam bersih = pulang terakhir − masuk pertama − istirahat; hari tanpa `clock_out` tidak menambah jam kerja).
+  - `lateDays` hanya menghitung keterlambatan di atas `lateToleranceMinutes`; `lateMinutes` tetap mencatat total menit terlambat. Timestamp tidak valid diabaikan.
+- **Store (`server/lib/ops-store.ts`):**
+  - `loadPayrollPeriodSources(periodKey)` memuat absensi, koreksi `approved` atas event periode itu, lembur (`work_date`), dan cuti (`start_date`) yang dibatasi ke periode berjalan (batas hari WIB di SQL, `wibDateOf` di JSON), sehingga tidak terpotong 100 baris terbaru. Snapshot HR tetap dipakai untuk daftar karyawan, revisi gaji, dan penyesuaian payroll.
+  - `generatePayrollPreview()` memakai sumber per periode untuk lembur, cuti, dan rekap absensi; setiap baris preview mendapat `attendanceSummary` dan anomali `terlambat ...`, `pulang lebih awal ...`, serta `belum absen pulang ...`. Nominal upah tidak diubah (rekap bersifat informatif).
+  - Jadwal kerja per karyawan diambil dari `workSchedules` snapshot lewat `applyEmployeeScheduleOverride()` (tanpa query N+1); `resolveWorkSchedule()` memakai helper yang sama.
+  - `requestAttendanceAdjustment()` menormalkan `originalEventId` kosong menjadi `null` dan menolak 404 bila ID itu tidak ada atau milik karyawan lain (JSON dan SQL).
+- **UI (`src/pages/admin/AdminHrPage.tsx`, tab Payroll):** rincian tiap baris payroll kini menampilkan `Kehadiran: hadir X hari · telat Y hari (N mnt) · pulang awal ... · kerja bersih Xj Ym` dan penanda `... hari belum absen pulang` bila ada.
+- **Tes baru:**
+  - `src/lib/attendance-recap.test.ts` (6 tes): batas tanggal WIB, hari hadir/telat/pulang awal/istirahat/jam bersih, toleransi telat, hari tanpa clock_out, koreksi disetujui vs ditolak, pemisahan karyawan/periode dan timestamp tidak valid.
+  - `server/payroll-attendance.test.ts` (3 tes): API JSON (rekap absensi + koreksi disetujui di preview, lembur & absensi Maret tetap terbaca setelah >100 event/lembur April, `originalEventId` karyawan lain ditolak 404 tanpa menyimpan koreksi); PGlite dengan seluruh migrasi (query periode SQL, >100 baris April, lembur & cuti unpaid Maret tetap dihitung, jadwal khusus 09:00–18:00 dipakai rekap, `originalEventId` hantu 404).
+  - `src/lib/hr-payroll-ui.test.ts` (+1 tes): penjaga tampilan rekap kehadiran per baris payroll.
+- **Uji mutasi:** M328–M344 (17 mutasi) semuanya menggigit. Catatan jujur: percobaan pertama M336 hanya mengganti `paidLeaveDays` dan **tidak menggigit** karena `calculatePayrollItem()` tidak memakai `paidLeaveDays`; M336 diperluas ke `unpaidDays` (yang memengaruhi potongan cuti unpaid) lalu menggigit. `restore-mutations --check` bersih.
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 → `npm run lint` exit 0 → `npm test` **1.448/1.448 lulus, 0 gagal** → `npm run build` exit 0 (`api/index.js` 855,27 kB) → `npm run next:build` exit 0.
+- **Belum terbukti:** rekap memakai jadwal kerja yang aktif saat preview dihitung (riwayat perubahan jadwal per tanggal belum disimpan), jadi mengubah jadwal dapat mengubah rekap periode lampau; shift lintas hari belum didukung di rekap (dikelompokkan per hari kalender WIB); cuti yang mulai di periode lain tetapi beririsan dengan periode ini tidak dihitung (filter `start_date`, sama seperti perilaku sebelumnya); rekap tidak memotong upah (tidak ada sanksi telat/pulang awal); payroll period lama yang tersimpan sebelum fitur tidak memiliki `attendanceSummary`; belum diuji browser nyata/matriks lebar 320–1280px untuk tampilan rekap di `AdminHrPage`; halaman Next.js `app/admin/hr/page.tsx` belum menampilkan rekap absensi; belum diuji pada database produksi nyata; perubahan ini belum di-push/deploy.
+
+---
+
 ## Fitur & Skema `0028`: Revisi Gaji Berkala per Karyawan (2026-12-28)
 
 - **Celah yang ditutup:** gaji pokok dan tunjangan karyawan hanya bisa diubah dengan menimpa data master `employees`, tanpa tanggal efektif dan tanpa riwayat; satu perubahan langsung memengaruhi semua periode.
