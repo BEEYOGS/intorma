@@ -69,6 +69,10 @@ const adjustmentSchema = z.object({
   reason: z.string().trim().min(5).max(300),
 });
 
+const attendanceDecisionSchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']),
+});
+
 const overtimeSchema = z.object({
   employeeId: z.string().trim().min(2).max(80),
   workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -196,6 +200,20 @@ export function mountOpsRoutes(app: express.Express): void {
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Koreksi absensi tidak valid.' });
     const adjustment = await opsRepo.requestAttendanceAdjustment({ ...parsed.data, actor: auth.actor });
     res.status(201).json({ adjustment });
+  });
+
+  app.patch('/api/admin/ops/hr/attendance/adjustments/:id', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = attendanceDecisionSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Keputusan koreksi absensi tidak valid.' });
+    const result = await opsRepo.decideAttendanceAdjustment({
+      id: String(req.params.id),
+      decision: parsed.data.decision,
+      actor: auth.actor,
+    });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
   });
 
   app.post('/api/admin/ops/hr/overtime', async (req, res) => {

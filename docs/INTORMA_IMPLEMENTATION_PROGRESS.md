@@ -7,6 +7,19 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur: Persetujuan Koreksi Absensi HR (Setujui/Tolak) (2026-12-28)
+
+- **Celah yang ditutup:** `attendance_adjustments` sudah punya kolom `status`, `approved_by`, `decided_at`, dan pengajuan koreksi bisa dibuat lewat `POST /api/admin/ops/hr/attendance/adjustments` maupun `POST /api/admin/ops/me/attendance/adjustments`, tetapi tidak ada endpoint maupun UI untuk memutuskannya — semua pengajuan tertahan `pending` selamanya.
+- **Yang ditambahkan:**
+  - `opsRepo.decideAttendanceAdjustment()` di `server/lib/ops-store.ts` (jalur JSON lokal + jalur SQL dalam transaksi dengan `select ... for update`). `APPROVED` menambah event baru di `attendance_events` bersumber `adjustment` (tabel tetap append-only; event asli tidak diubah), `REJECTED` tidak menambah event. Keputusan kedua atas baris yang sama ditolak `409`; id tidak dikenal `404`; audit `ATTENDANCE_ADJUSTMENT_DECIDED` dicatat.
+  - `PATCH /api/admin/ops/hr/attendance/adjustments/:id` di `server/routes/ops.ts` (izin `hr:manage`, keputusan `APPROVED`/`REJECTED`); padanan aksi Next.js `kind: 'attendance_adjustment_decision'` di `app/api/admin/ops/hr/actions/route.ts`.
+  - UI tab Absensi di `src/pages/admin/AdminHrPage.tsx`: pengajuan `pending` kini menampilkan tombol **Setujui** / **Tolak** (44px) dan status akhir berwarna; waktu koreksi ditampilkan dalam format lokal.
+- **Tes baru:** `server/attendance-adjustment-decision.test.ts` (izin `hr:manage`, validasi 400/404/409, event hanya dibuat sekali, tidak dibuat saat ditolak; jalur SQL PGlite dengan migrasi penuh) dan `src/lib/hr-adjustment-ui.test.ts` (penjaga sumber UI).
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.415/1.415 lulus, 0 gagal** · `npm run build` exit 0 (`api/index.js` 803,92 kB) · `npm run next:build` exit 0.
+- **Belum terbukti:** uji browser/CDP nyata untuk tombol Setujui/Tolak di `/admin/hr` belum dijalankan putaran ini; halaman Next.js `app/admin/hr/page.tsx` belum menampilkan daftar koreksi (UI baru ada di SPA `/admin/hr`); event koreksi belum dihitung ulang ke preview payroll (preview payroll belum membaca `attendance_events`).
+
+---
+
 ## Perbaikan Absensi: Tolak `clock_in` Kedua Setelah Pulang (2026-12-28)
 
 - **Bug yang diperbaiki:** `opsRepo.selfClock()` hanya menolak `clock_in` saat status `sudah_masuk`/`istirahat`. Setelah `clock_out` (`sudah_pulang`), staf bisa menekan `clock_in` lagi di hari WIB yang sama — bertentangan dengan dokumentasi `self-attendance` yang menyatakan double `clock_in` ditolak `409`. UI `/admin/absen` juga jatuh ke cabang `else` sehingga menampilkan tombol "Absen Masuk Kerja" lagi setelah shift selesai.

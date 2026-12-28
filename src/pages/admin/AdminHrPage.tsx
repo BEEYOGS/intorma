@@ -454,9 +454,52 @@ export function AdminHrPage() {
                 </div>
               ))}
               {(data?.attendanceAdjustments ?? []).slice(0, 10).map((adj) => (
-                <div key={adj.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 text-[var(--warning-fg)]">
-                  <span>Koreksi {empName(adj.employee_id)} ({adj.event_type}): {adj.reason}</span>
-                  <span className="font-mono">{adj.status}</span>
+                <div key={adj.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2">
+                  <span className="min-w-0 text-[var(--text-secondary)]">
+                    Koreksi <strong className="text-[var(--text-primary)]">{empName(adj.employee_id)}</strong> · {ATT_EVENT_LABEL[adj.event_type] ?? adj.event_type} @{' '}
+                    <span className="font-mono">{tanggalJam(adj.adjusted_event_at)}</span> — {adj.reason}
+                  </span>
+                  {adj.status === 'pending' ? (
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void send(
+                            `/api/admin/ops/hr/attendance/adjustments/${encodeURIComponent(adj.id)}`,
+                            'PATCH',
+                            { decision: 'APPROVED' },
+                            'Koreksi absensi disetujui dan dicatat sebagai event baru.',
+                          )
+                        }
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--success)]/40 px-3 text-[11px] font-semibold text-[var(--success-fg)]"
+                      >
+                        Setujui
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void send(
+                            `/api/admin/ops/hr/attendance/adjustments/${encodeURIComponent(adj.id)}`,
+                            'PATCH',
+                            { decision: 'REJECTED' },
+                            'Koreksi absensi ditolak.',
+                          )
+                        }
+                        className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--danger)]/40 px-3 text-[11px] font-semibold text-[var(--danger-fg)]"
+                      >
+                        Tolak
+                      </button>
+                    </div>
+                  ) : (
+                    <span
+                      className={
+                        'shrink-0 font-mono text-[10px] ' +
+                        (adj.status === 'approved' ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]')
+                      }
+                    >
+                      {adj.status}
+                    </span>
+                  )}
                 </div>
               ))}
             </div>

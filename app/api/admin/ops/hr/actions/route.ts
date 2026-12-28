@@ -26,6 +26,11 @@ const actionSchema = z.discriminatedUnion('kind', [
     decision: z.enum(['APPROVED_AND_VERIFIED', 'REJECTED']),
   }),
   z.object({
+    kind: z.literal('attendance_adjustment_decision'),
+    id: z.string().trim().min(2).max(80),
+    decision: z.enum(['APPROVED', 'REJECTED']),
+  }),
+  z.object({
     kind: z.literal('payroll_preview'),
     periodKey: z.string().regex(/^\d{4}-\d{2}$/),
   }),
@@ -44,6 +49,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Permintaan HR/Payroll tidak valid.' }, { status: 400 });
   }
   const body = parsed.data;
+  if (body.kind === 'attendance_adjustment_decision') {
+    const auth = await authorizeNextAdmin(req, ['hr:manage']);
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    const r = await opsRepo.decideAttendanceAdjustment({ id: body.id, decision: body.decision, actor: auth.actor });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r);
+  }
+
   if (body.kind === 'overtime_decision' || body.kind === 'payroll_status') {
     const auth = await authorizeNextAdmin(req, ['payroll:approve']);
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });

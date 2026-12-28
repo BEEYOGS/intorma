@@ -1067,6 +1067,120 @@ export const opsRepo = {
     return rec;
   },
 
+  /**
+   * Putuskan pengajuan koreksi absensi (APPROVED/REJECTED).
+   *
+   * Koreksi yang disetujui TIDAK mengubah event asli (tabel append-only); ia
+   * menambah event baru bersumber `adjustment` pada waktu yang dikoreksi agar
+   * riwayat dan rekap hari itu mengikuti koreksi. Keputusan kedua atas baris
+   * yang sama ditolak 409 supaya koreksi tidak tercatat ganda.
+   */
+  async decideAttendanceAdjustment(input: {
+    id: string;
+    decision: 'APPROVED' | 'REJECTED';
+    actor: string;
+  }): Promise<
+    | { ok: true; adjustment: AttendanceAdjustmentRecord; event: AttendanceEventRecord | null }
+    | { ok: false; status: number; error: string }
+  > {
+    const now = new Date().toISOString();
+    const nextStatus: AttendanceAdjustmentRecord['status'] = input.decision === 'APPROVED' ? 'approved' : 'rejected';
+    const sql = await getReadyPgSql();
+    let adjustment: AttendanceAdjustmentRecord;
+    let event: AttendanceEventRecord | null = null;
+
+    if (!sql) {
+      const s = readLocalOps();
+      const row = s.attendanceAdjustments.find((a) => a.id === input.id);
+      if (!row) return { ok: false, status: 404, error: 'Koreksi absensi tidak ditemukan.' };
+      if (row.status !== 'pending') {
+        return { ok: false, status: 409, error: `Koreksi absensi sudah diputuskan (${row.status}).` };
+      }
+      row.status = nextStatus;
+      row.approved_by = input.actor;
+      row.decided_at = now;
+      if (nextStatus === 'approved') {
+        event = {
+          id: `att-${crypto.randomUUID()}`,
+          employee_id: row.employee_id,
+          event_type: row.event_type,
+          event_at: row.adjusted_event_at,
+          source: 'adjustment',
+          note: sanitizeText(`Koreksi disetujui: ${row.reason}`, 200),
+          recorded_by: input.actor,
+          created_at: now,
+        };
+        s.attendanceEvents.unshift(event);
+      }
+      writeLocalOps(s);
+      adjustment = row;
+    } else {
+      await ensureOpsSchema(sql);
+      const outcome = await sql.transaction<
+        | { ok: true; adjustment: AttendanceAdjustmentRecord; event: AttendanceEventRecord | null }
+        | { ok: false; status: number; error: string }
+      >(async (tx) => {
+        const rows = (await tx.query('select * from attendance_adjustments where id = $1 for update', [input.id])) as Array<
+          Record<string, unknown>
+        >;
+        const row = rows[0];
+        if (!row) return { ok: false, status: 404, error: 'Koreksi absensi tidak ditemukan.' };
+        if (String(row.status) !== 'pending') {
+          return { ok: false, status: 409, error: `Koreksi absensi sudah diputuskan (${String(row.status)}).` };
+        }
+        const adj: AttendanceAdjustmentRecord = {
+          id: String(row.id),
+          employee_id: String(row.employee_id),
+          original_event_id: row.original_event_id ? String(row.original_event_id) : null,
+          event_type: String(row.event_type) as AttendanceEventType,
+          adjusted_event_at: asIsoStr(row.adjusted_event_at),
+          reason: String(row.reason ?? ''),
+          status: nextStatus,
+          requested_by: String(row.requested_by ?? ''),
+          approved_by: input.actor,
+          created_at: asIsoStr(row.created_at),
+          decided_at: now,
+        };
+        let createdEvent: AttendanceEventRecord | null = null;
+        if (nextStatus === 'approved') {
+          const newId = `att-${crypto.randomUUID()}`;
+          const note = sanitizeText(`Koreksi disetujui: ${adj.reason}`, 200);
+          await tx.query(
+            `insert into attendance_events (id, employee_id, event_type, event_at, source, note, recorded_by)
+             values ($1,$2,$3,$4,'adjustment',$5,$6)`,
+            [newId, adj.employee_id, adj.event_type, adj.adjusted_event_at, note, input.actor],
+          );
+          createdEvent = {
+            id: newId,
+            employee_id: adj.employee_id,
+            event_type: adj.event_type,
+            event_at: adj.adjusted_event_at,
+            source: 'adjustment',
+            note,
+            recorded_by: input.actor,
+            created_at: now,
+          };
+        }
+        await tx.query(
+          'update attendance_adjustments set status = $2, approved_by = $3, decided_at = $4 where id = $1',
+          [input.id, nextStatus, input.actor, now],
+        );
+        return { ok: true, adjustment: adj, event: createdEvent };
+      });
+      if (!outcome.ok) return outcome;
+      adjustment = outcome.adjustment;
+      event = outcome.event;
+    }
+
+    await storeRepo.addAudit(
+      input.actor,
+      'ATTENDANCE_ADJUSTMENT_DECIDED',
+      adjustment.employee_id,
+      `${input.decision} ${adjustment.id}`,
+    );
+    return { ok: true, adjustment, event };
+  },
+
   async createOvertimeRequest(input: {
     employeeId: string;
     workDate: string;
