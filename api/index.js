@@ -13886,8 +13886,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "aaf25132",
-		builtAt: "2026-12-28T01:35:29.922Z",
+		commit: "130a14b4",
+		builtAt: "2026-12-28T01:51:42.186Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -18184,6 +18184,7 @@ function auditMutasi(movements) {
 // server/routes/admin.ts
 init_env();
 init_store();
+init_config_store();
 init_gateway_config();
 init_status();
 init_production();
@@ -18571,13 +18572,19 @@ function mountAdminRoutes(app) {
 	app.post("/api/admin/suppliers", async (req, res) => {
 		const auth = await checkAdminPermission(req, res, "inventory:manage");
 		if (!auth) return;
+		let leadDays = req.body?.lead_days;
+		if (leadDays === void 0 || leadDays === null || String(leadDays).trim() === "") {
+			const leadCfg = await configRepo.resolveValue("inventory.reorder_lead_days").catch(() => null);
+			const parsedLead = Number(leadCfg?.value);
+			if (Number.isFinite(parsedLead) && parsedLead >= 0) leadDays = Math.round(parsedLead);
+		}
 		const raw = {
 			name: req.body?.name,
 			contact_name: req.body?.contact_name,
 			wa: req.body?.wa,
 			email: req.body?.email,
 			address: req.body?.address,
-			lead_days: req.body?.lead_days,
+			lead_days: leadDays,
 			notes: req.body?.notes
 		};
 		const validationError = validateSupplierInput(raw);
@@ -19158,12 +19165,21 @@ function mountAdminRoutes(app) {
 		const body = req.body ?? {};
 		const code = String(body.code ?? "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
 		if (code.length < 3) return res.status(400).json({ error: "Kode promo minimal 3 karakter." });
+		const promoType = body.type === "fixed" ? "fixed" : "percent";
+		const promoValue = Math.max(1, Number(body.value ?? 10));
+		if (promoType === "percent" && promoValue > 100) return res.status(400).json({ error: "Diskon persen maksimal 100%." });
+		if (promoType === "percent" && !auth.roles.includes("OWNER")) {
+			const maxCfg = await configRepo.resolveValue("billing.max_discount_percent_admin").catch(() => null);
+			const maxPct = Number(maxCfg?.value);
+			const cap = Number.isFinite(maxPct) && maxPct >= 0 ? maxPct : 15;
+			if (promoValue > cap) return res.status(403).json({ error: `Diskon admin (${promoValue}%) melebihi batas kebijakan Control Center (${cap}%). Minta persetujuan OWNER.` });
+		}
 		try {
 			const promo = await storeRepo.createPromo({
 				code,
 				description: String(body.description ?? "").trim() || `Potongan kode ${code}`,
-				type: body.type === "fixed" ? "fixed" : "percent",
-				value: Math.max(1, Number(body.value ?? 10)),
+				type: promoType,
+				value: promoValue,
 				min_order: Math.max(0, Number(body.min_order ?? 0)),
 				max_discount: body.max_discount ? Math.max(0, Number(body.max_discount)) : null,
 				active: true,

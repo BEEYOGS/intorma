@@ -7,6 +7,41 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blueprint v4 — Gelombang 6: Interaktif Kas/Aset/Stok/Training, AR Dispute, Insiden & Cap Diskon/Lead Time (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Tab Interaktif Penuh `/admin/aset-training` (`src/pages/admin/AdminOpsExtPage.tsx`):**
+   - `Kas & Costing`: buat akun kas/bank, transaksi append-only, tutup kas harian (`varianceNote` wajib saat selisih ≠ 0), dan job costing confidence (`estimated`/`partial_actual`/`actual_complete`).
+   - `Aset & Maintenance`: daftarkan mesin & buka tiket maintenance (menandai aset `maintenance`/`broken`).
+   - `Reservasi Stok`: reservasi stok SPK terhadap `availableQty = physical - reserved` + aksi `consumed`/`released`.
+   - `Training & Kompetensi`: program training & asesmen kompetensi karyawan `L0`–`L4`.
+2. **Alur Interaktif Insiden & Penagihan AR:**
+   - `src/pages/admin/AdminIncidentsPage.tsx`: kontrol pembaruan status insiden (`acknowledged`, `investigating`, `mitigated`, `resolved`, `closed`) dengan catatan mitigasi/root cause ke `PATCH /api/admin/ops/incidents/:id`.
+   - `src/pages/admin/AdminReceivablesPage.tsx`: form aktivitas penagihan (`wa`/`call`/`email`/`visit`/`internal`, `promise_to_pay` + tanggal janji, `disputed` + alasan pause reminder, `settled`) ke `POST /api/admin/ops/receivables/activity`.
+3. **Consumer Lanjutan Configuration Registry (`server/routes/admin.ts`):**
+   - `POST /api/admin/suppliers`: default otomatis `lead_days` dari `inventory.reorder_lead_days` bila input dikosongkan.
+   - `POST /api/admin/promos`: validasi diskon persen `<= 100%` dan guardrail `billing.max_discount_percent_admin` untuk setiap peran non-`OWNER` yang kelak diberi izin kelola promo (`settings:manage` tetap khusus `OWNER`).
+4. **Tes Baru (`server/v4-wave6.test.ts`):**
+   - Verifikasi fallback `lead_days` pemasok dari Registry, validasi promo `OWNER` (`25%` → `201`, `105%` → `400`), penolakan `ADMIN` (`403`), keterbacaan `billing.max_discount_percent_admin`, transisi insiden ke `mitigated`, dan pencatatan dispute AR (`disputed`).
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.365/1.365 lulus, 0 gagal (45,3 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 773,28 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- Eksekusi migrasi `0019`–`0022` pada Postgres staging/produksi belum dijalankan (baru terbukti di PGlite/WASM lokal).
+- Penambahan role baru (`HR`, `FINANCE`, `PURCHASING`, `ACCOUNTING`, `MAINTENANCE`) di `ROLE_KEYS`, verifikasi SK Gubernur UMK Kalbar 2027, dan konfigurasi `UPLOAD_TOKEN_SECRET` / OTP pelanggan masih menunggu pemilik.
+
+---
+
 ## Blueprint v4 — Gelombang 5: UI Multi-SPK/Rules, HR Lengkap, Live Policies & Bundel Font Geist (2026-12-28)
 
 ### Ringkasan Perubahan

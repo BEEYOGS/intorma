@@ -10,4 +10,6 @@ Status pemindahan konstanta kebijakan dari kode ke Configuration Registry (acuan
   - `payroll.overtime_divisor` → `server/lib/ops-store.ts`.
   - `order.sla_warning_hours` & `order.sla_critical_hours` → `workflowAlerts(orders, now, { warningHours, criticalHours })` (`src/lib/workflow.ts`) + diekspos non-rahasia melalui `GET /api/bootstrap` (`policies`).
   - `billing.dp_min_percent`, `notifications.quiet_hours_start`, `notifications.quiet_hours_end` → diekspos non-rahasia melalui `GET /api/bootstrap` (`policies`).
-- **Tahap berikutnya (consumer lanjutan):** menyambungkan diskon grosir/referral/rush surcharge dan batas diskon kasir (`billing.max_discount_percent_admin`) serta `inventory.reorder_lead_days` langsung ke `configRepo.resolveValue()` dengan fallback aman bila offline.
+  - `billing.max_discount_percent_admin` → ditegakkan server-side pada `POST /api/admin/promos` (`server/routes/admin.ts`) untuk setiap peran non-`OWNER` yang kelak diberi izin kelola promo (`settings:manage` saat ini khusus `OWNER`).
+  - `inventory.reorder_lead_days` → menjadi fallback otomatis `lead_days` pada `POST /api/admin/suppliers` (`server/routes/admin.ts`) bila input kosong.
+- **Tahap berikutnya (consumer lanjutan):** menyambungkan diskon grosir/referral/rush surcharge serta default `billing.payment_terms_days` & `hr.late_tolerance_minutes` lintas modul kalkulator/HR.

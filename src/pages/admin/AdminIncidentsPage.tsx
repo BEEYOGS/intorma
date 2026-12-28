@@ -24,6 +24,24 @@ export function AdminIncidentsPage() {
   const [moduleName, setModuleName] = useState('orders');
   const [severity, setSeverity] = useState('P2');
   const [description, setDescription] = useState('');
+  const [statusNotes, setStatusNotes] = useState<Record<string, string>>({});
+
+  const updateIncident = async (id: string, status: string) => {
+    setError('');
+    setNotice('');
+    const res = await fetch(`/api/admin/ops/incidents/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      body: JSON.stringify({ status, mitigation: statusNotes[id] ?? '', note: statusNotes[id] ?? '' }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) setError(json.error || `Gagal memperbarui status (${res.status}).`);
+    else {
+      setNotice(`Status insiden diperbarui ke ${status}.`);
+      setStatusNotes((prev) => ({ ...prev, [id]: '' }));
+      await load();
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,9 +112,30 @@ export function AdminIncidentsPage() {
           {incidents.length === 0 ? (
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 text-center text-xs text-[var(--text-muted)]">Belum ada insiden terbuka.</div>
           ) : incidents.map((inc) => (
-            <div key={inc.id} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
+            <div key={inc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
               <p><strong className="font-mono text-[var(--accent)]">[{inc.severity}]</strong> {inc.title} <span className="font-mono text-[10px] text-[var(--text-muted)]">· {inc.status} · {tanggalJam(inc.updated_at)}</span></p>
-              <p className="mt-1 text-[var(--text-secondary)]">{inc.summary}</p>
+              <p className="text-[var(--text-secondary)]">{inc.summary}</p>
+              {inc.status !== 'closed' && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
+                  <input
+                    value={statusNotes[inc.id] ?? ''}
+                    onChange={(e) => setStatusNotes((prev) => ({ ...prev, [inc.id]: e.target.value }))}
+                    placeholder="Catatan mitigasi / root cause"
+                    className="min-h-9 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs"
+                  />
+                  {(['acknowledged', 'investigating', 'mitigated', 'resolved', 'closed'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      disabled={inc.status === st}
+                      onClick={() => void updateIncident(inc.id, st)}
+                      className="min-h-9 cursor-pointer rounded border border-[var(--border-strong)] px-2.5 font-mono text-[11px] disabled:opacity-40"
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>

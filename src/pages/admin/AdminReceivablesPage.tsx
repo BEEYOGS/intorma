@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Wallet } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { Select } from '../../components/ui/Input';
 import { getAdminToken } from '../../lib/api';
 import { rupiah } from '../../lib/format';
 
@@ -24,6 +25,40 @@ export function AdminReceivablesPage() {
   const [data, setData] = useState<ReceivablesData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [orderCode, setOrderCode] = useState('');
+  const [channel, setChannel] = useState<'wa' | 'call' | 'email' | 'visit' | 'internal'>('wa');
+  const [outcome, setOutcome] = useState('');
+  const [status, setStatus] = useState<'overdue' | 'promise_to_pay' | 'disputed' | 'collection_hold' | 'settled'>('promise_to_pay');
+  const [promiseDate, setPromiseDate] = useState('');
+  const [disputeReason, setDisputeReason] = useState('');
+
+  const logActivity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    const res = await fetch('/api/admin/ops/receivables/activity', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      body: JSON.stringify({
+        orderCode,
+        channel,
+        outcome,
+        status,
+        promiseDate: status === 'promise_to_pay' && promiseDate ? promiseDate : null,
+        disputeReason: status === 'disputed' ? disputeReason : undefined,
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) {
+      setError(json.error || `Gagal menyimpan aktivitas (${res.status}).`);
+      return;
+    }
+    setNotice(`Aktivitas penagihan untuk ${orderCode} tersimpan.`);
+    setOutcome('');
+    setDisputeReason('');
+    await load();
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,7 +96,33 @@ export function AdminReceivablesPage() {
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Muat Ulang
           </button>
         </div>
+        {notice && <p role="status" className="rounded-md border border-[var(--success)]/40 bg-[var(--success)]/10 p-3 text-xs text-[var(--success-fg)]">{notice}</p>}
         {error && <p role="alert" className="rounded-md border border-[var(--danger)]/40 bg-[var(--danger)]/10 p-3 text-xs text-[var(--danger-fg)]">{error}</p>}
+        <form onSubmit={logActivity} className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <input required value={orderCode} onChange={(e) => setOrderCode(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
+          <Select aria-label="Kanal" value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)}>
+            <option value="wa">wa</option>
+            <option value="call">call</option>
+            <option value="email">email</option>
+            <option value="visit">visit</option>
+            <option value="internal">internal</option>
+          </Select>
+          <Select aria-label="Status tagihan" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+            <option value="promise_to_pay">promise_to_pay</option>
+            <option value="disputed">disputed (pause reminder)</option>
+            <option value="collection_hold">collection_hold</option>
+            <option value="overdue">overdue</option>
+            <option value="settled">settled</option>
+          </Select>
+          <input required value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Hasil komunikasi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+          <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">Catat Aktivitas</button>
+          {status === 'promise_to_pay' && (
+            <input type="date" value={promiseDate} onChange={(e) => setPromiseDate(e.target.value)} aria-label="Tanggal janji bayar" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-5" />
+          )}
+          {status === 'disputed' && (
+            <input required value={disputeReason} onChange={(e) => setDisputeReason(e.target.value)} placeholder="Alasan sengketa / pause reminder otomatis" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-5" />
+          )}
+        </form>
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
             <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Total Piutang</p>
