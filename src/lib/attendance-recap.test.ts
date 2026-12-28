@@ -117,7 +117,7 @@ test('rekap memisahkan karyawan dan periode serta mengabaikan timestamp/tanggal 
     ev('nov', 'e1', 'clock_in', '2026-11-30T16:59:00.000Z'), // 2026-11-30 23:59 WIB -> di luar Desember
     ev('dec-early', 'e1', 'clock_in', '2026-11-30T17:30:00.000Z'), // 2026-12-01 00:30 WIB -> masuk
     ev('dec-out', 'e1', 'clock_out', '2026-12-01T01:00:00.000Z'), // 08:00 WIB
-    ev('other-emp', 'e2', 'clock_in', '2026-12-01T01:00:00.000Z'),
+    ev('other-emp', 'e2', 'clock_in', '2026-12-05T01:00:00.000Z'),
     ev('bad', 'e1', 'clock_in', 'bukan-tanggal'),
   ];
   const r = summarizeAttendancePeriod({ periodKey: '2026-12', employeeId: 'e1', events, schedule });
