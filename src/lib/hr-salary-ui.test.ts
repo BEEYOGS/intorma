@@ -36,9 +36,13 @@ test('AdminHrPage punya form, daftar, dan tombol hapus revisi gaji', () => {
   );
   const deleteCallIdx = page.indexOf('`/api/admin/ops/hr/salary-revisions/${encodeURIComponent(r.id)}`');
   assert.ok(deleteCallIdx > 0, 'tombol hapus memanggil endpoint revisi gaji berdasarkan id');
-  const deleteCall = page.slice(deleteCallIdx);
+  const messageIdx = page.indexOf('Revisi gaji efektif', deleteCallIdx);
+  assert.ok(messageIdx > deleteCallIdx, 'pesan sukses hapus revisi gaji ditemukan');
+  const deleteCall = page.slice(deleteCallIdx, messageIdx);
   assert.match(deleteCall, /'DELETE',\s*\n\s*undefined/, 'tombol hapus revisi gaji memanggil DELETE tanpa body');
-  const deleteBlock = deleteCall.slice(0, deleteCall.indexOf('Hapus'));
+  const deleteButtonEnd = page.indexOf('</button>', messageIdx);
+  const deleteBlock = page.slice(messageIdx, deleteButtonEnd > messageIdx ? deleteButtonEnd : messageIdx + 900);
+  assert.match(deleteBlock, /Hapus/, 'tombol hapus revisi gaji berlabel Hapus');
   assert.match(
     deleteBlock,
     /inline-flex min-h-11 cursor-pointer items-center rounded-md border border-\[var\(--danger\)\]\/40/,
@@ -52,8 +56,12 @@ test('aksi Next mendukung salary_revision & salary_revision_clear dengan hr:mana
   assert.match(actions, /basicSalary: z\.number\(\)\.int\(\)\.min\(1\)\.max\(1_000_000_000\)/);
   assert.match(actions, /opsRepo\.setSalaryRevision\(/);
   assert.match(actions, /opsRepo\.clearSalaryRevision\(/);
-  const block = actions.slice(actions.indexOf("body.kind === 'salary_revision'"));
+  const blockStart = actions.indexOf("if (body.kind === 'salary_revision'");
+  const blockEnd = actions.indexOf("if (body.kind === 'payroll_adjustment'", blockStart);
+  assert.ok(blockStart > 0 && blockEnd > blockStart, 'blok aksi revisi gaji ditemukan');
+  const block = actions.slice(blockStart, blockEnd);
   assert.match(block, /authorizeNextAdmin\(req, \['hr:manage'\]\)/);
+  assert.doesNotMatch(block, /payroll:view_own/, 'aksi revisi gaji tidak boleh memakai izin payroll:view_own');
   assert.match(block, /effectiveDate: body\.effectiveDate/);
   assert.match(block, /fixedAllowances: body\.fixedAllowances/);
   assert.match(block, /nonFixedAllowances: body\.nonFixedAllowances/);
