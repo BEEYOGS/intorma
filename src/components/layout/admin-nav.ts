@@ -60,6 +60,7 @@ export type AdminNavKey =
   | 'settings'
   | 'control-center'
   | 'hr'
+  | 'absen'
   | 'receivables'
   | 'incidents'
   | 'aset-training'
@@ -334,6 +335,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Pengelolaan',
     icon: Crown,
     keywords: ['owner', 'kebijakan', 'umk', 'payroll', 'versi', 'rollback'],
+  },
+  {
+    key: 'absen',
+    href: '/admin/absen',
+    label: 'Absen Saya',
+    group: 'Operasional',
+    icon: UsersRound,
+    keywords: ['absen', 'absensi', 'masuk', 'pulang', 'hadir', 'shift'],
   },
   {
     key: 'hr',

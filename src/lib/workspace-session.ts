@@ -162,6 +162,7 @@ const CREATIVE_NAV = new Set(['core-engine', 'tools', 'stiker', 'batch', 'gambar
 const ADMINISTRATIVE_NAV = new Set(['orders', 'messages', 'payments', 'inventory', 'customers', 'notifications', 'analytics', 'calendar', 'services', 'promos', 'reviews', 'settings']);
 
 export function canAccessNavKey(role: RoleKey, key: string): boolean {
+  if (key === 'absen') return true;
   if (CREATIVE_NAV.has(key)) return canRoleUseCreativeTools(role);
   if (role === 'OWNER') return true;
   if (OWNER_ONLY_NAV.has(key)) return false;

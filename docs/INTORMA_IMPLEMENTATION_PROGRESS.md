@@ -7,6 +7,19 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Absensi Mandiri Staf In-App (`/admin/absen`) & Migrasi `0023` (2026-12-28)
+
+- **Migrasi `0023` (`db/migrations/0023-employee-user-link.sql` + `.down.sql` aman)** & `ensureOpsSchema()`: menambahkan kolom aditif `employees.linked_username` dengan indeks unik parsial case-insensitive.
+- **Repository & API least-privilege (`server/lib/ops-store.ts`, `server/routes/ops.ts`, `app/api/admin/ops/me/attendance/route.ts`):**
+  - `PATCH /api/admin/ops/hr/employees/:id/link-user` (`hr:manage`) — Owner menautkan/melepas karyawan ↔ username akun login.
+  - `GET /api/admin/ops/me/attendance`, `POST /api/admin/ops/me/attendance`, dan `POST /api/admin/ops/me/attendance/adjustments` (`dashboard:own`, seluruh 6 role) — **identitas karyawan selalu diturunkan dari `auth.actor` server**, anti-spoofing, menolak double `clock_in`/`clock_out` pada hari WIB yang sama (`409`), dan menerapkan toleransi keterlambatan `hr.late_tolerance_minutes` (`08:00 WIB`).
+- **UI Mobile-First (`/admin/absen`):** `src/pages/admin/AdminAbsenPage.tsx` (jam live WIB, batas tepat waktu, status hari ini, tombol besar `Absen Masuk Kerja` / `Absen Pulang Kerja`, pengajuan koreksi terlipat, riwayat pribadi), dipasang di `App.tsx`, `route-meta.ts`, `admin-nav.ts`, dan dibuka untuk semua 6 role di `workspace-session.ts`.
+- **UI Tautkan Akun di `/admin/hr`:** input username login + tombol `Tautkan` langsung per baris karyawan pada tab `Karyawan` (`src/pages/admin/AdminHrPage.tsx`).
+- **Tes baru (`server/self-attendance.test.ts`, +3 tes):** akses `canAccessNavKey` untuk 6 role, migrasi `0023` PGlite (idempoten, unik case-insensitive, rollback guard), isolasi akun belum tertaut (`409`), least privilege `PRODUCTION` (`403` pada HR/link), dan alur `clock_in` → tolak duplikat (`409`) → `clock_out` → koreksi mandiri.
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.407/1.407 lulus, 0 gagal** (49,0 detik) · `npm run build` exit 0 (`api/index.js` `793,06 kB`) · `npm run next:build` exit 0 (Next.js 16.5.3).
+
+---
+
 ## Penghapusan Studio Desainer, Pengetatan CSP `frame-src`, & Fix SW `/api/` (2026-12-28)
 
 - Menghapus halaman `src/pages/admin/AdminStudioDesainerPage.tsx` dan `app/admin/studio-desainer/page.tsx` beserta seluruh rute, link sidebar, tombol pintas header, command palette, `route-meta`, `workspace-session`, dan entri `next-routes-integrity.test.ts` (aset PNG & helper `designer-engine.ts` tetap dipertahankan karena masih dipakai `MockupProdukComposer` / tes).

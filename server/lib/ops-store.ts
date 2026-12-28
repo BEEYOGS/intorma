@@ -53,6 +53,7 @@ export interface EmployeeRecord {
   fixed_allowances: number;
   non_fixed_allowances: number;
   active: boolean;
+  linked_username?: string | null;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -331,10 +332,15 @@ export async function ensureOpsSchema(sql: PgCompatSql): Promise<void> {
     fixed_allowances bigint not null default 0 check (fixed_allowances >= 0),
     non_fixed_allowances bigint not null default 0 check (non_fixed_allowances >= 0),
     active boolean not null default true,
+    linked_username text,
     created_by text not null default 'admin',
     created_at timestamptz not null default now(),
     updated_at timestamptz not null default now()
   )`);
+  await sql.query(`alter table employees add column if not exists linked_username text`);
+  await sql.query(`create unique index if not exists idx_employees_linked_username_unique
+    on employees (lower(linked_username))
+    where linked_username is not null and linked_username <> ''`);
   await sql.query(`create table if not exists attendance_events (
     id text primary key,
     employee_id text not null references employees(id),
@@ -632,6 +638,210 @@ export const opsRepo = {
     }
     await storeRepo.addAudit(actor, 'EMPLOYEE_CREATED', emp.employee_code, `${emp.full_name} (${emp.employment_type})`);
     return { ok: true, employee: emp };
+  },
+
+  async linkEmployeeUsername(
+    employeeId: string,
+    username: string,
+    actor: string,
+  ): Promise<{ ok: true; employee: EmployeeRecord } | { ok: false; status: number; error: string }> {
+    const cleanUser = username.trim().toLowerCase();
+    const now = new Date().toISOString();
+    const sql = await getReadyPgSql();
+    let updated: EmployeeRecord | null = null;
+    if (!sql) {
+      const s = readLocalOps();
+      const target = s.employees.find((e) => e.id === employeeId);
+      if (!target) return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      if (
+        cleanUser &&
+        s.employees.some(
+          (e) => e.id !== employeeId && (e.linked_username ?? '').trim().toLowerCase() === cleanUser,
+        )
+      ) {
+        return { ok: false, status: 409, error: `Akun "${cleanUser}" sudah tertaut ke karyawan lain.` };
+      }
+      target.linked_username = cleanUser || null;
+      target.updated_at = now;
+      updated = target;
+      writeLocalOps(s);
+    } else {
+      await ensureOpsSchema(sql);
+      try {
+        const rows = (await sql.query(
+          `update employees set linked_username = $2, updated_at = now() where id = $1 returning *`,
+          [employeeId, cleanUser || null],
+        )) as Array<Record<string, unknown>>;
+        if (!rows.length) return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+        const r = rows[0];
+        updated = {
+          ...r,
+          employment_start_date: asDateStr(r.employment_start_date),
+          employment_end_date: r.employment_end_date ? asDateStr(r.employment_end_date) : null,
+          basic_salary: Number(r.basic_salary),
+          fixed_allowances: Number(r.fixed_allowances),
+          non_fixed_allowances: Number(r.non_fixed_allowances),
+          linked_username: r.linked_username ? String(r.linked_username) : null,
+          created_at: asIsoStr(r.created_at),
+          updated_at: asIsoStr(r.updated_at),
+        } as EmployeeRecord;
+      } catch (err) {
+        return {
+          ok: false,
+          status: 409,
+          error: err instanceof Error && /unique|duplicate/i.test(err.message)
+            ? `Akun "${cleanUser}" sudah tertaut ke karyawan lain.`
+            : 'Gagal menautkan akun karyawan.',
+        };
+      }
+    }
+    await storeRepo.addAudit(
+      actor,
+      'EMPLOYEE_USER_LINKED',
+      updated.employee_code,
+      cleanUser ? `Ditautkan ke akun ${cleanUser}` : 'Tautan akun dilepas',
+    );
+    return { ok: true, employee: updated };
+  },
+
+  async getMyAttendance(actor: string): Promise<{
+    linked: boolean;
+    employee: Pick<EmployeeRecord, 'id' | 'employee_code' | 'full_name' | 'department' | 'position_title' | 'employment_type'> | null;
+    todayDateWib: string;
+    todayStatus: 'belum_masuk' | 'sudah_masuk' | 'sudah_pulang';
+    lateToleranceMinutes: number;
+    events: AttendanceEventRecord[];
+    adjustments: AttendanceAdjustmentRecord[];
+  }> {
+    const cleanActor = actor.trim().toLowerCase();
+    const toWibDate = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
+    const todayDateWib = toWibDate(new Date().toISOString());
+    const tolCfg = await configRepo.resolveValue('hr.late_tolerance_minutes').catch(() => null);
+    const parsedTol = Number(tolCfg?.value);
+    const lateToleranceMinutes = Number.isFinite(parsedTol) && parsedTol >= 0 ? Math.round(parsedTol) : 15;
+
+    const sql = await getReadyPgSql();
+    let emp: EmployeeRecord | undefined;
+    let events: AttendanceEventRecord[] = [];
+    let adjustments: AttendanceAdjustmentRecord[] = [];
+
+    if (!sql) {
+      const s = readLocalOps();
+      emp = s.employees.find((e) => e.active && (e.linked_username ?? '').trim().toLowerCase() === cleanActor);
+      if (emp) {
+        events = s.attendanceEvents.filter((ev) => ev.employee_id === emp!.id).slice(0, 30);
+        adjustments = s.attendanceAdjustments.filter((adj) => adj.employee_id === emp!.id).slice(0, 20);
+      }
+    } else {
+      await ensureOpsSchema(sql);
+      const empRows = (await sql.query(
+        `select id, employee_code, full_name, department, position_title, employment_type
+         from employees where active = true and lower(linked_username) = $1 limit 1`,
+        [cleanActor],
+      )) as Array<Record<string, unknown>>;
+      if (empRows.length) {
+        emp = empRows[0] as unknown as EmployeeRecord;
+        const [evRows, adjRows] = await Promise.all([
+          sql.query('select * from attendance_events where employee_id = $1 order by event_at desc limit 30', [emp.id]),
+          sql.query('select * from attendance_adjustments where employee_id = $1 order by created_at desc limit 20', [emp.id]),
+        ]);
+        events = (evRows as Array<Record<string, unknown>>).map((r) => ({
+          ...r,
+          event_at: asIsoStr(r.event_at),
+          created_at: asIsoStr(r.created_at),
+        })) as AttendanceEventRecord[];
+        adjustments = (adjRows as Array<Record<string, unknown>>).map((r) => ({
+          ...r,
+          adjusted_event_at: asIsoStr(r.adjusted_event_at),
+          created_at: asIsoStr(r.created_at),
+          decided_at: r.decided_at ? asIsoStr(r.decided_at) : null,
+        })) as AttendanceAdjustmentRecord[];
+      }
+    }
+
+    if (!emp) {
+      return { linked: false, employee: null, todayDateWib, todayStatus: 'belum_masuk', lateToleranceMinutes, events: [], adjustments: [] };
+    }
+
+    const todayEvents = events.filter((ev) => toWibDate(ev.event_at) === todayDateWib);
+    const latestToday = todayEvents[0];
+    const todayStatus: 'belum_masuk' | 'sudah_masuk' | 'sudah_pulang' = !latestToday
+      ? 'belum_masuk'
+      : latestToday.event_type === 'clock_in'
+        ? 'sudah_masuk'
+        : 'sudah_pulang';
+
+    return {
+      linked: true,
+      employee: {
+        id: emp.id,
+        employee_code: emp.employee_code,
+        full_name: emp.full_name,
+        department: emp.department,
+        position_title: emp.position_title,
+        employment_type: emp.employment_type,
+      },
+      todayDateWib,
+      todayStatus,
+      lateToleranceMinutes,
+      events,
+      adjustments,
+    };
+  },
+
+  async selfClock(input: {
+    actor: string;
+    eventType: 'clock_in' | 'clock_out';
+    note?: string;
+  }): Promise<
+    | { ok: true; event: AttendanceEventRecord; attendanceCheck: { lateToleranceMinutes: number; lateMinutes: number; isLate: boolean } }
+    | { ok: false; status: number; error: string }
+  > {
+    const state = await this.getMyAttendance(input.actor);
+    if (!state.linked || !state.employee) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Akun login Anda belum ditautkan ke data karyawan. Hubungi Owner di menu HR & Payroll → Karyawan.',
+      };
+    }
+    if (input.eventType === 'clock_in' && state.todayStatus === 'sudah_masuk') {
+      return { ok: false, status: 409, error: 'Anda sudah absen masuk hari ini. Lakukan absen pulang saat shift selesai.' };
+    }
+    if (input.eventType === 'clock_out' && state.todayStatus !== 'sudah_masuk') {
+      return { ok: false, status: 409, error: 'Anda belum absen masuk hari ini.' };
+    }
+    return this.recordAttendance({
+      employeeId: state.employee.id,
+      eventType: input.eventType,
+      source: 'self-app',
+      note: input.note,
+      actor: input.actor,
+    });
+  },
+
+  async selfRequestAdjustment(input: {
+    actor: string;
+    eventType: 'clock_in' | 'clock_out';
+    adjustedEventAt: string;
+    reason: string;
+  }): Promise<{ ok: true; adjustment: AttendanceAdjustmentRecord } | { ok: false; status: number; error: string }> {
+    const state = await this.getMyAttendance(input.actor);
+    if (!state.linked || !state.employee) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Akun login Anda belum ditautkan ke data karyawan. Hubungi Owner di menu HR & Payroll → Karyawan.',
+      };
+    }
+    const adjustment = await this.requestAttendanceAdjustment({
+      employeeId: state.employee.id,
+      eventType: input.eventType,
+      adjustedEventAt: input.adjustedEventAt,
+      reason: input.reason,
+      actor: input.actor,
+    });
+    return { ok: true, adjustment };
   },
 
   async recordAttendance(input: {

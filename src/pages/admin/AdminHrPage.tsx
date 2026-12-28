@@ -16,6 +16,7 @@ interface HrSnapshot {
     regency_code: string;
     basic_salary: number;
     fixed_allowances: number;
+    linked_username?: string | null;
   }>;
   attendanceEvents: Array<{
     id: string;
@@ -85,6 +86,7 @@ export function AdminHrPage() {
   const [tab, setTab] = useState<HrTab>('karyawan');
   const [periodKey, setPeriodKey] = useState(() => new Date().toISOString().slice(0, 7));
   const [reopenReason, setReopenReason] = useState('');
+  const [linkDrafts, setLinkDrafts] = useState<Record<string, string>>({});
 
   // Employee form
   const [code, setCode] = useState('');
@@ -262,9 +264,32 @@ export function AdminHrPage() {
             </form>
             <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
               {(data?.employees ?? []).map((emp) => (
-                <div key={emp.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
+                <div key={emp.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
                   <span><strong>{emp.employee_code}</strong> · {emp.full_name} ({EMP_TYPE_LABEL[emp.employment_type] ?? emp.employment_type}/{emp.job_grade} · {emp.regency_code})</span>
-                  <span className="font-mono">{rupiah(emp.basic_salary + emp.fixed_allowances)}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      value={linkDrafts[emp.id] ?? emp.linked_username ?? ''}
+                      onChange={(e) => setLinkDrafts((prev) => ({ ...prev, [emp.id]: e.target.value }))}
+                      placeholder="username login (absen mandiri)"
+                      aria-label={`Username login untuk ${emp.full_name}`}
+                      className="min-h-9 w-44 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void send(
+                          `/api/admin/ops/hr/employees/${encodeURIComponent(emp.id)}/link-user`,
+                          'PATCH',
+                          { username: linkDrafts[emp.id] ?? emp.linked_username ?? '' },
+                          `Tautan akun untuk ${emp.full_name} diperbarui.`,
+                        )
+                      }
+                      className="min-h-9 cursor-pointer rounded-md border border-[var(--border-strong)] px-2.5 text-[11px] font-medium"
+                    >
+                      Tautkan
+                    </button>
+                    <span className="font-mono">{rupiah(emp.basic_salary + emp.fixed_allowances)}</span>
+                  </div>
                 </div>
               ))}
               {(data?.employees.length ?? 0) === 0 && <p className="text-[var(--text-muted)]">Belum ada data karyawan.</p>}

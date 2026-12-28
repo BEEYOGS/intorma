@@ -44,6 +44,21 @@ const attendanceSchema = z.object({
   note: z.string().trim().max(200).optional(),
 });
 
+const selfClockSchema = z.object({
+  eventType: z.enum(['clock_in', 'clock_out']),
+  note: z.string().trim().max(200).optional(),
+});
+
+const selfAdjustmentSchema = z.object({
+  eventType: z.enum(['clock_in', 'clock_out']),
+  adjustedEventAt: z.string().trim().min(8).max(60),
+  reason: z.string().trim().min(5).max(300),
+});
+
+const linkUserSchema = z.object({
+  username: z.string().trim().max(60),
+});
+
 const adjustmentSchema = z.object({
   employeeId: z.string().trim().min(2).max(80),
   originalEventId: z.string().trim().max(80).nullable().optional(),
@@ -122,6 +137,43 @@ export function mountOpsRoutes(app: express.Express): void {
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Data karyawan tidak valid.' });
     const result = await opsRepo.createEmployee(parsed.data, auth.actor);
     if (!result.ok) return res.status(result.status).json({ error: result.error, code: result.code });
+    res.status(201).json(result);
+  });
+
+  app.patch('/api/admin/ops/hr/employees/:id/link-user', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = linkUserSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Username akun tidak valid.' });
+    const result = await opsRepo.linkEmployeeUsername(String(req.params.id), parsed.data.username, auth.actor);
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.get('/api/admin/ops/me/attendance', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await opsRepo.getMyAttendance(auth.actor));
+  });
+
+  app.post('/api/admin/ops/me/attendance', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    const parsed = selfClockSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Data absensi tidak valid.' });
+    const result = await opsRepo.selfClock({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.status(201).json(result);
+  });
+
+  app.post('/api/admin/ops/me/attendance/adjustments', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'dashboard:own');
+    if (!auth) return;
+    const parsed = selfAdjustmentSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Koreksi absensi tidak valid.' });
+    const result = await opsRepo.selfRequestAdjustment({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.status(201).json(result);
   });
 

@@ -170,6 +170,7 @@ const ADMIN_ROUTES: Record<string, RouteMeta> = {
   '/admin/pengaturan': { title: `Pengaturan — Admin ${SITE_NAME}`, description: 'Konsol admin in.torma.', noindex: true },
   '/admin/pengaturan/control-center': { title: `Pusat Kebijakan & UMK — Admin ${SITE_NAME}`, description: 'Pusat pengaturan kebijakan bisnis berversi dan acuan UMK daerah.', noindex: true },
   '/admin/hr': { title: `HR & Payroll — Admin ${SITE_NAME}`, description: 'Data karyawan, absensi append-only, lembur, dan preview payroll.', noindex: true },
+  '/admin/absen': { title: `Absen Saya — Admin ${SITE_NAME}`, description: 'Absensi masuk dan pulang mandiri staf in.torma.', noindex: true },
   '/admin/penagihan': { title: `Piutang & Penagihan — Admin ${SITE_NAME}`, description: 'Aging piutang, janji bayar, dan dispute pause reminder.', noindex: true },
   '/admin/insiden': { title: `Insiden & Masalah — Admin ${SITE_NAME}`, description: 'Pelaporan masalah staf dan manajemen insiden P0–P3.', noindex: true },
   '/admin/aset-training': { title: `Kas, Aset & Training — Admin ${SITE_NAME}`, description: 'Akun kas, mesin, reservasi stok SPK, dan program training.', noindex: true },

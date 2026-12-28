@@ -162,6 +162,9 @@ const AdminControlCenterPage = lazy(() =>
 const AdminHrPage = lazy(() =>
   import('./pages/admin/AdminHrPage').then((m) => ({ default: m.AdminHrPage })),
 );
+const AdminAbsenPage = lazy(() =>
+  import('./pages/admin/AdminAbsenPage').then((m) => ({ default: m.AdminAbsenPage })),
+);
 const AdminReceivablesPage = lazy(() =>
   import('./pages/admin/AdminReceivablesPage').then((m) => ({ default: m.AdminReceivablesPage })),
 );
@@ -303,6 +306,7 @@ function RouteSwitch() {
   if (path === '/admin/pengaturan') return <AdminSettingsPage />;
   if (path === '/admin/pengaturan/control-center') return <AdminControlCenterPage />;
   if (path === '/admin/hr') return <AdminHrPage />;
+  if (path === '/admin/absen') return <AdminAbsenPage />;
   if (path === '/admin/penagihan') return <AdminReceivablesPage />;
   if (path === '/admin/insiden') return <AdminIncidentsPage />;
   if (path === '/admin/aset-training') return <AdminOpsExtPage />;
