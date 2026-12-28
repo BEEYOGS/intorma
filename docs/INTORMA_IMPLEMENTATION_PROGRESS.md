@@ -7,6 +7,19 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Absensi: Karyawan Tak Dikenal Ditolak 404 & Validasi Tanggal di `opsRepo` (2026-12-28)
+
+- **Bug yang diperbaiki:** `opsRepo.recordAttendance()` dan `requestAttendanceAdjustment()` pada jalur SQL (produksi) tidak memeriksa apakah `employeeId` ada; insert langsung melempar error foreign key → 500. Di jalur JSON lokal, `requestAttendanceAdjustment()` justru menerima karyawan hantu dan mengembalikan 201 (data yatim). Pemanggilan langsung `opsRepo` dengan tanggal tidak valid juga masih melempar `RangeError`.
+- **Perbaikan di `server/lib/ops-store.ts`:**
+  - `recordAttendance()` dan `requestAttendanceAdjustment()` memeriksa keberadaan karyawan di kedua jalur (JSON & SQL) dan mengembalikan `404` "Karyawan tidak ditemukan." sebelum menyentuh data.
+  - Keduanya memvalidasi tanggal lebih dulu dan mengembalikan `400` untuk tanggal tidak valid (sebelumnya `toISOString()` melempar).
+  - `requestAttendanceAdjustment()` kini mengembalikan union `{ ok: true; adjustment } | { ok: false; status; error }`; `selfRequestAdjustment()` dan route `POST /api/admin/ops/hr/attendance/adjustments` di `server/routes/ops.ts` ikut menangani hasil gagal (404/400).
+- **Tes baru:** `server/attendance-employee-validation.test.ts` (API JSON: absensi & koreksi karyawan hantu → 404, koreksi karyawan valid tetap 201, snapshot bebas koreksi hantu; `opsRepo` tanggal invalid → 400; PGlite: jalur SQL mengembalikan 404 alih-alih error FK, lalu alur valid tetap sukses).
+- **Verifikasi penuh:** `npm run lint` exit 0 · `npm test` **1.417/1.417 lulus, 0 gagal** · `npm run build` exit 0 (`api/index.js` 805,34 kB) · `npm run next:build` exit 0.
+- **Belum terbukti:** uji browser/CDP belum dijalankan; `originalEventId` pada koreksi yang menunjuk event tak dikenal belum divalidasi khusus (masih mengandalkan FK di SQL dan tidak dicek di JSON).
+
+---
+
 ## Perbaikan Absensi: Tanggal Tidak Valid Dibalas 400, Bukan 500 (2026-12-28)
 
 - **Bug yang diperbaiki:** `POST /api/admin/ops/hr/attendance` (`eventAt`), `POST /api/admin/ops/hr/attendance/adjustments` dan `POST /api/admin/ops/me/attendance/adjustments` (`adjustedEventAt`) hanya memeriksa panjang string. Nilai seperti `"bukan-tanggal"` lolos validasi lalu membuat `new Date(...).toISOString()` melempar `RangeError: Invalid time value` → respons 500.

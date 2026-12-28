@@ -946,14 +946,15 @@ export const opsRepo = {
         error: 'Akun login Anda belum ditautkan ke data karyawan. Hubungi Owner di menu HR & Payroll → Karyawan.',
       };
     }
-    const adjustment = await this.requestAttendanceAdjustment({
+    const result = await this.requestAttendanceAdjustment({
       employeeId: state.employee.id,
       eventType: input.eventType,
       adjustedEventAt: input.adjustedEventAt,
       reason: input.reason,
       actor: input.actor,
     });
-    return { ok: true, adjustment };
+    if (!result.ok) return result;
+    return { ok: true, adjustment: result.adjustment };
   },
 
   async recordAttendance(input: {
@@ -968,11 +969,19 @@ export const opsRepo = {
     | { ok: false; status: number; error: string }
   > {
     const now = new Date().toISOString();
+    let eventAt = now;
+    if (input.eventAt) {
+      const parsed = new Date(input.eventAt);
+      if (Number.isNaN(parsed.getTime())) {
+        return { ok: false, status: 400, error: 'Waktu absensi tidak valid.' };
+      }
+      eventAt = parsed.toISOString();
+    }
     const ev: AttendanceEventRecord = {
       id: `att-${crypto.randomUUID()}`,
       employee_id: input.employeeId,
       event_type: input.eventType,
-      event_at: input.eventAt ? new Date(input.eventAt).toISOString() : now,
+      event_at: eventAt,
       source: input.source ?? 'app',
       note: sanitizeText(input.note ?? '', 200),
       recorded_by: input.actor,
@@ -1003,6 +1012,10 @@ export const opsRepo = {
       writeLocalOps(s);
     } else {
       await ensureOpsSchema(sql);
+      const employee = await sql.query('select id from employees where id = $1 limit 1', [input.employeeId]);
+      if (!employee.length) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
       await sql.query(
         `insert into attendance_events (id, employee_id, event_type, event_at, source, note, recorded_by)
          values ($1,$2,$3,$4,$5,$6,$7)`,
@@ -1035,13 +1048,17 @@ export const opsRepo = {
     adjustedEventAt: string;
     reason: string;
     actor: string;
-  }): Promise<AttendanceAdjustmentRecord> {
+  }): Promise<{ ok: true; adjustment: AttendanceAdjustmentRecord } | { ok: false; status: number; error: string }> {
+    const parsedDate = new Date(input.adjustedEventAt);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return { ok: false, status: 400, error: 'Waktu koreksi absensi tidak valid.' };
+    }
     const rec: AttendanceAdjustmentRecord = {
       id: `adj-${crypto.randomUUID()}`,
       employee_id: input.employeeId,
       original_event_id: input.originalEventId ?? null,
       event_type: input.eventType,
-      adjusted_event_at: new Date(input.adjustedEventAt).toISOString(),
+      adjusted_event_at: parsedDate.toISOString(),
       reason: sanitizeText(input.reason, 300),
       status: 'pending',
       requested_by: input.actor,
@@ -1052,10 +1069,17 @@ export const opsRepo = {
     const sql = await getReadyPgSql();
     if (!sql) {
       const s = readLocalOps();
+      if (!s.employees.some((e) => e.id === input.employeeId)) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
       s.attendanceAdjustments.unshift(rec);
       writeLocalOps(s);
     } else {
       await ensureOpsSchema(sql);
+      const employee = await sql.query('select id from employees where id = $1 limit 1', [input.employeeId]);
+      if (!employee.length) {
+        return { ok: false, status: 404, error: 'Karyawan tidak ditemukan.' };
+      }
       await sql.query(
         `insert into attendance_adjustments (
            id, employee_id, original_event_id, event_type, adjusted_event_at, reason, status, requested_by
@@ -1064,7 +1088,7 @@ export const opsRepo = {
       );
     }
     await storeRepo.addAudit(input.actor, 'ATTENDANCE_ADJUSTMENT_REQUESTED', input.employeeId, rec.reason);
-    return rec;
+    return { ok: true, adjustment: rec };
   },
 
   /**

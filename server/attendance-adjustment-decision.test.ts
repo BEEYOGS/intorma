@@ -219,13 +219,16 @@ test('PGlite: keputusan koreksi lewat SQL memakai transaksi, menambah event seka
        values ('e-koreksi','EMP-PG-ADJ','Rani Pg','PKWTT','2026-01-01',3600000)`,
     );
 
-    const adj = await opsRepo.requestAttendanceAdjustment({
+    const adjResult = await opsRepo.requestAttendanceAdjustment({
       employeeId: 'e-koreksi',
       eventType: 'clock_in',
       adjustedEventAt: '2026-12-27T01:15:00.000Z',
       reason: 'Lupa absen masuk di pagi hari',
       actor: 'owner',
     });
+    assert.equal(adjResult.ok, true);
+    if (!adjResult.ok) return;
+    const adj = adjResult.adjustment;
 
     const approved = await opsRepo.decideAttendanceAdjustment({
       id: adj.id,
@@ -255,13 +258,16 @@ test('PGlite: keputusan koreksi lewat SQL memakai transaksi, menambah event seka
     if (!second.ok) assert.equal(second.status, 409);
     assert.equal(await countEvents(), 1);
 
-    const adj2 = await opsRepo.requestAttendanceAdjustment({
+    const adj2Result = await opsRepo.requestAttendanceAdjustment({
       employeeId: 'e-koreksi',
       eventType: 'clock_out',
       adjustedEventAt: '2026-12-27T10:30:00.000Z',
       reason: 'Salah tekan jam pulang',
       actor: 'owner',
     });
+    assert.equal(adj2Result.ok, true);
+    if (!adj2Result.ok) return;
+    const adj2 = adj2Result.adjustment;
     const rejected = await opsRepo.decideAttendanceAdjustment({
       id: adj2.id,
       decision: 'REJECTED',

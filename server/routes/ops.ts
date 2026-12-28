@@ -213,8 +213,9 @@ export function mountOpsRoutes(app: express.Express): void {
     if (!auth) return;
     const parsed = adjustmentSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Koreksi absensi tidak valid.' });
-    const adjustment = await opsRepo.requestAttendanceAdjustment({ ...parsed.data, actor: auth.actor });
-    res.status(201).json({ adjustment });
+    const result = await opsRepo.requestAttendanceAdjustment({ ...parsed.data, actor: auth.actor });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.status(201).json({ adjustment: result.adjustment });
   });
 
   app.patch('/api/admin/ops/hr/attendance/adjustments/:id', async (req, res) => {
