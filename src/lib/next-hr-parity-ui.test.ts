@@ -53,22 +53,51 @@ test('halaman Next HR menyediakan form & aksi cuti, koreksi absensi, jadwal khus
   // Cuti: saldo, pengajuan, keputusan
   assert.match(nextPage, /Cuti &amp; Saldo Cuti Tahunan/);
   assert.match(nextPage, /Saldo Cuti Tahunan \{new Date\(\)\.getFullYear\(\)\}/);
-  assert.match(nextPage, /kind: 'leave_balance'/);
-  assert.match(nextPage, /kind: 'leave_request'/);
-  assert.match(nextPage, /leaveType: lvType/);
-  assert.match(nextPage, /kind: 'leave_decision'/);
-  assert.match(nextPage, /decision: 'APPROVED'/);
-  assert.match(nextPage, /decision: 'REJECTED'/);
-  assert.match(nextPage, /note: lvDecisionNotes\[lv\.id\] \?\? ''/);
+  assert.match(nextPage, /\(data\?\.leaveBalances \?\? \[\]\)\.map\(\(b\) => \(/);
+  assert.match(nextPage, /\{b\.remainingDays\}/);
+  assert.match(nextPage, /kind: 'leave_balance',\s+employeeId: lvBalanceEmpId,/);
+  assert.match(nextPage, /entitlementDays: Math\.max\(0, Number\.parseInt\(lvEntitlement, 10\) \|\| 0\)/);
+  assert.match(nextPage, /carryoverDays: Math\.max\(0, Number\.parseInt\(lvCarryover, 10\) \|\| 0\)/);
+  assert.match(nextPage, /kind: 'leave_request',\s+employeeId: lvEmpId,\s+leaveType: lvType,/);
+  assert.match(nextPage, /startDate: lvStart,/);
+  assert.match(nextPage, /endDate: lvEnd,/);
+  assert.match(nextPage, /days: Math\.max\(1, Number\.parseInt\(lvDays, 10\) \|\| 1\)/);
+  assert.match(nextPage, /kind: 'leave_decision', id: lv\.id, decision: 'APPROVED'/);
+  assert.match(nextPage, /kind: 'leave_decision', id: lv\.id, decision: 'REJECTED'/);
+  assert.equal(
+    nextPage.split("note: lvDecisionNotes[lv.id] ?? ''").length - 1,
+    2,
+    'catatan keputusan cuti harus dikirim untuk approve dan reject',
+  );
+  assert.match(nextPage, /lv\.start_date\} s\/d \{lv\.end_date\} \(\{lv\.days\} hari\)/);
+  assert.match(nextPage, /lv\.status === 'pending' \?/, 'tombol keputusan cuti hanya untuk status pending');
   assert.match(nextPage, /Simpan Saldo/);
   assert.match(nextPage, /Ajukan Cuti/);
+  assert.match(
+    nextPage,
+    /maxLength=\{200\}\s+aria-label=\{`Catatan keputusan cuti/,
+    'catatan keputusan cuti dibatasi 200 karakter sesuai schema aksi',
+  );
 
   // Koreksi absensi + event lengkap (istirahat)
   assert.match(nextPage, /Catat Event &amp; Koreksi Absensi/);
   assert.match(nextPage, /kind: 'attendance'/);
-  assert.match(nextPage, /kind: 'attendance_adjustment'/);
-  assert.match(nextPage, /kind: 'attendance_adjustment_decision'/);
-  assert.match(nextPage, /eventType: attEventType/);
+  assert.match(nextPage, /kind: 'attendance', employeeId: attEmpId, eventType: attEventType, note: attNote/);
+  assert.match(
+    nextPage,
+    /kind: 'attendance_adjustment',\s+employeeId: attEmpId,\s+eventType: attEventType,\s+adjustedEventAt: parsed\.toISOString\(\),\s+reason: adjReason,/,
+  );
+  assert.match(nextPage, /minLength=\{5\} maxLength=\{300\} aria-label="Alasan koreksi absensi"/);
+  assert.match(
+    nextPage,
+    /kind: 'attendance_adjustment_decision', id: adj\.id, decision: 'APPROVED'/,
+  );
+  assert.match(
+    nextPage,
+    /kind: 'attendance_adjustment_decision', id: adj\.id, decision: 'REJECTED'/,
+  );
+  assert.match(nextPage, /adj\.status === 'pending' \?/, 'tombol keputusan koreksi hanya untuk status pending');
+  assert.match(nextPage, /\{adj\.reason\}/, 'alasan koreksi ditampilkan di daftar');
   assert.match(nextPage, /<option value="break_start">Mulai istirahat<\/option>/);
   assert.match(nextPage, /<option value="break_end">Selesai istirahat<\/option>/);
   assert.match(nextPage, /Catat Kehadiran/);
@@ -76,27 +105,39 @@ test('halaman Next HR menyediakan form & aksi cuti, koreksi absensi, jadwal khus
 
   // Jadwal khusus per karyawan
   assert.match(nextPage, /Jadwal Kerja Khusus per Karyawan/);
-  assert.match(nextPage, /kind: 'employee_schedule'/);
-  assert.match(nextPage, /kind: 'employee_schedule_clear'/);
+  assert.match(nextPage, /const wsOverrideFor = \(id: string\) => \(data\?\.workSchedules \?\? \[\]\)\.find\(\(w\) => w\.employee_id === id\);/);
+  assert.match(nextPage, /kind: 'employee_schedule',\s+employeeId: wsEmpId,\s+shiftStartTime: wsStart,\s+shiftEndTime: wsEnd,/);
+  assert.match(nextPage, /breakDurationMinutes: Math\.max\(0, Number\.parseInt\(wsBreak, 10\) \|\| 0\)/);
+  assert.match(nextPage, /lateToleranceMinutes: Math\.max\(0, Number\.parseInt\(wsTol, 10\) \|\| 0\)/);
+  assert.match(nextPage, /kind: 'employee_schedule_clear', employeeId: wsEmpId/);
+  assert.match(nextPage, /fillWsFromEmployee\(e\.target\.value\)/, 'memilih karyawan mengisi form jadwal dari override/global');
   assert.match(nextPage, /Simpan Jadwal Khusus/);
   assert.match(nextPage, /Pakai Jadwal Global/);
 
   // Revisi gaji
   assert.match(nextPage, /Revisi Gaji Karyawan/);
-  assert.match(nextPage, /kind: 'salary_revision'/);
-  assert.match(nextPage, /kind: 'salary_revision_clear'/);
+  assert.match(nextPage, /kind: 'salary_revision',\s+employeeId: srEmpId,\s+effectiveDate: srEffectiveDate,/);
+  assert.match(nextPage, /basicSalary: Number\.parseInt\(srBasic, 10\) \|\| 0/);
+  assert.match(nextPage, /fixedAllowances: Number\.parseInt\(srFixed, 10\) \|\| 0/);
+  assert.match(nextPage, /nonFixedAllowances: Number\.parseInt\(srNonFixed, 10\) \|\| 0/);
+  assert.match(nextPage, /kind: 'salary_revision_clear', id: r\.id/);
+  assert.match(nextPage, /fillSalaryFromEmployee\(e\.target\.value\)/, 'memilih karyawan mengisi gaji dari revisi efektif/master');
+  assert.match(nextPage, /salaryRevisions\.map\(\(r\) => \(/);
   assert.match(nextPage, /Simpan Revisi Gaji/);
   assert.match(nextPage, /aria-label=\{`Hapus revisi gaji/);
 
   // Penyesuaian payroll + reopen
   assert.match(nextPage, /Penyesuaian Payroll per Karyawan/);
-  assert.match(nextPage, /kind: 'payroll_adjustment'/);
-  assert.match(nextPage, /kind: 'payroll_adjustment_clear'/);
-  assert.match(nextPage, /adjustmentKind: paKind/);
+  assert.match(
+    nextPage,
+    /kind: 'payroll_adjustment',\s+employeeId: paEmpId,\s+periodKey,\s+adjustmentKind: paKind,\s+amount: Number\(paAmount\),\s+note: paNote,/,
+  );
+  assert.match(nextPage, /kind: 'payroll_adjustment_clear', id: a\.id/);
+  assert.match(nextPage, /periodAdjustments\.map\(\(a\) => \(/);
   assert.match(nextPage, /Simpan Penyesuaian/);
   assert.match(nextPage, /Daftar Penyesuaian Periode \{periodKey\}/);
   assert.match(nextPage, /Reopen Beralasan/);
-  assert.match(nextPage, /targetStatus: 'REOPENED_WITH_APPROVAL'/);
+  assert.match(nextPage, /targetStatus: 'REOPENED_WITH_APPROVAL', reason: reopenReason/);
   assert.match(nextPage, /Alasan reopen periode/);
 });
 
@@ -159,11 +200,13 @@ test('aksi Next mendukung leave_request, attendance_adjustment, dan event istira
   assert.ok(adjStart > 0 && adjEnd > adjStart, 'blok koreksi absensi Next ditemukan');
   const adjBlock = actions.slice(adjStart, adjEnd);
   assert.match(adjBlock, /authorizeNextAdmin\(req, \['hr:manage'\]\)/);
-  assert.match(adjBlock, /opsRepo\.decideAttendanceAdjustment\(/);
+  assert.match(adjBlock, /opsRepo\.decideAttendanceAdjustment\(\{ id: body\.id, decision: body\.decision, actor: auth\.actor \}\)/);
   assert.match(adjBlock, /opsRepo\.requestAttendanceAdjustment\(/);
+  assert.match(adjBlock, /employeeId: body\.employeeId/);
   assert.match(adjBlock, /originalEventId: body\.originalEventId \?\? null/);
   assert.match(adjBlock, /eventType: body\.eventType/);
   assert.match(adjBlock, /adjustedEventAt: body\.adjustedEventAt/);
+  assert.match(adjBlock, /reason: body\.reason/);
   assert.match(adjBlock, /\{ status: 201 \}/);
 
   const leaveStart = actions.indexOf("body.kind === 'leave_request'");
@@ -178,7 +221,9 @@ test('aksi Next mendukung leave_request, attendance_adjustment, dan event istira
   assert.match(leaveBlock, /days: body\.days/);
   assert.match(leaveBlock, /reason: body\.reason/);
   assert.match(leaveBlock, /\{ status: 201 \}/);
-  assert.match(leaveBlock, /opsRepo\.decideLeaveRequest\(/);
+  assert.match(leaveBlock, /opsRepo\.decideLeaveRequest\(\{/);
+  assert.match(leaveBlock, /decision: body\.decision/);
+  assert.match(leaveBlock, /note: body\.note/);
   assert.match(leaveBlock, /opsRepo\.upsertLeaveBalance\(/);
 
   const attStart = actions.indexOf("if (body.kind === 'attendance')", leaveEnd);

@@ -583,7 +583,7 @@ export default function AdminHrPage() {
                 <option value="break_end">Selesai istirahat</option>
                 <option value="clock_out">Pulang kerja</option>
               </Select>
-              <input value={attNote} onChange={(e) => setAttNote(e.target.value)} placeholder="Catatan (opsional)" aria-label="Catatan absensi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs sm:col-span-2" />
+              <input value={attNote} onChange={(e) => setAttNote(e.target.value)} maxLength={200} placeholder="Catatan (opsional)" aria-label="Catatan absensi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs sm:col-span-2" />
               <button type="submit" disabled={!attEmpId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50 sm:col-span-2">
                 Catat Kehadiran
               </button>
@@ -591,7 +591,7 @@ export default function AdminHrPage() {
             <form onSubmit={handleRequestAdjustment} className="grid grid-cols-1 gap-2 border-t border-[var(--border)] pt-3 sm:grid-cols-2">
               <h3 className="text-xs font-semibold sm:col-span-2">Ajukan Koreksi Kehadiran</h3>
               <input required type="datetime-local" aria-label="Waktu koreksi absensi" value={adjTime} onChange={(e) => setAdjTime(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
-              <input required minLength={5} aria-label="Alasan koreksi absensi" value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
+              <input required minLength={5} maxLength={300} aria-label="Alasan koreksi absensi" value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
               <button type="submit" disabled={!attEmpId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50 sm:col-span-2">
                 Ajukan Koreksi
               </button>
@@ -902,7 +902,7 @@ export default function AdminHrPage() {
               <input type="number" min={2000} max={2100} aria-label="Tahun saldo cuti" value={lvBalanceYear} onChange={(e) => setLvBalanceYear(e.target.value)} placeholder="Tahun" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
               <input type="number" min={0} max={365} aria-label="Jatah cuti tahunan" value={lvEntitlement} onChange={(e) => setLvEntitlement(e.target.value)} placeholder="Jatah hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
               <input type="number" min={0} max={365} aria-label="Carryover cuti" value={lvCarryover} onChange={(e) => setLvCarryover(e.target.value)} placeholder="Carryover" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
-              <input value={lvBalanceNote} onChange={(e) => setLvBalanceNote(e.target.value)} placeholder="Catatan saldo (opsional)" aria-label="Catatan saldo cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
+              <input value={lvBalanceNote} onChange={(e) => setLvBalanceNote(e.target.value)} maxLength={200} placeholder="Catatan saldo (opsional)" aria-label="Catatan saldo cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
               <button type="submit" disabled={!lvBalanceEmpId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
                 Simpan Saldo
               </button>
@@ -925,7 +925,7 @@ export default function AdminHrPage() {
               <input required type="date" aria-label="Tanggal mulai cuti" value={lvStart} onChange={(e) => setLvStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
               <input required type="date" aria-label="Tanggal selesai cuti" value={lvEnd} onChange={(e) => setLvEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
               <input type="number" min={1} max={90} aria-label="Jumlah hari cuti" value={lvDays} onChange={(e) => setLvDays(e.target.value)} placeholder="Hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
-              <input value={lvReason} onChange={(e) => setLvReason(e.target.value)} placeholder="Alasan cuti" aria-label="Alasan cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs sm:col-span-2 lg:col-span-3" />
+              <input value={lvReason} onChange={(e) => setLvReason(e.target.value)} maxLength={300} placeholder="Alasan cuti" aria-label="Alasan cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs sm:col-span-2 lg:col-span-3" />
               <button type="submit" disabled={!lvEmpId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50 sm:col-span-2">
                 Ajukan Cuti
               </button>
@@ -943,6 +943,7 @@ export default function AdminHrPage() {
                       value={lvDecisionNotes[lv.id] ?? ''}
                       onChange={(e) => setLvDecisionNotes((prev) => ({ ...prev, [lv.id]: e.target.value }))}
                       placeholder="Catatan keputusan (opsional)"
+                      maxLength={200}
                       aria-label={`Catatan keputusan cuti ${empName(lv.employee_id)}`}
                       className="min-h-11 w-48 max-w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 text-[11px]"
                     />
