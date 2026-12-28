@@ -8,12 +8,12 @@ export const dynamic = 'force-dynamic';
 const postSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('clock'),
-    eventType: z.enum(['clock_in', 'clock_out']),
+    eventType: z.enum(['clock_in', 'clock_out', 'break_start', 'break_end']),
     note: z.string().trim().max(200).optional(),
   }),
   z.object({
     kind: z.literal('adjustment'),
-    eventType: z.enum(['clock_in', 'clock_out']),
+    eventType: z.enum(['clock_in', 'clock_out', 'break_start', 'break_end']),
     adjustedEventAt: z.string().trim().min(8).max(60),
     reason: z.string().trim().min(5).max(300),
   }),

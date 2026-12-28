@@ -4515,6 +4515,72 @@ var init_config_registry = __esmMin((() => {
 			helpText: "Format 24 jam HH:mm."
 		},
 		{
+			key: "hr.shift_start_time",
+			domain: "hr",
+			label: "Jam Masuk Kerja Standar",
+			valueType: "string",
+			defaultValue: "08:00",
+			validation: { pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+			allowedScopes: [
+				"company",
+				"location",
+				"department"
+			],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Jam mulai kerja harian (WIB) sebagai acuan status tepat waktu dan keterlambatan.",
+			unit: "WIB",
+			helpText: "Format 24 jam HH:mm, misalnya 08:00 atau 09:00."
+		},
+		{
+			key: "hr.shift_end_time",
+			domain: "hr",
+			label: "Jam Pulang Kerja Standar",
+			valueType: "string",
+			defaultValue: "17:00",
+			validation: { pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+			allowedScopes: [
+				"company",
+				"location",
+				"department"
+			],
+			riskLevel: "medium",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Jam selesai kerja harian (WIB) sebagai acuan pulang lebih awal.",
+			unit: "WIB",
+			helpText: "Format 24 jam HH:mm, misalnya 17:00 atau 18:00."
+		},
+		{
+			key: "hr.break_duration_minutes",
+			domain: "hr",
+			label: "Durasi Istirahat Standar",
+			valueType: "integer",
+			defaultValue: 90,
+			validation: {
+				min: 0,
+				max: 240
+			},
+			allowedScopes: [
+				"company",
+				"location",
+				"department"
+			],
+			riskLevel: "low",
+			requiresApproval: false,
+			lockedGuardrail: false,
+			sensitive: false,
+			editableWithoutDeploy: true,
+			description: "Jatah waktu istirahat harian karyawan (bawaan 90 menit / 1,5 jam). Fleksibel saat karyawan mencatat istirahat aktual.",
+			unit: "menit",
+			helpText: "Set 0 bila tidak memakai batas istirahat, atau 90 untuk 1,5 jam."
+		},
+		{
 			key: "hr.late_tolerance_minutes",
 			domain: "hr",
 			label: "Toleransi Keterlambatan Absensi",
@@ -6213,18 +6279,20 @@ async function ensureOpsSchema(sql) {
 	await sql.query(`create table if not exists attendance_events (
     id text primary key,
     employee_id text not null references employees(id),
-    event_type text not null check (event_type in ('clock_in', 'clock_out')),
+    event_type text not null check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end')),
     event_at timestamptz not null,
     source text not null default 'app',
     note text not null default '',
     recorded_by text not null,
     created_at timestamptz not null default now()
   )`);
+	await sql.query(`alter table attendance_events drop constraint if exists attendance_events_event_type_check`);
+	await sql.query(`alter table attendance_events add constraint attendance_events_event_type_check check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end'))`);
 	await sql.query(`create table if not exists attendance_adjustments (
     id text primary key,
     employee_id text not null references employees(id),
     original_event_id text references attendance_events(id),
-    event_type text not null check (event_type in ('clock_in', 'clock_out')),
+    event_type text not null check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end')),
     adjusted_event_at timestamptz not null,
     reason text not null,
     status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
@@ -6233,6 +6301,8 @@ async function ensureOpsSchema(sql) {
     created_at timestamptz not null default now(),
     decided_at timestamptz
   )`);
+	await sql.query(`alter table attendance_adjustments drop constraint if exists attendance_adjustments_event_type_check`);
+	await sql.query(`alter table attendance_adjustments add constraint attendance_adjustments_event_type_check check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end'))`);
 	await sql.query(`create table if not exists leave_requests (
     id text primary key,
     employee_id text not null references employees(id),
@@ -6574,13 +6644,32 @@ var init_ops_store = __esmMin((() => {
 				employee: updated
 			};
 		},
+		async resolveWorkSchedule() {
+			const [startCfg, endCfg, breakCfg, tolCfg] = await Promise.all([
+				configRepo.resolveValue("hr.shift_start_time").catch(() => null),
+				configRepo.resolveValue("hr.shift_end_time").catch(() => null),
+				configRepo.resolveValue("hr.break_duration_minutes").catch(() => null),
+				configRepo.resolveValue("hr.late_tolerance_minutes").catch(() => null)
+			]);
+			const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+			const shiftStartTime = typeof startCfg?.value === "string" && hhmm.test(startCfg.value) ? startCfg.value : "08:00";
+			const shiftEndTime = typeof endCfg?.value === "string" && hhmm.test(endCfg.value) ? endCfg.value : "17:00";
+			const b = Number(breakCfg?.value);
+			const breakDurationMinutes = Number.isFinite(b) && b >= 0 && b <= 240 ? Math.round(b) : 90;
+			const t = Number(tolCfg?.value);
+			return {
+				shiftStartTime,
+				shiftEndTime,
+				breakDurationMinutes,
+				lateToleranceMinutes: Number.isFinite(t) && t >= 0 && t <= 60 ? Math.round(t) : 10
+			};
+		},
 		async getMyAttendance(actor) {
 			const cleanActor = actor.trim().toLowerCase();
 			const toWibDate = (iso) => new Date(new Date(iso).getTime() + 252e5).toISOString().slice(0, 10);
 			const todayDateWib = toWibDate((/* @__PURE__ */ new Date()).toISOString());
-			const tolCfg = await configRepo.resolveValue("hr.late_tolerance_minutes").catch(() => null);
-			const parsedTol = Number(tolCfg?.value);
-			const lateToleranceMinutes = Number.isFinite(parsedTol) && parsedTol >= 0 ? Math.round(parsedTol) : 15;
+			const schedule = await this.resolveWorkSchedule();
+			const { lateToleranceMinutes, breakDurationMinutes } = schedule;
 			const sql = await getReadyPgSql();
 			let emp;
 			let events = [];
@@ -6589,7 +6678,7 @@ var init_ops_store = __esmMin((() => {
 				const s = readLocalOps();
 				emp = s.employees.find((e) => e.active && (e.linked_username ?? "").trim().toLowerCase() === cleanActor);
 				if (emp) {
-					events = s.attendanceEvents.filter((ev) => ev.employee_id === emp.id).slice(0, 30);
+					events = s.attendanceEvents.filter((ev) => ev.employee_id === emp.id).slice(0, 40);
 					adjustments = s.attendanceAdjustments.filter((adj) => adj.employee_id === emp.id).slice(0, 20);
 				}
 			} else {
@@ -6598,7 +6687,7 @@ var init_ops_store = __esmMin((() => {
          from employees where active = true and lower(linked_username) = $1 limit 1`, [cleanActor]);
 				if (empRows.length) {
 					emp = empRows[0];
-					const [evRows, adjRows] = await Promise.all([sql.query("select * from attendance_events where employee_id = $1 order by event_at desc limit 30", [emp.id]), sql.query("select * from attendance_adjustments where employee_id = $1 order by created_at desc limit 20", [emp.id])]);
+					const [evRows, adjRows] = await Promise.all([sql.query("select * from attendance_events where employee_id = $1 order by event_at desc limit 40", [emp.id]), sql.query("select * from attendance_adjustments where employee_id = $1 order by created_at desc limit 20", [emp.id])]);
 					events = evRows.map((r) => ({
 						...r,
 						event_at: asIsoStr(r.event_at),
@@ -6618,11 +6707,48 @@ var init_ops_store = __esmMin((() => {
 				todayDateWib,
 				todayStatus: "belum_masuk",
 				lateToleranceMinutes,
+				schedule,
+				todaySummary: {
+					actualBreakMinutes: 0,
+					breakCount: 0,
+					breakOverMinutes: 0,
+					netWorkMinutes: 0
+				},
 				events: [],
 				adjustments: []
 			};
-			const latestToday = events.filter((ev) => toWibDate(ev.event_at) === todayDateWib)[0];
-			const todayStatus = !latestToday ? "belum_masuk" : latestToday.event_type === "clock_in" ? "sudah_masuk" : "sudah_pulang";
+			const todayEvents = events.filter((ev) => toWibDate(ev.event_at) === todayDateWib);
+			const latestToday = todayEvents[0];
+			const todayStatus = !latestToday ? "belum_masuk" : latestToday.event_type === "clock_in" || latestToday.event_type === "break_end" ? "sudah_masuk" : latestToday.event_type === "break_start" ? "istirahat" : "sudah_pulang";
+			const chron = [...todayEvents].reverse();
+			let breakMs = 0;
+			let breakCount = 0;
+			let activeBreakStart = null;
+			let firstInMs = null;
+			let lastOutMs = null;
+			for (const ev of chron) {
+				const t = new Date(ev.event_at).getTime();
+				if (ev.event_type === "clock_in" && firstInMs === null) firstInMs = t;
+				if (ev.event_type === "break_start") {
+					activeBreakStart = t;
+					breakCount += 1;
+				} else if (ev.event_type === "break_end" && activeBreakStart !== null) {
+					breakMs += Math.max(0, t - activeBreakStart);
+					activeBreakStart = null;
+				} else if (ev.event_type === "clock_out") {
+					if (activeBreakStart !== null) {
+						breakMs += Math.max(0, t - activeBreakStart);
+						activeBreakStart = null;
+					}
+					lastOutMs = t;
+				}
+			}
+			const endRefMs = lastOutMs ?? Date.now();
+			const ongoingBreakMs = activeBreakStart !== null && lastOutMs === null ? Math.max(0, endRefMs - activeBreakStart) : 0;
+			const actualBreakMinutes = Math.round((breakMs + ongoingBreakMs) / 6e4);
+			const breakOverMinutes = breakDurationMinutes > 0 ? Math.max(0, actualBreakMinutes - breakDurationMinutes) : 0;
+			const grossWorkMinutes = firstInMs !== null ? Math.max(0, Math.round((endRefMs - firstInMs) / 6e4)) : 0;
+			const netWorkMinutes = Math.max(0, grossWorkMinutes - actualBreakMinutes);
 			return {
 				linked: true,
 				employee: {
@@ -6636,6 +6762,13 @@ var init_ops_store = __esmMin((() => {
 				todayDateWib,
 				todayStatus,
 				lateToleranceMinutes,
+				schedule,
+				todaySummary: {
+					actualBreakMinutes,
+					breakCount,
+					breakOverMinutes,
+					netWorkMinutes
+				},
 				events,
 				adjustments
 			};
@@ -6647,12 +6780,22 @@ var init_ops_store = __esmMin((() => {
 				status: 409,
 				error: "Akun login Anda belum ditautkan ke data karyawan. Hubungi Owner di menu HR & Payroll → Karyawan."
 			};
-			if (input.eventType === "clock_in" && state.todayStatus === "sudah_masuk") return {
+			if (input.eventType === "clock_in" && (state.todayStatus === "sudah_masuk" || state.todayStatus === "istirahat")) return {
 				ok: false,
 				status: 409,
 				error: "Anda sudah absen masuk hari ini. Lakukan absen pulang saat shift selesai."
 			};
-			if (input.eventType === "clock_out" && state.todayStatus !== "sudah_masuk") return {
+			if (input.eventType === "break_start" && state.todayStatus !== "sudah_masuk") return {
+				ok: false,
+				status: 409,
+				error: state.todayStatus === "istirahat" ? "Anda sedang dalam waktu istirahat." : "Anda harus absen masuk terlebih dahulu sebelum memulai istirahat."
+			};
+			if (input.eventType === "break_end" && state.todayStatus !== "istirahat") return {
+				ok: false,
+				status: 409,
+				error: "Anda tidak sedang dalam status istirahat."
+			};
+			if (input.eventType === "clock_out" && state.todayStatus !== "sudah_masuk" && state.todayStatus !== "istirahat") return {
 				ok: false,
 				status: 409,
 				error: "Anda belum absen masuk hari ini."
@@ -6695,16 +6838,19 @@ var init_ops_store = __esmMin((() => {
 				recorded_by: input.actor,
 				created_at: now
 			};
-			const tolCfg = await configRepo.resolveValue("hr.late_tolerance_minutes").catch(() => null);
-			const parsedTol = Number(tolCfg?.value);
-			const lateToleranceMinutes = Number.isFinite(parsedTol) && parsedTol >= 0 ? Math.round(parsedTol) : 15;
-			let lateMinutes = 0;
-			if (ev.event_type === "clock_in") {
-				const dt = new Date(ev.event_at);
-				const wibMinutesOfDay = (dt.getUTCHours() + 7) % 24 * 60 + dt.getUTCMinutes();
-				lateMinutes = Math.max(0, wibMinutesOfDay - 480);
-			}
-			const isLate = ev.event_type === "clock_in" && lateMinutes > lateToleranceMinutes;
+			const schedule = await this.resolveWorkSchedule();
+			const parseMin = (hhmm) => {
+				const [h, m] = hhmm.split(":").map((n) => Number.parseInt(n, 10));
+				return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+			};
+			const dt = new Date(ev.event_at);
+			const wibMinutesOfDay = (dt.getUTCHours() + 7) % 24 * 60 + dt.getUTCMinutes();
+			const shiftStartMin = parseMin(schedule.shiftStartTime);
+			const shiftEndMin = parseMin(schedule.shiftEndTime);
+			const lateMinutes = ev.event_type === "clock_in" ? Math.max(0, wibMinutesOfDay - shiftStartMin) : 0;
+			const isLate = ev.event_type === "clock_in" && lateMinutes > schedule.lateToleranceMinutes;
+			const earlyLeaveMinutes = ev.event_type === "clock_out" ? Math.max(0, shiftEndMin - wibMinutesOfDay) : 0;
+			const isEarlyLeave = ev.event_type === "clock_out" && earlyLeaveMinutes > 0;
 			const sql = await getReadyPgSql();
 			if (!sql) {
 				const s = readLocalOps();
@@ -6728,14 +6874,17 @@ var init_ops_store = __esmMin((() => {
 					ev.recorded_by
 				]);
 			}
-			await storeRepo.addAudit(input.actor, "ATTENDANCE_RECORDED", input.employeeId, `${ev.event_type} @ ${ev.event_at}${isLate ? ` (terlambat ${lateMinutes}m > toleransi ${lateToleranceMinutes}m)` : ""}`);
+			const suffix = isLate ? ` (terlambat ${lateMinutes}m > toleransi ${schedule.lateToleranceMinutes}m)` : isEarlyLeave ? ` (pulang lebih awal ${earlyLeaveMinutes}m sebelum ${schedule.shiftEndTime} WIB)` : "";
+			await storeRepo.addAudit(input.actor, "ATTENDANCE_RECORDED", input.employeeId, `${ev.event_type} @ ${ev.event_at}${suffix}`);
 			return {
 				ok: true,
 				event: ev,
 				attendanceCheck: {
-					lateToleranceMinutes,
+					...schedule,
 					lateMinutes,
-					isLate
+					isLate,
+					earlyLeaveMinutes,
+					isEarlyLeave
 				}
 			};
 		},
@@ -14290,8 +14439,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "a00695db",
-		builtAt: "2026-12-28T03:00:55.725Z",
+		commit: "c6193e81",
+		builtAt: "2026-12-28T03:07:47.777Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -20482,19 +20631,25 @@ var employeeSchema = z.object({
 	fixed_allowances: z.number().int().min(0).max(5e8).optional().default(0),
 	non_fixed_allowances: z.number().int().min(0).max(5e8).optional().default(0)
 });
+var attendanceEventTypeEnum = z.enum([
+	"clock_in",
+	"clock_out",
+	"break_start",
+	"break_end"
+]);
 var attendanceSchema = z.object({
 	employeeId: z.string().trim().min(2).max(80),
-	eventType: z.enum(["clock_in", "clock_out"]),
+	eventType: attendanceEventTypeEnum,
 	eventAt: z.string().trim().max(60).optional(),
 	source: z.string().trim().max(40).optional(),
 	note: z.string().trim().max(200).optional()
 });
 var selfClockSchema = z.object({
-	eventType: z.enum(["clock_in", "clock_out"]),
+	eventType: attendanceEventTypeEnum,
 	note: z.string().trim().max(200).optional()
 });
 var selfAdjustmentSchema = z.object({
-	eventType: z.enum(["clock_in", "clock_out"]),
+	eventType: attendanceEventTypeEnum,
 	adjustedEventAt: z.string().trim().min(8).max(60),
 	reason: z.string().trim().min(5).max(300)
 });
@@ -20502,7 +20657,7 @@ var linkUserSchema = z.object({ username: z.string().trim().max(60) });
 var adjustmentSchema = z.object({
 	employeeId: z.string().trim().min(2).max(80),
 	originalEventId: z.string().trim().max(80).nullable().optional(),
-	eventType: z.enum(["clock_in", "clock_out"]),
+	eventType: attendanceEventTypeEnum,
 	adjustedEventAt: z.string().trim().min(8).max(60),
 	reason: z.string().trim().min(5).max(300)
 });

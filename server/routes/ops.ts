@@ -36,21 +36,23 @@ const employeeSchema = z.object({
   non_fixed_allowances: z.number().int().min(0).max(500_000_000).optional().default(0),
 });
 
+const attendanceEventTypeEnum = z.enum(['clock_in', 'clock_out', 'break_start', 'break_end']);
+
 const attendanceSchema = z.object({
   employeeId: z.string().trim().min(2).max(80),
-  eventType: z.enum(['clock_in', 'clock_out']),
+  eventType: attendanceEventTypeEnum,
   eventAt: z.string().trim().max(60).optional(),
   source: z.string().trim().max(40).optional(),
   note: z.string().trim().max(200).optional(),
 });
 
 const selfClockSchema = z.object({
-  eventType: z.enum(['clock_in', 'clock_out']),
+  eventType: attendanceEventTypeEnum,
   note: z.string().trim().max(200).optional(),
 });
 
 const selfAdjustmentSchema = z.object({
-  eventType: z.enum(['clock_in', 'clock_out']),
+  eventType: attendanceEventTypeEnum,
   adjustedEventAt: z.string().trim().min(8).max(60),
   reason: z.string().trim().min(5).max(300),
 });
@@ -62,7 +64,7 @@ const linkUserSchema = z.object({
 const adjustmentSchema = z.object({
   employeeId: z.string().trim().min(2).max(80),
   originalEventId: z.string().trim().max(80).nullable().optional(),
-  eventType: z.enum(['clock_in', 'clock_out']),
+  eventType: attendanceEventTypeEnum,
   adjustedEventAt: z.string().trim().min(8).max(60),
   reason: z.string().trim().min(5).max(300),
 });

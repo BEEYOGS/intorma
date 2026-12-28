@@ -7,6 +7,23 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Jadwal Kerja & Istirahat Fleksibel Editable Owner + Migrasi `0024` (2026-12-28)
+
+- **Configuration Registry (`src/lib/config-registry.ts`):** menambah `hr.shift_start_time` (default `'08:00'` WIB, validasi `HH:mm`), `hr.shift_end_time` (default `'17:00'` WIB, validasi `HH:mm`), dan `hr.break_duration_minutes` (default `90` menit / 1,5 jam, `0`–`240`).
+- **Migrasi `0024` (`db/migrations/0024-attendance-breaks.sql` + `.down.sql` aman)** & `ensureOpsSchema()`: memperluas CHECK `event_type` pada `attendance_events` & `attendance_adjustments` menjadi `('clock_in', 'clock_out', 'break_start', 'break_end')`.
+- **Store & API (`server/lib/ops-store.ts`, `server/routes/ops.ts`, `app/api/admin/ops/me/attendance/route.ts`):**
+  - `resolveWorkSchedule()` membaca jadwal aktif dari Registry.
+  - `recordAttendance()` mengevaluasi keterlambatan terhadap `hr.shift_start_time` (bukan hardcode `08:00`) dan pulang awal terhadap `hr.shift_end_time`.
+  - `getMyAttendance()` menghitung `todayStatus` (`belum_masuk`/`sudah_masuk`/`istirahat`/`sudah_pulang`) serta `todaySummary` (`actualBreakMinutes`, `breakCount`, `breakOverMinutes`, `netWorkMinutes`).
+  - `selfClock()` mengizinkan alur fleksibel `clock_in` → `break_start` / `break_end` → `clock_out` (tetap bisa `clock_out` meski istirahat dilewati/kendala lapangan!).
+- **UI (`/admin/hr` & `/admin/absen`):**
+  - `src/pages/admin/AdminHrPage.tsx`: panel **Pengaturan Jam Masuk, Istirahat & Pulang (Khusus Owner)** inline di tab `Absensi` (menyimpan & mempublikasikan langsung lewat Config Registry berversi) + opsi event `Mulai istirahat` / `Selesai istirahat`.
+  - `src/pages/admin/AdminAbsenPage.tsx`: jadwal aktif di hero card, ringkasan `Istirahat hari ini (X / 90 mnt)` & `Durasi kerja bersih`, serta tombol dinamis `Mulai Istirahat`, `Selesai Istirahat`, dan `Absen Pulang Kerja`.
+- **Tes baru (`server/attendance-schedule.test.ts`, +2 tes):** migrasi `0024` PGlite (idempoten, constraint, rollback guard), validasi jam/durasi tidak valid (`400`), evaluasi telat & pulang awal terhadap jadwal kustom `09:00–18:00 WIB`, serta siklus istirahat mandiri & penolakan double `break_start` (`409`).
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.409/1.409 lulus, 0 gagal** (50,9 detik) · `npm run build` exit 0 (`api/index.js` `799,17 kB`) · `npm run next:build` exit 0 (Next.js 16.5.3).
+
+---
+
 ## Absensi Mandiri Staf In-App (`/admin/absen`) & Migrasi `0023` (2026-12-28)
 
 - **Migrasi `0023` (`db/migrations/0023-employee-user-link.sql` + `.down.sql` aman)** & `ensureOpsSchema()`: menambahkan kolom aditif `employees.linked_username` dengan indeks unik parsial case-insensitive.

@@ -59,10 +59,30 @@ export interface EmployeeRecord {
   updated_at: string;
 }
 
+export type AttendanceEventType = 'clock_in' | 'clock_out' | 'break_start' | 'break_end';
+
+export interface WorkScheduleConfig {
+  shiftStartTime: string;
+  shiftEndTime: string;
+  breakDurationMinutes: number;
+  lateToleranceMinutes: number;
+}
+
+export interface AttendanceCheckResult {
+  shiftStartTime: string;
+  shiftEndTime: string;
+  breakDurationMinutes: number;
+  lateToleranceMinutes: number;
+  lateMinutes: number;
+  isLate: boolean;
+  earlyLeaveMinutes: number;
+  isEarlyLeave: boolean;
+}
+
 export interface AttendanceEventRecord {
   id: string;
   employee_id: string;
-  event_type: 'clock_in' | 'clock_out';
+  event_type: AttendanceEventType;
   event_at: string;
   source: string;
   note: string;
@@ -74,7 +94,7 @@ export interface AttendanceAdjustmentRecord {
   id: string;
   employee_id: string;
   original_event_id: string | null;
-  event_type: 'clock_in' | 'clock_out';
+  event_type: AttendanceEventType;
   adjusted_event_at: string;
   reason: string;
   status: 'pending' | 'approved' | 'rejected';
@@ -344,18 +364,20 @@ export async function ensureOpsSchema(sql: PgCompatSql): Promise<void> {
   await sql.query(`create table if not exists attendance_events (
     id text primary key,
     employee_id text not null references employees(id),
-    event_type text not null check (event_type in ('clock_in', 'clock_out')),
+    event_type text not null check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end')),
     event_at timestamptz not null,
     source text not null default 'app',
     note text not null default '',
     recorded_by text not null,
     created_at timestamptz not null default now()
   )`);
+  await sql.query(`alter table attendance_events drop constraint if exists attendance_events_event_type_check`);
+  await sql.query(`alter table attendance_events add constraint attendance_events_event_type_check check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end'))`);
   await sql.query(`create table if not exists attendance_adjustments (
     id text primary key,
     employee_id text not null references employees(id),
     original_event_id text references attendance_events(id),
-    event_type text not null check (event_type in ('clock_in', 'clock_out')),
+    event_type text not null check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end')),
     adjusted_event_at timestamptz not null,
     reason text not null,
     status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
@@ -364,6 +386,8 @@ export async function ensureOpsSchema(sql: PgCompatSql): Promise<void> {
     created_at timestamptz not null default now(),
     decided_at timestamptz
   )`);
+  await sql.query(`alter table attendance_adjustments drop constraint if exists attendance_adjustments_event_type_check`);
+  await sql.query(`alter table attendance_adjustments add constraint attendance_adjustments_event_type_check check (event_type in ('clock_in', 'clock_out', 'break_start', 'break_end'))`);
   await sql.query(`create table if not exists leave_requests (
     id text primary key,
     employee_id text not null references employees(id),
@@ -704,21 +728,44 @@ export const opsRepo = {
     return { ok: true, employee: updated };
   },
 
+  async resolveWorkSchedule(): Promise<WorkScheduleConfig> {
+    const [startCfg, endCfg, breakCfg, tolCfg] = await Promise.all([
+      configRepo.resolveValue('hr.shift_start_time').catch(() => null),
+      configRepo.resolveValue('hr.shift_end_time').catch(() => null),
+      configRepo.resolveValue('hr.break_duration_minutes').catch(() => null),
+      configRepo.resolveValue('hr.late_tolerance_minutes').catch(() => null),
+    ]);
+    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const shiftStartTime = typeof startCfg?.value === 'string' && hhmm.test(startCfg.value) ? startCfg.value : '08:00';
+    const shiftEndTime = typeof endCfg?.value === 'string' && hhmm.test(endCfg.value) ? endCfg.value : '17:00';
+    const b = Number(breakCfg?.value);
+    const breakDurationMinutes = Number.isFinite(b) && b >= 0 && b <= 240 ? Math.round(b) : 90;
+    const t = Number(tolCfg?.value);
+    const lateToleranceMinutes = Number.isFinite(t) && t >= 0 && t <= 60 ? Math.round(t) : 10;
+    return { shiftStartTime, shiftEndTime, breakDurationMinutes, lateToleranceMinutes };
+  },
+
   async getMyAttendance(actor: string): Promise<{
     linked: boolean;
     employee: Pick<EmployeeRecord, 'id' | 'employee_code' | 'full_name' | 'department' | 'position_title' | 'employment_type'> | null;
     todayDateWib: string;
-    todayStatus: 'belum_masuk' | 'sudah_masuk' | 'sudah_pulang';
+    todayStatus: 'belum_masuk' | 'sudah_masuk' | 'istirahat' | 'sudah_pulang';
     lateToleranceMinutes: number;
+    schedule: WorkScheduleConfig;
+    todaySummary: {
+      actualBreakMinutes: number;
+      breakCount: number;
+      breakOverMinutes: number;
+      netWorkMinutes: number;
+    };
     events: AttendanceEventRecord[];
     adjustments: AttendanceAdjustmentRecord[];
   }> {
     const cleanActor = actor.trim().toLowerCase();
     const toWibDate = (iso: string) => new Date(new Date(iso).getTime() + 7 * 3600_000).toISOString().slice(0, 10);
     const todayDateWib = toWibDate(new Date().toISOString());
-    const tolCfg = await configRepo.resolveValue('hr.late_tolerance_minutes').catch(() => null);
-    const parsedTol = Number(tolCfg?.value);
-    const lateToleranceMinutes = Number.isFinite(parsedTol) && parsedTol >= 0 ? Math.round(parsedTol) : 15;
+    const schedule = await this.resolveWorkSchedule();
+    const { lateToleranceMinutes, breakDurationMinutes } = schedule;
 
     const sql = await getReadyPgSql();
     let emp: EmployeeRecord | undefined;
@@ -729,7 +776,7 @@ export const opsRepo = {
       const s = readLocalOps();
       emp = s.employees.find((e) => e.active && (e.linked_username ?? '').trim().toLowerCase() === cleanActor);
       if (emp) {
-        events = s.attendanceEvents.filter((ev) => ev.employee_id === emp!.id).slice(0, 30);
+        events = s.attendanceEvents.filter((ev) => ev.employee_id === emp!.id).slice(0, 40);
         adjustments = s.attendanceAdjustments.filter((adj) => adj.employee_id === emp!.id).slice(0, 20);
       }
     } else {
@@ -742,7 +789,7 @@ export const opsRepo = {
       if (empRows.length) {
         emp = empRows[0] as unknown as EmployeeRecord;
         const [evRows, adjRows] = await Promise.all([
-          sql.query('select * from attendance_events where employee_id = $1 order by event_at desc limit 30', [emp.id]),
+          sql.query('select * from attendance_events where employee_id = $1 order by event_at desc limit 40', [emp.id]),
           sql.query('select * from attendance_adjustments where employee_id = $1 order by created_at desc limit 20', [emp.id]),
         ]);
         events = (evRows as Array<Record<string, unknown>>).map((r) => ({
@@ -760,16 +807,59 @@ export const opsRepo = {
     }
 
     if (!emp) {
-      return { linked: false, employee: null, todayDateWib, todayStatus: 'belum_masuk', lateToleranceMinutes, events: [], adjustments: [] };
+      return {
+        linked: false,
+        employee: null,
+        todayDateWib,
+        todayStatus: 'belum_masuk',
+        lateToleranceMinutes,
+        schedule,
+        todaySummary: { actualBreakMinutes: 0, breakCount: 0, breakOverMinutes: 0, netWorkMinutes: 0 },
+        events: [],
+        adjustments: [],
+      };
     }
 
     const todayEvents = events.filter((ev) => toWibDate(ev.event_at) === todayDateWib);
     const latestToday = todayEvents[0];
-    const todayStatus: 'belum_masuk' | 'sudah_masuk' | 'sudah_pulang' = !latestToday
+    const todayStatus: 'belum_masuk' | 'sudah_masuk' | 'istirahat' | 'sudah_pulang' = !latestToday
       ? 'belum_masuk'
-      : latestToday.event_type === 'clock_in'
+      : latestToday.event_type === 'clock_in' || latestToday.event_type === 'break_end'
         ? 'sudah_masuk'
-        : 'sudah_pulang';
+        : latestToday.event_type === 'break_start'
+          ? 'istirahat'
+          : 'sudah_pulang';
+
+    // Hitung durasi istirahat & kerja bersih hari ini secara kronologis
+    const chron = [...todayEvents].reverse();
+    let breakMs = 0;
+    let breakCount = 0;
+    let activeBreakStart: number | null = null;
+    let firstInMs: number | null = null;
+    let lastOutMs: number | null = null;
+    for (const ev of chron) {
+      const t = new Date(ev.event_at).getTime();
+      if (ev.event_type === 'clock_in' && firstInMs === null) firstInMs = t;
+      if (ev.event_type === 'break_start') {
+        activeBreakStart = t;
+        breakCount += 1;
+      } else if (ev.event_type === 'break_end' && activeBreakStart !== null) {
+        breakMs += Math.max(0, t - activeBreakStart);
+        activeBreakStart = null;
+      } else if (ev.event_type === 'clock_out') {
+        if (activeBreakStart !== null) {
+          breakMs += Math.max(0, t - activeBreakStart);
+          activeBreakStart = null;
+        }
+        lastOutMs = t;
+      }
+    }
+    const endRefMs = lastOutMs ?? Date.now();
+    const ongoingBreakMs = activeBreakStart !== null && lastOutMs === null ? Math.max(0, endRefMs - activeBreakStart) : 0;
+    const actualBreakMinutes = Math.round((breakMs + ongoingBreakMs) / 60_000);
+    const breakOverMinutes = breakDurationMinutes > 0 ? Math.max(0, actualBreakMinutes - breakDurationMinutes) : 0;
+    const grossWorkMinutes = firstInMs !== null ? Math.max(0, Math.round((endRefMs - firstInMs) / 60_000)) : 0;
+    const netWorkMinutes = Math.max(0, grossWorkMinutes - actualBreakMinutes);
 
     return {
       linked: true,
@@ -784,6 +874,8 @@ export const opsRepo = {
       todayDateWib,
       todayStatus,
       lateToleranceMinutes,
+      schedule,
+      todaySummary: { actualBreakMinutes, breakCount, breakOverMinutes, netWorkMinutes },
       events,
       adjustments,
     };
@@ -791,10 +883,10 @@ export const opsRepo = {
 
   async selfClock(input: {
     actor: string;
-    eventType: 'clock_in' | 'clock_out';
+    eventType: AttendanceEventType;
     note?: string;
   }): Promise<
-    | { ok: true; event: AttendanceEventRecord; attendanceCheck: { lateToleranceMinutes: number; lateMinutes: number; isLate: boolean } }
+    | { ok: true; event: AttendanceEventRecord; attendanceCheck: AttendanceCheckResult }
     | { ok: false; status: number; error: string }
   > {
     const state = await this.getMyAttendance(input.actor);
@@ -805,10 +897,23 @@ export const opsRepo = {
         error: 'Akun login Anda belum ditautkan ke data karyawan. Hubungi Owner di menu HR & Payroll → Karyawan.',
       };
     }
-    if (input.eventType === 'clock_in' && state.todayStatus === 'sudah_masuk') {
+    if (input.eventType === 'clock_in' && (state.todayStatus === 'sudah_masuk' || state.todayStatus === 'istirahat')) {
       return { ok: false, status: 409, error: 'Anda sudah absen masuk hari ini. Lakukan absen pulang saat shift selesai.' };
     }
-    if (input.eventType === 'clock_out' && state.todayStatus !== 'sudah_masuk') {
+    if (input.eventType === 'break_start' && state.todayStatus !== 'sudah_masuk') {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          state.todayStatus === 'istirahat'
+            ? 'Anda sedang dalam waktu istirahat.'
+            : 'Anda harus absen masuk terlebih dahulu sebelum memulai istirahat.',
+      };
+    }
+    if (input.eventType === 'break_end' && state.todayStatus !== 'istirahat') {
+      return { ok: false, status: 409, error: 'Anda tidak sedang dalam status istirahat.' };
+    }
+    if (input.eventType === 'clock_out' && state.todayStatus !== 'sudah_masuk' && state.todayStatus !== 'istirahat') {
       return { ok: false, status: 409, error: 'Anda belum absen masuk hari ini.' };
     }
     return this.recordAttendance({
@@ -822,7 +927,7 @@ export const opsRepo = {
 
   async selfRequestAdjustment(input: {
     actor: string;
-    eventType: 'clock_in' | 'clock_out';
+    eventType: AttendanceEventType;
     adjustedEventAt: string;
     reason: string;
   }): Promise<{ ok: true; adjustment: AttendanceAdjustmentRecord } | { ok: false; status: number; error: string }> {
@@ -846,13 +951,13 @@ export const opsRepo = {
 
   async recordAttendance(input: {
     employeeId: string;
-    eventType: 'clock_in' | 'clock_out';
+    eventType: AttendanceEventType;
     eventAt?: string;
     source?: string;
     note?: string;
     actor: string;
   }): Promise<
-    | { ok: true; event: AttendanceEventRecord; attendanceCheck: { lateToleranceMinutes: number; lateMinutes: number; isLate: boolean } }
+    | { ok: true; event: AttendanceEventRecord; attendanceCheck: AttendanceCheckResult }
     | { ok: false; status: number; error: string }
   > {
     const now = new Date().toISOString();
@@ -867,17 +972,19 @@ export const opsRepo = {
       created_at: now,
     };
 
-    const tolCfg = await configRepo.resolveValue('hr.late_tolerance_minutes').catch(() => null);
-    const parsedTol = Number(tolCfg?.value);
-    const lateToleranceMinutes = Number.isFinite(parsedTol) && parsedTol >= 0 ? Math.round(parsedTol) : 15;
-    let lateMinutes = 0;
-    if (ev.event_type === 'clock_in') {
-      const dt = new Date(ev.event_at);
-      const wibMinutesOfDay = ((dt.getUTCHours() + 7) % 24) * 60 + dt.getUTCMinutes();
-      const shiftStartMinutes = 8 * 60; // 08:00 WIB
-      lateMinutes = Math.max(0, wibMinutesOfDay - shiftStartMinutes);
-    }
-    const isLate = ev.event_type === 'clock_in' && lateMinutes > lateToleranceMinutes;
+    const schedule = await this.resolveWorkSchedule();
+    const parseMin = (hhmm: string) => {
+      const [h, m] = hhmm.split(':').map((n) => Number.parseInt(n, 10));
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    };
+    const dt = new Date(ev.event_at);
+    const wibMinutesOfDay = ((dt.getUTCHours() + 7) % 24) * 60 + dt.getUTCMinutes();
+    const shiftStartMin = parseMin(schedule.shiftStartTime);
+    const shiftEndMin = parseMin(schedule.shiftEndTime);
+    const lateMinutes = ev.event_type === 'clock_in' ? Math.max(0, wibMinutesOfDay - shiftStartMin) : 0;
+    const isLate = ev.event_type === 'clock_in' && lateMinutes > schedule.lateToleranceMinutes;
+    const earlyLeaveMinutes = ev.event_type === 'clock_out' ? Math.max(0, shiftEndMin - wibMinutesOfDay) : 0;
+    const isEarlyLeave = ev.event_type === 'clock_out' && earlyLeaveMinutes > 0;
 
     const sql = await getReadyPgSql();
     if (!sql) {
@@ -895,19 +1002,29 @@ export const opsRepo = {
         [ev.id, ev.employee_id, ev.event_type, ev.event_at, ev.source, ev.note, ev.recorded_by],
       );
     }
-    await storeRepo.addAudit(
-      input.actor,
-      'ATTENDANCE_RECORDED',
-      input.employeeId,
-      `${ev.event_type} @ ${ev.event_at}${isLate ? ` (terlambat ${lateMinutes}m > toleransi ${lateToleranceMinutes}m)` : ''}`,
-    );
-    return { ok: true, event: ev, attendanceCheck: { lateToleranceMinutes, lateMinutes, isLate } };
+    const suffix = isLate
+      ? ` (terlambat ${lateMinutes}m > toleransi ${schedule.lateToleranceMinutes}m)`
+      : isEarlyLeave
+        ? ` (pulang lebih awal ${earlyLeaveMinutes}m sebelum ${schedule.shiftEndTime} WIB)`
+        : '';
+    await storeRepo.addAudit(input.actor, 'ATTENDANCE_RECORDED', input.employeeId, `${ev.event_type} @ ${ev.event_at}${suffix}`);
+    return {
+      ok: true,
+      event: ev,
+      attendanceCheck: {
+        ...schedule,
+        lateMinutes,
+        isLate,
+        earlyLeaveMinutes,
+        isEarlyLeave,
+      },
+    };
   },
 
   async requestAttendanceAdjustment(input: {
     employeeId: string;
     originalEventId?: string | null;
-    eventType: 'clock_in' | 'clock_out';
+    eventType: AttendanceEventType;
     adjustedEventAt: string;
     reason: string;
     actor: string;

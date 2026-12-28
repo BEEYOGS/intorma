@@ -77,6 +77,13 @@ const LEAVE_TYPE_LABEL: Record<string, string> = {
   unpaid: 'Cuti di luar tanggungan',
 };
 
+const ATT_EVENT_LABEL: Record<string, string> = {
+  clock_in: 'Masuk kerja',
+  break_start: 'Mulai istirahat',
+  break_end: 'Selesai istirahat',
+  clock_out: 'Pulang kerja',
+};
+
 export function AdminHrPage() {
   const { navigate } = useApp();
   const [data, setData] = useState<HrSnapshot | null>(null);
@@ -97,10 +104,17 @@ export function AdminHrPage() {
 
   // Attendance & adjustment form
   const [attEmpId, setAttEmpId] = useState('');
-  const [attType, setAttType] = useState<'clock_in' | 'clock_out'>('clock_in');
+  const [attType, setAttType] = useState<'clock_in' | 'clock_out' | 'break_start' | 'break_end'>('clock_in');
   const [attNote, setAttNote] = useState('');
   const [adjReason, setAdjReason] = useState('');
   const [adjTime, setAdjTime] = useState(() => `${new Date().toISOString().slice(0, 10)}T08:00`);
+
+  // Owner-editable work schedule (synced with Config Registry)
+  const [schedStart, setSchedStart] = useState('08:00');
+  const [schedEnd, setSchedEnd] = useState('17:00');
+  const [schedBreak, setSchedBreak] = useState('90');
+  const [schedTol, setSchedTol] = useState('10');
+  const [savingSched, setSavingSched] = useState(false);
 
   // Overtime form
   const [otEmpId, setOtEmpId] = useState('');
@@ -132,6 +146,16 @@ export function AdminHrPage() {
         setOtEmpId((v) => v || firstId);
         setLvEmpId((v) => v || firstId);
       }
+      const cfgRes = await adminFetch('/api/admin/config', undefined, () => navigate('/admin/login'));
+      if (cfgRes.ok) {
+        const cfg = (await cfgRes.json().catch(() => null)) as { effective?: Record<string, { value?: unknown }> } | null;
+        if (cfg?.effective) {
+          if (typeof cfg.effective['hr.shift_start_time']?.value === 'string') setSchedStart(cfg.effective['hr.shift_start_time'].value as string);
+          if (typeof cfg.effective['hr.shift_end_time']?.value === 'string') setSchedEnd(cfg.effective['hr.shift_end_time'].value as string);
+          if (cfg.effective['hr.break_duration_minutes']?.value != null) setSchedBreak(String(cfg.effective['hr.break_duration_minutes'].value));
+          if (cfg.effective['hr.late_tolerance_minutes']?.value != null) setSchedTol(String(cfg.effective['hr.late_tolerance_minutes'].value));
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal memuat HR.');
     } finally {
@@ -160,6 +184,53 @@ export function AdminHrPage() {
     setNotice(okMsg);
     onOk?.();
     await load();
+  };
+
+  const saveSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSched(true);
+    setError('');
+    setNotice('');
+    try {
+      const updates: Array<{ key: string; value: unknown }> = [
+        { key: 'hr.shift_start_time', value: schedStart.trim() },
+        { key: 'hr.shift_end_time', value: schedEnd.trim() },
+        { key: 'hr.break_duration_minutes', value: Number.parseInt(schedBreak, 10) },
+        { key: 'hr.late_tolerance_minutes', value: Number.parseInt(schedTol, 10) },
+      ];
+      for (const u of updates) {
+        const dRes = await adminFetch(
+          '/api/admin/config/draft',
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ key: u.key, value: u.value, reason: 'Pembaruan jadwal kerja dari HR & Payroll' }),
+          },
+          () => navigate('/admin/login'),
+        );
+        if (dRes.status === 401) return;
+        const dJson = (await dRes.json().catch(() => ({}))) as { error?: string; draft?: { id: string } };
+        if (!dRes.ok || !dJson.draft?.id) {
+          setError(dJson.error || `Gagal menyimpan ${u.key}.`);
+          return;
+        }
+        const pRes = await adminFetch(
+          `/api/admin/config/${encodeURIComponent(dJson.draft.id)}/publish`,
+          { method: 'POST' },
+          () => navigate('/admin/login'),
+        );
+        if (pRes.status === 401) return;
+        if (!pRes.ok) {
+          const pJson = (await pRes.json().catch(() => ({}))) as { error?: string };
+          setError(pJson.error || `Gagal mengaktifkan ${u.key}.`);
+          return;
+        }
+      }
+      setNotice(`Jadwal kerja diperbarui: ${schedStart}–${schedEnd} WIB · Istirahat ${schedBreak} mnt · Toleransi ${schedTol} mnt.`);
+      await load();
+    } finally {
+      setSavingSched(false);
+    }
   };
 
   const empName = (id: string) => {
@@ -300,13 +371,40 @@ export function AdminHrPage() {
         {tab === 'absensi' && (
           <div className="grid gap-4 lg:grid-cols-2">
             <form
+              onSubmit={saveSchedule}
+              className="grid gap-2.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--bg)] p-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-5"
+            >
+              <p className="text-sm font-semibold sm:col-span-2 lg:col-span-5">
+                Pengaturan Jam Masuk, Istirahat &amp; Pulang (Khusus Owner)
+              </p>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Jam masuk (WIB)
+                <input required type="time" value={schedStart} onChange={(e) => setSchedStart(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Jam pulang (WIB)
+                <input required type="time" value={schedEnd} onChange={(e) => setSchedEnd(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Istirahat (menit)
+                <input required type="number" min={0} max={240} value={schedBreak} onChange={(e) => setSchedBreak(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Toleransi telat (mnt)
+                <input required type="number" min={0} max={60} value={schedTol} onChange={(e) => setSchedTol(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <button disabled={savingSched} type="submit" className="min-h-10 self-end cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60">
+                {savingSched ? 'Menyimpan…' : 'Simpan & Aktifkan'}
+              </button>
+            </form>
+            <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void send(
                   '/api/admin/ops/hr/attendance',
                   'POST',
                   { employeeId: attEmpId, eventType: attType, source: 'admin-ui', note: attNote },
-                  `Event ${attType} tercatat.`,
+                  `Event ${ATT_EVENT_LABEL[attType] ?? attType} tercatat.`,
                   () => setAttNote(''),
                 );
               }}
@@ -318,6 +416,8 @@ export function AdminHrPage() {
               </Select>
               <Select aria-label="Jenis event" value={attType} onChange={(e) => setAttType(e.target.value as typeof attType)}>
                 <option value="clock_in">Masuk kerja</option>
+                <option value="break_start">Mulai istirahat</option>
+                <option value="break_end">Selesai istirahat</option>
                 <option value="clock_out">Pulang kerja</option>
               </Select>
               <input value={attNote} onChange={(e) => setAttNote(e.target.value)} placeholder="Catatan (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
@@ -349,7 +449,7 @@ export function AdminHrPage() {
               <h3 className="font-semibold">Riwayat Event &amp; Koreksi</h3>
               {(data?.attendanceEvents ?? []).slice(0, 15).map((ev) => (
                 <div key={ev.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 font-mono">
-                  <span>{empName(ev.employee_id)} · {ev.event_type}</span>
+                  <span>{empName(ev.employee_id)} · {ATT_EVENT_LABEL[ev.event_type] ?? ev.event_type}</span>
                   <span className="text-[var(--text-muted)]">{tanggalJam(ev.event_at)}</span>
                 </div>
               ))}
