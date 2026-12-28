@@ -59,7 +59,6 @@ test('halaman inti publik dan admin Next.js tersedia lengkap', () => {
     'admin/milestone-200/page.tsx',
     'admin/login/page.tsx',
     'admin/studio/page.tsx',
-    'admin/studio-desainer/page.tsx',
     'admin/deadline/page.tsx',
     'admin/template-wa/page.tsx',
     'admin/hpp/page.tsx',

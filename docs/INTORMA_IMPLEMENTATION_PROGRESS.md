@@ -7,6 +7,15 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Penghapusan Studio Desainer, Pengetatan CSP `frame-src`, & Fix SW `/api/` (2026-12-28)
+
+- Menghapus halaman `src/pages/admin/AdminStudioDesainerPage.tsx` dan `app/admin/studio-desainer/page.tsx` beserta seluruh rute, link sidebar, tombol pintas header, command palette, `route-meta`, `workspace-session`, dan entri `next-routes-integrity.test.ts` (aset PNG & helper `designer-engine.ts` tetap dipertahankan karena masih dipakai `MockupProdukComposer` / tes).
+- Mengetatkan CSP `frame-src` pada `server/lib/csp.ts` dan `vercel.json` menjadi `'self'` saja (menghapus `photopea.com`, `excalidraw.com`, `app.diagrams.net`, `svgomg.net`).
+- Memperbaiki `vite.config.ts`: menambahkan `navigateFallbackDenylist: [/^\/api\//]` agar Service Worker tidak mencegat navigasi ke `/api/health` dan menghapus `AdminStudioDesainerPage` dari `globIgnores`.
+- Verifikasi penuh: `next:build` exit 0 (77 halaman, `.next` bersih) · `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.404/1.404 lulus, 0 gagal** (49,1 detik) · `npm run build` exit 0 (`api/index.js` `784,21 kB`).
+
+---
+
 ## Merge ke `main` — Blueprint v4 (Gelombang 1–9) + Upgrade Next 16.5.3 / CRM / Tauri 2 (2026-12-28)
 
 - Menggabungkan `origin/main` (`3bb0c48`: Next `16.5.3`, Helmet `9`, Three `0.188`, Motion `15`, Geist `6`, `@types/node` `26`, CRM Intelijen Pelanggan + jurnal follow-up, aplikasi desktop Tauri 2 + Rust) ke `feat/nextjs-migration` (`61ceba3`: Blueprint v4 Gelombang 1–9 + redesign Pusat Kebijakan & UMK).

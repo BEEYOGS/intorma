@@ -35,7 +35,6 @@ import {
 export type AdminNavKey =
   | 'owner'
   | 'studio'
-  | 'studio-desainer'
   | 'core-engine'
   | 'field'
   | 'tools'
@@ -143,14 +142,6 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
     group: 'Produksi',
     icon: PenTool,
     keywords: ['spk', 'desainer', 'verifikasi', 'folder', 'brief'],
-  },
-  {
-    key: 'studio-desainer',
-    href: '/admin/studio-desainer',
-    label: 'Studio Desainer',
-    group: 'Produksi',
-    icon: Sparkles,
-    keywords: ['studio desainer', 'browser', 'photopea', 'excalidraw', 'draw.io', 'svgomg', 'png', 'engine', 'palet', 'cmyk'],
   },
   {
     key: 'core-engine',

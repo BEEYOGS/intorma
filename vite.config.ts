@@ -55,13 +55,13 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          navigateFallbackDenylist: [/^\/api\//],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           // Kecualikan chunk admin berat dari precache SW agar install awal
           // pelanggan tidak mengunduh alat admin (stiker/mockup/xlsx) yang
           // hanya dibuka on-demand oleh admin.
           globIgnores: [
             '**/AdminStickerToolPage-*.js',
-            '**/AdminStudioDesainerPage-*.js',
             '**/AdminCoreEnginePage-*.js',
             '**/Mockup3D-*.js',
             '**/xlsx-*.js',
