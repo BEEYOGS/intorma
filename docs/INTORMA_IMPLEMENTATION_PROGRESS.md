@@ -7,6 +7,31 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## UI/UX Polish — Redesign Pusat Kebijakan & UMK (Owner Control Center) (2026-12-28)
+
+### Ringkasan Perubahan
+
+- **Merombak [AdminControlCenterPage.tsx](file:///C:/Users/Deskprint/.gemini/antigravity/scratch/intorma-upgrade/src/pages/admin/AdminControlCenterPage.tsx)** mengikuti estetika `AdminOwnerPage.tsx`:
+  - **Header eksekutif & 4 kartu KPI klik-langsung:** `Total Kebijakan`, `Draf Tertunda`, `Dikunci Sistem`, dan `UMK Perlu Cek SK`.
+  - **Navigasi disederhanakan menjadi 4 tab utama:** `Kebijakan`, `Acuan UMK`, `Riwayat Audit`, dan `Belum Tersedia` (menggantikan deretan 11 tombol filter padat).
+  - **Layout master-detail 2 kolom pada tab `Kebijakan`:** rail kategori vertikal lengkap seluruh domain (termasuk `Persediaan`, `Notifikasi`, dan `HR & Absensi` yang sebelumnya belum muncul di filter), indikator titik draf per kategori, toggle `Hanya ada draf`, dropdown mobile, dan fokus aksesibel `focus-visible:ring-2` pada kolom pencarian.
+  - **Kartu kebijakan ringkas (accordion):** nilai aktif, tingkat risiko, status `Bawaan`/`Kustom vX`, dan badge `Ada draf` tampil rapi; form edit (`<Select>` Ya/Tidak untuk boolean, angka untuk integer/desimal) dan riwayat versi hanya terbuka saat tombol `Ubah` / `Tinjau` / `Detail` diklik.
+  - **Tab `Acuan UMK`:** banner peringatan verifikasi SK, form tambah/verifikasi SK terlipat default (otomatis terbuka saat klik `Verifikasi SK` / `Edit Aturan`), serta grid kartu bersih 3 kolom.
+  - **Tab `Riwayat Audit`:** tabel responsif dengan waktu, badge aksi, kunci kebijakan, aktor, dan alasan.
+  - **Tab `Belum Tersedia`:** grid 2 kolom berbatas putus-putus dengan badge `Perlu pengembangan`.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.370/1.370 lulus, 0 gagal (46,5 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 774,03 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+---
+
 ## Blueprint v4 — Gelombang 9: Paritas Label Next.js Control Center & Penyederhanaan Kalkulator (2026-12-28)
 
 ### Ringkasan Perubahan
