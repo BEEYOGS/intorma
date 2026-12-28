@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Lock, RefreshCw, RotateCcw, Search, ShieldCheck } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
-import { getAdminToken } from '../../lib/api';
+import { adminFetch } from '../../lib/api';
+import { useApp } from '../../lib/router';
 import { rupiah, tanggalJam } from '../../lib/format';
 import {
   CONFIG_DOMAIN_LABELS,
@@ -25,6 +26,7 @@ interface ConfigSnapshot {
 }
 
 export function AdminControlCenterPage() {
+  const { navigate } = useApp();
   const [data, setData] = useState<ConfigSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,9 +39,8 @@ export function AdminControlCenterPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/config', {
-        headers: { authorization: `Bearer ${getAdminToken()}` },
-      });
+      const res = await adminFetch('/api/admin/config', undefined, () => navigate('/admin/login'));
+      if (res.status === 401) return;
       const json = (await res.json().catch(() => ({}))) as ConfigSnapshot & { error?: string };
       if (!res.ok) throw new Error(json.error || `Akses ditolak (${res.status}).`);
       setData(json);
@@ -58,7 +59,7 @@ export function AdminControlCenterPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     void load();
@@ -87,11 +88,12 @@ export function AdminControlCenterPage() {
           : def.valueType === 'decimal'
             ? Number.parseFloat(f.value)
             : f.value;
-    const res = await fetch('/api/admin/config/draft', {
+    const res = await adminFetch('/api/admin/config/draft', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ key: def.key, value: parsedVal, reason: f.reason, sourceDocument: f.source }),
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string; draft?: ConfigVersionRecord };
     if (!res.ok) {
       setError(json.error || 'Gagal menyimpan draft.');
@@ -103,10 +105,10 @@ export function AdminControlCenterPage() {
 
   const publish = async (id: string) => {
     setError('');
-    const res = await fetch(`/api/admin/config/${encodeURIComponent(id)}/publish`, {
+    const res = await adminFetch(`/api/admin/config/${encodeURIComponent(id)}/publish`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${getAdminToken()}` },
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
       setError(json.error || 'Gagal publish.');
@@ -118,11 +120,12 @@ export function AdminControlCenterPage() {
 
   const rollback = async (id: string) => {
     setError('');
-    const res = await fetch(`/api/admin/config/${encodeURIComponent(id)}/rollback`, {
+    const res = await adminFetch(`/api/admin/config/${encodeURIComponent(id)}/rollback`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
-      body: JSON.stringify({ reason: 'Rollback manual dari Vite Owner Control Center' }),
-    });
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ reason: 'Rollback manual dari Pusat Kebijakan' }),
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
       setError(json.error || 'Gagal rollback.');
@@ -139,10 +142,10 @@ export function AdminControlCenterPage() {
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold text-[var(--text-primary)]">
               <ShieldCheck className="size-5 text-[var(--accent)]" aria-hidden="true" />
-              Owner Control Center (v4)
+              Pusat Kebijakan &amp; UMK
             </h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Kebijakan bisnis berversi, effective date, rollback non-destruktif, dan master UMK.
+              Atur kebijakan bisnis berversi, tanggal berlaku, riwayat pemulihan aman, dan acuan UMK daerah.
             </p>
           </div>
           <div className="flex gap-2">
@@ -151,7 +154,7 @@ export function AdminControlCenterPage() {
               className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)]"
             >
               <Download className="size-3.5" aria-hidden="true" />
-              Export Non-Secret
+              Ekspor Pengaturan
             </a>
             <button
               type="button"
@@ -184,7 +187,7 @@ export function AdminControlCenterPage() {
               onClick={() => setTab(k)}
               className={`min-h-11 cursor-pointer rounded-md border px-3 text-xs ${tab === k ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-secondary)]'}`}
             >
-              {k === 'all' ? 'Semua' : k === 'umk' ? 'UMK' : k === 'unsupported' ? 'Perlu Dev' : CONFIG_DOMAIN_LABELS[k].split(',')[0]}
+              {k === 'all' ? 'Semua' : k === 'umk' ? 'UMK' : k === 'unsupported' ? 'Belum Tersedia' : CONFIG_DOMAIN_LABELS[k].split(',')[0]}
             </button>
           ))}
         </div>
@@ -231,7 +234,7 @@ export function AdminControlCenterPage() {
                   </div>
                   {def.lockedGuardrail ? (
                     <p className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                      <Lock className="size-3.5" aria-hidden="true" /> Guardrail wajib — dikunci sistem.
+                      <Lock className="size-3.5" aria-hidden="true" /> Aturan keamanan wajib — dikunci sistem.
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-2">

@@ -155,7 +155,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     key: 'core-engine',
     href: '/admin/core-engine',
-    label: 'Core Engine',
+    label: 'Lab Warna & Kalkulasi',
     group: 'Produksi',
     icon: Zap,
     keywords: ['core engine', 'culori', 'oklch', 'delta-e', 'gamut', 'cmyk', 'quote', 'readiness', 'upsell'],
@@ -171,7 +171,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     key: 'tools',
     href: '/admin/tools',
-    label: 'Studio Desain',
+    label: 'Alat Desainer',
     group: 'Produksi',
     icon: Wrench,
     keywords: ['desain', 'imposition', 'dpi', 'mata ayam'],

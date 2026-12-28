@@ -192,6 +192,53 @@ export function setSavedCustomer(customer: { name: string; wa: string } | null) 
   } catch {}
 }
 
+export class ApiHttpError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+  }
+}
+
+export function isAdminAuthError(err: unknown): boolean {
+  if (err instanceof ApiHttpError && err.status === 401) return true;
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err ?? '').toLowerCase();
+  return (
+    msg.includes('sesi') ||
+    msg.includes('unauthorized') ||
+    msg.includes('token admin') ||
+    msg.includes('kedaluwarsa')
+  );
+}
+
+/**
+ * Wrapper fetch admin terpusat: tidak pernah mengirim `Bearer null`,
+ * dan otomatis membersihkan sesi serta memanggil `onUnauthorized` pada HTTP 401.
+ */
+export async function adminFetch(
+  input: string,
+  init?: RequestInit,
+  onUnauthorized?: () => void,
+): Promise<Response> {
+  const token = getAdminToken();
+  if (!token) {
+    onUnauthorized?.();
+    return new Response(JSON.stringify({ error: 'Sesi admin belum aktif. Silakan masuk ulang.' }), {
+      status: 401,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+  const headers = new Headers(init?.headers ?? {});
+  headers.set('authorization', `Bearer ${token}`);
+  const res = await fetch(input, { ...init, headers });
+  if (res.status === 401) {
+    setAdminToken(null);
+    onUnauthorized?.();
+  }
+  return res;
+}
+
 async function requestJson<T>(
   url: string,
   init?: RequestInit,
@@ -206,7 +253,7 @@ async function requestJson<T>(
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok && !options?.acceptStatus?.includes(res.status)) {
-    throw new Error(data?.error || `Permintaan gagal (${res.status})`);
+    throw new ApiHttpError(data?.error || `Permintaan gagal (${res.status})`, res.status);
   }
   return data as T;
 }

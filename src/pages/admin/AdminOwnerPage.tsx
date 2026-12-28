@@ -2,24 +2,25 @@ import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
-  BarChart3,
   Boxes,
   CalendarDays,
   CheckCircle2,
   ClipboardList,
   Clock3,
+  Crown,
+  Layers3,
   PenTool,
   RefreshCw,
   ShoppingCart,
-  Sparkles,
   TrendingUp,
+  UsersRound,
   Wallet,
 } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Button } from '../../components/ui/Button';
 import { ErrorState, LoadingSkeleton } from '../../components/ui/EmptyState';
-import { api } from '../../lib/api';
-import { AppLink } from '../../lib/router';
+import { adminFetch, api } from '../../lib/api';
+import { AppLink, useApp } from '../../lib/router';
 import { computeOrderMetrics, filterOrdersByRange } from '../../lib/analytics';
 import { rupiah, tanggalJam } from '../../lib/format';
 import { maskPhonesInText } from '../../lib/phone-mask';
@@ -78,8 +79,15 @@ function Metric({
 }
 
 export function AdminOwnerPage() {
+  const { navigate } = useApp();
   const { data, loading, error, reload } = useAdminData();
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [arOverdue, setArOverdue] = useState<number>(0);
+  const [arOpenCount, setArOpenCount] = useState<number>(0);
+  const [cashTotal, setCashTotal] = useState<number>(0);
+  const [assetIssues, setAssetIssues] = useState<number>(0);
+  const [openIncidents, setOpenIncidents] = useState<number>(0);
+  const [criticalIncidents, setCriticalIncidents] = useState<number>(0);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -89,16 +97,49 @@ export function AdminOwnerPage() {
 
   useEffect(() => {
     let alive = true;
+    const onUnauth = () => navigate('/admin/login');
     api
       .adminGetInventory()
       .then((res) => {
         if (alive) setInventory(res.items);
       })
       .catch(() => {});
+    adminFetch('/api/admin/ops/receivables', undefined, onUnauth)
+      .then(async (r) => {
+        if (!alive || !r.ok) return;
+        const j = (await r.json().catch(() => null)) as { totals?: { overdueAmount?: number; count?: number } } | null;
+        if (j?.totals) {
+          setArOverdue(Number(j.totals.overdueAmount ?? 0));
+          setArOpenCount(Number(j.totals.count ?? 0));
+        }
+      })
+      .catch(() => {});
+    adminFetch('/api/admin/ops-ext', undefined, onUnauth)
+      .then(async (r) => {
+        if (!alive || !r.ok) return;
+        const j = (await r.json().catch(() => null)) as {
+          accountBalances?: Array<{ currentBalance?: number }>;
+          assets?: Array<{ status?: string }>;
+        } | null;
+        if (j) {
+          setCashTotal((j.accountBalances ?? []).reduce((acc, a) => acc + Number(a.currentBalance ?? 0), 0));
+          setAssetIssues((j.assets ?? []).filter((a) => a.status === 'maintenance' || a.status === 'broken').length);
+        }
+      })
+      .catch(() => {});
+    adminFetch('/api/admin/ops/incidents', undefined, onUnauth)
+      .then(async (r) => {
+        if (!alive || !r.ok) return;
+        const j = (await r.json().catch(() => null)) as { incidents?: Array<{ status?: string; severity?: string }> } | null;
+        const active = (j?.incidents ?? []).filter((i) => i.status !== 'resolved' && i.status !== 'closed');
+        setOpenIncidents(active.length);
+        setCriticalIncidents(active.filter((i) => i.severity === 'P0' || i.severity === 'P1').length);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [data]);
+  }, [data, navigate]);
 
   const orders = data?.orders ?? [];
   const monthOrders = useMemo(() => filterOrdersByRange(orders, '30', now), [orders, now]);
@@ -206,6 +247,10 @@ export function AdminOwnerPage() {
               <Metric label="Belum dibayar" value={rupiah(allMetrics.unpaidAmount)} hint={allMetrics.unpaidCount + ' invoice terbuka'} icon={Wallet} tone={allMetrics.unpaidCount > 0 ? 'warn' : 'ok'} />
               <Metric label="Cek desain" value={String(design.verifikasi)} hint={design.revisi + ' revisi · ' + design.siap + ' siap produksi'} icon={PenTool} tone={design.revisi > 0 ? 'danger' : design.verifikasi > 0 ? 'warn' : 'ok'} />
               <Metric label="QC rework" value={String(qc.rework)} hint={qc.passRate + '% pass rate · ' + qc.pending + ' belum dicek'} icon={CheckCircle2} tone={qc.rework > 0 ? 'danger' : 'ok'} />
+              <Metric label="Piutang lewat tempo" value={rupiah(arOverdue)} hint={arOpenCount + ' tagihan dipantau'} icon={Wallet} tone={arOverdue > 0 ? 'danger' : 'ok'} />
+              <Metric label="Saldo kas & bank" value={rupiah(cashTotal)} hint="Akumulasi akun kas aktif" icon={TrendingUp} tone="default" />
+              <Metric label="Insiden terbuka" value={String(openIncidents)} hint={criticalIncidents + ' prioritas P0/P1'} icon={AlertTriangle} tone={criticalIncidents > 0 ? 'danger' : openIncidents > 0 ? 'warn' : 'ok'} />
+              <Metric label="Stok & mesin" value={String(lowStock.length + assetIssues)} hint={lowStock.length + ' stok menipis · ' + assetIssues + ' mesin perawatan'} icon={Boxes} tone={assetIssues > 0 ? 'danger' : lowStock.length > 0 ? 'warn' : 'ok'} />
             </div>
           </section>
 
@@ -307,16 +352,19 @@ export function AdminOwnerPage() {
 
             <section className="rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-5">
               <div className="flex items-center gap-2">
-                <Sparkles aria-hidden="true" className="size-4 text-[var(--accent)]" />
+                <Crown aria-hidden="true" className="size-4 text-[var(--accent)]" />
                 <h2 className="text-sm font-semibold tracking-tight">Aksi cepat</h2>
               </div>
               <div className="mt-4 grid gap-1.5">
-                <AppLink href="/admin/studio-desainer" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)]"><Sparkles className="size-3.5" /> Studio Desainer</AppLink>
-                <AppLink href="/admin/core-engine" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><BarChart3 className="size-3.5 text-[var(--accent)]" /> Core Engine (culori)</AppLink>
+                <AppLink href="/admin/pengaturan/control-center" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)]"><Crown className="size-3.5" /> Pusat Kebijakan &amp; UMK</AppLink>
+                <AppLink href="/admin/penagihan" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><Wallet className="size-3.5 text-[var(--accent)]" /> Piutang &amp; Penagihan</AppLink>
+                <AppLink href="/admin/hr" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><UsersRound className="size-3.5" /> HR &amp; Payroll</AppLink>
+                <AppLink href="/admin/aset-training" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><Boxes className="size-3.5" /> Kas, Aset &amp; Training</AppLink>
+                <AppLink href="/admin/rules-spk" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><Layers3 className="size-3.5" /> Multi-SPK &amp; Aturan</AppLink>
+                <AppLink href="/admin/insiden" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><AlertTriangle className="size-3.5" /> Insiden &amp; Masalah</AppLink>
                 <AppLink href="/admin/studio" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><PenTool className="size-3.5" /> Verifikasi desain &amp; SPK</AppLink>
                 <AppLink href="/admin" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><ClipboardList className="size-3.5" /> Pesanan &amp; produksi</AppLink>
                 <AppLink href="/admin/pengadaan" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><ShoppingCart className="size-3.5" /> Buat PO restock</AppLink>
-                <AppLink href="/admin/inventaris" className="flex items-center gap-2 rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><Boxes className="size-3.5" /> Cek stok bahan</AppLink>
               </div>
             </section>
           </div>

@@ -7,6 +7,43 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Blueprint v4 — Gelombang 7: Remediasi Audit Remote (Guard 401, `/varian` Dev-Only, Font Lokal, Ruang Pemilik & Copywriting) (2026-12-28)
+
+### Ringkasan Perubahan
+
+1. **Guard Sesi `401` Terpusat (`src/lib/api.ts`, `src/pages/admin/useAdminData.ts`):**
+   - Menambahkan `ApiHttpError`, `isAdminAuthError()` (membaca HTTP `401` + pesan `"token admin"`/`"kedaluwarsa"`/`"sesi"`/`"unauthorized"`), serta `adminFetch()` yang tidak pernah mengirim `Bearer null` dan langsung membersihkan token + mengarahkan ke `/admin/login` saat `401`.
+   - Dipasang di `useAdminData.ts` serta seluruh halaman operasional baru: `AdminOwnerPage`, `AdminControlCenterPage`, `AdminHrPage`, `AdminReceivablesPage`, `AdminOpsExtPage`, `AdminV4MetaPage`, dan `AdminIncidentsPage`.
+2. **Penutupan Rute Eksperimen & Pembersihan Font Eksternal:**
+   - `src/App.tsx`: `/varian`, `/varian/a`, `/varian/b`, `/varian/c` kini hanya aktif pada `import.meta.env.DEV` agar tidak terekspos publik dengan iframe terblokir CSP `frame-ancestors 'none'`.
+   - `index.html`: menghapus `<link>` Google Fonts eksternal karena `@fontsource-variable/geist` sudah dibundel lokal di `src/main.tsx`.
+3. **Upgrade Ruang Pemilik (`src/pages/admin/AdminOwnerPage.tsx`):**
+   - Menambahkan 4 kartu KPI operasional live: Piutang lewat tempo (AR), Saldo kas & bank, Insiden terbuka (P0/P1), serta Stok kritis & mesin perawatan.
+   - Memprioritaskan tautan `Aksi cepat` ke Pusat Kebijakan & UMK, Piutang & Penagihan, HR & Payroll, Kas/Aset/Training, Multi-SPK & Aturan, dan Insiden & Masalah (menghapus label teknis `(culori)`).
+4. **Pembersihan Istilah Teknis & Enum Mentah:**
+   - `src/components/layout/admin-nav.ts`: `Core Engine` → `Lab Warna & Kalkulasi`, `Studio Desain` → `Alat Desainer`.
+   - Seluruh halaman admin baru (`AdminControlCenterPage`, `AdminHrPage`, `AdminReceivablesPage`, `AdminOpsExtPage`, `AdminV4MetaPage`, `AdminIncidentsPage`) membersihkan label `Migrasi 0021/0022`, `(v4)`, `Append-Only`, `Export Non-Secret`, `Perlu Dev`, dan mengganti nilai enum mentah dropdown/status ke bahasa Indonesia operasional.
+5. **Tes Baru (`src/lib/admin-auth-guard.test.ts`):**
+   - Verifikasi deteksi `401` + pesan token kedaluwarsa, `adminFetch()` tanpa token tidak mengirim `Bearer null`, `index.html` bebas CDN Google Fonts, dan `/varian` terkunci `import.meta.env.DEV`.
+
+### Verifikasi (dijalankan)
+
+```
+node scripts/recovery/restore-mutations.mjs --check -> tidak ada sisa mutasi (exit 0)
+npm run lint       -> exit 0
+npm test           -> 1.369/1.369 lulus, 0 gagal (50,8 detik)
+npm run build      -> exit 0 (dist/ + api/index.js 773,28 kB)
+npm run next:build -> exit 0 (Next.js 15.5.12)
+```
+
+### Belum terbukti
+
+- Eksekusi migrasi `0019`–`0022` pada Postgres staging/produksi belum dijalankan (baru terbukti di PGlite/WASM lokal).
+- Uji visual terautentikasi pasca-login pada 6 halaman admin baru di side browser menunggu login ulang oleh pemilik.
+- Konsolidasi runtime tunggal (`vite/express` vs `next`), penyelarasan cron `/api/cron/notifications`, penambahan role baru di `ROLE_KEYS`, verifikasi SK Gubernur UMK Kalbar 2027, dan `UPLOAD_TOKEN_SECRET` / OTP pelanggan masih menunggu keputusan pemilik.
+
+---
+
 ## Blueprint v4 — Gelombang 6: Interaktif Kas/Aset/Stok/Training, AR Dispute, Insiden & Cap Diskon/Lead Time (2026-12-28)
 
 ### Ringkasan Perubahan

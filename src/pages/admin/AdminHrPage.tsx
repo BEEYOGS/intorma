@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Clock, Lock, RefreshCw, UsersRound } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
-import { getAdminToken } from '../../lib/api';
+import { adminFetch } from '../../lib/api';
+import { useApp } from '../../lib/router';
 import { rupiah, tanggalJam } from '../../lib/format';
 import { Select } from '../../components/ui/Input';
 
@@ -61,7 +62,22 @@ interface HrSnapshot {
 
 type HrTab = 'karyawan' | 'absensi' | 'lembur' | 'cuti' | 'payroll';
 
+const EMP_TYPE_LABEL: Record<string, string> = {
+  PKWTT: 'Tetap (PKWTT)',
+  PKWT: 'Kontrak (PKWT)',
+  DAILY: 'Harian lepas',
+  APPRENTICESHIP: 'Magang',
+};
+
+const LEAVE_TYPE_LABEL: Record<string, string> = {
+  annual: 'Cuti tahunan',
+  sick: 'Sakit',
+  permit: 'Izin',
+  unpaid: 'Cuti di luar tanggungan',
+};
+
 export function AdminHrPage() {
+  const { navigate } = useApp();
   const [data, setData] = useState<HrSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -103,7 +119,8 @@ export function AdminHrPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/ops/hr', { headers: { authorization: `Bearer ${getAdminToken()}` } });
+      const res = await adminFetch('/api/admin/ops/hr', undefined, () => navigate('/admin/login'));
+      if (res.status === 401) return;
       const json = (await res.json().catch(() => ({}))) as HrSnapshot & { error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal memuat HR (${res.status}).`);
       setData(json);
@@ -118,7 +135,7 @@ export function AdminHrPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     void load();
@@ -127,11 +144,12 @@ export function AdminHrPage() {
   const send = async (url: string, method: 'POST' | 'PATCH', body: unknown, okMsg: string, onOk?: () => void) => {
     setError('');
     setNotice('');
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
       setError(json.error || `Operasi gagal (${res.status}).`);
@@ -162,10 +180,10 @@ export function AdminHrPage() {
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <UsersRound className="size-5 text-[var(--accent)]" aria-hidden="true" />
-              HR, Absensi Append-Only &amp; Payroll
+              HR, Absensi &amp; Payroll
             </h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Validasi UMK, PKWT/PKWTT, lembur terverifikasi, cuti, koreksi absensi, dan kunci periode.
+              Kelola data karyawan, riwayat kehadiran permanen, lembur terverifikasi, cuti, dan penggajian bulanan.
             </p>
           </div>
           <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs">
@@ -224,10 +242,10 @@ export function AdminHrPage() {
               <input required value={code} onChange={(e) => setCode(e.target.value)} placeholder="Kode (EMP-01)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama lengkap" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <Select aria-label="Jenis hubungan" value={empType} onChange={(e) => setEmpType(e.target.value as typeof empType)}>
-                <option value="PKWTT">PKWTT</option>
-                <option value="PKWT">PKWT</option>
-                <option value="DAILY">DAILY</option>
-                <option value="APPRENTICESHIP">APPRENTICESHIP</option>
+                <option value="PKWTT">Tetap (PKWTT)</option>
+                <option value="PKWT">Kontrak (PKWT)</option>
+                <option value="DAILY">Harian lepas</option>
+                <option value="APPRENTICESHIP">Magang</option>
               </Select>
               <Select aria-label="Wilayah UMK" value={regency} onChange={(e) => setRegency(e.target.value)}>
                 <option value="6172">Singkawang</option>
@@ -245,7 +263,7 @@ export function AdminHrPage() {
             <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
               {(data?.employees ?? []).map((emp) => (
                 <div key={emp.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
-                  <span><strong>{emp.employee_code}</strong> · {emp.full_name} ({emp.employment_type}/{emp.job_grade} · {emp.regency_code})</span>
+                  <span><strong>{emp.employee_code}</strong> · {emp.full_name} ({EMP_TYPE_LABEL[emp.employment_type] ?? emp.employment_type}/{emp.job_grade} · {emp.regency_code})</span>
                   <span className="font-mono">{rupiah(emp.basic_salary + emp.fixed_allowances)}</span>
                 </div>
               ))}
@@ -274,12 +292,12 @@ export function AdminHrPage() {
                 {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
               </Select>
               <Select aria-label="Jenis event" value={attType} onChange={(e) => setAttType(e.target.value as typeof attType)}>
-                <option value="clock_in">clock_in</option>
-                <option value="clock_out">clock_out</option>
+                <option value="clock_in">Masuk kerja</option>
+                <option value="clock_out">Pulang kerja</option>
               </Select>
               <input value={attNote} onChange={(e) => setAttNote(e.target.value)} placeholder="Catatan (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
-                Simpan Event Append-Only
+                Catat Kehadiran
               </button>
             </form>
             <form
@@ -295,7 +313,7 @@ export function AdminHrPage() {
               }}
               className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4"
             >
-              <h3 className="text-sm font-semibold">Koreksi Absensi (Append-Only)</h3>
+              <h3 className="text-sm font-semibold">Ajukan Koreksi Kehadiran</h3>
               <input type="datetime-local" value={adjTime} onChange={(e) => setAdjTime(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <input required minLength={5} value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
@@ -385,10 +403,10 @@ export function AdminHrPage() {
                 {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
               </Select>
               <Select aria-label="Tipe cuti" value={lvType} onChange={(e) => setLvType(e.target.value as typeof lvType)}>
-                <option value="annual">annual</option>
-                <option value="sick">sick</option>
-                <option value="permit">permit</option>
-                <option value="unpaid">unpaid</option>
+                <option value="annual">Cuti tahunan</option>
+                <option value="sick">Sakit</option>
+                <option value="permit">Izin</option>
+                <option value="unpaid">Cuti di luar tanggungan</option>
               </Select>
               <input type="date" value={lvStart} onChange={(e) => setLvStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <input type="date" value={lvEnd} onChange={(e) => setLvEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
@@ -401,7 +419,7 @@ export function AdminHrPage() {
             <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
               {(data?.leaveRequests ?? []).map((lv) => (
                 <div key={lv.id} className="flex flex-wrap justify-between gap-2 border-t border-[var(--border)] pt-2 first:border-t-0 first:pt-0">
-                  <span><strong>{empName(lv.employee_id)}</strong> · {lv.leave_type} · {lv.start_date} s/d {lv.end_date} ({lv.days} hari)</span>
+                  <span><strong>{empName(lv.employee_id)}</strong> · {LEAVE_TYPE_LABEL[lv.leave_type] ?? lv.leave_type} · {lv.start_date} s/d {lv.end_date} ({lv.days} hari)</span>
                   <span className="font-mono text-[var(--text-muted)]">{lv.status}</span>
                 </div>
               ))}

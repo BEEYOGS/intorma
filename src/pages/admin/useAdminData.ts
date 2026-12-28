@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, getAdminToken, setAdminToken, type AdminDashboardResponse } from '../../lib/api';
+import { api, getAdminToken, isAdminAuthError, setAdminToken, type AdminDashboardResponse } from '../../lib/api';
 import { useApp } from '../../lib/router';
 
 export function useAdminData() {
@@ -20,13 +20,12 @@ export function useAdminData() {
       const res = await api.adminDashboard();
       setData(res);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal memuat data admin.';
-      if (msg.toLowerCase().includes('sesi') || msg.toLowerCase().includes('unauthorized')) {
+      if (isAdminAuthError(err)) {
         setAdminToken(null);
         navigate('/admin/login');
         return;
       }
-      setError(msg);
+      setError(err instanceof Error ? err.message : 'Gagal memuat data admin.');
     } finally {
       setLoading(false);
     }

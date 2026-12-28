@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Activity, RefreshCw } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
-import { getAdminToken } from '../../lib/api';
+import { adminFetch } from '../../lib/api';
+import { useApp } from '../../lib/router';
 import { tanggalJam } from '../../lib/format';
 import { Select } from '../../components/ui/Input';
 
@@ -16,7 +17,18 @@ interface IncidentRow {
   updated_at: string;
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  detected: 'Terdeteksi',
+  acknowledged: 'Diterima',
+  assigned: 'Ditugaskan',
+  investigating: 'Diinvestigasi',
+  mitigated: 'Dimitigasi',
+  resolved: 'Selesai',
+  closed: 'Ditutup',
+};
+
 export function AdminIncidentsPage() {
+  const { navigate } = useApp();
   const [incidents, setIncidents] = useState<IncidentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -29,11 +41,12 @@ export function AdminIncidentsPage() {
   const updateIncident = async (id: string, status: string) => {
     setError('');
     setNotice('');
-    const res = await fetch(`/api/admin/ops/incidents/${encodeURIComponent(id)}`, {
+    const res = await adminFetch(`/api/admin/ops/incidents/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ status, mitigation: statusNotes[id] ?? '', note: statusNotes[id] ?? '' }),
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) setError(json.error || `Gagal memperbarui status (${res.status}).`);
     else {
@@ -47,7 +60,8 @@ export function AdminIncidentsPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/ops/incidents', { headers: { authorization: `Bearer ${getAdminToken()}` } });
+      const res = await adminFetch('/api/admin/ops/incidents', undefined, () => navigate('/admin/login'));
+      if (res.status === 401) return;
       const json = (await res.json().catch(() => ({}))) as { incidents?: IncidentRow[]; error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal memuat insiden (${res.status}).`);
       setIncidents(json.incidents ?? []);
@@ -56,7 +70,7 @@ export function AdminIncidentsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     void load();
@@ -66,11 +80,12 @@ export function AdminIncidentsPage() {
     e.preventDefault();
     setError('');
     setNotice('');
-    const res = await fetch('/api/admin/ops/issues', {
+    const res = await adminFetch('/api/admin/ops/issues', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ category: 'bug', module: moduleName, severity, description }),
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string; incident?: IncidentRow };
     if (!res.ok) setError(json.error || 'Gagal melapor.');
     else {
@@ -87,9 +102,9 @@ export function AdminIncidentsPage() {
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <Activity className="size-5 text-[var(--accent)]" aria-hidden="true" />
-              System Health &amp; Insiden
+              Kesehatan Sistem &amp; Insiden
             </h2>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">Laporan masalah tersanitasi (masking HP &amp; redaksi token).</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">Data pribadi dan kredensial otomatis disamarkan sebelum disimpan.</p>
           </div>
           <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs">
             <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" /> Muat Ulang
@@ -113,14 +128,14 @@ export function AdminIncidentsPage() {
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 text-center text-xs text-[var(--text-muted)]">Belum ada insiden terbuka.</div>
           ) : incidents.map((inc) => (
             <div key={inc.id} className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
-              <p><strong className="font-mono text-[var(--accent)]">[{inc.severity}]</strong> {inc.title} <span className="font-mono text-[10px] text-[var(--text-muted)]">· {inc.status} · {tanggalJam(inc.updated_at)}</span></p>
+              <p><strong className="font-mono text-[var(--accent)]">[{inc.severity}]</strong> {inc.title} <span className="font-mono text-[10px] text-[var(--text-muted)]">· {STATUS_LABEL[inc.status] ?? inc.status} · {tanggalJam(inc.updated_at)}</span></p>
               <p className="text-[var(--text-secondary)]">{inc.summary}</p>
               {inc.status !== 'closed' && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border)] pt-2">
                   <input
                     value={statusNotes[inc.id] ?? ''}
                     onChange={(e) => setStatusNotes((prev) => ({ ...prev, [inc.id]: e.target.value }))}
-                    placeholder="Catatan mitigasi / root cause"
+                    placeholder="Catatan penanganan / akar masalah"
                     className="min-h-9 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs"
                   />
                   {(['acknowledged', 'investigating', 'mitigated', 'resolved', 'closed'] as const).map((st) => (
@@ -129,9 +144,9 @@ export function AdminIncidentsPage() {
                       type="button"
                       disabled={inc.status === st}
                       onClick={() => void updateIncident(inc.id, st)}
-                      className="min-h-9 cursor-pointer rounded border border-[var(--border-strong)] px-2.5 font-mono text-[11px] disabled:opacity-40"
+                      className="min-h-9 cursor-pointer rounded border border-[var(--border-strong)] px-2.5 text-[11px] disabled:opacity-40"
                     >
-                      {st}
+                      {STATUS_LABEL[st]}
                     </button>
                   ))}
                 </div>

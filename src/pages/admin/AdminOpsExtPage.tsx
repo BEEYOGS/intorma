@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Boxes, RefreshCw } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Select } from '../../components/ui/Input';
-import { getAdminToken } from '../../lib/api';
+import { adminFetch } from '../../lib/api';
+import { useApp } from '../../lib/router';
 import { rupiah } from '../../lib/format';
 
 interface OpsExtData {
@@ -19,6 +20,7 @@ interface OpsExtData {
 type ExtTab = 'kas' | 'aset' | 'reservasi' | 'training';
 
 export function AdminOpsExtPage() {
+  const { navigate } = useApp();
   const [data, setData] = useState<OpsExtData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -68,7 +70,8 @@ export function AdminOpsExtPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/ops-ext', { headers: { authorization: `Bearer ${getAdminToken()}` } });
+      const res = await adminFetch('/api/admin/ops-ext', undefined, () => navigate('/admin/login'));
+      if (res.status === 401) return;
       const json = (await res.json().catch(() => ({}))) as OpsExtData & { error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal memuat (${res.status}).`);
       setData(json);
@@ -86,7 +89,7 @@ export function AdminOpsExtPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     void load();
@@ -95,11 +98,12 @@ export function AdminOpsExtPage() {
   const send = async (url: string, method: 'POST' | 'PATCH', body: unknown, okMsg: string, onOk?: () => void) => {
     setError('');
     setNotice('');
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
       setError(json.error || `Operasi gagal (${res.status}).`);
@@ -127,7 +131,7 @@ export function AdminOpsExtPage() {
               Kas, Aset Mesin, Reservasi Stok &amp; Training
             </h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Operasional interaktif Migrasi 0021 — tutup kas beralasan, downtime mesin, dan stok fisik − reservasi.
+              Tutup kas harian beralasan, pantau jadwal perawatan mesin, dan reservasi bahan sebelum cetak.
             </p>
           </div>
           <button type="button" onClick={() => void load()} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs">
@@ -170,10 +174,10 @@ export function AdminOpsExtPage() {
               <input required value={accCode} onChange={(e) => setAccCode(e.target.value)} placeholder="Kode (KAS1)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
               <input required value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Nama akun" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <Select aria-label="Tipe akun" value={accType} onChange={(e) => setAccType(e.target.value as typeof accType)}>
-                <option value="cash">cash</option>
-                <option value="petty_cash">petty_cash</option>
-                <option value="bank">bank</option>
-                <option value="gateway">gateway</option>
+                <option value="cash">Kas tunai</option>
+                <option value="petty_cash">Kas kecil</option>
+                <option value="bank">Rekening bank</option>
+                <option value="gateway">Saldo gateway bayar</option>
               </Select>
               <input type="number" min={0} value={accOpening} onChange={(e) => setAccOpening(e.target.value)} placeholder="Saldo awal" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2">Tambah Akun</button>
@@ -186,13 +190,13 @@ export function AdminOpsExtPage() {
               }}
               className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2"
             >
-              <h3 className="text-sm font-semibold sm:col-span-2">Transaksi Kas (Append-Only)</h3>
+              <h3 className="text-sm font-semibold sm:col-span-2">Catat Arus Kas</h3>
               <Select aria-label="Akun transaksi" value={txAccId} onChange={(e) => setTxAccId(e.target.value)}>
                 {(data?.accountBalances ?? []).map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
               </Select>
               <Select aria-label="Arah transaksi" value={txType} onChange={(e) => setTxType(e.target.value as typeof txType)}>
-                <option value="in">in (masuk)</option>
-                <option value="out">out (keluar)</option>
+                <option value="in">Kas masuk</option>
+                <option value="out">Kas keluar</option>
               </Select>
               <input required value={txCat} onChange={(e) => setTxCat(e.target.value)} placeholder="Kategori" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <input required type="number" min={1} value={txAmount} onChange={(e) => setTxAmount(e.target.value)} placeholder="Nominal (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
@@ -226,20 +230,20 @@ export function AdminOpsExtPage() {
               <h3 className="text-sm font-semibold sm:col-span-2">Catat Job Costing</h3>
               <input required value={jcOrder} onChange={(e) => setJcOrder(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
               <Select aria-label="Tipe biaya" value={jcType} onChange={(e) => setJcType(e.target.value as typeof jcType)}>
-                <option value="material">material</option>
-                <option value="ink">ink</option>
-                <option value="machine">machine</option>
-                <option value="labor">labor</option>
-                <option value="finishing">finishing</option>
-                <option value="packaging">packaging</option>
-                <option value="rework">rework</option>
-                <option value="overhead">overhead</option>
+                <option value="material">Bahan baku</option>
+                <option value="ink">Tinta</option>
+                <option value="machine">Biaya mesin</option>
+                <option value="labor">Tenaga kerja</option>
+                <option value="finishing">Finishing</option>
+                <option value="packaging">Pengemasan</option>
+                <option value="rework">Cetak ulang (rework)</option>
+                <option value="overhead">Overhead</option>
               </Select>
               <input required type="number" min={0} value={jcAmount} onChange={(e) => setJcAmount(e.target.value)} placeholder="Biaya (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <Select aria-label="Tingkat keyakinan" value={jcConf} onChange={(e) => setJcConf(e.target.value as typeof jcConf)}>
-                <option value="estimated">estimated</option>
-                <option value="partial_actual">partial_actual</option>
-                <option value="actual_complete">actual_complete</option>
+                <option value="estimated">Estimasi awal</option>
+                <option value="partial_actual">Sebagian aktual</option>
+                <option value="actual_complete">Aktual lengkap</option>
               </Select>
               <button type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold sm:col-span-2">Simpan Biaya</button>
             </form>
@@ -287,10 +291,10 @@ export function AdminOpsExtPage() {
                 {(data?.assets ?? []).map((a) => <option key={a.id} value={a.id}>{a.asset_code} — {a.name}</option>)}
               </Select>
               <Select aria-label="Prioritas" value={mtPriority} onChange={(e) => setMtPriority(e.target.value as typeof mtPriority)}>
-                <option value="low">low</option>
-                <option value="medium">medium</option>
-                <option value="high">high</option>
-                <option value="critical">critical</option>
+                <option value="low">Rendah</option>
+                <option value="medium">Sedang</option>
+                <option value="high">Tinggi</option>
+                <option value="critical">Kritis</option>
               </Select>
               <input required minLength={4} value={mtSymptom} onChange={(e) => setMtSymptom(e.target.value)} placeholder="Gejala kerusakan" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2" />
               <button disabled={!mtAssetId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--warning)]/40 px-4 text-xs font-semibold text-[var(--warning-fg)] disabled:opacity-50 sm:col-span-2">Buka Tiket</button>

@@ -231,13 +231,15 @@ function RouteSwitch() {
 
   if (path === '/') return <HomePage />;
   /*
-   * Tiga arah desain beranda untuk dibandingkan dan dipilih. Dibuat lazy agar
-   * bundel beranda produksi tidak bertambah. `/` tidak berubah.
+   * Rute eksperimen varian beranda hanya diaktifkan pada mode development
+   * agar tidak terekspos publik (iframe-nya diblokir oleh CSP produksi).
    */
-  if (path === '/varian/a') return <HomeVariantA />;
-  if (path === '/varian/b') return <HomeVariantB />;
-  if (path === '/varian/c') return <HomeVariantC />;
-  if (path === '/varian') return <VariantIndex />;
+  if (import.meta.env.DEV) {
+    if (path === '/varian/a') return <HomeVariantA />;
+    if (path === '/varian/b') return <HomeVariantB />;
+    if (path === '/varian/c') return <HomeVariantC />;
+    if (path === '/varian') return <VariantIndex />;
+  }
   if (path === '/katalog') return <CatalogPage />;
   if (path === '/kalkulator') return <CalculatorPage />;
   if (path === '/order') return <OrderPage />;

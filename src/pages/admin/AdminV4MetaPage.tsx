@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Layers3, RefreshCw, ShieldAlert } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Select } from '../../components/ui/Input';
-import { getAdminToken } from '../../lib/api';
+import { adminFetch } from '../../lib/api';
+import { useApp } from '../../lib/router';
 import { rupiah, tanggalJam } from '../../lib/format';
 import {
   ALLOWED_ACTIONS,
@@ -53,7 +54,30 @@ interface V4Snapshot {
 
 const RULE_DOMAINS = Object.keys(ALLOWED_FIELDS_BY_DOMAIN) as RuleDomain[];
 
+const DOMAIN_LABEL: Record<RuleDomain, string> = {
+  pricing: 'Harga',
+  order: 'Pesanan',
+  billing: 'Tagihan',
+  inventory: 'Stok',
+  attendance: 'Absensi',
+  payroll: 'Payroll',
+  qc: 'QC',
+  notification: 'Notifikasi',
+};
+
+const ACTION_LABEL: Record<RuleActionType, string> = {
+  create_collection_task: 'Buat tugas penagihan',
+  queue_notification: 'Kirim notifikasi',
+  create_purchase_draft: 'Buat draf pembelian',
+  mark_attendance_late: 'Tandai terlambat',
+  flag_hr_review: 'Tandai tinjauan HR',
+  flag_qc_rework: 'Tandai cetak ulang QC',
+  assign_role: 'Tugaskan peran',
+  hold_order_for_review: 'Tahan pesanan untuk tinjauan',
+};
+
 export function AdminV4MetaPage() {
+  const { navigate } = useApp();
   const [data, setData] = useState<V4Snapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -94,7 +118,8 @@ export function AdminV4MetaPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/v4', { headers: { authorization: `Bearer ${getAdminToken()}` } });
+      const res = await adminFetch('/api/admin/v4', undefined, () => navigate('/admin/login'));
+      if (res.status === 401) return;
       const json = (await res.json().catch(() => ({}))) as V4Snapshot & { error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal memuat data v4 (${res.status}).`);
       setData(json);
@@ -103,7 +128,7 @@ export function AdminV4MetaPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     void load();
@@ -112,11 +137,12 @@ export function AdminV4MetaPage() {
   const postJson = async (url: string, body: unknown, okMsg: string, onOk?: () => void) => {
     setError('');
     setNotice('');
-    const res = await fetch(url, {
+    const res = await adminFetch(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
       setError(json.error || `Gagal menyimpan (${res.status}).`);
@@ -215,10 +241,10 @@ export function AdminV4MetaPage() {
           <div>
             <h2 className="flex items-center gap-2 text-lg font-semibold">
               <Layers3 className="size-5 text-[var(--accent)]" aria-hidden="true" />
-              Multi-Item, Multi-SPK, Custom Fields &amp; Business Rules
+              Multi-SPK, Kolom Kustom &amp; Aturan Otomasi
             </h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Migrasi 0022 — engine rule allowlist deterministik tanpa eval/skrip bebas.
+              Pecah satu pesanan ke beberapa SPK mesin, tambah kolom data tambahan, dan atur otomasi terkendali.
             </p>
           </div>
           <button
@@ -315,24 +341,24 @@ export function AdminV4MetaPage() {
           </section>
 
           <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
-            <h3 className="text-sm font-semibold">Custom Field Definitions</h3>
+            <h3 className="text-sm font-semibold">Kolom Data Tambahan</h3>
             <form onSubmit={addCustomField} className="grid gap-2 sm:grid-cols-2">
               <Select aria-label="Entity" value={cfEntity} onChange={(e) => setCfEntity(e.target.value as typeof cfEntity)}>
-                <option value="order">order</option>
-                <option value="customer">customer</option>
-                <option value="product">product</option>
-                <option value="employee">employee</option>
+                <option value="order">Pesanan</option>
+                <option value="customer">Pelanggan</option>
+                <option value="product">Produk</option>
+                <option value="employee">Karyawan</option>
               </Select>
               <Select aria-label="Tipe field" value={cfType} onChange={(e) => setCfType(e.target.value as typeof cfType)}>
-                <option value="text">text</option>
-                <option value="long_text">long_text</option>
-                <option value="number">number</option>
-                <option value="decimal">decimal</option>
-                <option value="currency">currency</option>
-                <option value="date">date</option>
-                <option value="boolean">boolean</option>
-                <option value="select">select</option>
-                <option value="multi_select">multi_select</option>
+                <option value="text">Teks singkat</option>
+                <option value="long_text">Teks panjang</option>
+                <option value="number">Angka bulat</option>
+                <option value="decimal">Angka desimal</option>
+                <option value="currency">Rupiah</option>
+                <option value="date">Tanggal</option>
+                <option value="boolean">Ya / Tidak</option>
+                <option value="select">Pilihan tunggal</option>
+                <option value="multi_select">Pilihan ganda</option>
               </Select>
               <input required value={cfKey} onChange={(e) => setCfKey(e.target.value)} placeholder="field_key (lokasi_pasang)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
               <input required value={cfLabel} onChange={(e) => setCfLabel(e.target.value)} placeholder="Label tampilan" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
@@ -356,10 +382,10 @@ export function AdminV4MetaPage() {
           </section>
 
           <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
-            <h3 className="text-sm font-semibold">Allowlisted Business Rules</h3>
+            <h3 className="text-sm font-semibold">Aturan Otomasi Terkendali</h3>
             <form onSubmit={addRule} className="grid gap-2 sm:grid-cols-2">
               <input required value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="Nama rule" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input required value={ruleTrigger} onChange={(e) => setRuleTrigger(e.target.value)} placeholder="Trigger (invoice.overdue_check)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
+              <input required value={ruleTrigger} onChange={(e) => setRuleTrigger(e.target.value)} placeholder="Pemicu (mis. invoice.overdue_check)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
               <Select
                 aria-label="Domain rule"
                 value={ruleDomain}
@@ -369,7 +395,7 @@ export function AdminV4MetaPage() {
                   setRuleField(ALLOWED_FIELDS_BY_DOMAIN[nextDomain][0]);
                 }}
               >
-                {RULE_DOMAINS.map((d) => <option key={d} value={d}>{d}</option>)}
+                {RULE_DOMAINS.map((d) => <option key={d} value={d}>{DOMAIN_LABEL[d]}</option>)}
               </Select>
               <Select aria-label="Field kondisi" value={ruleField} onChange={(e) => setRuleField(e.target.value)}>
                 {allowedFields.map((f) => <option key={f} value={f}>{f}</option>)}
@@ -379,11 +405,11 @@ export function AdminV4MetaPage() {
               </Select>
               <input required value={ruleValue} onChange={(e) => setRuleValue(e.target.value)} placeholder="Nilai kondisi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
               <Select aria-label="Aksi" value={ruleAction} onChange={(e) => setRuleAction(e.target.value as RuleActionType)}>
-                {ALLOWED_ACTIONS.map((a) => <option key={a} value={a}>{a}</option>)}
+                {ALLOWED_ACTIONS.map((a) => <option key={a} value={a}>{ACTION_LABEL[a]}</option>)}
               </Select>
               <input type="number" min={1} value={rulePriority} onChange={(e) => setRulePriority(e.target.value)} placeholder="Prioritas" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2">
-                Simpan Rule Allowlist
+                Simpan Aturan
               </button>
             </form>
             <div className="space-y-1.5 text-xs">

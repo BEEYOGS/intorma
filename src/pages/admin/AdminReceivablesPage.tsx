@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Wallet } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Select } from '../../components/ui/Input';
-import { getAdminToken } from '../../lib/api';
+import { adminFetch } from '../../lib/api';
+import { useApp } from '../../lib/router';
 import { rupiah } from '../../lib/format';
 
 interface ReceivablesData {
@@ -21,7 +22,19 @@ interface ReceivablesData {
   }>;
 }
 
+const AR_STATUS_LABEL: Record<string, string> = {
+  not_due: 'Belum jatuh tempo',
+  due_soon: 'Segera jatuh tempo',
+  overdue: 'Lewat tempo',
+  promise_to_pay: 'Janji bayar',
+  disputed: 'Sengketa (jeda pengingat)',
+  collection_hold: 'Ditahan sementara',
+  settled: 'Lunas',
+  written_off: 'Hapus buku',
+};
+
 export function AdminReceivablesPage() {
+  const { navigate } = useApp();
   const [data, setData] = useState<ReceivablesData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -37,9 +50,9 @@ export function AdminReceivablesPage() {
     e.preventDefault();
     setError('');
     setNotice('');
-    const res = await fetch('/api/admin/ops/receivables/activity', {
+    const res = await adminFetch('/api/admin/ops/receivables/activity', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${getAdminToken()}` },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         orderCode,
         channel,
@@ -48,7 +61,8 @@ export function AdminReceivablesPage() {
         promiseDate: status === 'promise_to_pay' && promiseDate ? promiseDate : null,
         disputeReason: status === 'disputed' ? disputeReason : undefined,
       }),
-    });
+    }, () => navigate('/admin/login'));
+    if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) {
       setError(json.error || `Gagal menyimpan aktivitas (${res.status}).`);
@@ -64,7 +78,8 @@ export function AdminReceivablesPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await fetch('/api/admin/ops/receivables', { headers: { authorization: `Bearer ${getAdminToken()}` } });
+      const res = await adminFetch('/api/admin/ops/receivables', undefined, () => navigate('/admin/login'));
+      if (res.status === 401) return;
       const json = (await res.json().catch(() => ({}))) as ReceivablesData & { error?: string };
       if (!res.ok) throw new Error(json.error || `Gagal memuat piutang (${res.status}).`);
       setData(json);
@@ -73,7 +88,7 @@ export function AdminReceivablesPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     void load();
@@ -101,18 +116,18 @@ export function AdminReceivablesPage() {
         <form onSubmit={logActivity} className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:grid-cols-5">
           <input required value={orderCode} onChange={(e) => setOrderCode(e.target.value)} placeholder="Kode order (INT-...)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs font-mono" />
           <Select aria-label="Kanal" value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)}>
-            <option value="wa">wa</option>
-            <option value="call">call</option>
-            <option value="email">email</option>
-            <option value="visit">visit</option>
-            <option value="internal">internal</option>
+            <option value="wa">WhatsApp</option>
+            <option value="call">Telepon</option>
+            <option value="email">Email</option>
+            <option value="visit">Kunjungan</option>
+            <option value="internal">Catatan internal</option>
           </Select>
           <Select aria-label="Status tagihan" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-            <option value="promise_to_pay">promise_to_pay</option>
-            <option value="disputed">disputed (pause reminder)</option>
-            <option value="collection_hold">collection_hold</option>
-            <option value="overdue">overdue</option>
-            <option value="settled">settled</option>
+            <option value="promise_to_pay">Janji bayar</option>
+            <option value="disputed">Sengketa (jeda pengingat)</option>
+            <option value="collection_hold">Ditahan sementara</option>
+            <option value="overdue">Lewat tempo</option>
+            <option value="settled">Lunas</option>
           </Select>
           <input required value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Hasil komunikasi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
           <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">Catat Aktivitas</button>
@@ -161,7 +176,7 @@ export function AdminReceivablesPage() {
                   <td className="px-3 py-2">{item.customerName} <span className="font-mono text-[10px] text-[var(--text-muted)]">{item.customerWaMasked}</span></td>
                   <td className="px-3 py-2 font-mono">{rupiah(item.remainingAmount)}</td>
                   <td className="px-3 py-2 font-mono">{item.dueDate} ({item.daysOverdue > 0 ? `+${item.daysOverdue} hr` : 'aman'})</td>
-                  <td className="px-3 py-2 font-mono">{item.collectionStatus}{item.reminderPaused ? ' [PAUSE]' : ''}</td>
+                  <td className="px-3 py-2">{AR_STATUS_LABEL[item.collectionStatus] ?? item.collectionStatus}{item.reminderPaused ? ' · Pengingat dijeda' : ''}</td>
                 </tr>
               ))}
             </tbody>
