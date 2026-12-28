@@ -6234,6 +6234,7 @@ function emptyOpsState() {
 		attendanceAdjustments: [],
 		leaveRequests: [],
 		leaveBalances: [],
+		workSchedules: [],
 		overtimeRequests: [],
 		payrollPeriods: [],
 		collectionCases: [],
@@ -6352,6 +6353,15 @@ async function ensureOpsSchema(sql) {
   )`);
 	await sql.query(`create index if not exists idx_leave_requests_emp_status_year
     on leave_requests (employee_id, status, leave_type, start_date)`);
+	await sql.query(`create table if not exists employee_work_schedules (
+    employee_id text primary key references employees(id),
+    shift_start_time text not null check (shift_start_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+    shift_end_time text not null check (shift_end_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+    break_duration_minutes integer not null default 90 check (break_duration_minutes >= 0 and break_duration_minutes <= 240),
+    late_tolerance_minutes integer not null default 10 check (late_tolerance_minutes >= 0 and late_tolerance_minutes <= 60),
+    updated_by text not null,
+    updated_at timestamptz not null default now()
+  )`);
 	await sql.query(`create table if not exists overtime_requests (
     id text primary key,
     employee_id text not null references employees(id),
@@ -6489,6 +6499,17 @@ function mapLeaveBalanceRow(r) {
 		updated_at: asIsoStr(r.updated_at)
 	};
 }
+function mapWorkScheduleRow(r) {
+	return {
+		employee_id: String(r.employee_id),
+		shift_start_time: String(r.shift_start_time),
+		shift_end_time: String(r.shift_end_time),
+		break_duration_minutes: Number(r.break_duration_minutes),
+		late_tolerance_minutes: Number(r.late_tolerance_minutes),
+		updated_by: String(r.updated_by ?? ""),
+		updated_at: asIsoStr(r.updated_at)
+	};
+}
 var DEFAULT_ANNUAL_LEAVE_DAYS, opsRepo;
 var init_ops_store = __esmMin((() => {
 	init_phone_mask();
@@ -6528,12 +6549,13 @@ var init_ops_store = __esmMin((() => {
 						decision_note: l.decision_note ?? ""
 					})),
 					leaveBalances: buildSummaries(s.employees, s.leaveBalances ?? [], usedByEmp),
+					workSchedules: (s.workSchedules ?? []).map((w) => ({ ...w })),
 					overtimeRequests: s.overtimeRequests.slice(0, 100),
 					payrollPeriods: s.payrollPeriods
 				};
 			}
 			await ensureOpsSchema(sql);
-			const [emps, evs, adjs, leaves, balances, usedRows, ots, periods] = await Promise.all([
+			const [emps, evs, adjs, leaves, balances, usedRows, schedules, ots, periods] = await Promise.all([
 				sql.query("select * from employees order by employee_code asc"),
 				sql.query("select * from attendance_events order by event_at desc limit 100"),
 				sql.query("select * from attendance_adjustments order by created_at desc limit 100"),
@@ -6543,6 +6565,7 @@ var init_ops_store = __esmMin((() => {
            from leave_requests
           where status = 'approved' and leave_type = 'annual' and start_date >= $1 and start_date < $2
           group by employee_id`, [`${currentYear}-01-01`, `${currentYear + 1}-01-01`]),
+				sql.query("select * from employee_work_schedules order by employee_id asc"),
 				sql.query("select * from overtime_requests order by created_at desc limit 100"),
 				sql.query("select * from payroll_periods order by period_key desc limit 24")
 			]);
@@ -6573,6 +6596,7 @@ var init_ops_store = __esmMin((() => {
 				})),
 				leaveRequests: leaves.map(mapLeaveRow),
 				leaveBalances: buildSummaries(mappedEmployees, balances.map(mapLeaveBalanceRow), usedByEmp),
+				workSchedules: schedules.map(mapWorkScheduleRow),
 				overtimeRequests: ots.map((r) => ({
 					...r,
 					work_date: asDateStr(r.work_date),
@@ -6742,7 +6766,7 @@ var init_ops_store = __esmMin((() => {
 				employee: updated
 			};
 		},
-		async resolveWorkSchedule() {
+		async resolveWorkSchedule(employeeId) {
 			const [startCfg, endCfg, breakCfg, tolCfg] = await Promise.all([
 				configRepo.resolveValue("hr.shift_start_time").catch(() => null),
 				configRepo.resolveValue("hr.shift_end_time").catch(() => null),
@@ -6755,19 +6779,151 @@ var init_ops_store = __esmMin((() => {
 			const b = Number(breakCfg?.value);
 			const breakDurationMinutes = Number.isFinite(b) && b >= 0 && b <= 240 ? Math.round(b) : 90;
 			const t = Number(tolCfg?.value);
-			return {
+			const globalSchedule = {
 				shiftStartTime,
 				shiftEndTime,
 				breakDurationMinutes,
 				lateToleranceMinutes: Number.isFinite(t) && t >= 0 && t <= 60 ? Math.round(t) : 10
+			};
+			if (!employeeId) return globalSchedule;
+			const sql = await getReadyPgSql();
+			let row = null;
+			if (!sql) row = (readLocalOps().workSchedules ?? []).find((w) => w.employee_id === employeeId) ?? null;
+			else {
+				await ensureOpsSchema(sql);
+				const rows = await sql.query("select * from employee_work_schedules where employee_id = $1 limit 1", [employeeId]);
+				row = rows[0] ? mapWorkScheduleRow(rows[0]) : null;
+			}
+			if (!row) return globalSchedule;
+			const ob = Number(row.break_duration_minutes);
+			const ot = Number(row.late_tolerance_minutes);
+			if (!hhmm.test(row.shift_start_time) || !hhmm.test(row.shift_end_time) || !Number.isFinite(ob) || ob < 0 || ob > 240 || !Number.isFinite(ot) || ot < 0 || ot > 60) return globalSchedule;
+			return {
+				shiftStartTime: row.shift_start_time,
+				shiftEndTime: row.shift_end_time,
+				breakDurationMinutes: Math.round(ob),
+				lateToleranceMinutes: Math.round(ot)
+			};
+		},
+		async setEmployeeWorkSchedule(input) {
+			const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+			const toMin = (value) => {
+				const [h, m] = value.split(":").map((n) => Number.parseInt(n, 10));
+				return h * 60 + m;
+			};
+			if (!hhmm.test(input.shiftStartTime) || !hhmm.test(input.shiftEndTime)) return {
+				ok: false,
+				status: 400,
+				error: "Jam masuk dan pulang harus berformat HH:mm."
+			};
+			if (!Number.isInteger(input.breakDurationMinutes) || input.breakDurationMinutes < 0 || input.breakDurationMinutes > 240) return {
+				ok: false,
+				status: 400,
+				error: "Durasi istirahat harus 0 sampai 240 menit."
+			};
+			if (!Number.isInteger(input.lateToleranceMinutes) || input.lateToleranceMinutes < 0 || input.lateToleranceMinutes > 60) return {
+				ok: false,
+				status: 400,
+				error: "Toleransi telat harus 0 sampai 60 menit."
+			};
+			if (toMin(input.shiftEndTime) <= toMin(input.shiftStartTime)) return {
+				ok: false,
+				status: 400,
+				error: "Jam pulang harus setelah jam masuk (shift lintas hari belum didukung)."
+			};
+			const now = (/* @__PURE__ */ new Date()).toISOString();
+			const rec = {
+				employee_id: input.employeeId,
+				shift_start_time: input.shiftStartTime,
+				shift_end_time: input.shiftEndTime,
+				break_duration_minutes: input.breakDurationMinutes,
+				late_tolerance_minutes: input.lateToleranceMinutes,
+				updated_by: input.actor,
+				updated_at: now
+			};
+			const sql = await getReadyPgSql();
+			let schedule;
+			if (!sql) {
+				const s = readLocalOps();
+				if (!s.employees.some((e) => e.id === input.employeeId)) return {
+					ok: false,
+					status: 404,
+					error: "Karyawan tidak ditemukan."
+				};
+				const rows = s.workSchedules ??= [];
+				const idx = rows.findIndex((w) => w.employee_id === input.employeeId);
+				if (idx >= 0) rows[idx] = rec;
+				else rows.push(rec);
+				writeLocalOps(s);
+				schedule = rec;
+			} else {
+				await ensureOpsSchema(sql);
+				if (!(await sql.query("select id from employees where id = $1 limit 1", [input.employeeId])).length) return {
+					ok: false,
+					status: 404,
+					error: "Karyawan tidak ditemukan."
+				};
+				schedule = mapWorkScheduleRow((await sql.query(`insert into employee_work_schedules (
+           employee_id, shift_start_time, shift_end_time, break_duration_minutes, late_tolerance_minutes, updated_by
+         ) values ($1,$2,$3,$4,$5,$6)
+         on conflict (employee_id) do update set
+           shift_start_time = excluded.shift_start_time,
+           shift_end_time = excluded.shift_end_time,
+           break_duration_minutes = excluded.break_duration_minutes,
+           late_tolerance_minutes = excluded.late_tolerance_minutes,
+           updated_by = excluded.updated_by,
+           updated_at = now()
+         returning *`, [
+					input.employeeId,
+					input.shiftStartTime,
+					input.shiftEndTime,
+					input.breakDurationMinutes,
+					input.lateToleranceMinutes,
+					input.actor
+				]))[0]);
+			}
+			await storeRepo.addAudit(input.actor, "EMPLOYEE_SCHEDULE_UPDATED", input.employeeId, `${input.shiftStartTime}–${input.shiftEndTime} WIB, istirahat ${input.breakDurationMinutes}m, toleransi ${input.lateToleranceMinutes}m`);
+			return {
+				ok: true,
+				schedule
+			};
+		},
+		async clearEmployeeWorkSchedule(input) {
+			const sql = await getReadyPgSql();
+			let cleared = false;
+			if (!sql) {
+				const s = readLocalOps();
+				if (!s.employees.some((e) => e.id === input.employeeId)) return {
+					ok: false,
+					status: 404,
+					error: "Karyawan tidak ditemukan."
+				};
+				const rows = s.workSchedules ?? [];
+				const next = rows.filter((w) => w.employee_id !== input.employeeId);
+				cleared = next.length !== rows.length;
+				if (cleared) {
+					s.workSchedules = next;
+					writeLocalOps(s);
+				}
+			} else {
+				await ensureOpsSchema(sql);
+				if (!(await sql.query("select id from employees where id = $1 limit 1", [input.employeeId])).length) return {
+					ok: false,
+					status: 404,
+					error: "Karyawan tidak ditemukan."
+				};
+				cleared = (await sql.query("delete from employee_work_schedules where employee_id = $1 returning employee_id", [input.employeeId])).length > 0;
+			}
+			if (cleared) await storeRepo.addAudit(input.actor, "EMPLOYEE_SCHEDULE_CLEARED", input.employeeId, "Kembali ke jadwal global");
+			return {
+				ok: true,
+				cleared
 			};
 		},
 		async getMyAttendance(actor) {
 			const cleanActor = actor.trim().toLowerCase();
 			const toWibDate = (iso) => new Date(new Date(iso).getTime() + 252e5).toISOString().slice(0, 10);
 			const todayDateWib = toWibDate((/* @__PURE__ */ new Date()).toISOString());
-			const schedule = await this.resolveWorkSchedule();
-			const { lateToleranceMinutes, breakDurationMinutes } = schedule;
 			const sql = await getReadyPgSql();
 			let emp;
 			let events = [];
@@ -6799,6 +6955,8 @@ var init_ops_store = __esmMin((() => {
 					}));
 				}
 			}
+			const schedule = await this.resolveWorkSchedule(emp?.id);
+			const { lateToleranceMinutes, breakDurationMinutes } = schedule;
 			if (!emp) return {
 				linked: false,
 				employee: null,
@@ -6948,7 +7106,7 @@ var init_ops_store = __esmMin((() => {
 				recorded_by: input.actor,
 				created_at: now
 			};
-			const schedule = await this.resolveWorkSchedule();
+			const schedule = await this.resolveWorkSchedule(input.employeeId);
 			const parseMin = (hhmm) => {
 				const [h, m] = hhmm.split(":").map((n) => Number.parseInt(n, 10));
 				return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
@@ -14913,8 +15071,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "6daa4ab1",
-		builtAt: "2026-12-28T08:38:05.113Z",
+		commit: "3bd12a0f",
+		builtAt: "2026-12-28T08:41:59.702Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -21170,6 +21328,12 @@ var leaveBalanceSchema = z.object({
 	carryoverDays: z.number().int().min(0).max(365).optional().default(0),
 	note: z.string().trim().max(200).optional().default("")
 });
+var workScheduleSchema = z.object({
+	shiftStartTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+	shiftEndTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+	breakDurationMinutes: z.number().int().min(0).max(240),
+	lateToleranceMinutes: z.number().int().min(0).max(60)
+});
 var payrollPreviewSchema = z.object({ periodKey: z.string().regex(/^\d{4}-\d{2}$/) });
 var payrollStatusSchema = z.object({
 	targetStatus: z.enum(["LOCKED", "REOPENED_WITH_APPROVAL"]),
@@ -21249,6 +21413,29 @@ function mountOpsRoutes(app) {
 		const parsed = linkUserSchema.safeParse(req.body);
 		if (!parsed.success) return res.status(400).json({ error: "Username akun tidak valid." });
 		const result = await opsRepo.linkEmployeeUsername(String(req.params.id), parsed.data.username, auth.actor);
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.put("/api/admin/ops/hr/employees/:id/schedule", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const parsed = workScheduleSchema.safeParse(req.body);
+		if (!parsed.success) return res.status(400).json({ error: "Jadwal kerja karyawan tidak valid." });
+		const result = await opsRepo.setEmployeeWorkSchedule({
+			employeeId: String(req.params.id),
+			...parsed.data,
+			actor: auth.actor
+		});
+		if (!result.ok) return res.status(result.status).json({ error: result.error });
+		res.json(result);
+	});
+	app.delete("/api/admin/ops/hr/employees/:id/schedule", async (req, res) => {
+		const auth = await checkAdminPermission(req, res, "hr:manage");
+		if (!auth) return;
+		const result = await opsRepo.clearEmployeeWorkSchedule({
+			employeeId: String(req.params.id),
+			actor: auth.actor
+		});
 		if (!result.ok) return res.status(result.status).json({ error: result.error });
 		res.json(result);
 	});

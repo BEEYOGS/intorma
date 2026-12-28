@@ -52,6 +52,13 @@ interface HrSnapshot {
     usedDays: number;
     remainingDays: number;
   }>;
+  workSchedules?: Array<{
+    employee_id: string;
+    shift_start_time: string;
+    shift_end_time: string;
+    break_duration_minutes: number;
+    late_tolerance_minutes: number;
+  }>;
   overtimeRequests: Array<{
     id: string;
     employee_id: string;
@@ -125,6 +132,13 @@ export function AdminHrPage() {
   const [schedTol, setSchedTol] = useState('10');
   const [savingSched, setSavingSched] = useState(false);
 
+  // Per-employee work schedule override (falls back to global schedule above)
+  const [wsEmpId, setWsEmpId] = useState('');
+  const [wsStart, setWsStart] = useState('08:00');
+  const [wsEnd, setWsEnd] = useState('17:00');
+  const [wsBreak, setWsBreak] = useState('90');
+  const [wsTol, setWsTol] = useState('10');
+
   // Overtime form
   const [otEmpId, setOtEmpId] = useState('');
   const [otDate, setOtDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -158,6 +172,7 @@ export function AdminHrPage() {
       const firstId = json.employees[0]?.id ?? '';
       if (firstId) {
         setAttEmpId((v) => v || firstId);
+        setWsEmpId((v) => v || firstId);
         setOtEmpId((v) => v || firstId);
         setLvEmpId((v) => v || firstId);
         setLvBalanceEmpId((v) => v || firstId);
@@ -183,13 +198,12 @@ export function AdminHrPage() {
     void load();
   }, [load]);
 
-  const send = async (url: string, method: 'POST' | 'PATCH' | 'PUT', body: unknown, okMsg: string, onOk?: () => void) => {
+  const send = async (url: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body: unknown, okMsg: string, onOk?: () => void) => {
     setError('');
     setNotice('');
     const res = await adminFetch(url, {
       method,
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
+      ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     }, () => navigate('/admin/login'));
     if (res.status === 401) return;
     const json = (await res.json().catch(() => ({}))) as { error?: string };
@@ -252,6 +266,23 @@ export function AdminHrPage() {
   const empName = (id: string) => {
     const found = data?.employees.find((e) => e.id === id);
     return found ? `${found.employee_code} · ${found.full_name}` : id;
+  };
+
+  const wsOverrideFor = (id: string) => (data?.workSchedules ?? []).find((w) => w.employee_id === id);
+
+  const fillWsFromEmployee = (id: string) => {
+    const row = wsOverrideFor(id);
+    if (row) {
+      setWsStart(row.shift_start_time);
+      setWsEnd(row.shift_end_time);
+      setWsBreak(String(row.break_duration_minutes));
+      setWsTol(String(row.late_tolerance_minutes));
+    } else {
+      setWsStart(schedStart);
+      setWsEnd(schedEnd);
+      setWsBreak(schedBreak);
+      setWsTol(schedTol);
+    }
   };
 
   const tabs: Array<{ id: HrTab; label: string }> = [
@@ -412,6 +443,81 @@ export function AdminHrPage() {
               <button disabled={savingSched} type="submit" className="min-h-10 self-end cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-60">
                 {savingSched ? 'Menyimpan…' : 'Simpan & Aktifkan'}
               </button>
+            </form>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(
+                  `/api/admin/ops/hr/employees/${encodeURIComponent(wsEmpId)}/schedule`,
+                  'PUT',
+                  {
+                    shiftStartTime: wsStart,
+                    shiftEndTime: wsEnd,
+                    breakDurationMinutes: Math.max(0, Number.parseInt(wsBreak, 10) || 0),
+                    lateToleranceMinutes: Math.max(0, Number.parseInt(wsTol, 10) || 0),
+                  },
+                  `Jadwal khusus ${empName(wsEmpId)} disimpan.`,
+                );
+              }}
+              className="grid gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:grid-cols-2 lg:col-span-2 lg:grid-cols-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2 lg:col-span-6">
+                <p className="text-sm font-semibold">Jadwal Kerja Khusus per Karyawan</p>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  {wsEmpId && wsOverrideFor(wsEmpId)
+                    ? `Jadwal khusus aktif: ${wsOverrideFor(wsEmpId)!.shift_start_time}–${wsOverrideFor(wsEmpId)!.shift_end_time} WIB`
+                    : 'Belum ada jadwal khusus — memakai jadwal global'}
+                </span>
+              </div>
+              <Select
+                aria-label="Karyawan jadwal khusus"
+                value={wsEmpId}
+                onChange={(e) => {
+                  setWsEmpId(e.target.value);
+                  fillWsFromEmployee(e.target.value);
+                }}
+              >
+                {(data?.employees ?? []).map((emp) => (
+                  <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>
+                ))}
+              </Select>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Jam masuk (WIB)
+                <input required aria-label="Jam masuk jadwal khusus" type="time" value={wsStart} onChange={(e) => setWsStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Jam pulang (WIB)
+                <input required aria-label="Jam pulang jadwal khusus" type="time" value={wsEnd} onChange={(e) => setWsEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Istirahat (menit)
+                <input required aria-label="Istirahat jadwal khusus" type="number" min={0} max={240} value={wsBreak} onChange={(e) => setWsBreak(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                Toleransi telat (mnt)
+                <input required aria-label="Toleransi telat jadwal khusus" type="number" min={0} max={60} value={wsTol} onChange={(e) => setWsTol(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+              </label>
+              <div className="flex flex-wrap items-end gap-2">
+                <button disabled={!wsEmpId} type="submit" className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
+                  Simpan Jadwal Khusus
+                </button>
+                <button
+                  type="button"
+                  disabled={!wsEmpId}
+                  onClick={() =>
+                    void send(
+                      `/api/admin/ops/hr/employees/${encodeURIComponent(wsEmpId)}/schedule`,
+                      'DELETE',
+                      undefined,
+                      `Jadwal khusus ${empName(wsEmpId)} dihapus — kembali ke jadwal global.`,
+                      () => fillWsFromEmployee(wsEmpId),
+                    )
+                  }
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50"
+                >
+                  Pakai Jadwal Global
+                </button>
+              </div>
             </form>
             <form
               onSubmit={(e) => {

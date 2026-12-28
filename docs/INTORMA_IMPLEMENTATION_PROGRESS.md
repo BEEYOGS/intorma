@@ -7,6 +7,27 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Fitur & Skema `0026`: Jadwal Kerja Khusus per Karyawan (2026-12-28)
+
+- **Celah yang ditutup:** jadwal kerja (jam masuk/pulang, durasi istirahat, toleransi telat) hanya global lewat Config Registry (`hr.shift_*`), sehingga karyawan dengan shift berbeda tidak bisa dinilai telat/pulang awal maupun melihat jadwalnya sendiri secara benar.
+- **Skema baru (`db/migrations/0026-employee-work-schedules.sql` + `.down.sql`):** tabel aditif `employee_work_schedules` dengan PK `employee_id` (FK `employees`), `shift_start_time`/`shift_end_time` berformat `HH:mm` (check regex), `break_duration_minutes` 0–240 (default 90), `late_tolerance_minutes` 0–60 (default 10), `updated_by`, `updated_at`. `ensureOpsSchema()` di `server/lib/ops-store.ts` membuat tabel yang sama. Rollback `.down.sql` menolak bila masih ada baris jadwal khusus, lalu menghapus tabel bila kosong.
+- **Store (`server/lib/ops-store.ts`):**
+  - `resolveWorkSchedule(employeeId?)`: memakai baris `employee_work_schedules` bila ada dan valid; bila tidak ada/tidak valid jatuh ke konfigurasi global (`hr.shift_start_time`, `hr.shift_end_time`, `hr.break_duration_minutes`, `hr.late_tolerance_minutes`, fallback `08:00`/`17:00`/`90`/`10`).
+  - `getMyAttendance()` mencari karyawan tertaut lebih dulu lalu memakai `resolveWorkSchedule(emp.id)`; karyawan tak tertaut tetap memakai jadwal global.
+  - `recordAttendance()` memakai `resolveWorkSchedule(input.employeeId)` untuk menghitung telat dan pulang awal.
+  - `setEmployeeWorkSchedule()` memvalidasi `HH:mm`, `end > start` (shift lintas hari belum didukung), rentang menit, menolak karyawan hantu 404, upsert `on conflict (employee_id)` di SQL, audit `EMPLOYEE_SCHEDULE_UPDATED`.
+  - `clearEmployeeWorkSchedule()` menolak karyawan hantu 404, menghapus baris (SQL/JSON), audit `EMPLOYEE_SCHEDULE_CLEARED` hanya bila ada yang dihapus, mengembalikan `cleared`.
+  - `getHrSnapshot()` mengembalikan `workSchedules`.
+- **Route & aksi Next:** `PUT`/`DELETE /api/admin/ops/hr/employees/:id/schedule` (`hr:manage`) di `server/routes/ops.ts`; aksi Next `employee_schedule` dan `employee_schedule_clear` di `app/api/admin/ops/hr/actions/route.ts` (`hr:manage`).
+- **UI (`src/pages/admin/AdminHrPage.tsx`, tab Absensi):** form "Jadwal Kerja Khusus per Karyawan" (pilih karyawan, jam masuk/pulang, istirahat, toleransi; prefill dari jadwal khusus atau global), tombol **Simpan Jadwal Khusus** dan **Pakai Jadwal Global** (DELETE, 44px), penanda "Jadwal khusus aktif" vs "memakai jadwal global". Helper `send()` kini menerima metode `DELETE` tanpa body.
+- **Tes baru:**
+  - `server/employee-schedule.test.ts`: migrasi 0026 idempoten, check regex jam/rentang, FK hantu, rollback ditolak saat berisi data lalu sukses setelah kosong; API JSON (400 validasi jam/urutan/rentang, 404 karyawan hantu, 403 role PRODUCTION, upsert tanpa duplikat, 08:15 WIB tidak telat untuk karyawan shift 09:30 tapi telat untuk karyawan global, 17:30 WIB pulang awal untuk shift 18:30 tapi tidak untuk global, absensi mandiri `/me/attendance` memakai jadwal khusus, DELETE mengembalikan ke global); PGlite dengan seluruh migrasi (upsert, override, fallback karyawan lain/tak dikenal, `recordAttendance` memakai jadwal khusus, snapshot, clear).
+  - `src/lib/hr-schedule-ui.test.ts`: penjaga sumber UI (form, DELETE tanpa body, tombol 44px, status override) dan aksi Next (`employee_schedule`, `employee_schedule_clear`, `hr:manage`).
+- **Verifikasi penuh:** `npm run lint` exit 0 · `npm test` **1.426/1.426 lulus, 0 gagal** · `npm run build` exit 0 · `npm run next:build` exit 0.
+- **Belum terbukti:** uji browser/CDP nyata untuk form jadwal khusus di `/admin/hr` belum dijalankan; halaman Next.js `app/admin/hr/page.tsx` belum menampilkan form jadwal khusus (baru SPA + route aksi Next); shift lintas hari (jam pulang ≤ jam masuk) sengaja ditolak; event absensi lama tidak dihitung ulang saat jadwal khusus diubah/dihapus; migrasi 0026 belum dijalankan di database produksi/staging.
+
+---
+
 ## Fitur & Skema `0025`: Persetujuan Cuti + Saldo Cuti Tahunan (2026-12-28)
 
 - **Celah yang ditutup:** `leave_requests` sudah punya kolom `status`, `approved_by`, `decided_at` dan payroll hanya menghitung cuti berstatus `approved`, tetapi tidak ada endpoint/UI untuk memutuskan cuti maupun batas saldo tahunan — semua pengajuan tertahan `pending` selamanya dan cuti tahunan tidak dibatasi.

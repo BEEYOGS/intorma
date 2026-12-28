@@ -31,6 +31,18 @@ const actionSchema = z.discriminatedUnion('kind', [
     decision: z.enum(['APPROVED', 'REJECTED']),
   }),
   z.object({
+    kind: z.literal('employee_schedule'),
+    employeeId: z.string().trim().min(2).max(80),
+    shiftStartTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    shiftEndTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    breakDurationMinutes: z.number().int().min(0).max(240),
+    lateToleranceMinutes: z.number().int().min(0).max(60),
+  }),
+  z.object({
+    kind: z.literal('employee_schedule_clear'),
+    employeeId: z.string().trim().min(2).max(80),
+  }),
+  z.object({
     kind: z.literal('leave_decision'),
     id: z.string().trim().min(2).max(80),
     decision: z.enum(['APPROVED', 'REJECTED']),
@@ -67,6 +79,26 @@ export async function POST(req: Request) {
     const auth = await authorizeNextAdmin(req, ['hr:manage']);
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
     const r = await opsRepo.decideAttendanceAdjustment({ id: body.id, decision: body.decision, actor: auth.actor });
+    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    return NextResponse.json(r);
+  }
+
+  if (body.kind === 'employee_schedule' || body.kind === 'employee_schedule_clear') {
+    const auth = await authorizeNextAdmin(req, ['hr:manage']);
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status });
+    if (body.kind === 'employee_schedule_clear') {
+      const r = await opsRepo.clearEmployeeWorkSchedule({ employeeId: body.employeeId, actor: auth.actor });
+      if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+      return NextResponse.json(r);
+    }
+    const r = await opsRepo.setEmployeeWorkSchedule({
+      employeeId: body.employeeId,
+      shiftStartTime: body.shiftStartTime,
+      shiftEndTime: body.shiftEndTime,
+      breakDurationMinutes: body.breakDurationMinutes,
+      lateToleranceMinutes: body.lateToleranceMinutes,
+      actor: auth.actor,
+    });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
     return NextResponse.json(r);
   }

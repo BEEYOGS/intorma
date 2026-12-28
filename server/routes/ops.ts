@@ -122,6 +122,13 @@ const leaveBalanceSchema = z.object({
   note: z.string().trim().max(200).optional().default(''),
 });
 
+const workScheduleSchema = z.object({
+  shiftStartTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  shiftEndTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  breakDurationMinutes: z.number().int().min(0).max(240),
+  lateToleranceMinutes: z.number().int().min(0).max(60),
+});
+
 const payrollPreviewSchema = z.object({
   periodKey: z.string().regex(/^\d{4}-\d{2}$/),
 });
@@ -180,6 +187,31 @@ export function mountOpsRoutes(app: express.Express): void {
     const parsed = linkUserSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Username akun tidak valid.' });
     const result = await opsRepo.linkEmployeeUsername(String(req.params.id), parsed.data.username, auth.actor);
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.put('/api/admin/ops/hr/employees/:id/schedule', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const parsed = workScheduleSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Jadwal kerja karyawan tidak valid.' });
+    const result = await opsRepo.setEmployeeWorkSchedule({
+      employeeId: String(req.params.id),
+      ...parsed.data,
+      actor: auth.actor,
+    });
+    if (!result.ok) return res.status(result.status).json({ error: result.error });
+    res.json(result);
+  });
+
+  app.delete('/api/admin/ops/hr/employees/:id/schedule', async (req, res) => {
+    const auth = await checkAdminPermission(req, res, 'hr:manage');
+    if (!auth) return;
+    const result = await opsRepo.clearEmployeeWorkSchedule({
+      employeeId: String(req.params.id),
+      actor: auth.actor,
+    });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json(result);
   });
