@@ -293,7 +293,12 @@ export interface PgCompatSql extends PgExecutor {
 }
 
 function createPgSql(databaseUrl: string): PgCompatSql {
-  const pool = new Pool({ connectionString: databaseUrl, max: 5 });
+  const pool = new Pool({
+    connectionString: databaseUrl,
+    max: 5,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 8_000,
+  });
   return {
     query: (text: string, params: any[] = []) => pool.query(text, params).then((result) => result.rows),
     transaction: async <T>(work: (tx: PgExecutor) => Promise<T>): Promise<T> => {
@@ -1204,7 +1209,8 @@ async function getReadySql(): Promise<PgCompatSql | null> {
   if (sqlOverrideForTests) return sqlOverrideForTests;
   const { databaseUrl } = getEnv();
   if (!databaseUrl) return null;
-  const sql = createPgSql(databaseUrl);
+  const sql = getPgSql();
+  if (!sql) return null;
   await ensureNeonSchema(sql as unknown as NeonQueryFunction<false, false>, databaseUrl).catch(() => undefined);
   return sql;
 }
@@ -1742,7 +1748,9 @@ async function verifyScryptHash(password: string, stored: string): Promise<boole
 export const storeRepo = {
   async checkHealth(): Promise<{ ok: boolean; driver: 'postgres' | 'local-json'; latencyMs: number }> {
     const started = Date.now();
-    const sql = await getReadySql();
+    // Ping kesehatan wajib ringan (select 1 saja) lewat koneksi pool bersama —
+    // jangan memicu DDL ensureNeonSchema() yang bisa memakan puluhan detik saat cold start.
+    const sql = sqlOverrideForTests ?? getPgSql();
     if (!sql) {
       readLocalStore();
       return { ok: true, driver: 'local-json', latencyMs: Date.now() - started };

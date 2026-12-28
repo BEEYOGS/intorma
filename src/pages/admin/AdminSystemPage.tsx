@@ -55,13 +55,29 @@ function Gateway({ label, ok, detail }: { label: string; ok: boolean; detail?: s
   );
 }
 
-function Metric({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
+function Metric({
+  label,
+  value,
+  danger,
+  tone,
+}: {
+  label: string;
+  value: string;
+  danger?: boolean;
+  tone?: 'ok' | 'warn' | 'danger';
+}) {
+  const color =
+    tone === 'danger' || danger
+      ? 'text-[var(--danger-fg)]'
+      : tone === 'warn'
+        ? 'text-[var(--warning-fg)]'
+        : tone === 'ok'
+          ? 'text-[var(--success-fg)]'
+          : 'text-[var(--text-primary)]';
   return (
     <div className="rounded-md border border-[var(--border)] px-2.5 py-2">
       <p className="text-[11px] text-[var(--text-muted)]">{label}</p>
-      <p className={`mt-0.5 font-mono text-sm ${danger ? 'text-[var(--danger-fg)]' : 'text-[var(--text-primary)]'}`}>
-        {value}
-      </p>
+      <p className={`mt-0.5 font-mono text-sm ${color}`}>{value}</p>
     </div>
   );
 }
@@ -241,7 +257,11 @@ export function AdminSystemPage() {
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <Metric label="Driver" value={health.db} />
-                  <Metric label="Latensi" value={`${health.latencyMs} ms`} danger={health.latencyMs > 800} />
+                  <Metric
+                    label="Latensi"
+                    value={`${health.latencyMs} ms`}
+                    tone={health.latencyMs > 800 ? 'danger' : health.latencyMs > 300 ? 'warn' : 'ok'}
+                  />
                 </div>
                 <div className="mt-2 space-y-2">
                   <Gateway label="Midtrans" ok={health.gateways.midtrans} detail={health.gateways.midtransEnv} />

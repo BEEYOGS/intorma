@@ -7,6 +7,21 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Perbaikan Latensi Ping Kesehatan Postgres (`/admin/sistem`) (2026-12-28)
+
+- **Akar masalah:**
+  1. `getReadySql()` di `server/store.ts` memanggil `createPgSql(databaseUrl)` (`new Pool(...)`) pada **setiap** pemanggilan alih-alih memakai ulang singleton `getPgSql()`, sehingga koneksi bocor dan memicu handshake TCP/TLS berulang.
+  2. `storeRepo.checkHealth()` menyalakan timer sebelum memanggil `getReadySql()`, yang turut memicu ratusan DDL idempoten `ensureNeonSchema()` saat cold start sehingga latensi membengkak (teramati `29709 ms` di produksi).
+- **Perbaikan (`server/store.ts` & `src/pages/admin/AdminSystemPage.tsx`):**
+  - Menambahkan `idleTimeoutMillis: 30_000` dan `connectionTimeoutMillis: 8_000` pada `createPgSql()`.
+  - Mengubah `getReadySql()` agar memakai ulang pool bersama `getPgSql()` (endpoint data tetap menjalankan `ensureNeonSchema()` sekali per `DATABASE_URL` per proses).
+  - Memisahkan `storeRepo.checkHealth()` agar langsung menjalankan `select 1` lewat `sqlOverrideForTests ?? getPgSql()` tanpa memicu DDL `ensureNeonSchema()`.
+  - Memperbarui indikator `Latensi` di `src/pages/admin/AdminSystemPage.tsx` menjadi hijau (`<= 300 ms`), kuning (`301–800 ms`), dan merah (`> 800 ms`).
+- **Tes baru (`server/health-latency.test.ts`, +2 tes):** memverifikasi `checkHealth()` hanya mengeksekusi `select 1` tanpa DDL serta `getPgSql()` mengembalikan instance pool bersama untuk `DATABASE_URL` yang sama.
+- **Verifikasi penuh:** `restore-mutations --check` exit 0 · `npm run lint` exit 0 · `npm test` **1.411/1.411 lulus, 0 gagal** (49,6 detik) · `npm run build` exit 0 (`api/index.js` `799,25 kB`) · `npm run next:build` exit 0 (Next.js 16.5.3).
+
+---
+
 ## Jadwal Kerja & Istirahat Fleksibel Editable Owner + Migrasi `0024` (2026-12-28)
 
 - **Configuration Registry (`src/lib/config-registry.ts`):** menambah `hr.shift_start_time` (default `'08:00'` WIB, validasi `HH:mm`), `hr.shift_end_time` (default `'17:00'` WIB, validasi `HH:mm`), dan `hr.break_duration_minutes` (default `90` menit / 1,5 jam, `0`–`240`).

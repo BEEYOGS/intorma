@@ -8784,7 +8784,9 @@ var store_exports = /* @__PURE__ */ __exportAll({
 function createPgSql(databaseUrl) {
 	const pool = new Pool({
 		connectionString: databaseUrl,
-		max: 5
+		max: 5,
+		idleTimeoutMillis: 3e4,
+		connectionTimeoutMillis: 8e3
 	});
 	return {
 		query: (text, params = []) => pool.query(text, params).then((result) => result.rows),
@@ -9516,7 +9518,8 @@ async function getReadySql() {
 	if (sqlOverrideForTests) return sqlOverrideForTests;
 	const { databaseUrl } = getEnv();
 	if (!databaseUrl) return null;
-	const sql = createPgSql(databaseUrl);
+	const sql = getPgSql();
+	if (!sql) return null;
 	await ensureNeonSchema(sql, databaseUrl).catch(() => void 0);
 	return sql;
 }
@@ -9998,7 +10001,7 @@ var init_store = __esmMin((() => {
 	storeRepo = {
 		async checkHealth() {
 			const started = Date.now();
-			const sql = await getReadySql();
+			const sql = sqlOverrideForTests ?? getPgSql();
 			if (!sql) {
 				readLocalStore();
 				return {
@@ -14439,8 +14442,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "c6193e81",
-		builtAt: "2026-12-28T03:07:47.777Z",
+		commit: "241dfbdd",
+		builtAt: "2026-12-28T03:12:43.159Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
