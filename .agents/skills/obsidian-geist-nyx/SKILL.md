@@ -1,86 +1,192 @@
 ---
 name: obsidian-geist-nyx
-description: Build crisp, high-contrast dark-mode UI/UX in the "Obsidian Geist × Nyx × rounded-bl-none" design language — layered obsidian surfaces, 1px hairline borders, Geist typography, WCAG AA semantic colors, top accent beams, and the signature 3-rounded + sharp bottom-left corner shape.
+description: Build crisp, high-contrast dark-mode console UI/UX inspired by OpenCode Console — velvety layered obsidian surfaces (#080808 -> #111111 -> #1a1a1a -> #232323), 0.5px hairline borders, tight 2/4/6/8px radii, Royal Blue (#3b5cf6) stacked action card, scalloped golden crown rosette badge, official brand logo preservation, and the SolidJS + SolidStart 2 + Tailwind CSS v4 + Kobalte + Corvu + Solid Sonner + Shiki stack.
 ---
 
-# Skill: Obsidian Geist × Nyx × `rounded-bl-none`
+# Skill: OpenCode Console Dark Design System (`obsidian-geist-nyx` v2)
 
-Use this design system whenever building or redesigning web apps, dashboards, landing pages, forms, pricing tables, or modals.
+Use this design system whenever building or redesigning web apps, admin consoles, dashboards, developer portals, pricing/usage pages, forms, docs, or modals.
 
-## 1. Signature Shape Rule (Mandatory Identity)
-Every card, panel, modal, button, input, select, dropdown, chip, badge, and alert MUST be:
-- **Rounded on 3 corners:** top-left, top-right, bottom-right
-- **Sharp 90° on bottom-left:** `border-bottom-left-radius: 0` (`rounded-bl-none`)
+> **Replaces legacy v1:** No more orange `#fe500d` / `#f97316` accents, no more `rounded-bl-none`, and no more oversized `rounded-xl` / `rounded-2xl` / heavy drop shadows. Use symmetrical tight radii (`2px / 4px / 6px / 8px`), velvety neutral obsidian layers, `0.5px` hairlines, contrast `#dbdbdb` primary buttons, and Royal Blue `#3b5cf6` reserved for focus/selection and stacked callout cards.
 
-Tailwind tokens:
-- Cards / sections / modals: `rounded-2xl rounded-bl-none`
-- Inner panels / KPI boxes: `rounded-xl rounded-bl-none`
-- Buttons / inputs / selects / toasts: `rounded-lg rounded-bl-none` or `rounded-md rounded-bl-none`
-- Badges / chips: `rounded-md rounded-bl-none`
+## 1. Recommended Tech Stack (OpenCode Console Parity)
+- **Framework & Routing:** `solid-js` (`^1.9.21`), `@solidjs/start` (`^2.2.6`), `@solidjs/router` (`^0.16.3`), `@solidjs/meta` (`^0.29.4`)
+- **Styling:** `tailwindcss` v4 + `@tailwindcss/vite` (`^4.3.5`)
+- **Accessible Primitives:** `@kobalte/core` (`^0.13.15` for Solid 1.9 — Dialog, DropdownMenu, Switch), `@corvu/drawer` (`^0.2.4` — mobile slide drawer), `solid-sonner` (`^0.3.3` — toasts)
+- **Icons:** `lucide-solid` (`^1.96.0`)
+- **Docs & Code Highlighting:** `shiki` (`^4.8.2`), `marked` (`^18.4.4`), `marked-shiki` (`^1.2.1`) with theme `github-dark-default`
+- **Build & Runtime:** TypeScript + Vite (`^8.4.6`). Support both Node/npm and Bun scripts (`bun:dev` / `bun:build`).
+- **When adapting an existing React app:** Keep the exact same CSS tokens, radii, layout, and component rules below without breaking existing API contracts or routes.
 
-## 2. Layered Obsidian Color Logic (No Heavy Drop Shadows)
-Elevate surfaces using subtle brightness steps + `1px` hairlines:
-- **Canvas (Base):** `#050506`
-- **Panel / Sidebar / Card:** `#0a0a0d` (with `inset 0 1px 0 rgba(255,255,255,0.04)`)
-- **Nested Surface / Inputs:** `#08080b`
-- **Active / Featured Card:** `#0d0d11`
-- **Hairline Border:** `rgba(255, 255, 255, 0.08)` (hover: `0.16`–`0.25`)
-- **Primary Brand Accent:** single vivid accent (e.g. `#fe500d` / `--accent`) with high-contrast dark foreground (`#09090b` / `--on-accent`). Use it **sparingly** — 1 primary CTA per area, active indicators, and featured card beams.
-- **Avoid:** generic white cards slapped on dark canvases, neon rainbow gradients, thick colored borders, or `linear-gradient()` inside `::selection`.
+## 2. Velvety Layered Obsidian Color System
+Elevate surfaces using subtle neutral brightness steps + `0.5px` hairline borders (no heavy glows or washed-out cards):
 
-## 3. WCAG AA Semantic Color Tokens (Dark Mode)
-Use crisp, calibrated colors — never washed-out pastel/salmon:
 ```css
---danger: #e5484d;
---danger-fg: #ff6166;
---warning: #f5a524;
---warning-fg: #ffbe4f;
---success: #30a46c;
---success-fg: #5bd694;
---info: #3291ff; /* >= 4.5:1 contrast on dark text */
---info-fg: #52a8ff;
-```
+:root {
+  color-scheme: dark;
 
-## 4. Text Selection (`::selection`)
-CSS `::selection` does **NOT** support `linear-gradient()`. Always use solid high-contrast colors:
-```css
-::selection,
-input::selection,
-textarea::selection {
-  background-color: var(--accent, #f97316);
-  color: var(--on-accent, #09090b);
+  /* Layered obsidian surfaces */
+  --v2-bg-deep: #080808;       /* Outer frame & flat sidebar */
+  --v2-bg-base: #111111;       /* Main framed workspace pane & inputs */
+  --v2-bg-layer-01: #1a1a1a;   /* Cards, popovers, dialogs */
+  --v2-bg-layer-02: #232323;   /* Segmented controls, icon chips, inset surfaces */
+  --v2-bg-layer-03: #2f2f2f;   /* Hover chips, switch track */
+
+  /* Interactive fills */
+  --v2-bg-button-neutral: rgba(255, 255, 255, 0.055);
+  --v2-bg-button-neutral-hover: rgba(255, 255, 255, 0.095);
+  --v2-bg-button-contrast: #dbdbdb;
+  --v2-bg-button-contrast-hover: #eeeeee;
+  --v2-bg-accent: #3b5cf6;
+  --v2-bg-accent-hover: #2c47c8;
+  --v2-sidebar-hover: rgba(255, 255, 255, 0.085);
+  --v2-row-hover: rgba(255, 255, 255, 0.035);
+
+  /* 0.5px Hairline borders */
+  --v2-border-muted: rgba(255, 255, 255, 0.065);
+  --v2-border-base: rgba(255, 255, 255, 0.095);
+  --v2-border-strong: rgba(255, 255, 255, 0.16);
+  --v2-border-focus: #a2bcff;
+
+  /* Text hierarchy */
+  --v2-text-base: #fafafa;
+  --v2-text-muted: #aeaeae;
+  --v2-text-faint: #8e8e8e;
+  --v2-text-inverse: #161616;
+  --v2-text-accent: #a2bcff;
+
+  /* WCAG AA semantic status tokens */
+  --v2-success-bg: #14361d;
+  --v2-success-fg: #6bd586;
+  --v2-success-border: #1d783c;
+
+  --v2-warning-bg: #4b4025;
+  --v2-warning-fg: #f2cf76;
+  --v2-warning-border: #ac8833;
+
+  --v2-danger-bg: #461516;
+  --v2-danger-fg: #f17471;
+  --v2-danger-border: #97252b;
+
+  --v2-info-bg: #021945;
+  --v2-info-fg: #7698fd;
+  --v2-info-border: #2c47c8;
+
+  /* Tight symmetrical radius scale (NO rounded-bl-none) */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Subtle top-rim elevations */
+  --v2-elevation-raised:
+    0px -0.5px 0px 0px rgba(255, 255, 255, 0.06),
+    0px 0px 0px 0.5px rgba(255, 255, 255, 0.16),
+    0px 1px 2px 0px rgba(0, 0, 0, 0.3),
+    0px 2px 4px 0px rgba(0, 0, 0, 0.3);
+  --v2-elevation-floating:
+    0px -0.5px 0px 0px rgba(255, 255, 255, 0.08),
+    0px 0px 0px 0.5px rgba(255, 255, 255, 0.16),
+    0px 8px 24px -4px rgba(0, 0, 0, 0.45),
+    0px 24px 48px -12px rgba(0, 0, 0, 0.5);
+  --v2-elevation-button-neutral:
+    0px -0.5px 0px 0px rgba(255, 255, 255, 0.1),
+    0px 0px 0px 0.5px rgba(255, 255, 255, 0.2),
+    0px 1px 2px 0px rgba(0, 0, 0, 0.4);
+  --v2-elevation-button-contrast:
+    0px -0.5px 0px 0px rgba(255, 255, 255, 0.3),
+    0px 0px 0px 0.5px rgba(255, 255, 255, 0.4),
+    0px 1px 2px 0px rgba(0, 0, 0, 0.45);
+  --v2-elevation-input:
+    0px -0.5px 0px 0px rgba(255, 255, 255, 0.06),
+    0px 0px 0px 0.5px rgba(255, 255, 255, 0.16),
+    0px 1px 2px 0px transparent;
+
+  --ease-out-console: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 ```
 
-## 5. Typography & Hierarchy
-- **Display & UI:** `Geist` / `Inter` with tight tracking (`tracking-[-0.03em]` to `tracking-[-0.045em]`)
-- **Numbers / Prices / KPIs / Dates:** always `tabular-nums`
-- **Metadata / Micro-labels / Codes:** `font-mono text-[10px] uppercase tracking-[0.14em]`
-- **Two-tone Headings:** primary words in `#ffffff`, secondary contrast words in `zinc-500`
+### Mandatory `::selection` & Focus Rules
+- Solid high-contrast selection (never gradients):
+  ```css
+  ::selection { background-color: var(--v2-bg-accent); color: #ffffff; }
+  ```
+- Visible focus ring on keyboard navigation:
+  ```css
+  :focus-visible { outline: 2px solid var(--v2-border-focus); outline-offset: 2px; border-radius: 4px; }
+  ```
+- Always wrap reusable component classes (`.oc-card`, `.oc-input`, `.oc-btn-*`, `.oc-tag`, `.oc-switch-*`) inside **`@layer components`** so Tailwind v4 spacing utilities (`pl-8`, `pr-9`, etc.) override them cleanly.
 
-## 6. Nyx Signature Accent Beam (Hero / Featured Cards)
-On primary hero cards or the single featured pricing tier, add a razor-thin top light beam:
+## 3. Signature Console Layout & Shell
+- **Outer wrapper:** `bg-[#080808] md:gap-2 md:p-2 min-h-dvh flex`
+- **Flat collapsible sidebar:** `w-[208px]` expanded / `w-10` collapsed rail on `#080808`, no heavy border — sits directly on the outer canvas.
+  - Top workspace switcher (`Kobalte DropdownMenu`)
+  - Compact `Search` button (`Ctrl K` monospace hint) opening a `Kobalte Dialog` command palette
+  - Collapsible nav groups with a razor-thin vertical `0.5px` connector line (`ml-4 pl-3`) for child links
+  - Mobile slide drawer powered by `@corvu/drawer`
+- **Framed main pane:** `#111111` with `md:rounded-[6px] md:border-[0.5px] md:border-[var(--v2-border-muted)]`
+- **Sticky 48px header:** Breadcrumb on the left (sidebar toggle + `Section > Page`), secondary `Docs` button + high-contrast `#dbdbdb` primary CTA + user avatar menu on the right.
+- **Hidden scrollbars:** Keep scrolling smooth with `scrollbar-width: none` / `::-webkit-scrollbar { display: none }`.
+
+## 4. Brand Identity Preservation (Mandatory)
+- **NEVER replace, redraw, or abbreviate the user's real brand logo** with a placeholder text box (e.g., `"in"`, `"A"`, or generic initials).
+- Always copy and serve the repo's official logo assets (e.g., `/int.svg`, `/int-dark.svg`, `/icon.svg`, `/apple-touch-icon.png`) directly in `public/` with explicit intrinsic `width`/`height` matching the SVG `viewBox` ratio so logos never stretch on narrow viewports.
+- Use the full horizontal wordmark on auth pages and the expanded sidebar header; use the official square monogram icon (`/icon.svg`) in collapsed sidebar rails, dropdown items, and favicons.
+
+## 5. Signature Visual Components
+
+### A. Stacked Royal Blue Action Card (`#3b5cf6`)
+Use for primary onboarding, "Fokus hari ini", or quick-action rails (one per page max):
 ```tsx
-<div
-  aria-hidden="true"
-  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/80 to-transparent"
-/>
-<div
-  aria-hidden="true"
-  className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.12),transparent_70%)]"
-/>
+<div class="relative pt-2">
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-x-3 top-0 h-5 rounded-t-[8px] bg-[#283c82]/90"
+  />
+  <section class="relative rounded-[8px] bg-[#3b5cf6] p-5 text-white shadow-[0_12px_32px_-10px_rgba(59,92,246,0.45),inset_0_1px_0_rgba(255,255,255,0.22)]">
+    <h2 class="text-[14px] font-semibold tracking-[-0.01em] text-white">Title</h2>
+    <p class="mt-1 text-[13px] leading-5 text-white/80">Concise subtitle:</p>
+    <ul class="mt-4 space-y-0.5">
+      <li>
+        <a href="/next" class="group -mx-2 flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-[13px] font-medium text-white hover:bg-white/10">
+          <ChevronRight class="size-3.5 text-white/75 transition-transform group-hover:translate-x-0.5" />
+          <span>Action label</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+</div>
 ```
 
-## 7. Component Checklist
-- **Pricing Cards:** Separate individual cards (`gap-5`), never merge inside one shared frame (so every card shows its sharp bottom-left corner). Put strikethrough normal price above huge final price, highlight **one** featured card with solid accent CTA, keep other CTAs dark hairline outlined.
-- **Error / Alert States:** `rounded-xl rounded-bl-none border border-[var(--danger)]/55 bg-[var(--danger)]/12` with `--danger` icon and `--danger-fg` title.
-- **Forms (`Input`, `Textarea`, `Select`):** `rounded-md rounded-bl-none dark:bg-[#08080b] dark:border-white/[0.1]` with explicit `focus-visible:outline-2 focus-visible:outline-[var(--accent)]`.
-- **Touch Targets & A11y:** minimum `44px` (`min-h-11`) on interactive buttons/links, never remove focus outlines without a visible `focus-visible` replacement.
-- **Custom Select:** avoid ugly native OS `<select>` popups; style floating menus as `rounded-lg rounded-bl-none dark:bg-[#0a0a0d] dark:border-white/[0.1]`.
-
-## 8. Global CSS Helper Tokens
-```css
-.shape-card  { border-radius: 1rem 1rem 1rem 0; }
-.shape-btn   { border-radius: 0.5rem 0.5rem 0.5rem 0; }
-.shape-badge { border-radius: 0.375rem 0.375rem 0.375rem 0; }
+### B. 10-Lobe Scalloped Golden Crown Rosette Badge (Owner / Admin)
+Overlay on the top-left of a circular neutral avatar/icon (`-left-1.5 -top-1.5`):
+```tsx
+<svg viewBox="0 0 24 24" class="size-[18px]" fill="none" aria-hidden="true">
+  <path
+    d="M12 1.2c1.2 0 2.1.85 2.75 1.8.85-.35 2.05-.15 2.85.65s1 2 .65 2.85c.95.65 1.8 1.55 1.8 2.75s-.85 2.1-1.8 2.75c.35.85.15 2.05-.65 2.85s-2 1-2.85.65c-.65.95-1.55 1.8-2.75 1.8s-2.1-.85-2.75-1.8c-.85.35-2.05.15-2.85-.65s-1-2-.65-2.85c-.95-.65-1.8-1.55-1.8-2.75s.85-2.1 1.8-2.75c-.35-.85-.15-2.05.65-2.85s2-1 2.85-.65C9.9 2.05 10.8 1.2 12 1.2Z"
+    transform="translate(0 1.35)"
+    fill="#d9b44a"
+  />
+  <path
+    d="M7.6 14.3L6.9 9.5l3 2.1L12 8.2l2.1 3.4 3-2.1-.7 4.8H7.6Zm0 1.2h8.8v1.1H7.6v-1.1Z"
+    transform="translate(0 -0.8)"
+    fill="#6e5718"
+  />
+</svg>
 ```
+
+### C. Typography, Data & Motion
+- **Body / UI:** `13px` / `20px` `Inter` (or `Geist`), crisp muted hierarchy (`#fafafa` → `#aeaeae` → `#8e8e8e`)
+- **KPIs & Headings:** tight tracking (`-0.02em` to `-0.03em`), always `tabular-nums` on numbers, prices, counts, and dates
+- **Codes, badges, hotkeys:** `font-mono` `10px–11px`
+- **Motion:** smooth non-bouncy `cubic-bezier(0.23, 1, 0.32, 1)` (`140ms–160ms`), respect `prefers-reduced-motion`
+- **Shiki + Marked Docs:** render code blocks on `#0d0d0d` with `0.5px solid var(--v2-border-muted)` and `6px` radius.
+
+## 6. Vite Proxy & API Integration Guardrails
+- When proxying `/api` in `vite.config.ts`, ALWAYS use a regex key (`"^/api(?:/|\\?|$)"`) instead of bare `"/api"` so frontend routes like `/api-keys` are never intercepted as 404s by the backend proxy.
+- Never show fake/hardcoded keys, metrics, or placeholder emails in production routes — wire directly to real backend endpoints (with honest auth prompts when gated by admin permissions) and keep public fallbacks clearly labeled.
+- Always coerce IDs with `String(id)` before calling `.slice()`, reset dependent quote/form state immediately when switching selections, and guard debounced fetches with a sequence counter against out-of-order responses.
+- Keep `prefers-reduced-motion`, WCAG AA contrast, and clear `:focus-visible` outlines intact.
