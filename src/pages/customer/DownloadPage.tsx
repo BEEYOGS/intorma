@@ -155,11 +155,15 @@ export function DownloadPage() {
                 </div>
 
                 <div>
-                  <p className="eyebrow">Aplikasi in.torma</p>
-                  <h1 className="display-2 mt-3 max-w-2xl">
+                  <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                    <AppLink href="/" className="hover:text-[var(--v2-text-base)]">Beranda</AppLink>
+                    <span aria-hidden="true">/</span>
+                    <span className="text-[var(--v2-text-muted)]">Aplikasi</span>
+                  </nav>
+                  <h1 className="mt-2 max-w-2xl text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.85rem]">
                     Akses studio lebih cepat langsung dari layar utama.
                   </h1>
-                  <p className="lede mt-4 max-w-xl">
+                  <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                     Pasang di Android, iPhone, atau desktop tanpa Play Store atau App Store. Pantau
                     progres pesanan INT, buka nota A4, dan hitung estimasi cetak dalam satu sentuhan.
                   </p>
@@ -167,7 +171,7 @@ export function DownloadPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   {isInstalled ? (
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] px-3 py-1.5 font-mono text-xs text-[var(--text-secondary)]">
+                    <span className="inline-flex items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-1.5 font-mono text-xs text-[var(--v2-success-fg)]">
                       <CheckCircle2 className="size-4" />
                       <span>Aplikasi sudah terpasang</span>
                     </span>
@@ -183,7 +187,7 @@ export function DownloadPage() {
                   <button
                     type="button"
                     onClick={() => setGuideOpen(true)}
-                    className="btn btn-outline btn-lg w-full sm:w-auto"
+                    className="btn btn-secondary btn-lg w-full sm:w-auto"
                   >
                     <QrCode aria-hidden="true" className="size-4" />
                     <span>Pop-up &amp; QR</span>
@@ -212,58 +216,57 @@ export function DownloadPage() {
               <div className="lg:col-span-5">
                 <div
                   ref={deviceCardRef}
-                  className="card space-y-4 p-4 md:p-5"
+                  className="space-y-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 md:p-5"
                 >
                   <div
                     data-device-item
-                    className="flex items-center justify-between border-b border-[var(--border)] pb-3"
+                    className="flex items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] pb-3"
                   >
                     <div className="flex items-center gap-2.5">
                       <img
                         src="/icon.svg"
                         alt="in.torma"
-                        className="size-8 rounded-md border border-[var(--border)]"
+                        className="size-8 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)]"
                       />
                       <div>
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">
+                        <p className="text-xs font-semibold text-[var(--v2-text-base)]">
                           in.torma Studio
                         </p>
-                        <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                        <p className="font-mono text-[10px] text-[var(--v2-text-faint)]">
                           display: standalone
                         </p>
                       </div>
                     </div>
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
-                      <span className="size-1.5 rounded-full bg-[var(--text-primary)]" />
+                    <span className="inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2 py-0.5 font-mono text-[10px] text-[var(--v2-success-fg)]">
                       Siap pasang
                     </span>
                   </div>
 
                   <div
                     data-device-item
-                    className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)]"
+                    className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)]"
                   >
                     <AppLink
                       href="/order"
-                      className="bg-[var(--bg-subtle)] p-3.5 transition-colors hover:bg-[var(--surface-hover)]"
+                      className="bg-[var(--v2-bg-base)] p-3.5 transition-colors hover:bg-[var(--v2-bg-layer-02)]"
                     >
-                      <Zap className="size-4 text-[var(--text-primary)]" />
-                      <p className="mt-2 text-xs font-semibold">Order cepat</p>
-                      <p className="text-[11px] text-[var(--text-muted)]">18 layanan &amp; harga otomatis</p>
+                      <Zap className="size-4 text-[var(--v2-text-accent)]" />
+                      <p className="mt-2 text-xs font-semibold text-[var(--v2-text-base)]">Order cepat</p>
+                      <p className="text-[11px] text-[var(--v2-text-faint)]">18 layanan &amp; harga otomatis</p>
                     </AppLink>
                     <AppLink
                       href="/lacak"
-                      className="bg-[var(--bg-subtle)] p-3.5 transition-colors hover:bg-[var(--surface-hover)]"
+                      className="bg-[var(--v2-bg-base)] p-3.5 transition-colors hover:bg-[var(--v2-bg-layer-02)]"
                     >
-                      <ShieldCheck className="size-4 text-[var(--text-primary)]" />
-                      <p className="mt-2 text-xs font-semibold">Lacak &amp; nota</p>
-                      <p className="text-[11px] text-[var(--text-muted)]">Pohon progres &amp; bukti bayar</p>
+                      <ShieldCheck className="size-4 text-[var(--v2-success-fg)]" />
+                      <p className="mt-2 text-xs font-semibold text-[var(--v2-text-base)]">Lacak &amp; nota</p>
+                      <p className="text-[11px] text-[var(--v2-text-faint)]">Pohon progres &amp; bukti bayar</p>
                     </AppLink>
                   </div>
 
                   <div
                     data-device-item
-                    className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3"
+                    className="flex items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-4 py-3"
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
@@ -288,14 +291,14 @@ export function DownloadPage() {
           <div className="shell py-8 md:py-12">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="eyebrow">Panduan perangkat</p>
-                <h2 className="display-3 mt-3">Pilih perangkatmu untuk langkah pemasangan.</h2>
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">Panduan perangkat</p>
+                <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">Pilih perangkatmu untuk langkah pemasangan.</h2>
               </div>
 
               <div
                 role="tablist"
                 aria-label="Pilih platform perangkat"
-                className="-mx-1 flex flex-wrap items-center gap-2 px-1 pb-1"
+                className="flex flex-wrap items-center gap-1 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-0.5"
               >
                 {PLATFORM_TABS.map(({ id, label, Icon }) => {
                   const active = selectedPlatform === id;
@@ -305,9 +308,12 @@ export function DownloadPage() {
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      data-active={active}
                       onClick={() => setSelectedPlatform(id)}
-                      className="chip comfort-target"
+                      className={`comfort-target inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                          : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                      }`}
                     >
                       <Icon className="size-3.5" />
                       <span>{label}</span>

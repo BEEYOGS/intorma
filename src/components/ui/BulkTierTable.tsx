@@ -18,13 +18,13 @@ export function BulkTierTable({
   if (rows.length === 0) return null;
 
   return (
-    <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
+    <div className="space-y-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
           Simulasi harga makin banyak makin hemat
         </p>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {rows.map((row) => {
           const isActive = activeQty === row.qty;
           return (
@@ -32,23 +32,23 @@ export function BulkTierTable({
               key={row.qty}
               type="button"
               onClick={() => onSelectQty?.(row.qty)}
-              className={`comfort-target flex flex-col items-start rounded-md border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+              className={`comfort-target flex flex-col items-start rounded-[6px] border-[0.5px] px-2.5 py-2 text-left transition-colors duration-150 ease-[var(--ease-out-console)] cursor-pointer ${
                 isActive
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                  : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
+                  ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/60'
+                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] hover:border-[var(--v2-border-strong)]'
               }`}
             >
               <div className="flex w-full items-center justify-between gap-1">
-                <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
+                <span className="font-mono text-xs font-semibold tabular-nums text-[var(--v2-text-base)]">
                   {row.qty} {unitLabel}
                 </span>
                 {row.savingsPercent > 0 && (
-                  <span className="rounded-full bg-[var(--success)]/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--success-fg)]">
+                  <span className="rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-1.5 py-0.5 font-mono text-[9px] font-semibold tabular-nums text-[var(--v2-success-fg)]">
                     -{row.savingsPercent}%
                   </span>
                 )}
               </div>
-              <span className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+              <span className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-muted)]">
                 {rupiah(row.unitPrice)}/{unitLabel}
               </span>
             </button>

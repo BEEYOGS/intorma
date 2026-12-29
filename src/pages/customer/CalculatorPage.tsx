@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, MessageCircle, Minus, Plus, Sparkles } from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
-import { useApp } from '../../lib/router';
+import { AppLink, useApp } from '../../lib/router';
 import {
   calculateQuote,
   clampCountInput,
@@ -15,7 +15,6 @@ import { formatQty, rupiah, waHref } from '../../lib/format';
 import { FormField, Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { ServiceCombobox } from '../../components/ui/ServiceCombobox';
-import { GeistSection } from '../../components/ui/GeistGrid';
 import type { QuoteSelection } from '../../lib/types';
 import { AnimatedRupiah } from '../../components/ui/AnimatedRupiah';
 import { AreaPreview } from '../../components/ui/AreaPreview';
@@ -172,36 +171,38 @@ export function CalculatorPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-          <div className="shell relative py-10 md:py-14">
-            <p className="eyebrow">Kalkulator biaya</p>
-            <h1 className="display-2 mt-3 max-w-3xl text-balance">
-              Hitung estimasi cetak &amp; desain{' '}
-              <span className="text-gradient-brand">sebelum memesan.</span>
+        <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell py-6 md:py-7">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+              <AppLink href="/" className="hover:text-[var(--v2-text-base)]">
+                Beranda
+              </AppLink>
+              <span aria-hidden="true">/</span>
+              <span className="text-[var(--v2-text-muted)]">Kalkulator</span>
+            </nav>
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+              Kalkulator biaya
             </h1>
-            <p className="lede mt-4 max-w-2xl">
-              Pilih layanan, atur ukuran atau jumlah, lalu lihat rincian perhitungan harga secara
-              langsung tanpa biaya tersembunyi.
+            <p className="mt-1 max-w-2xl text-[13px] leading-5 text-[var(--v2-text-muted)]">
+              Pilih layanan, atur ukuran atau jumlah, lalu lihat rincian harga langsung tanpa biaya tersembunyi.
             </p>
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)] pb-24 md:pb-0">
+        <section className="bg-[var(--v2-bg-base)] pb-24 md:pb-0">
           <div className="shell py-8 md:py-10">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Configuration Panel */}
-              <div className="space-y-4 lg:col-span-7">
-                <div className="card space-y-5 p-5 md:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs text-[var(--text-muted)]">Bingung pilih bahan?</span>
+              <div className="min-w-0 space-y-4 lg:col-span-7">
+                <div className="space-y-5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 sm:p-5 md:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3">
+                    <span className="font-mono text-[11px] text-[var(--v2-text-faint)]">Konfigurasi spesifikasi</span>
                     <button
                       type="button"
                       onClick={() => setGuideOpen(true)}
-                      className="chip comfort-target cursor-pointer"
+                      className="comfort-target inline-flex h-8 items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 font-mono text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer"
                     >
-                      <Sparkles aria-hidden="true" className="size-3.5 text-[var(--accent-on-soft)]" />
+                      <Sparkles aria-hidden="true" className="size-3 text-[var(--v2-text-accent)]" />
                       <span>Panduan pilih bahan</span>
                     </button>
                   </div>
@@ -250,17 +251,17 @@ export function CalculatorPage() {
                   {service.pricing_model === 'area' && (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs text-[var(--text-muted)]">Ukuran umum</span>
+                        <span className="font-mono text-[11px] text-[var(--v2-text-faint)]">Ukuran umum</span>
                         <button
                           type="button"
                           onClick={handleSwapSize}
                           aria-label="Tukar lebar dan tinggi"
-                          className="comfort-target flex size-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="comfort-target flex size-8 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                         >
                           <ArrowLeftRight className="size-3.5" />
                         </button>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {SIZE_PRESETS.map(([w, h]) => {
                           const active = widthCm === String(w) && heightCm === String(h);
                           return (
@@ -272,8 +273,11 @@ export function CalculatorPage() {
                                 setWidthCm(String(w));
                                 setHeightCm(String(h));
                               }}
-                              data-active={active}
-                              className="chip comfort-target font-mono tabular-nums"
+                              className={`comfort-target inline-flex h-8 items-center rounded-[4px] border-[0.5px] px-2.5 font-mono text-[11px] tabular-nums transition-colors cursor-pointer ${
+                                active
+                                  ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]'
+                                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
+                              }`}
                             >
                               {w}×{h}
                             </button>
@@ -306,7 +310,7 @@ export function CalculatorPage() {
                             )
                           }
                           aria-label="Kurangi jumlah"
-                          className="comfort-target flex size-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                         >
                           <Minus className="size-4" />
                         </button>
@@ -317,7 +321,7 @@ export function CalculatorPage() {
                           max={service.max_qty}
                           value={qty}
                           onChange={(e) => setQty(e.target.value)}
-                          className="font-mono text-center"
+                          className="font-mono text-center tabular-nums"
                         />
                         <button
                           type="button"
@@ -327,7 +331,7 @@ export function CalculatorPage() {
                             )
                           }
                           aria-label="Tambah jumlah"
-                          className="comfort-target flex size-10 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                         >
                           <Plus className="size-4" />
                         </button>
@@ -384,13 +388,13 @@ export function CalculatorPage() {
                       : [];
 
                     return (
-                      <div key={group.code} className="space-y-2.5 border-t border-[var(--border)] pt-5">
+                      <div key={group.code} className="space-y-2.5 border-t-[0.5px] border-[var(--v2-border-muted)] pt-5">
                         <div>
-                          <p className="text-sm font-medium text-[var(--text-primary)]">
+                          <p className="text-[13px] font-medium text-[var(--v2-text-base)]">
                             {group.label}
                           </p>
                           {group.help && (
-                            <p className="text-xs text-[var(--text-muted)] mt-0.5">{group.help}</p>
+                            <p className="mt-0.5 text-xs text-[var(--v2-text-faint)]">{group.help}</p>
                           )}
                         </div>
 
@@ -400,10 +404,10 @@ export function CalculatorPage() {
                             return (
                               <label
                                 key={opt.code}
-                                className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
+                                className={`comfort-target flex items-center justify-between gap-3 rounded-[6px] border-[0.5px] px-3.5 py-2.5 text-[13px] cursor-pointer transition-colors duration-150 ease-[var(--ease-out-console)] ${
                                   isChecked
-                                    ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/8 text-[var(--text-primary)]'
-                                    : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                                    ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/60 text-[var(--v2-text-base)]'
+                                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                                 }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
@@ -416,11 +420,11 @@ export function CalculatorPage() {
                                         ? handleSingleSelect(group.code, opt.code)
                                         : handleMultiToggle(group.code, opt.code)
                                     }
-                                    className="shrink-0 accent-[var(--accent)]"
+                                    className="shrink-0 accent-[var(--v2-bg-accent)]"
                                   />
                                   <span className="leading-snug">{opt.label}</span>
                                 </div>
-                                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] shrink-0">
+                                <span className={`font-mono text-[11px] tabular-nums shrink-0 ${isChecked ? 'text-[var(--v2-text-accent)]' : 'text-[var(--v2-text-faint)]'}`}>
                                   {optionPriceLabel(service, opt)}
                                 </span>
                               </label>
@@ -445,38 +449,40 @@ export function CalculatorPage() {
               </div>
 
               {/* Right Sticky Quote Result */}
-              <div className="lg:col-span-5">
-                <div className="card sticky top-[calc(var(--header-h)+1rem)] space-y-5 p-5 md:p-6">
-                  <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
-                    <div>
-                      <p className="eyebrow">Estimasi rincian</p>
-                      <h2 className="mt-1 font-display text-lg font-semibold tracking-tight">
+              <div className="min-w-0 lg:col-span-5">
+                <div className="sticky top-[calc(var(--header-h)+1rem)] space-y-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 sm:p-5 md:p-6">
+                  <div className="flex items-start justify-between gap-4 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3.5">
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                        Estimasi rincian
+                      </p>
+                      <h2 className="mt-1 truncate text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                         {service.name}
                       </h2>
                     </div>
-                    <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] shrink-0">
+                    <span className="shrink-0 rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 py-1 font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                       ± {service.days} hari
                     </span>
                   </div>
 
                   {quote?.error ? (
-                    <p role="alert" className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3 text-sm text-[var(--danger)]">
+                    <p role="alert" className="rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3 text-xs text-[var(--v2-danger-fg)]">
                       {quote.error}
                     </p>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2.5">
                       {quote?.lines.map((line, i) => (
                         <div
                           key={i}
-                          className="flex items-start justify-between gap-4 text-sm"
+                          className="flex items-start justify-between gap-4 text-[13px]"
                         >
                           <div className="min-w-0">
-                            <p className="text-[var(--text-primary)]">{line.label}</p>
+                            <p className="text-[var(--v2-text-base)]">{line.label}</p>
                             {line.detail && (
-                              <p className="font-mono text-xs text-[var(--text-muted)]">{line.detail}</p>
+                              <p className="font-mono text-[11px] text-[var(--v2-text-faint)]">{line.detail}</p>
                             )}
                           </div>
-                          <span className="font-mono tabular-nums text-[var(--text-primary)] shrink-0">
+                          <span className="font-mono text-[12px] tabular-nums text-[var(--v2-text-base)] shrink-0">
                             {rupiah(line.amount)}
                           </span>
                         </div>
@@ -484,17 +490,17 @@ export function CalculatorPage() {
                     </div>
                   )}
 
-                  <div className="border-t border-[var(--border)] pt-4">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-sm font-medium text-[var(--text-secondary)]">
+                  <div className="border-t-[0.5px] border-[var(--v2-border-muted)] pt-3.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-[13px] font-medium text-[var(--v2-text-muted)]">
                         Total Estimasi
                       </span>
-                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]">
+                      <span className="font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[var(--v2-text-base)]">
                         <AnimatedRupiah value={quote?.price ?? null} />
                       </span>
                     </div>
                     {summaryPriceNote && (
-                      <p className="mt-2 text-xs leading-relaxed text-[var(--text-muted)]">
+                      <p className="mt-2 text-xs leading-relaxed text-[var(--v2-text-faint)]">
                         {summaryPriceNote}
                       </p>
                     )}
@@ -514,15 +520,16 @@ export function CalculatorPage() {
                     <ArrowRight className="size-4" />
                   </Button>
 
-                  <button
-                    type="button"
-                    className="btn btn-outline btn-lg w-full"
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    className="w-full"
                     disabled={Boolean(quote?.error)}
                     onClick={handleShareWA}
                   >
                     <MessageCircle aria-hidden="true" className="size-4" />
                     <span>Kirim rincian ke WhatsApp</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -533,14 +540,14 @@ export function CalculatorPage() {
       {/* Sticky Mobile Quote & CTA Bar */}
       <div
         data-testid="calc-mobile-cta-bar"
-        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl md:hidden"
+        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t-[0.5px] border-[var(--v2-border-muted)] bg-[#080808]/95 px-4 py-2.5 backdrop-blur-xl md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
               Estimasi
             </p>
-            <p className="truncate font-mono text-base font-semibold tabular-nums text-[var(--accent)]">
+            <p className="truncate font-mono text-base font-semibold tabular-nums text-[var(--v2-text-base)]">
               {quote?.error ? 'Cek input' : <AnimatedRupiah value={quote?.price ?? null} />}
             </p>
           </div>
@@ -550,7 +557,7 @@ export function CalculatorPage() {
               onClick={handleShareWA}
               disabled={Boolean(quote?.error)}
               aria-label="Kirim rincian estimasi ke WhatsApp"
-              className="comfort-target inline-flex size-11 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] disabled:opacity-40 cursor-pointer"
+              className="comfort-target inline-flex size-10 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-bg-button-neutral-hover)] disabled:opacity-40 cursor-pointer"
             >
               <MessageCircle aria-hidden="true" className="size-4" />
             </button>

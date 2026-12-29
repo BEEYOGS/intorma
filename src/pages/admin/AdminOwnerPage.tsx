@@ -60,20 +60,24 @@ function Metric({
 }) {
   const toneClass =
     tone === 'danger'
-      ? 'text-[var(--danger-fg)]'
+      ? 'text-[var(--v2-danger-fg)]'
       : tone === 'warn'
-        ? 'text-[var(--warning-fg)]'
+        ? 'text-[var(--v2-warning-fg)]'
         : tone === 'ok'
-          ? 'text-[var(--success-fg)]'
-          : 'text-[var(--text-primary)]';
+          ? 'text-[var(--v2-success-fg)]'
+          : 'text-[var(--v2-text-base)]';
   return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 transition-colors hover:border-[var(--border-strong)]">
+    <div className="bg-[var(--v2-bg-layer-01)] p-4 transition-colors hover:bg-[#1e1e1e]">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">{label}</p>
-        <Icon className="size-3.5 text-[var(--text-muted)]" />
+        <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+          {label}
+        </p>
+        <Icon className="size-3.5 text-[var(--v2-text-faint)]" />
       </div>
-      <p className={cx('mt-2 font-display text-2xl font-medium tracking-[-0.03em] tabular-nums', toneClass)}>{value}</p>
-      <p className="mt-1 text-[11px] text-[var(--text-muted)]">{hint}</p>
+      <p className={cx('mt-2 font-mono text-xl font-semibold tracking-[-0.02em] tabular-nums', toneClass)}>
+        {value}
+      </p>
+      <p className="mt-1 text-[11px] text-[var(--v2-text-muted)]">{hint}</p>
     </div>
   );
 }
@@ -208,41 +212,35 @@ export function AdminOwnerPage() {
       ) : error ? (
         <ErrorState title="Gagal memuat ruang pemilik" description={error} onRetry={() => void reload()} />
       ) : (
-        <div className="space-y-5">
-          {/* Executive Hero Band (Geist × Nyx × in.torma ) */}
-          <section className="relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/80 to-transparent"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.06),transparent_65%)]"
-            />
-            <div className="relative border-b border-[var(--border)] p-5 sm:p-6">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                    <span className="size-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                    Ringkasan Pemilik · Singkawang
-                  </p>
-                  <h2 className="mt-2 font-display text-2xl font-medium tracking-[-0.04em] sm:text-4xl">
-                    {greeting(hour)}, <span className="text-[var(--text-muted)]">Yogi.</span>
-                  </h2>
-                  <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)]">
-                    Pantau omzet 30 hari, antrean produksi, verifikasi desain, QC, dan sinyal kritis dalam satu layar.
-                  </p>
-                </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-right">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Omzet 30 hari</p>
-                  <p className="mt-1 font-display text-2xl font-semibold tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">{rupiah(monthMetrics.revenue)}</p>
-                  <p className="mt-0.5 font-mono text-[10px] text-[var(--success-fg)]">
-                    {monthMetrics.paidCount} lunas · avg {rupiah(monthMetrics.avgPrice)}
-                  </p>
-                </div>
+        <div className="space-y-4">
+          {/* Executive Summary + Hairline KPI Grid (layered #1a1a1a on #111111) */}
+          <section className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--v2-border-muted)] p-5">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+                  Ringkasan Pemilik · Singkawang
+                </p>
+                <h2 className="mt-1.5 text-xl font-semibold tracking-[-0.025em] text-[var(--v2-text-base)] sm:text-2xl">
+                  {greeting(hour)}, <span className="text-[var(--v2-text-muted)]">Yogi.</span>
+                </h2>
+                <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                  Omzet 30 hari, antrean produksi, verifikasi desain, QC, dan sinyal risiko dalam satu layar.
+                </p>
+              </div>
+              <div className="rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-4 py-3 text-right">
+                <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+                  Omzet 30 hari
+                </p>
+                <p className="mt-1 font-mono text-2xl font-semibold tracking-[-0.03em] tabular-nums text-[var(--v2-text-base)]">
+                  {rupiah(monthMetrics.revenue)}
+                </p>
+                <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[var(--v2-success-fg)]">
+                  {monthMetrics.paidCount} lunas · avg {rupiah(monthMetrics.avgPrice)}
+                </p>
               </div>
             </div>
-            <div className="relative grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+
+            <div className="grid grid-cols-1 gap-px bg-[var(--v2-border-muted)] sm:grid-cols-2 xl:grid-cols-4">
               <Metric label="Pesanan aktif" value={String(allMetrics.activeCount + allMetrics.waitingCount)} hint={allMetrics.waitingCount + ' menunggu · ' + allMetrics.activeCount + ' dikerjakan'} icon={ClipboardList} />
               <Metric label="Belum dibayar" value={rupiah(allMetrics.unpaidAmount)} hint={allMetrics.unpaidCount + ' invoice terbuka'} icon={Wallet} tone={allMetrics.unpaidCount > 0 ? 'warn' : 'ok'} />
               <Metric label="Cek desain" value={String(design.verifikasi)} hint={design.revisi + ' revisi · ' + design.siap + ' siap produksi'} icon={PenTool} tone={design.revisi > 0 ? 'danger' : design.verifikasi > 0 ? 'warn' : 'ok'} />
@@ -255,33 +253,55 @@ export function AdminOwnerPage() {
           </section>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
+            <section className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
+              <div className="flex items-center justify-between gap-3 border-b border-[var(--v2-border-muted)] px-5 py-3.5">
                 <div>
-                  <h2 className="text-sm font-semibold tracking-tight">Fokus hari ini</h2>
-                  <p className="text-[11px] text-[var(--text-muted)]">Diurutkan dari yang paling berisiko.</p>
+                  <h2 className="text-[13px] font-semibold tracking-tight text-[var(--v2-text-base)]">
+                    Fokus hari ini
+                  </h2>
+                  <p className="text-[11px] text-[var(--v2-text-faint)]">
+                    Diurutkan dari risiko tertinggi.
+                  </p>
                 </div>
-                <span className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">{focus.length}</span>
+                <span className="oc-tag tabular-nums">{focus.length}</span>
               </div>
               {focus.length === 0 ? (
-                <div className="p-6 text-center">
-                  <CheckCircle2 aria-hidden="true" className="mx-auto size-6 text-[var(--success)]" />
-                  <p className="mt-2 text-sm font-medium">Semua terkendali.</p>
-                  <p className="text-xs text-[var(--text-muted)]">Tidak ada revisi, QC rework, deadline lewat, atau stok kritis.</p>
+                <div className="p-8 text-center">
+                  <CheckCircle2 aria-hidden="true" className="mx-auto size-5 text-[var(--v2-success-fg)]" />
+                  <p className="mt-2 text-[13px] font-medium text-[var(--v2-text-base)]">Semua terkendali.</p>
+                  <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">
+                    Tidak ada revisi, QC rework, deadline lewat, atau stok kritis.
+                  </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-[var(--border)] ">
+                <ul className="divide-y divide-[var(--v2-border-muted)]">
                   {focus.map((item) => (
                     <li key={item.title + item.detail}>
-                      <AppLink href={item.href} className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-[var(--surface-hover)]">
-                        <span className={cx('mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md ', item.tone === 'danger' ? 'bg-[var(--danger)]/15 text-[var(--danger-fg)]' : item.tone === 'warn' ? 'bg-[var(--warning)]/15 text-[var(--warning-fg)]' : 'bg-[var(--info)]/15 text-[var(--info-fg)]')}>
+                      <AppLink
+                        href={item.href}
+                        className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-[var(--v2-row-hover)]"
+                      >
+                        <span
+                          className={cx(
+                            'mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-[4px] border-[0.5px]',
+                            item.tone === 'danger'
+                              ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
+                              : item.tone === 'warn'
+                                ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                                : 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]',
+                          )}
+                        >
                           <AlertTriangle aria-hidden="true" className="size-3.5" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-xs font-medium">{item.title}</span>
-                          <span className="block truncate text-[11px] text-[var(--text-muted)]">{item.detail}</span>
+                          <span className="block truncate text-xs font-medium text-[var(--v2-text-base)]">
+                            {item.title}
+                          </span>
+                          <span className="block truncate text-[11px] text-[var(--v2-text-muted)]">
+                            {item.detail}
+                          </span>
                         </span>
-                        <ArrowUpRight aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-[var(--text-muted)]" />
+                        <ArrowUpRight aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-[var(--v2-text-faint)]" />
                       </AppLink>
                     </li>
                   ))}
@@ -289,93 +309,143 @@ export function AdminOwnerPage() {
               )}
             </section>
 
-            <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-3.5">
+            <section className="flex flex-col overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
+              <div className="flex items-center justify-between gap-3 border-b border-[var(--v2-border-muted)] px-5 py-3.5">
                 <div>
-                  <h2 className="text-sm font-semibold tracking-tight">Agenda nasional</h2>
-                  <p className="text-[11px] text-[var(--text-muted)]">Siapkan stok &amp; template lebih awal.</p>
+                  <h2 className="text-[13px] font-semibold tracking-tight text-[var(--v2-text-base)]">
+                    Agenda nasional
+                  </h2>
+                  <p className="text-[11px] text-[var(--v2-text-faint)]">
+                    Siapkan stok &amp; template lebih awal.
+                  </p>
                 </div>
-                <CalendarDays aria-hidden="true" className="size-4 text-[var(--text-muted)]" />
+                <CalendarDays aria-hidden="true" className="size-4 text-[var(--v2-text-faint)]" />
               </div>
               {events.length === 0 ? (
-                <p className="p-5 text-xs text-[var(--text-muted)]">Tidak ada kampanye dalam periode persiapan.</p>
+                <p className="p-5 text-xs text-[var(--v2-text-muted)]">Tidak ada kampanye dalam periode persiapan.</p>
               ) : (
-                <ul className="divide-y divide-[var(--border)] ">
+                <ul className="divide-y divide-[var(--v2-border-muted)]">
                   {events.map((event) => (
                     <li key={event.id} className="px-5 py-3">
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="truncate text-xs font-medium">{event.name}</p>
-                        <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">H-{daysUntil(event, now)}</span>
+                        <p className="truncate text-xs font-medium text-[var(--v2-text-base)]">{event.name}</p>
+                        <span className="oc-tag shrink-0 tabular-nums">H-{daysUntil(event, now)}</span>
                       </div>
-                      <p className="mt-0.5 truncate text-[11px] text-[var(--text-muted)]">{formatEventDate(event)} · {event.angle}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-[var(--v2-text-muted)]">
+                        {formatEventDate(event)} · {event.angle}
+                      </p>
                     </li>
                   ))}
                 </ul>
               )}
-              <div className="border-t border-[var(--border)] px-5 py-3">
-                <AppLink href="/admin/kalender" className="text-xs font-medium text-[var(--accent)] hover:underline">Buka kalender kampanye →</AppLink>
+              <div className="mt-auto border-t border-[var(--v2-border-muted)] px-5 py-3">
+                <AppLink
+                  href="/admin/kalender"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--v2-text-muted)] transition-colors hover:text-[var(--v2-text-base)]"
+                >
+                  <span>Buka kalender kampanye</span>
+                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                </AppLink>
               </div>
             </section>
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-              <div className="flex items-center gap-2">
-                <TrendingUp aria-hidden="true" className="size-4 text-[var(--success-fg)]" />
-                <h2 className="text-sm font-semibold tracking-tight">Kesehatan studio</h2>
+            <section className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5">
+              <div className="flex items-center gap-2 border-b border-[var(--v2-border-muted)] pb-3">
+                <TrendingUp aria-hidden="true" className="size-3.5 text-[var(--v2-success-fg)]" />
+                <h2 className="text-[13px] font-semibold tracking-tight text-[var(--v2-text-base)]">
+                  Kesehatan studio
+                </h2>
               </div>
-              <dl className="mt-4 space-y-2.5 text-xs">
-                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Completion rate</dt><dd className="font-mono tabular-nums">{allMetrics.completionRate}%</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Pesanan selesai</dt><dd className="font-mono tabular-nums">{allMetrics.doneCount}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Rata-rata nilai</dt><dd className="font-mono tabular-nums">{rupiah(allMetrics.avgPrice)}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Desain siap</dt><dd className="font-mono tabular-nums">{design.siap}/{design.total}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Tim lapangan</dt><dd className="font-mono tabular-nums">{design.fieldAktif} tugas</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-[var(--text-muted)]">Stok kritis</dt><dd className={cx('font-mono tabular-nums', lowStock.length > 0 ? 'text-[var(--danger-fg)]' : '')}>{lowStock.length} bahan</dd></div>
+              <dl className="mt-3 divide-y divide-[var(--v2-border-muted)] text-xs">
+                <div className="flex justify-between gap-2 py-2"><dt className="text-[var(--v2-text-muted)]">Completion rate</dt><dd className="font-mono tabular-nums text-[var(--v2-text-base)]">{allMetrics.completionRate}%</dd></div>
+                <div className="flex justify-between gap-2 py-2"><dt className="text-[var(--v2-text-muted)]">Pesanan selesai</dt><dd className="font-mono tabular-nums text-[var(--v2-text-base)]">{allMetrics.doneCount}</dd></div>
+                <div className="flex justify-between gap-2 py-2"><dt className="text-[var(--v2-text-muted)]">Rata-rata nilai</dt><dd className="font-mono tabular-nums text-[var(--v2-text-base)]">{rupiah(allMetrics.avgPrice)}</dd></div>
+                <div className="flex justify-between gap-2 py-2"><dt className="text-[var(--v2-text-muted)]">Desain siap</dt><dd className="font-mono tabular-nums text-[var(--v2-text-base)]">{design.siap}/{design.total}</dd></div>
+                <div className="flex justify-between gap-2 py-2"><dt className="text-[var(--v2-text-muted)]">Tim lapangan</dt><dd className="font-mono tabular-nums text-[var(--v2-text-base)]">{design.fieldAktif} tugas</dd></div>
+                <div className="flex justify-between gap-2 py-2"><dt className="text-[var(--v2-text-muted)]">Stok kritis</dt><dd className={cx('font-mono tabular-nums', lowStock.length > 0 ? 'text-[var(--v2-danger-fg)]' : 'text-[var(--v2-text-base)]')}>{lowStock.length} bahan</dd></div>
               </dl>
             </section>
 
-            <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-              <div className="flex items-center gap-2">
-                <Clock3 aria-hidden="true" className="size-4 text-[var(--text-muted)]" />
-                <h2 className="text-sm font-semibold tracking-tight">Aktivitas terakhir</h2>
+            <section className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5">
+              <div className="flex items-center gap-2 border-b border-[var(--v2-border-muted)] pb-3">
+                <Clock3 aria-hidden="true" className="size-3.5 text-[var(--v2-text-faint)]" />
+                <h2 className="text-[13px] font-semibold tracking-tight text-[var(--v2-text-base)]">
+                  Aktivitas terakhir
+                </h2>
               </div>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-3 divide-y divide-[var(--v2-border-muted)]">
                 {(data?.audits ?? []).slice(0, 6).map((entry) => (
-                  <li key={entry.id} className="text-xs">
-                    <p className="truncate text-[var(--text-secondary)]">{maskPhonesInText(entry.detail)}</p>
-                    <p className="font-mono text-[10px] text-[var(--text-muted)]">{entry.actor} · {tanggalJam(entry.created_at)}</p>
+                  <li key={entry.id} className="py-2 text-xs">
+                    <p className="truncate text-[var(--v2-text-base)]">{maskPhonesInText(entry.detail)}</p>
+                    <p className="mt-0.5 font-mono text-[10px] text-[var(--v2-text-faint)]">
+                      {entry.actor} · {tanggalJam(entry.created_at)}
+                    </p>
                   </li>
                 ))}
-                {(data?.audits ?? []).length === 0 && <li className="text-xs text-[var(--text-muted)]">Belum ada aktivitas.</li>}
+                {(data?.audits ?? []).length === 0 && (
+                  <li className="py-2 text-xs text-[var(--v2-text-muted)]">Belum ada aktivitas.</li>
+                )}
               </ul>
             </section>
 
-            <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5">
-              <div className="flex items-center gap-2">
-                <Crown aria-hidden="true" className="size-4 text-[var(--accent)]" />
-                <h2 className="text-sm font-semibold tracking-tight">Aksi cepat</h2>
+            <section className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5">
+              <div className="flex items-center gap-2 border-b border-[var(--v2-border-muted)] pb-3">
+                <Crown aria-hidden="true" className="size-3.5 text-[var(--v2-text-base)]" />
+                <h2 className="text-[13px] font-semibold tracking-tight text-[var(--v2-text-base)]">
+                  Aksi cepat
+                </h2>
               </div>
-              <div className="mt-4 grid gap-1.5">
-                <AppLink href="/admin/pengaturan/control-center" className="flex items-center gap-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-3 py-2 text-xs font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--on-accent)]"><Crown className="size-3.5" /> Pusat Kebijakan &amp; UMK</AppLink>
-                <AppLink href="/admin/penagihan" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><Wallet className="size-3.5 text-[var(--accent)]" /> Piutang &amp; Penagihan</AppLink>
-                <AppLink href="/admin/hr" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><UsersRound className="size-3.5" /> HR &amp; Payroll</AppLink>
-                <AppLink href="/admin/aset-training" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><Boxes className="size-3.5" /> Kas, Aset &amp; Training</AppLink>
-                <AppLink href="/admin/rules-spk" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><Layers3 className="size-3.5" /> Multi-SPK &amp; Aturan</AppLink>
-                <AppLink href="/admin/insiden" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><AlertTriangle className="size-3.5" /> Insiden &amp; Masalah</AppLink>
-                <AppLink href="/admin/studio" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><PenTool className="size-3.5" /> Verifikasi desain &amp; SPK</AppLink>
-                <AppLink href="/admin" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><ClipboardList className="size-3.5" /> Pesanan &amp; produksi</AppLink>
-                <AppLink href="/admin/pengadaan" className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-hover)]"><ShoppingCart className="size-3.5" /> Buat PO restock</AppLink>
+              <div className="mt-3 grid gap-1.5">
+                <AppLink
+                  href="/admin/pengaturan/control-center"
+                  className="oc-btn oc-btn-primary h-9 w-full justify-between px-3 text-xs font-semibold"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Crown aria-hidden="true" className="size-3.5" />
+                    Pusat Kebijakan &amp; UMK
+                  </span>
+                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                </AppLink>
+                {(
+                  [
+                    { href: '/admin/penagihan', label: 'Piutang & Penagihan', icon: Wallet },
+                    { href: '/admin/hr', label: 'HR & Payroll', icon: UsersRound },
+                    { href: '/admin/aset-training', label: 'Kas, Aset & Training', icon: Boxes },
+                    { href: '/admin/rules-spk', label: 'Multi-SPK & Aturan', icon: Layers3 },
+                    { href: '/admin/insiden', label: 'Insiden & Masalah', icon: AlertTriangle },
+                    { href: '/admin/studio', label: 'Verifikasi desain & SPK', icon: PenTool },
+                    { href: '/admin', label: 'Pesanan & produksi', icon: ClipboardList },
+                    { href: '/admin/pengadaan', label: 'Buat PO restock', icon: ShoppingCart },
+                  ] as const
+                ).map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <AppLink
+                      key={item.href}
+                      href={item.href}
+                      className="flex min-h-9 items-center justify-between gap-2 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-3 text-xs font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Icon aria-hidden="true" className="size-3.5 text-[var(--v2-text-faint)]" />
+                        <span>{item.label}</span>
+                      </span>
+                      <ArrowUpRight aria-hidden="true" className="size-3 text-[var(--v2-text-faint)]" />
+                    </AppLink>
+                  );
+                })}
               </div>
             </section>
           </div>
 
           {upcoming.length > 0 && (
-            <section className="rounded-lg border border-[var(--warning)]/45 bg-[var(--warning)]/10 p-4">
-              <p className="flex items-center gap-2 text-sm font-semibold text-[var(--warning-fg)]">
-                <CalendarDays aria-hidden="true" className="size-4 text-[var(--warning)]" />
+            <section className="rounded-[6px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] p-4">
+              <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--v2-warning-fg)]">
+                <CalendarDays aria-hidden="true" className="size-4" />
                 {upcoming.length} momen kampanye dalam 30 hari
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--warning-fg)]/85">
+              <p className="mt-1 text-xs leading-relaxed text-[var(--v2-warning-fg)]">
                 Siapkan stok bahan, template desain, dan jadwal konten sekarang agar tidak bentrok dengan produksi reguler.
               </p>
             </section>

@@ -1,11 +1,59 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, Heart, ShoppingBag } from '../../components/ui/d2-icons';
+import {
+  ArrowRight,
+  Camera,
+  Check,
+  CreditCard,
+  Heart,
+  ImagePlus,
+  Package,
+  Palette,
+  Printer,
+  Shapes,
+  Shirt,
+  ShoppingBag,
+  Sparkles,
+  Sticker,
+} from '../../components/ui/d2-icons';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
-import { ServiceIllustration } from '../../components/ui/ServiceIllustration';
 import { useToast } from '../../components/ui/Toast';
 import { priceLabel } from '../../lib/pricing';
+import type { Service } from '../../lib/types';
+
+function serviceIcon(svc: Service): React.ComponentType<{ className?: string }> {
+  switch (svc.id) {
+    case 'logo':
+      return Shapes;
+    case 'poster':
+    case 'poster-a3':
+    case 'poster-a2':
+      return ImagePlus;
+    case 'feed':
+    case 'thumbnail':
+    case 'foto-produk':
+      return Camera;
+    case 'kemasan':
+      return Package;
+    case 'kartu-nama':
+    case 'id-card':
+    case 'kartu-pos':
+      return CreditCard;
+    case 'stiker-vinyl':
+    case 'stiker-label':
+      return Sticker;
+    case 'kaos-dtf':
+      return Shirt;
+    case 'spanduk-flexi':
+    case 'x-banner':
+      return Printer;
+    default:
+      if (svc.category === 'design') return Palette;
+      if (svc.category === 'print') return Printer;
+      return Sparkles;
+  }
+}
 
 export function FavoritesPage() {
   const { bootstrap, favorites, toggleFavorite, cart, addToCart } = useApp();
@@ -33,156 +81,152 @@ export function FavoritesPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="shell relative py-10 md:py-14">
-            <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-              <div className="max-w-2xl">
-                <p className="eyebrow">Favorit saya</p>
-                <h1 className="display-2 mt-3 text-balance">
-                  Simpan yang menarik, <span className="text-gradient-brand">pesan saat siap.</span>
-                </h1>
-                <p className="lede mt-4">
-                  Layanan yang kamu tandai dengan hati dari katalog. Favorit tersimpan di perangkat
-                  ini, jadi tetap ada saat kamu kembali.
-                </p>
-              </div>
-              {services.length > 0 && (
-                <button type="button" onClick={handleAddAll} className="btn btn-outline shrink-0">
-                  <ShoppingBag aria-hidden="true" className="size-4" />
-                  <span>Semua ke keranjang</span>
-                </button>
-              )}
+        <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell flex flex-col gap-4 py-6 sm:flex-row sm:items-end sm:justify-between md:py-7">
+            <div className="max-w-2xl">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                <AppLink href="/" className="hover:text-[var(--v2-text-base)]">
+                  Beranda
+                </AppLink>
+                <span aria-hidden="true">/</span>
+                <span className="text-[var(--v2-text-muted)]">Favorit</span>
+              </nav>
+              <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+                Favorit saya
+              </h1>
+              <p className="mt-1 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                Layanan yang ditandai dari katalog, tersimpan di perangkat ini untuk dipesan nanti.
+              </p>
             </div>
+            {services.length > 0 && (
+              <button type="button" onClick={handleAddAll} className="oc-btn oc-btn-neutral h-10 shrink-0 px-3.5 text-xs">
+                <ShoppingBag aria-hidden="true" className="size-3.5" />
+                <span>Semua ke keranjang</span>
+              </button>
+            )}
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)]">
-          <div className="shell py-8 md:py-10">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
-                {services.length > 0
-                  ? String(services.length).padStart(2, '0') + ' layanan favorit'
-                  : 'Belum ada layanan favorit'}
+        <section className="shell py-6 pb-16 md:py-7">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+              {services.length > 0
+                ? String(services.length).padStart(2, '0') + ' layanan tersimpan'
+                : 'Belum ada layanan favorit'}
+            </p>
+            <AppLink
+              href="/katalog"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]"
+            >
+              <span>Jelajahi katalog</span>
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </AppLink>
+          </div>
+
+          {services.length === 0 ? (
+            <div className="flex flex-col items-center rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-6 py-14 text-center">
+              <span className="inline-flex size-10 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]">
+                <Heart aria-hidden="true" className="size-4" />
+              </span>
+              <h2 className="mt-4 text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
+                Daftar favorit masih kosong.
+              </h2>
+              <p className="mt-1.5 max-w-sm text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                Tekan ikon hati pada layanan di katalog untuk menyimpannya di sini.
               </p>
-              <AppLink
-                href="/katalog"
-                className="link-underline inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                <span>Jelajahi katalog</span>
+              <AppLink href="/katalog" className="oc-btn oc-btn-primary mt-5 h-10 px-4 text-xs font-semibold">
+                <span>Buka katalog</span>
                 <ArrowRight aria-hidden="true" className="size-3.5" />
               </AppLink>
             </div>
-
-            {services.length === 0 ? (
-              <div className="card flex flex-col items-center px-6 py-16 text-center">
-                <span className="inline-flex size-12 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-secondary)]">
-                  <Heart aria-hidden="true" className="size-5" />
-                </span>
-                <h2 className="mt-5 font-display text-xl font-semibold tracking-[-0.02em]">
-                  Daftar favorit masih kosong.
-                </h2>
-                <p className="mt-2 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
-                  Tekan ikon hati pada kartu layanan di katalog untuk menyimpannya di sini.
-                </p>
-                <AppLink href="/katalog" className="btn btn-primary btn-sm mt-6">
-                  <span>Buka katalog</span>
-                  <ArrowRight aria-hidden="true" className="size-3.5" />
-                </AppLink>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {services.map((service) => {
-                  const inCart = cart.some((item) => item.serviceId === service.id);
-                  const categoryLabel =
-                    service.category === 'design'
-                      ? 'Desain'
-                      : service.category === 'print'
-                        ? 'Cetak'
-                        : 'Konsultasi';
-                  return (
-                    <article
-                      key={service.id}
-                      className="group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--border-strong)]"
-                    >
-                      <div className="relative border-b border-[var(--border)] bg-[var(--bg-subtle)]">
-                        <AppLink
-                          href={'/order?layanan=' + service.id}
-                          aria-label={'Pesan ' + service.name}
-                          className="flex h-36 w-full items-center justify-center px-6"
-                        >
-                          <ServiceIllustration
-                            service={service}
-                            framed={false}
-                            className="h-28 w-full text-[var(--text-primary)]"
-                          />
-                        </AppLink>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {services.map((service) => {
+                const inCart = cart.some((item) => item.serviceId === service.id);
+                const Icon = serviceIcon(service);
+                const categoryLabel =
+                  service.category === 'design'
+                    ? 'Desain'
+                    : service.category === 'print'
+                      ? 'Cetak'
+                      : 'Konsultasi';
+                return (
+                  <article
+                    key={service.id}
+                    className="group flex h-full flex-col rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5 transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[#1e1e1e]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]">
+                          <Icon aria-hidden="true" className="size-4" />
+                        </span>
+                        <span className="oc-tag uppercase">{categoryLabel}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                          ±{service.days}h
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleRemove(service.id, service.name)}
                           aria-label={'Hapus ' + service.name + ' dari favorit'}
                           aria-pressed
-                          className="absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-primary)] backdrop-blur transition-colors hover:bg-[var(--surface-hover)]"
+                          className="relative inline-flex size-7 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-warning-fg)] transition-colors before:absolute before:-inset-2 before:content-[''] hover:bg-[var(--v2-sidebar-hover)]"
                         >
                           <Heart aria-hidden="true" className="size-3.5 [&_path]:fill-current" />
                         </button>
                       </div>
+                    </div>
 
-                      <div className="flex flex-1 flex-col p-5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="eyebrow">{categoryLabel}</span>
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
-                            ± {service.days} hari
-                          </span>
-                        </div>
-                        <h2 className="mt-3 font-display text-lg font-semibold tracking-[-0.02em]">
-                          {service.name}
-                        </h2>
-                        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                          {service.blurb}
-                        </p>
+                    <h2 className="mt-4 text-[15px] font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
+                      {service.name}
+                    </h2>
+                    <p className="mt-1.5 line-clamp-2 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                      {service.blurb}
+                    </p>
 
-                        <div className="mt-auto pt-5">
-                          <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-4">
-                            <span className="text-[11px] text-[var(--text-muted)]">Mulai dari</span>
-                            <span className="font-mono text-sm font-semibold tabular-nums">
-                              {priceLabel(service)}
-                            </span>
-                          </div>
-                          <div className="mt-3 flex items-center gap-2">
-                            <AppLink
-                              href={'/order?layanan=' + service.id}
-                              className="btn btn-primary btn-sm flex-1"
-                            >
-                              <span>Pesan</span>
-                              <ArrowRight aria-hidden="true" className="size-3.5" />
-                            </AppLink>
-                            <button
-                              type="button"
-                              onClick={() => handleAddToCart(service.id, service.name)}
-                              aria-label={'Tambah ' + service.name + ' ke keranjang'}
-                              aria-pressed={inCart}
-                              className={
-                                inCart
-                                  ? 'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
-                                  : 'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
-                              }
-                            >
+                    <div className="mt-auto pt-4">
+                      <div className="flex items-center justify-between gap-3 border-t border-[var(--v2-border-muted)] pt-3.5">
+                        <span className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">
+                          {priceLabel(service).replace(/^Mulai\s+/i, '')}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleAddToCart(service.id, service.name)}
+                            aria-label={'Tambah ' + service.name + ' ke keranjang'}
+                            aria-pressed={inCart}
+                            className={`oc-btn oc-btn-icon h-9 w-9 ${
+                              inCart
+                                ? 'oc-btn-neutral border-[var(--v2-border-strong)] text-[var(--v2-text-base)]'
+                                : 'oc-btn-neutral'
+                            }`}
+                          >
+                            {inCart ? (
+                              <Check aria-hidden="true" className="size-3.5" />
+                            ) : (
                               <ShoppingBag aria-hidden="true" className="size-3.5" />
-                            </button>
-                          </div>
+                            )}
+                          </button>
+                          <AppLink
+                            href={'/order?layanan=' + service.id}
+                            className="oc-btn oc-btn-primary h-9 px-3 text-xs font-semibold"
+                          >
+                            <span>Pesan</span>
+                            <ArrowRight aria-hidden="true" className="size-3.5" />
+                          </AppLink>
                         </div>
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 

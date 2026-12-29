@@ -108,7 +108,7 @@ function StudioQrisCard({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center gap-4 border-t border-[var(--bg)]/10 pt-4">
+      <div className="flex flex-col sm:flex-row items-center gap-4 border-t border-[var(--v2-border-muted)] pt-4">
         <div className="shrink-0 rounded-md bg-white p-2.5">
           <QRCodeSVG
             value={qrisPayload}
@@ -120,11 +120,11 @@ function StudioQrisCard({
           />
         </div>
         <div className="space-y-1.5 text-center sm:text-left min-w-0">
-          <p className="font-mono text-xs text-[var(--bg)]/60">Nominal Pembayaran</p>
-          <p className="font-mono text-lg font-semibold tabular-nums text-[var(--bg)]">
+          <p className="font-mono text-xs text-[var(--v2-text-muted)]">Nominal Pembayaran</p>
+          <p className="font-mono text-lg font-semibold tabular-nums text-[var(--v2-text-base)]">
             {amount != null ? rupiah(amount) : 'Sesuai nota'}
           </p>
-          <p className="text-[11px] leading-relaxed text-[var(--bg)]/60">
+          <p className="text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
             Scan via BCA Mobile, GoPay, OVO, Dana, atau ShopeePay, lalu kirim nama pengirim di bawah.
           </p>
         </div>
@@ -501,24 +501,32 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="shell relative py-10 md:py-14">
-            <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
+        <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell py-6 md:py-7">
+            <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-7">
-                <p className="eyebrow">Pelacakan pesanan</p>
-                <h1 className="display-2 mt-3 text-balance">
-                  Pantau progres &amp; <span className="text-gradient-brand">status pembayaran.</span>
+                <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                  <AppLink href="/" className="hover:text-[var(--v2-text-base)]">
+                    Beranda
+                  </AppLink>
+                  <span aria-hidden="true">/</span>
+                  <span className="text-[var(--v2-text-muted)]">Lacak</span>
+                </nav>
+                <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+                  Lacak pesanan
                 </h1>
+                <p className="mt-1 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                  Pantau progres produksi dan status pembayaran lewat kode <span className="font-mono">INT-…</span> atau nomor WhatsApp.
+                </p>
 
-                <form onSubmit={handleSearch} className="mt-7 flex flex-col gap-2 sm:flex-row">
+                <form onSubmit={handleSearch} className="mt-5 flex flex-col gap-2 sm:flex-row">
                   <div className="relative flex-1">
                     <label htmlFor="track-query" className="sr-only">
                       Kode pesanan atau nomor WhatsApp
                     </label>
                     <Search
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--v2-text-faint)]"
                     />
                     <input
                       id="track-query"
@@ -526,18 +534,17 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       value={lookupInput}
                       onChange={(e) => setLookupInput(e.target.value)}
                       placeholder="Kode INT-… atau nomor WhatsApp"
-                      className="field pl-10 pr-4"
+                      className="oc-input h-11 pl-10 pr-4 text-sm"
                     />
                   </div>
-                  <button type="submit" disabled={lookupLoading} className="btn btn-primary btn-lg">
+                  <button type="submit" disabled={lookupLoading} className="oc-btn oc-btn-primary h-11 shrink-0 px-5 text-xs font-semibold">
                     <span>{lookupLoading ? 'Mencari…' : 'Lacak pesanan'}</span>
-                    <ArrowRight aria-hidden="true" className="size-4" />
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
                   </button>
                 </form>
 
-                <p className="mt-3 max-w-2xl text-xs leading-relaxed text-[var(--text-muted)]">
-                  Bisa pakai kode <span className="font-mono">INT-…</span> atau nomor WhatsApp yang
-                  dipakai saat memesan. Pesanan hanya bisa dilihat oleh pemiliknya.
+                <p className="mt-2.5 max-w-2xl text-[11px] leading-relaxed text-[var(--v2-text-faint)]">
+                  Pesanan hanya bisa dilihat oleh pemilik kode atau nomor WhatsApp terkait.
                 </p>
 
                 {knownCustomer && (
@@ -645,7 +652,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  <div className="min-w-0">
  <div className="flex flex-wrap items-center gap-2">
  <span className="font-mono text-sm font-semibold tabular-nums">{m.code}</span>
- <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+ <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
  <UserRound className="size-3 shrink-0" aria-hidden="true" />
  <span className="truncate">{m.customer_name}</span>
  </span>
@@ -771,7 +778,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         <StatusBadge status={order.status} />
  <span
  title={`${customer?.name || order.name}${customer?.wa ? ` · ${formatWaDisplay(customer.wa)}` : ''}`}
- className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
+ className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
  >
  <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
  <span className="truncate">{customer?.name || order.name}</span>

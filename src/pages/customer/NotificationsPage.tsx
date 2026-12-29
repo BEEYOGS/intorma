@@ -14,13 +14,19 @@ export function NotificationsPage() {
         <div className="shell max-w-5xl py-7 md:py-10">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="eyebrow">Kotak masuk</p>
-              <h1 className="display-3 mt-2">Notifikasi.</h1>
-              <p className="mt-1 max-w-xl text-sm text-[var(--text-secondary)]">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                <AppLink href="/" className="hover:text-[var(--v2-text-base)]">Beranda</AppLink>
+                <span aria-hidden="true">/</span>
+                <span className="text-[var(--v2-text-muted)]">Notifikasi</span>
+              </nav>
+              <h1 className="mt-1.5 text-xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-2xl">
+                Notifikasi
+              </h1>
+              <p className="mt-1 max-w-xl text-[13px] text-[var(--v2-text-muted)]">
                 Kabar pesanan, balasan studio, dan status pembayaran dalam satu riwayat.
               </p>
             </div>
-            <AppLink href="/chat" className="btn btn-outline btn-sm">
+            <AppLink href="/chat" className="btn btn-secondary btn-sm">
               Buka pesan
               <ArrowRight aria-hidden="true" className="size-3.5" />
             </AppLink>
@@ -29,14 +35,14 @@ export function NotificationsPage() {
           {customer?.wa ? (
             <NotificationCenter mode="customer" customerWa={customer.wa} />
           ) : (
-            <div className="card mx-auto max-w-lg p-8 text-center">
-              <span className="mx-auto grid size-12 place-items-center rounded-full border border-[var(--border)] bg-[var(--bg-subtle)]">
-                <BellOff aria-hidden="true" className="size-5 text-[var(--text-muted)]" />
+            <div className="mx-auto max-w-lg rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-6 text-center sm:p-8">
+              <span className="mx-auto grid size-11 place-items-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)]">
+                <BellOff aria-hidden="true" className="size-5 text-[var(--v2-text-muted)]" />
               </span>
-              <h2 className="mt-4 font-display text-xl font-semibold tracking-[-0.02em]">
+              <h2 className="mt-4 text-lg font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                 Notifikasi terikat ke akun pelanggan
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                 Masuk dengan nomor WhatsApp pemesan untuk melihat riwayat notifikasi dan mengatur
                 preferensinya.
               </p>

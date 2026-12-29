@@ -358,7 +358,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
     <section className={`rounded-lg border border-[var(--border)] bg-[var(--bg)] ${className}`}>
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] p-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ">
+          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ">
             <MessageCircle aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">

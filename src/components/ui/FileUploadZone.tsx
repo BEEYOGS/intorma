@@ -338,10 +338,10 @@ export function FileUploadZone({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`space-y-2.5 rounded-lg border p-4 transition-colors ${
+            className={`space-y-2.5 rounded-[6px] border-[0.5px] p-4 transition-colors ${
               isDragging
-                ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/8'
-                : 'border-[var(--border)] bg-[var(--bg-subtle)]'
+                ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/50'
+                : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]'
             }`}
           >
             <div className="flex items-center justify-between gap-4">
@@ -350,14 +350,14 @@ export function FileUploadZone({
                   <img
                     src={previewUrl}
                     alt={fileName}
-                    className="size-12 shrink-0 rounded-md border border-[var(--border)] object-cover bg-white"
+                    className="size-12 shrink-0 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] object-cover bg-white"
                   />
                 ) : (
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-md border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)]">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]">
                     {uploadState === 'uploading' ? (
                       <Loader2 aria-hidden="true" className="size-5 animate-spin" />
                     ) : uploadState === 'done' ? (
-                      <CheckCircle2 aria-hidden="true" className="size-5 text-[var(--success)]" />
+                      <CheckCircle2 aria-hidden="true" className="size-5 text-[var(--v2-success-fg)]" />
                     ) : (
                       <FileCheck2 aria-hidden="true" className="size-5" />
                     )}
@@ -400,9 +400,9 @@ export function FileUploadZone({
             </div>
 
             {uploadState === 'uploading' && (
-              <div className="h-1.5 w-full overflow-hidden rounded-xs bg-[var(--border)]">
+              <div className="h-1 w-full overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
                 <div
-                  className="h-full bg-[image:var(--gradient-brand)] transition-[width] duration-200"
+                  className="h-full bg-[var(--v2-bg-accent)] transition-[width] duration-200"
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>
@@ -486,29 +486,29 @@ export function FileUploadZone({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`group flex flex-col items-center justify-center gap-2.5 rounded-lg border border-dashed px-6 py-8 text-center transition-colors cursor-pointer ${
+            className={`group flex flex-col items-center justify-center gap-2.5 rounded-[6px] border-[0.5px] border-dashed px-5 py-7 text-center transition-colors duration-150 ease-[var(--ease-out-console)] cursor-pointer ${
               isDragging
-                ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/8'
-                : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:border-[var(--accent)]/70 hover:bg-[var(--surface-hover)]'
+                ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/45'
+                : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] hover:border-[var(--v2-border-focus)]/70 hover:bg-[var(--v2-bg-layer-02)]/40'
             }`}
           >
             <div
-              className={`flex size-10 items-center justify-center rounded-md border transition-colors ${
+              className={`flex size-10 items-center justify-center rounded-[4px] border-[0.5px] transition-colors ${
                 isDragging
-                  ? 'border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/12 text-[var(--accent)]'
-                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] group-hover:border-[var(--accent)]/50 group-hover:text-[var(--accent)]'
+                  ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]'
+                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] group-hover:border-[var(--v2-border-strong)] group-hover:text-[var(--v2-text-base)]'
               }`}
             >
               <UploadCloud aria-hidden="true" className="size-5" />
             </div>
 
             <div className="space-y-1">
-              <p className="text-sm font-medium text-[var(--text-primary)]">
+              <p className="text-[13px] font-medium text-[var(--v2-text-base)]">
                 {isDragging
                   ? 'Lepaskan file di sini sekarang'
                   : 'Seret & lepas file desain di sini, atau klik untuk memilih'}
               </p>
-              <p className="text-xs text-[var(--text-secondary)]">
+              <p className="text-xs text-[var(--v2-text-faint)]">
                 Mendukung PDF (CMYK), AI, CDR, PSD, TIFF, SVG, PNG resolusi tinggi, atau ZIP
               </p>
             </div>

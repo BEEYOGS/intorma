@@ -20,18 +20,22 @@ export function FaqPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="shell relative py-10 md:py-14">
-            <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
+        <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell py-6 md:py-7">
+            <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-7">
-                <p className="eyebrow">Informasi &amp; bantuan</p>
-                <h1 className="display-2 mt-3 max-w-xl text-balance">
-                  Pertanyaan yang <span className="text-gradient-brand">sering ditanyakan.</span>
+                <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                  <AppLink href="/" className="hover:text-[var(--v2-text-base)]">
+                    Beranda
+                  </AppLink>
+                  <span aria-hidden="true">/</span>
+                  <span className="text-[var(--v2-text-muted)]">FAQ</span>
+                </nav>
+                <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+                  Pertanyaan umum
                 </h1>
-                <p className="lede mt-4 max-w-xl">
-                  Panduan soal kalkulasi harga, file siap cetak, pembayaran transfer, sampai
-                  pelacakan produksi.
+                <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                  Panduan harga, file siap cetak, pembayaran transfer, sampai pelacakan produksi.
                 </p>
               </div>
               <div className="lg:col-span-5">
@@ -41,7 +45,7 @@ export function FaqPage() {
                 <div className="relative">
                   <Search
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
+                    className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-faint)]"
                   />
                   <input
                     id="faq-search"
@@ -49,7 +53,7 @@ export function FaqPage() {
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Cari pertanyaan, mis. revisi atau transfer..."
-                    className="field pl-10 pr-4"
+                    className="oc-input h-10 pl-9 pr-4"
                   />
                 </div>
                 <div className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Kata kunci populer FAQ">
@@ -61,10 +65,15 @@ export function FaqPage() {
                         type="button"
                         onClick={() => setQuery(active ? '' : kw)}
                         aria-pressed={active}
-                        data-active={active}
-                        className="chip comfort-target h-7 px-2.5 text-[11px] capitalize cursor-pointer"
+                        className={`oc-tag h-6 cursor-pointer px-2 font-sans text-[11px] ${
+                          kw === 'dp' ? 'uppercase' : 'capitalize'
+                        } ${
+                          active
+                            ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                            : 'hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
+                        }`}
                       >
-                        {kw}
+                        {kw === 'dp' ? 'DP' : kw}
                       </button>
                     );
                   })}

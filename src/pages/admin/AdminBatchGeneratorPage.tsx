@@ -155,14 +155,14 @@ export function AdminBatchGeneratorPage() {
   return (
     <AdminShell active="batch" title="Batch Jersey & Roster">
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] pb-3">
+        <div className="flex flex-wrap items-center gap-1 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3">
           <button
             type="button"
             onClick={() => setTab('jersey')}
-            className={`min-h-11 rounded-md border px-3.5 text-sm font-medium cursor-pointer ${
+            className={`min-h-10 rounded-[4px] border-[0.5px] px-3.5 text-xs font-medium transition-colors cursor-pointer ${
               tab === 'jersey'
-                ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
             }`}
           >
             Jersey (plugjrsy ±{JERSEY_PRESS_SHRINKAGE_CM} cm)
@@ -170,10 +170,10 @@ export function AdminBatchGeneratorPage() {
           <button
             type="button"
             onClick={() => setTab('roster')}
-            className={`min-h-11 rounded-md border px-3.5 text-sm font-medium cursor-pointer ${
+            className={`min-h-10 rounded-[4px] border-[0.5px] px-3.5 text-xs font-medium transition-colors cursor-pointer ${
               tab === 'roster'
-                ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                : 'border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
             }`}
           >
             ID Card / Stiker (CSV &amp; Excel)
@@ -222,20 +222,20 @@ export function AdminBatchGeneratorPage() {
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-              <span className="rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--v2-text-muted)]">
+              <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2 py-0.5 font-mono text-[11px] tabular-nums">
                 Total: {rows.length} pcs
               </span>
               {sizeSummary.map((entry) => (
-                <span key={entry.size} className="rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono">
+                <span key={entry.size} className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2 py-0.5 font-mono text-[11px] tabular-nums">
                   {entry.size}: {entry.count}
                 </span>
               ))}
-              <span className="rounded-full border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2.5 py-1 font-mono text-[var(--warning-fg)]">
+              <span className="rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--v2-warning-fg)]">
                 Toleransi susut press ±{JERSEY_PRESS_SHRINKAGE_CM} cm
               </span>
               {warningCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-2.5 py-1 font-mono text-[var(--danger-fg)]">
+                <span className="inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[11px] text-[var(--v2-danger-fg)]">
                   <AlertTriangle aria-hidden="true" className="size-3" />
                   {warningCount} peringatan
                 </span>

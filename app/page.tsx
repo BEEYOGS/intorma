@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Calculator, ClipboardList, Search, ShieldCheck } from '../src/components/ui/d2-icons-client';
+import { ArrowRight, Calculator, ChevronRight, ClipboardList, Search, ShieldCheck } from '../src/components/ui/d2-icons-client';
 import { NextShell } from './_components/NextShell';
 import { storeRepo } from '../server/store';
 import { rupiah } from '../src/lib/format';
@@ -88,20 +88,58 @@ export default async function HomePage() {
                 className="card flex flex-col justify-between gap-4 p-5 transition-colors hover:border-[var(--accent)]/60"
               >
                 <div className="space-y-1.5">
-                  <span className="inline-block rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">
+                  <span className="inline-block rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] uppercase text-[var(--v2-text-muted)]">
                     {service.category}
                   </span>
                   <h3 className="text-base font-semibold">{service.name}</h3>
                   <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{service.blurb}</p>
                 </div>
-                <div className="flex items-center justify-between border-t border-[var(--border)] pt-3 text-xs">
-                  <span className="font-mono font-semibold text-[var(--accent)]">
+                <div className="flex items-center justify-between border-t border-[var(--v2-border-muted)] pt-3 text-xs">
+                  <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">
                     {service.price_from > 0 ? `Mulai ${rupiah(service.price_from)}` : 'Sesuai brief'}
                   </span>
-                  <span className="text-[var(--text-muted)]">±{service.days} hari</span>
+                  <span className="tabular-nums text-[var(--text-muted)]">±{service.days} hari</span>
                 </div>
               </Link>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-[var(--v2-border-muted)] bg-[#080808] py-14 md:py-20">
+        <div className="shell">
+          <div className="mx-auto max-w-md text-left">
+            <div className="oc-stacked-wrap">
+              <div aria-hidden="true" className="oc-stacked-cap" />
+              <section className="oc-stacked-card">
+                <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-white">
+                  Fokus hari ini
+                </h2>
+                <p className="mt-1 text-[13px] leading-5 text-white/80">
+                  Mulai dari langkah yang paling dekat dengan kebutuhan cetakmu.
+                </p>
+                <ul className="mt-4 space-y-0.5">
+                  {[
+                    { href: '/order', label: 'Mulai pesan sekarang', meta: 'Order' },
+                    { href: '/katalog', label: 'Lihat katalog layanan', meta: 'Katalog' },
+                    { href: '/kalkulator', label: 'Hitung estimasi cetak', meta: 'Hitung' },
+                  ].map((action) => (
+                    <li key={action.href}>
+                      <Link
+                        href={action.href}
+                        className="oc-stacked-action group -mx-2 flex min-h-11 items-center gap-2 rounded-[6px] px-2 py-1.5 text-[13px] font-medium text-white transition-colors"
+                      >
+                        <ChevronRight className="size-3.5 text-white/75 transition-transform group-hover:translate-x-0.5" />
+                        <span>{action.label}</span>
+                        <span className="ml-auto font-mono text-[10px] uppercase tracking-wider text-white/80">
+                          {action.meta}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
           </div>
         </div>
       </section>

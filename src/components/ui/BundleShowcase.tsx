@@ -5,48 +5,30 @@ import { rupiah } from '../../lib/format';
 
 export function BundleShowcase() {
   return (
-    <section className="relative overflow-hidden border-t border-[var(--border)] bg-[var(--bg-subtle)] py-20 text-[var(--text-primary)] sm:py-28">
-      {/* Subtle architectural spotlight */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--v2-border-strong)] to-transparent"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 h-72 w-[72rem] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.055),transparent_70%)]"
-      />
-
-      <div className="shell relative">
-        {/* Geist Asymmetric Header */}
-        <div className="mb-12 flex flex-col justify-between gap-6 border-b border-[var(--border)] pb-8 lg:flex-row lg:items-end">
+    <section className="border-t border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] py-14 text-[var(--v2-text-base)] md:py-20">
+      <div className="shell">
+        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[var(--v2-border-muted)] pb-6 lg:flex-row lg:items-end">
           <div className="max-w-xl">
-            <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
-              Paket Bundling · Studio in.torma
+            <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+              Paket bundling
             </p>
-            <h2 className="mt-3 font-display text-3xl font-medium tracking-[-0.04em] text-[var(--text-primary)] sm:text-5xl">
-              Lebih hemat dalam
-              <span className="text-[var(--text-muted)]"> satu paket.</span>
+            <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-3xl">
+              Lebih hemat dalam satu paket.
             </h2>
+            <p className="mt-1.5 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+              Gabungan desain dan cetak dengan harga tetap, tanpa biaya setup tambahan.
+            </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-1 rounded-full bg-[var(--success)]" aria-hidden="true" />
-              Tanpa biaya setup
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-1 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-              Preview ACC
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-1 rounded-full bg-[var(--text-muted)]" aria-hidden="true" />
-              WA cepat
-            </span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--v2-text-faint)]">
+            <span>Preview ACC</span>
+            <span aria-hidden="true">·</span>
+            <span>CMYK ready</span>
+            <span aria-hidden="true">·</span>
+            <span>Revisi minor</span>
           </div>
         </div>
 
-        {/* 3 Separate Signature Cards (rounded-lg  on EVERY card) */}
-        <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-3">
           {STUDIO_BUNDLES.map((pkg, idx) => {
             const quote = calculateBundleQuote(pkg);
             const primaryService = pkg.items[0]?.serviceId ?? 'logo';
@@ -56,123 +38,86 @@ export function BundleShowcase() {
             return (
               <article
                 key={pkg.id}
-                className={`group relative flex h-full flex-col overflow-hidden rounded-lg border p-7 transition-all duration-300 sm:p-8 ${
+                className={`flex h-full flex-col rounded-[6px] border-[0.5px] bg-[var(--v2-bg-layer-01)] p-5 transition-colors sm:p-6 ${
                   featured
-                    ? 'border-[var(--accent)]/60 bg-[var(--surface)] shadow-[var(--v2-elevation-floating)]'
-                    : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
+                    ? 'border-[var(--v2-info-border)]'
+                    : 'border-[var(--v2-border-muted)] hover:border-[var(--v2-border-strong)]'
                 }`}
               >
-                {/* Nyx top spotlight beam on featured card */}
-                {featured && (
-                  <>
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent"
-                    />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.06),transparent_70%)]"
-                    />
-                  </>
-                )}
-
-                {/* Index + Badge */}
-                <div className="relative flex items-center justify-between gap-3">
-                  <span
-                    className={`font-mono text-[11px] font-medium tracking-[0.14em] ${
-                      featured ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
-                    }`}
-                  >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
                     {indexLabel}
-                    {featured ? ' · PALING HEMAT' : ''}
+                    {featured ? ' · Populer' : ''}
                   </span>
                   <span
-                    className={`rounded-md border px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-[0.06em] ${
+                    className={
                       featured
-                        ? 'border-[var(--accent)]/50 bg-[var(--accent)]/15 text-[var(--accent)]'
-                        : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] text-[var(--text-primary)]'
-                    }`}
+                        ? 'inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-1.5 font-mono text-[10px] font-medium tabular-nums text-[var(--v2-info-fg)]'
+                        : 'oc-tag tabular-nums'
+                    }
                   >
                     Hemat {quote.savingsPercent}%
                   </span>
                 </div>
 
-                {/* Title & Tagline */}
-                <div className="relative mt-6">
-                  <h3 className="font-display text-2xl font-medium tracking-[-0.03em] text-[var(--text-primary)]">
+                <div className="mt-4">
+                  <h3 className="text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                     {pkg.name}
                   </h3>
-                  <p className="mt-2 min-h-[2.6rem] text-[13px] leading-relaxed text-[var(--text-muted)]">
+                  <p className="mt-1 min-h-[2.5rem] text-[13px] leading-5 text-[var(--v2-text-muted)]">
                     {pkg.tagline}
                   </p>
                 </div>
 
-                {/* Price Block */}
-                <div className="relative mt-7">
-                  <p className="font-mono text-xs tabular-nums text-[var(--text-muted)] line-through">
+                <div className="mt-5 border-y border-[var(--v2-border-muted)] py-4">
+                  <p className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)] line-through">
                     Normal {rupiah(quote.normalTotal)}
                   </p>
                   <div className="mt-1 flex items-baseline gap-1.5">
-                    <span className="font-display text-[2.45rem] font-medium leading-none tracking-[-0.045em] tabular-nums text-[var(--text-primary)] sm:text-[2.65rem]">
+                    <span className="font-mono text-2xl font-semibold tracking-[-0.03em] tabular-nums text-[var(--v2-text-base)]">
                       {rupiah(quote.bundleTotal)}
                     </span>
-                    <span className="font-mono text-[11px] text-[var(--text-muted)]">/paket</span>
+                    <span className="font-mono text-[11px] text-[var(--v2-text-faint)]">/paket</span>
                   </div>
-                  <p className="mt-2.5 text-[11px] text-[var(--text-muted)]">
-                    Hemat <span className="font-mono font-semibold text-[var(--text-primary)]">{rupiah(quote.discountAmount)}</span> dibanding pesan satuan.
+                  <p className="mt-1.5 text-[11px] text-[var(--v2-text-muted)]">
+                    Selisih hemat{' '}
+                    <span className="font-mono font-medium tabular-nums text-[var(--v2-text-base)]">
+                      {rupiah(quote.discountAmount)}
+                    </span>
                   </p>
                 </div>
 
-                {/* Cohesive Brand CTA (signature shape: ) */}
+                <ul className="mt-4 flex-1 space-y-2">
+                  {pkg.items.map((item) => (
+                    <li
+                      key={item.label}
+                      className="flex items-center justify-between gap-3 text-[13px]"
+                    >
+                      <span className="inline-flex min-w-0 items-center gap-2 text-[var(--v2-text-base)]">
+                        <Check
+                          aria-hidden="true"
+                          className={`size-3.5 shrink-0 ${
+                            featured ? 'text-[var(--v2-info-fg)]' : 'text-[var(--v2-success-fg)]'
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)] line-through">
+                        {rupiah(item.normalPrice)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+
                 <AppLink
                   href={`/order?layanan=${encodeURIComponent(primaryService)}&paket=${encodeURIComponent(pkg.id)}`}
-                  className={`relative mt-7 inline-flex min-h-11 w-full items-center justify-between rounded-lg px-4 text-[13px] font-semibold transition-all duration-200 ${
-                    featured
-                      ? 'bg-[var(--accent)] text-[var(--on-accent)] hover:opacity-90'
-                      : 'border border-[var(--border-strong)] bg-[var(--v2-bg-button-neutral)] text-[var(--text-primary)] hover:border-[var(--accent)]/60 hover:bg-[var(--v2-bg-button-neutral-hover)]'
+                  className={`oc-btn mt-6 h-10 w-full justify-between px-3.5 text-xs font-semibold ${
+                    featured ? 'oc-btn-primary' : 'oc-btn-neutral'
                   }`}
                 >
                   <span>Pesan paket</span>
-                  <ArrowUpRight
-                    aria-hidden="true"
-                    className="size-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  />
+                  <ArrowUpRight aria-hidden="true" className="size-3.5" />
                 </AppLink>
-
-                {/* Clear Spec List */}
-                <div className="relative mt-8 flex-1 border-t border-[var(--border)] pt-5">
-                  <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                    Sudah termasuk
-                  </p>
-                  <ul className="space-y-2.5">
-                    {pkg.items.map((item) => (
-                      <li
-                        key={item.label}
-                        className="flex items-center justify-between gap-3 text-[13px]"
-                      >
-                        <span className="inline-flex min-w-0 items-center gap-2.5 text-[var(--text-primary)]">
-                          <Check
-                            aria-hidden="true"
-                            className={`size-3.5 shrink-0 ${featured ? 'text-[var(--accent)]' : 'text-[var(--success-fg)]'}`}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-muted)] line-through">
-                          {rupiah(item.normalPrice)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Micro Footer Metadata */}
-                <div className="relative mt-7 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[var(--border)] pt-4 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                  <span>Free mockup ACC</span>
-                  <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
-                  <span>CMYK ready</span>
-                  <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
-                  <span>Revisi minor</span>
-                </div>
               </article>
             );
           })}

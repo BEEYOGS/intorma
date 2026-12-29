@@ -616,9 +616,9 @@ export function AdminStickerToolPage() {
               ? `halaman ${progresEkspor.currentPage} dari ${progresEkspor.totalPages}`
               : '— menyiapkan font…'}
           </p>
-          <div className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+          <div className="h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
             <div
-              className="h-full rounded-full bg-[image:var(--gradient-brand)] transition-[width] duration-150"
+              className="h-full rounded-[2px] bg-[var(--v2-bg-accent)] transition-[width] duration-150"
               style={{ width: `${Math.max(4, Math.min(100, persenProgres))}%` }}
             />
           </div>

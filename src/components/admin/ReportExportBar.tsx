@@ -32,30 +32,32 @@ export function ReportExportBar({
   const active = Boolean(from || to);
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+    <div className="flex flex-col gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="w-full font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)] sm:w-auto">
           {label}
         </span>
-        <DatePicker
-          size="sm"
-          value={from}
-          max={to || undefined}
-          onChange={onFromChange}
-          aria-label="Dari tanggal"
-          className="w-36"
-        />
-        <span aria-hidden="true" className="text-xs text-[var(--text-muted)]">
-          –
-        </span>
-        <DatePicker
-          size="sm"
-          value={to}
-          min={from || undefined}
-          onChange={onToChange}
-          aria-label="Sampai tanggal"
-          className="w-36"
-        />
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:flex-none">
+          <DatePicker
+            size="sm"
+            value={from}
+            max={to || undefined}
+            onChange={onFromChange}
+            aria-label="Dari tanggal"
+            className="min-w-0 flex-1 sm:w-36 sm:flex-none"
+          />
+          <span aria-hidden="true" className="shrink-0 text-xs text-[var(--v2-text-faint)]">
+            –
+          </span>
+          <DatePicker
+            size="sm"
+            value={to}
+            min={from || undefined}
+            onChange={onToChange}
+            aria-label="Sampai tanggal"
+            className="min-w-0 flex-1 sm:w-36 sm:flex-none"
+          />
+        </div>
         {active && (
           <button
             type="button"
@@ -63,7 +65,7 @@ export function ReportExportBar({
               onFromChange('');
               onToChange('');
             }}
-            className="comfort-target inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            className="oc-btn oc-btn-ghost h-8 px-2 text-xs"
           >
             <X aria-hidden="true" className="size-3" />
             <span>Reset</span>
@@ -71,8 +73,8 @@ export function ReportExportBar({
         )}
       </div>
 
-      <div className="flex items-center gap-2 sm:justify-end">
-        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--v2-border-muted)] pt-2.5 sm:justify-end sm:border-t-0 sm:pt-0">
+        <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
           {count} baris
         </span>
         <Button
@@ -81,6 +83,7 @@ export function ReportExportBar({
           onClick={onExport}
           disabled={disabled || count === 0}
           title={count === 0 ? 'Tidak ada data untuk diekspor' : 'Unduh laporan sebagai CSV'}
+          className="h-8 min-h-8 px-3 py-0 text-xs"
         >
           <Download aria-hidden="true" className="size-3.5" />
           <span>Ekspor CSV</span>

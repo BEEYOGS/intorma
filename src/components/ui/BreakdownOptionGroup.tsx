@@ -38,20 +38,20 @@ export function BreakdownOptionGroup({
   };
 
   return (
-    <div className={className ?? 'space-y-2.5 border-t border-[var(--border)] pt-5'}>
+    <div className={className ?? 'space-y-2.5 border-t-[0.5px] border-[var(--v2-border-muted)] pt-5'}>
       <div>
-        <p className="text-sm font-medium text-[var(--text-primary)]">{group.label}</p>
-        {group.help && <p className="text-xs text-[var(--text-muted)] mt-0.5">{group.help}</p>}
+        <p className="text-[13px] font-medium text-[var(--v2-text-base)]">{group.label}</p>
+        {group.help && <p className="mt-0.5 text-xs text-[var(--v2-text-faint)]">{group.help}</p>}
       </div>
-      <div className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+      <div className="divide-y divide-[var(--v2-border-muted)] overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]">
         {active.map((opt) => (
           <label
             key={opt.code}
-            className="comfort-target flex items-center justify-between gap-3 px-3.5 py-2.5 text-sm"
+            className="comfort-target flex items-center justify-between gap-3 px-3.5 py-2.5 text-[13px]"
           >
-            <span className="leading-snug">
+            <span className="leading-snug text-[var(--v2-text-base)]">
               {opt.label}
-              <span className="block font-mono text-xs tabular-nums text-[var(--text-muted)]">
+              <span className="block font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
                 {optionPriceLabel(service, opt)}
               </span>
             </span>
@@ -65,14 +65,14 @@ export function BreakdownOptionGroup({
               onFocus={(e) => e.target.select()}
               onChange={(e) => setCount(opt.code, e.target.value)}
               aria-label={`Jumlah pcs ${opt.label}`}
-              className="w-24 shrink-0 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1.5 text-right font-mono text-sm tabular-nums focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="oc-input w-24 shrink-0 px-2.5 py-1.5 text-right font-mono text-sm tabular-nums"
             />
           </label>
         ))}
       </div>
       <p
         className={`font-mono text-xs tabular-nums ${
-          total === 0 ? 'text-[var(--danger-fg)]' : 'text-[var(--text-muted)]'
+          total === 0 ? 'text-[var(--v2-danger-fg)]' : 'text-[var(--v2-text-faint)]'
         }`}
       >
         {total === 0 ? 'Isi minimal 1 pcs.' : `Total ${total} pcs (jumlah pesanan).`}

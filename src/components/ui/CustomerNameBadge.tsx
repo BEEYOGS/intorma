@@ -20,7 +20,7 @@ export function CustomerNameBadge({
   return (
     <span
       title={wa ? `${label} · ${wa}` : label}
-      className={`inline-flex max-w-[10rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 ${sizeCls} font-medium text-[var(--accent)] ${className}`}
+      className={`inline-flex max-w-[10rem] items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] ${sizeCls} font-medium text-[var(--v2-text-base)] ${className}`}
     >
       <UserRound className="size-3 shrink-0" aria-hidden="true" />
       <span className="truncate">{label}</span>

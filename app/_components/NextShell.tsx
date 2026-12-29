@@ -56,35 +56,42 @@ export function NextShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-[var(--v2-border-muted)] bg-[#080808] py-10">
         <div className="shell grid gap-8 text-xs text-[var(--text-muted)] sm:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-2 lg:col-span-2">
-            <p className="text-sm font-semibold text-[var(--text-primary)]">
-              in.torma — Studio Desain &amp; Cetak
-            </p>
+          <div className="space-y-3 lg:col-span-2">
+            <Link href="/" aria-label="in.torma beranda" className="inline-flex min-h-11 shrink-0 items-center">
+              <img
+                src="/int.svg"
+                alt="in.torma"
+                width={11811}
+                height={2545}
+                className="block h-6 w-auto select-none object-contain"
+                draggable={false}
+              />
+            </Link>
             <p className="max-w-sm leading-relaxed">
               Singkawang, Kalimantan Barat. Layanan desain grafis, cetak spanduk, stiker,
               apparel DTF, batch jersey, dan instalasi signage dalam satu sistem terintegrasi.
             </p>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-secondary)]">
               Pelanggan
             </p>
-            <ul className="space-y-1.5">
-              <li><Link href="/katalog" className="hover:text-[var(--text-primary)]">Katalog Layanan</Link></li>
-              <li><Link href="/kalkulator" className="hover:text-[var(--text-primary)]">Kalkulator Cetak</Link></li>
-              <li><Link href="/portal" className="hover:text-[var(--text-primary)]">Portal Pesanan</Link></li>
-              <li><Link href="/pesan" className="hover:text-[var(--text-primary)]">Chat Studio</Link></li>
+            <ul className="space-y-0">
+              <li><Link href="/katalog" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">Katalog Layanan</Link></li>
+              <li><Link href="/kalkulator" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">Kalkulator Cetak</Link></li>
+              <li><Link href="/portal" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">Portal Pesanan</Link></li>
+              <li><Link href="/pesan" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">Chat Studio</Link></li>
             </ul>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1">
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-secondary)]">
               Bantuan
             </p>
-            <ul className="space-y-1.5">
-              <li><Link href="/ulasan" className="hover:text-[var(--text-primary)]">Ulasan Klien</Link></li>
-              <li><Link href="/faq" className="hover:text-[var(--text-primary)]">FAQ</Link></li>
-              <li><Link href="/download" className="hover:text-[var(--text-primary)]">Panduan File &amp; PWA</Link></li>
-              <li><Link href="/admin/login" className="hover:text-[var(--text-primary)]">Console Admin</Link></li>
+            <ul className="space-y-0">
+              <li><Link href="/ulasan" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">Ulasan Klien</Link></li>
+              <li><Link href="/faq" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">FAQ</Link></li>
+              <li><Link href="/download" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">Panduan File &amp; PWA</Link></li>
+              <li><Link href="/admin/login" className="inline-flex min-h-11 items-center hover:text-[var(--text-primary)]">Console Admin</Link></li>
             </ul>
           </div>
         </div>

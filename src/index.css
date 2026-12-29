@@ -1206,6 +1206,37 @@ html.dark {
     outline: 2px solid var(--v2-border-focus);
     outline-offset: 2px;
   }
+
+  .oc-stacked-wrap {
+    position: relative;
+    padding-top: 0.5rem;
+  }
+
+  .oc-stacked-cap {
+    pointer-events: none;
+    position: absolute;
+    inset-inline: 0.75rem;
+    top: 0;
+    height: 1.25rem;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    background-color: rgba(40, 60, 130, 0.9);
+  }
+
+  .oc-stacked-card {
+    position: relative;
+    border-radius: 8px;
+    background-color: #3b5cf6;
+    padding: 1.25rem;
+    color: #ffffff;
+    box-shadow:
+      0 12px 32px -10px rgba(59, 92, 246, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+
+  .oc-stacked-action:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
 }
 
 /* Geist Surface & Hairline Utilities */

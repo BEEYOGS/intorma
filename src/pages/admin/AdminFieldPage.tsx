@@ -29,8 +29,8 @@ type RangeFilter = 'semua' | 'hari-ini' | 'minggu-ini' | 'lewat';
 
 const STATUS_TONE: Record<FieldStatus, string> = {
   belum: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-  dijadwalkan: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ',
-  berangkat: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ',
+  dijadwalkan: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
+  berangkat: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
   dikerjakan: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
   selesai: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
   batal: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
@@ -216,10 +216,10 @@ export function AdminFieldPage() {
                   type="button"
                   onClick={() => setStatusFilter(value)}
                   className={cx(
-                    'rounded-md border px-2 py-1.5 font-mono text-[10px] font-semibold',
+                    'rounded-[4px] border-[0.5px] px-2.5 py-1.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer',
                     statusFilter === value
-                      ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]',
+                      ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                      : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-faint)] hover:text-[var(--v2-text-base)]',
                   )}
                 >
                   {label}
@@ -281,7 +281,7 @@ export function AdminFieldPage() {
                         <article key={order.code} className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <span className={cx('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold', STATUS_TONE[field.status])}>
+                              <span className={cx('inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold', STATUS_TONE[field.status])}>
                                 <Truck aria-hidden="true" className="size-3" />
                                 {fieldStatusLabel(field.status)}
                               </span>

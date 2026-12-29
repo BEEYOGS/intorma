@@ -11,13 +11,13 @@ export function InstallmentPreview({ total }: { total: number | null | undefined
   const plan = calculateInstallmentPlan(total, dpPercent);
 
   return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5">
+    <div className="space-y-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
+        <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
           Simulasi bayar bertahap (DP)
         </span>
       </div>
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-1 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-0.5">
         {DP_OPTIONS.map((pct) => {
           const active = dpPercent === pct;
           return (
@@ -26,26 +26,29 @@ export function InstallmentPreview({ total }: { total: number | null | undefined
               type="button"
               onClick={() => setDpPercent(pct)}
               aria-pressed={active}
-              data-active={active}
-              className="chip comfort-target h-8 justify-center px-1 font-mono text-[11px] cursor-pointer"
+              className={`comfort-target inline-flex h-8 items-center justify-center rounded-[4px] px-1 font-mono text-[11px] tabular-nums transition-colors duration-150 ease-[var(--ease-out-console)] cursor-pointer ${
+                active
+                  ? 'border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] font-medium text-[var(--v2-text-base)]'
+                  : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+              }`}
             >
               {pct}%
             </button>
           );
         })}
       </div>
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <div className="rounded-md bg-[var(--bg)] px-2.5 py-2">
-          <p className="text-[10px] text-[var(--text-muted)]">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] text-xs">
+        <div className="bg-[var(--v2-bg-layer-01)] px-3 py-2">
+          <p className="font-mono text-[10px] text-[var(--v2-text-faint)]">
             {plan.isFullPayment ? 'Bayar penuh' : `DP (${plan.dpPercent}%)`}
           </p>
-          <p className="mt-0.5 font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+          <p className="mt-0.5 font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
             {rupiah(plan.dpAmount)}
           </p>
         </div>
-        <div className="rounded-md bg-[var(--bg)] px-2.5 py-2">
-          <p className="text-[10px] text-[var(--text-muted)]">Sisa pelunasan</p>
-          <p className="mt-0.5 font-mono font-semibold tabular-nums text-[var(--text-primary)]">
+        <div className="bg-[var(--v2-bg-layer-01)] px-3 py-2">
+          <p className="font-mono text-[10px] text-[var(--v2-text-faint)]">Sisa pelunasan</p>
+          <p className="mt-0.5 font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
             {rupiah(plan.remainingAmount)}
           </p>
         </div>

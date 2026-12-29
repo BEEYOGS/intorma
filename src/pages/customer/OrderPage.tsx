@@ -31,7 +31,6 @@ import { ServiceCombobox } from '../../components/ui/ServiceCombobox';
 import { FileUploadZone } from '../../components/ui/FileUploadZone';
 import { GeistCalendar } from '../../components/ui/GeistCalendar';
 import { ContextCard } from '../../components/ui/ContextCard';
-import { GeistSection } from '../../components/ui/GeistGrid';
 import { PrintGuideModal } from '../../components/ui/PrintGuideModal';
 import { ArtworkChecklistModal } from '../../components/ui/ArtworkChecklistModal';
 import { useToast } from '../../components/ui/Toast';
@@ -473,37 +472,40 @@ export function OrderPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-          <div className="shell relative py-10 md:py-14">
-            <p className="eyebrow">Buat pesanan</p>
-            <h1 className="display-2 mt-3 max-w-3xl text-balance">
-              Atur spesifikasi &amp; <span className="text-gradient-brand">kirim pesanan.</span>
+        <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell py-6 md:py-7">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+              <AppLink href="/" className="hover:text-[var(--v2-text-base)]">
+                Beranda
+              </AppLink>
+              <span aria-hidden="true">/</span>
+              <span className="text-[var(--v2-text-muted)]">Pesan</span>
+            </nav>
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+              Buat pesanan
             </h1>
-            <p className="lede mt-4 max-w-xl">
-              Sesuaikan bahan, ukuran, dan jumlah. Total tagihan dihitung otomatis sebelum kamu
-              mengirim pesanan.
+            <p className="mt-1 max-w-xl text-[13px] leading-5 text-[var(--v2-text-muted)]">
+              Sesuaikan bahan, ukuran, dan jumlah. Total tagihan dihitung otomatis sebelum dikirim.
             </p>
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)] pb-24 md:pb-0">
+        <section className="bg-[var(--v2-bg-base)] pb-24 md:pb-0">
           <form id="order-form" onSubmit={handleSubmit} className="shell py-8 md:py-10" noValidate>
             {showRestoreBanner && draftNotice !== null && (
               <div
                 role="status"
-                className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--bg)] px-4 py-3"
+                className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-4 py-3"
               >
-                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-                  <span className="font-medium text-[var(--text-primary)]">Draf dipulihkan.</span>{' '}
+                <p className="text-xs leading-relaxed text-[var(--v2-text-muted)]">
+                  <span className="font-medium text-[var(--v2-text-base)]">Draf dipulihkan.</span>{' '}
                   Isian dari kunjungan sebelumnya ({restoredDraft ? formatDraftAge(restoredDraft.savedAt) : ''})
                   sudah dimuat kembali di perangkat ini.
                 </p>
                 <button
                   type="button"
                   onClick={discardDraft}
-                  className="link-underline shrink-0 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  className="shrink-0 font-mono text-[11px] font-medium text-[var(--v2-text-muted)] underline underline-offset-4 transition-colors hover:text-[var(--v2-text-base)] cursor-pointer"
                 >
                   Hapus draf
                 </button>
@@ -512,47 +514,43 @@ export function OrderPage() {
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
               {/* Left Form Column */}
-              <div className="lg:col-span-7 space-y-6">
+              <div className="min-w-0 space-y-5 lg:col-span-7">
                 {selectedBundle && (
-                  <div className="relative overflow-hidden rounded-lg border border-[var(--accent)]/60 bg-[var(--surface)] p-5 text-[var(--text-primary)]">
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent"
-                    />
+                  <div className="rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/45 p-4 md:p-5 text-[var(--v2-text-base)]">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
+                        <span className="inline-flex items-center rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-[var(--v2-text-accent)]">
                           Paket dipilih · Hemat {selectedBundle.quote.savingsPercent}%
-                        </p>
-                        <h3 className="mt-1 font-display text-lg font-semibold tracking-tight text-[var(--text-primary)]">
+                        </span>
+                        <h3 className="mt-2 text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                           {selectedBundle.pkg.name}
                         </h3>
-                        <p className="mt-0.5 text-xs text-[var(--text-muted)]">{selectedBundle.pkg.tagline}</p>
+                        <p className="mt-0.5 text-xs text-[var(--v2-text-muted)]">{selectedBundle.pkg.tagline}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] line-through">
+                        <p className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)] line-through">
                           {rupiah(selectedBundle.quote.normalTotal)}
                         </p>
-                        <p className="font-display text-xl font-bold tabular-nums text-[var(--accent)]">
+                        <p className="font-mono text-lg font-semibold tabular-nums text-[var(--v2-text-base)]">
                           {rupiah(selectedBundle.quote.bundleTotal)}
                         </p>
                       </div>
                     </div>
-                    <ul className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+                    <ul className="mt-3 flex flex-wrap gap-1.5 border-t-[0.5px] border-[var(--v2-border-base)] pt-3">
                       {selectedBundle.pkg.items.map((item) => (
                         <li
                           key={item.label}
-                          className="rounded-md border border-[var(--border)] bg-[var(--v2-bg-button-neutral)] px-2.5 py-1 text-[11px] text-[var(--text-primary)]"
+                          className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[11px] text-[var(--v2-text-muted)]"
                         >
                           {item.label}
                         </li>
                       ))}
                     </ul>
-                    <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                      <span>Hemat <strong className="text-[var(--text-primary)]">{rupiah(selectedBundle.quote.discountAmount)}</strong> dibanding pesan satuan.</span>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--v2-text-muted)]">
+                      <span>Hemat <strong className="font-mono tabular-nums text-[var(--v2-text-base)]">{rupiah(selectedBundle.quote.discountAmount)}</strong> dibanding pesan satuan.</span>
                       <AppLink
                         href={'/order?layanan=' + encodeURIComponent(serviceId)}
-                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-muted)] underline underline-offset-4 hover:text-[var(--v2-text-base)]"
                       >
                         Lepas paket
                       </AppLink>
@@ -561,29 +559,34 @@ export function OrderPage() {
                 )}
 
                 {/* Step 1: Service & Specs */}
-                <section id="order-spec" tabIndex={-1} className="card space-y-5 rounded-lg p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                    <h2 className="font-display text-base font-semibold">
-                      01. Layanan &amp; Spesifikasi
-                    </h2>
-                    <div className="flex items-center gap-2">
+                <section id="order-spec" tabIndex={-1} className="space-y-5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v2-border-focus)] sm:p-5 md:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 font-mono text-[10px] font-medium tabular-nums text-[var(--v2-text-muted)]">
+                        01
+                      </span>
+                      <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
+                        Layanan &amp; Spesifikasi
+                      </h2>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setGuideOpen(true)}
-                        className="chip comfort-target h-8 px-2.5 text-[11px] cursor-pointer"
+                        className="comfort-target inline-flex h-8 items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 font-mono text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer"
                       >
-                        <Sparkles aria-hidden="true" className="size-3 text-[var(--accent-on-soft)]" />
+                        <Sparkles aria-hidden="true" className="size-3 text-[var(--v2-text-accent)]" />
                         <span>Panduan bahan</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setChecklistOpen(true)}
-                        className="chip comfort-target h-8 px-2.5 text-[11px] cursor-pointer"
+                        className="comfort-target inline-flex h-8 items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 font-mono text-[11px] font-medium text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer"
                       >
-                        <CheckCircle2 aria-hidden="true" className="size-3 text-[var(--success)]" />
+                        <CheckCircle2 aria-hidden="true" className="size-3 text-[var(--v2-success-fg)]" />
                         <span>Cek file</span>
                       </button>
-                      <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-2 py-1 font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                         ± {service.days} hari
                       </span>
                     </div>
@@ -640,7 +643,7 @@ export function OrderPage() {
                             )
                           }
                           aria-label="Kurangi jumlah"
-                          className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                         >
                           <Minus className="size-4" />
                         </button>
@@ -651,7 +654,7 @@ export function OrderPage() {
                           max={service.max_qty}
                           value={qty}
                           onChange={(e) => setQty(e.target.value)}
-                          className="font-mono text-center"
+                          className="font-mono text-center tabular-nums"
                         />
                         <button
                           type="button"
@@ -661,7 +664,7 @@ export function OrderPage() {
                             )
                           }
                           aria-label="Tambah jumlah"
-                          className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--bg)] hover:bg-[var(--surface-hover)] cursor-pointer"
+                          className="comfort-target flex size-10 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-layer-02)] hover:text-[var(--v2-text-base)] cursor-pointer"
                         >
                           <Plus className="size-4" />
                         </button>
@@ -712,10 +715,10 @@ export function OrderPage() {
                             return (
                               <label
                                 key={opt.code}
-                                className={`comfort-target flex items-center justify-between gap-3 rounded-md border px-3.5 py-2.5 text-sm cursor-pointer transition-colors ${
+                                className={`comfort-target flex items-center justify-between gap-3 rounded-[6px] border-[0.5px] px-3.5 py-2.5 text-[13px] cursor-pointer transition-colors duration-150 ease-[var(--ease-out-console)] ${
                                   isChecked
-                                    ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/8 text-[var(--text-primary)]'
-                                    : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                                    ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/60 text-[var(--v2-text-base)]'
+                                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                                 }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
@@ -728,11 +731,11 @@ export function OrderPage() {
                                         ? handleSingleSelect(group.code, opt.code)
                                         : handleMultiToggle(group.code, opt.code)
                                     }
-                                    className="shrink-0 accent-[var(--accent)]"
+                                    className="shrink-0 accent-[var(--v2-bg-accent)]"
                                   />
                                   <span className="leading-snug">{opt.label}</span>
                                 </div>
-                                <span className="font-mono text-xs tabular-nums text-[var(--text-muted)] shrink-0">
+                                <span className={`font-mono text-[11px] tabular-nums shrink-0 ${isChecked ? 'text-[var(--v2-text-accent)]' : 'text-[var(--v2-text-faint)]'}`}>
                                   {optionPriceLabel(service, opt)}
                                 </span>
                               </label>
@@ -744,8 +747,8 @@ export function OrderPage() {
                   })}
 
                   {service.category === 'design' && (
-                    <div className="rounded-md border border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/5 p-4">
-                      <label className="flex items-start gap-3 text-sm cursor-pointer">
+                    <div className="rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/45 p-4">
+                      <label className="flex items-start gap-3 text-[13px] cursor-pointer">
                         <input
                           id="order-design-ack"
                           type="checkbox"
@@ -757,15 +760,15 @@ export function OrderPage() {
                             setDesignAck(e.target.checked);
                             clearError('designAck');
                           }}
-                          className="mt-1 size-4 accent-[var(--accent)]"
+                          className="mt-1 size-4 shrink-0 accent-[var(--v2-bg-accent)]"
                         />
-                        <span className="text-[var(--text-secondary)] leading-relaxed">
+                        <span className="leading-relaxed text-[var(--v2-text-muted)]">
                           Saya memahami cakupan paket desain, kuota revisi, dan estimasi pengerjaan (
                           {service.price_note})
                         </span>
                       </label>
                       {errors.designAck && (
-                        <p id="order-design-ack-error" role="alert" className="mt-2 text-xs text-[var(--danger-fg)]">
+                        <p id="order-design-ack-error" role="alert" className="mt-2 text-xs text-[var(--v2-danger-fg)]">
                           {errors.designAck}
                         </p>
                       )}
@@ -774,11 +777,16 @@ export function OrderPage() {
                 </section>
 
                 {/* Step 2: File Drag & Drop + Brief */}
-                <section className="card space-y-5 p-5 md:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
-                    <h2 className="font-display text-base font-semibold">
-                      02. Unggah File &amp; Brief Proyek
-                    </h2>
+                <section className="space-y-5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 sm:p-5 md:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 font-mono text-[10px] font-medium tabular-nums text-[var(--v2-text-muted)]">
+                        02
+                      </span>
+                      <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
+                        Unggah File &amp; Brief Proyek
+                      </h2>
+                    </div>
                     <ContextCard
                       triggerLabel="Tips Link Google Drive"
                       align="end"
@@ -820,10 +828,15 @@ export function OrderPage() {
                 </section>
 
                 {/* Step 3: Contact & Deadline */}
-                <section className="card space-y-5 p-5 md:p-6">
-                  <h2 className="border-b border-[var(--border)] pb-3 font-display text-base font-semibold">
-                    03. Kontak &amp; Jadwal Selesai
-                  </h2>
+                <section className="space-y-5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 sm:p-5 md:p-6">
+                  <div className="flex items-center gap-2.5 border-b-[0.5px] border-[var(--v2-border-muted)] pb-3.5">
+                    <span className="inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 font-mono text-[10px] font-medium tabular-nums text-[var(--v2-text-muted)]">
+                      03
+                    </span>
+                    <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">
+                      Kontak &amp; Jadwal Selesai
+                    </h2>
+                  </div>
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField id="order-name" label="Nama Pemesan" required error={errors.name}>
@@ -845,6 +858,7 @@ export function OrderPage() {
                       id="order-wa"
                       label="Nomor WhatsApp"
                       hint="Untuk notifikasi progres dan pengiriman file."
+                      error={errors.wa}
                       required
                     >
                       <Input
@@ -895,59 +909,61 @@ export function OrderPage() {
               </div>
 
               {/* Right Sticky Summary Column */}
-              <div className="lg:col-span-5">
-                <div className="card sticky top-[calc(var(--header-h)+1rem)] space-y-5 p-5 md:p-6">
-                  <div className="border-b border-[var(--border)] pb-4">
-                    <p className="eyebrow">Ringkasan pesanan</p>
-                    <h2 className="mt-1 font-display text-lg font-semibold tracking-tight">
+              <div className="min-w-0 lg:col-span-5">
+                <div className="sticky top-[calc(var(--header-h)+1rem)] space-y-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4 sm:p-5 md:p-6">
+                  <div className="border-b-[0.5px] border-[var(--v2-border-muted)] pb-3.5">
+                    <p className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                      Ringkasan pesanan
+                    </p>
+                    <h2 className="mt-1 text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
                       {service.name}
                     </h2>
                   </div>
 
                   {/* Fakta pesanan tetap terlihat walau harga belum dihitung, supaya
                       pengguna bisa memeriksa spesifikasi sebelum mengirim. */}
-                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 font-mono text-[11px]">
-                    <div>
-                      <dt className="text-[var(--text-muted)]">Jumlah</dt>
-                      <dd className="mt-0.5 text-sm tabular-nums text-[var(--text-primary)]">
+                  <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] font-mono text-[11px]">
+                    <div className="bg-[var(--v2-bg-base)] px-3 py-2.5">
+                      <dt className="text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Jumlah</dt>
+                      <dd className="mt-0.5 text-[13px] font-medium tabular-nums text-[var(--v2-text-base)]">
                         {formatQty(orderQty)}{' '}
-                        <span className="text-[var(--text-muted)]">{service.unit_label || 'unit'}</span>
+                        <span className="font-normal text-[var(--v2-text-muted)]">{service.unit_label || 'unit'}</span>
                       </dd>
                     </div>
-                    <div>
-                      <dt className="text-[var(--text-muted)]">Pengerjaan</dt>
-                      <dd className="mt-0.5 text-sm tabular-nums text-[var(--text-primary)]">
+                    <div className="bg-[var(--v2-bg-base)] px-3 py-2.5">
+                      <dt className="text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Pengerjaan</dt>
+                      <dd className="mt-0.5 text-[13px] font-medium tabular-nums text-[var(--v2-text-base)]">
                         ± {service.days} hari
                       </dd>
                     </div>
-                    <div className="col-span-2">
-                      <dt className="text-[var(--text-muted)]">Target selesai</dt>
-                      <dd className="mt-0.5 text-sm tabular-nums text-[var(--text-primary)]">
+                    <div className="col-span-2 bg-[var(--v2-bg-base)] px-3 py-2.5">
+                      <dt className="text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Target selesai</dt>
+                      <dd className="mt-0.5 text-[13px] font-medium tabular-nums text-[var(--v2-text-base)]">
                         {deadlineDate ? formatOrderDeadline(deadlineDate, deadlineTime) : 'Belum dipilih'}
                       </dd>
                     </div>
                   </dl>
 
                   {service.price_from <= 0 ? (
-                    <p className="border-t border-[var(--border)] pt-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    <p className="border-t-[0.5px] border-[var(--v2-border-muted)] pt-3.5 text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                       Layanan ini menggunakan penawaran khusus berdasarkan brief. Total akhir akan
                       dikonfirmasi admin sebelum pembayaran dilakukan.
                     </p>
                   ) : quote?.error ? (
-                    <p role="alert" className="text-sm text-[var(--danger-fg)]">
+                    <p role="alert" className="rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-3 py-2 text-xs text-[var(--v2-danger-fg)]">
                       {quote.error}
                     </p>
                   ) : (
-                    <div className="space-y-2.5 text-sm">
+                    <div className="space-y-2.5 text-[13px]">
                       {quote?.lines.map((line, i) => (
                         <div key={i} className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-[var(--text-primary)]">{line.label}</p>
+                            <p className="text-[var(--v2-text-base)]">{line.label}</p>
                             {line.detail && (
-                              <p className="font-mono text-xs text-[var(--text-muted)]">{line.detail}</p>
+                              <p className="font-mono text-[11px] text-[var(--v2-text-faint)]">{line.detail}</p>
                             )}
                           </div>
-                          <span className="font-mono tabular-nums text-[var(--text-primary)] shrink-0">
+                          <span className="font-mono text-[12px] tabular-nums text-[var(--v2-text-base)] shrink-0">
                             {rupiah(line.amount)}
                           </span>
                         </div>
@@ -957,20 +973,20 @@ export function OrderPage() {
 
                   {/* Promo Code Input */}
                   {service.price_from > 0 && (
-                    <div className="border-t border-[var(--border)] pt-4 space-y-2">
-                      <label htmlFor="order-promo" className="block text-xs font-medium text-[var(--text-secondary)]">
+                    <div className="space-y-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3.5">
+                      <label htmlFor="order-promo" className="block text-xs font-medium text-[var(--v2-text-muted)]">
                         Kode Promo (opsional, mis. HEMAT10)
                       </label>
                       <div className="flex gap-2">
-                        <div className="relative flex-1">
-                          <Tag className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--text-muted)]" />
+                        <div className="relative flex-1 min-w-0">
+                          <Tag className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--v2-text-faint)]" />
                           <input
                             id="order-promo"
                             type="text"
                             value={promoInput}
                             onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                             placeholder="Masukkan kode"
-                            className="comfort-target w-full rounded-md border border-[var(--border)] bg-[var(--bg)] pl-8 pr-3 py-2 text-xs font-mono uppercase text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                            className="oc-input comfort-target h-9 w-full pl-8 pr-3 font-mono text-xs uppercase"
                           />
                         </div>
                         <Button
@@ -983,15 +999,15 @@ export function OrderPage() {
                         </Button>
                       </div>
                       {promoError && (
-                        <p role="alert" className="text-xs text-[var(--danger-fg)]">
+                        <p role="alert" className="text-xs text-[var(--v2-danger-fg)]">
                           {promoError}
                         </p>
                       )}
                       {appliedPromo && (
-                        <div className="flex items-center justify-between rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--text-primary)]">
-                          <div className="flex items-center gap-1.5">
-                            <CheckCircle2 className="size-3.5 shrink-0 text-[var(--accent)]" />
-                            <span>
+                        <div className="flex items-center justify-between rounded-[6px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-3 py-2 text-xs text-[var(--v2-success-fg)]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <CheckCircle2 className="size-3.5 shrink-0" />
+                            <span className="truncate font-mono">
                               <strong>{appliedPromo.code}</strong> (−{rupiah(appliedPromo.discount)})
                             </span>
                           </div>
@@ -1013,26 +1029,26 @@ export function OrderPage() {
                   )}
 
                   {/* Totals */}
-                  <div className="border-t border-[var(--border)] pt-4 space-y-2">
+                  <div className="space-y-2 border-t-[0.5px] border-[var(--v2-border-muted)] pt-3.5">
                     {appliedPromo && quote?.price != null && (
-                      <div className="flex justify-between text-xs text-[var(--text-muted)]">
+                      <div className="flex justify-between text-xs text-[var(--v2-text-muted)]">
                         <span>Subtotal</span>
                         <span className="font-mono tabular-nums">{rupiah(quote.price)}</span>
                       </div>
                     )}
                     {appliedPromo && (
-                      <div className="flex justify-between text-xs text-[var(--text-secondary)]">
+                      <div className="flex justify-between text-xs text-[var(--v2-success-fg)]">
                         <span>Diskon ({appliedPromo.code})</span>
                         <span className="font-mono tabular-nums">
                           −{rupiah(appliedPromo.discount)}
                         </span>
                       </div>
                     )}
-                    <div className="flex items-baseline justify-between pt-1">
-                      <span className="text-sm font-medium text-[var(--text-secondary)]">
+                    <div className="flex items-baseline justify-between gap-2 pt-1">
+                      <span className="text-[13px] font-medium text-[var(--v2-text-muted)]">
                         Total Tagihan
                       </span>
-                      <span className="font-mono text-2xl font-semibold tabular-nums text-[var(--accent)]">
+                      <span className="font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[var(--v2-text-base)]">
                         {finalTotal != null ? rupiah(finalTotal) : 'Sesuai brief'}
                       </span>
                     </div>
@@ -1042,7 +1058,7 @@ export function OrderPage() {
                     <div
                       role="alert"
                       aria-live="assertive"
-                      className="rounded-md border border-[var(--danger)]/30 bg-[var(--danger)]/5 p-3 text-xs text-[var(--danger-fg)]"
+                      className="rounded-[6px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] p-3 text-xs text-[var(--v2-danger-fg)]"
                     >
                       {errorCount > 0 ? (
                         <>
@@ -1102,14 +1118,14 @@ export function OrderPage() {
       {/* Sticky Mobile Total & Submit Bar */}
       <div
         data-testid="order-mobile-cta-bar"
-        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl md:hidden"
+        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t-[0.5px] border-[var(--v2-border-muted)] bg-[#080808]/95 px-4 py-2.5 backdrop-blur-xl md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+            <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
               Total Tagihan
             </p>
-            <p className="truncate font-mono text-base font-semibold tabular-nums text-[var(--accent)]">
+            <p className="truncate font-mono text-base font-semibold tabular-nums text-[var(--v2-text-base)]">
               {finalTotal != null ? rupiah(finalTotal) : 'Sesuai brief'}
             </p>
           </div>

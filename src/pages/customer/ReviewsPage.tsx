@@ -149,16 +149,20 @@ export function ReviewsPage() {
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="shell relative py-10 md:py-14">
-            <p className="eyebrow">Ulasan klien terverifikasi</p>
-            <h1 className="display-2 mt-3 max-w-3xl text-balance">
-              Cerita dari klien yang sudah <span className="text-gradient-brand">mencetak.</span>
+        <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell py-6 md:py-7">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+              <AppLink href="/" className="hover:text-[var(--v2-text-base)]">
+                Beranda
+              </AppLink>
+              <span aria-hidden="true">/</span>
+              <span className="text-[var(--v2-text-muted)]">Ulasan</span>
+            </nav>
+            <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+              Ulasan klien terverifikasi
             </h1>
-            <p className="lede mt-4 max-w-2xl">
-              Semua ulasan berasal dari pesanan yang sudah selesai dan diperiksa admin. Rating,
-              profesi, dan pengalaman ditampilkan apa adanya.
+            <p className="mt-1 max-w-2xl text-[13px] leading-5 text-[var(--v2-text-muted)]">
+              Seluruh ulasan berasal dari pesanan selesai yang telah diperiksa admin.
             </p>
           </div>
         </section>
@@ -197,7 +201,7 @@ export function ReviewsPage() {
                     <div className="card p-5 md:p-6">
                       <p className="eyebrow">Rata-rata rating</p>
                       <div className="mt-3 flex items-end gap-3">
-                        <p className="text-gradient-brand font-display text-5xl font-semibold tracking-[-0.04em]">
+                        <p className="font-mono text-4xl font-semibold tabular-nums tracking-[-0.03em] text-[var(--v2-text-base)]">
                           {stats.average.toFixed(1)}
                         </p>
                         <div className="pb-1.5">

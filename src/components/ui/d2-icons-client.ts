@@ -8,6 +8,7 @@ export {
   ArrowRight,
   Calculator,
   Check,
+  ChevronRight,
   ClipboardList,
   FileCheck2,
   Printer,

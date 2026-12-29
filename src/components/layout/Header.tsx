@@ -196,10 +196,10 @@ export function Header() {
                    * = 44px tanpa menggeser tata letak header sama sekali
                    * (pola sama dengan logo header). Diukur: 44px.
                    */
-                  'relative inline-flex h-9 items-center rounded-full px-3.5 text-[0.8125rem] font-medium transition-colors before:absolute before:-inset-y-1 before:inset-x-0 before:content-[\'\']',
+                  'relative inline-flex h-8 items-center rounded-[6px] px-3 text-[0.8125rem] font-medium transition-colors before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-[\'\']',
                   active
-                    ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)] font-semibold'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)]',
+                    ? 'border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]',
                 )}
               >
                 {item.label}
@@ -396,7 +396,7 @@ export function Header() {
 
           <AppLink
             href="/order"
-            className="btn btn-primary btn-sm ml-1 hidden h-10 px-4 sm:inline-flex"
+            className="btn btn-primary btn-sm relative ml-1 hidden h-10 px-4 before:absolute before:-inset-y-0.5 before:inset-x-0 before:content-[''] sm:inline-flex"
           >
             Mulai pesan
             <ArrowUpRight aria-hidden="true" className="size-3.5" />
@@ -424,10 +424,10 @@ export function Header() {
                 onClick={() => setMobileOpen(false)}
                 aria-current={location.pathname === '/' ? 'page' : undefined}
                 className={cx(
-                  'relative flex items-center gap-3 rounded-full px-3 py-2.5 text-sm transition-colors before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[\'\']',
+                  'relative flex items-center gap-3 rounded-[6px] px-3 py-2.5 text-sm transition-colors before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[\'\']',
                   location.pathname === '/'
                     ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg)] shadow-[var(--shadow-soft)]'
-                    : 'font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]',
+                    : 'font-medium text-[var(--text-primary)] hover:bg-[var(--v2-sidebar-hover)]',
                 )}
               >
                 <Home aria-hidden="true" className="size-[18px] shrink-0" />
@@ -449,12 +449,11 @@ export function Header() {
                         onClick={() => toggleMobileGroup(section.id)}
                         aria-expanded={expanded}
                         aria-controls={panelId}
-                        className="flex w-full items-center gap-3 rounded-full px-2.5 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer"
+                        className="flex w-full items-center gap-3 rounded-[6px] px-2.5 py-2 text-left text-sm font-semibold text-[var(--v2-text-base)] transition-colors hover:bg-[var(--v2-sidebar-hover)] cursor-pointer"
                       >
                         <span
                           aria-hidden="true"
-                          className="inline-flex size-7 shrink-0 items-center justify-center rounded-full"
-                          style={{ backgroundColor: section.soft, color: section.color }}
+                          className="inline-flex size-7 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]"
                         >
                           <SectionIcon className="size-4" />
                         </span>
@@ -484,10 +483,10 @@ export function Header() {
                               href={item.href}
                               onClick={() => setMobileOpen(false)}
                               aria-current={active ? 'page' : undefined}
-                              className={`relative flex items-center gap-3 rounded-full px-3 py-2 transition-colors ${
+                              className={`relative flex items-center gap-3 rounded-[6px] px-3 py-2 transition-colors ${
                                 active
-                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                                  : 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                                  ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] border-[0.5px] border-[var(--v2-border-strong)]'
+                                  : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]'
                               }`}
                             >
                               {active && (

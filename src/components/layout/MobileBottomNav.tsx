@@ -62,7 +62,7 @@ export function MobileBottomNav() {
           <nav
             aria-label="Navigasi bawah seluler"
             data-testid="mobile-bottom-nav"
-            className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--v2-border-muted)] bg-[#080808]/95 backdrop-blur-xl md:hidden"
+            className="no-print fixed inset-x-0 bottom-0 z-40 border-t-[0.5px] border-[var(--v2-border-muted)] bg-[#080808]/95 backdrop-blur-xl md:hidden"
             style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
           >
             <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch">
@@ -77,16 +77,11 @@ export function MobileBottomNav() {
                     aria-label={tab.ariaLabel}
                     className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
                   >
-                    {/*
-                     * Garis aksen di tepi atas tab aktif DIHAPUS atas permintaan pemilik
-                     * ("itu garis apa bisa gk d hapus"). Penanda aktif cukup warna teks
-                     * + latar lembut di belakang ikon.
-                     */}
                     <span
                       className={
                         active
-                          ? 'inline-flex size-7 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                          : 'inline-flex size-7 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors group-hover:text-[var(--accent)]'
+                          ? 'inline-flex h-7 w-9 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)] shadow-[var(--v2-elevation-raised)]'
+                          : 'inline-flex h-7 w-9 items-center justify-center rounded-[6px] text-[var(--v2-text-faint)] transition-colors group-hover:text-[var(--v2-text-base)]'
                       }
                     >
                       <Icon aria-hidden="true" className="size-[18px]" strokeWidth={active ? 2.1 : 1.7} />
@@ -94,8 +89,8 @@ export function MobileBottomNav() {
                     <span
                       className={
                         active
-                          ? 'text-[11px] font-semibold leading-none tracking-tight text-[var(--accent-on-soft)]'
-                          : 'text-[11px] font-medium leading-none tracking-tight text-[var(--text-muted)]'
+                          ? 'text-[10px] font-semibold leading-none tracking-tight text-[var(--v2-text-base)]'
+                          : 'text-[10px] font-medium leading-none tracking-tight text-[var(--v2-text-faint)]'
                       }
                     >
                       {tab.label}

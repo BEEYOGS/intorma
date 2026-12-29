@@ -61,7 +61,7 @@ const NEXT_STAGE: Partial<Record<DesignStage, { to: DesignStage; label: string }
 function StageBadge({ stage }: { stage: DesignStage }) {
   const tone: Record<DesignStage, string> = {
     brief: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-    desain: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ',
+    desain: 'border-[var(--accent)]/30 bg-[var(--accent-soft)] text-[var(--accent)] ',
     verifikasi: 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]',
     revisi: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
     siap: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
@@ -374,7 +374,7 @@ export function AdminStudioPage() {
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-2.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ">
                 <Sparkles aria-hidden="true" className="size-4" />
               </span>
               <div className="min-w-0">
@@ -523,7 +523,7 @@ export function AdminStudioPage() {
                   onClick={() => setDesignerFilter(name)}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-[10px] ${
                     designerFilter === name
-                      ? 'border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] '
+                      ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)] '
                       : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -629,7 +629,7 @@ export function AdminStudioPage() {
                           {SPK_STAGE_LABEL[mesin.tahap]}
                         </p>
                         <div
-                          className="mt-1 h-1 overflow-hidden rounded-full bg-[var(--surface-hover)]"
+                          className="mt-1 h-1 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]"
                           role="progressbar"
                           aria-label={`Progres SPK ${order.code}`}
                           aria-valuemin={0}
@@ -637,7 +637,7 @@ export function AdminStudioPage() {
                           aria-valuenow={mesin.progres}
                         >
                           <div
-                            className="h-full rounded-full bg-[image:var(--gradient-brand)]"
+                            className="h-full rounded-[2px] bg-[var(--v2-bg-accent)]"
                             style={{ width: `${mesin.progres}%` }}
                           />
                         </div>
@@ -887,7 +887,7 @@ export function AdminStudioPage() {
                     </span>
                   </div>
                   <div
-                    className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]"
+                    className="h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]"
                     role="progressbar"
                     aria-label={`Progres SPK ${selectedOrder.code}`}
                     aria-valuemin={0}
@@ -895,7 +895,7 @@ export function AdminStudioPage() {
                     aria-valuenow={selectedMesin.progres}
                   >
                     <div
-                      className="h-full rounded-full bg-[image:var(--gradient-brand)]"
+                      className="h-full rounded-[2px] bg-[var(--v2-bg-accent)]"
                       style={{ width: `${selectedMesin.progres}%` }}
                     />
                   </div>

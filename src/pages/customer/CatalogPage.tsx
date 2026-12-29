@@ -2,27 +2,37 @@ import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } 
 import {
   ArrowRight,
   ArrowUpDown,
+  Camera,
   Check,
   Copy,
+  CreditCard,
   Heart,
+  ImagePlus,
+  LayoutGrid,
+  Package,
+  Palette,
+  Printer,
   Search,
+  Shapes,
+  Shirt,
   ShoppingBag,
-  X,
   SlidersHorizontal,
+  Sparkles,
+  Sticker,
+  Table2,
   Wallet,
+  X,
 } from '../../components/ui/d2-icons';
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { AppLink, useApp } from '../../lib/router';
 import { optionPriceLabel, priceLabel } from '../../lib/pricing';
-import { ServiceIllustration } from '../../components/ui/ServiceIllustration';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { ContextCard } from '../../components/ui/ContextCard';
 import { StudioModal } from '../../components/ui/StudioModal';
 import { Select } from '../../components/ui/Input';
-import { GeistSection } from '../../components/ui/GeistGrid';
 import { useToast } from '../../components/ui/Toast';
 import type { Service } from '../../lib/types';
 import {
@@ -39,39 +49,84 @@ import {
 } from '../../lib/search-history';
 
 type CategoryFilter = CatalogFilterState['category'];
-
-/** Warna tinta per kategori supaya katalog tetap memiliki hierarki visual. */
-const CATEGORY_TONE: Record<string, { label: string; color: string; soft: string }> = {
-  design: { label: 'Desain', color: 'var(--brand-1)', soft: 'var(--brand-1-soft)' },
-  print: { label: 'Cetak', color: 'var(--brand-3)', soft: 'var(--brand-3-soft)' },
-  other: { label: 'Lainnya', color: 'var(--text-secondary)', soft: 'var(--brand-4-soft)' },
-};
-
-const TAB_DOT: Record<string, string> = {
-  all: 'var(--gradient-brand)',
-  design: 'var(--brand-1)',
-  print: 'var(--brand-3)',
-  fast: 'var(--brand-2)',
-  favorites: 'var(--brand-4)',
-  other: 'var(--brand-5)',
-};
 type BudgetFilter = CatalogFilterState['budget'];
 type SortKey = CatalogFilterState['sort'];
+type ViewMode = 'grid' | 'table';
+
+const CATALOG_VIEW_KEY = 'intorma-catalog-view';
+
+/** Token kategori tetap terjaga (kontras AA diuji oleh ui-ux-hardening.test.ts). */
+const CATEGORY_TONE: Record<string, { label: string; color: string }> = {
+  design: { label: 'Desain', color: 'var(--text-secondary)' },
+  print: { label: 'Cetak', color: 'var(--text-secondary)' },
+  other: { label: 'Lainnya', color: 'var(--text-secondary)' },
+};
+
+function serviceIcon(svc: Service): React.ComponentType<{ className?: string }> {
+  switch (svc.id) {
+    case 'logo':
+      return Shapes;
+    case 'poster':
+    case 'poster-a3':
+    case 'poster-a2':
+      return ImagePlus;
+    case 'feed':
+    case 'thumbnail':
+    case 'foto-produk':
+      return Camera;
+    case 'kemasan':
+      return Package;
+    case 'kartu-nama':
+    case 'id-card':
+    case 'kartu-pos':
+      return CreditCard;
+    case 'stiker-vinyl':
+    case 'stiker-label':
+      return Sticker;
+    case 'kaos-dtf':
+      return Shirt;
+    case 'spanduk-flexi':
+    case 'x-banner':
+      return Printer;
+    default:
+      if (svc.category === 'design') return Palette;
+      if (svc.category === 'print') return Printer;
+      return Sparkles;
+  }
+}
+
+function cleanPrice(svc: Service): string {
+  return priceLabel(svc).replace(/^Mulai\s+/i, '');
+}
 
 export function CatalogPage() {
   const { location, bootstrap, favorites, toggleFavorite, navigate, cart, addToCart } = useApp();
   const { showToast } = useToast();
   const searchRef = useRef<HTMLInputElement | null>(null);
 
-  // Filter katalog hidup di satu reducer supaya state lokal, URL, dan tombol
-  // back/forward tidak saling menimpa. Query string adalah sumber kebenaran
-  // saat mount, jadi tautan ?q=... langsung membuka hasil yang sama.
-  const [filters, dispatchFilters] = useReducer(catalogFilterReducer, location.search, parseCatalogSearch);
+  const [filters, dispatchFilters] = useReducer(
+    catalogFilterReducer,
+    location.search,
+    parseCatalogSearch,
+  );
   const { query, category, budget, sort } = filters;
 
-  // Dua penanda untuk memutus pantulan tulis-baca:
-  // renderedSearchRef = URL terakhir yang dilaporkan router ke render ini,
-  // writtenSearchRef  = URL terakhir yang ditulis halaman ini sendiri.
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    if (typeof window === 'undefined') return 'grid';
+    try {
+      return window.localStorage.getItem(CATALOG_VIEW_KEY) === 'table' ? 'table' : 'grid';
+    } catch {
+      return 'grid';
+    }
+  });
+
+  const changeView = useCallback((mode: ViewMode) => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem(CATALOG_VIEW_KEY, mode);
+    } catch {}
+  }, []);
+
   const renderedSearchRef = useRef(location.search);
   if (renderedSearchRef.current !== location.search) renderedSearchRef.current = location.search;
   const writtenSearchRef = useRef(location.search);
@@ -82,12 +137,13 @@ export function CatalogPage() {
 
   const commitUrl = useCallback((search: string) => {
     writtenSearchRef.current = search;
-    window.history.replaceState(window.history.state, '', window.location.pathname + search + window.location.hash);
+    window.history.replaceState(
+      window.history.state,
+      '',
+      window.location.pathname + search + window.location.hash,
+    );
   }, []);
 
-  // Arah 1: pengguna mengubah filter -> URL diperbarui (replaceState supaya
-  // riwayat tidak membanjir saat mengetik). Nilai yang ditulis disimpan di ref
-  // agar sinkronisasi Arah 2 tidak memantulkan tulisan kita sendiri.
   const nextSearch = serializeCatalogSearch(filters);
   useEffect(() => {
     if (nextSearch === writtenSearchRef.current) return;
@@ -95,7 +151,6 @@ export function CatalogPage() {
     return () => window.clearTimeout(timer);
   }, [nextSearch, commitUrl]);
 
-  // Arah 2: URL berubah di luar reducer (back/forward, tautan) -> tarik balik.
   useEffect(() => {
     if (location.search === renderedSearchRef.current) return;
     renderedSearchRef.current = location.search;
@@ -103,13 +158,9 @@ export function CatalogPage() {
     dispatchFilters({ type: 'sync', search: location.search });
   }, [location.search]);
 
-  // Arah 3: jaring pengaman saat URL berubah tanpa lewat router (popstate
-  // tidak selalu berjalan, mis. history.pushState dari skrip lain) — kondisi
-  // disamakan lagi saat tab kembali aktif atau halaman dipulihkan dari bfcache.
   useEffect(() => {
     const reconcile = () => {
       if (window.location.pathname !== '/katalog') return;
-      // Dibaca saat dipanggil, bukan dari state yang di-cache.
       const actual = window.location.search;
       if (actual === renderedSearchRef.current) return;
       renderedSearchRef.current = actual;
@@ -126,7 +177,6 @@ export function CatalogPage() {
     };
   }, []);
 
-  // "/" fokus ke pencarian, Esc mengosongkan kata kunci.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -180,8 +230,6 @@ export function CatalogPage() {
   );
 
   const filtered = useMemo(() => {
-    // Kata kunci dicocokkan per kata (AND), sama seperti perilaku pencarian
-    // katalog: "kaos hitam" harus memuat kedua kata tersebut.
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const items = services.filter((s) => {
       if (category === 'design' && s.category !== 'design') return false;
@@ -195,7 +243,6 @@ export function CatalogPage() {
       if (budget === 'over300' && s.price_from <= 300_000) return false;
 
       if (terms.length > 0) {
-        // Kategori ikut dicari supaya "cetak" / "desain" tetap masuk akal.
         const hay = `${s.name} ${s.blurb} ${s.id} ${s.price_note} ${s.category}`.toLowerCase();
         if (!terms.every((term) => hay.includes(term))) return false;
       }
@@ -226,145 +273,189 @@ export function CatalogPage() {
   const tabs: Array<{ key: CategoryFilter; label: string; count: number }> = [
     { key: 'all', label: 'Semua', count: counts.all },
     { key: 'design', label: 'Desain', count: counts.design },
-    { key: 'print', label: 'Cetak & Produksi', count: counts.print },
-    { key: 'fast', label: 'Siap ≤3 hari', count: counts.fast },
-    { key: 'favorites', label: 'Favorit', count: counts.favorites },
+    { key: 'print', label: 'Cetak', count: counts.print },
+    { key: 'fast', label: '≤3 hari', count: counts.fast },
     { key: 'other', label: 'Lainnya', count: counts.other },
+    ...(counts.favorites > 0 || category === 'favorites'
+      ? [{ key: 'favorites' as CategoryFilter, label: 'Favorit', count: counts.favorites }]
+      : []),
   ];
 
+  const hasFilters = query !== '' || category !== 'all' || budget !== 'all';
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--v2-bg-base)] text-[var(--v2-text-base)]">
       <Header />
 
       <main id="konten" className="flex-1">
-        <section className="relative overflow-hidden border-b border-[var(--border)]">
-          <div className="surface-mesh pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="surface-grid pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
-          <div className="shell relative py-10 md:py-14">
-            <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-              <div className="max-w-2xl">
-                <p className="eyebrow">Katalog layanan</p>
-                <h1 className="display-2 mt-3 text-balance">
-                  Semua yang bisa <span className="text-gradient-brand">kami kerjakan.</span>
-                </h1>
-                <p className="lede mt-4">
-                  Cari layanan desain atau cetak, bandingkan harga awal, lalu tinjau spesifikasi
-                  dan opsi bahan sebelum membuat pesanan.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <ContextCard
-                  triggerLabel="Estimasi & revisi"
-                  align="end"
-                  eyebrow="Standar studio"
-                  title="Jadwal produksi & kuota revisi"
-                  description="Setiap paket desain mencantumkan batas revisi di halaman rincian. Pesanan cetak diproses setelah file siap cetak dan konfirmasi pembayaran diterima."
-                  meta={[
-                    { label: 'Layanan cepat', value: '1–2 hari kerja' },
-                    { label: 'Layanan paket', value: '3–7 hari kerja' },
-                  ]}
-                  action={{ label: 'Mulai pesan sekarang', href: '/order' }}
-                />
-                <AppLink href="/kalkulator" className="btn btn-outline">
-                  <SlidersHorizontal aria-hidden="true" className="size-4" />
-                  <span>Simulasi kalkulator</span>
+        {/* Compact Console Header — layanan pertama langsung terlihat di atas fold */}
+        <section className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]">
+          <div className="shell flex flex-col gap-4 py-6 sm:flex-row sm:items-end sm:justify-between md:py-7">
+            <div className="min-w-0">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                <AppLink href="/" className="hover:text-[var(--v2-text-base)]">
+                  Beranda
                 </AppLink>
-              </div>
+                <span aria-hidden="true">/</span>
+                <span className="text-[var(--v2-text-muted)]">Katalog</span>
+              </nav>
+              <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+                Katalog layanan
+              </h1>
+              <p className="mt-1 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                Bandingkan tarif awal, estimasi produksi, dan opsi spesifikasi sebelum memesan.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <ContextCard
+                triggerLabel="Estimasi & revisi"
+                align="end"
+                eyebrow="Standar studio"
+                title="Jadwal produksi & kuota revisi"
+                description="Setiap paket desain mencantumkan batas revisi di halaman rincian. Pesanan cetak diproses setelah file siap cetak dan konfirmasi pembayaran diterima."
+                meta={[
+                  { label: 'Layanan cepat', value: '1–2 hari kerja' },
+                  { label: 'Layanan paket', value: '3–7 hari kerja' },
+                ]}
+                action={{ label: 'Mulai pesan sekarang', href: '/order' }}
+              />
+              <AppLink href="/kalkulator" className="oc-btn oc-btn-neutral h-10 px-3.5 text-xs">
+                <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+                <span>Kalkulator</span>
+              </AppLink>
             </div>
           </div>
         </section>
 
-        <section className="bg-[var(--bg-subtle)]">
-          <div className="shell space-y-5 py-8 md:py-10">
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-12">
-              <div className="relative md:col-span-6">
-                <label htmlFor="catalog-search" className="sr-only">
-                  Cari layanan
-                </label>
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[var(--text-muted)]"
-                />
-                <input
-                  ref={searchRef}
-                  id="catalog-search"
-                  type="search"
-                  value={query}
-                  onChange={(e) => patchFilters({ query: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape' && query) {
-                      e.preventDefault();
-                      patchFilters({ query: '' });
-                    }
+        <section className="shell space-y-4 py-6 pb-16 md:py-7">
+          {/* Toolbar Ringkas: Search + Budget + Sort + Grid/Table */}
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-12">
+            <div className="relative md:col-span-5">
+              <label htmlFor="catalog-search" className="sr-only">
+                Cari layanan
+              </label>
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--v2-text-faint)]"
+              />
+              <input
+                ref={searchRef}
+                id="catalog-search"
+                type="search"
+                value={query}
+                onChange={(e) => patchFilters({ query: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && query) {
+                    e.preventDefault();
+                    patchFilters({ query: '' });
+                  }
+                }}
+                placeholder="Cari spanduk, logo, kartu nama, kaos..."
+                className="oc-input h-10 pl-9 pr-9"
+                aria-describedby="catalog-search-hint"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    patchFilters({ query: '' });
+                    searchRef.current?.focus();
                   }}
-                  placeholder="Cari layanan (mis. spanduk, logo, kartu nama, kaos)..."
-                  className="field pl-10 pr-9"
-                  aria-describedby="catalog-search-hint"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      patchFilters({ query: '' });
-                      searchRef.current?.focus();
-                    }}
-                    aria-label="Hapus kata kunci pencarian"
-                    className="absolute right-1 top-1/2 inline-flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    <X aria-hidden="true" className="size-3.5" />
-                  </button>
-                ) : (
-                  <kbd
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--text-muted)] sm:block"
-                  >
-                    /
-                  </kbd>
-                )}
-                <span id="catalog-search-hint" className="sr-only">
-                  Tekan garis miring untuk fokus ke kolom pencarian, Escape untuk menghapus.
-                </span>
-              </div>
-
-              <div className="md:col-span-3">
-                <label htmlFor="catalog-budget" className="sr-only">
-                  Filter anggaran
-                </label>
-                <Select
-                  id="catalog-budget"
-                  prefixIcon={<Wallet className="size-4" />}
-                  value={budget}
-                  onChange={(e) => patchFilters({ budget: e.target.value as BudgetFilter })}
+                  aria-label="Hapus kata kunci pencarian"
+                  className="absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-text-muted)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]"
                 >
-                  <option value="all">Semua anggaran</option>
-                  <option value="under100">≤ Rp100.000</option>
-                  <option value="100to300">Rp100.000 – Rp300.000</option>
-                  <option value="over300">&gt; Rp300.000</option>
-                </Select>
-              </div>
-
-              <div className="md:col-span-3">
-                <label htmlFor="catalog-sort" className="sr-only">
-                  Urutkan layanan
-                </label>
-                <Select
-                  id="catalog-sort"
-                  prefixIcon={<ArrowUpDown className="size-4" />}
-                  value={sort}
-                  onChange={(e) => patchFilters({ sort: e.target.value as SortKey })}
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
+              ) : (
+                <kbd
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[var(--v2-text-faint)] sm:block"
                 >
-                  <option value="recommended">Urutan rekomendasi</option>
-                  <option value="cheapest">Harga awal terendah</option>
-                  <option value="fastest">Estimasi tercepat</option>
-                </Select>
-              </div>
+                  /
+                </kbd>
+              )}
+              <span id="catalog-search-hint" className="sr-only">
+                Tekan garis miring untuk fokus ke kolom pencarian, Escape untuk menghapus.
+              </span>
+            </div>
+
+            <div className="md:col-span-3">
+              <label htmlFor="catalog-budget" className="sr-only">
+                Filter anggaran
+              </label>
+              <Select
+                id="catalog-budget"
+                size="sm"
+                prefixIcon={<Wallet className="size-3.5" />}
+                value={budget}
+                onChange={(e) => patchFilters({ budget: e.target.value as BudgetFilter })}
+              >
+                <option value="all">Semua anggaran</option>
+                <option value="under100">≤ Rp100.000</option>
+                <option value="100to300">Rp100.000 – Rp300.000</option>
+                <option value="over300">&gt; Rp300.000</option>
+              </Select>
+            </div>
+
+            <div className="md:col-span-3">
+              <label htmlFor="catalog-sort" className="sr-only">
+                Urutkan layanan
+              </label>
+              <Select
+                id="catalog-sort"
+                size="sm"
+                prefixIcon={<ArrowUpDown className="size-3.5" />}
+                value={sort}
+                onChange={(e) => patchFilters({ sort: e.target.value as SortKey })}
+              >
+                <option value="recommended">Rekomendasi</option>
+                <option value="cheapest">Tarif terendah</option>
+                <option value="fastest">Estimasi tercepat</option>
+              </Select>
             </div>
 
             <div
               role="group"
+              aria-label="Mode tampilan katalog"
+              className="hidden h-10 items-center gap-0.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-deep)] p-0.5 md:col-span-1 md:flex"
+            >
+              <button
+                type="button"
+                onClick={() => changeView('grid')}
+                aria-pressed={viewMode === 'grid'}
+                aria-label="Tampilan grid"
+                title="Grid"
+                className={`inline-flex h-full flex-1 cursor-pointer items-center justify-center rounded-[4px] transition-colors ${
+                  viewMode === 'grid'
+                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                    : 'text-[var(--v2-text-faint)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <LayoutGrid aria-hidden="true" className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => changeView('table')}
+                aria-pressed={viewMode === 'table'}
+                aria-label="Tampilan tabel"
+                title="Tabel"
+                className={`inline-flex h-full flex-1 cursor-pointer items-center justify-center rounded-[4px] transition-colors ${
+                  viewMode === 'table'
+                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                    : 'text-[var(--v2-text-faint)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <Table2 aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Segmented Category Tabs + Result Counter */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--v2-border-muted)] pb-3">
+            <div
+              role="group"
               aria-label="Filter kategori katalog"
-              className="-mx-3 flex flex-nowrap items-center gap-2 overflow-x-auto px-3 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-1"
+              className="flex flex-nowrap items-center gap-0.5 overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5 sm:flex-wrap"
             >
               {tabs.map((tab) => {
                 const active = category === tab.key;
@@ -374,16 +465,14 @@ export function CatalogPage() {
                     type="button"
                     onClick={() => patchFilters({ category: tab.key })}
                     aria-pressed={active}
-                    data-active={active}
-                    className="chip comfort-target"
+                    className={`inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[4px] px-2.5 text-xs transition-colors ${
+                      active
+                        ? 'bg-[var(--v2-bg-layer-02)] font-medium text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                        : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                    }`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className="size-1.5 rounded-full"
-                      style={{ background: TAB_DOT[tab.key] }}
-                    />
                     <span>{tab.label}</span>
-                    <span className="font-mono text-[10px] font-medium tabular-nums">
+                    <span className="font-mono text-[10px] font-medium tabular-nums text-[var(--v2-text-faint)]">
                       {String(tab.count).padStart(2, '0')}
                     </span>
                   </button>
@@ -391,168 +480,140 @@ export function CatalogPage() {
               })}
             </div>
 
-            {query === '' && recentSearches.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
-                  Riwayat cari
-                </span>
-                {recentSearches.map((term) => (
-                  <button
-                    key={term}
-                    type="button"
-                    onClick={() => patchFilters({ query: term })}
-                    className="chip comfort-target h-8 px-2.5 text-[11px] cursor-pointer"
-                  >
-                    {term}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearSearchHistory();
-                    setRecentSearches([]);
-                  }}
-                  className="link-underline text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  Hapus
-                </button>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
               <p
-                className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]"
+                className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]"
                 aria-hidden="true"
               >
-                Menampilkan <span className="text-[var(--text-primary)]">{filtered.length}</span> dari{' '}
-                {services.length} layanan
+                <span className="text-[var(--v2-text-base)]">{filtered.length}</span> / {services.length} layanan
               </p>
               <p role="status" aria-live="polite" className="sr-only">
                 {resultSummary(filtered.length, services.length, filters)}
               </p>
-              {(query !== '' || category !== 'all' || budget !== 'all') && (
+              {hasFilters && (
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="link-underline text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="cursor-pointer text-xs font-medium text-[var(--v2-text-muted)] underline-offset-4 hover:text-[var(--v2-text-base)] hover:underline"
                 >
-                  Reset filter
+                  Reset
                 </button>
               )}
             </div>
+          </div>
 
-            {filtered.length === 0 ? (
-              <EmptyState
-                title="Tidak ada layanan yang cocok"
-                description="Coba ubah kata kunci pencarian, anggaran, atau reset filter kategori."
-                actionLabel="Reset filter"
-                onAction={resetFilters}
-              />
-            ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filtered.map((svc) => {
-                  const isFav = favorites.includes(svc.id);
-                  const inCart = cart.some((item) => item.serviceId === svc.id);
-                  const tone = CATEGORY_TONE[svc.category] ?? CATEGORY_TONE.other;
-                  return (
-                    <article
-                      key={svc.id}
-                      className="card-lift group flex h-full flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] transition-colors hover:border-[var(--accent)]"
-                    >
-                      <div
-                        className="relative border-b border-[var(--border)]"
-                        style={{
-                          backgroundImage:
-                            'radial-gradient(110% 130% at 50% 0%, ' + tone.soft + ', transparent 72%)',
-                        }}
+          {query === '' && recentSearches.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
+                Terakhir
+              </span>
+              {recentSearches.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => patchFilters({ query: term })}
+                  className="oc-tag h-6 cursor-pointer px-2 font-sans text-[11px] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]"
+                >
+                  {term}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  clearSearchHistory();
+                  setRecentSearches([]);
+                }}
+                className="ml-1 cursor-pointer text-[11px] text-[var(--v2-text-faint)] hover:text-[var(--v2-text-base)]"
+              >
+                Hapus
+              </button>
+            </div>
+          )}
+
+          {filtered.length === 0 ? (
+            <EmptyState
+              title="Tidak ada layanan yang cocok"
+              description="Coba ubah kata kunci pencarian, anggaran, atau reset filter kategori."
+              actionLabel="Reset filter"
+              onAction={resetFilters}
+            />
+          ) : viewMode === 'table' ? (
+            <div className="overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]">
+              <table className="w-full min-w-[680px] border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)]/60 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                    <th className="px-4 py-2.5 font-medium">Layanan</th>
+                    <th className="px-3 py-2.5 font-medium">Kategori</th>
+                    <th className="px-3 py-2.5 font-medium">Estimasi</th>
+                    <th className="px-3 py-2.5 font-medium">Opsi</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Tarif Awal</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--v2-border-muted)]">
+                  {filtered.map((svc) => {
+                    const isFav = favorites.includes(svc.id);
+                    const inCart = cart.some((item) => item.serviceId === svc.id);
+                    const tone = CATEGORY_TONE[svc.category] ?? CATEGORY_TONE.other;
+                    const Icon = serviceIcon(svc);
+                    return (
+                      <tr
+                        key={svc.id}
+                        className="transition-colors hover:bg-[var(--v2-row-hover)]"
                       >
-                        <button
-                          type="button"
-                          onClick={() => setDetailService(svc)}
-                          className="flex h-40 w-full items-center justify-center px-6"
-                          aria-label={'Lihat detail ' + svc.name}
-                        >
-                          <ServiceIllustration
-                            service={svc}
-                            framed={false}
-                            className="h-32 w-full text-[var(--text-primary)]"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleCopyLink(svc.id)}
-                          aria-label={'Salin tautan ' + svc.name}
-                          className="comfort-target absolute left-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          {copiedId === svc.id ? (
-                            <Check aria-hidden="true" className="size-3.5" />
-                          ) : (
-                            <Copy aria-hidden="true" className="size-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(svc.id)}
-                          aria-label={
-                            isFav
-                              ? 'Hapus ' + svc.name + ' dari favorit'
-                              : 'Tambah ' + svc.name + ' ke favorit'
-                          }
-                          aria-pressed={isFav}
-                          className="comfort-target absolute right-3 top-3 inline-flex size-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--bg)]/90 text-[var(--text-secondary)] backdrop-blur transition-colors before:absolute before:-inset-1.5 before:content-[''] hover:text-[var(--text-primary)] cursor-pointer"
-                        >
-                          <Heart
-                            aria-hidden="true"
-                            className={isFav ? 'size-3.5 [&_path]:fill-current text-[var(--brand-3)]' : 'size-3.5'}
-                          />
-                        </button>
-                      </div>
-
-                      <div className="flex flex-1 flex-col p-5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em]"
-                            style={{ background: tone.soft, color: tone.color }}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="size-1 rounded-full"
-                              style={{ background: tone.color }}
-                            />
-                            {tone.label}
-                          </span>
-                          <span className="font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
-                            ± {svc.days} hari
-                          </span>
-                        </div>
-                        <h2 className="mt-3 font-display text-lg font-semibold tracking-[-0.02em]">
-                          <button
-                            type="button"
-                            onClick={() => setDetailService(svc)}
-                            className="text-left"
-                          >
-                            {svc.name}
-                          </button>
-                        </h2>
-                        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                          {svc.blurb}
-                        </p>
-
-                        <div className="mt-auto pt-5">
-                          <div className="flex items-baseline justify-between gap-2 border-t border-[var(--border)] pt-4">
-                            <span className="text-[11px] text-[var(--text-muted)]">Mulai dari</span>
-                            <span className="font-mono text-sm font-semibold tabular-nums text-[var(--accent)]">
-                              {priceLabel(svc).replace(/^Mulai\s+/, '')}
+                        <td className="px-4 py-3">
+                          <div className="flex items-start gap-3">
+                            <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]">
+                              <Icon aria-hidden="true" className="size-4" />
                             </span>
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setDetailService(svc)}
+                                className="cursor-pointer text-left font-medium text-[var(--v2-text-base)] hover:underline"
+                              >
+                                {svc.name}
+                              </button>
+                              <p className="mt-0.5 line-clamp-1 max-w-md text-xs text-[var(--v2-text-muted)]">
+                                {svc.blurb}
+                              </p>
+                            </div>
                           </div>
-                          <div className="mt-3 flex items-center gap-2">
-                            <AppLink
-                              href={'/order?layanan=' + svc.id}
-                              className="btn btn-tint btn-sm flex-1"
+                        </td>
+                        <td className="px-3 py-3">
+                          <span className="oc-tag uppercase">{tone.label}</span>
+                        </td>
+                        <td className="px-3 py-3 font-mono text-xs tabular-nums text-[var(--v2-text-muted)]">
+                          ± {svc.days} hari
+                        </td>
+                        <td className="px-3 py-3 font-mono text-xs tabular-nums text-[var(--v2-text-faint)]">
+                          {svc.option_groups.length > 0 ? `${svc.option_groups.length} grup` : 'Custom'}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono text-xs font-semibold tabular-nums text-[var(--v2-text-base)]">
+                          {cleanPrice(svc)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleFavorite(svc.id)}
+                              aria-label={
+                                isFav
+                                  ? 'Hapus ' + svc.name + ' dari favorit'
+                                  : 'Tambah ' + svc.name + ' ke favorit'
+                              }
+                              aria-pressed={isFav}
+                              className="oc-btn oc-btn-ghost oc-btn-icon"
                             >
-                              <span>Pesan</span>
-                              <ArrowRight aria-hidden="true" className="size-3.5" />
-                            </AppLink>
+                              <Heart
+                                aria-hidden="true"
+                                className={
+                                  isFav
+                                    ? 'size-3.5 text-[var(--v2-warning-fg)] [&_path]:fill-current'
+                                    : 'size-3.5'
+                                }
+                              />
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -570,11 +631,7 @@ export function CatalogPage() {
                                   : 'Tambah ' + svc.name + ' ke keranjang'
                               }
                               aria-pressed={inCart}
-                              className={
-                                inCart
-                                  ? 'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--text-primary)]'
-                                  : 'inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
-                              }
+                              className={`oc-btn oc-btn-icon ${inCart ? 'oc-btn-neutral border-[var(--v2-border-strong)] text-[var(--v2-text-base)]' : 'oc-btn-neutral'}`}
                             >
                               {inCart ? (
                                 <Check aria-hidden="true" className="size-3.5" />
@@ -582,45 +639,173 @@ export function CatalogPage() {
                                 <ShoppingBag aria-hidden="true" className="size-3.5" />
                               )}
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setDetailService(svc)}
-                              aria-label={'Lihat spesifikasi ' + svc.name}
-                              className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                            <AppLink
+                              href={'/order?layanan=' + svc.id}
+                              className="oc-btn oc-btn-primary text-xs"
                             >
-                              <SlidersHorizontal aria-hidden="true" className="size-3.5" />
-                            </button>
+                              <span>Pesan</span>
+                            </AppLink>
                           </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {filtered.map((svc) => {
+                const isFav = favorites.includes(svc.id);
+                const inCart = cart.some((item) => item.serviceId === svc.id);
+                const tone = CATEGORY_TONE[svc.category] ?? CATEGORY_TONE.other;
+                const Icon = serviceIcon(svc);
+                return (
+                  <article
+                    key={svc.id}
+                    className="group flex h-full flex-col rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-5 transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[#1e1e1e]"
+                  >
+                    {/* Header: icon chip + kategori + estimasi + favorit inline */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]">
+                          <Icon aria-hidden="true" className="size-4" />
+                        </span>
+                        <span className="oc-tag uppercase">{tone.label}</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                          ±{svc.days}h
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorite(svc.id)}
+                          aria-label={
+                            isFav
+                              ? 'Hapus ' + svc.name + ' dari favorit'
+                              : 'Tambah ' + svc.name + ' ke favorit'
+                          }
+                          aria-pressed={isFav}
+                          className="relative inline-flex size-7 cursor-pointer items-center justify-center rounded-[4px] text-[var(--v2-text-faint)] transition-colors before:absolute before:-inset-2 before:content-[''] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--v2-text-base)]"
+                        >
+                          <Heart
+                            aria-hidden="true"
+                            className={
+                              isFav
+                                ? 'size-3.5 text-[var(--v2-warning-fg)] [&_path]:fill-current'
+                                : 'size-3.5'
+                            }
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Title & concise blurb */}
+                    <div className="mt-4">
+                      <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
+                        <button
+                          type="button"
+                          onClick={() => setDetailService(svc)}
+                          className="cursor-pointer text-left transition-colors hover:text-[var(--v2-text-accent)]"
+                        >
+                          {svc.name}
+                        </button>
+                      </h2>
+                      <p className="mt-1.5 line-clamp-2 text-[13px] leading-5 text-[var(--v2-text-muted)]">
+                        {svc.blurb}
+                      </p>
+                    </div>
+
+                    {/* Spec hint line */}
+                    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                      <span className="tabular-nums">
+                        {svc.option_groups.length > 0
+                          ? `${svc.option_groups.length} grup opsi`
+                          : 'Brief custom'}
+                      </span>
+                      {svc.price_note ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate">{svc.price_note}</span>
+                        </>
+                      ) : null}
+                    </div>
+
+                    {/* Crisp Hairline Footer: Price + Primary CTA + Cart */}
+                    <div className="mt-auto pt-4">
+                      <div className="flex items-center justify-between gap-3 border-t border-[var(--v2-border-muted)] pt-3.5">
+                        <span className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">
+                          {cleanPrice(svc)}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              addToCart(svc.id);
+                              showToast(
+                                inCart
+                                  ? 'Jumlah ' + svc.name + ' di keranjang ditambah.'
+                                  : svc.name + ' ditambahkan ke keranjang.',
+                                'success',
+                              );
+                            }}
+                            aria-label={
+                              inCart
+                                ? 'Tambah jumlah ' + svc.name + ' di keranjang'
+                                : 'Tambah ' + svc.name + ' ke keranjang'
+                            }
+                            aria-pressed={inCart}
+                            className={`oc-btn oc-btn-icon h-9 w-9 ${
+                              inCart
+                                ? 'oc-btn-neutral border-[var(--v2-border-strong)] text-[var(--v2-text-base)]'
+                                : 'oc-btn-neutral'
+                            }`}
+                          >
+                            {inCart ? (
+                              <Check aria-hidden="true" className="size-3.5" />
+                            ) : (
+                              <ShoppingBag aria-hidden="true" className="size-3.5" />
+                            )}
+                          </button>
+                          <AppLink
+                            href={'/order?layanan=' + svc.id}
+                            className="oc-btn oc-btn-primary h-9 px-3 text-xs font-semibold"
+                          >
+                            <span>Pesan</span>
+                            <ArrowRight aria-hidden="true" className="size-3.5" />
+                          </AppLink>
                         </div>
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="mt-2 flex flex-col gap-4 rounded-[var(--radius-lg)] border border-dashed border-[var(--border-strong)] bg-[var(--bg)] p-6 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="eyebrow">Custom</p>
-                <h2 className="mt-2 font-display text-lg font-semibold tracking-[-0.02em]">
-                  Belum menemukan yang pas?
-                </h2>
-                <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                  Ceritakan kebutuhan custom atau proyek gabungan, kami bantu susun estimasinya.
-                </p>
-              </div>
-              <AppLink
-                href="/order?layanan=lain"
-                className="btn btn-outline shrink-0"
-              >
-                <span>Ceritakan kebutuhan</span>
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </AppLink>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
+          )}
+
+          {/* Custom Request Strip — clean hairline, no dashed slop */}
+          <div className="flex flex-col gap-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+                Custom &amp; Proyek Gabungan
+              </p>
+              <h2 className="mt-1 text-base font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">
+                Belum menemukan spesifikasi yang pas?
+              </h2>
+              <p className="mt-0.5 text-[13px] text-[var(--v2-text-muted)]">
+                Kirim brief atau ukuran khusus, tim studio bantu hitung estimasinya.
+              </p>
+            </div>
+            <AppLink
+              href="/order?layanan=lain"
+              className="oc-btn oc-btn-neutral h-10 shrink-0 px-4 text-xs font-medium"
+            >
+              <span>Ajukan kebutuhan custom</span>
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </AppLink>
           </div>
         </section>
       </main>
-
 
       {/* Service Detail Modal */}
       <StudioModal
@@ -641,8 +826,16 @@ export function CatalogPage() {
         footer={
           detailService ? (
             <>
-              <Button variant="secondary" onClick={() => setDetailService(null)}>
-                Tutup
+              <Button
+                variant="secondary"
+                onClick={() => handleCopyLink(detailService.id)}
+              >
+                {copiedId === detailService.id ? (
+                  <Check className="size-3.5" />
+                ) : (
+                  <Copy className="size-3.5" />
+                )}
+                <span>{copiedId === detailService.id ? 'Disalin' : 'Salin tautan'}</span>
               </Button>
               <Button
                 onClick={() => {
@@ -660,40 +853,48 @@ export function CatalogPage() {
       >
         {detailService && (
           <div className="space-y-5">
-            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
               {detailService.blurb}
             </p>
 
-            <div className="grid grid-cols-2 gap-3 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-4 text-sm">
+            <div className="grid grid-cols-2 gap-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-4 text-sm">
               <div>
-                <p className="text-xs text-[var(--text-muted)]">Tarif Dasar</p>
-                <p className="mt-0.5 font-mono font-semibold tabular-nums">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                  Tarif Dasar
+                </p>
+                <p className="mt-1 font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
                   {priceLabel(detailService)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-[var(--text-muted)]">Estimasi Selesai</p>
-                <p className="mt-0.5 font-mono font-semibold tabular-nums">± {detailService.days} hari</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                  Estimasi Selesai
+                </p>
+                <p className="mt-1 font-mono font-semibold tabular-nums text-[var(--v2-text-base)]">
+                  ± {detailService.days} hari
+                </p>
               </div>
-              <div className="col-span-2 border-t border-[var(--border)] pt-3">
-                <p className="text-xs text-[var(--text-muted)]">Catatan Harga</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-primary)]">
+              <div className="col-span-2 border-t border-[var(--v2-border-muted)] pt-3">
+                <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                  Catatan Harga
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--v2-text-base)]">
                   {detailService.price_note || 'Sesuai spesifikasi.'}
                 </p>
               </div>
             </div>
 
             {detailService.option_groups.length > 0 && (
-              <div className="space-y-3">
-                <h3 className="text-xs font-semibold text-[var(--text-primary)]">
+              <div className="space-y-2.5">
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--v2-text-faint)]">
                   Spesifikasi &amp; Opsi Tersedia
                 </h3>
-                <div className="divide-y divide-[var(--border)] rounded-md border border-[var(--border)]">
+                <div className="divide-y divide-[var(--v2-border-muted)] rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)]/40">
                   {detailService.option_groups.map((group) => (
                     <div key={group.code} className="p-3.5">
-                      <p className="text-xs font-medium text-[var(--text-primary)]">
+                      <p className="text-xs font-medium text-[var(--v2-text-base)]">
                         {group.label}{' '}
-                        <span className="font-normal text-[var(--text-muted)]">
+                        <span className="font-normal text-[var(--v2-text-faint)]">
                           (
                           {group.select_type === 'single'
                             ? 'Pilih satu'
@@ -703,14 +904,14 @@ export function CatalogPage() {
                           )
                         </span>
                       </p>
-                      <ul className="mt-2 divide-y divide-[var(--border)] text-xs">
+                      <ul className="mt-2 divide-y divide-[var(--v2-border-muted)] text-xs">
                         {group.options.map((opt) => (
                           <li
                             key={opt.code}
-                            className="flex items-center justify-between gap-4 py-1.5 text-[var(--text-secondary)]"
+                            className="flex items-center justify-between gap-4 py-1.5 text-[var(--v2-text-muted)]"
                           >
                             <span>{opt.label}</span>
-                            <span className="font-mono tabular-nums text-[var(--text-primary)]">
+                            <span className="font-mono tabular-nums text-[var(--v2-text-base)]">
                               {optionPriceLabel(detailService, opt)}
                             </span>
                           </li>

@@ -115,34 +115,34 @@ export function PublicApprovalPage({ token }: { token: string }) {
             <ErrorState title="Tautan ACC tidak ditemukan" description={error} onRetry={() => void load()} />
           ) : approval ? (
             <>
-              <section className="card space-y-4 p-5 md:p-6">
+              <section className="space-y-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono text-xs text-[var(--text-muted)]">
+                    <p className="font-mono text-xs text-[var(--v2-text-faint)]">
                       {approval.order_code} · Proof v{approval.version}
                     </p>
-                    <h2 className="mt-0.5 font-display text-lg font-semibold">{approval.service_label}</h2>
-                    <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{approval.customer_name}</p>
+                    <h2 className="mt-0.5 text-lg font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">{approval.service_label}</h2>
+                    <p className="mt-0.5 text-[13px] text-[var(--v2-text-muted)]">{approval.customer_name}</p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1 font-mono text-[11px] font-medium">
+                  <span className="inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 font-mono text-[11px] font-medium tabular-nums text-[var(--v2-text-muted)]">
                     Kuota revisi: {approval.revision_used}/{approval.revision_quota}
                   </span>
                 </div>
 
                 {approval.studio_note && (
-                  <p className="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] p-3 text-sm text-[var(--text-secondary)]">
+                  <p className="rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] p-3 text-[13px] text-[var(--v2-text-muted)]">
                     {approval.studio_note}
                   </p>
                 )}
 
-                <div className="space-y-3 border-t border-[var(--border)] pt-4">
+                <div className="space-y-3 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-[var(--text-secondary)]">Mockup / File Final</p>
+                    <p className="text-xs font-medium text-[var(--v2-text-muted)]">Mockup / File Final</p>
                     <a
                       href={approval.mockup_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)] hover:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--v2-text-accent)] hover:underline"
                     >
                       Buka file penuh
                       <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -152,7 +152,7 @@ export function PublicApprovalPage({ token }: { token: string }) {
                     <img
                       src={approval.mockup_url}
                       alt={`Mockup desain ${approval.order_code} versi ${approval.version}`}
-                      className="max-h-96 w-full rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] object-contain"
+                      className="max-h-96 w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] object-contain"
                     />
                   )}
                 </div>

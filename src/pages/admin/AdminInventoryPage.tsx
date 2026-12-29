@@ -361,9 +361,9 @@ export function AdminInventoryPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="truncate text-sm font-semibold">{item.name}</h3>
-                          <span className="rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)]">{CATEGORY_LABELS[item.category]}</span>
-                          {!item.active && <span className="rounded-full bg-[var(--surface-hover)] px-2 py-0.5 text-[10px] text-[var(--text-muted)]">Diarsipkan</span>}
-                          {low && <span className="rounded-full bg-[var(--warning)]/10 px-2 py-0.5 text-[10px] font-medium text-[var(--warning)]">Stok menipis</span>}
+                          <span className="oc-tag font-sans">{CATEGORY_LABELS[item.category]}</span>
+                          {!item.active && <span className="oc-tag font-sans">Diarsipkan</span>}
+                          {low && <span className="inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-1.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">Stok menipis</span>}
                         </div>
                         <p className="mt-1 text-xs text-[var(--text-muted)]">Batas minimum: {formatStock(item.minimum_quantity)} {item.unit} · Diperbarui {formatDate(item.updated_at)}</p>
                       </div>

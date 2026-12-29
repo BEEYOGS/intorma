@@ -14,10 +14,10 @@ export function PackageCompare({ service, group, selected, onPick }: PackageComp
   const chosen = Array.isArray(selected[group.code]) ? (selected[group.code] as string[])[0] : undefined;
 
   return (
-    <div className="space-y-2.5 border-t border-[var(--border)] pt-5">
+    <div className="space-y-2.5 border-t-[0.5px] border-[var(--v2-border-muted)] pt-5">
       <div>
-        <p className="text-sm font-medium text-[var(--text-primary)]">{group.label}</p>
-        <p className="mt-0.5 text-xs text-[var(--text-muted)]">
+        <p className="text-[13px] font-medium text-[var(--v2-text-base)]">{group.label}</p>
+        <p className="mt-0.5 text-xs text-[var(--v2-text-faint)]">
           {group.help ?? 'Total di bawah sudah termasuk tambahan yang dipilih.'}
         </p>
       </div>
@@ -37,17 +37,17 @@ export function PackageCompare({ service, group, selected, onPick }: PackageComp
               type="button"
               aria-pressed={active}
               onClick={() => onPick(group.code, opt.code)}
-              className={`comfort-target flex cursor-pointer flex-col rounded-md border p-3 text-left transition-colors ${
+              className={`comfort-target flex cursor-pointer flex-col rounded-[6px] border-[0.5px] p-3 text-left transition-colors duration-150 ease-[var(--ease-out-console)] ${
                 active
-                  ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)]/8 text-[var(--text-primary)]'
-                  : 'border-[var(--border)] hover:border-[var(--border-strong)]'
+                  ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/60 text-[var(--v2-text-base)]'
+                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
               }`}
             >
-              <span className="text-sm font-medium">{title}</span>
-              <span className="mt-0.5 text-xs leading-snug text-[var(--text-muted)]">
+              <span className="text-[13px] font-medium text-[var(--v2-text-base)]">{title}</span>
+              <span className="mt-0.5 text-[11px] leading-snug text-[var(--v2-text-faint)]">
                 {desc || '\u00a0'}
               </span>
-              <span className="mt-2 font-mono text-sm tabular-nums text-[var(--text-primary)]">
+              <span className={`mt-2.5 font-mono text-[13px] font-semibold tabular-nums ${active ? 'text-[var(--v2-text-accent)]' : 'text-[var(--v2-text-base)]'}`}>
                 <AnimatedRupiah value={total} />
               </span>
             </button>

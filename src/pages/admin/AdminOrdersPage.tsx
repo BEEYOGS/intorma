@@ -122,7 +122,7 @@ function QcOrderBadge({ qc, status }: { qc?: Order['qc']; status: OrderStatus })
   const qcStatus = qc?.status ?? 'tidak_wajib';
   if (qcStatus === 'rework') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
         <ShieldCheck aria-hidden="true" className="size-3" />
         QC rework
       </p>
@@ -130,7 +130,7 @@ function QcOrderBadge({ qc, status }: { qc?: Order['qc']; status: OrderStatus })
   }
   if (qcStatus === 'belum' && (status === 'dikerjakan' || status === 'revisi')) {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--warning)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
         <ShieldCheck aria-hidden="true" className="size-3" />
         QC belum
       </p>
@@ -144,7 +144,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   const stage = workflow.design_stage;
   if (stage === 'revisi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
         <PenTool aria-hidden="true" className="size-3" />
         Revisi desain
       </p>
@@ -152,7 +152,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   }
   if (stage === 'verifikasi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--warning)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
         <PenTool aria-hidden="true" className="size-3" />
         Cek desain
       </p>
@@ -160,7 +160,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
   }
   if (stage === 'siap') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--success)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--success)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-success-fg)]">
         <PenTool aria-hidden="true" className="size-3" />
         Desain siap
       </p>
@@ -172,7 +172,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
 function ProofOrderBadge({ status }: { status?: ProofStatus }) {
   if (status === 'revisi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[image:var(--gradient-brand)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] ">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-text-base)]">
         <FileCheck2 aria-hidden="true" className="size-3" />
         Minta revisi desain
       </p>
@@ -180,7 +180,7 @@ function ProofOrderBadge({ status }: { status?: ProofStatus }) {
   }
   if (status === 'menunggu') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--warning)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
         <FileCheck2 aria-hidden="true" className="size-3" />
         Menunggu approval
       </p>
@@ -724,44 +724,45 @@ export function AdminOrdersPage() {
       active="orders"
       title="Pesanan & Produksi"
       actions={
-        <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => setShowCreate(true)}>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <Button size="sm" onClick={() => setShowCreate(true)} className="h-8 min-h-8 px-2.5 py-0 text-xs">
             <Plus className="size-3.5" />
             <span className="hidden sm:inline">Order Manual</span>
             <span className="sm:hidden">Baru</span>
           </Button>
-          <div className="flex items-center gap-1 rounded-md border border-[var(--border)] p-0.5 bg-[var(--bg)]">
-          <button
-            type="button"
-            onClick={() => setViewMode('table')}
-            aria-label="Tampilan tabel"
-            title="Tampilan tabel"
-            aria-pressed={viewMode === 'table'}
-            className={`comfort-target relative inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] sm:px-2.5 ${
-              viewMode === 'table'
-                ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Table2 className="size-3.5" />
-            <span className="hidden sm:inline">Tabel</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode('board')}
-            aria-label="Tampilan papan produksi"
-            title="Tampilan papan produksi"
-            aria-pressed={viewMode === 'board'}
-            className={`comfort-target relative inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-medium cursor-pointer transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] sm:px-2.5 ${
-              viewMode === 'board'
-                ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Columns3 className="size-3.5" />
-            <span className="hidden sm:inline">Papan Produksi</span>
-          </button>
-        </div>
+          <div className="flex h-8 shrink-0 items-center gap-0.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              aria-label="Tampilan tabel"
+              title="Tampilan tabel"
+              aria-pressed={viewMode === 'table'}
+              className={`comfort-target relative inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-[4px] px-2 text-xs font-medium cursor-pointer transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] sm:px-2.5 ${
+                viewMode === 'table'
+                  ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                  : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+              }`}
+            >
+              <Table2 className="size-3.5" />
+              <span className="hidden sm:inline">Tabel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('board')}
+              aria-label="Tampilan papan produksi"
+              title="Tampilan papan produksi"
+              aria-pressed={viewMode === 'board'}
+              className={`comfort-target relative inline-flex h-full items-center gap-1.5 whitespace-nowrap rounded-[4px] px-2 text-xs font-medium cursor-pointer transition-colors before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] sm:px-2.5 ${
+                viewMode === 'board'
+                  ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                  : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+              }`}
+            >
+              <Columns3 className="size-3.5" />
+              <span className="hidden xl:inline">Papan Produksi</span>
+              <span className="hidden sm:inline xl:hidden">Papan</span>
+            </button>
+          </div>
         </div>
       }
     >
@@ -815,7 +816,7 @@ export function AdminOrdersPage() {
                 </span>
               )}
               {bottleneck.overloaded && (
-                <span className="rounded-full bg-[var(--danger)]/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger-fg)]">
+                <span className="rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-danger-fg)]">
                   Overload
                 </span>
               )}
@@ -871,15 +872,15 @@ export function AdminOrdersPage() {
 
           {/* Kesiapan checklist produksi aktif. */}
           {checklistWatch.active > 0 && (
-            <div className="detail-rise rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
+            <div className="detail-rise space-y-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ">
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]">
                     <ListChecks aria-hidden="true" className="size-4" />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold">Kesiapan produksi</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    <p className="text-[13px] font-semibold text-[var(--v2-text-base)]">Kesiapan produksi</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--v2-text-muted)]">
                       {checklistWatch.completeOrders} pesanan checklist-nya lengkap
                       {checklistWatch.missingChecklist > 0 &&
                         ` · ${checklistWatch.missingChecklist} belum punya checklist`}
@@ -888,16 +889,16 @@ export function AdminOrdersPage() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="font-mono text-xl font-semibold tabular-nums">
+                  <p className="font-mono text-xl font-semibold tabular-nums text-[var(--v2-text-base)]">
                     {checklistWatch.percent}%
                   </p>
-                  <p className="font-mono text-[10px] text-[var(--text-muted)]">
+                  <p className="font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                     {checklistWatch.doneTasks}/{checklistWatch.totalTasks} tahap
                   </p>
                 </div>
               </div>
               <div
-                className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]"
+                className="h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
@@ -905,8 +906,8 @@ export function AdminOrdersPage() {
                 aria-label={`Kesiapan produksi ${checklistWatch.percent}%`}
               >
                 <div
-                  className={`h-full rounded-full transition-[width] duration-500 ${
-                    checklistWatch.percent === 100 ? 'bg-[var(--success)]' : 'bg-[image:var(--gradient-brand)]'
+                  className={`h-full rounded-[2px] transition-[width] duration-500 ${
+                    checklistWatch.percent === 100 ? 'bg-[var(--v2-success-fg)]' : 'bg-[var(--v2-bg-accent)]'
                   }`}
                   style={{ width: `${checklistWatch.percent}%` }}
                 />
@@ -945,7 +946,7 @@ export function AdminOrdersPage() {
                     </button>
                   )}
                   {checklistWatch.completeOrders > 0 && (
-                    <span className="rounded-full border border-[var(--success)]/30 bg-[var(--success)]/10 px-2 py-1 font-mono text-[10px] font-semibold text-[var(--success)]">
+                    <span className="rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-success-fg)]">
                       {checklistWatch.completeOrders} siap diserahkan
                     </span>
                   )}
@@ -962,10 +963,10 @@ export function AdminOrdersPage() {
                   key={t.key}
                   type="button"
                   onClick={() => setFilter(t.key)}
-                  className={`whitespace-nowrap shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  className={`whitespace-nowrap shrink-0 rounded-[4px] border-[0.5px] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     filter === t.key
-                      ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                      : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                      ? 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)]'
+                      : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-base)] hover:text-[var(--v2-text-base)]'
                   }`}
                 >
                   {t.label}
@@ -1092,7 +1093,7 @@ export function AdminOrdersPage() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Cari kode, nama, atau WA..."
-                  className="pl-9 h-9 w-full text-xs"
+                  className="pl-9 h-10 sm:h-9 w-full text-sm sm:text-xs"
                 />
               </div>
             </div>
@@ -1110,29 +1111,31 @@ export function AdminOrdersPage() {
 
           {/* Bulk Selection Toolbar */}
           {selectedCodes.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/10 px-4 py-2.5 text-xs">
-              <span className="font-medium font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-3.5 py-2.5 text-xs text-[var(--v2-info-fg)]">
+              <span className="font-mono font-medium tabular-nums">
                 {selectedCodes.length} pesanan dipilih
               </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" variant="secondary" onClick={() => handleBulkAction({ paid: true })}>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button size="sm" variant="secondary" onClick={() => handleBulkAction({ paid: true })} className="h-8 min-h-8 px-2.5 py-0 text-xs">
                   Tandai Lunas
                 </Button>
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() => handleBulkAction({ status: 'dikerjakan' })}
+                  className="h-8 min-h-8 px-2.5 py-0 text-xs"
                 >
-                  Set Dikerjakan
+                  Dikerjakan
                 </Button>
                 <Button
                   size="sm"
                   variant="secondary"
                   onClick={() => handleBulkAction({ status: 'selesai' })}
+                  className="h-8 min-h-8 px-2.5 py-0 text-xs"
                 >
-                  Set Selesai
+                  Selesai
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setSelectedCodes([])}>
+                <Button size="sm" variant="ghost" onClick={() => setSelectedCodes([])} className="h-8 min-h-8 px-2.5 py-0 text-xs">
                   Batal
                 </Button>
               </div>
@@ -1152,10 +1155,10 @@ export function AdminOrdersPage() {
             />
           ) : viewMode === 'table' ? (
             <>
-              {/* Mobile Stacked Order Cards */}
-              <div className="md:hidden space-y-3">
-                <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-xs">
-                  <label className="inline-flex items-center gap-2.5 font-medium text-[var(--text-secondary)] cursor-pointer">
+              {/* Mobile Stacked Order Cards (OpenCode Console v2) */}
+              <div className="space-y-2.5 md:hidden">
+                <div className="flex items-center justify-between rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] px-3.5 py-2.5 text-xs">
+                  <label className="inline-flex min-h-8 cursor-pointer items-center gap-2.5 font-medium text-[var(--v2-text-muted)]">
                     <input
                       type="checkbox"
                       aria-label="Pilih semua pesanan"
@@ -1171,7 +1174,9 @@ export function AdminOrdersPage() {
                     />
                     <span>Pilih semua</span>
                   </label>
-                  <span className="font-mono tabular-nums text-[var(--text-muted)]">{filteredOrders.length} pesanan</span>
+                  <span className="font-mono tabular-nums text-[var(--v2-text-faint)]">
+                    {filteredOrders.length} pesanan
+                  </span>
                 </div>
 
                 {filteredOrders.map((o) => {
@@ -1180,57 +1185,45 @@ export function AdminOrdersPage() {
                   return (
                     <article
                       key={o.code}
-                      className={`rounded-lg border p-4 space-y-3 transition-colors ${
+                      className={`space-y-3 rounded-[6px] border-[0.5px] p-4 transition-colors ${
                         isSelected
-                          ? 'border-[var(--accent)]/60 bg-[image:var(--gradient-brand)]/10'
-                          : 'border-[var(--border)] bg-[var(--bg)]'
+                          ? 'border-[var(--v2-border-focus)] bg-[var(--v2-info-bg)]/40'
+                          : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)]'
                       }`}
                     >
+                      {/* Row 1: Checkbox + Code/Date | Status + Payment Pill */}
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5 min-w-0">
+                        <div className="flex min-w-0 items-start gap-2.5">
                           <input
                             type="checkbox"
                             aria-label={`Pilih ${o.code}`}
                             checked={isSelected}
                             onChange={() => toggleSelect(o.code)}
-                            className="mt-0.5"
+                            className="mt-1 shrink-0"
                           />
                           <div className="min-w-0">
                             <button
                               type="button"
                               onClick={() => openEditor(o)}
-                              className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                              className="cursor-pointer font-mono text-xs font-semibold tabular-nums text-[var(--v2-text-base)] hover:text-[var(--v2-text-accent)] hover:underline"
                             >
                               {o.code}
                             </button>
-                            <div className="mt-1">
- <CustomerNameBadge name={o.name} wa={o.wa} />
-                            <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
-                            <QcOrderBadge qc={o.qc} status={o.status} />
-                            <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
-                            <ChecklistMini tasks={o.production_tasks} />
- </div>
- {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
-   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
-     <span className="live-dot" aria-hidden="true" />
-     {messageUnread[o.code]} pesan baru
-   </p>
- )}
- <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
+                            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                              {tanggal(o.created_at)}
+                            </p>
                           </div>
                         </div>
 
-                        <div className="flex flex-col items-end gap-1 shrink-0">
+                        <div className="flex shrink-0 flex-col items-end gap-1">
                           <StatusBadge status={o.status} compact />
-                          {o.customer_notified_at ? <span className="inline-flex items-center rounded-full bg-[image:var(--gradient-brand)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">Diberitahu</span> : null}
-                          {o.priority === "urgent" ? <span className="inline-flex items-center rounded-full bg-[var(--danger)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">Urgent</span> : null}
                           <span
-                            className={`font-mono text-[11px] font-medium ${
+                            className={`inline-flex h-5 items-center rounded-[4px] border-[0.5px] px-1.5 font-mono text-[10px] font-medium ${
                               o.paid
-                                ? 'text-[var(--success-fg)]'
+                                ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
                                 : o.payment_status === 'pending_review'
-                                  ? 'text-[var(--warning-fg)]'
-                                  : 'text-[var(--text-muted)]'
+                                  ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'
                             }`}
                           >
                             {o.paid
@@ -1242,69 +1235,134 @@ export function AdminOrdersPage() {
                         </div>
                       </div>
 
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">
+                      {/* Row 2: Service + Customer + Progress/SLA */}
+                      <div className="space-y-1.5">
+                        <p className="text-[14px] font-semibold leading-snug text-[var(--v2-text-base)]">
                           {o.service_label}
                         </p>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          {o.name} · <span className="font-mono">+{o.wa}</span>
+                        <p className="truncate text-xs text-[var(--v2-text-muted)]">
+                          {o.name} · <span className="font-mono tabular-nums">+{o.wa}</span>
                         </p>
-                        {sla && (
-                          <p
-                            title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
-                            className={`font-mono text-[11px] ${
-                              sla.tone === 'overdue'
-                                ? 'text-[var(--danger-fg)]'
-                                : sla.tone === 'soon'
-                                  ? 'text-[var(--warning-fg)]'
-                                  : 'text-[var(--text-muted)]'
-                            }`}
-                          >
-                            {sla.label}
-                          </p>
-                        )}
-                        {o.cancel_requested_at && (
-                          <p className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-2.5 py-0.5 font-mono text-[10px] font-medium text-[var(--warning)]">
-                            <AlertTriangle aria-hidden="true" className="size-3" />
-                            Minta batal
-                          </p>
-                        )}
-                        <div className="flex flex-wrap gap-1.5">
-                          {(o.order_type && o.order_type !== 'ONLINE') && (
-                            <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
-                              {o.order_type === 'OFFLINE_STORE' ? 'Offline Toko' : 'Offline WA'}
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                          <ChecklistMini tasks={o.production_tasks} />
+                          {sla && (
+                            <span
+                              title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
+                              className={`whitespace-nowrap font-mono text-[11px] tabular-nums ${
+                                sla.tone === 'overdue'
+                                  ? 'text-[var(--v2-danger-fg)]'
+                                  : sla.tone === 'soon'
+                                    ? 'text-[var(--v2-warning-fg)]'
+                                    : 'text-[var(--v2-text-faint)]'
+                              }`}
+                            >
+                              {sla.label}
                             </span>
                           )}
-                          {o.file_status && o.file_status !== 'link_dikirim' && o.file_status !== 'siap_cetak' && (
-                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] ${o.file_status === 'belum_ada' || o.file_status === 'perlu_follow_up' ? 'bg-[var(--warning)]/10 text-[var(--warning)]' : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)]'}`}>
-                              {({ belum_ada: 'File belum ada', link_dikirim: 'Link file', upload_web: 'Upload web', perlu_follow_up: 'Perlu follow-up', siap_cetak: 'Siap cetak' } as Record<string,string>)[o.file_status] || o.file_status}
+                        </div>
+
+                        {/* Secondary status tags (zero duplicates) */}
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                          <ProofOrderBadge
+                            status={
+                              o.status === 'selesai' || o.status === 'batal'
+                                ? undefined
+                                : proofByCode[o.code]
+                            }
+                          />
+                          <QcOrderBadge qc={o.qc} status={o.status} />
+                          <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
+                          {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
+                              <span className="live-dot" aria-hidden="true" />
+                              {messageUnread[o.code]} pesan baru
                             </span>
                           )}
+                          {o.priority === 'urgent' && (
+                            <span className="mt-1 inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-1.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
+                              Urgent
+                            </span>
+                          )}
+                          {o.customer_notified_at && (
+                            <span className="mt-1 oc-tag text-[10px]">Diberitahu</span>
+                          )}
+                          {o.cancel_requested_at && (
+                            <span className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
+                              <AlertTriangle aria-hidden="true" className="size-3" />
+                              Minta batal
+                            </span>
+                          )}
+                          {o.order_type && o.order_type !== 'ONLINE' && (
+                            <span className="mt-1 oc-tag text-[10px] uppercase">
+                              {o.order_type === 'OFFLINE_STORE' ? 'Toko' : 'WA'}
+                            </span>
+                          )}
+                          {o.file_status &&
+                            o.file_status !== 'link_dikirim' &&
+                            o.file_status !== 'siap_cetak' && (
+                              <span
+                                className={`mt-1 inline-flex h-5 items-center rounded-[4px] border-[0.5px] px-1.5 font-mono text-[10px] ${
+                                  o.file_status === 'belum_ada' || o.file_status === 'perlu_follow_up'
+                                    ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'
+                                }`}
+                              >
+                                {({
+                                  belum_ada: 'File belum ada',
+                                  link_dikirim: 'Link file',
+                                  upload_web: 'Upload web',
+                                  perlu_follow_up: 'Perlu follow-up',
+                                  siap_cetak: 'Siap cetak',
+                                } as Record<string, string>)[o.file_status] || o.file_status}
+                              </span>
+                            )}
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
+                      {/* Row 3: Total + Comfortable Thumb Actions */}
+                      <div className="flex items-center justify-between gap-3 border-t border-[var(--v2-border-muted)] pt-3">
                         <div>
-                          <p className="text-[11px] text-[var(--text-muted)]">Total Tagihan</p>
-                          <p className="font-mono text-sm font-semibold tabular-nums text-[var(--text-primary)]">
+                          <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                            Total
+                          </p>
+                          <p className="font-mono text-sm font-semibold tabular-nums text-[var(--v2-text-base)]">
                             {o.price != null ? rupiah(o.price) : '-'}
                           </p>
                         </div>
-                        <Button size="sm" variant="secondary" onClick={() => openEditor(o)}>
-                          Kelola
-                        </Button>
+                        <div className="flex items-center gap-1.5">
+                          {o.file_link && (
+                            <a
+                              href={o.file_link}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Buka File Google Drive"
+                              className="oc-btn oc-btn-neutral h-9 px-3 text-xs"
+                            >
+                              <ExternalLink aria-hidden="true" className="size-3.5" />
+                              <span>Drive</span>
+                            </a>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => openEditor(o)}
+                            className="h-9 min-h-9 px-3.5 text-xs font-semibold"
+                          >
+                            Kelola
+                          </Button>
+                        </div>
                       </div>
                     </article>
                   );
                 })}
               </div>
 
-              {/* Desktop Multi-Column Table */}
-              <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-                <table className="w-full text-left text-sm">
+              {/* Desktop Multi-Column Table (OpenCode Console v2) */}
+              <div className="hidden overflow-x-auto rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] md:block">
+                <table className="w-full min-w-[820px] border-collapse text-left text-[13px]">
                   <thead>
-                    <tr className="border-b border-[var(--border)] text-xs font-medium text-[var(--text-muted)]">
-                      <th className="w-10 px-3 py-3">
+                    <tr className="border-b border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)]/60 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                      <th className="w-10 px-3 py-2.5">
                         <input
                           type="checkbox"
                           aria-label="Pilih semua pesanan"
@@ -1319,22 +1377,22 @@ export function AdminOrdersPage() {
                           }
                         />
                       </th>
-                      <th className="px-3 py-3 whitespace-nowrap">Kode</th>
-                      <th className="px-3 py-3 whitespace-nowrap">Pemesan</th>
-                      <th className="px-3 py-3 whitespace-nowrap">Layanan</th>
-                      <th className="px-3 py-3 whitespace-nowrap">Status</th>
-                      <th className="px-3 py-3 whitespace-nowrap">Pembayaran</th>
-                      <th className="px-3 py-3 text-right whitespace-nowrap">Total</th>
-                      <th className="px-3 py-3 text-right whitespace-nowrap">Aksi</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Kode</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Pemesan</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Layanan</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Status</th>
+                      <th className="px-3 py-2.5 font-medium whitespace-nowrap">Bayar</th>
+                      <th className="px-3 py-2.5 text-right font-medium whitespace-nowrap">Total</th>
+                      <th className="px-4 py-2.5 text-right font-medium whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
+                  <tbody className="divide-y divide-[var(--v2-border-muted)]">
                     {filteredOrders.map((o) => {
                       const sla = deadlineBadgeInfo(o.deadline_at, o.status, liveNow);
                       return (
                         <tr
                           key={o.code}
-                          className="hover:bg-[var(--surface-hover)] transition-colors"
+                          className="align-middle transition-colors hover:bg-[var(--v2-row-hover)]"
                         >
                           <td className="px-3 py-3">
                             <input
@@ -1348,76 +1406,93 @@ export function AdminOrdersPage() {
                             <button
                               type="button"
                               onClick={() => openEditor(o)}
-                              className="font-mono text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                              className="cursor-pointer font-mono text-xs font-semibold tabular-nums text-[var(--v2-text-base)] transition-colors hover:text-[var(--v2-text-accent)] hover:underline"
                             >
                               {o.code}
                             </button>
-                            <div className="mt-1">
- <CustomerNameBadge name={o.name} wa={o.wa} />
-                            <ProofOrderBadge status={o.status === 'selesai' || o.status === 'batal' ? undefined : proofByCode[o.code]} />
-                            <QcOrderBadge qc={o.qc} status={o.status} />
-                            <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
-                            <ChecklistMini tasks={o.production_tasks} />
- </div>
- {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
-   <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--danger)]">
-     <span className="live-dot" aria-hidden="true" />
-     {messageUnread[o.code]} pesan baru
-   </p>
- )}
- <p className="text-[11px] text-[var(--text-muted)]">{tanggal(o.created_at)}</p>
-                          </td>
-                          <td className="px-3 py-3">
-                            <p className="font-medium">{o.name}</p>
-                            <p className="font-mono text-xs text-[var(--text-muted)]">+{o.wa}</p>
-                          </td>
-                          <td className="px-3 py-3">
-                            <p className="font-medium">{o.service_label}</p>
-                            <ChecklistMini tasks={o.production_tasks} />
-                            {sla && (
-                              <p
-                                title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
-                                className={`font-mono text-[11px] ${
-                                  sla.tone === 'overdue'
-                                    ? 'text-[var(--danger-fg)]'
-                                    : sla.tone === 'soon'
-                                      ? 'text-[var(--warning-fg)]'
-                                      : 'text-[var(--text-muted)]'
-                                }`}
-                              >
-                                {sla.label}
+                            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                              {tanggal(o.created_at)}
+                            </p>
+                            {!readOverrides[o.code] && (messageUnread[o.code] ?? 0) > 0 && (
+                              <p className="mt-1 inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-danger-fg)]">
+                                <span className="live-dot" aria-hidden="true" />
+                                {messageUnread[o.code]} pesan baru
                               </p>
                             )}
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {(o.order_type && o.order_type !== 'ONLINE') && (
-                                <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-secondary)]">
-                                  {o.order_type === 'OFFLINE_STORE' ? 'Toko' : 'WA'}
+                          </td>
+                          <td className="min-w-[140px] px-3 py-3 whitespace-nowrap">
+                            <p className="truncate font-medium text-[var(--v2-text-base)]">{o.name}</p>
+                            <p className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--v2-text-faint)]">
+                              +{o.wa}
+                            </p>
+                          </td>
+                          <td className="min-w-[180px] px-3 py-3">
+                            <p className="font-medium leading-5 text-[var(--v2-text-base)]">
+                              {o.service_label}
+                            </p>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                              <ChecklistMini tasks={o.production_tasks} />
+                              {sla && (
+                                <span
+                                  title={o.deadline_at ? `Tenggat ${tanggalJam(o.deadline_at)}` : undefined}
+                                  className={`whitespace-nowrap font-mono text-[11px] tabular-nums ${
+                                    sla.tone === 'overdue'
+                                      ? 'text-[var(--v2-danger-fg)]'
+                                      : sla.tone === 'soon'
+                                        ? 'text-[var(--v2-warning-fg)]'
+                                        : 'text-[var(--v2-text-faint)]'
+                                  }`}
+                                >
+                                  {sla.label}
                                 </span>
                               )}
-                              {o.file_status && o.file_status !== 'siap_cetak' && (o.file_status === 'belum_ada' || o.file_status === 'perlu_follow_up') && (
-                                <span className="inline-flex items-center rounded-full bg-[var(--warning)]/10 px-1.5 py-0.5 font-mono text-[9px] text-[var(--warning)]">
-                                  {o.file_status === 'belum_ada' ? 'File belum ada' : 'Perlu follow-up'}
+                            </div>
+                            {(o.order_type && o.order_type !== 'ONLINE') ||
+                            (o.file_status &&
+                              (o.file_status === 'belum_ada' || o.file_status === 'perlu_follow_up')) ? (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {o.order_type && o.order_type !== 'ONLINE' && (
+                                  <span className="oc-tag text-[9px] uppercase">
+                                    {o.order_type === 'OFFLINE_STORE' ? 'Toko' : 'WA'}
+                                  </span>
+                                )}
+                                {o.file_status &&
+                                  (o.file_status === 'belum_ada' || o.file_status === 'perlu_follow_up') && (
+                                    <span className="inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-1.5 font-mono text-[9px] font-medium text-[var(--v2-warning-fg)]">
+                                      {o.file_status === 'belum_ada' ? 'File belum ada' : 'Perlu follow-up'}
+                                    </span>
+                                  )}
+                              </div>
+                            ) : null}
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex flex-col items-start gap-1">
+                              <StatusBadge status={o.status} compact />
+                              <QcOrderBadge qc={o.qc} status={o.status} />
+                              <WorkflowOrderBadge workflow={o.workflow} status={o.status} />
+                              <ProofOrderBadge
+                                status={
+                                  o.status === 'selesai' || o.status === 'batal'
+                                    ? undefined
+                                    : proofByCode[o.code]
+                                }
+                              />
+                              {o.cancel_requested_at && (
+                                <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-[10px] text-[var(--v2-warning-fg)]">
+                                  <AlertTriangle aria-hidden="true" className="size-3" />
+                                  Minta batal
                                 </span>
                               )}
                             </div>
                           </td>
-                          <td className="px-3 py-3 whitespace-nowrap">
-                            <StatusBadge status={o.status} compact />
-                            {o.cancel_requested_at && (
-                              <span className="mt-1 flex items-center gap-1 font-mono text-[10px] text-[var(--warning-fg)]">
-                                <AlertTriangle aria-hidden="true" className="size-3" />
-                                Minta batal
-                              </span>
-                            )}
-                          </td>
                           <td className="px-3 py-3 text-xs whitespace-nowrap">
                             <span
-                              className={`font-mono font-medium ${
+                              className={`inline-flex h-5 items-center rounded-[4px] border-[0.5px] px-1.5 font-mono text-[10px] font-medium ${
                                 o.paid
-                                  ? 'text-[var(--success-fg)]'
+                                  ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
                                   : o.payment_status === 'pending_review'
-                                    ? 'text-[var(--warning-fg)]'
-                                    : 'text-[var(--text-muted)]'
+                                    ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                                    : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'
                               }`}
                             >
                               {o.paid
@@ -1427,27 +1502,36 @@ export function AdminOrdersPage() {
                                   : 'Belum Bayar'}
                             </span>
                           </td>
-                          <td className="px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                          <td className="px-3 py-3 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap text-[var(--v2-text-base)]">
                             {o.price != null ? rupiah(o.price) : '-'}
                           </td>
-                          <td className="px-3 py-3 text-right whitespace-nowrap space-x-2">
-                            {o.file_link ? (
-                              <a
-                                href={o.file_link}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Buka File Google Drive Pelanggan"
-                                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--accent)] hover:bg-[var(--surface-hover)] transition-colors"
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {o.file_link ? (
+                                <a
+                                  href={o.file_link}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Buka File Google Drive Pelanggan"
+                                  className="oc-btn oc-btn-neutral h-8 px-2.5 text-xs"
+                                >
+                                  <ExternalLink className="size-3.5" />
+                                  <span>Drive</span>
+                                </a>
+                              ) : (
+                                <span className="pr-1 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                                  —
+                                </span>
+                              )}
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => openEditor(o)}
+                                className="h-8 min-h-8 px-2.5 py-0 text-xs"
                               >
-                                <ExternalLink className="size-3.5" />
-                                <span>Drive File</span>
-                              </a>
-                            ) : (
-                              <span className="text-xs text-[var(--text-muted)] italic mr-2">Tanpa File</span>
-                            )}
-                            <Button size="sm" variant="secondary" onClick={() => openEditor(o)}>
-                              Kelola
-                            </Button>
+                                Kelola
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1457,23 +1541,23 @@ export function AdminOrdersPage() {
               </div>
             </>
           ) : (
-            /* Production Kanban Board (Geist Hairline Grid) */
-            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] md:grid-cols-2 xl:grid-cols-4">
+            /* Production Kanban Board (OpenCode Console v2 Hairline Grid) */
+            <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] md:grid-cols-2 xl:grid-cols-4">
               {BOARD_STAGES.map((colStatus) => {
                 const colOrders = papanProduksi.columns[colStatus];
                 const colTerlambat = papanProduksi.terlambat[colStatus];
                 return (
                   <div
                     key={colStatus}
-                    className="bg-[var(--bg-subtle)] p-3.5 space-y-3"
+                    className="space-y-3 bg-[var(--v2-bg-deep)]/60 p-3.5"
                   >
-                    <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
                       <StatusBadge status={colStatus} compact />
-                      <span className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      <span className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-[var(--v2-text-faint)]">
                         {colTerlambat > 0 && (
                           <span
                             title={`${colTerlambat} pesanan melewati tenggat`}
-                            className="inline-flex items-center gap-1 rounded-full bg-[var(--danger)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--danger-fg)]"
+                            className="inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--v2-danger-fg)]"
                           >
                             <AlertTriangle aria-hidden="true" className="size-3" />
                             {colTerlambat} terlambat
@@ -1483,13 +1567,13 @@ export function AdminOrdersPage() {
                       </span>
                     </div>
 
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       {colOrders.map((o) => {
                         const sla = deadlineBadgeInfo(o.deadline_at, o.status, liveNow);
                         return (
                         <div
                           key={o.code}
-                          className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-3.5 space-y-2.5"
+                          className="space-y-2.5 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-3.5 transition-colors hover:border-[var(--v2-border-strong)]"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <button

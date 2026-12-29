@@ -78,50 +78,50 @@ export function PublicTrackTokenPage({ token }: { token: string }) {
             />
           ) : data ? (
             <>
-              <section className="card space-y-4 p-5 md:p-6">
+              <section className="space-y-4 rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 md:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-mono text-xs text-[var(--text-muted)]">{data.order.code}</p>
-                    <h2 className="mt-0.5 font-display text-lg font-semibold">{data.order.service_label}</h2>
-                    <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{data.order.customer_name}</p>
+                    <p className="font-mono text-xs text-[var(--v2-text-faint)]">{data.order.code}</p>
+                    <h2 className="mt-0.5 text-lg font-semibold tracking-[-0.02em] text-[var(--v2-text-base)]">{data.order.service_label}</h2>
+                    <p className="mt-0.5 text-[13px] text-[var(--v2-text-muted)]">{data.order.customer_name}</p>
                   </div>
                   <StatusBadge status={data.order.status} />
                 </div>
 
-                <dl className="grid grid-cols-2 gap-3 border-t border-[var(--border)] pt-4 text-xs sm:grid-cols-3">
-                  <div>
-                    <dt className="text-[var(--text-muted)]">Pembayaran</dt>
-                    <dd className="mt-0.5 font-medium text-[var(--text-primary)]">
+                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-border-muted)] text-xs sm:grid-cols-3">
+                  <div className="bg-[var(--v2-bg-base)] px-3 py-2.5">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Pembayaran</dt>
+                    <dd className="mt-0.5 font-medium text-[var(--v2-text-base)]">
                       {data.order.paid ? 'Terverifikasi' : 'Menunggu'}
                     </dd>
                   </div>
                   {data.order.width_cm && data.order.height_cm ? (
-                    <div>
-                      <dt className="text-[var(--text-muted)]">Ukuran</dt>
-                      <dd className="mt-0.5 font-mono font-medium tabular-nums">
+                    <div className="bg-[var(--v2-bg-base)] px-3 py-2.5">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Ukuran</dt>
+                      <dd className="mt-0.5 font-mono font-medium tabular-nums text-[var(--v2-text-base)]">
                         {data.order.width_cm}×{data.order.height_cm} cm
                       </dd>
                     </div>
                   ) : data.order.qty ? (
-                    <div>
-                      <dt className="text-[var(--text-muted)]">Jumlah</dt>
-                      <dd className="mt-0.5 font-mono font-medium tabular-nums">
+                    <div className="bg-[var(--v2-bg-base)] px-3 py-2.5">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Jumlah</dt>
+                      <dd className="mt-0.5 font-mono font-medium tabular-nums text-[var(--v2-text-base)]">
                         {data.order.qty} {data.order.unit_label}
                       </dd>
                     </div>
                   ) : null}
-                  <div>
-                    <dt className="text-[var(--text-muted)]">Target Selesai</dt>
-                    <dd className="mt-0.5 font-medium">
+                  <div className="bg-[var(--v2-bg-base)] px-3 py-2.5">
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.06em] text-[var(--v2-text-faint)]">Target Selesai</dt>
+                    <dd className="mt-0.5 font-medium text-[var(--v2-text-base)]">
                       {data.order.deadline_at ? tanggalJam(data.order.deadline_at) : 'Dikonfirmasi studio'}
                     </dd>
                   </div>
                 </dl>
               </section>
 
-              <section className="card p-5 md:p-6">
-                <h2 className="font-display text-base font-semibold">Timeline Produksi</h2>
-                <ol className="mt-4 space-y-3" aria-label="Tahap produksi pesanan">
+              <section className="rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 md:p-6">
+                <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--v2-text-base)]">Timeline Produksi</h2>
+                <ol className="mt-4 space-y-2" aria-label="Tahap produksi pesanan">
                   {data.timeline.map((step) => {
                     const isDone = step.state === 'done';
                     const isActive = step.state === 'active';
@@ -136,26 +136,26 @@ export function PublicTrackTokenPage({ token }: { token: string }) {
                     return (
                       <li
                         key={step.key}
-                        className={`flex items-start gap-3 rounded-lg border px-3.5 py-3 ${
+                        className={`flex items-start gap-3 rounded-[6px] border-[0.5px] px-3.5 py-3 ${
                           isActive
-                            ? 'border-[var(--accent)]/40 bg-[image:var(--gradient-brand)]/8'
+                            ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)]/60'
                             : isDone
-                              ? 'border-[var(--success)]/30 bg-[var(--success)]/5'
+                              ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)]/50'
                               : isCancelled
-                                ? 'border-[var(--danger)]/30 bg-[var(--danger)]/5'
-                                : 'border-[var(--border)] bg-[var(--bg-subtle)]'
+                                ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)]/60'
+                                : 'border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]'
                         }`}
                       >
                         <Icon
                           aria-hidden="true"
                           className={`mt-0.5 size-4 shrink-0 ${
                             isCancelled
-                              ? 'text-[var(--danger-fg)]'
+                              ? 'text-[var(--v2-danger-fg)]'
                               : isDone
-                                ? 'text-[var(--success-fg)]'
+                                ? 'text-[var(--v2-success-fg)]'
                                 : isActive
-                                  ? 'text-[var(--accent)]'
-                                  : 'text-[var(--text-muted)]'
+                                  ? 'text-[var(--v2-text-accent)]'
+                                  : 'text-[var(--v2-text-faint)]'
                           }`}
                         />
                         <div className="min-w-0 flex-1">

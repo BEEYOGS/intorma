@@ -145,38 +145,46 @@ export function PortalPage() {
             {!customer ? (
               <div className="mx-auto grid max-w-5xl grid-cols-1 gap-10 lg:min-h-[calc(100dvh-var(--header-h)-6rem)] lg:grid-cols-2 lg:items-center">
                 <div className="hidden lg:block">
-                  <p className="eyebrow">Portal klien</p>
-                  <h2 className="display-2 mt-3">Semua pesananmu, dalam satu portal.</h2>
-                  <p className="lede mt-4 max-w-md">
+                  <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
+                    <AppLink href="/" className="hover:text-[var(--v2-text-base)]">Beranda</AppLink>
+                    <span aria-hidden="true">/</span>
+                    <span className="text-[var(--v2-text-muted)]">Portal klien</span>
+                  </nav>
+                  <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)] sm:text-[1.75rem]">
+                    Semua pesananmu, dalam satu portal.
+                  </h2>
+                  <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                     Riwayat pesanan, nota PDF, status pembayaran, dan pesan ulang — tanpa perlu
                     mencari kode.
                   </p>
-                  <ul className="mt-8 space-y-4">
+                  <ul className="mt-7 space-y-3">
                     {[
                       'Riwayat & status semua pesanan',
                       'Nota PDF siap unduh kapan saja',
                       'Pesan ulang spesifikasi yang pernah dipakai',
                     ].map((text, index) => (
-                      <li key={text} className="flex gap-3 text-sm text-[var(--text-secondary)]">
-                        <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
+                      <li key={text} className="flex items-center gap-3 text-[13px] text-[var(--v2-text-muted)]">
+                        <span className="inline-flex h-5 items-center rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 font-mono text-[10px] tabular-nums text-[var(--v2-text-faint)]">
                           {String(index + 1).padStart(2, '0')}
                         </span>
                         <span>{text}</span>
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-8 border-t border-[var(--border)] pt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                  <p className="mt-8 border-t-[0.5px] border-[var(--v2-border-muted)] pt-4 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
                     Aman · hanya nomor pemesan yang bisa membuka
                   </p>
                 </div>
 
-                <div className="card w-full p-6 sm:p-8">
+                <div className="w-full rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] p-5 sm:p-7">
                   <div>
-                    <p className="eyebrow">Akses akun</p>
-                    <h1 className="mt-3 font-display text-2xl font-semibold tracking-[-0.02em]">
-                      Masuk dengan nomor WhatsApp.
+                    <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                      Akses akun
+                    </p>
+                    <h1 className="mt-2 text-xl font-semibold tracking-[-0.02em] text-[var(--v2-text-base)] sm:text-2xl">
+                      Masuk dengan nomor WhatsApp
                     </h1>
-                    <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[var(--v2-text-muted)]">
                       Lihat riwayat pesanan, unduh nota, dan pesan ulang layanan yang pernah dibuat.
                     </p>
                   </div>
@@ -225,31 +233,33 @@ export function PortalPage() {
             ) : (
               <div className="space-y-6 md:space-y-8">
                 {/* Portal Header */}
-                <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div className="flex flex-col gap-4 border-b-[0.5px] border-[var(--v2-border-muted)] pb-5 md:flex-row md:items-end md:justify-between">
                   <div>
-                    <p className="eyebrow">
+                    <p className="font-mono text-[11px] text-[var(--v2-text-faint)]">
                       Portal klien · {customer.wa ? formatWaDisplay(customer.wa) : 'Pelanggan'}
                     </p>
-                    <h1 className="display-3 mt-3">Halo, {customer.name}.</h1>
-                    <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                    <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[var(--v2-text-base)]">
+                      Halo, {customer.name}
+                    </h1>
+                    <p className="mt-1 font-mono text-[12px] tabular-nums text-[var(--v2-text-muted)]">
                       {stats.total} pesanan · {stats.unpaid} menunggu pembayaran
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <AppLink href="/chat" className="btn btn-outline btn-sm">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <AppLink href="/chat" className="btn btn-secondary btn-sm">
                       <MessageSquare className="size-3.5" />
                       <span>Pesan studio</span>
                       {chatUnread > 0 && (
-                        <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1 font-mono text-[9px] font-semibold text-[var(--on-accent)]">
+                        <span className="ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-[4px] bg-[var(--v2-bg-accent)] px-1 font-mono text-[9px] font-semibold tabular-nums text-white">
                           {chatUnread > 99 ? '99+' : chatUnread}
                         </span>
                       )}
                     </AppLink>
-                    <AppLink href="/notifikasi" className="btn btn-outline btn-sm">
+                    <AppLink href="/notifikasi" className="btn btn-secondary btn-sm">
                       <Bell className="size-3.5" />
                       <span>Notifikasi</span>
                     </AppLink>
-                    <AppLink href="/download" className="btn btn-outline btn-sm">
+                    <AppLink href="/download" className="btn btn-secondary btn-sm">
                       <Download className="size-3.5" />
                       <span>Unduh app</span>
                     </AppLink>

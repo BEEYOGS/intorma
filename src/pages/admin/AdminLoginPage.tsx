@@ -136,7 +136,7 @@ export function AdminLoginPage() {
       </div>
 
       <main className="mx-auto w-full max-w-sm">
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 sm:p-8 space-y-6">
+        <div className="oc-card p-6 sm:p-8 space-y-6">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-[var(--text-muted)]">
               {needsSetup ? <ShieldCheck className="size-3.5" /> : <Lock className="size-3.5" />}
@@ -171,10 +171,10 @@ export function AdminLoginPage() {
                         }}
                         aria-pressed={active}
                         title={ROLE_DESCRIPTIONS[role]}
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                           active
                             ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-accent)]/15 text-[var(--v2-text-accent)]'
-                            : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                         }`}
                       >
                         <Icon className="size-3.5" aria-hidden="true" />

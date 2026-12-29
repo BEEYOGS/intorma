@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Activity, BarChart3, Boxes, Calculator, CalendarDays, CheckSquare, ClipboardList, Clock, CreditCard, Crown, FileSpreadsheet, LayoutGrid, LogOut, MessageCircle, MessageSquare, Package, Palette, Percent, QrCode, Search, ServerCog, Settings2, Shirt, Star, Store, Tag, Truck, Users } from '../../src/components/ui/d2-icons';
 import { NextCommandPalette } from './NextCommandPalette';
+import { CrownRosette } from '../../src/components/ui/CrownRosette';
 
 export const NEXT_ADMIN_TOKEN_KEY = 'intorma-admin-token';
 
@@ -200,7 +201,10 @@ export function NextAdminShell({
                 Ctrl K
               </kbd>
             </button>
-            <span className="hidden rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 font-mono text-[var(--text-secondary)] lg:inline">
+            <span className="relative hidden items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 font-mono text-[11px] text-[var(--v2-text-muted)] lg:inline-flex">
+              {(roles.includes('OWNER') || roles.includes('ADMIN')) && (
+                <CrownRosette className="pointer-events-none absolute -left-1.5 -top-1.5 size-[18px]" />
+              )}
               {actor} · {roles.join(', ')}
             </span>
             <button
@@ -224,7 +228,7 @@ export function NextAdminShell({
               onChange={(e) => setNavFilter(e.target.value)}
               placeholder="Filter menu…"
               aria-label="Filter menu admin"
-              className="min-h-9 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--v2-text-faint)]"
+              className="oc-input min-h-9 pl-8 pr-2.5 text-xs"
             />
           </div>
           <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Menu admin">
@@ -259,7 +263,11 @@ export function NextAdminShell({
           </nav>
         </aside>
 
-        <main className="min-w-0 space-y-6">{children}</main>
+        <main className="min-w-0 space-y-6">
+          <div className="min-w-0 space-y-6 rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[#111111] p-4 sm:p-6">
+            {children}
+          </div>
+        </main>
       </div>
       <NextCommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>

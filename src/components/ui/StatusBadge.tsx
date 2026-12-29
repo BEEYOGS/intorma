@@ -44,7 +44,7 @@ export function StatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold leading-none ${meta.bgClass} ${meta.textClass} ${meta.borderClass}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium leading-4 tabular-nums ${meta.bgClass} ${meta.textClass} ${meta.borderClass}`}
     >
       <StatusIcon name={meta.icon} className="size-3 shrink-0" />
       <span>{compact ? meta.short : meta.label}</span>

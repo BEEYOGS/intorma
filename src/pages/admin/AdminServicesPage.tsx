@@ -321,10 +321,10 @@ export function AdminServicesPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setCatFilter(tab.id)}
-                className={`rounded-sm px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`rounded-[4px] px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   catFilter === tab.id
-                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 {tab.label}

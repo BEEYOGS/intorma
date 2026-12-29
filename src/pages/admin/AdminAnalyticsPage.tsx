@@ -55,16 +55,16 @@ export function AdminAnalyticsPage() {
       title="Laporan & Analitik"
       actions={
         <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-[var(--border)] bg-[var(--bg)] p-0.5">
+          <div className="flex rounded-[6px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-deep)] p-0.5">
             {(['7', '30', '90', 'all'] as const).map((r) => (
               <button
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`rounded-sm px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                className={`rounded-[4px] px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                   range === r
-                    ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)]'
+                    : 'text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                 }`}
               >
                 {r === 'all' ? 'Semua' : `${r}H`}
@@ -147,10 +147,10 @@ export function AdminAnalyticsPage() {
                     className="group relative flex-1 flex flex-col items-center justify-end h-full"
                   >
                     <div
-                      className={`w-full rounded-t-xs transition-colors ${
+                      className={`w-full rounded-t-[2px] transition-colors ${
                         pt.revenue > 0
-                          ? 'bg-[image:var(--gradient-brand)] group-hover:bg-[image:var(--gradient-brand)]'
-                          : 'bg-[var(--accent-soft)]'
+                          ? 'bg-[var(--v2-bg-accent)] group-hover:bg-[var(--v2-text-accent)]'
+                          : 'bg-[var(--v2-bg-layer-03)]'
                       }`}
                       style={{ height: `${pt.revenue > 0 ? pct : 4}%` }}
                       title={`${pt.label}: ${rupiah(pt.revenue)} (${pt.orders} pesanan)`}
