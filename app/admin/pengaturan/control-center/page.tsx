@@ -13,6 +13,7 @@ import {
 } from '../../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../../_components/NextAdminShell';
 import { Select } from '../../../../src/components/ui/Input';
+import { DateTimePicker } from '../../../../src/components/ui/DatePicker';
 import {
   CONFIG_DOMAIN_LABELS,
   type ConfigAuditLogRecord,
@@ -540,12 +541,10 @@ export default function OwnerControlCenterPage() {
                           className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
                         />
                       )}
-                      <input
+                      <DateTimePicker
                         aria-label={`Tanggal efektif ${def.label}`}
-                        type="datetime-local"
                         value={form.effectiveFrom}
-                        onChange={(e) => setForms((p) => ({ ...p, [def.key]: { ...form, effectiveFrom: e.target.value } }))}
-                        className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs"
+                        onChange={(val) => setForms((p) => ({ ...p, [def.key]: { ...form, effectiveFrom: val } }))}
                       />
                       <input
                         aria-label={`Alasan ${def.label}`}

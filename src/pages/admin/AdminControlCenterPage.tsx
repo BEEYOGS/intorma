@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
+import { DatePicker } from '../../components/ui/DatePicker';
 import { Select } from '../../components/ui/Input';
 import { adminFetch } from '../../lib/api';
 import { useApp } from '../../lib/router';
@@ -963,7 +964,7 @@ export function AdminControlCenterPage() {
                 </label>
                 <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                   Berlaku mulai
-                  <input required type="date" value={umkValidFrom} onChange={(e) => setUmkValidFrom(e.target.value)} className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)]" />
+                  <DatePicker aria-label="Berlaku mulai" value={umkValidFrom} clearable={false} onChange={setUmkValidFrom} />
                 </label>
                 <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                   Status verifikasi

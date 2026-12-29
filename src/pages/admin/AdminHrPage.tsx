@@ -3,8 +3,11 @@ import { Clock, Lock, RefreshCw, UsersRound } from '../../components/ui/d2-icons
 import { AdminShell } from '../../components/layout/AdminShell';
 import { adminFetch } from '../../lib/api';
 import { useApp } from '../../lib/router';
-import { rupiah, tanggalJam } from '../../lib/format';
+import { digitsOnly, formatIdInput, rupiah, tanggalJam } from '../../lib/format';
 import { Select } from '../../components/ui/Input';
+import { DatePicker, DateTimePicker } from '../../components/ui/DatePicker';
+import { TimePicker } from '../../components/ui/TimePicker';
+import { MonthPicker } from '../../components/ui/MonthPicker';
 
 interface HrSnapshot {
   employees: Array<{
@@ -449,7 +452,7 @@ export function AdminHrPage() {
                     regency_code: regency,
                     job_grade: 'G1',
                     employment_start_date: new Date().toISOString().slice(0, 10),
-                    basic_salary: Number.parseInt(salary, 10) || 0,
+                    basic_salary: Number.parseInt(digitsOnly(salary), 10) || 0,
                   },
                   `Karyawan ${name} ditambahkan.`,
                   () => {
@@ -476,7 +479,18 @@ export function AdminHrPage() {
                 <option value="6101">Sambas</option>
                 <option value="6112">Kubu Raya</option>
               </Select>
-              <input type="number" value={salary} onChange={(e) => setSalary(e.target.value)} placeholder="Gaji pokok" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <div className="relative">
+                <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 font-mono text-[11px] text-[var(--v2-text-faint)]">Rp</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Gaji pokok"
+                  value={formatIdInput(salary)}
+                  onChange={(e) => setSalary(digitsOnly(e.target.value))}
+                  placeholder="Gaji pokok"
+                  className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums"
+                />
+              </div>
               <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2 lg:col-span-5">
                 Tambah Karyawan
               </button>
@@ -531,9 +545,9 @@ export function AdminHrPage() {
                     {
                       employeeId: srEmpId,
                       effectiveDate: srEffectiveDate,
-                      basicSalary: Number.parseInt(srBasic, 10) || 0,
-                      fixedAllowances: Number.parseInt(srFixed, 10) || 0,
-                      nonFixedAllowances: Number.parseInt(srNonFixed, 10) || 0,
+                      basicSalary: Number.parseInt(digitsOnly(srBasic), 10) || 0,
+                      fixedAllowances: Number.parseInt(digitsOnly(srFixed), 10) || 0,
+                      nonFixedAllowances: Number.parseInt(digitsOnly(srNonFixed), 10) || 0,
                       reason: srReason,
                     },
                     `Revisi gaji ${empName(srEmpId)} efektif ${srEffectiveDate} disimpan.`,
@@ -542,72 +556,88 @@ export function AdminHrPage() {
                 }}
                 className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
               >
-                <Select
-                  aria-label="Karyawan revisi gaji"
-                  value={srEmpId}
-                  onChange={(e) => {
-                    setSrEmpId(e.target.value);
-                    fillSalaryFromEmployee(e.target.value);
-                  }}
-                >
-                  {(data?.employees ?? []).map((emp) => (
-                    <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>
-                  ))}
-                </Select>
-                <input
-                  required
-                  aria-label="Tanggal efektif revisi gaji"
-                  type="date"
-                  value={srEffectiveDate}
-                  onChange={(e) => setSrEffectiveDate(e.target.value)}
-                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
-                />
-                <input
-                  required
-                  aria-label="Gaji pokok revisi"
-                  type="number"
-                  min={1}
-                  max={1000000000}
-                  step={1}
-                  value={srBasic}
-                  onChange={(e) => setSrBasic(e.target.value)}
-                  placeholder="Gaji pokok (Rp)"
-                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
-                />
-                <input
-                  aria-label="Tunjangan tetap revisi"
-                  type="number"
-                  min={0}
-                  max={500000000}
-                  step={1}
-                  value={srFixed}
-                  onChange={(e) => setSrFixed(e.target.value)}
-                  placeholder="Tunjangan tetap (Rp)"
-                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
-                />
-                <input
-                  aria-label="Tunjangan tidak tetap revisi"
-                  type="number"
-                  min={0}
-                  max={500000000}
-                  step={1}
-                  value={srNonFixed}
-                  onChange={(e) => setSrNonFixed(e.target.value)}
-                  placeholder="Tunjangan tidak tetap (Rp)"
-                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
-                />
+                <label className="grid gap-1 text-[11px] text-[var(--v2-text-faint)]">
+                  <span>Karyawan</span>
+                  <Select
+                    aria-label="Karyawan revisi gaji"
+                    value={srEmpId}
+                    onChange={(e) => {
+                      setSrEmpId(e.target.value);
+                      fillSalaryFromEmployee(e.target.value);
+                    }}
+                  >
+                    {(data?.employees ?? []).map((emp) => (
+                      <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>
+                    ))}
+                  </Select>
+                </label>
+                <label className="grid gap-1 text-[11px] text-[var(--v2-text-faint)]">
+                  <span>Tanggal efektif</span>
+                  <DatePicker
+                    aria-label="Tanggal efektif revisi gaji"
+                    value={srEffectiveDate}
+                    clearable={false}
+                    onChange={setSrEffectiveDate}
+                  />
+                </label>
+                <label className="grid gap-1 text-[11px] text-[var(--v2-text-faint)]">
+                  <span>Gaji pokok</span>
+                  <div className="relative">
+                    <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 font-mono text-[11px] text-[var(--v2-text-faint)]">Rp</span>
+                    <input
+                      required
+                      aria-label="Gaji pokok revisi"
+                      type="text"
+                      inputMode="numeric"
+                      value={formatIdInput(srBasic)}
+                      onChange={(e) => setSrBasic(digitsOnly(e.target.value))}
+                      placeholder="Gaji pokok (Rp)"
+                      className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
+                    />
+                  </div>
+                </label>
+                <label className="grid gap-1 text-[11px] text-[var(--v2-text-faint)]">
+                  <span>Tunjangan tetap</span>
+                  <div className="relative">
+                    <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 font-mono text-[11px] text-[var(--v2-text-faint)]">Rp</span>
+                    <input
+                      aria-label="Tunjangan tetap revisi"
+                      type="text"
+                      inputMode="numeric"
+                      value={formatIdInput(srFixed)}
+                      onChange={(e) => setSrFixed(digitsOnly(e.target.value))}
+                      placeholder="Tunjangan tetap (Rp)"
+                      className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
+                    />
+                  </div>
+                </label>
+                <label className="grid gap-1 text-[11px] text-[var(--v2-text-faint)]">
+                  <span>Tunjangan tidak tetap</span>
+                  <div className="relative">
+                    <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 font-mono text-[11px] text-[var(--v2-text-faint)]">Rp</span>
+                    <input
+                      aria-label="Tunjangan tidak tetap revisi"
+                      type="text"
+                      inputMode="numeric"
+                      value={formatIdInput(srNonFixed)}
+                      onChange={(e) => setSrNonFixed(digitsOnly(e.target.value))}
+                      placeholder="Tunjangan tidak tetap (Rp)"
+                      className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums text-[var(--v2-text-base)]"
+                    />
+                  </div>
+                </label>
                 <input
                   aria-label="Alasan revisi gaji"
                   maxLength={200}
                   value={srReason}
                   onChange={(e) => setSrReason(e.target.value)}
                   placeholder="Alasan revisi (opsional)"
-                  className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs lg:col-span-2"
+                  className="min-h-11 self-end rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs lg:col-span-2"
                 />
                 <button
                   type="submit"
                   disabled={!srEmpId || !srBasic}
-                  className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50"
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50 self-end"
                 >
                   Simpan Revisi Gaji
                 </button>
@@ -665,11 +695,11 @@ export function AdminHrPage() {
               </p>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Jam masuk (WIB)
-                <input required type="time" value={schedStart} onChange={(e) => setSchedStart(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <TimePicker aria-label="Jam masuk (WIB)" value={schedStart} onChange={setSchedStart} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Jam pulang (WIB)
-                <input required type="time" value={schedEnd} onChange={(e) => setSchedEnd(e.target.value)} className="min-h-10 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <TimePicker aria-label="Jam pulang (WIB)" value={schedEnd} onChange={setSchedEnd} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Istirahat (menit)
@@ -722,11 +752,11 @@ export function AdminHrPage() {
               </Select>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Jam masuk (WIB)
-                <input required aria-label="Jam masuk jadwal khusus" type="time" value={wsStart} onChange={(e) => setWsStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <TimePicker aria-label="Jam masuk jadwal khusus" value={wsStart} onChange={setWsStart} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Jam pulang (WIB)
-                <input required aria-label="Jam pulang jadwal khusus" type="time" value={wsEnd} onChange={(e) => setWsEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <TimePicker aria-label="Jam pulang jadwal khusus" value={wsEnd} onChange={setWsEnd} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Istirahat (menit)
@@ -800,7 +830,7 @@ export function AdminHrPage() {
               className="grid gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4"
             >
               <h3 className="text-sm font-semibold">Ajukan Koreksi Kehadiran</h3>
-              <input type="datetime-local" value={adjTime} onChange={(e) => setAdjTime(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <DateTimePicker aria-label="Waktu koreksi absensi" value={adjTime} onChange={setAdjTime} />
               <input required minLength={5} value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <button disabled={!attEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50">
                 Ajukan Koreksi
@@ -885,7 +915,7 @@ export function AdminHrPage() {
               <Select aria-label="Karyawan lembur" value={otEmpId} onChange={(e) => setOtEmpId(e.target.value)}>
                 {(data?.employees ?? []).map((emp) => <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>)}
               </Select>
-              <input type="date" value={otDate} onChange={(e) => setOtDate(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <DatePicker aria-label="Tanggal lembur" value={otDate} clearable={false} onChange={setOtDate} />
               <input type="number" step="0.5" min="0.5" max="16" value={otHours} onChange={(e) => setOtHours(e.target.value)} placeholder="Jam" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <label className="flex min-h-11 items-center gap-2 text-xs">
                 <input type="checkbox" checked={otConsented} onChange={(e) => setOtConsented(e.target.checked)} />
@@ -982,8 +1012,8 @@ export function AdminHrPage() {
                 <option value="permit">Izin</option>
                 <option value="unpaid">Cuti di luar tanggungan</option>
               </Select>
-              <input type="date" value={lvStart} onChange={(e) => setLvStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
-              <input type="date" value={lvEnd} onChange={(e) => setLvEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <DatePicker aria-label="Tanggal mulai cuti" value={lvStart} clearable={false} onChange={setLvStart} />
+              <DatePicker aria-label="Tanggal selesai cuti" value={lvEnd} clearable={false} onChange={setLvEnd} />
               <input type="number" min={1} max={90} value={lvDays} onChange={(e) => setLvDays(e.target.value)} placeholder="Hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <input value={lvReason} onChange={(e) => setLvReason(e.target.value)} placeholder="Alasan cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-4" />
               <button disabled={!lvEmpId} type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
@@ -1054,7 +1084,7 @@ export function AdminHrPage() {
         {tab === 'payroll' && (
           <div className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
             <div className="flex flex-wrap gap-2">
-              <input type="month" value={periodKey} onChange={(e) => setPeriodKey(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <MonthPicker aria-label="Periode payroll" value={periodKey} onChange={setPeriodKey} />
               <button type="button" onClick={() => void send('/api/admin/ops/payroll/preview', 'POST', { periodKey }, `Preview payroll ${periodKey} diperbarui.`)} className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">
                 Hitung Preview
               </button>
@@ -1079,7 +1109,7 @@ export function AdminHrPage() {
                     employeeId: paEmpId,
                     periodKey,
                     kind: paKind,
-                    amount: Number(paAmount),
+                    amount: Number(digitsOnly(paAmount)),
                     note: paNote,
                   },
                   `Penyesuaian ${PAYROLL_ADJUSTMENT_LABEL[paKind] ?? paKind} untuk ${empName(paEmpId)} periode ${periodKey} disimpan.`,
@@ -1108,18 +1138,19 @@ export function AdminHrPage() {
                   <option key={value} value={value}>{label}</option>
                 ))}
               </Select>
-              <input
-                required
-                aria-label="Nominal penyesuaian payroll"
-                type="number"
-                min={1}
-                max={500000000}
-                step={1}
-                value={paAmount}
-                onChange={(e) => setPaAmount(e.target.value)}
-                placeholder="Nominal (Rp)"
-                className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 font-mono text-xs"
-              />
+              <div className="relative">
+                <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 font-mono text-[11px] text-[var(--v2-text-faint)]">Rp</span>
+                <input
+                  required
+                  aria-label="Nominal penyesuaian payroll"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatIdInput(paAmount)}
+                  onChange={(e) => setPaAmount(digitsOnly(e.target.value))}
+                  placeholder="Nominal (Rp)"
+                  className="min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 font-mono text-xs tabular-nums"
+                />
+              </div>
               <input
                 aria-label="Catatan penyesuaian payroll"
                 maxLength={200}

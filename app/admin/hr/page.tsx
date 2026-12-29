@@ -4,7 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Lock, RefreshCw, Users } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
-import { rupiah, tanggalJam } from '../../../src/lib/format';
+import { DatePicker, DateTimePicker } from '../../../src/components/ui/DatePicker';
+import { TimePicker } from '../../../src/components/ui/TimePicker';
+import { MonthPicker } from '../../../src/components/ui/MonthPicker';
+import { digitsOnly, formatIdInput, rupiah, tanggalJam } from '../../../src/lib/format';
 import type {
   AttendanceAdjustmentRecord,
   AttendanceEventRecord,
@@ -215,9 +218,9 @@ export default function AdminHrPage() {
         employment_start_date: startDate,
         has_probation_flag: probation,
         probation_months: probation ? 3 : 0,
-        basic_salary: Number.parseInt(basicSalary, 10) || 0,
-        fixed_allowances: Number.parseInt(fixedAllow, 10) || 0,
-        non_fixed_allowances: Number.parseInt(nonFixedAllow, 10) || 0,
+        basic_salary: Number.parseInt(digitsOnly(basicSalary), 10) || 0,
+        fixed_allowances: Number.parseInt(digitsOnly(fixedAllow), 10) || 0,
+        non_fixed_allowances: Number.parseInt(digitsOnly(nonFixedAllow), 10) || 0,
       }),
     });
     const json = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
@@ -455,10 +458,10 @@ export default function AdminHrPage() {
                 <option key={g} value={g}>{g}</option>
               ))}
             </Select>
-            <input type="date" aria-label="Tanggal mulai" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
-            <input type="number" min={0} aria-label="Gaji pokok" value={basicSalary} onChange={(e) => setBasicSalary(e.target.value)} placeholder="Gaji pokok" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
-            <input type="number" min={0} aria-label="Tunjangan tetap" value={fixedAllow} onChange={(e) => setFixedAllow(e.target.value)} placeholder="Tunj. tetap" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
-            <input type="number" min={0} aria-label="Tunjangan tidak tetap" value={nonFixedAllow} onChange={(e) => setNonFixedAllow(e.target.value)} placeholder="Tunj. tidak tetap" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
+            <DatePicker aria-label="Tanggal mulai" value={startDate} clearable={false} onChange={setStartDate} />
+            <input type="text" inputMode="numeric" aria-label="Gaji pokok" value={formatIdInput(basicSalary)} onChange={(e) => setBasicSalary(digitsOnly(e.target.value))} placeholder="Gaji pokok (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs tabular-nums" />
+            <input type="text" inputMode="numeric" aria-label="Tunjangan tetap" value={formatIdInput(fixedAllow)} onChange={(e) => setFixedAllow(digitsOnly(e.target.value))} placeholder="Tunj. tetap (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs tabular-nums" />
+            <input type="text" inputMode="numeric" aria-label="Tunjangan tidak tetap" value={formatIdInput(nonFixedAllow)} onChange={(e) => setNonFixedAllow(digitsOnly(e.target.value))} placeholder="Tunj. tidak tetap (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs tabular-nums" />
             <label className="flex min-h-11 items-center gap-2 text-xs text-[var(--text-secondary)]">
               <input type="checkbox" checked={probation} onChange={(e) => setProbation(e.target.checked)} />
               Flag masa percobaan (PKWTT)
@@ -529,10 +532,10 @@ export default function AdminHrPage() {
                 <option key={emp.id} value={emp.id}>{emp.employee_code} — {emp.full_name}</option>
               ))}
             </Select>
-            <input required aria-label="Tanggal efektif revisi gaji" type="date" value={srEffectiveDate} onChange={(e) => setSrEffectiveDate(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
-            <input required aria-label="Gaji pokok revisi" type="number" min={1} max={1000000000} step={1} value={srBasic} onChange={(e) => setSrBasic(e.target.value)} placeholder="Gaji pokok (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
-            <input aria-label="Tunjangan tetap revisi" type="number" min={0} max={500000000} step={1} value={srFixed} onChange={(e) => setSrFixed(e.target.value)} placeholder="Tunjangan tetap (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
-            <input aria-label="Tunjangan tidak tetap revisi" type="number" min={0} max={500000000} step={1} value={srNonFixed} onChange={(e) => setSrNonFixed(e.target.value)} placeholder="Tunjangan tidak tetap (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
+            <DatePicker aria-label="Tanggal efektif revisi gaji" value={srEffectiveDate} clearable={false} onChange={setSrEffectiveDate} />
+            <input required aria-label="Gaji pokok revisi" type="text" inputMode="numeric" value={formatIdInput(srBasic)} onChange={(e) => setSrBasic(digitsOnly(e.target.value))} placeholder="Gaji pokok (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs tabular-nums" />
+            <input aria-label="Tunjangan tetap revisi" type="text" inputMode="numeric" value={formatIdInput(srFixed)} onChange={(e) => setSrFixed(digitsOnly(e.target.value))} placeholder="Tunjangan tetap (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs tabular-nums" />
+            <input aria-label="Tunjangan tidak tetap revisi" type="text" inputMode="numeric" value={formatIdInput(srNonFixed)} onChange={(e) => setSrNonFixed(digitsOnly(e.target.value))} placeholder="Tunjangan tidak tetap (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs tabular-nums" />
             <input aria-label="Alasan revisi gaji" maxLength={200} value={srReason} onChange={(e) => setSrReason(e.target.value)} placeholder="Alasan revisi (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs lg:col-span-2" />
             <button type="submit" disabled={!srEmpId || !srBasic} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50">
               Simpan Revisi Gaji
@@ -590,7 +593,7 @@ export default function AdminHrPage() {
             </form>
             <form onSubmit={handleRequestAdjustment} className="grid grid-cols-1 gap-2 border-t border-[var(--border)] pt-3 sm:grid-cols-2">
               <h3 className="text-xs font-semibold sm:col-span-2">Ajukan Koreksi Kehadiran</h3>
-              <input required type="datetime-local" aria-label="Waktu koreksi absensi" value={adjTime} onChange={(e) => setAdjTime(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
+              <DateTimePicker aria-label="Waktu koreksi absensi" value={adjTime} onChange={setAdjTime} />
               <input required minLength={5} maxLength={300} aria-label="Alasan koreksi absensi" value={adjReason} onChange={(e) => setAdjReason(e.target.value)} placeholder="Alasan koreksi (min 5 karakter)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
               <button type="submit" disabled={!attEmpId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50 sm:col-span-2">
                 Ajukan Koreksi
@@ -623,11 +626,11 @@ export default function AdminHrPage() {
               </Select>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Jam masuk (WIB)
-                <input required aria-label="Jam masuk jadwal khusus" type="time" value={wsStart} onChange={(e) => setWsStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <TimePicker aria-label="Jam masuk jadwal khusus" value={wsStart} onChange={setWsStart} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Jam pulang (WIB)
-                <input required aria-label="Jam pulang jadwal khusus" type="time" value={wsEnd} onChange={(e) => setWsEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs text-[var(--text-primary)]" />
+                <TimePicker aria-label="Jam pulang jadwal khusus" value={wsEnd} onChange={setWsEnd} />
               </label>
               <label className="grid gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
                 Istirahat (menit)
@@ -744,7 +747,7 @@ export default function AdminHrPage() {
           <section className="card space-y-3 p-5">
             <h2 className="text-base font-semibold">Payroll Preview &amp; Kunci Periode</h2>
             <div className="flex flex-wrap gap-2">
-              <input type="month" value={periodKey} onChange={(e) => setPeriodKey(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
+              <MonthPicker aria-label="Periode payroll" value={periodKey} onChange={setPeriodKey} />
               <button
                 type="button"
                 onClick={() => void postHrAction({ kind: 'payroll_preview', periodKey }, `Preview payroll ${periodKey} diperbarui.`)}
@@ -839,7 +842,7 @@ export default function AdminHrPage() {
                   <option key={k} value={k}>{PAYROLL_ADJUSTMENT_LABEL[k]}</option>
                 ))}
               </Select>
-              <input required aria-label="Nominal penyesuaian payroll" type="number" min={1} max={500000000} step={1} value={paAmount} onChange={(e) => setPaAmount(e.target.value)} placeholder="Nominal (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs" />
+              <input required aria-label="Nominal penyesuaian payroll" type="text" inputMode="numeric" value={formatIdInput(paAmount)} onChange={(e) => setPaAmount(digitsOnly(e.target.value))} placeholder="Nominal (Rp)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-xs tabular-nums" />
               <input aria-label="Catatan penyesuaian payroll" maxLength={200} value={paNote} onChange={(e) => setPaNote(e.target.value)} placeholder="Catatan (opsional)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
               <button type="submit" disabled={!paEmpId || !paAmount} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50 sm:col-span-2">
                 Simpan Penyesuaian
@@ -922,8 +925,8 @@ export default function AdminHrPage() {
                 <option value="permit">Izin</option>
                 <option value="unpaid">Cuti di luar tanggungan</option>
               </Select>
-              <input required type="date" aria-label="Tanggal mulai cuti" value={lvStart} onChange={(e) => setLvStart(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
-              <input required type="date" aria-label="Tanggal selesai cuti" value={lvEnd} onChange={(e) => setLvEnd(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
+              <DatePicker aria-label="Tanggal mulai cuti" value={lvStart} clearable={false} onChange={setLvStart} />
+              <DatePicker aria-label="Tanggal selesai cuti" value={lvEnd} clearable={false} onChange={setLvEnd} />
               <input type="number" min={1} max={90} aria-label="Jumlah hari cuti" value={lvDays} onChange={(e) => setLvDays(e.target.value)} placeholder="Hari" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
               <input value={lvReason} onChange={(e) => setLvReason(e.target.value)} maxLength={300} placeholder="Alasan cuti" aria-label="Alasan cuti" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs sm:col-span-2 lg:col-span-3" />
               <button type="submit" disabled={!lvEmpId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] disabled:opacity-50 sm:col-span-2">

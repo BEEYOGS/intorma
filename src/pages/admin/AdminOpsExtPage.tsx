@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Boxes, RefreshCw } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Select } from '../../components/ui/Input';
+import { DatePicker } from '../../components/ui/DatePicker';
 import { adminFetch } from '../../lib/api';
 import { useApp } from '../../lib/router';
 import { rupiah } from '../../lib/format';
@@ -214,7 +215,7 @@ export function AdminOpsExtPage() {
               <Select aria-label="Akun tutup kas" value={closeAccId} onChange={(e) => setCloseAccId(e.target.value)}>
                 {(data?.accountBalances ?? []).map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
               </Select>
-              <input type="date" value={closeDate} onChange={(e) => setCloseDate(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
+              <DatePicker aria-label="Tanggal tutup kas" value={closeDate} clearable={false} onChange={setCloseDate} />
               <input type="number" min={0} value={countedBal} onChange={(e) => setCountedBal(e.target.value)} placeholder="Saldo hitung fisik" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <input value={varianceNote} onChange={(e) => setVarianceNote(e.target.value)} placeholder="Catatan selisih (wajib bila ≠ 0)" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
               <button disabled={!closeAccId} type="submit" className="min-h-11 cursor-pointer rounded-md border border-[var(--border-strong)] px-4 text-xs font-semibold disabled:opacity-50 sm:col-span-2">Tutup Kas</button>

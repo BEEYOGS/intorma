@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Wallet } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Select } from '../../components/ui/Input';
+import { DatePicker } from '../../components/ui/DatePicker';
 import { adminFetch } from '../../lib/api';
 import { useApp } from '../../lib/router';
 import { rupiah } from '../../lib/format';
@@ -132,7 +133,7 @@ export function AdminReceivablesPage() {
           <input required value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Hasil komunikasi" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs" />
           <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)]">Catat Aktivitas</button>
           {status === 'promise_to_pay' && (
-            <input type="date" value={promiseDate} onChange={(e) => setPromiseDate(e.target.value)} aria-label="Tanggal janji bayar" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-5" />
+            <DatePicker value={promiseDate} onChange={setPromiseDate} aria-label="Tanggal janji bayar" className="sm:col-span-2 lg:col-span-5" />
           )}
           {status === 'disputed' && (
             <input required value={disputeReason} onChange={(e) => setDisputeReason(e.target.value)} placeholder="Alasan sengketa / pause reminder otomatis" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs sm:col-span-2 lg:col-span-5" />

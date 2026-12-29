@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CreditCard, RefreshCw } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell, getNextAdminToken } from '../../_components/NextAdminShell';
 import { Select } from '../../../src/components/ui/Input';
+import { DatePicker } from '../../../src/components/ui/DatePicker';
 import { rupiah } from '../../../src/lib/format';
 import type { CollectionStatus, ReceivableItemView } from '../../../server/lib/ops-store';
 
@@ -134,7 +135,7 @@ export default function AdminPenagihanPage() {
               <option value="disputed">Dispute (Pause reminder)</option>
               <option value="collection_hold">Collection hold</option>
             </Select>
-            <input type="date" aria-label="Tanggal janji bayar" value={promiseDate} onChange={(e) => setPromiseDate(e.target.value)} className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
+            <DatePicker aria-label="Tanggal janji bayar" value={promiseDate} onChange={setPromiseDate} />
             <input required value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="Hasil follow-up" className="min-h-11 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs" />
             <button type="submit" className="min-h-11 cursor-pointer rounded-md bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] sm:col-span-2 lg:col-span-5">
               Simpan Aktivitas

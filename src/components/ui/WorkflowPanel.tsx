@@ -13,6 +13,7 @@ import {
   Truck,
 } from './d2-icons';
 import { api } from '../../lib/api';
+import { DateTimePicker } from './DatePicker';
 import { copyText, copyFailureMessage } from '../../lib/clipboard';
 import type { DesignStage, FieldStatus, Order, OrderWorkflow, ProofStatus } from '../../lib/types';
 import {
@@ -530,12 +531,12 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
                 />
               </FormField>
               <FormField id={`wf-field-time-${order.code}`} label="Jadwal berangkat">
-                <Input
+                <DateTimePicker
                   id={`wf-field-time-${order.code}`}
-                  type="datetime-local"
+                  aria-label="Jadwal berangkat"
                   value={scheduledAt}
                   disabled={locked}
-                  onChange={(event) => setScheduledAt(event.target.value)}
+                  onChange={setScheduledAt}
                 />
               </FormField>
             </div>

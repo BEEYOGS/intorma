@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as Reac
 import { createPortal } from 'react-dom';
 import { CalendarDays, ChevronLeft, ChevronRight } from './d2-icons';
 import { Select } from './Input';
+import { TimePicker } from './TimePicker';
 import { useFloatingPanel } from './useFloatingPanel';
 import {
   WEEKDAYS_SHORT_MON_ID,
@@ -168,12 +169,12 @@ export function DatePicker({
   };
 
   const rovingIso = focusIso ?? (value || todayIso);
-  const sizeCls = size === 'sm' ? 'h-8 px-2.5 text-xs' : 'comfort-target px-3.5 py-2.5 text-sm';
+  const sizeCls = size === 'sm' ? 'h-9 px-2.5 text-xs' : 'comfort-target min-h-11 px-3 text-xs';
   const borderCls = hasError
-    ? 'border-[var(--danger)]'
+    ? 'border-[var(--v2-danger-border)]'
     : open
-      ? 'border-[var(--border-strong)]'
-      : 'border-[var(--border)] hover:border-[var(--border-strong)]';
+      ? 'border-[var(--v2-border-focus)]'
+      : 'border-[var(--v2-border-base)] hover:border-[var(--v2-border-strong)]';
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -193,10 +194,10 @@ export function DatePicker({
             openPicker();
           }
         }}
-        className={`flex w-full items-center gap-2 rounded-md border bg-[var(--bg)] text-left font-medium text-[var(--text-primary)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${sizeCls} ${borderCls}`}
+        className={`flex w-full items-center gap-2 rounded-[6px] border-[0.5px] bg-[var(--v2-bg-base)] text-left font-medium text-[var(--v2-text-base)] shadow-[var(--v2-elevation-input)] transition-colors duration-150 ease-[var(--ease-out-console)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${sizeCls} ${borderCls}`}
       >
-        <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-[var(--text-muted)]" />
-        <span className={`truncate ${value ? '' : 'font-normal text-[var(--text-muted)]'}`}>
+        <CalendarDays aria-hidden="true" className="size-3.5 shrink-0 text-[var(--v2-text-faint)]" />
+        <span className={`truncate font-mono tabular-nums ${value ? '' : 'font-normal font-sans text-[var(--v2-text-faint)]'}`}>
           {value ? formatDisplay(value) : placeholder}
         </span>
       </button>
@@ -214,7 +215,7 @@ export function DatePicker({
                 ? { top: position.top, left: position.left, width: position.width }
                 : { top: 0, left: 0, width: PANEL_WIDTH, visibility: 'hidden' }
             }
-            className="fixed z-[80] space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 shadow-[var(--v2-elevation-floating)]"
+            className="fixed z-[80] space-y-3 rounded-[6px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] p-3 text-[var(--v2-text-base)] shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-center justify-between gap-2">
               <button
@@ -339,18 +340,6 @@ export interface DateTimePickerProps {
   'aria-label'?: string;
 }
 
-function buildTimeOptions(current: string) {
-  const times: string[] = [];
-  for (let hour = 0; hour < 24; hour++) {
-    for (const minute of [0, 30]) times.push(`${pad2(hour)}:${pad2(minute)}`);
-  }
-  if (current && !times.includes(current)) {
-    times.push(current);
-    times.sort();
-  }
-  return times.map((time) => ({ value: time, label: time }));
-}
-
 export function DateTimePicker({
   id,
   value,
@@ -358,33 +347,32 @@ export function DateTimePicker({
   placeholder = 'Pilih tanggal',
   size = 'md',
   hasError = false,
+  disabled = false,
   className = '',
   'aria-label': ariaLabel,
-}: DateTimePickerProps) {
+}: DateTimePickerProps & { disabled?: boolean }) {
   const [datePart, timePart = ''] = value ? value.split('T') : ['', ''];
-  const timeOptions = useMemo(() => buildTimeOptions(timePart), [timePart]);
 
   return (
-    <div className={`flex items-stretch gap-2 ${className}`}>
+    <div className={`flex items-stretch gap-1.5 ${className}`}>
       <DatePicker
         id={id}
         size={size}
         hasError={hasError}
+        disabled={disabled}
         className="min-w-0 flex-1"
         value={datePart}
         placeholder={placeholder}
         aria-label={ariaLabel}
         onChange={(iso) => onChange(iso ? `${iso}T${timePart || DEFAULT_TIME}` : '')}
       />
-      <Select
+      <TimePicker
         size={size}
-        hasError={hasError}
         aria-label={ariaLabel ? `Jam ${ariaLabel}` : 'Pilih jam'}
         value={timePart || DEFAULT_TIME}
-        options={timeOptions}
-        disabled={!datePart}
-        className="w-28 shrink-0 font-mono"
-        onValueChange={(time) => onChange(`${datePart}T${time}`)}
+        disabled={disabled || !datePart}
+        className="w-[96px] shrink-0"
+        onChange={(time) => onChange(`${datePart}T${time}`)}
       />
     </div>
   );

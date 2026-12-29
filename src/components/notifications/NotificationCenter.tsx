@@ -11,6 +11,7 @@ import {
   Settings2,
 } from '../ui/d2-icons';
 import { api } from '../../lib/api';
+import { TimePicker } from '../ui/TimePicker';
 import {
   DEFAULT_QUIET_END,
   DEFAULT_QUIET_START,
@@ -435,24 +436,22 @@ export function NotificationCenter({ mode, customerWa }: NotificationCenterProps
                 <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
                   Mulai
                 </span>
-                <input
-                  type="time"
+                <TimePicker
+                  aria-label="Jam tenang mulai"
                   value={preferences.quiet_start}
                   disabled={savingPrefs}
-                  onChange={(e) => void savePreferences({ quiet_start: e.target.value })}
-                  className="h-11 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm tabular-nums text-[var(--text-primary)] disabled:opacity-50"
+                  onChange={(val) => void savePreferences({ quiet_start: val })}
                 />
               </label>
               <label className="min-w-0">
                 <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
                   Selesai
                 </span>
-                <input
-                  type="time"
+                <TimePicker
+                  aria-label="Jam tenang selesai"
                   value={preferences.quiet_end}
                   disabled={savingPrefs}
-                  onChange={(e) => void savePreferences({ quiet_end: e.target.value })}
-                  className="h-11 w-full rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-2.5 text-sm tabular-nums text-[var(--text-primary)] disabled:opacity-50"
+                  onChange={(val) => void savePreferences({ quiet_end: val })}
                 />
               </label>
               <p className="col-span-2 text-[10px] leading-relaxed text-[var(--text-muted)]">

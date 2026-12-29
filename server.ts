@@ -18,8 +18,14 @@ async function startServer() {
   } else {
     app.use(express.static(distDir));
     // Express 5 (path-to-regexp v8) tidak menerima wildcard '*'; gunakan splat bernama.
-    app.get('/*splat', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+    // Pakai { root: distDir } agar direktori induk berawalan titik (mis. .gemini/.cache)
+    // tidak ditolak 404 oleh aturan dotfiles default pada send().
+    app.get('/*splat', (req, res) => {
+      if (req.path.startsWith('/assets/')) {
+        res.status(404).end();
+        return;
+      }
+      res.sendFile('index.html', { root: distDir });
     });
   }
 

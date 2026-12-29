@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Copy } from '../../../src/components/ui/d2-icons';
 import { NextAdminShell } from '../../_components/NextAdminShell';
+import { DateTimePicker } from '../../../src/components/ui/DatePicker';
 import { parseWaOrderText } from '../../../src/lib/wa-order-parser';
 import { formatSlaCountdown } from '../../../src/lib/sla-countdown';
 
@@ -58,11 +59,11 @@ export default function AdminWaParserPage() {
             </label>
             <label className="block text-xs text-[var(--text-muted)]">
               Target Tenggat Selesai
-              <input
-                type="datetime-local"
+              <DateTimePicker
+                aria-label="Target Tenggat Selesai"
                 value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
+                onChange={setDeadline}
+                className="mt-1"
               />
             </label>
             <p className={`font-mono text-xs font-semibold ${sla.overdue ? 'text-[var(--danger-fg)]' : sla.urgent ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>

@@ -8,7 +8,7 @@ import { estimateStockDaysLeft } from '../../../src/lib/stock-turnover';
 import { roundPrettyPrice } from '../../../src/lib/price-tier';
 import { checkPaperGrain } from '../../../src/lib/paper-grain';
 import { addStudioWorkdays } from '../../../src/lib/workday-eta';
-import { rupiah } from '../../../src/lib/format';
+import { digitsOnly, formatIdInput, rupiah } from '../../../src/lib/format';
 
 export default function AdminKeuanganPage() {
   const [rev, setRev] = useState('25000000');
@@ -48,10 +48,10 @@ export default function AdminKeuanganPage() {
 
         <section className="card grid gap-6 p-6 lg:grid-cols-2">
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-xs text-[var(--text-muted)]">Omzet (Rp)<input type="number" value={rev} onChange={(e) => setRev(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
-            <label className="text-xs text-[var(--text-muted)]">Biaya Bahan<input type="number" value={mat} onChange={(e) => setMat(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
-            <label className="text-xs text-[var(--text-muted)]">Gaji / Upah<input type="number" value={pay} onChange={(e) => setPay(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
-            <label className="text-xs text-[var(--text-muted)]">Sewa / Listrik / Lain<input type="number" value={ovh} onChange={(e) => setOvh(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+            <label className="text-xs text-[var(--text-muted)]">Omzet (Rp)<input type="text" inputMode="numeric" value={formatIdInput(rev)} onChange={(e) => setRev(digitsOnly(e.target.value))} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)]" /></label>
+            <label className="text-xs text-[var(--text-muted)]">Biaya Bahan<input type="text" inputMode="numeric" value={formatIdInput(mat)} onChange={(e) => setMat(digitsOnly(e.target.value))} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)]" /></label>
+            <label className="text-xs text-[var(--text-muted)]">Gaji / Upah<input type="text" inputMode="numeric" value={formatIdInput(pay)} onChange={(e) => setPay(digitsOnly(e.target.value))} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)]" /></label>
+            <label className="text-xs text-[var(--text-muted)]">Sewa / Listrik / Lain<input type="text" inputMode="numeric" value={formatIdInput(ovh)} onChange={(e) => setOvh(digitsOnly(e.target.value))} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)]" /></label>
           </div>
           <div className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
             <div>
@@ -86,7 +86,7 @@ export default function AdminKeuanganPage() {
           <section className="card space-y-4 p-6">
             <h2 className="text-base font-semibold">3. Pembulatan Harga Cantik</h2>
             <div className="grid grid-cols-2 gap-3">
-              <label className="text-xs text-[var(--text-muted)]">Harga Mentah (Rp)<input type="number" min={0} value={rawPrice} onChange={(e) => setRawPrice(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
+              <label className="text-xs text-[var(--text-muted)]">Harga Mentah (Rp)<input type="text" inputMode="numeric" value={formatIdInput(rawPrice)} onChange={(e) => setRawPrice(digitsOnly(e.target.value))} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 font-mono text-sm tabular-nums text-[var(--text-primary)]" /></label>
               <div>
                 <span className="mb-1 block text-xs text-[var(--text-muted)]">Kelipatan</span>
                 <Select aria-label="Kelipatan pembulatan" value={step} onChange={(e) => setStep(e.target.value as '500' | '1000' | '5000')}>

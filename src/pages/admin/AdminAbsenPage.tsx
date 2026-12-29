@@ -9,6 +9,7 @@ import {
 } from '../../components/ui/d2-icons';
 import { AdminShell } from '../../components/layout/AdminShell';
 import { Select } from '../../components/ui/Input';
+import { DateTimePicker } from '../../components/ui/DatePicker';
 import { adminFetch } from '../../lib/api';
 import { AppLink, useApp } from '../../lib/router';
 import { tanggalJam } from '../../lib/format';
@@ -420,12 +421,10 @@ export function AdminAbsenPage() {
                   <option value="break_end">Selesai istirahat</option>
                   <option value="clock_out">Pulang kerja</option>
                 </Select>
-                <input
-                  required
-                  type="datetime-local"
+                <DateTimePicker
+                  aria-label="Waktu koreksi absensi"
                   value={adjTime}
-                  onChange={(e) => setAdjTime(e.target.value)}
-                  className="min-h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-xs"
+                  onChange={setAdjTime}
                 />
                 <input
                   required
