@@ -100,7 +100,7 @@ export default function PenawaranCepatPage() {
           <div className="card flex flex-col justify-between gap-6 p-6">
             <div className="space-y-2.5 text-sm">
               <div className="flex justify-between"><span className="text-[var(--text-secondary)]">Subtotal dasar</span><span className="font-mono tabular-nums">{rupiah(quote.baseSubtotal)}</span></div>
-              <div className="flex justify-between"><span className="text-[var(--text-secondary)]">Diskon grosir ({quote.bulkDiscountPercent}%)</span><span className="font-mono text-emerald-400 tabular-nums">-{rupiah(quote.bulkSavings)}</span></div>
+              <div className="flex justify-between"><span className="text-[var(--text-secondary)]">Diskon grosir ({quote.bulkDiscountPercent}%)</span><span className="font-mono text-[var(--success-fg)] tabular-nums">-{rupiah(quote.bulkSavings)}</span></div>
               <div className="flex justify-between"><span className="text-[var(--text-secondary)]">Finishing</span><span className="font-mono tabular-nums">{rupiah(quote.finishingTotal)}</span></div>
               <div className="flex justify-between"><span className="text-[var(--text-secondary)]">Biaya prioritas</span><span className="font-mono tabular-nums">{rupiah(quote.rushSurcharge)}</span></div>
               {includePpn && <div className="flex justify-between"><span className="text-[var(--text-secondary)]">PPN 11%</span><span className="font-mono tabular-nums">{rupiah(quote.ppnAmount)}</span></div>}

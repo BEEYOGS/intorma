@@ -112,7 +112,7 @@ export default function PajakPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-[var(--text-secondary)]">Potongan PPh 23</span>
-              <span className="font-mono text-amber-400 tabular-nums">-{rupiah(tax.pph23Amount)}</span>
+              <span className="font-mono text-[var(--warning-fg)] tabular-nums">-{rupiah(tax.pph23Amount)}</span>
             </div>
             <div className="mt-2 flex items-baseline justify-between border-t border-[var(--border)] pt-3">
               <span className="font-semibold">Total Bayar Bersih</span>

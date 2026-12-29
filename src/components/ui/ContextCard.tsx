@@ -135,7 +135,7 @@ export function ContextCard({
           cancelTimers();
           setOpen((prev) => !prev);
         }}
-        className={`inline-flex items-center gap-1.5 text-left transition-colors cursor-pointer underline decoration-dashed underline-offset-4 decoration-zinc-400 dark:decoration-zinc-600 hover:text-[var(--accent)] dark:hover:text-[var(--accent)] hover:decoration-[var(--accent)] ${triggerClassName}`}
+        className={`inline-flex items-center gap-1.5 text-left transition-colors cursor-pointer underline decoration-dashed underline-offset-4 decoration-[var(--text-muted)] hover:text-[var(--accent)] hover:decoration-[var(--accent)] ${triggerClassName}`}
       >
         <span>{triggerLabel}</span>
         {showInfoIcon && <Info aria-hidden="true" className="size-3.5 shrink-0 opacity-75" />}
@@ -147,10 +147,10 @@ export function ContextCard({
           ref={panelRef}
           role="dialog"
           aria-label={title}
-          className={`absolute z-50 w-[min(300px,calc(100vw-32px))] rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-left shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] ${alignCls} ${sideCls}`}
+          className={`absolute z-50 w-[min(300px,calc(100vw-32px))] rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-left shadow-[var(--v2-elevation-floating)] ${alignCls} ${sideCls}`}
         >
           {eyebrow && (
-            <p className="font-mono text-[10px] tracking-wide text-[var(--accent)] dark:text-[var(--accent)]">
+            <p className="font-mono text-[10px] tracking-wide text-[var(--accent)] ">
               {eyebrow}
             </p>
           )}

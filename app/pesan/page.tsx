@@ -159,7 +159,7 @@ export default function CustomerPesanPage() {
                   return (
                     <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${
+                        className={`max-w-[78%] rounded-lg px-3.5 py-2 text-sm ${
                           mine
                             ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                             : 'border border-[var(--border)] bg-[var(--bg)]'
@@ -196,7 +196,7 @@ export default function CustomerPesanPage() {
                   }
                 }}
                 placeholder="Tulis pesan…"
-                className="min-h-11 max-h-28 flex-1 resize-none rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
+                className="min-h-11 max-h-28 flex-1 resize-none rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
               />
               <button
                 type="submit"

@@ -83,8 +83,8 @@ export default function AdminWaBroadcastPage() {
               />
             </label>
             <div className="flex flex-wrap gap-3 font-mono text-[11px]">
-              <span className="text-emerald-400">Valid: {sanitized.validNumbers.length}</span>
-              <span className="text-amber-400">Duplikat: {sanitized.duplicateCount}</span>
+              <span className="text-[var(--success-fg)]">Valid: {sanitized.validNumbers.length}</span>
+              <span className="text-[var(--warning-fg)]">Duplikat: {sanitized.duplicateCount}</span>
               <span className="text-[var(--danger-fg)]">Invalid: {sanitized.invalidCount}</span>
               {sanitized.truncatedCount > 0 && (
                 <span className="text-[var(--text-muted)]">Terpotong: {sanitized.truncatedCount}</span>
@@ -129,7 +129,7 @@ export default function AdminWaBroadcastPage() {
         </section>
 
         {logs.length > 0 && (
-          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
             <table className="w-full min-w-[420px] text-left text-xs">
               <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
                 <tr>
@@ -142,7 +142,7 @@ export default function AdminWaBroadcastPage() {
                 {logs.map((row) => (
                   <tr key={row.phone}>
                     <td className="px-4 py-2 font-mono">{row.phone}</td>
-                    <td className={`px-4 py-2 font-mono font-semibold ${row.ok ? 'text-emerald-400' : 'text-[var(--danger-fg)]'}`}>
+                    <td className={`px-4 py-2 font-mono font-semibold ${row.ok ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'}`}>
                       {row.ok ? 'OK' : 'GAGAL'}
                     </td>
                     <td className="px-4 py-2 text-[var(--text-secondary)]">{row.detail}</td>

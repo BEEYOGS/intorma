@@ -338,7 +338,7 @@ export function GeistCalendar({
                     <span
                       aria-hidden="true"
                       className={`absolute bottom-1 h-[2px] w-3 ${
-                        isSelected ? 'bg-white dark:bg-black' : 'bg-[image:var(--gradient-brand)]'
+                        isSelected ? 'bg-[var(--on-accent)]' : 'bg-[image:var(--gradient-brand)]'
                       }`}
                     />
                   )}

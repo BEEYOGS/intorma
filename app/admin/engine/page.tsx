@@ -134,11 +134,11 @@ export default function AdminHighEnginePage() {
               <p className="text-xs text-[var(--text-muted)]">Rata-rata utilisasi studio: <strong className="font-mono">{sched.avgUtilizationPercent}%</strong></p>
             </div>
             {sched.bottleneck ? (
-              <span className="rounded-full bg-red-500/15 px-3 py-1 font-mono text-xs font-semibold text-[var(--danger-fg)]">
+              <span className="rounded-full bg-[var(--danger)]/15 px-3 py-1 font-mono text-xs font-semibold text-[var(--danger-fg)]">
                 BOTTLENECK: {sched.bottleneck.label}
               </span>
             ) : (
-              <span className="rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-xs font-semibold text-emerald-400">
+              <span className="rounded-full bg-[var(--success)]/15 px-3 py-1 font-mono text-xs font-semibold text-[var(--success-fg)]">
                 SEMUA STASIUN LANCAR
               </span>
             )}
@@ -153,13 +153,13 @@ export default function AdminHighEnginePage() {
               <div key={s.station} className="space-y-1">
                 <div className="flex justify-between text-xs">
                   <span className="font-medium">{s.label}</span>
-                  <span className={`font-mono font-semibold ${s.status === 'BOTTLENECK' ? 'text-[var(--danger-fg)]' : s.status === 'PADAT' ? 'text-amber-400' : 'text-emerald-400'}`}>
+                  <span className={`font-mono font-semibold ${s.status === 'BOTTLENECK' ? 'text-[var(--danger-fg)]' : s.status === 'PADAT' ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>
                     {s.utilizationPercent}% · {s.status} ({s.daysBacklog} hr)
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                   <div
-                    className={`h-full rounded-full ${s.status === 'BOTTLENECK' ? 'bg-red-500' : s.status === 'PADAT' ? 'bg-amber-400' : 'bg-emerald-400'}`}
+                    className={`h-full rounded-full ${s.status === 'BOTTLENECK' ? 'bg-[var(--danger)]' : s.status === 'PADAT' ? 'bg-[var(--warning)]' : 'bg-[var(--success)]'}`}
                     style={{ width: `${Math.min(100, s.utilizationPercent)}%` }}
                   />
                 </div>
@@ -178,7 +178,7 @@ export default function AdminHighEnginePage() {
               <label className="text-xs text-[var(--text-muted)]">Komplain<input type="number" min={0} value={complaints} onChange={(e) => setComplaints(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs space-y-1">
-              <p className={`font-mono text-sm font-semibold ${churn.band === 'BERISIKO' ? 'text-[var(--danger-fg)]' : churn.band === 'PERHATIAN' ? 'text-amber-400' : 'text-emerald-400'}`}>
+              <p className={`font-mono text-sm font-semibold ${churn.band === 'BERISIKO' ? 'text-[var(--danger-fg)]' : churn.band === 'PERHATIAN' ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>
                 Skor Risiko {churn.riskScore}/100 · {churn.band}
               </p>
               <p className="text-[var(--text-secondary)]">{churn.recommendedAction}</p>
@@ -194,7 +194,7 @@ export default function AdminHighEnginePage() {
               <label className="text-xs text-[var(--text-muted)]">Lead Time<input type="number" min={1} value={leadDays} onChange={(e) => setLeadDays(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs space-y-1">
-              <p className={reorder.shouldOrderNow ? 'font-mono text-sm font-semibold text-amber-400' : 'font-mono text-sm font-semibold text-emerald-400'}>
+              <p className={reorder.shouldOrderNow ? 'font-mono text-sm font-semibold text-[var(--warning-fg)]' : 'font-mono text-sm font-semibold text-[var(--success-fg)]'}>
                 {reorder.shouldOrderNow ? `PESAN SEKARANG: ${reorder.suggestedOrderQty} unit` : 'STOK MASIH AMAN'}
               </p>
               <p className="text-[var(--text-secondary)]">Safety Stock: {reorder.safetyStock} · Titik Reorder (ROP): {reorder.reorderPoint}</p>
@@ -210,7 +210,7 @@ export default function AdminHighEnginePage() {
               <label className="text-xs text-[var(--text-muted)]">Diskon (%)<input type="number" value={gDisc} onChange={(e) => setGDisc(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs space-y-1">
-              <p className={`font-mono text-sm font-semibold ${guard.level === 'TAHAN' ? 'text-[var(--danger-fg)]' : guard.level === 'TINJAU' ? 'text-amber-400' : 'text-emerald-400'}`}>
+              <p className={`font-mono text-sm font-semibold ${guard.level === 'TAHAN' ? 'text-[var(--danger-fg)]' : guard.level === 'TINJAU' ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>
                 Status Guard: {guard.level}
               </p>
               <p className="text-[var(--text-secondary)]">{guard.flags.length ? guard.flags.join(' · ') : 'Tidak ada anomali terdeteksi.'}</p>

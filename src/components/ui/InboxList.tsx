@@ -96,9 +96,9 @@ export function InboxList({
           <li key={thread.order_code}>
             <AppLink
               href={`/lacak/${encodeURIComponent(thread.order_code)}`}
-              className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[var(--surface-2)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
+              className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-[var(--surface-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
             >
-              <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-2)] text-[var(--text-secondary)]">
+              <span className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-elevated)] text-[var(--text-secondary)]">
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="min-w-0 flex-1">
@@ -120,7 +120,7 @@ export function InboxList({
                 <span className="mt-1 flex items-center gap-2">
                   <span className="font-mono text-2xs text-[var(--text-muted)]">{thread.order_code}</span>
                   {thread.unread > 0 && (
-                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1.5 font-mono text-2xs font-semibold text-[var(--accent-contrast)]">
+                    <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] px-1.5 font-mono text-2xs font-semibold text-[var(--on-accent)]">
                       {thread.unread}
                     </span>
                   )}

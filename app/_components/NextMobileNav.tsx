@@ -18,7 +18,7 @@ export function NextMobileNav({
         aria-label={open ? 'Tutup menu' : 'Buka menu'}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)]"
+        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--text-secondary)] hover:bg-[var(--v2-sidebar-hover)]"
       >
         {open ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}
       </button>
@@ -26,7 +26,7 @@ export function NextMobileNav({
       {open && (
         <nav
           aria-label="Menu seluler"
-          className="absolute inset-x-0 top-16 z-40 border-b border-[var(--border)] bg-[var(--bg)]/98 p-4 shadow-xl backdrop-blur"
+          className="absolute inset-x-0 top-12 z-40 border-b border-[var(--v2-border-muted)] bg-[#080808] p-4 shadow-[var(--v2-elevation-floating)]"
         >
           <ul className="grid gap-1">
             {links.map((item) => (

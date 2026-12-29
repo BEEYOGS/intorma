@@ -406,7 +406,7 @@ export function AdminInventoryPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{movement.item_name} <span className={movement.type === 'in' ? 'text-[var(--success-fg)]' : 'text-[var(--info-fg)]'}>{movement.type === 'in' ? '+' : '−'}{formatStock(movement.quantity)}</span></p>
                       <p className="truncate text-xs text-[var(--text-secondary)]">{movement.note}</p>
-                      {movement.order_code && <p className="mt-1 text-[10px] font-medium text-[var(--accent)] dark:text-[var(--accent)]">Pesanan terkait: {movement.order_code}</p>}
+                      {movement.order_code && <p className="mt-1 text-[10px] font-medium text-[var(--accent)] ">Pesanan terkait: {movement.order_code}</p>}
                     </div>
                   </div>
                   <div className="pl-10 text-left text-xs text-[var(--text-muted)] sm:pl-0 sm:text-right">
@@ -422,7 +422,7 @@ export function AdminInventoryPage() {
 
       {itemDialogOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="inventory-item-dialog-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setItemDialogOpen(false); }}>
-          <form onSubmit={saveItem} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-xl sm:p-6">
+          <form onSubmit={saveItem} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
             <h2 id="inventory-item-dialog-title" className="text-base font-semibold">{editingItem ? 'Edit data bahan' : 'Tambah bahan'}</h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">Saldo awal mulai dari nol. Catat penerimaan pertama sebagai transaksi masuk.</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -438,7 +438,7 @@ export function AdminInventoryPage() {
 
       {stocktakeItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="inventory-stocktake-dialog-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setStocktakeItem(null); }}>
-          <form onSubmit={saveStocktake} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-xl sm:p-6">
+          <form onSubmit={saveStocktake} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
             <h2 id="inventory-stocktake-dialog-title" className="text-base font-semibold">Stock opname</h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">Hitung jumlah fisik <strong>{stocktakeItem.name}</strong>, lalu masukkan hasilnya. Saldo sistem saat ini {formatStock(stocktakeItem.quantity)} {stocktakeItem.unit}.</p>
             <div className="mt-5 space-y-4">
@@ -452,7 +452,7 @@ export function AdminInventoryPage() {
 
       {movementItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="inventory-movement-dialog-title" onMouseDown={(event) => { if (event.target === event.currentTarget) setMovementItem(null); }}>
-          <form onSubmit={saveMovement} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-xl sm:p-6">
+          <form onSubmit={saveMovement} className="w-full max-w-lg rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 shadow-[var(--v2-elevation-floating)] sm:p-6">
             <h2 id="inventory-movement-dialog-title" className="text-base font-semibold">{movementType === 'in' ? 'Catat stok masuk' : 'Catat stok keluar'}</h2>
             <p className="mt-1 text-sm text-[var(--text-secondary)]">{movementItem.name} · saldo sekarang {formatStock(movementItem.quantity)} {movementItem.unit}</p>
             <div className="mt-5 space-y-4">

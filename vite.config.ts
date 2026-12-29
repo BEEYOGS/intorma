@@ -27,8 +27,8 @@ export default defineConfig(() => {
           short_name: 'in.torma',
           description:
             'Studio desain dan cetak presisi di Indonesia. Hitung spesifikasi otomatis, pesan online, dan pantau progres produksi secara transparan.',
-          theme_color: '#09090b',
-          background_color: '#09090b',
+          theme_color: '#080808',
+          background_color: '#080808',
           display: 'standalone',
           start_url: '/',
           scope: '/',

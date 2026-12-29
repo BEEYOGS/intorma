@@ -7,7 +7,7 @@ import { ADMIN_NAV } from './admin-nav';
 import { canAccessNavKey, getEffectiveWorkspaceRole } from '../../lib/workspace-session';
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { navigate, theme, toggleTheme } = useApp();
+  const { navigate } = useApp();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -27,13 +27,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     return [
       ...navCommands,
       {
-        id: 'action-theme',
-        label: theme === 'dark' ? 'Ganti ke tema terang' : 'Ganti ke tema gelap',
-        group: 'Aksi',
-        action: 'toggle-theme',
-        keywords: ['tema', 'theme', 'mode', 'gelap', 'terang'],
-      },
-      {
         id: 'action-store',
         label: 'Lihat toko',
         group: 'Aksi',
@@ -41,7 +34,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         keywords: ['beranda', 'store', 'home'],
       },
     ];
-  }, [theme]);
+  }, []);
 
   const results = useMemo(
     () => filterCommands(commands, deferredQuery, 20),
@@ -76,10 +69,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const run = (entry: CommandEntry | undefined) => {
     if (!entry) return;
     onClose();
-    if (entry.action === 'toggle-theme') {
-      toggleTheme();
-      return;
-    }
     if (entry.href) navigate(entry.href);
   };
 
@@ -119,9 +108,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         role="dialog"
         aria-modal="true"
         aria-label="Pencarian perintah admin"
-        className="cmdk-panel relative mx-auto mt-[max(1rem,env(safe-area-inset-top))] sm:mt-[10vh] w-[calc(100%-24px)] max-w-lg overflow-hidden rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg)] dark:bg-[#0a0a0d] shadow-2xl"
+        className="cmdk-panel relative mx-auto mt-[max(1rem,env(safe-area-inset-top))] w-[calc(100%-24px)] max-w-lg overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] shadow-[var(--v2-elevation-floating)] sm:mt-[10vh]"
       >
-        <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-3.5 transition-colors focus-within:border-[var(--accent)]">
+        <div className="flex items-center gap-2.5 border-b border-[var(--v2-border-muted)] px-3.5 transition-colors focus-within:border-[var(--v2-border-focus)]">
           <Search aria-hidden="true" className="size-4 shrink-0 text-[var(--text-muted)]" />
           <input
             ref={inputRef}
@@ -158,9 +147,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     tabIndex={-1}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => run(entry)}
-                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-md rounded-bl-none px-2.5 py-2 text-left text-sm transition-colors ${
+                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-[6px] px-2.5 py-2 text-left text-sm transition-colors ${
                       selected
-                        ? 'bg-[var(--surface-hover)] text-[var(--text-primary)]'
+                        ? 'bg-[var(--v2-row-hover)] text-[var(--text-primary)]'
                         : 'text-[var(--text-secondary)]'
                     }`}
                   >
@@ -175,7 +164,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           )}
         </ul>
 
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] px-3.5 py-2 text-[11px] text-[var(--text-muted)]">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--v2-border-muted)] px-3.5 py-2 text-[11px] text-[var(--text-muted)]">
           <span>↑↓ pilih · ↵ buka</span>
           <span className="font-mono">in.torma console</span>
         </div>

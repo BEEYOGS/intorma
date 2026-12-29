@@ -29,7 +29,7 @@ export function AreaPreview({ widthCm, heightCm }: { widthCm: number; heightCm: 
           {heightCm} cm
         </span>
         <div
-          className="flex items-center justify-center rounded-sm shadow-lg transition-[width,height] duration-500 ease-out"
+          className="flex items-center justify-center rounded-sm shadow-[var(--v2-elevation-raised)] transition-[width,height] duration-500 ease-out"
           style={{
             width: boxW,
             height: boxH,

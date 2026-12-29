@@ -20,7 +20,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   ghost:
     'bg-transparent text-[var(--text-secondary)] hover:text-[var(--accent-on-soft)] hover:bg-[var(--accent-soft)] border border-transparent',
   danger:
-    'bg-[var(--danger)] text-white hover:brightness-110 border border-transparent shadow-[0_10px_24px_-14px_var(--danger)]',
+    'bg-[var(--danger)] text-[var(--on-accent)] hover:brightness-110 border border-transparent',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -43,7 +43,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={`comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md rounded-bl-none font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
+      className={`comfort-target inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-md font-medium transition-[color,background-color,border-color,box-shadow,transform] duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...rest}
     >
       {loading && <Loader2 aria-hidden="true" className="size-4 animate-spin" />}

@@ -533,7 +533,7 @@ export function CalculatorPage() {
       {/* Sticky Mobile Quote & CTA Bar */}
       <div
         data-testid="calc-mobile-cta-bar"
-        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl shadow-[0_-6px_20px_rgba(0,0,0,0.08)] md:hidden"
+        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">

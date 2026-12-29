@@ -451,7 +451,7 @@ export function PortalPage() {
                                       className={`font-mono text-[10px] tabular-nums ${
                                         progress.complete
                                           ? 'text-[var(--success-fg)]'
-                                          : 'text-[var(--accent)] dark:text-[var(--accent)]'
+                                          : 'text-[var(--accent)] '
                                       }`}
                                     >
                                       Progres {progress.done}/{progress.total} · {progress.percent}%

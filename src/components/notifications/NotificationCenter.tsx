@@ -98,7 +98,7 @@ function PreferenceSwitch({
       >
         <span
           aria-hidden="true"
-          className={`absolute top-1/2 size-4 -translate-y-1/2 rounded-full bg-white shadow-sm transition-[left] duration-150 ${
+          className={`absolute top-1/2 size-4 -translate-y-1/2 rounded-full bg-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] transition-[left] duration-150 ${
             checked ? 'left-6' : 'left-0.5'
           }`}
         />

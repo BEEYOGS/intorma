@@ -98,7 +98,7 @@ export default function AdminKasirPage() {
               <p className="mt-1 font-mono text-xl font-semibold text-[var(--accent)] tabular-nums">{rupiah(cash.totalRevenue)}</p>
             </div>
             <div className="col-span-2 border-t border-[var(--border)] pt-3 text-sm">
-              <span className={`font-mono font-semibold ${cash.status === 'PAS' ? 'text-emerald-400' : cash.status === 'LEBIH' ? 'text-amber-400' : 'text-[var(--danger-fg)]'}`}>
+              <span className={`font-mono font-semibold ${cash.status === 'PAS' ? 'text-[var(--success-fg)]' : cash.status === 'LEBIH' ? 'text-[var(--warning-fg)]' : 'text-[var(--danger-fg)]'}`}>
                 STATUS: {cash.status} ({cash.variance >= 0 ? '+' : ''}{rupiah(cash.variance)})
               </span>
             </div>
@@ -110,7 +110,7 @@ export default function AdminKasirPage() {
           <section className="card space-y-4 p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-base font-semibold">2. Checklist QC Produksi</h2>
-              <span className={`font-mono text-xs font-semibold ${qcScore.passed ? 'text-emerald-400' : 'text-amber-400'}`}>
+              <span className={`font-mono text-xs font-semibold ${qcScore.passed ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'}`}>
                 {qcScore.percent}% · {qcScore.passed ? 'LULUS' : 'PROSES'}
               </span>
             </div>
@@ -130,7 +130,7 @@ export default function AdminKasirPage() {
                     key={key}
                     type="button"
                     onClick={() => setCheckedMap((m) => ({ ...m, [key]: !m[key] }))}
-                    className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border px-3 text-left text-xs ${on ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-300' : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)]'}`}
+                    className={`flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border px-3 text-left text-xs ${on ? 'border-[var(--success)]/60 bg-[var(--success)]/10 text-[var(--success-fg)]' : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)]'}`}
                   >
                     <span className="font-mono">{on ? '[✓]' : '[ ]'}</span>
                     <span>{item}</span>
@@ -151,7 +151,7 @@ export default function AdminKasirPage() {
               </div>
               <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
                 <span>Sisa: <strong className="font-mono">{roll.remainingMeters} m</strong> ({roll.remainingAreaM2} m² · {roll.percentLeft}%)</span>
-                <span className={`font-mono font-semibold ${roll.needsReorder ? 'text-[var(--danger-fg)]' : 'text-emerald-400'}`}>
+                <span className={`font-mono font-semibold ${roll.needsReorder ? 'text-[var(--danger-fg)]' : 'text-[var(--success-fg)]'}`}>
                   {roll.needsReorder ? 'RESTOCK!' : 'AMAN'}
                 </span>
               </div>

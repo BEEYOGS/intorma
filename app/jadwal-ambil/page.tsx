@@ -37,7 +37,7 @@ export default function JadwalAmbilPage() {
             <div key={slot.id} className={`card space-y-2 p-5 ${slot.available ? '' : 'opacity-60'}`}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-semibold">{slot.label}</h2>
-                <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${slot.available ? 'bg-emerald-500/15 text-emerald-400' : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'}`}>
+                <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${slot.available ? 'bg-[var(--success)]/15 text-[var(--success-fg)]' : 'bg-[var(--bg-subtle)] text-[var(--text-muted)]'}`}>
                   {slot.available ? 'Tersedia' : 'Lewat'}
                 </span>
               </div>

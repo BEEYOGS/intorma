@@ -289,7 +289,7 @@ export default function AdminKatalogCetakPage() {
               <span className="text-[var(--text-muted)]">PPN 11%</span>
               <span className="text-right font-mono tabular-nums">{rupiah(tax.ppnAmount)}</span>
               <span className="text-[var(--text-muted)]">Potongan PPh 23</span>
-              <span className="text-right font-mono text-amber-400 tabular-nums">-{rupiah(tax.pph23Amount)}</span>
+              <span className="text-right font-mono text-[var(--warning-fg)] tabular-nums">-{rupiah(tax.pph23Amount)}</span>
               <span className="font-semibold text-[var(--text-primary)]">Net Diterima</span>
               <span className="text-right font-mono text-base font-semibold text-[var(--accent)] tabular-nums">{rupiah(tax.netPayable)}</span>
             </div>

@@ -47,7 +47,7 @@ export default function PaketPage() {
                     <p className="font-mono text-3xl font-semibold text-[var(--accent)] tabular-nums">
                       {rupiah(bundle.bundlePrice)}
                     </p>
-                    <p className="mt-0.5 text-xs text-emerald-400">
+                    <p className="mt-0.5 text-xs text-[var(--success-fg)]">
                       Hemat {rupiah(savings.amount)} ({savings.percent}%) · {bundle.etaDays}
                     </p>
                   </div>
@@ -78,7 +78,7 @@ export default function PaketPage() {
               Pilih material yang paling pas antara kebutuhan indoor, outdoor, daya tahan, dan budget Anda.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
                 <tr>

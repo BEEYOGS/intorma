@@ -17,7 +17,7 @@ function Badge({ count }: { count: number }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--danger)] px-1 font-mono text-[9px] font-semibold leading-none text-white shadow-sm"
+      className="absolute right-0.5 top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--danger)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--on-accent)] shadow-[var(--v2-elevation-raised)]"
     >
       {count > 99 ? '99+' : count}
     </span>

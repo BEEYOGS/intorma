@@ -86,7 +86,7 @@ export default function AdminTargetPage() {
             </div>
             <div>
               <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Minimal / Hari</p>
-              <p className="mt-1 font-mono text-base font-semibold text-emerald-400 tabular-nums">{bep.ordersPerDayNeeded} order</p>
+              <p className="mt-1 font-mono text-base font-semibold text-[var(--success-fg)] tabular-nums">{bep.ordersPerDayNeeded} order</p>
             </div>
           </div>
         </section>

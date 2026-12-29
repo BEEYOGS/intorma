@@ -187,7 +187,7 @@ export default function AdminGrosirPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-secondary)]">Hemat pelanggan</span>
-                <span className="font-mono text-emerald-400 tabular-nums">{rupiah(bulkResult.savings)}</span>
+                <span className="font-mono text-[var(--success-fg)] tabular-nums">{rupiah(bulkResult.savings)}</span>
               </div>
               {finishingResult.breakdown.map((b) => (
                 <div key={b.label} className="flex justify-between text-xs text-[var(--text-muted)]">

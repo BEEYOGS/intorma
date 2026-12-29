@@ -28,7 +28,7 @@ export default function UkuranPage() {
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
           <table className="w-full min-w-[480px] text-left text-sm">
             <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
               <tr>

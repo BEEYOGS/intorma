@@ -88,9 +88,9 @@ export function WorkspaceSelectorPage() {
                 key={ws.key}
                 type="button"
                 onClick={() => choose(ws.key, ws.href)}
-                className={`group rounded-xl border p-5 text-left transition-colors cursor-pointer ${
+                className={`group rounded-lg border p-5 text-left transition-colors cursor-pointer ${
                   selected
-                    ? 'border-[var(--brand)] bg-[var(--surface)] shadow-[var(--shadow-brand)]'
+                    ? 'border-[var(--v2-border-focus)] bg-[var(--surface)] shadow-[var(--v2-elevation-raised)]'
                     : 'border-[var(--border)] bg-[var(--bg-subtle)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
@@ -99,7 +99,7 @@ export function WorkspaceSelectorPage() {
                     <Icon className="size-5 text-[var(--text-secondary)]" />
                   </div>
                   {selected ? (
-                    <span className="rounded-full bg-[var(--brand)]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--brand)]">
+                    <span className="rounded-full bg-[var(--v2-bg-accent)]/15 px-2 py-0.5 text-[11px] font-medium text-[var(--v2-text-accent)]">
                       Aktif
                     </span>
                   ) : null}

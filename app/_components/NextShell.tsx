@@ -21,13 +21,17 @@ const MOBILE_LINKS = [
 export function NextShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur">
-        <div className="shell relative flex h-16 items-center justify-between gap-4">
-          <Link href="/" className="inline-flex items-center gap-2 font-semibold tracking-tight">
-            <span className="inline-flex size-7 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-[var(--on-accent)]">
-              in
-            </span>
-            <span className="text-base">in.torma</span>
+      <header className="sticky top-0 z-30 border-b border-[var(--v2-border-muted)] bg-[#080808]/95 backdrop-blur-xl">
+        <div className="shell relative flex h-12 items-center justify-between gap-4">
+          <Link href="/" aria-label="in.torma beranda" className="inline-flex shrink-0 items-center">
+            <img
+              src="/int.svg"
+              alt="in.torma"
+              width={11811}
+              height={2545}
+              className="block h-5 w-auto select-none object-contain md:h-[22px]"
+              draggable={false}
+            />
           </Link>
 
           <nav aria-label="Navigasi utama" className="hidden items-center gap-1 md:flex">
@@ -35,7 +39,7 @@ export function NextShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]"
+                className="inline-flex min-h-11 items-center rounded-md px-3 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--text-primary)]"
               >
                 {item.label}
               </Link>
@@ -50,7 +54,7 @@ export function NextShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-[var(--border)] bg-[var(--bg-subtle)] py-10">
+      <footer className="border-t border-[var(--v2-border-muted)] bg-[#080808] py-10">
         <div className="shell grid gap-8 text-xs text-[var(--text-muted)] sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-2 lg:col-span-2">
             <p className="text-sm font-semibold text-[var(--text-primary)]">

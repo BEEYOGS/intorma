@@ -172,7 +172,7 @@ function WorkflowOrderBadge({ workflow, status }: { workflow: Order['workflow'];
 function ProofOrderBadge({ status }: { status?: ProofStatus }) {
   if (status === 'revisi') {
     return (
-      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[image:var(--gradient-brand)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
+      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[image:var(--gradient-brand)]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent)] ">
         <FileCheck2 aria-hidden="true" className="size-3" />
         Minta revisi desain
       </p>
@@ -874,7 +874,7 @@ export function AdminOrdersPage() {
             <div className="detail-rise rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ">
                     <ListChecks aria-hidden="true" className="size-4" />
                   </span>
                   <div>
@@ -1182,7 +1182,7 @@ export function AdminOrdersPage() {
                       key={o.code}
                       className={`rounded-lg border p-4 space-y-3 transition-colors ${
                         isSelected
-                          ? 'border-[var(--accent)]/60 bg-[image:var(--gradient-brand)]/5 dark:bg-[image:var(--gradient-brand)]/10'
+                          ? 'border-[var(--accent)]/60 bg-[image:var(--gradient-brand)]/10'
                           : 'border-[var(--border)] bg-[var(--bg)]'
                       }`}
                     >
@@ -1223,7 +1223,7 @@ export function AdminOrdersPage() {
                         <div className="flex flex-col items-end gap-1 shrink-0">
                           <StatusBadge status={o.status} compact />
                           {o.customer_notified_at ? <span className="inline-flex items-center rounded-full bg-[image:var(--gradient-brand)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">Diberitahu</span> : null}
-                          {o.priority === "urgent" ? <span className="inline-flex items-center rounded-full bg-[var(--danger)] px-2 py-0.5 font-mono text-[10px] font-semibold text-white">Urgent</span> : null}
+                          {o.priority === "urgent" ? <span className="inline-flex items-center rounded-full bg-[var(--danger)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">Urgent</span> : null}
                           <span
                             className={`font-mono text-[11px] font-medium ${
                               o.paid
@@ -1579,7 +1579,7 @@ export function AdminOrdersPage() {
           aria-labelledby="drawer-create-order-title"
           onClick={(e) => { if (e.target === e.currentTarget) setShowCreate(false); }}
         >
-          <div className="w-full max-w-2xl overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] p-5 sm:p-6 shadow-2xl animate-fade-in-up">
+          <div className="w-full max-w-2xl overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] p-5 sm:p-6 shadow-[var(--v2-elevation-floating)] animate-fade-in-up">
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">Order Manual / Offline</p>
@@ -1672,7 +1672,7 @@ export function AdminOrdersPage() {
             if (e.target === e.currentTarget) setActiveOrder(null);
           }}
         >
-          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] shadow-2xl">
+          <div className="h-full w-full max-w-lg overflow-y-auto border-l border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)]">
             {/* Ringkasan + aksi utama selalu terlihat tanpa menggulir */}
             <div className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--bg)]/95 px-4 py-3.5 backdrop-blur sm:px-6">
               <div className="flex items-start justify-between gap-3">

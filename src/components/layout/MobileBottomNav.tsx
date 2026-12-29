@@ -62,7 +62,7 @@ export function MobileBottomNav() {
           <nav
             aria-label="Navigasi bawah seluler"
             data-testid="mobile-bottom-nav"
-            className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-xl shadow-[0_-8px_24px_rgba(0,0,0,0.06)] md:hidden"
+            className="no-print fixed inset-x-0 bottom-0 z-40 border-t border-[var(--v2-border-muted)] bg-[#080808]/95 backdrop-blur-xl md:hidden"
             style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
           >
             <div className="mx-auto grid h-[60px] max-w-lg grid-cols-5 items-stretch">
@@ -75,7 +75,7 @@ export function MobileBottomNav() {
                     href={tab.href}
                     aria-current={active ? 'page' : undefined}
                     aria-label={tab.ariaLabel}
-                    className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150 active:scale-95"
+                    className="group relative flex min-h-[44px] flex-col items-center justify-center gap-1 px-1 transition-colors duration-150"
                   >
                     {/*
                      * Garis aksen di tepi atas tab aktif DIHAPUS atas permintaan pemilik

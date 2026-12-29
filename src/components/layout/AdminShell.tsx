@@ -9,13 +9,11 @@ import {
   LogOut,
   Menu,
   MessageSquare,
-  Moon,
   PenTool,
   Printer,
   Search,
   ShieldCheck,
   Sparkles,
-  Sun,
   Truck,
   Wallet,
   X,
@@ -25,6 +23,7 @@ import { InboxButtons } from './InboxButtons';
 import { AppLink, useApp } from '../../lib/router';
 import { api, getAdminToken, setAdminToken } from '../../lib/api';
 import { BrandLogo } from '../ui/BrandLogo';
+import { CrownRosette } from '../ui/CrownRosette';
 import {
   ADMIN_NAV,
   ADMIN_NAV_GROUPS,
@@ -83,7 +82,7 @@ function NavGroupHeader({
       onClick={onToggle}
       aria-expanded={expanded}
       aria-controls={panelId}
-      className="relative flex w-full items-center gap-3 rounded-full px-2.5 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-hover)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+      className="relative flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left text-sm font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--v2-sidebar-hover)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
     >
       <span
         aria-hidden="true"
@@ -154,10 +153,10 @@ function AdminNavGroupSection({
               href={item.href}
               onClick={onNavigate}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex items-center gap-2.5 rounded-full px-3 py-2 text-[13px] transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
+              className={`relative flex items-center gap-2.5 rounded-md px-3 py-2 text-[13px] transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
                 isActive
                   ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-on-soft)]'
-                  : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                  : 'font-medium text-[var(--text-secondary)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--text-primary)]'
               }`}
             >
               {isActive && (
@@ -189,7 +188,7 @@ export function AdminShell({
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { navigate, theme, toggleTheme } = useApp();
+  const { navigate } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
@@ -271,6 +270,8 @@ export function AdminShell({
             const RoleIcon = ROLE_ICONS[workspaceRole];
             return <RoleIcon className="size-4" />;
           })()}
+          {/* Lencana rosette mahkota emas khas konsol Owner/Admin (v2). */}
+          <CrownRosette className="pointer-events-none absolute -left-1.5 -top-1.5 size-[18px]" />
           {/* Titik status biru seperti avatar kanal dengan live dot di YouTube. */}
           <span
             aria-hidden="true"
@@ -287,11 +288,11 @@ export function AdminShell({
             setPaletteOpen(true);
           }}
           aria-label="Cari halaman atau alat admin"
-          className="relative flex w-full items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left text-[13px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-2.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-3 py-2 text-left text-[13px] text-[var(--text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <Search aria-hidden="true" className="size-4 shrink-0" />
           <span className="min-w-0 flex-1 truncate">Cari halaman atau alat</span>
-          <kbd className="hidden shrink-0 rounded-full border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline-block">
+          <kbd className="hidden shrink-0 rounded-sm border border-[var(--border)] px-1.5 py-0.5 font-mono text-[10px] leading-none sm:inline-block">
             Ctrl K
           </kbd>
         </button>
@@ -308,10 +309,10 @@ export function AdminShell({
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative flex items-center gap-3 rounded-full px-3 py-2.5 text-sm transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
+                    className={`relative flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors whitespace-nowrap before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-[''] ${
                       isActive
-                        ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg)] shadow-[var(--shadow-soft)]'
-                        : 'font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)]'
+                        ? 'bg-[var(--text-primary)] font-semibold text-[var(--bg)]'
+                        : 'font-medium text-[var(--text-primary)] hover:bg-[var(--v2-sidebar-hover)]'
                     }`}
                   >
                     <Icon
@@ -344,17 +345,9 @@ export function AdminShell({
       </div>
 
       <div className="space-y-1 border-t border-[var(--border)] p-2">
-        <button
-          type="button"
-          onClick={toggleTheme}
-          className="relative flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
-        >
-          {theme === 'dark' ? <Sun aria-hidden="true" className="size-4" /> : <Moon aria-hidden="true" className="size-4" />}
-          <span>{theme === 'dark' ? 'Tema Terang' : 'Tema Gelap'}</span>
-        </button>
         <AppLink
           href="/"
-          className="relative flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <ExternalLink aria-hidden="true" className="size-4" />
           <span>Lihat Toko</span>
@@ -362,7 +355,7 @@ export function AdminShell({
         <button
           type="button"
           onClick={handleLogout}
-          className="relative flex w-full items-center gap-3 rounded-full px-3 py-2 text-sm text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
+          className="relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--danger-fg)] transition-colors hover:bg-[var(--danger)]/10 cursor-pointer before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']"
         >
           <LogOut aria-hidden="true" className="size-4" />
           <span>Keluar</span>
@@ -372,9 +365,9 @@ export function AdminShell({
   );
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)] dark:bg-[#050506] text-[var(--text-primary)] flex">
-      {/* Desktop Sidebar */}
-      <aside className="relative hidden lg:block w-60 shrink-0 border-r border-[var(--border)] dark:border-white/[0.07] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] sticky top-0 h-dvh overflow-hidden">
+    <div className="flex min-h-dvh bg-[#080808] text-[var(--text-primary)] md:gap-2 md:p-2">
+      {/* Desktop Sidebar — datar di atas kanvas #080808, tanpa bingkai berat */}
+      <aside className="sticky top-0 hidden h-dvh w-[208px] shrink-0 overflow-hidden bg-[#080808] md:top-2 md:h-[calc(100dvh-1rem)] lg:block">
         {navContent}
       </aside>
 
@@ -385,7 +378,7 @@ export function AdminShell({
             className="fixed inset-0 bg-black/70"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-10 w-64 bg-[var(--bg-subtle)] border-r border-[var(--border)] h-full overflow-hidden">
+          <aside className="relative z-10 h-full w-64 overflow-hidden bg-[#080808]">
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
@@ -399,10 +392,10 @@ export function AdminShell({
         </div>
       )}
 
-      {/* Main Content Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--border)] dark:border-white/[0.07] bg-[var(--bg)]/85 dark:bg-[#08080b]/90 px-3 py-2 backdrop-blur-xl sm:h-14 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+      {/* Main Content Workspace — panel #111111 berbingkai tipis 6px */}
+      <div className="flex min-w-0 flex-1 flex-col bg-[#111111] md:overflow-clip md:rounded-[6px] md:border-[0.5px] md:border-[var(--v2-border-muted)]">
+        <header className="sticky top-0 z-30 flex min-h-14 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[var(--v2-border-muted)] bg-[#111111]/85 px-3 py-2 backdrop-blur-xl sm:h-12 sm:min-h-12 sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-0">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -423,7 +416,7 @@ export function AdminShell({
               <AppLink
                 href="/admin/core-engine"
                 aria-label="Buka Core Engine"
-                className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--text-primary)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
+                className="comfort-target relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)] before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
               >
                 <Zap aria-hidden="true" className="size-3.5 shrink-0 text-[var(--accent)]" />
                 <span className="hidden xl:inline">Core Engine</span>
@@ -439,7 +432,7 @@ export function AdminShell({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Cari halaman atau alat admin"
-              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--border)] text-[var(--text-primary)] hover:bg-[var(--surface-hover)] before:absolute before:-inset-1 before:content-[''] sm:hidden cursor-pointer"
+              className="comfort-target relative inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-[var(--v2-border-base)] text-[var(--text-primary)] hover:bg-[var(--v2-sidebar-hover)] before:absolute before:-inset-1 before:content-[''] sm:hidden cursor-pointer"
             >
               <Search aria-hidden="true" className="size-4" />
             </button>
@@ -447,7 +440,7 @@ export function AdminShell({
               type="button"
               onClick={() => setPaletteOpen(true)}
               aria-label="Cari perintah admin (Ctrl K)"
-              className="hidden h-8 items-center gap-2 rounded-md rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg)] dark:bg-white/[0.03] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--accent)]/60 hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] sm:inline-flex cursor-pointer before:absolute before:inset-y-[-6px] before:inset-x-0 before:content-[''] relative"
+              className="relative hidden h-8 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--v2-border-strong)] hover:bg-[var(--v2-bg-button-neutral-hover)] hover:text-[var(--text-primary)] before:absolute before:inset-x-0 before:inset-y-[-6px] before:content-[''] sm:inline-flex"
             >
               <Search aria-hidden="true" className="size-3.5" />
               <span className="hidden md:inline">Cari</span>
@@ -470,7 +463,7 @@ export function AdminShell({
             <nav
               aria-label="Navigasi bawah admin seluler"
               data-testid="admin-mobile-bottom-nav"
-              className="no-print fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-xl"
+              className="no-print fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--v2-border-muted)] bg-[#080808]/95 backdrop-blur-xl lg:hidden"
               style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
             >
               <div className="mx-auto grid h-[56px] max-w-lg grid-cols-5 items-stretch">

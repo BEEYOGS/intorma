@@ -90,7 +90,7 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
         aria-modal="true"
         aria-labelledby="st-bulk-judul"
         tabIndex={-1}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
       >
         <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
           <div className="min-w-0">
@@ -131,7 +131,7 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
               }}
               className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 tab === 'list'
-                  ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]'
+                  ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -149,7 +149,7 @@ export function ModalBulk({ buka, existingTexts, onTutup, onTerapkan }: Props) {
               }}
               className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 tab === 'repeat'
-                  ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]'
+                  ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >

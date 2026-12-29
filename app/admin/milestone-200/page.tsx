@@ -68,7 +68,7 @@ export default function AdminMilestone200Page() {
               <div key={ev.type} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono font-semibold text-[var(--accent)]">{ev.type}</span>
-                  <span className={`font-mono text-[10px] font-semibold ${ev.severity === 'CRITICAL' ? 'text-[var(--danger-fg)]' : ev.severity === 'WARN' ? 'text-amber-400' : 'text-emerald-400'}`}>{ev.severity}</span>
+                  <span className={`font-mono text-[10px] font-semibold ${ev.severity === 'CRITICAL' ? 'text-[var(--danger-fg)]' : ev.severity === 'WARN' ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>{ev.severity}</span>
                 </div>
                 <p className="text-[var(--text-secondary)]">{ev.label}</p>
                 <p className="font-mono text-[10px] text-[var(--text-muted)]">→ {ev.channels.join(', ')}</p>
@@ -88,7 +88,7 @@ export default function AdminMilestone200Page() {
             </div>
             <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
               <span>Floor: <strong className="font-mono">{rupiah(nego.floorPrice)}</strong> · Tengah: <strong className="font-mono">{rupiah(nego.midCounter)}</strong></span>
-              <span className={`font-mono text-sm font-semibold ${nego.decision === 'TERIMA' ? 'text-emerald-400' : nego.decision === 'NEGO_ADMIN' ? 'text-amber-400' : 'text-[var(--danger-fg)]'}`}>{nego.decision}</span>
+              <span className={`font-mono text-sm font-semibold ${nego.decision === 'TERIMA' ? 'text-[var(--success-fg)]' : nego.decision === 'NEGO_ADMIN' ? 'text-[var(--warning-fg)]' : 'text-[var(--danger-fg)]'}`}>{nego.decision}</span>
             </div>
           </section>
 
@@ -98,7 +98,7 @@ export default function AdminMilestone200Page() {
             <textarea rows={2} value={leadMsg} onChange={(e) => setLeadMsg(e.target.value)} className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-2.5 text-xs text-[var(--text-primary)]" />
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setLeadRepeat((v) => !v)} className={`min-h-10 cursor-pointer rounded-md border px-3 text-xs font-medium ${leadRepeat ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]' : 'border-[var(--border)] text-[var(--text-secondary)]'}`}>{leadRepeat ? '✓ ' : ''}Repeat Customer</button>
-              <span className={`font-mono text-sm font-semibold ${lead.temperature === 'HOT' ? 'text-[var(--danger-fg)]' : lead.temperature === 'WARM' ? 'text-amber-400' : 'text-[var(--text-muted)]'}`}>
+              <span className={`font-mono text-sm font-semibold ${lead.temperature === 'HOT' ? 'text-[var(--danger-fg)]' : lead.temperature === 'WARM' ? 'text-[var(--warning-fg)]' : 'text-[var(--text-muted)]'}`}>
                 {lead.score}/100 · {lead.temperature}
               </span>
             </div>
@@ -111,7 +111,7 @@ export default function AdminMilestone200Page() {
               <label className="text-xs text-[var(--text-muted)]">Jam sejak Nozzle Check<input type="number" min={0} value={nozzleHrs} onChange={(e) => setNozzleHrs(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
               <label className="text-xs text-[var(--text-muted)]">Jam sejak Deep Clean<input type="number" min={0} value={deepHrs} onChange={(e) => setDeepHrs(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
             </div>
-            <p className={`font-mono text-sm font-semibold ${head.status === 'SEHAT' ? 'text-emerald-400' : head.status === 'PERAWATAN' ? 'text-amber-400' : 'text-[var(--danger-fg)]'}`}>
+            <p className={`font-mono text-sm font-semibold ${head.status === 'SEHAT' ? 'text-[var(--success-fg)]' : head.status === 'PERAWATAN' ? 'text-[var(--warning-fg)]' : 'text-[var(--danger-fg)]'}`}>
               Status Mesin: {head.status}
             </p>
           </section>
@@ -124,7 +124,7 @@ export default function AdminMilestone200Page() {
               <label className="text-xs text-[var(--text-muted)]">Burn / Bln<input type="number" value={burn} onChange={(e) => setBurn(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
               <label className="text-xs text-[var(--text-muted)]">Est. Omzet<input type="number" value={expRev} onChange={(e) => setExpRev(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
             </div>
-            <p className={`font-mono text-sm font-semibold ${runway.status === 'AMAN' ? 'text-emerald-400' : runway.status === 'WASPADA' ? 'text-amber-400' : 'text-[var(--danger-fg)]'}`}>
+            <p className={`font-mono text-sm font-semibold ${runway.status === 'AMAN' ? 'text-[var(--success-fg)]' : runway.status === 'WASPADA' ? 'text-[var(--warning-fg)]' : 'text-[var(--danger-fg)]'}`}>
               {runway.runwayMonths === null ? `SURPLUS (+${rupiah(Math.abs(runway.netMonthlyBurn))}/bln) · AMAN` : `Runway ${runway.runwayMonths} bulan · ${runway.status}`}
             </p>
           </section>

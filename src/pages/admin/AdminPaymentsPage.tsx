@@ -156,7 +156,7 @@ export function AdminPaymentsPage() {
       <div className="space-y-6">
         {/* Studio Receiving Account Plaque */}
         {settings && (
-          <div className="rounded-lg border border-[#d4af37]/35 bg-[#0a0907] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-lg border border-[#d4af37]/35 bg-[var(--bg-subtle)] text-[var(--text-primary)] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="shrink-0 rounded-md bg-white px-2.5 py-1.5">
                 <BankLogo bank={settings.bankName} className="h-4 w-auto" />

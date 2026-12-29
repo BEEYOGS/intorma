@@ -358,7 +358,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
     <section className={`rounded-lg border border-[var(--border)] bg-[var(--bg)] ${className}`}>
       <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] p-4">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]">
+          <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ">
             <MessageCircle aria-hidden="true" className="size-4" />
           </span>
           <div className="min-w-0">
@@ -431,10 +431,10 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
               >
                 <div className={`max-w-[85%] ${mine ? 'items-end text-right' : 'items-start text-left'} flex flex-col gap-1`}>
                   <div
-                    className={`max-w-full break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`max-w-full break-words rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
                       mine
-                        ? 'rounded-br-md bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                        : 'rounded-bl-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                        ? 'rounded-md bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
+                        : 'rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                     }`}
                   >
                     {message.body && (
@@ -475,7 +475,7 @@ export function OrderConversation({ order, viewer, onUnreadChange, className = '
           <button
             type="button"
             onClick={() => scrollToBottom('smooth')}
-            className="detail-rise absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[image:var(--gradient-brand)] px-3 py-1.5 text-[11px] font-semibold text-[var(--on-accent)] shadow-lg transition-colors hover:bg-neutral-800 dark:bg-white dark:text-black dark:hover:bg-neutral-200 cursor-pointer"
+            className="detail-rise absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[image:var(--gradient-brand)] px-3 py-1.5 text-[11px] font-semibold text-[var(--on-accent)] shadow-[var(--v2-elevation-raised)] transition-colors hover:bg-[var(--accent-hover)] cursor-pointer"
           >
             <ArrowDown aria-hidden="true" className="size-3.5" />
             <span>{newBelow} pesan baru</span>

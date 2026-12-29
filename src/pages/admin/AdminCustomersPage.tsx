@@ -66,7 +66,7 @@ const FOLLOW_UP_TONE_CLASS: Record<FollowUpOutcomeTone, string> = {
 };
 
 const filterChipClass = (active: boolean) =>
-  `inline-flex min-h-11 items-center gap-1.5 rounded-md rounded-bl-none border px-3 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+  `inline-flex min-h-11 items-center gap-1.5 rounded-md  border px-3 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
     active
       ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent-on-soft)]'
       : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
@@ -285,21 +285,21 @@ export function AdminCustomersPage() {
   return (
     <AdminShell active="customers" title="Pelanggan">
       <div className="space-y-6">
-        {/* KPI Strip (Geist × Nyx × in.torma rounded-bl-none) */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--border)] dark:bg-white/[0.08]">
-          <div className="bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 min-w-0">
+        {/* KPI Strip (Geist × Nyx × in.torma ) */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] ">
+          <div className="bg-[var(--bg)] p-4 min-w-0">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Pelanggan</p>
             <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
               {kpis.total}
             </p>
           </div>
-          <div className="bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 min-w-0">
+          <div className="bg-[var(--bg)] p-4 min-w-0">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Pelanggan Repeat (2+)</p>
             <p className="mt-1.5 font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
               {kpis.repeatCount}
             </p>
           </div>
-          <div className="bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 min-w-0">
+          <div className="bg-[var(--bg)] p-4 min-w-0">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Belanja Lunas</p>
             <p className="mt-1.5 font-display text-xl sm:text-2xl font-medium tracking-[-0.03em] tabular-nums truncate text-[var(--success-fg)]">
               {rupiah(kpis.totalSpent)}
@@ -316,7 +316,7 @@ export function AdminCustomersPage() {
         {/* Intelijen Pelanggan (RFM · Churn · Follow-up) */}
         <section
           aria-labelledby="customer-intel-title"
-          className="relative overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 sm:p-5"
+          className="relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5"
         >
           <div
             aria-hidden="true"
@@ -344,11 +344,11 @@ export function AdminCustomersPage() {
             </span>
           </div>
           <div
-            className={`mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--border)] dark:bg-white/[0.08] ${
+            className={`mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] ${
               canManageFollowUps ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'
             }`}
           >
-            <div className="min-w-0 bg-[var(--bg-subtle)] dark:bg-[#08080b] p-3.5">
+            <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Perlu Follow-Up
               </p>
@@ -359,7 +359,7 @@ export function AdminCustomersPage() {
                 {intelSummary.highPriority} prioritas tinggi
               </p>
             </div>
-            <div className="min-w-0 bg-[var(--bg-subtle)] dark:bg-[#08080b] p-3.5">
+            <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Risiko Churn Tinggi
               </p>
@@ -370,7 +370,7 @@ export function AdminCustomersPage() {
                 belum order &gt; 2 siklus
               </p>
             </div>
-            <div className="min-w-0 bg-[var(--bg-subtle)] dark:bg-[#08080b] p-3.5">
+            <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Pelanggan VIP
               </p>
@@ -382,7 +382,7 @@ export function AdminCustomersPage() {
               </p>
             </div>
             {canManageFollowUps && (
-              <div className="min-w-0 bg-[var(--bg-subtle)] dark:bg-[#08080b] p-3.5">
+              <div className="min-w-0 bg-[var(--bg-subtle)] p-3.5">
                 <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                   Jurnal Follow-Up
                 </p>
@@ -415,7 +415,7 @@ export function AdminCustomersPage() {
         </div>
 
         {/* Filter segmen & urutan intelijen */}
-        <div className="space-y-2.5 rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#08080b] p-3">
+        <div className="space-y-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-3">
           <div
             role="group"
             aria-label="Filter segmen pelanggan"
@@ -514,7 +514,7 @@ export function AdminCustomersPage() {
                     key={cust.wa}
                     type="button"
                     onClick={() => setSelectedCustomer(cust)}
-                    className="w-full text-left rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 space-y-2.5 hover:border-[var(--accent)]/60 cursor-pointer transition-colors"
+                    className="w-full text-left rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2.5 hover:border-[var(--accent)]/60 cursor-pointer transition-colors"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -525,7 +525,7 @@ export function AdminCustomersPage() {
                       </div>
                       {intel && (
                         <span
-                          className={`shrink-0 rounded-md rounded-bl-none border px-1.5 py-0.5 text-[10px] font-medium ${SEGMENT_TONE_CLASS[intel.segment.id]}`}
+                          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${SEGMENT_TONE_CLASS[intel.segment.id]}`}
                         >
                           {intel.segment.label}
                         </span>
@@ -551,7 +551,7 @@ export function AdminCustomersPage() {
                           RFM {intel.rfm.total}/15 · Risiko churn {intel.churn.riskScore}%
                         </span>
                         <span
-                          className={`rounded-md rounded-bl-none border px-1.5 py-0.5 font-medium ${PRIORITY_TONE_CLASS[intel.priority]}`}
+                          className={`rounded-md border px-1.5 py-0.5 font-medium ${PRIORITY_TONE_CLASS[intel.priority]}`}
                         >
                           {intel.priorityLabel}
                         </span>
@@ -563,7 +563,7 @@ export function AdminCustomersPage() {
             </div>
 
             {/* Desktop Customer Table */}
-            <div className="hidden md:block overflow-x-auto rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d]">
+            <div className="hidden md:block overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--text-muted)]">
@@ -635,7 +635,7 @@ export function AdminCustomersPage() {
                         {intel ? (
                           <div className="space-y-1">
                             <span
-                              className={`inline-flex rounded-md rounded-bl-none border px-1.5 py-0.5 text-[10px] font-medium ${SEGMENT_TONE_CLASS[intel.segment.id]}`}
+                              className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${SEGMENT_TONE_CLASS[intel.segment.id]}`}
                             >
                               {intel.segment.label}
                             </span>
@@ -695,13 +695,13 @@ export function AdminCustomersPage() {
                 type="button"
                 onClick={() => setSelectedCustomer(null)}
                 aria-label="Tutup detail pelanggan"
-                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md rounded-bl-none text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
               >
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--border)] text-xs">
+            <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-[var(--border)] bg-[var(--border)] text-xs">
               <div className="bg-[var(--bg-subtle)] p-3">
                 <span className="text-[var(--text-muted)]">Total Belanja</span>
                 <p className="mt-1 font-mono text-sm font-semibold tabular-nums">
@@ -719,7 +719,7 @@ export function AdminCustomersPage() {
             {selectedIntel && (
               <section
                 aria-labelledby="customer-intel-drawer-title"
-                className="mt-4 space-y-3 rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#08080b] p-4"
+                className="mt-4 space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -734,14 +734,14 @@ export function AdminCustomersPage() {
                     </h3>
                   </div>
                   <span
-                    className={`inline-flex rounded-md rounded-bl-none border px-2 py-0.5 text-[10px] font-medium ${PRIORITY_TONE_CLASS[selectedIntel.priority]}`}
+                    className={`inline-flex rounded-md border px-2 py-0.5 text-[10px] font-medium ${PRIORITY_TONE_CLASS[selectedIntel.priority]}`}
                   >
                     {selectedIntel.priorityLabel}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-lg rounded-bl-none border border-[var(--border)] bg-[var(--bg)] p-3">
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                       Skor RFM
                     </p>
@@ -754,7 +754,7 @@ export function AdminCustomersPage() {
                       {selectedIntel.rfm.label}
                     </p>
                   </div>
-                  <div className="rounded-lg rounded-bl-none border border-[var(--border)] bg-[var(--bg)] p-3">
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                       Risiko Churn
                     </p>
@@ -808,7 +808,7 @@ export function AdminCustomersPage() {
                   <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                     Draf Follow-Up WhatsApp
                   </p>
-                  <p className="rounded-lg rounded-bl-none border border-[var(--border)] bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  <p className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs leading-relaxed text-[var(--text-secondary)]">
                     {selectedIntel.followUpMessage}
                   </p>
                   <div className="flex flex-wrap gap-2">
@@ -816,7 +816,7 @@ export function AdminCustomersPage() {
                       href={waHref(selectedCustomer.wa, selectedIntel.followUpMessage)}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md rounded-bl-none bg-[image:var(--gradient-brand)] px-3.5 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-[image:var(--gradient-brand)] px-3.5 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                     >
                       Kirim via WhatsApp
                       <ExternalLink aria-hidden="true" className="size-3" />
@@ -826,7 +826,7 @@ export function AdminCustomersPage() {
                       onClick={() =>
                         void handleCopyFollowUp(selectedCustomer.wa, selectedIntel.followUpMessage)
                       }
-                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] px-3.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                      className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3.5 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
                     >
                       {copiedFollowUp === selectedCustomer.wa ? 'Tersalin!' : 'Salin draf'}
                     </button>
@@ -847,7 +847,7 @@ export function AdminCustomersPage() {
 
             <section
               aria-labelledby="customer-followup-title"
-              className="mt-4 space-y-3 rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#08080b] p-4"
+              className="mt-4 space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -879,7 +879,7 @@ export function AdminCustomersPage() {
                       id="customer-followup-outcome"
                       value={followUpOutcome}
                       onChange={(e) => setFollowUpOutcome(e.target.value as CustomerFollowUpOutcome)}
-                      className="mt-1 min-h-11 w-full rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                     >
                       {FOLLOW_UP_OUTCOME_OPTIONS.map((option) => (
                         <option key={option.id} value={option.id}>
@@ -902,7 +902,7 @@ export function AdminCustomersPage() {
                       maxLength={FOLLOW_UP_NOTE_MAX}
                       rows={2}
                       placeholder="Mis. minta dihubungi lagi minggu depan."
-                      className="mt-1 min-h-11 w-full rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] p-2.5 text-base sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] p-2.5 text-base sm:text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                     />
                     <p className="mt-1 text-right font-mono text-[10px] tabular-nums text-[var(--text-muted)]">
                       {followUpNote.length}/{FOLLOW_UP_NOTE_MAX}
@@ -922,13 +922,13 @@ export function AdminCustomersPage() {
                         value={followUpNextDate}
                         min={todayDateInput}
                         onChange={(e) => setFollowUpNextDate(e.target.value)}
-                        className="mt-1 min-h-11 w-full rounded-md rounded-bl-none border border-[var(--border)] bg-[var(--bg)] px-3 text-base sm:text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                        className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-base sm:text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={followUpSaving}
-                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md rounded-bl-none bg-[image:var(--gradient-brand)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-md bg-[image:var(--gradient-brand)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer"
                     >
                       {followUpSaving ? 'Menyimpan…' : 'Simpan follow-up'}
                     </button>
@@ -959,11 +959,11 @@ export function AdminCustomersPage() {
                     return (
                       <li
                         key={entry.id}
-                        className="rounded-lg rounded-bl-none border border-[var(--border)] bg-[var(--bg)] p-3 text-xs"
+                        className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span
-                            className={`inline-flex rounded-md rounded-bl-none border px-1.5 py-0.5 text-[10px] font-medium ${
+                            className={`inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
                               FOLLOW_UP_TONE_CLASS[meta?.tone ?? 'neutral']
                             }`}
                           >

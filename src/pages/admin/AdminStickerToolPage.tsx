@@ -670,7 +670,7 @@ export function AdminStickerToolPage() {
                 onClick={() => pilihTabMobile(tab.id)}
                 className={`inline-flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-1 text-[11px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   aktif
-                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]'
+                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -707,7 +707,7 @@ export function AdminStickerToolPage() {
                     }}
                     className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                       aktif
-                        ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]'
+                        ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
                         : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >

@@ -56,9 +56,9 @@ const TONE_STYLES = {
     icon: 'bg-[var(--success)]/10 text-[var(--success-fg)]',
   },
   revise: {
-    pill: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+    pill: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ',
     border: 'border-[var(--accent)]/25',
-    icon: 'bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+    icon: 'bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ',
   },
 } as const;
 
@@ -326,7 +326,7 @@ export function OrderProofPanel({
               )}
               {current.status === 'revisi' && current.feedback && (
                 <div className="mt-3 rounded-md border border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/[0.06] p-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)] dark:text-[var(--accent)]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)] ">
                     <MessageSquareWarning aria-hidden="true" className="size-3.5" />
                     <span>Catatan revisi pelanggan</span>
                   </div>

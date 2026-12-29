@@ -180,7 +180,7 @@ export default function AdminPesanPage() {
         <h1 className="text-2xl font-semibold tracking-tight">Percakapan pelanggan</h1>
       </div>
 
-      <div className="grid min-h-[540px] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] md:grid-cols-[320px_1fr]">
+      <div className="grid min-h-[540px] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] md:grid-cols-[320px_1fr]">
         {/* Sidebar list */}
         <div
           className={`flex flex-col border-b border-[var(--border)] md:border-b-0 md:border-r ${
@@ -330,7 +330,7 @@ export default function AdminPesanPage() {
                         className={`flex ${isStudio ? 'justify-end' : 'justify-start'}`}
                       >
                         <div
-                          className={`max-w-[78%] rounded-2xl px-3.5 py-2 text-sm ${
+                          className={`max-w-[78%] rounded-lg px-3.5 py-2 text-sm ${
                             isStudio
                               ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                               : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-primary)]'
@@ -369,7 +369,7 @@ export default function AdminPesanPage() {
                     }
                   }}
                   placeholder="Tulis balasan ke pelanggan…"
-                  className="min-h-11 max-h-28 flex-1 resize-none rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
+                  className="min-h-11 max-h-28 flex-1 resize-none rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2.5 text-sm"
                 />
                 <button
                   type="submit"

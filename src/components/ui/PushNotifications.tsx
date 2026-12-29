@@ -144,7 +144,7 @@ export function PushNotifications({
     return (
       <section
         aria-busy="true"
-        className={`relative overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] ${compact ? 'p-3.5' : 'p-4'} ${className}`}
+        className={`relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ${compact ? 'p-3.5' : 'p-4'} ${className}`}
       >
         <div className="flex items-center gap-2.5 text-xs text-[var(--text-muted)]">
           <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
@@ -163,7 +163,7 @@ export function PushNotifications({
   return (
     <section
       aria-label="Notifikasi tembus"
-      className={`relative overflow-hidden rounded-xl border bg-[var(--bg)] ${compact ? 'p-3.5' : 'p-4'} ${
+      className={`relative overflow-hidden rounded-lg border bg-[var(--bg)] ${compact ? 'p-3.5' : 'p-4'} ${
         subscribed
           ? 'border-[var(--success)]/25'
           : status.state === 'denied'
@@ -289,7 +289,7 @@ export function PushNotifications({
       >
         <span
           aria-hidden="true"
-          className={`absolute grid place-items-center rounded-full bg-white shadow-sm transition-transform ${
+          className={`absolute grid place-items-center rounded-full bg-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] transition-transform ${
             compact ? 'top-0.5 size-5' : 'top-0.5 size-5.5'
           } ${subscribed ? (compact ? 'translate-x-4.5' : 'translate-x-5.5') : 'translate-x-0.5'}`}
         >

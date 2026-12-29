@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, Moon, Sun, Type } from '../ui/d2-icons';
+import { ArrowUpRight, Type } from '../ui/d2-icons';
 import { AppLink, useApp } from '../../lib/router';
 import { waHref } from '../../lib/format';
 import { BrandLogo } from '../ui/BrandLogo';
@@ -25,11 +25,11 @@ const INFO_LINKS = [
 ] as const;
 
 export function Footer() {
-  const { theme, toggleTheme, comfort, toggleComfort, bootstrap } = useApp();
+  const { comfort, toggleComfort, bootstrap } = useApp();
   const { settings } = bootstrap;
 
   return (
-    <footer className="no-print relative overflow-hidden border-t border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#050506]">
+    <footer className="no-print relative overflow-hidden border-t border-[var(--v2-border-muted)] bg-[#080808]">
       <div className="shell relative pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-14 md:pb-16 md:pt-20">
         <div className="grid grid-cols-2 gap-10 lg:grid-cols-12 lg:gap-8">
           <div className="col-span-2 lg:col-span-5">
@@ -47,19 +47,6 @@ export function Footer() {
               harga terbuka sebelum memesan, dan pelacakan progres dalam satu alur.
             </p>
             <div className="mt-6 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === 'dark' ? 'Ubah ke tema terang' : 'Ubah ke tema gelap'}
-                className="chip"
-              >
-                {theme === 'dark' ? (
-                  <Sun aria-hidden="true" className="size-3.5" />
-                ) : (
-                  <Moon aria-hidden="true" className="size-3.5" />
-                )}
-                <span>{theme === 'dark' ? 'Tema terang' : 'Tema gelap'}</span>
-              </button>
               <button
                 type="button"
                 onClick={toggleComfort}

@@ -117,9 +117,9 @@ export function NextCommandPalette({ open, onClose }: { open: boolean; onClose: 
         role="dialog"
         aria-modal="true"
         aria-label="Navigasi cepat admin"
-        className="relative w-full max-w-lg overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] shadow-2xl"
+        className="relative w-full max-w-lg overflow-hidden rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] shadow-[var(--v2-elevation-floating)]"
       >
-        <div className="flex items-center gap-2.5 border-b border-[var(--border)] px-3.5 transition-colors focus-within:border-[var(--accent)]">
+        <div className="flex items-center gap-2.5 border-b border-[var(--v2-border-muted)] px-3.5 transition-colors focus-within:border-[var(--v2-border-focus)]">
           <Search className="size-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
           <input
             ref={inputRef}
@@ -163,9 +163,9 @@ export function NextCommandPalette({ open, onClose }: { open: boolean; onClose: 
                   type="button"
                   onMouseEnter={() => setActive(idx)}
                   onClick={() => go(item)}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                  className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left text-sm transition-colors ${
                     idx === active
-                      ? 'bg-[var(--surface-hover)] text-[var(--text-primary)]'
+                      ? 'bg-[var(--v2-row-hover)] text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >

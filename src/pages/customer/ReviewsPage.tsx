@@ -65,7 +65,7 @@ function StarRow({ rating, size = 'sm' }: { rating: number; size?: 'sm' | 'md' }
               <Star
                 className={
                   ukuran +
-                  ' [&_path]:fill-current text-[var(--star)] drop-shadow-[0_1px_2px_rgba(217,119,6,0.28)]'
+                  ' [&_path]:fill-current text-[var(--star)] '
                 }
               />
             </span>

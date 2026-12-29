@@ -32,11 +32,11 @@ export default async function HomePage() {
               type="search"
               name="q"
               placeholder="Cari layanan (spanduk, stiker, logo, jersey...)"
-              className="min-h-11 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+              className="min-h-11 min-w-0 flex-1 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
             />
             <button
               type="submit"
-              className="inline-flex min-h-11 items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 cursor-pointer"
+              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 cursor-pointer"
             >
               <Search aria-hidden="true" className="size-4" />
               Cari

@@ -1,6 +1,11 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/geist';
 import './globals.css';
+
+export const viewport: Viewport = {
+  themeColor: '#080808',
+  colorScheme: 'dark',
+};
 
 export const metadata: Metadata = {
   title: 'in.torma — Studio Desain & Cetak Singkawang',
@@ -14,6 +19,10 @@ export const metadata: Metadata = {
     'cetak stiker',
     'jersey custom',
   ],
+  icons: {
+    icon: '/icon.svg',
+    apple: '/apple-touch-icon.png',
+  },
   openGraph: {
     title: 'in.torma — Studio Desain & Cetak Singkawang',
     description:

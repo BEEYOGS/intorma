@@ -41,8 +41,8 @@ test('filter segmen dan urutan intelijen tersedia dengan target sentuh 44px', ()
   );
   assert.match(
     page,
-    /const filterChipClass = \(active: boolean\) =>\s*`inline-flex min-h-11[\s\S]*?rounded-md rounded-bl-none/,
-    'chip filter wajib min-h-11 dan bentuk rounded-bl-none',
+    /const filterChipClass = \(active: boolean\) =>\s*`inline-flex min-h-11[\s\S]*?rounded-md\b/,
+    'chip filter wajib min-h-11 dan bentuk rounded-md simetris',
   );
   assert.match(page, /filtered\.slice\(0, 20\)/, 'batas 20 pelanggan pertama harus tetap ada');
   assert.match(page, /segmentFilter/);
@@ -74,12 +74,12 @@ test('drawer pelanggan menampilkan RFM, risiko churn, draf follow-up, dan salin 
   const aksiFollowUp = page.slice(page.indexOf('Draf Follow-Up WhatsApp'));
   assert.match(
     aksiFollowUp,
-    /min-h-11[^"]*rounded-md rounded-bl-none[^"]*bg-\[image:var\(--gradient-brand\)\]/,
+    /min-h-11[^"]*rounded-md\b[^"]*bg-\[image:var\(--gradient-brand\)\]/,
     'tombol kirim WhatsApp minimal 44px',
   );
   assert.match(
     aksiFollowUp,
-    /min-h-11[^"]*rounded-md rounded-bl-none border/,
+    /min-h-11[^"]*rounded-md\b[^"]*border/,
     'tombol salin draf minimal 44px',
   );
 

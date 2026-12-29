@@ -404,7 +404,7 @@ export default function AdminOrderDetailPage() {
             messages.map((m) => (
               <div key={m.id} className={`flex ${m.sender === 'studio' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[78%] rounded-xl px-3 py-2 text-xs ${
+                  className={`max-w-[78%] rounded-lg px-3 py-2 text-xs ${
                     m.sender === 'studio'
                       ? 'bg-[var(--accent)] text-[var(--on-accent)]'
                       : 'border border-[var(--border)] bg-[var(--surface)]'

@@ -163,24 +163,36 @@ export function NextAdminShell({
   }
 
   return (
-    <div className="min-h-dvh bg-[var(--bg)] text-[var(--text-primary)]">
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur">
-        <div className="shell flex h-16 items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link href="/" className="inline-flex items-center gap-2 font-semibold">
-              <span className="inline-flex size-7 items-center justify-center rounded-md bg-[var(--accent)] text-xs font-bold text-[var(--on-accent)]">
-                in
-              </span>
-              <span className="hidden sm:inline">in.torma</span>
+    <div className="min-h-dvh bg-[#080808] text-[var(--text-primary)] md:p-2">
+      <header className="sticky top-0 z-30 border-b border-[var(--v2-border-muted)] bg-[#080808]/95 backdrop-blur-xl md:rounded-t-[6px]">
+        <div className="shell flex h-12 items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/" aria-label="in.torma beranda" className="inline-flex shrink-0 items-center">
+              <img
+                src="/icon.svg"
+                alt="in.torma"
+                width={300}
+                height={300}
+                className="block size-7 select-none object-contain sm:hidden"
+                draggable={false}
+              />
+              <img
+                src="/int.svg"
+                alt="in.torma"
+                width={11811}
+                height={2545}
+                className="hidden h-5 w-auto select-none object-contain sm:block"
+                draggable={false}
+              />
             </Link>
-            <span className="text-xs text-[var(--text-muted)]">/ {title}</span>
+            <span className="truncate text-xs text-[var(--text-muted)]">/ {title}</span>
           </div>
 
           <div className="flex items-center gap-2 text-xs sm:gap-3">
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)]"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-button-neutral)] px-2.5 text-xs text-[var(--text-secondary)] hover:border-[var(--v2-border-strong)] hover:text-[var(--text-primary)]"
             >
               <Search className="size-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Cari cepat…</span>
@@ -188,13 +200,13 @@ export function NextAdminShell({
                 Ctrl K
               </kbd>
             </button>
-            <span className="hidden rounded-full border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[var(--text-secondary)] lg:inline">
+            <span className="hidden rounded-full border border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 font-mono text-[var(--text-secondary)] lg:inline">
               {actor} · {roles.join(', ')}
             </span>
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-hover)] cursor-pointer"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-[var(--v2-border-base)] px-3 text-xs font-medium hover:bg-[var(--v2-sidebar-hover)] cursor-pointer"
             >
               <LogOut className="size-3.5" aria-hidden="true" />
               Keluar
@@ -212,7 +224,7 @@ export function NextAdminShell({
               onChange={(e) => setNavFilter(e.target.value)}
               placeholder="Filter menu…"
               aria-label="Filter menu admin"
-              className="min-h-9 w-full rounded-md border border-[var(--border)] bg-[var(--surface)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
+              className="min-h-9 w-full rounded-md border border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] pl-8 pr-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--v2-text-faint)]"
             />
           </div>
           <nav className="flex gap-1 overflow-x-auto md:flex-col" aria-label="Menu admin">
@@ -224,8 +236,8 @@ export function NextAdminShell({
                 href={href}
                 className={`inline-flex min-h-11 shrink-0 items-center gap-2.5 rounded-md px-3 text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-[var(--accent)] text-[var(--on-accent)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
+                    ? 'bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--v2-sidebar-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />

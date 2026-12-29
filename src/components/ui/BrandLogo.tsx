@@ -1,10 +1,10 @@
 import React from 'react';
-import { useApp } from '../../lib/router';
 
 /**
  * Logo resmi in.torma langsung dari aset vektor asli (/int.svg & /int-dark.svg).
- * - Mode gelap -> /int.svg (putih)
- * - Mode terang -> /int-dark.svg (#111111)
+ * Aplikasi sepenuhnya gelap (Obsidian Geist Nyx v2):
+ * - Default / varian gelap -> /int.svg (putih)
+ * - Varian terang (mis. kertas nota) -> /int-dark.svg (#111111)
  *
  * `width`/`height` intrinsik WAJIB ada. Tanpa itu, bitmap SVG dirender dengan
  * lebar intrinsiknya dan `w-auto` (width:auto) mengambil lebar itu — pernah
@@ -27,12 +27,11 @@ export function BrandLogo({
   className?: string;
   variant?: 'auto' | 'dark' | 'light';
 }) {
-  const { theme } = useApp();
-  const useLightAsset = variant === 'dark' || (variant === 'auto' && theme === 'dark');
+  const src = variant === 'light' ? '/int-dark.svg' : '/int.svg';
 
   return (
     <img
-      src={useLightAsset ? '/int.svg' : '/int-dark.svg'}
+      src={src}
       alt="in.torma"
       width={RASIO_LEBAR}
       height={RASIO_TINGGI}

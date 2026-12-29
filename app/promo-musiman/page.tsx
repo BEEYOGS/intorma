@@ -55,7 +55,7 @@ export default function PromoMusimanPage() {
                   <p className="pt-2 text-xs text-[var(--text-muted)]">
                     Min. order {rupiah(promo.minOrder)} · Maks cashback {rupiah(promo.maxCashback)}
                   </p>
-                  <p className={`font-mono text-lg font-semibold tabular-nums ${cb > 0 ? 'text-emerald-400' : 'text-[var(--text-muted)]'}`}>
+                  <p className={`font-mono text-lg font-semibold tabular-nums ${cb > 0 ? 'text-[var(--success-fg)]' : 'text-[var(--text-muted)]'}`}>
                     {cb > 0 ? `Potensi Cashback: ${rupiah(cb)}` : 'Belum mencapai minimal order'}
                   </p>
                 </div>

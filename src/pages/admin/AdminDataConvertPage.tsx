@@ -89,7 +89,7 @@ export function AdminDataConvertPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">Studio</p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text)]">Konversi Data</p>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Konversi Data</p>
             <p className="mt-2 max-w-2xl text-sm text-[var(--text-muted)]">
               Ubah berkas apa pun (Excel, CSV, JSON, HTML, Markdown, TSV, TXT) menjadi tabel, lalu unduh sebagai Excel atau CSV.
               Semua diproses di browser.
@@ -108,8 +108,8 @@ export function AdminDataConvertPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+          <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+            <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
               <Upload className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
               Sumber berkas
             </div>
@@ -122,7 +122,7 @@ export function AdminDataConvertPage() {
               onClick={() => inputRef.current?.click()}
               onDragOver={(e) => e.preventDefault()}
               onDrop={onDrop}
-              className="mt-3 flex min-h-[96px] w-full flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-5 text-center text-sm text-[var(--text-muted)] transition hover:border-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="mt-3 flex min-h-[96px] w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-5 text-center text-sm text-[var(--text-muted)] transition hover:border-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
               aria-label="Unggah berkas data. Bisa tarik dan lepas."
             >
               <Upload className="h-5 w-5" aria-hidden="true" />
@@ -130,17 +130,17 @@ export function AdminDataConvertPage() {
             </button>
 
             {status.kind === 'error' && (
-              <p className="mt-3 rounded-[var(--radius)] border border-[var(--danger,#dc2626)]/30 bg-[var(--danger,#dc2626)]/5 px-3 py-2 text-sm text-[var(--danger,#dc2626)]" role="alert">
+              <p className="mt-3 rounded-[var(--radius-md)] border border-[var(--danger,#dc2626)]/30 bg-[var(--danger,#dc2626)]/5 px-3 py-2 text-sm text-[var(--danger,#dc2626)]" role="alert">
                 {status.message}
               </p>
             )}
 
             {tabel && (
               <dl className="mt-4 space-y-1 text-xs text-[var(--text-muted)]">
-                <div><dt className="inline">Berkas </dt><dd className="inline text-[var(--text)] break-all">{status.kind === 'ready' ? status.nama : ''}</dd></div>
-                <div><dt className="inline">Format terdeteksi </dt><dd className="inline text-[var(--text)] uppercase">{tabel.jenis}</dd></div>
-                <div><dt className="inline">Baris data </dt><dd className="inline text-[var(--text)]">{tabel.baris.length.toLocaleString('id-ID')}</dd></div>
-                <div><dt className="inline">Kolom </dt><dd className="inline text-[var(--text)]">{(tabel.header.length || tabel.baris[0]?.length || 0).toLocaleString('id-ID')}</dd></div>
+                <div><dt className="inline">Berkas </dt><dd className="inline text-[var(--text-primary)] break-all">{status.kind === 'ready' ? status.nama : ''}</dd></div>
+                <div><dt className="inline">Format terdeteksi </dt><dd className="inline text-[var(--text-primary)] uppercase">{tabel.jenis}</dd></div>
+                <div><dt className="inline">Baris data </dt><dd className="inline text-[var(--text-primary)]">{tabel.baris.length.toLocaleString('id-ID')}</dd></div>
+                <div><dt className="inline">Kolom </dt><dd className="inline text-[var(--text-primary)]">{(tabel.header.length || tabel.baris[0]?.length || 0).toLocaleString('id-ID')}</dd></div>
               </dl>
             )}
 
@@ -155,22 +155,22 @@ export function AdminDataConvertPage() {
             </p>
           </section>
 
-          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
             <div className="flex items-center gap-2">
               <Table2 className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
-              <h2 className="text-sm font-medium text-[var(--text)]">Pratinjau tabel</h2>
+              <h2 className="text-sm font-medium text-[var(--text-primary)]">Pratinjau tabel</h2>
               {tabel && <span className="text-xs text-[var(--text-muted)]">(30 baris pertama)</span>}
             </div>
 
             {!tabel ? (
-              <div className="mt-4 flex min-h-[220px] items-center justify-center rounded-[var(--radius)] border border-dashed border-[var(--border)] text-sm text-[var(--text-muted)]">
+              <div className="mt-4 flex min-h-[220px] items-center justify-center rounded-[var(--radius-md)] border border-dashed border-[var(--border)] text-sm text-[var(--text-muted)]">
                 Belum ada data. Unggah berkas untuk melihat tabel.
               </div>
             ) : (
-              <div className="mt-4 overflow-auto rounded-[var(--radius)] border border-[var(--border)]">
+              <div className="mt-4 overflow-auto rounded-[var(--radius-md)] border border-[var(--border)]">
                 <table className="min-w-full border-collapse text-left text-xs">
                   {pratinjauKolom.length > 0 && (
-                    <thead className="bg-[var(--bg)] text-[var(--text)]">
+                    <thead className="bg-[var(--bg)] text-[var(--text-primary)]">
                       <tr>
                         {pratinjauKolom.map((h, i) => (
                           <th key={i} className="border-b border-[var(--border)] px-3 py-2 font-medium whitespace-nowrap">{h || `Kolom ${i + 1}`}</th>

@@ -144,7 +144,7 @@ export function DownloadPage() {
                   <img
                     src="/icon.svg"
                     alt="Ikon aplikasi in.torma"
-                    className="size-10 shrink-0 rounded-[10px] border border-[var(--border)] bg-[var(--bg)]"
+                    className="size-10 shrink-0 rounded-[8px] border border-[var(--border)] bg-[var(--bg)]"
                   />
                   <div>
                     <BrandLogo className="h-4 w-auto" />

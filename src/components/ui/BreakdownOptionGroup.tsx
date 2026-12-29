@@ -72,7 +72,7 @@ export function BreakdownOptionGroup({
       </div>
       <p
         className={`font-mono text-xs tabular-nums ${
-          total === 0 ? 'text-[var(--destructive)]' : 'text-[var(--text-muted)]'
+          total === 0 ? 'text-[var(--danger-fg)]' : 'text-[var(--text-muted)]'
         }`}
       >
         {total === 0 ? 'Isi minimal 1 pcs.' : `Total ${total} pcs (jumlah pesanan).`}

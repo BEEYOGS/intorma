@@ -561,7 +561,7 @@ export function AdminServicesPage() {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-xl">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-[var(--v2-elevation-floating)]">
             <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">
@@ -734,7 +734,7 @@ export function AdminServicesPage() {
             if (e.target === e.currentTarget) setInspectService(null);
           }}
         >
-          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-xl">
+          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-[var(--v2-elevation-floating)]">
             <div className="flex items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
               <div>
                 <h2 className="text-base font-semibold text-[var(--text-primary)]">

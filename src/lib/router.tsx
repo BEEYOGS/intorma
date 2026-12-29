@@ -21,8 +21,6 @@ interface LocationState {
 interface AppContextValue {
   location: LocationState;
   navigate: (to: string) => void;
-  theme: 'dark' | 'light';
-  toggleTheme: () => void;
   comfort: boolean;
   toggleComfort: () => void;
   bootstrap: BootstrapResponse;
@@ -50,9 +48,6 @@ function readLocation(): LocationState {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useState<LocationState>(() => readLocation());
-  const [theme, setTheme] = useState<'dark' | 'light'>(() =>
-    document.documentElement.classList.contains('dark') ? 'dark' : 'light',
-  );
   const [comfort, setComfort] = useState<boolean>(
     () => document.documentElement.getAttribute('data-comfort') === '1',
   );
@@ -161,25 +156,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, [navigate]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      if (next === 'dark') {
-        document.documentElement.classList.add('dark');
-      } else {
-        document.documentElement.classList.remove('dark');
-      }
-      const themeColor = document.querySelector('meta[name="theme-color"]');
-      if (themeColor) {
-        themeColor.setAttribute('content', next === 'dark' ? '#09090b' : '#fafafa');
-      }
-      try {
-        window.localStorage.setItem('intorma-theme', next);
-      } catch {}
-      return next;
-    });
-  }, []);
-
   const toggleComfort = useCallback(() => {
     setComfort((prev) => {
       const next = !prev;
@@ -244,8 +220,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         location,
         navigate,
-        theme,
-        toggleTheme,
         comfort,
         toggleComfort,
         bootstrap,

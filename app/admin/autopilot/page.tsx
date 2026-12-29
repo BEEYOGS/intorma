@@ -117,7 +117,7 @@ export default function AdminAutopilotPage() {
                 <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Janji Selesai Realistis</p>
                 <p className="mt-1 text-lg font-semibold text-[var(--accent)]">{sla.promiseLabel}</p>
               </div>
-              <span className={`font-mono text-xs font-semibold ${sla.confidence === 'KETAT' ? 'text-[var(--danger-fg)]' : sla.confidence === 'SEDANG' ? 'text-amber-400' : 'text-emerald-400'}`}>
+              <span className={`font-mono text-xs font-semibold ${sla.confidence === 'KETAT' ? 'text-[var(--danger-fg)]' : sla.confidence === 'SEDANG' ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>
                 {sla.confidence}
               </span>
             </div>
@@ -161,10 +161,10 @@ export default function AdminAutopilotPage() {
             <h2 className="text-base font-semibold">4. Proyeksi Kapasitas Mingguan</h2>
             <div className="grid grid-cols-6 gap-2 text-center">
               {forecast.days.map((d) => (
-                <div key={d.day} className={`rounded-md border p-2 ${d.needsOvertime ? 'border-amber-500/50 bg-amber-500/10' : 'border-[var(--border)] bg-[var(--bg)]'}`}>
+                <div key={d.day} className={`rounded-md border p-2 ${d.needsOvertime ? 'border-[var(--warning)]/50 bg-[var(--warning)]/10' : 'border-[var(--border)] bg-[var(--bg)]'}`}>
                   <p className="font-mono text-[10px] text-[var(--text-muted)]">{d.day}</p>
                   <p className="mt-1 font-mono text-sm font-semibold">{d.projectedOrders}</p>
-                  <p className={`font-mono text-[10px] ${d.needsOvertime ? 'text-amber-400' : 'text-emerald-400'}`}>{d.utilizationPercent}%</p>
+                  <p className={`font-mono text-[10px] ${d.needsOvertime ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>{d.utilizationPercent}%</p>
                 </div>
               ))}
             </div>
@@ -205,7 +205,7 @@ export default function AdminAutopilotPage() {
           <pre className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-xs leading-relaxed text-[var(--text-secondary)]">
             {digestText}
           </pre>
-          {sentNote && <p className="text-xs font-medium text-emerald-400">{sentNote}</p>}
+          {sentNote && <p className="text-xs font-medium text-[var(--success-fg)]">{sentNote}</p>}
         </section>
       </div>
     </NextAdminShell>

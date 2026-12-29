@@ -69,7 +69,7 @@ const CATEGORY_LABELS = Object.fromEntries(
 
 const PO_STATUS_CLASS: Record<PurchaseOrderStatus, string> = {
   draft: 'border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
-  dipesan: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] dark:text-[var(--accent)]',
+  dipesan: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/10 text-[var(--accent)] ',
   diterima: 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]',
   dibatalkan: 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger-fg)]',
 };
@@ -138,7 +138,7 @@ function DialogFrame({
       aria-label={title}
     >
       <div
-        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-xl border border-[var(--border)] bg-[var(--bg)] shadow-xl sm:rounded-lg ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
+        className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-lg border border-[var(--border)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)] sm:rounded-lg ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}
       >
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[var(--border)] bg-[var(--bg)] px-5 py-4">
           <div className="min-w-0">
@@ -1080,7 +1080,7 @@ export function AdminProcurementPage() {
               role="tab"
               aria-selected={tab === entry.key}
               onClick={() => setTab(entry.key)}
-              className={`comfort-target shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${tab === entry.key ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
+              className={`comfort-target shrink-0 rounded-md px-3 py-2 text-xs font-medium transition-colors cursor-pointer ${tab === entry.key ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
             >
               {entry.label}
               <span className="ml-1.5 font-mono text-[11px] text-[var(--text-muted)]">{entry.count}</span>
@@ -1247,7 +1247,7 @@ export function AdminProcurementPage() {
                             <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa nama kontak'}</p>
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${supplier.active ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]' : 'border-zinc-400/30 bg-zinc-500/10 text-zinc-500'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${supplier.active ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]' : 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text-muted)]'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
                       </div>
                       <dl className="mt-4 flex-1 space-y-1.5 text-xs">
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.wa || '-'}</dd></div>

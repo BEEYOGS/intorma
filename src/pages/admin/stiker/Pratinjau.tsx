@@ -189,7 +189,7 @@ export function Pratinjau({
   if (stickers.length === 0) {
     return (
       <section className="flex min-h-[420px] flex-col items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-6 text-center">
-        <div className="max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-sm">
+        <div className="max-w-md rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6 shadow-[var(--v2-elevation-raised)]">
           <span className="mx-auto flex size-12 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
             <FileSpreadsheet aria-hidden="true" className="size-6" />
           </span>
@@ -247,7 +247,7 @@ export function Pratinjau({
                 onClick={() => setTampilan('sheet')}
                 className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   tampilan === 'sheet'
-                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]'
+                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -260,7 +260,7 @@ export function Pratinjau({
                 onClick={() => setTampilan('cards')}
                 className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   tampilan === 'cards'
-                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-sm ring-1 ring-[var(--border)]'
+                    ? 'bg-[var(--bg)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)] ring-1 ring-[var(--border)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -442,7 +442,7 @@ export function Pratinjau({
           >
             <div className="flex min-w-0">
               <div
-                className="mx-auto shrink-0 overflow-hidden rounded-[2px] shadow-md ring-1 ring-black/10"
+                className="mx-auto shrink-0 overflow-hidden rounded-[2px] shadow-[var(--v2-elevation-floating)] ring-1 ring-black/10"
                 style={{ width: lebarSvgPx, height: tinggiSvgPx }}
               >
                 <svg

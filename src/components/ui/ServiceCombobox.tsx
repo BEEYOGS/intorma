@@ -52,7 +52,7 @@ const CATEGORY_META: Record<
   design: {
     title: 'Desain & Kreatif',
     shortBadge: 'Desain',
-    badgeClass: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
+    badgeClass: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/12 text-[var(--accent)] ',
     iconBoxClass: 'border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/8',
   },
   print: {
@@ -64,7 +64,7 @@ const CATEGORY_META: Record<
   other: {
     title: 'Konsultasi',
     shortBadge: 'Konsultasi',
-    badgeClass: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/12 text-[var(--accent)] dark:text-[var(--accent)]',
+    badgeClass: 'border-[var(--accent)]/30 bg-[image:var(--gradient-brand)]/12 text-[var(--accent)] ',
     iconBoxClass: 'border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/8',
   },
 };
@@ -259,7 +259,7 @@ export function ServiceCombobox({
           event.preventDefault();
           triggerRef.current?.focus();
         }}
-        className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.6)]"
+        className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] shadow-[var(--v2-elevation-floating)]"
       >
         <div id={listboxId} role="listbox" aria-label="Daftar layanan studio">
           {/* Search Bar & Category Filter */}

@@ -54,7 +54,7 @@ export function ConfirmationDialog({
       aria-modal="true"
       aria-labelledby={titleId}
     >
-      <div className="w-full max-w-md rounded-t-2xl border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-xl sm:rounded-lg sm:p-6">
+      <div className="w-full max-w-md rounded-t-lg border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--v2-elevation-floating)] sm:rounded-lg sm:p-6">
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)]/60 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">

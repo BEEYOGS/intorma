@@ -1,23 +1,15 @@
 /**
- * Penjaga palet aksen.
+ * Penjaga palet aksen — Obsidian Geist Nyx v2 (OpenCode Console Dark).
  *
- * Pemilik produk: "logika monokrome nya itu semuanya gak harus monochrome,
- * harus ada aksen warna juga, jangan hitam putih."
- *
- * Sebelum ini `--accent` adalah `#fafafa` (mode gelap) dan `#09090b` (mode
- * terang) — aksen yang secara harfiah hitam/putih, sehingga tidak ada satu pun
- * warna hangat di seluruh antarmuka. Tes ini mengunci dua hal:
- *
- *   1. Aksen benar-benar BERWARNA (chroma nyata), bukan netral.
- *   2. Teks di atas aksen tetap lolos WCAG AA 4.5:1.
- *
- * Nomor 2 bukan formalitas: aksen NyX UI (#fe500d) hanya 3.16:1 terhadap teks
- * PUTIH, tetapi 6.00:1 terhadap teks HITAM. Mengubah `--on-accent` menjadi putih
- * akan merusak keterbacaan semua tombol utama tanpa menghilangkan warna apa pun,
- * dan tanpa tes ini hal itu tidak akan tertangkap.
+ * Sistem v2 sengaja meninggalkan jingga v1:
+ *   - Tombol utama = permukaan kontras NETRAL (#dbdbdb -> #eeeeee) dengan tinta
+ *     gelap #161616. `--accent` karena itu netral (#dbdbdb), bukan jingga.
+ *   - Royal Blue (#3b5cf6) hanya untuk fokus, seleksi, dan kartu aksi bertumpuk.
+ *   - Warna semantik memakai pasangan fg/bg/border v2 yang lolos WCAG AA.
  *
  * Tes ini membaca `src/index.css` sebagai sumber kebenaran, bukan menyalin nilai
- * token — menyalin nilai akan membuat tes lulus walau CSS-nya berubah.
+ * token ke fixture terpisah. Kedua blok (`:root` dan `html.dark`) wajib identik
+ * karena aplikasi kini dark-only.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,7 +20,7 @@ const css = readFileSync(join(process.cwd(), 'src', 'index.css'), 'utf8');
 
 /**
  * Ambil blok `:root { ... }` atau `html.dark { ... }` beserta token di dalamnya.
- * Dicari per-blok karena `--accent` muncul dua kali dengan nilai berbeda.
+ * Dicari per-blok karena `--accent` muncul dua kali.
  */
 function blok(selektor: string): Record<string, string> {
   const awal = css.indexOf(`${selektor} {`);
@@ -43,7 +35,7 @@ function blok(selektor: string): Record<string, string> {
   return hasil;
 }
 
-const terang = blok(':root');
+const akar = blok(':root');
 const gelap = blok('html.dark');
 
 function hexKeRgb(hex: string): [number, number, number] {
@@ -85,23 +77,21 @@ function chroma(hex: string): number {
 
 for (const [nama, token] of [
   ['mode gelap', gelap],
-  ['mode terang', terang],
+  ['mode terang', akar],
 ] as const) {
-  test(`${nama}: aksen BERWARNA, bukan hitam/putih`, () => {
-    /*
-     * Ambang 40 dari 255 cukup untuk menolak semua netral (chroma 0) dan
-     * tetap menerima jingga apa pun yang benar-benar terlihat.
-     */
-    const c = chroma(token['--accent']);
-    assert.ok(
-      c >= 40,
-      `--accent ${token['--accent']} chroma hanya ${c}; sistem kembali monokrom`,
+  test(`${nama}: aksen adalah kontras netral v2 (#dbdbdb), bukan jingga`, () => {
+    assert.equal(
+      token['--accent'].toLowerCase(),
+      '#dbdbdb',
+      `--accent ${token['--accent']} harus #dbdbdb (permukaan kontras netral v2)`,
     );
-    const netralTerlarang = ['#fafafa', '#09090b', '#ffffff', '#000000'];
-    assert.ok(
-      !netralTerlarang.includes(token['--accent'].toLowerCase()),
-      `--accent ${token['--accent']} adalah netral — persis yang diminta dihapus`,
-    );
+    assert.equal(token['--on-accent'].toLowerCase(), '#161616');
+    assert.equal(token['--accent-hover'].toLowerCase(), '#eeeeee');
+    assert.ok(chroma(token['--accent']) === 0, '--accent v2 harus netral murni');
+    /* Tidak boleh ada sisa jingga v1 di token aksen. */
+    for (const jingga of ['#fe500d', '#f97316', '#ea580c', '#c2410c']) {
+      assert.notEqual(token['--accent'].toLowerCase(), jingga);
+    }
   });
 
   test(`${nama}: teks di atas aksen lolos WCAG AA 4.5:1`, () => {
@@ -121,29 +111,57 @@ for (const [nama, token] of [
   });
 }
 
-test('kedua mode memakai keluarga hue yang sama (bukan dua merek berbeda)', () => {
-  /*
-   * Jingga terang dan jingga pekat harus tetap satu keluarga: kanal R dominan.
-   * Bila suatu saat mode terang jadi biru, tes ini menangkapnya.
-   */
-  for (const [nama, token] of [
-    ['gelap', gelap],
-    ['terang', terang],
-  ] as const) {
-    const [r, g, b] = hexKeRgb(token['--accent']);
-    assert.ok(r > g && g > b, `${nama}: ${token['--accent']} bukan jingga (R>G>B)`);
+test('kedua mode memakai token dark v2 yang identik (dark-only)', () => {
+  for (const kunci of Object.keys(akar)) {
+    if (!kunci.startsWith('--v2-') && !kunci.startsWith('--radius-')) continue;
+    assert.equal(akar[kunci], gelap[kunci], `${kunci} berbeda antara :root dan html.dark`);
+  }
+  assert.equal(akar['--bg'], '#111111');
+  assert.equal(gelap['--bg'], '#111111');
+  assert.equal(akar['--bg-subtle'], '#080808');
+  assert.equal(gelap['--bg-subtle'], '#080808');
+});
+
+test('Royal Blue v2 (#3b5cf6) lolos kontras dengan teks putih', () => {
+  assert.equal(gelap['--v2-bg-accent'], '#3b5cf6');
+  assert.equal(gelap['--v2-bg-accent-hover'], '#2c47c8');
+  assert.ok(
+    kontras('#ffffff', gelap['--v2-bg-accent']) >= 4.5,
+    `teks putih di atas Royal Blue hanya ${kontras('#ffffff', gelap['--v2-bg-accent']).toFixed(2)}:1`,
+  );
+});
+
+test('token semantik v2 memenuhi WCAG AA di atas latar masing-masing', () => {
+  const pasangan: Array<[string, string, string]> = [
+    ['success-fg', '--v2-success-fg', '--v2-success-bg'],
+    ['warning-fg', '--v2-warning-fg', '--v2-warning-bg'],
+    ['danger-fg', '--v2-danger-fg', '--v2-danger-bg'],
+    ['info-fg', '--v2-info-fg', '--v2-info-bg'],
+    ['text-base', '--v2-text-base', '--v2-bg-base'],
+    ['text-muted', '--v2-text-muted', '--v2-bg-base'],
+    ['text-faint', '--v2-text-faint', '--v2-bg-base'],
+    ['text-accent', '--v2-text-accent', '--v2-bg-deep'],
+  ];
+  for (const [label, fg, bg] of pasangan) {
+    const rasio = kontras(gelap[fg], gelap[bg]);
+    assert.ok(rasio >= 4.5, `${label}: ${gelap[fg]} di atas ${gelap[bg]} hanya ${rasio.toFixed(2)}:1`);
   }
 });
 
 test('latar gelap tetap gelap — hitam tetap dasar', () => {
-  const [r, g, b] = hexKeRgb(gelap['--bg']);
-  assert.ok(r < 30 && g < 30 && b < 30, `--bg ${gelap['--bg']} bukan latar gelap`);
+  for (const [nama, token] of [
+    ['gelap', gelap],
+    ['terang', akar],
+  ] as const) {
+    const [r, g, b] = hexKeRgb(token['--bg']);
+    assert.ok(r < 30 && g < 30 && b < 30, `${nama}: --bg ${token['--bg']} bukan latar gelap`);
+  }
 });
 
 test('kontras teks utama dipertahankan', () => {
   for (const [nama, token] of [
     ['gelap', gelap],
-    ['terang', terang],
+    ['terang', akar],
   ] as const) {
     const rasio = kontras(token['--text-primary'], token['--bg']);
     assert.ok(rasio >= 7, `${nama}: teks utama hanya ${rasio.toFixed(2)}:1`);
@@ -152,46 +170,36 @@ test('kontras teks utama dipertahankan', () => {
 
 /**
  * Tabel kontras SELURUH pasangan token, bukan hanya aksen.
- *
- * Ditemukan lewat pengukuran: pada mode TERANG, `--success` `#059669` hanya
- * 3.77:1 dan `--warning` `#d97706` hanya 3.19:1 terhadap `--on-status` —
- * keduanya GAGAL WCAG AA. Yang pertama merusak tulisan di kepala tangga status
- * pesanan (`OrderStatusTree.tsx:29`) dan penanda langkah yang sudah selesai
- * (`ProductionChecklist.tsx:199`, `ProductionProgressCard.tsx:79`); yang kedua
- * merusak penanda status siap (`ServiceCombobox.tsx:34`).
- *
- * Mode gelap lolos semua (10.24:1 dan 11.79:1) — cacatnya khas mode terang,
- * jadi menguji satu mode saja tidak cukup.
  */
-const PASANGAN_WAJIB: ReadonlyArray<[fgbg: string, fg: string, bg: string, min: number]> = [
-  ['teks utama', '--text-primary', '--bg', 7],
-  ['teks sekunder', '--text-secondary', '--bg', 4.5],
-  ['teks redup', '--text-muted', '--bg', 4.5],
-  ['teks di atas aksen', '--on-accent', '--accent', 4.5],
-  ['teks di atas status sukses', '--on-status', '--success', 4.5],
-  ['teks di atas status bahaya', '--on-status', '--danger', 4.5],
-  ['teks di atas status siap', '--on-status', '--warning', 4.5],
-  ['teks di atas status info', '--on-status', '--info', 4.5],
-  ['label sukses di atas latar', '--success-fg', '--bg', 4.5],
-  ['label bahaya di atas latar', '--danger-fg', '--bg', 4.5],
-  ['label siap di atas latar', '--warning-fg', '--bg', 4.5],
-  ['label info di atas latar', '--info-fg', '--bg', 4.5],
+const PASANGAN_WAJIB: ReadonlyArray<[fg: string, bg: string, min: number]> = [
+  ['--text-primary', '--bg', 7],
+  ['--text-secondary', '--bg', 4.5],
+  ['--text-muted', '--bg', 4.5],
+  ['--on-accent', '--accent', 4.5],
+  ['--on-status', '--success', 4.5],
+  ['--on-status', '--danger', 4.5],
+  ['--on-status', '--warning', 4.5],
+  ['--on-status', '--info', 4.5],
+  ['--success-fg', '--bg', 4.5],
+  ['--danger-fg', '--bg', 4.5],
+  ['--warning-fg', '--bg', 4.5],
+  ['--info-fg', '--bg', 4.5],
 ];
 
 for (const [nama, token] of [
   ['gelap', gelap],
-  ['terang', terang],
+  ['terang', akar],
 ] as const) {
   test(`mode ${nama}: setiap pasangan token teks/latar lolos WCAG AA`, () => {
     const gagal: string[] = [];
-    for (const [label, fg, bg, min] of PASANGAN_WAJIB) {
+    for (const [fg, bg, min] of PASANGAN_WAJIB) {
       const warnaFg = token[fg];
       const warnaBg = token[bg];
       assert.ok(warnaFg, `${nama}: token ${fg} tidak ada`);
       assert.ok(warnaBg, `${nama}: token ${bg} tidak ada`);
       const rasio = kontras(warnaFg, warnaBg);
       if (rasio < min) {
-        gagal.push(`${label}: ${warnaFg} di atas ${warnaBg} = ${rasio.toFixed(2)}:1 (min ${min})`);
+        gagal.push(`${fg} di atas ${bg}: ${warnaFg} / ${warnaBg} = ${rasio.toFixed(2)}:1 (min ${min})`);
       }
     }
     assert.deepEqual(gagal, [], `mode ${nama} punya kontras gagal:\n  ${gagal.join('\n  ')}`);

@@ -65,7 +65,7 @@ export default function AdminWaParserPage() {
                 className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]"
               />
             </label>
-            <p className={`font-mono text-xs font-semibold ${sla.overdue ? 'text-[var(--danger-fg)]' : sla.urgent ? 'text-amber-400' : 'text-emerald-400'}`}>
+            <p className={`font-mono text-xs font-semibold ${sla.overdue ? 'text-[var(--danger-fg)]' : sla.urgent ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>
               Status SLA: {sla.label}
             </p>
           </section>

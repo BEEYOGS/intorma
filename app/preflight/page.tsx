@@ -78,13 +78,13 @@ export default function PreflightPage() {
           <div className="flex flex-col justify-center gap-4 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-6">
             <div className="flex items-center gap-2">
               {ok ? (
-                <CheckCircle2 className="size-5 text-emerald-400" aria-hidden="true" />
+                <CheckCircle2 className="size-5 text-[var(--success-fg)]" aria-hidden="true" />
               ) : (
-                <AlertTriangle className={`size-5 ${warn ? 'text-amber-400' : 'text-[var(--danger-fg)]'}`} aria-hidden="true" />
+                <AlertTriangle className={`size-5 ${warn ? 'text-[var(--warning-fg)]' : 'text-[var(--danger-fg)]'}`} aria-hidden="true" />
               )}
               <span
                 className={`font-mono text-sm font-semibold ${
-                  ok ? 'text-emerald-400' : warn ? 'text-amber-400' : 'text-[var(--danger-fg)]'
+                  ok ? 'text-[var(--success-fg)]' : warn ? 'text-[var(--warning-fg)]' : 'text-[var(--danger-fg)]'
                 }`}
               >
                 {result.grade.replace('_', ' ')}

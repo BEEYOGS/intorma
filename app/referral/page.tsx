@@ -55,7 +55,7 @@ export default function ReferralPage() {
           <div className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
             <div>
               <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Bonus Pengajak</p>
-              <p className="mt-1 font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-semibold text-[var(--success-fg)] tabular-nums">
                 {rupiah(reward.referrerBonus)}
               </p>
             </div>

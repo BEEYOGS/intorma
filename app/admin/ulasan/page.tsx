@@ -132,7 +132,7 @@ export default function AdminUlasanPage() {
         </div>
         <div className="card p-4">
           <p className="font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">Kepuasan (4–5★)</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-emerald-400 tabular-nums">{satisfactionPct}%</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-[var(--success-fg)] tabular-nums">{satisfactionPct}%</p>
           <p className="mt-0.5 text-xs text-[var(--text-muted)]">Rasio ulasan positif</p>
         </div>
         <div className="card p-4">
@@ -183,7 +183,7 @@ export default function AdminUlasanPage() {
       </div>
 
       {error && <p className="text-xs text-[var(--danger-fg)]">{error}</p>}
-      {notice && <p className="text-xs text-emerald-400">{notice}</p>}
+      {notice && <p className="text-xs text-[var(--success-fg)]">{notice}</p>}
 
       {loading ? (
         <p className="text-sm text-[var(--text-muted)]">Memuat ulasan…</p>

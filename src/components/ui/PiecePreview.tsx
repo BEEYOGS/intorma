@@ -52,7 +52,7 @@ export function PiecePreview({ qty, unit, presets, onPick }: PiecePreviewProps) 
         {Array.from({ length: shown }, (_, i) => (
           <span
             key={i}
-            className="size-3 rounded-[3px] bg-gradient-to-br from-[var(--text-primary)] to-[var(--text-secondary)] transition-transform duration-300"
+            className="size-3 rounded-xs bg-gradient-to-br from-[var(--text-primary)] to-[var(--text-secondary)] transition-transform duration-300"
           />
         ))}
         {rest > 0 && (

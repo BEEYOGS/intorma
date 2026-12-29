@@ -514,7 +514,7 @@ export function OrderPage() {
               {/* Left Form Column */}
               <div className="lg:col-span-7 space-y-6">
                 {selectedBundle && (
-                  <div className="relative overflow-hidden rounded-2xl rounded-bl-none border border-[var(--accent)]/60 bg-[#0b0b0f] p-5 text-zinc-100">
+                  <div className="relative overflow-hidden rounded-lg border border-[var(--accent)]/60 bg-[var(--surface)] p-5 text-[var(--text-primary)]">
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)] to-transparent"
@@ -524,13 +524,13 @@ export function OrderPage() {
                         <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent)]">
                           Paket dipilih · Hemat {selectedBundle.quote.savingsPercent}%
                         </p>
-                        <h3 className="mt-1 font-display text-lg font-semibold tracking-tight text-white">
+                        <h3 className="mt-1 font-display text-lg font-semibold tracking-tight text-[var(--text-primary)]">
                           {selectedBundle.pkg.name}
                         </h3>
-                        <p className="mt-0.5 text-xs text-zinc-400">{selectedBundle.pkg.tagline}</p>
+                        <p className="mt-0.5 text-xs text-[var(--text-muted)]">{selectedBundle.pkg.tagline}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-mono text-[11px] tabular-nums text-zinc-500 line-through">
+                        <p className="font-mono text-[11px] tabular-nums text-[var(--text-muted)] line-through">
                           {rupiah(selectedBundle.quote.normalTotal)}
                         </p>
                         <p className="font-display text-xl font-bold tabular-nums text-[var(--accent)]">
@@ -538,21 +538,21 @@ export function OrderPage() {
                         </p>
                       </div>
                     </div>
-                    <ul className="mt-3 flex flex-wrap gap-2 border-t border-white/[0.08] pt-3">
+                    <ul className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
                       {selectedBundle.pkg.items.map((item) => (
                         <li
                           key={item.label}
-                          className="rounded-md rounded-bl-none border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-zinc-200"
+                          className="rounded-md border border-[var(--border)] bg-[var(--v2-bg-button-neutral)] px-2.5 py-1 text-[11px] text-[var(--text-primary)]"
                         >
                           {item.label}
                         </li>
                       ))}
                     </ul>
-                    <div className="mt-3 flex items-center justify-between text-[11px] text-zinc-400">
-                      <span>Hemat <strong className="text-white">{rupiah(selectedBundle.quote.discountAmount)}</strong> dibanding pesan satuan.</span>
+                    <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <span>Hemat <strong className="text-[var(--text-primary)]">{rupiah(selectedBundle.quote.discountAmount)}</strong> dibanding pesan satuan.</span>
                       <AppLink
                         href={'/order?layanan=' + encodeURIComponent(serviceId)}
-                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-400 hover:text-white"
+                        className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       >
                         Lepas paket
                       </AppLink>
@@ -561,7 +561,7 @@ export function OrderPage() {
                 )}
 
                 {/* Step 1: Service & Specs */}
-                <section id="order-spec" tabIndex={-1} className="card space-y-5 rounded-xl rounded-bl-none p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
+                <section id="order-spec" tabIndex={-1} className="card space-y-5 rounded-lg p-5 md:p-6 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/25">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
                     <h2 className="font-display text-base font-semibold">
                       01. Layanan &amp; Spesifikasi
@@ -1102,7 +1102,7 @@ export function OrderPage() {
       {/* Sticky Mobile Total & Submit Bar */}
       <div
         data-testid="order-mobile-cta-bar"
-        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl shadow-[0_-6px_20px_rgba(0,0,0,0.08)] md:hidden"
+        className="no-print fixed inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom,0px))] z-30 border-t border-[var(--border)] bg-[var(--bg)]/95 px-4 py-2.5 backdrop-blur-xl md:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
           <div className="min-w-0">

@@ -21,6 +21,7 @@ import { formatWaDisplay, waHref } from '../../lib/format';
 import { Header } from '../../components/layout/Header';
 import { Footer } from '../../components/layout/Footer';
 import { BundleShowcase } from '../../components/ui/BundleShowcase';
+import { StackedActionCard } from '../../components/ui/StackedActionCard';
 import { ServiceIllustration } from '../../components/ui/ServiceIllustration';
 const BcaBankCard = lazy(() =>
   import('../../components/ui/BcaBankCard').then((m) => ({ default: m.BcaBankCard })),
@@ -196,7 +197,7 @@ export function HomePage() {
         <section className="relative isolate overflow-hidden border-b border-[var(--border)] bg-[var(--bg)]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-40 dark:opacity-20"
+            className="pointer-events-none absolute inset-0 opacity-40 "
             style={{
               backgroundImage:
                 'linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)',
@@ -233,7 +234,7 @@ export function HomePage() {
                 <form
                   role="search"
                   onSubmit={submitSearch}
-                  className="mt-5 flex w-full max-w-lg items-center gap-2 rounded-xl rounded-bl-none border border-white/[0.12] bg-[#0a0a0d] p-1.5 shadow-[var(--shadow-sm)] transition-colors focus-within:border-[var(--accent)] sm:mt-7"
+                  className="mt-5 flex w-full max-w-lg items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] p-1.5 shadow-[var(--v2-elevation-input)] transition-colors focus-within:border-[var(--accent)] sm:mt-7"
                 >
                   <Search aria-hidden="true" className="ml-2.5 size-4 shrink-0 text-[var(--text-muted)]" />
                   <input
@@ -246,7 +247,7 @@ export function HomePage() {
                   />
                   <button
                     type="submit"
-                    className="inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg rounded-bl-none bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90"
+                    className="inline-flex min-h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90"
                   >
                     Cari
                   </button>
@@ -255,7 +256,7 @@ export function HomePage() {
                 <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-6">
                   <AppLink
                     href="/order"
-                    className="inline-flex min-h-10 items-center gap-2 rounded-lg rounded-bl-none border border-white/15 bg-white/[0.04] px-4 text-xs font-semibold text-zinc-100 transition-colors hover:border-[var(--accent)]/60 hover:bg-white/[0.08]"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--v2-bg-button-neutral)] px-4 text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]/60 hover:bg-[var(--v2-bg-button-neutral-hover)]"
                   >
                     Mulai pesan
                     <ArrowRight aria-hidden="true" className="size-4" />
@@ -301,7 +302,7 @@ export function HomePage() {
               <div className="lg:col-span-6">
                 {activeHeroService && (
                   <BlurFade delay={0.06}>
-                    <article className="relative isolate overflow-hidden rounded-2xl rounded-bl-none border border-white/[0.1] bg-[#08080b] text-zinc-100 shadow-[0_24px_80px_rgba(0,0,0,0.55)]">
+                    <article className="relative isolate overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] shadow-[var(--v2-elevation-raised)]">
                       {/* Signature Nyx top spotlight beam */}
                       <div
                         aria-hidden="true"
@@ -309,7 +310,7 @@ export function HomePage() {
                       />
                       <div
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(249,115,22,0.12),transparent_70%)]"
+                        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.06),transparent_70%)]"
                       />
                       <div
                         aria-hidden="true"
@@ -324,10 +325,10 @@ export function HomePage() {
 
                       <div className="relative flex flex-col justify-between p-5 sm:p-7">
                         {/* Top Bar + Interactive Service Switcher Tabs */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
                           <div className="flex items-center gap-2">
                             <span className="size-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-zinc-400">
+                            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[var(--text-muted)]">
                               Layanan unggulan
                             </p>
                           </div>
@@ -348,10 +349,10 @@ export function HomePage() {
                                   aria-label={'Pratinjau ' + label}
                                   aria-selected={active}
                                   onClick={() => setHeroIdx(index)}
-                                  className={`min-h-8 cursor-pointer rounded-md rounded-bl-none border px-2.5 font-mono text-[10px] font-medium transition-colors ${
+                                  className={`min-h-8 cursor-pointer rounded-md border px-2.5 font-mono text-[10px] font-medium transition-colors ${
                                     active
-                                      ? 'border-[var(--accent)]/60 bg-[var(--accent)]/15 text-white'
-                                      : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-zinc-200'
+                                      ? 'border-[var(--accent)]/60 bg-[var(--accent)]/15 text-[var(--text-primary)]'
+                                      : 'border-[var(--border)] bg-[var(--v2-bg-button-neutral)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
                                   }`}
                                 >
                                   0{index + 1} · {label}
@@ -363,40 +364,40 @@ export function HomePage() {
 
                         {/* Clear Service Info (No confusing abstract box!) */}
                         <div className="py-6 sm:py-8">
-                          <div className="inline-flex items-center gap-2 rounded-md rounded-bl-none border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-300">
+                          <div className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--v2-bg-button-neutral)] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-secondary)]">
                             <activeCategory.icon aria-hidden="true" className="size-3.5 text-[var(--accent)]" />
                             <span>{activeCategory.label}</span>
-                            <span className="text-zinc-600">·</span>
-                            <span className="text-zinc-400">± {activeHeroService.days} hari</span>
+                            <span className="text-[var(--text-muted)]">·</span>
+                            <span className="text-[var(--text-muted)]">± {activeHeroService.days} hari</span>
                           </div>
 
-                          <h2 className="mt-4 font-display text-2xl font-medium tracking-[-0.035em] text-white sm:text-[2rem] sm:leading-tight">
+                          <h2 className="mt-4 font-display text-2xl font-medium tracking-[-0.035em] text-[var(--text-primary)] sm:text-[2rem] sm:leading-tight">
                             {activeHeroService.name}
                           </h2>
-                          <p className="mt-2 max-w-md text-sm leading-relaxed text-zinc-400">
+                          <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-muted)]">
                             {activeHeroService.blurb || 'Desain rapi, spesifikasi transparan, dan file produksi siap cetak di studio Singkawang.'}
                           </p>
 
                           {/* 3-Column Hairline Spec Grid */}
-                          <div className="mt-6 grid grid-cols-3 divide-x divide-white/[0.08] overflow-hidden rounded-lg rounded-bl-none border border-white/[0.08] bg-white/[0.02]">
+                          <div className="mt-6 grid grid-cols-3 divide-x divide-[var(--border)] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--v2-bg-button-neutral)]">
                             <div className="p-3 sm:p-4">
-                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-500">
+                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                                 Harga mulai
                               </p>
-                              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-white sm:text-sm">
+                              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)] sm:text-sm">
                                 {priceLabel(activeHeroService).replace(/^Mulai\s+/i, '')}
                               </p>
                             </div>
                             <div className="p-3 sm:p-4">
-                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-500">
+                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                                 Estimasi
                               </p>
-                              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-white sm:text-sm">
+                              <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-[var(--text-primary)] sm:text-sm">
                                 ± {activeHeroService.days} hari
                               </p>
                             </div>
                             <div className="p-3 sm:p-4">
-                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-zinc-500">
+                              <p className="font-mono text-[9px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                                 Standar file
                               </p>
                               <p className="mt-1 font-mono text-xs font-semibold text-[var(--accent)] sm:text-sm">
@@ -406,32 +407,32 @@ export function HomePage() {
                           </div>
 
                           {/* CMYK Studio Bar + Key Guarantees */}
-                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                             <span className="inline-flex items-center gap-1.5 font-mono text-[10px]">
                               <span className="size-2 rounded-full bg-cyan-400" aria-hidden="true" />
                               <span className="size-2 rounded-full bg-pink-500" aria-hidden="true" />
                               <span className="size-2 rounded-full bg-yellow-400" aria-hidden="true" />
-                              <span className="size-2 rounded-full bg-zinc-400" aria-hidden="true" />
-                              <span className="ml-1 uppercase tracking-[0.1em] text-zinc-500">Siap cetak studio</span>
+                              <span className="size-2 rounded-full bg-[var(--text-muted)]" aria-hidden="true" />
+                              <span className="ml-1 uppercase tracking-[0.1em] text-[var(--text-muted)]">Siap cetak studio</span>
                             </span>
-                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">
+                            <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--text-muted)]">
                               Preview ACC · Garansi revisi
                             </span>
                           </div>
                         </div>
 
                         {/* Clear Action Bar */}
-                        <div className="flex flex-wrap items-center gap-2.5 border-t border-white/[0.08] pt-4">
+                        <div className="flex flex-wrap items-center gap-2.5 border-t border-[var(--border)] pt-4">
                           <AppLink
                             href={'/order?layanan=' + encodeURIComponent(activeHeroService.id)}
-                            className="inline-flex min-h-11 flex-1 items-center justify-between rounded-lg rounded-bl-none bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 sm:text-sm"
+                            className="inline-flex min-h-11 flex-1 items-center justify-between rounded-lg bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90 sm:text-sm"
                           >
                             <span>Pesan layanan ini</span>
                             <ArrowUpRight aria-hidden="true" className="size-4" />
                           </AppLink>
                           <AppLink
                             href="/kalkulator"
-                            className="inline-flex min-h-11 items-center justify-center rounded-lg rounded-bl-none border border-white/15 bg-white/[0.04] px-4 text-xs font-medium text-zinc-200 transition-colors hover:border-[var(--accent)]/60 hover:bg-white/[0.08] sm:text-sm"
+                            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--v2-bg-button-neutral)] px-4 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--accent)]/60 hover:bg-[var(--v2-bg-button-neutral-hover)] sm:text-sm"
                           >
                             Kalkulator
                           </AppLink>
@@ -451,10 +452,10 @@ export function HomePage() {
                   <li key={action.href}>
                     <AppLink
                       href={action.href}
-                      className="group flex h-full items-center gap-3 rounded-xl rounded-bl-none border border-white/[0.1] bg-[#08080b] p-3 transition-all hover:border-[var(--accent)]/60 hover:bg-[#0d0d11] sm:p-4"
+                      className="group flex h-full items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 transition-all hover:border-[var(--accent)]/60 hover:bg-[var(--surface-hover)] sm:p-4"
                     >
                       <span
-                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg rounded-bl-none"
+                        className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg "
                         style={{ background: action.soft, color: action.color }}
                       >
                         <Icon aria-hidden="true" className="size-4" />
@@ -738,7 +739,7 @@ export function HomePage() {
                 className="pointer-events-none absolute -inset-12 -z-10 rounded-full opacity-70 blur-3xl"
                 style={{
                   background:
-                    'radial-gradient(circle, rgba(254, 80, 13, 0.22) 0%, transparent 70%)',
+                    'radial-gradient(circle, rgba(255, 255, 255, 0.07) 0%, transparent 70%)',
                 }}
               />
               <Suspense fallback={<div className="bca-card-slot" aria-hidden="true" />}>
@@ -874,17 +875,16 @@ export function HomePage() {
             <p className="lede mx-auto mt-4 max-w-xl">
               Pilih layanan, atur spesifikasi, dan lihat estimasi biaya dalam hitungan menit.
             </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <AppLink href="/order" className="btn btn-primary btn-lg">
-                <span className="inline-flex items-center gap-2">
-                  Mulai pesan
-                  <ArrowRight aria-hidden="true" className="size-4" />
-                </span>
-              </AppLink>
-              <AppLink href="/katalog" className="btn btn-outline btn-lg">
-                Lihat katalog
-              </AppLink>
-            </div>
+            <StackedActionCard
+              className="mx-auto mt-8 max-w-md text-left"
+              title="Fokus hari ini"
+              subtitle="Mulai dari langkah yang paling dekat dengan kebutuhan cetakmu."
+              actions={[
+                { href: '/order', label: 'Mulai pesan sekarang', meta: 'Order' },
+                { href: '/katalog', label: 'Lihat katalog layanan', meta: 'Katalog' },
+                { href: '/kalkulator', label: 'Hitung estimasi cetak', meta: 'Hitung' },
+              ]}
+            />
             <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
               {services.length} layanan · {minDays}–7 hari kerja · Garansi revisi
             </p>

@@ -250,7 +250,7 @@ export function AdminAbsenPage() {
       }
     >
       <div className="mx-auto max-w-2xl space-y-5">
-        <section className="relative overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-5 sm:p-6">
+        <section className="relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 sm:p-6">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/80 to-transparent"
@@ -276,22 +276,22 @@ export function AdminAbsenPage() {
           </div>
 
           {notice && (
-            <p role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--success)]/40 bg-[var(--success)]/10 px-3.5 py-2.5 text-xs text-[var(--success-fg)]">
+            <p role="status" className="mt-4 flex items-center gap-2 rounded-lg border border-[var(--success)]/40 bg-[var(--success)]/10 px-3.5 py-2.5 text-xs text-[var(--success-fg)]">
               <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
               {notice}
             </p>
           )}
           {error && (
-            <p role="alert" className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger-fg)]">
+            <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger-fg)]">
               <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
               {error}
             </p>
           )}
 
           {loading && !data ? (
-            <div className="mt-5 h-24 animate-pulse rounded-xl bg-[var(--bg-subtle)]" />
+            <div className="mt-5 h-24 animate-pulse rounded-lg bg-[var(--bg-subtle)]" />
           ) : !data?.linked || !data.employee ? (
-            <div className="mt-5 space-y-3 rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 text-xs">
+            <div className="mt-5 space-y-3 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 text-xs">
               <p className="font-semibold text-[var(--text-primary)]">
                 Akun login ini belum ditautkan ke data karyawan.
               </p>
@@ -308,7 +308,7 @@ export function AdminAbsenPage() {
           ) : (
             <div className="mt-5 space-y-4">
               <div className="grid gap-2.5 sm:grid-cols-2">
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs">
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs">
                   <p className="font-semibold text-[var(--text-primary)]">
                     {data.employee.full_name} <span className="font-mono font-normal text-[var(--text-muted)]">· {data.employee.employee_code}</span>
                   </p>
@@ -316,7 +316,7 @@ export function AdminAbsenPage() {
                     {data.employee.position_title || 'Staf'} · {data.employee.department || 'Operasional'}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs">
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-xs">
                   <p className="flex justify-between gap-2">
                     <span className="text-[var(--text-muted)]">Istirahat hari ini</span>
                     <strong className={`font-mono ${summary.breakOverMinutes > 0 ? 'text-[var(--warning-fg)]' : 'text-[var(--text-primary)]'}`}>
@@ -335,7 +335,7 @@ export function AdminAbsenPage() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Catatan singkat (opsional, mis. tunda istirahat karena kejar SPK / kendala)"
                 maxLength={200}
-                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+                className="min-h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-xs focus:border-[var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
               />
 
               {status === 'sudah_masuk' ? (
@@ -344,7 +344,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('break_start')}
-                    className="min-h-14 cursor-pointer rounded-xl border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-5 text-sm font-semibold text-[var(--warning-fg)] transition-opacity disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--warning)]/50 bg-[var(--warning)]/10 px-5 text-sm font-semibold text-[var(--warning-fg)] transition-opacity disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Mulai Istirahat'}
                   </button>
@@ -352,7 +352,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('clock_out')}
-                    className="min-h-14 cursor-pointer rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Absen Pulang Kerja'}
                   </button>
@@ -363,7 +363,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('break_end')}
-                    className="min-h-14 cursor-pointer rounded-xl bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--on-accent)] disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Selesai Istirahat'}
                   </button>
@@ -371,7 +371,7 @@ export function AdminAbsenPage() {
                     type="button"
                     disabled={busy}
                     onClick={() => void clock('clock_out')}
-                    className="min-h-14 cursor-pointer rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
+                    className="min-h-14 cursor-pointer rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] px-5 text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
                   >
                     {busy ? 'Menyimpan…' : 'Absen Pulang Kerja'}
                   </button>
@@ -381,14 +381,14 @@ export function AdminAbsenPage() {
                   type="button"
                   disabled={busy}
                   onClick={() => void clock('clock_in')}
-                  className="min-h-14 w-full cursor-pointer rounded-xl bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--on-accent)] transition-opacity disabled:opacity-60"
+                  className="min-h-14 w-full cursor-pointer rounded-lg bg-[var(--accent)] px-6 text-sm font-semibold text-[var(--on-accent)] transition-opacity disabled:opacity-60"
                 >
                   {busy ? 'Menyimpan…' : 'Absen Masuk Kerja'}
                 </button>
               ) : (
                 <div
                   role="status"
-                  className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-[var(--info)]/40 bg-[var(--info)]/10 px-5 text-center text-sm font-semibold text-[var(--info-fg)]"
+                  className="flex min-h-14 items-center justify-center gap-2 rounded-lg border border-[var(--info)]/40 bg-[var(--info)]/10 px-5 text-center text-sm font-semibold text-[var(--info-fg)]"
                 >
                   <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                   Absensi hari ini selesai — absen masuk hanya sekali per hari kerja.
@@ -402,7 +402,7 @@ export function AdminAbsenPage() {
         </section>
 
         {data?.linked && (
-          <section className="overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d]">
+          <section className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
             <button
               type="button"
               aria-expanded={showAdj}
@@ -448,7 +448,7 @@ export function AdminAbsenPage() {
         )}
 
         {data?.linked && (
-          <section className="space-y-3 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-5 text-xs">
+          <section className="space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-5 text-xs">
             <h2 className="text-sm font-semibold">Riwayat Kehadiran Saya</h2>
             {(data.events ?? []).length === 0 ? (
               <p className="text-[var(--text-muted)]">Belum ada catatan kehadiran.</p>

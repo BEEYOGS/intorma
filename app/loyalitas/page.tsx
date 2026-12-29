@@ -76,7 +76,7 @@ export default function LoyalitasPage() {
             </div>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
               <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Nilai Tukar Diskon</p>
-              <p className="mt-1 font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
+              <p className="mt-1 font-mono text-2xl font-semibold text-[var(--success-fg)] tabular-nums">
                 {rupiah(loyalty.redeemableRupiah)}
               </p>
             </div>

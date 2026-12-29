@@ -63,7 +63,7 @@ export default function AdminKeuanganPage() {
               <p className="mt-1 font-mono text-xl font-semibold text-[var(--accent)] tabular-nums">{rupiah(exp.netProfit)}</p>
             </div>
             <div className="col-span-2 border-t border-[var(--border)] pt-3 text-sm">
-              <span className={`font-mono font-semibold ${exp.health === 'SEHAT' ? 'text-emerald-400' : exp.health === 'WASPADA' ? 'text-amber-400' : 'text-[var(--danger-fg)]'}`}>
+              <span className={`font-mono font-semibold ${exp.health === 'SEHAT' ? 'text-[var(--success-fg)]' : exp.health === 'WASPADA' ? 'text-[var(--warning-fg)]' : 'text-[var(--danger-fg)]'}`}>
                 {exp.health} · Net Margin {exp.netMarginPercent}%
               </span>
             </div>
@@ -79,7 +79,7 @@ export default function AdminKeuanganPage() {
             </div>
             <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
               <span className="font-mono text-sm">Cukup untuk <strong>{doi.daysLeft} hari</strong></span>
-              <span className={`font-mono text-sm font-semibold ${doi.alert === 'KRITIS' ? 'text-[var(--danger-fg)]' : doi.alert === 'SIAGA' ? 'text-amber-400' : 'text-emerald-400'}`}>{doi.alert}</span>
+              <span className={`font-mono text-sm font-semibold ${doi.alert === 'KRITIS' ? 'text-[var(--danger-fg)]' : doi.alert === 'SIAGA' ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>{doi.alert}</span>
             </div>
           </section>
 
@@ -107,7 +107,7 @@ export default function AdminKeuanganPage() {
               <div><span className="mb-1 block text-xs text-[var(--text-muted)]">Arah Serat</span><Select aria-label="Arah serat" value={grainAxis} onChange={(e) => setGrainAxis(e.target.value as 'width' | 'height')}><option value="height">Vertikal (Tinggi)</option><option value="width">Horizontal (Lebar)</option></Select></div>
               <div><span className="mb-1 block text-xs text-[var(--text-muted)]">Arah Lipat</span><Select aria-label="Arah lipat" value={foldAxis} onChange={(e) => setFoldAxis(e.target.value as 'width' | 'height')}><option value="height">Vertikal (Tinggi)</option><option value="width">Horizontal (Lebar)</option></Select></div>
             </div>
-            <p className={`text-xs font-medium ${grain.aligned ? 'text-emerald-400' : 'text-amber-400'}`}>{grain.advice}</p>
+            <p className={`text-xs font-medium ${grain.aligned ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'}`}>{grain.advice}</p>
           </section>
 
           <section className="card space-y-4 p-6">

@@ -115,7 +115,7 @@ export default function AdminWaInboxPage() {
           <div className="inline-flex items-center gap-2">
             <span
               className={`inline-block size-2.5 rounded-full ${
-                data?.status?.sessionStatus === 'ready' ? 'bg-emerald-400' : 'bg-amber-400'
+                data?.status?.sessionStatus === 'ready' ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'
               }`}
             />
             <span className="font-mono uppercase">
@@ -176,14 +176,14 @@ export default function AdminWaInboxPage() {
             </button>
           </div>
           {sendFeedback && (
-            <p className={`text-xs font-medium ${sendFeedback.ok ? 'text-emerald-400' : 'text-[var(--danger-fg)]'}`}>
+            <p className={`text-xs font-medium ${sendFeedback.ok ? 'text-[var(--success-fg)]' : 'text-[var(--danger-fg)]'}`}>
               {sendFeedback.text}
             </p>
           )}
         </section>
 
         {/* Tabel Chat Masuk */}
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
           <table className="w-full min-w-[560px] text-left text-sm">
             <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
               <tr>

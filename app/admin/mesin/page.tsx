@@ -110,7 +110,7 @@ export default function AdminMesinPage() {
             </div>
             <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
               <span className="font-mono text-sm">Skor: <strong>{prio.score}/100</strong></span>
-              <span className={`font-mono text-lg font-semibold ${prio.level === 'KRITIS' ? 'text-[var(--danger-fg)]' : prio.level === 'TINGGI' ? 'text-amber-400' : 'text-emerald-400'}`}>{prio.level}</span>
+              <span className={`font-mono text-lg font-semibold ${prio.level === 'KRITIS' ? 'text-[var(--danger-fg)]' : prio.level === 'TINGGI' ? 'text-[var(--warning-fg)]' : 'text-[var(--success-fg)]'}`}>{prio.level}</span>
             </div>
           </section>
 
@@ -118,7 +118,7 @@ export default function AdminMesinPage() {
             <h2 className="text-base font-semibold">4. Validator Teks Punggung Buku</h2>
             <label className="block text-xs text-[var(--text-muted)]">Tebal Spine (mm)<input type="number" min={0} step="0.5" value={spineMm} onChange={(e) => setSpineMm(e.target.value)} className="mt-1 min-h-11 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--text-primary)]" /></label>
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
-              <p className={spine.canPrintText ? 'font-semibold text-emerald-400' : 'font-semibold text-amber-400'}>
+              <p className={spine.canPrintText ? 'font-semibold text-[var(--success-fg)]' : 'font-semibold text-[var(--warning-fg)]'}>
                 {spine.canPrintText ? `Bisa cetak teks (maks ${spine.maxFontPt} pt)` : 'Disarankan polos'}
               </p>
               <p className="mt-1 text-[var(--text-secondary)]">{spine.recommendation}</p>

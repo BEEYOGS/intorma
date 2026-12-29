@@ -91,7 +91,7 @@ function StudioQrisCard({
   const qrisPayload = `00020101021126660014ID.CO.QRIS.WWW01189360091400000000303UMI51440014ID.CO.QRIS.WWW0215ID202300000000303UMI0303UMI53033605802ID5913${holder.toUpperCase()}6007JAKARTA61051234063041234${numericAmount}`;
 
   return (
-    <div className="rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] text-[var(--text-primary)] p-5 space-y-4">
+    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)] p-5 space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
@@ -693,7 +693,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  />
  </FormField>
  {waProofError && (
- <p role="alert" className="text-xs text-[var(--destructive)]">{waProofError}</p>
+ <p role="alert" className="text-xs text-[var(--danger-fg)]">{waProofError}</p>
  )}
  <Button type="submit" loading={loading}>Buka pesanan</Button>
  </form>

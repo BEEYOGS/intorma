@@ -2,234 +2,219 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  color-scheme: light;
-  /* --- Swiss pre-press: kertas, tinta, dan garis ukur --- */
-  --bg: #fafafa;
-  --bg-subtle: #f4f4f5;
-  --surface: #ffffff;
-  --surface-elevated: #ffffff;
-  /*
-   * Warna hover harus TERLIHAT di atas --bg (#fafafa) DAN di atas --bg-subtle
-   * (#f4f4f5). Nilai lamanya #f4f4f5: kontras terhadap --bg-subtle hanya
-   * 1.00:1 dan terhadap --bg 1.05:1 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â hover praktis tidak terasa, terutama
-   * untuk .btn-ghost di dalam kartu/footer yang berlatar --bg-subtle.
-   * Diukur ulang dengan rumus WCAG: nilai baru 1.34:1 terhadap --bg dan
-   * 1.27:1 terhadap --bg-subtle, jadi tetap terasa di kedua latar.
-   */
-  --surface-hover: #e8e8ea;
-  --surface-hover-strong: #dcdce0;
-  --text-primary: #09090b;
-  --text-secondary: #3f3f46;
-  /*
-   * #71717a lolos di atas --bg (#fafafa) tetapi hanya 4.40:1 di atas
-   * --bg-subtle (#f4f4f5) dan 3.95:1 di atas --surface-hover (#e8e8ea) —
-   * gagal WCAG AA untuk 607 pemakaian text-muted di kartu dan footer.
-   * #666670 tetap netral zinc dan lolos >=4.5:1 di ketiga permukaan.
-   */
-  --text-muted: #666670;
-  --border: #e4e4e7;
-  --border-strong: #a1a1aa;
+  color-scheme: dark;
 
-  /* --- Skala tinta monokrom; warna semantik tetap terpisah --- */
-  --brand-1: #18181b;
-  --brand-1-strong: #09090b;
-  --brand-1-soft: rgba(24, 24, 27, 0.08);
-  --brand-2: #3f3f46;
-  --brand-2-soft: rgba(63, 63, 70, 0.08);
-  --brand-3: #52525b;
-  --brand-3-soft: rgba(82, 82, 91, 0.08);
-  --brand-4: #71717a;
-  --brand-4-soft: rgba(113, 113, 122, 0.1);
-  /*
-   * Bintang rating = aksen kuning (amber) Geist, bukan abu-abu.
-   * Sebagai grafik (WCAG 1.4.11) wajib >= 3:1 di atas --bg (#fafafa = 4.72),
-   * --bg-subtle (#f4f4f5 = 4.48), dan --surface (#ffffff = 4.92).
-   */
-  --star: #a16207;
-  --brand-5: #27272a;
-  --brand-5-soft: rgba(39, 39, 42, 0.08);
+  /* --- Obsidian Geist Nyx v2 tokens (canonical) --- */
+  --v2-bg-deep: #080808;
+  --v2-bg-base: #111111;
+  --v2-bg-layer-01: #1a1a1a;
+  --v2-bg-layer-02: #232323;
+  --v2-bg-layer-03: #2f2f2f;
+  --v2-bg-button-neutral: rgba(255, 255, 255, 0.055);
+  --v2-bg-button-neutral-hover: rgba(255, 255, 255, 0.095);
+  --v2-bg-button-contrast: #dbdbdb;
+  --v2-bg-button-contrast-hover: #eeeeee;
+  --v2-bg-accent: #3b5cf6;
+  --v2-bg-accent-hover: #2c47c8;
+  --v2-sidebar-hover: rgba(255, 255, 255, 0.085);
+  --v2-row-hover: rgba(255, 255, 255, 0.035);
+  --v2-border-muted: rgba(255, 255, 255, 0.065);
+  --v2-border-base: rgba(255, 255, 255, 0.095);
+  --v2-border-strong: rgba(255, 255, 255, 0.16);
+  --v2-border-focus: #a2bcff;
+  --v2-text-base: #fafafa;
+  --v2-text-muted: #aeaeae;
+  --v2-text-faint: #8e8e8e;
+  --v2-text-inverse: #161616;
+  --v2-text-accent: #a2bcff;
+  --v2-success-bg: #14361d;
+  --v2-success-fg: #6bd586;
+  --v2-success-border: #1d783c;
+  --v2-warning-bg: #4b4025;
+  --v2-warning-fg: #f2cf76;
+  --v2-warning-border: #ac8833;
+  --v2-danger-bg: #461516;
+  --v2-danger-fg: #f17471;
+  --v2-danger-border: #97252b;
+  --v2-info-bg: #021945;
+  --v2-info-fg: #7698fd;
+  --v2-info-border: #2c47c8;
+  --v2-elevation-raised: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.16), 0px 1px 2px 0px rgba(0, 0, 0, 0.3), 0px 2px 4px 0px rgba(0, 0, 0, 0.3);
+  --v2-elevation-floating: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.08), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.16), 0px 8px 24px -4px rgba(0, 0, 0, 0.45), 0px 24px 48px -12px rgba(0, 0, 0, 0.5);
+  --v2-elevation-button-neutral: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.1), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.2), 0px 1px 2px 0px rgba(0, 0, 0, 0.4);
+  --v2-elevation-button-contrast: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.3), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.4), 0px 1px 2px 0px rgba(0, 0, 0, 0.45);
+  --v2-elevation-input: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.16), 0px 1px 2px 0px transparent;
+  --ease-out-console: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /*
-   * Gradient memakai KELUARGA AKSEN, bukan putihÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢abu.
-   *
-   * Gradient ini dipakai tombol utama, badge notifikasi, dan progres ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â kalau
-   * isinya netral, seluruh "warna" terasa tidak ada walaupun --accent sudah
-   * jingga. --gradient-cool/warm tetap jingga agar tidak ada dua merek warna.
-   * Dikunci oleh src/lib/accent-repo-guard.test.ts.
-   */
-  --gradient-brand: linear-gradient(100deg, #ea580c 0%, #c2410c 100%);
-  --gradient-cool: linear-gradient(100deg, #ea580c 0%, #9a3412 100%);
-  --gradient-warm: linear-gradient(100deg, #f97316 0%, #c2410c 100%);
-  --gradient-mesh:
-    radial-gradient(58% 62% at 8% 6%, rgba(24, 24, 27, 0.055) 0%, transparent 62%),
-    radial-gradient(52% 56% at 96% 0%, rgba(82, 82, 91, 0.045) 0%, transparent 60%),
-    radial-gradient(60% 60% at 82% 96%, rgba(39, 39, 42, 0.035) 0%, transparent 62%);
-
-  /*
-   * --- Aksen aksi/fokus: jingga hangat (hue 37, sama dengan mode gelap) ---
-   * Di kertas terang, jingga pekat membuat tombol utama terlihat seperti
-   * tombol, bukan seperti teks tebal. Diukur terhadap teks putih:
-   * #c2410c = 5.18:1 (lolos AA), sedangkan #fe500d = 3.16:1 (gagal).
-   * Karena itu mode terang memakai jingga yang lebih pekat.
-   */
-  --accent: #c2410c;
-  --accent-hover: #9a3412;
-  --accent-soft: rgba(194, 65, 12, 0.1);
-  /*
-   * Teks di atas --accent-soft. --accent (#c2410c) hanya 4.09-4.48:1 di atas
-   * tint jingga transparan; versi lebih pekat ini 5.78-6.33:1.
-   */
-  --accent-on-soft: #9a3412;
-  --on-accent: #ffffff;
-  --accent-plus: #ea580c;
-  --on-status: #ffffff;
-
-  /* --- Aksen semantik --- */
-  --danger: #dc2626;
-  --danger-fg: #b91c1c;
-  --success: #047857;
-  --success-fg: #047857;
-  --warning: #b45309;
-  --warning-fg: #b45309;
-  --info: #2563eb;
-  --info-fg: #1d4ed8;
-
-  /* --- Ilustrasi --- */
-  --art-main: #18181b;
-  --art-accent: #52525b;
-  --art-soft: #d4d4d8;
-
+  /* --- Legacy token aliases mapped onto v2 dark obsidian --- */
+  --bg: #111111;
+  --bg-subtle: #080808;
+  --surface: #1a1a1a;
+  --surface-elevated: #232323;
+  --surface-hover: #232323;
+  --surface-hover-strong: #2f2f2f;
+  --text-primary: #fafafa;
+  --text-secondary: #dbdbdb;
+  --text-muted: #aeaeae;
+  --border: rgba(255, 255, 255, 0.095);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --brand-1: #fafafa;
+  --brand-1-strong: #ffffff;
+  --brand-1-soft: rgba(250, 250, 250, 0.1);
+  --brand-2: #dbdbdb;
+  --brand-2-soft: rgba(219, 219, 219, 0.1);
+  --brand-3: #aeaeae;
+  --brand-3-soft: rgba(174, 174, 174, 0.12);
+  --brand-4: #8e8e8e;
+  --brand-4-soft: rgba(142, 142, 142, 0.14);
+  --brand-5: #2f2f2f;
+  --brand-5-soft: rgba(255, 255, 255, 0.08);
+  --star: #f2cf76;
+  --gradient-brand: linear-gradient(100deg, #eeeeee 0%, #dbdbdb 100%);
+  --gradient-cool: linear-gradient(100deg, #dbdbdb 0%, #aeaeae 100%);
+  --gradient-warm: linear-gradient(100deg, #fafafa 0%, #dbdbdb 100%);
+  --gradient-mesh: radial-gradient(58% 62% at 8% 6%, rgba(255, 255, 255, 0.05) 0%, transparent 62%), radial-gradient(52% 56% at 96% 0%, rgba(255, 255, 255, 0.035) 0%, transparent 60%), radial-gradient(60% 60% at 82% 96%, rgba(255, 255, 255, 0.025) 0%, transparent 62%);
+  --accent: #dbdbdb;
+  --accent-hover: #eeeeee;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-on-soft: #fafafa;
+  --on-accent: #161616;
+  --accent-plus: #eeeeee;
+  --on-status: #161616;
+  --danger: #f17471;
+  --danger-fg: #f17471;
+  --success: #6bd586;
+  --success-fg: #6bd586;
+  --warning: #f2cf76;
+  --warning-fg: #f2cf76;
+  --info: #7698fd;
+  --info-fg: #7698fd;
+  --art-main: #fafafa;
+  --art-accent: #aeaeae;
+  --art-soft: #2f2f2f;
   --font-display: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  /*
-   * TANGGA RADIUS = Geist Design System (vercel.com/geist/materials).
-   * Geist menyatakan radius material eksplisit: base/small 6px, medium/large
-   * 12px, tooltip 6px, menu/modal 12px, fullscreen 16px.
-   *
-   * NAMA TOKEN HATI-HATI. Tailwind 4 punya `--radius-sm/md/lg/xl` bawaannya
-   * sendiri (.125/.25/.375/.5rem = 2/4/6/8px) dan utility `.rounded-lg`
-   * mengonsumsi `var(--radius-lg)`. Karena `:root` ditulis SESUDAH
-   * `@import "tailwindcss"`, token di bawah MENIMPA Tailwind, sehingga
-   * `.rounded-lg` (129 pemakaian) menjadi 12px, bukan 8px.
-   *
-   * Nilai lama (6, 10, 16, 24) menyimpang dari tangga Geist di dua tempat dan
-   * itu bukan selera, tapi inkonsistensi terukur: 10px tidak ada di tangga
-   * Geist mana pun, dan 24px dua kali lipat radius fullscreen terbesar Geist.
-   * Dampak terukur sebelumnya: 142 pill 9999px, 30 kartu 16px, 7 tombol 10px,
-   * 6 elemen 24px — empat radius berbeda dalam aliran satu halaman.
-   *
-   * Karena .rounded-lg ikut berubah (8px → 12px), kunci lingkarannya tetap
-   * >44px: 129 tombol `.rounded-lg` sebelumnya memakai 8px, sekarang 12px
-   * jadi JEMBATAN LEBIH BESAR, bukan lebih kecil. Bukan risiko kegunaan.
-   */
-  --radius-sm: 6px;
-  --radius-md: 12px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --shadow-soft: 0 1px 2px rgba(9, 9, 11, 0.05), 0 18px 40px -32px rgba(9, 9, 11, 0.24);
-  --shadow-pop: 0 2px 6px rgba(9, 9, 11, 0.07), 0 32px 64px -32px rgba(9, 9, 11, 0.38);
-  --shadow-brand: 0 8px 20px -14px rgba(9, 9, 11, 0.38);
-  --shadow-brand-soft: 0 18px 40px -28px rgba(9, 9, 11, 0.28);
-  /*
-   * Kurva gerak = `UIView.AnimationCurve.easeOut` sistem iOS
-   * (cubic-bezier(0, 0, 0.58, 1)), bukan kurva decelerate 2024 yang "melompat".
-   * DIUKUR, bukan dikira: kurva lama cubic-bezier(0.16, 1, 0.3, 1) sudah
-   * menyelesaikan 65% animasi pada 15% waktu dan 97% pada 50% — terasa instan,
-   * sementara HIG meminta gerak yang "calm and intentional". Kurva ini:
-   * 24% pada 15%, 68% pada 50%, 96% pada 85% — mempercepat lalu melambat,
-   * tanpa overshoot. Dikunci oleh src/lib/hig-motion.test.ts.
-   */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-soft: var(--v2-elevation-raised);
+  --shadow-pop: var(--v2-elevation-floating);
+  --shadow-brand: var(--v2-elevation-button-contrast);
+  --shadow-brand-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
   --motion-ease: cubic-bezier(0, 0, 0.58, 1);
-  --header-h: 4rem;
-  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --header-h: 3rem;
+  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%23161616' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 html.dark {
   color-scheme: dark;
-  --bg: #09090b;
-  --bg-subtle: #111113;
-  --surface: #111113;
-  --surface-elevated: #18181b;
-  /* Lihat catatan di :root ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â hover wajib terlihat di --bg maupun --bg-subtle. */
-  --surface-hover: #27272a;
-  --surface-hover-strong: #3f3f46;
+
+  /* --- Obsidian Geist Nyx v2 tokens (canonical) --- */
+  --v2-bg-deep: #080808;
+  --v2-bg-base: #111111;
+  --v2-bg-layer-01: #1a1a1a;
+  --v2-bg-layer-02: #232323;
+  --v2-bg-layer-03: #2f2f2f;
+  --v2-bg-button-neutral: rgba(255, 255, 255, 0.055);
+  --v2-bg-button-neutral-hover: rgba(255, 255, 255, 0.095);
+  --v2-bg-button-contrast: #dbdbdb;
+  --v2-bg-button-contrast-hover: #eeeeee;
+  --v2-bg-accent: #3b5cf6;
+  --v2-bg-accent-hover: #2c47c8;
+  --v2-sidebar-hover: rgba(255, 255, 255, 0.085);
+  --v2-row-hover: rgba(255, 255, 255, 0.035);
+  --v2-border-muted: rgba(255, 255, 255, 0.065);
+  --v2-border-base: rgba(255, 255, 255, 0.095);
+  --v2-border-strong: rgba(255, 255, 255, 0.16);
+  --v2-border-focus: #a2bcff;
+  --v2-text-base: #fafafa;
+  --v2-text-muted: #aeaeae;
+  --v2-text-faint: #8e8e8e;
+  --v2-text-inverse: #161616;
+  --v2-text-accent: #a2bcff;
+  --v2-success-bg: #14361d;
+  --v2-success-fg: #6bd586;
+  --v2-success-border: #1d783c;
+  --v2-warning-bg: #4b4025;
+  --v2-warning-fg: #f2cf76;
+  --v2-warning-border: #ac8833;
+  --v2-danger-bg: #461516;
+  --v2-danger-fg: #f17471;
+  --v2-danger-border: #97252b;
+  --v2-info-bg: #021945;
+  --v2-info-fg: #7698fd;
+  --v2-info-border: #2c47c8;
+  --v2-elevation-raised: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.16), 0px 1px 2px 0px rgba(0, 0, 0, 0.3), 0px 2px 4px 0px rgba(0, 0, 0, 0.3);
+  --v2-elevation-floating: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.08), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.16), 0px 8px 24px -4px rgba(0, 0, 0, 0.45), 0px 24px 48px -12px rgba(0, 0, 0, 0.5);
+  --v2-elevation-button-neutral: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.1), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.2), 0px 1px 2px 0px rgba(0, 0, 0, 0.4);
+  --v2-elevation-button-contrast: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.3), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.4), 0px 1px 2px 0px rgba(0, 0, 0, 0.45);
+  --v2-elevation-input: 0px -0.5px 0px 0px rgba(255, 255, 255, 0.06), 0px 0px 0px 0.5px rgba(255, 255, 255, 0.16), 0px 1px 2px 0px transparent;
+  --ease-out-console: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --font-sans: "Inter", "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* --- Legacy token aliases mapped onto v2 dark obsidian --- */
+  --bg: #111111;
+  --bg-subtle: #080808;
+  --surface: #1a1a1a;
+  --surface-elevated: #232323;
+  --surface-hover: #232323;
+  --surface-hover-strong: #2f2f2f;
   --text-primary: #fafafa;
-  --text-secondary: #d4d4d8;
-  --text-muted: #a1a1aa;
-  --border: #27272a;
-  --border-strong: #52525b;
-
-  --brand-1: #e4e4e7;
-  --brand-1-strong: #fafafa;
-  --brand-1-soft: rgba(228, 228, 231, 0.12);
-  --brand-2: #d4d4d8;
-  --brand-2-soft: rgba(212, 212, 216, 0.12);
-  --brand-3: #a1a1aa;
-  --brand-3-soft: rgba(161, 161, 170, 0.12);
-  --brand-4: #71717a;
-  --brand-4-soft: rgba(113, 113, 122, 0.14);
-  /* Kuning rating di permukaan gelap: 11.92:1 di #09090b, 10.61:1 di #18181b. */
-  --star: #fbbf24;
-  --brand-5: #f4f4f5;
-  --brand-5-soft: rgba(244, 244, 245, 0.12);
-
-  /* Keluarga aksen, lihat catatan di :root. */
-  --gradient-brand: linear-gradient(100deg, #ff7333 0%, #fe500d 100%);
-  --gradient-cool: linear-gradient(100deg, #fe500d 0%, #c2410c 100%);
-  --gradient-warm: linear-gradient(100deg, #ff8a4c 0%, #fe500d 100%);
-  --gradient-mesh:
-    radial-gradient(58% 62% at 8% 6%, rgba(228, 228, 231, 0.08) 0%, transparent 62%),
-    radial-gradient(52% 56% at 96% 0%, rgba(161, 161, 170, 0.06) 0%, transparent 60%),
-    radial-gradient(60% 60% at 82% 96%, rgba(244, 244, 245, 0.045) 0%, transparent 62%);
-
-  /*
-   * AKSEN JINGGA (hue 37, dari bahasa desain NyX UI).
-   * NyX UI memakai hitam sebagai permukaan dan SATU aksen hangat untuk semua
-   * yang perlu hidup. Nilai hue/chroma diambil dari token `--brand` mereka:
-   * oklch(0.67 0.22 37) = #fe500d.
-   *
-   * DIUKUR, bukan dikira: aksen itu terhadap TEKS PUTIH hanya 3.16:1 (gagal
-   * WCAG AA 4.5:1), tetapi terhadap TEKS HITAM 6.00:1. Karena itu
-   * `--on-accent` WAJIB gelap. Jangan pernah memakai `text-white` di atas
-   * `--accent`. Lihat src/lib/accent-contrast.test.ts yang mengunci ini.
-   */
-  --accent: #fe500d;
-  --accent-hover: #ff7333;
-  --accent-soft: rgba(254, 80, 13, 0.16);
-  /* Teks di atas --accent-soft: #fe500d hanya 4.45:1 di atas --bg-subtle. */
-  --accent-on-soft: #ff7333;
-  --on-accent: #0b0b0b;
-  --accent-plus: #ff7333;
-  --on-status: #0b0b0b;
-
-  /* Geist-calibrated dark semantic tokens: crisp, high-contrast, never pastel/muddy */
-  --danger: #e5484d;
-  --danger-fg: #ff6166;
-  --success: #30a46c;
-  --success-fg: #5bd694;
-  --warning: #f5a524;
-  --warning-fg: #ffbe4f;
-  --info: #3291ff;
-  --info-fg: #52a8ff;
-
-  --art-main: #e4e4e7;
-  --art-accent: #a1a1aa;
-  --art-soft: #27272a;
-
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.55), 0 18px 40px -32px rgba(0, 0, 0, 0.9);
-  --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.6), 0 32px 64px -32px rgba(0, 0, 0, 0.95);
-  --shadow-brand: 0 10px 28px -14px rgba(0, 0, 0, 0.72);
-  --shadow-brand-soft: 0 22px 48px -28px rgba(0, 0, 0, 0.62);
-  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%2309090b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-
-
-
-@media (min-width: 1024px) {
-  :root {
-    --header-h: 4.5rem;
-  }
+  --text-secondary: #dbdbdb;
+  --text-muted: #aeaeae;
+  --border: rgba(255, 255, 255, 0.095);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --brand-1: #fafafa;
+  --brand-1-strong: #ffffff;
+  --brand-1-soft: rgba(250, 250, 250, 0.1);
+  --brand-2: #dbdbdb;
+  --brand-2-soft: rgba(219, 219, 219, 0.1);
+  --brand-3: #aeaeae;
+  --brand-3-soft: rgba(174, 174, 174, 0.12);
+  --brand-4: #8e8e8e;
+  --brand-4-soft: rgba(142, 142, 142, 0.14);
+  --brand-5: #2f2f2f;
+  --brand-5-soft: rgba(255, 255, 255, 0.08);
+  --star: #f2cf76;
+  --gradient-brand: linear-gradient(100deg, #eeeeee 0%, #dbdbdb 100%);
+  --gradient-cool: linear-gradient(100deg, #dbdbdb 0%, #aeaeae 100%);
+  --gradient-warm: linear-gradient(100deg, #fafafa 0%, #dbdbdb 100%);
+  --gradient-mesh: radial-gradient(58% 62% at 8% 6%, rgba(255, 255, 255, 0.05) 0%, transparent 62%), radial-gradient(52% 56% at 96% 0%, rgba(255, 255, 255, 0.035) 0%, transparent 60%), radial-gradient(60% 60% at 82% 96%, rgba(255, 255, 255, 0.025) 0%, transparent 62%);
+  --accent: #dbdbdb;
+  --accent-hover: #eeeeee;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-on-soft: #fafafa;
+  --on-accent: #161616;
+  --accent-plus: #eeeeee;
+  --on-status: #161616;
+  --danger: #f17471;
+  --danger-fg: #f17471;
+  --success: #6bd586;
+  --success-fg: #6bd586;
+  --warning: #f2cf76;
+  --warning-fg: #f2cf76;
+  --info: #7698fd;
+  --info-fg: #7698fd;
+  --art-main: #fafafa;
+  --art-accent: #aeaeae;
+  --art-soft: #2f2f2f;
+  --font-display: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-soft: var(--v2-elevation-raised);
+  --shadow-pop: var(--v2-elevation-floating);
+  --shadow-brand: var(--v2-elevation-button-contrast);
+  --shadow-brand-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --motion-ease: cubic-bezier(0, 0, 0.58, 1);
+  --header-h: 3rem;
+  --check-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%23161616' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 @layer base {
@@ -278,6 +263,7 @@ html.dark {
      * (14/20 = 1.43, 16/24 = 1.5) dan bukan jarak paragraf umum 1.6.
      * Tidak ada teks 10–11px di halaman utama yang berubah tinggi.
      */
+    font-size: 0.8125rem;
     line-height: 1.5;
     overflow-x: clip;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -309,20 +295,11 @@ html.dark {
     height: 0;
   }
 
-  /* ::selection tidak mendukung linear-gradient; gunakan warna solid kontras tinggi. */
-  ::selection {
-    background-color: var(--accent, #f97316);
-    color: var(--on-accent, #09090b);
-  }
-  ::-moz-selection {
-    background-color: var(--accent, #f97316);
-    color: var(--on-accent, #09090b);
-  }
+  /* Selection: solid Royal Blue v2, never gradients. */
+  ::selection { background-color: var(--v2-bg-accent); color: #ffffff; }
+  ::-moz-selection { background-color: var(--v2-bg-accent); color: #ffffff; }
   input::selection,
-  textarea::selection {
-    background-color: var(--accent, #f97316);
-    color: var(--on-accent, #09090b);
-  }
+  textarea::selection { background-color: var(--v2-bg-accent); color: #ffffff; }
 
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {
@@ -373,7 +350,7 @@ html.dark {
   }
 
   input[type='checkbox'] {
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
   }
 
   input[type='radio'] {
@@ -410,7 +387,7 @@ html.dark {
    */
   input[type='checkbox']:focus-visible,
   input[type='radio']:focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--v2-border-focus);
     outline-offset: 2px;
   }
 
@@ -433,17 +410,8 @@ html.dark {
     font-family: var(--font-mono);
   }
 
-  /*
-   * Fokus keyboard. Garis 2px saja mudah hilang di atas kartu gelap maupun
-   * terang, jadi dipakai dua lapis: cincin --accent di luar + celah --bg yang
-   * memisahkannya dari elemen. `:focus-visible` (bukan `:focus`) supaya klik
-   * mouse tidak memunculkan cincin kuningan yang mengganggu.
-   */
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-    border-radius: 2px;
-  }
+  /* Focus ring keyboard: Royal Blue v2 2px, offset 2px, radius 4px. */
+  :focus-visible { outline: 2px solid var(--v2-border-focus); outline-offset: 2px; border-radius: 4px; }
 
   /*
    * Setiap kontrol yang punya efek `:hover` juga harus memberi efek sama saat
@@ -526,7 +494,7 @@ html.dark {
   textarea:focus-visible,
   select:focus-visible,
   [role="combobox"]:focus-visible {
-    border-color: var(--accent);
+    border-color: var(--v2-border-focus);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
@@ -534,7 +502,7 @@ html.dark {
   textarea:focus-visible:not(.field),
   select:focus-visible:not(.field),
   [role="combobox"]:focus-visible:not(.field) {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--v2-border-focus);
     outline-offset: 2px;
   }
 }
@@ -638,7 +606,7 @@ html.dark {
     height: 2.75rem;
     padding-inline: 1.25rem;
     border: 1px solid transparent;
-    border-radius: var(--radius-md) var(--radius-md) var(--radius-md) 0;
+    border-radius: var(--radius-md);
     font-size: 0.875rem;
     font-weight: 500;
     line-height: 1;
@@ -656,15 +624,9 @@ html.dark {
   }
 
   /*
-   * Tombol utama memakai AKSEN, bukan `--text-primary`.
-   *
-   * Sebelumnya `background: var(--text-primary)` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â itulah penyebab sebenarnya
-   * mengapa mengganti `--accent` saja tidak mengubah apa pun yang terlihat:
-   * tidak ada tombol yang pernah membaca `--accent`. Diukur di browser: tombol
-   * "Mulai pesan" tetap rgb(250,250,250) walau `--accent` sudah jingga.
-   *
-   * `--on-accent` WAJIB dipakai untuk teks (lihat accent-contrast.test.ts):
-   * aksen gelap #fe500d di atas teks putih hanya 3.16:1.
+   * Tombol utama v2: permukaan kontras netral (#dbdbdb -> #eeeeee)
+   * dengan tinta gelap #161616. Royal Blue hanya untuk fokus/seleksi
+   * dan kartu aksi bertumpuk.
    */
   .btn-primary {
     background: var(--gradient-brand);
@@ -771,7 +733,7 @@ html.dark {
     height: 2.25rem;
     padding-inline: 0.875rem;
     border: 1px solid var(--border);
-    border-radius: 0.5rem 0.5rem 0.5rem 0;
+    border-radius: var(--radius-md);
     background: var(--bg);
     color: var(--text-secondary);
     font-size: 0.8125rem;
@@ -901,16 +863,17 @@ html.dark {
     }
   }
 
-  /* Global .card with signature in.torma shape (rounded 3 sides, sharp 90deg bottom-left) */
+  /* Global .card: layered obsidian surface, 0.5px hairline, tight 8px radius. */
   .card {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) 0;
-    background: var(--surface);
+    border: 0.5px solid var(--v2-border-muted);
+    border-radius: var(--radius-lg);
+    background: var(--v2-bg-layer-01);
+    box-shadow: var(--v2-elevation-raised);
   }
   .dark .card {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: #0a0a0d;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    border-color: var(--v2-border-muted);
+    background: var(--v2-bg-layer-01);
+    box-shadow: var(--v2-elevation-raised);
   }
 
   /*
@@ -1026,8 +989,8 @@ html.dark {
     width: 100%;
     height: 2.75rem;
     border: 1px solid var(--border);
-    border-radius: var(--radius-md) var(--radius-md) var(--radius-md) 0;
-    background: var(--bg);
+    border-radius: var(--radius-md);
+    background: var(--v2-bg-base);
     padding-inline: 0.875rem;
     font-size: 0.875rem;
     color: var(--text-primary);
@@ -1045,7 +1008,7 @@ html.dark {
   .field:focus,
   .field:focus-visible {
     outline: none;
-    border-color: var(--accent);
+    border-color: var(--v2-border-focus);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
@@ -1063,6 +1026,185 @@ html.dark {
 
   .link-underline:hover {
     text-decoration-color: var(--accent);
+  }
+
+  /* ======================================================================
+     OpenCode Console v2 reusable primitives (kept in @layer components so
+     Tailwind spacing utilities like pl-8/pr-9 can override them cleanly).
+     ====================================================================== */
+  .oc-card {
+    border: 0.5px solid var(--v2-border-muted);
+    border-radius: var(--radius-lg);
+    background-color: var(--v2-bg-layer-01);
+    color: var(--v2-text-base);
+    box-shadow: var(--v2-elevation-raised);
+  }
+
+  .oc-input {
+    width: 100%;
+    height: 2.25rem;
+    border: 0.5px solid var(--v2-border-base);
+    border-radius: var(--radius-md);
+    background-color: var(--v2-bg-base);
+    padding-inline: 0.625rem;
+    color: var(--v2-text-base);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    box-shadow: var(--v2-elevation-input);
+    transition: border-color 150ms var(--ease-out-console), background-color 150ms var(--ease-out-console), box-shadow 150ms var(--ease-out-console);
+  }
+
+  .oc-input::placeholder {
+    color: var(--v2-text-faint);
+  }
+
+  .oc-input:hover {
+    border-color: var(--v2-border-strong);
+  }
+
+  .oc-input:focus-visible {
+    outline: 2px solid var(--v2-border-focus);
+    outline-offset: 2px;
+    border-color: var(--v2-border-focus);
+  }
+
+  .oc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 2rem;
+    padding-inline: 0.75rem;
+    border: 0.5px solid transparent;
+    border-radius: var(--radius-md);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms var(--ease-out-console), border-color 150ms var(--ease-out-console), color 150ms var(--ease-out-console), transform 150ms var(--ease-out-console);
+  }
+
+  .oc-btn:active {
+    transform: translateY(0.5px);
+  }
+
+  .oc-btn-primary {
+    background-color: var(--v2-bg-button-contrast);
+    color: var(--v2-text-inverse);
+    border-color: transparent;
+    box-shadow: var(--v2-elevation-button-contrast);
+  }
+
+  .oc-btn-primary:hover {
+    background-color: var(--v2-bg-button-contrast-hover);
+  }
+
+  .oc-btn-neutral {
+    background-color: var(--v2-bg-button-neutral);
+    color: var(--v2-text-base);
+    border-color: var(--v2-border-base);
+    box-shadow: var(--v2-elevation-button-neutral);
+  }
+
+  .oc-btn-neutral:hover {
+    background-color: var(--v2-bg-button-neutral-hover);
+    border-color: var(--v2-border-strong);
+  }
+
+  .oc-btn-ghost {
+    background-color: transparent;
+    color: var(--v2-text-muted);
+    border-color: transparent;
+  }
+
+  .oc-btn-ghost:hover {
+    background-color: var(--v2-sidebar-hover);
+    color: var(--v2-text-base);
+  }
+
+  .oc-btn-icon {
+    width: 2rem;
+    height: 2rem;
+    padding-inline: 0;
+  }
+
+  .oc-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 1.25rem;
+    padding-inline: 0.375rem;
+    border: 0.5px solid var(--v2-border-base);
+    border-radius: var(--radius-sm);
+    background-color: var(--v2-bg-layer-02);
+    color: var(--v2-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .oc-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+  }
+
+  .oc-switch input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .oc-switch-track {
+    position: relative;
+    display: inline-flex;
+    width: 2rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    border: 0.5px solid var(--v2-border-strong);
+    border-radius: 9999px;
+    background-color: var(--v2-bg-layer-03);
+    transition: background-color 150ms var(--ease-out-console), border-color 150ms var(--ease-out-console);
+  }
+
+  .oc-switch-thumb {
+    position: absolute;
+    left: 2px;
+    top: 50%;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border-radius: 9999px;
+    background-color: var(--v2-text-muted);
+    transform: translateY(-50%);
+    transition: transform 150ms var(--ease-out-console), background-color 150ms var(--ease-out-console);
+  }
+
+  .oc-switch input:checked + .oc-switch-track,
+  .oc-switch [data-state='checked'] .oc-switch-track,
+  .oc-switch[data-checked='true'] .oc-switch-track {
+    background-color: var(--v2-bg-accent);
+    border-color: var(--v2-bg-accent);
+  }
+
+  .oc-switch input:checked + .oc-switch-track .oc-switch-thumb,
+  .oc-switch [data-state='checked'] .oc-switch-thumb,
+  .oc-switch[data-checked='true'] .oc-switch-thumb {
+    transform: translate(calc(100% + 1px), -50%);
+    background-color: #ffffff;
+  }
+
+  .oc-switch input:focus-visible + .oc-switch-track {
+    outline: 2px solid var(--v2-border-focus);
+    outline-offset: 2px;
   }
 }
 
@@ -1530,16 +1672,4 @@ html[data-comfort="1"] .comfort-target {
 @keyframes sheen {
   0% { transform: translateX(-120%) skewX(-14deg); }
   100% { transform: translateX(220%) skewX(-14deg); }
-}
-
-/* --- in.torma Signature Design System Shape Tokens --- */
-/* Rounded on top-left, top-right, bottom-right; sharp 90deg bottom-left. */
-.intorma-shape-card {
-  border-radius: 1rem 1rem 1rem 0;
-}
-.intorma-shape-btn {
-  border-radius: 0.5rem 0.5rem 0.5rem 0;
-}
-.intorma-shape-badge {
-  border-radius: 0.375rem 0.375rem 0.375rem 0;
 }

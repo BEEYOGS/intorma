@@ -33,10 +33,10 @@ export default function JamBukaPage() {
             <div className="inline-flex items-center gap-2 text-xs font-medium">
               <span
                 className={`inline-block size-2.5 rounded-full ${
-                  status?.isOpen ? 'bg-emerald-400' : 'bg-amber-400'
+                  status?.isOpen ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'
                 }`}
               />
-              <span className={status?.isOpen ? 'text-emerald-400' : 'text-amber-400'}>
+              <span className={status?.isOpen ? 'text-[var(--success-fg)]' : 'text-[var(--warning-fg)]'}>
                 {status ? status.statusText : 'Memeriksa status jam operasional…'}
               </span>
             </div>
@@ -65,7 +65,7 @@ export default function JamBukaPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
           <table className="w-full min-w-[360px] text-left text-sm">
             <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
               <tr>

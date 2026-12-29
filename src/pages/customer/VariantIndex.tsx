@@ -93,7 +93,7 @@ export function VariantIndex() {
                   </li>
                 ))}
               </ul>
-              <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+              <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
                 <iframe
                   src={`/varian/${v.id}`}
                   title={`Pratinjau varian ${v.nama}`}

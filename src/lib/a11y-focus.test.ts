@@ -44,7 +44,7 @@ test('kontrol formulir tidak boleh kehilangan indikator fokus', () => {
   assert.match(mematikan, /outline:\s*none/, 'blok ini seharusnya mematikan outline');
 
   const pengganti = css.match(
-    /input:focus-visible:not\(\.field\)[\s\S]{0,600}?outline:\s*2px solid var\(--accent\)/,
+    /input:focus-visible:not\(\.field\)[\s\S]{0,600}?outline:\s*2px solid var\(--v2-border-focus\)/,
   );
   assert.ok(
     pengganti,
@@ -181,7 +181,7 @@ test('komponen Input memberi indikator fokus tanpa bergantung pada aturan global
      * dengan indentasi CRLF), jadi batasnya 400. Jangan diperketat tanpa
      * mengukur ulang: batas 120 sempat membuat tes gagal padahal aturannya ada.
      */
-    /input:focus-visible:not\(\.field\)[\s\S]{0,400}?outline:\s*2px solid var\(--accent\)/,
+    /input:focus-visible:not\(\.field\)[\s\S]{0,400}?outline:\s*2px solid var\(--v2-border-focus\)/,
     'jaring pengaman outline global hilang — seluruh input kehilangan indikator fokus',
   );
 });

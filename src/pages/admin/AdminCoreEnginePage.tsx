@@ -80,7 +80,7 @@ export function AdminCoreEnginePage() {
     <AdminShell active="core-engine" title="Core Engine">
       <div className="space-y-6">
         {/* Hero */}
-        <section className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5">
+        <section className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-lg border border-[var(--v2-border-muted)] bg-[var(--bg-subtle)] p-5">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/70 to-transparent"
@@ -97,7 +97,7 @@ export function AdminCoreEnginePage() {
               Satu mesin terpadu untuk simulasi gamut warna cetak (OKLCH, CIELAB, Delta-E CIEDE2000), kalkulator harga &amp; material otomatis, skor kesiapan cetak 0–100, serta generator penawaran WhatsApp.
             </p>
           </div>
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3">
+          <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-3">
             <div className="text-right">
               <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Print Readiness</p>
               <p className="text-xl font-bold text-[var(--accent)]">{readiness.score}/100</p>
@@ -105,12 +105,12 @@ export function AdminCoreEnginePage() {
             <span
               className={`inline-flex size-11 items-center justify-center rounded-lg border font-mono text-xl font-black ${
                 readiness.grade === 'A'
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
+                  ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
                   : readiness.grade === 'B'
-                    ? 'border-sky-500/40 bg-sky-500/15 text-sky-400'
+                    ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-info-fg)]'
                     : readiness.grade === 'C'
-                      ? 'border-amber-500/40 bg-amber-500/15 text-amber-400'
-                      : 'border-rose-500/40 bg-rose-500/15 text-rose-400'
+                      ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                      : 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
               }`}
             >
               {readiness.grade}
@@ -120,7 +120,7 @@ export function AdminCoreEnginePage() {
 
         <div className="grid gap-6 lg:grid-cols-2">
           {/* 1. PERCEPTUAL COLOR & PRINT GAMUT ENGINE */}
-          <section className="space-y-4 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5">
+          <section className="space-y-4 rounded-lg border border-[var(--v2-border-muted)] bg-[var(--bg-subtle)] p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-[var(--accent)]" aria-hidden="true" />
@@ -129,10 +129,10 @@ export function AdminCoreEnginePage() {
               <span
                 className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
                   gamut.risk === 'Aman'
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                    ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
                     : gamut.risk === 'Geser Ringan'
-                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
-                      : 'border-rose-500/40 bg-rose-500/10 text-rose-400'
+                      ? 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
+                      : 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
                 }`}
               >
                 ΔE {gamut.deltaE} · {gamut.risk}
@@ -160,21 +160,21 @@ export function AdminCoreEnginePage() {
                     type="button"
                     onClick={() => setHexInput(sw)}
                     title={`Uji ${sw}`}
-                    className="size-8 cursor-pointer rounded-md border border-white/15"
+                    className="size-8 cursor-pointer rounded-md border border-[var(--v2-border-strong)]"
                     style={{ backgroundColor: sw }}
                   />
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--border)]">
+            <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-[var(--border)]">
               <div className="flex h-24 flex-col justify-end p-3" style={{ backgroundColor: gamut.inputHex }}>
-                <span className="inline-block w-fit rounded bg-black/55 px-2 py-0.5 font-mono text-[10px] text-white">
+                <span className="inline-block w-fit rounded bg-black/55 px-2 py-0.5 font-mono text-[10px] text-[var(--text-primary)]">
                   Layar RGB · {gamut.inputHex}
                 </span>
               </div>
               <div className="flex h-24 flex-col justify-end p-3" style={{ backgroundColor: gamut.simulatedPrintHex }}>
-                <span className="inline-block w-fit rounded bg-black/55 px-2 py-0.5 font-mono text-[10px] text-white">
+                <span className="inline-block w-fit rounded bg-black/55 px-2 py-0.5 font-mono text-[10px] text-[var(--text-primary)]">
                   Simulasi Cetak · {gamut.simulatedPrintHex}
                 </span>
               </div>
@@ -190,7 +190,7 @@ export function AdminCoreEnginePage() {
           </section>
 
           {/* 2. SMART PRINT READINESS SCORE */}
-          <section className="space-y-4 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5">
+          <section className="space-y-4 rounded-lg border border-[var(--v2-border-muted)] bg-[var(--bg-subtle)] p-5">
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-4 text-[var(--accent)]" aria-hidden="true" />
               <h3 className="text-base font-semibold">Print Readiness Evaluator (0–100)</h3>
@@ -223,14 +223,14 @@ export function AdminCoreEnginePage() {
                 style={{
                   width: `${readiness.score}%`,
                   backgroundColor:
-                    readiness.score >= 90 ? '#22c55e' : readiness.score >= 75 ? '#38bdf8' : readiness.score >= 55 ? '#f59e0b' : '#f43f5e',
+                    readiness.score >= 90 ? 'var(--v2-success-fg)' : readiness.score >= 75 ? 'var(--v2-info-fg)' : readiness.score >= 55 ? 'var(--v2-warning-fg)' : 'var(--v2-danger-fg)',
                 }}
               />
             </div>
 
             <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 text-xs">
               {readiness.issues.length === 0 ? (
-                <p className="font-semibold text-emerald-400">Semua parameter optimal! File siap naik cetak tanpa risiko.</p>
+                <p className="font-semibold text-[var(--v2-success-fg)]">Semua parameter optimal! File siap naik cetak tanpa risiko.</p>
               ) : (
                 readiness.issues.map((issue) => (
                   <p key={issue} className="text-[var(--text-secondary)]">• {issue}</p>
@@ -241,7 +241,7 @@ export function AdminCoreEnginePage() {
         </div>
 
         {/* 3. SMART QUOTE, MATERIAL & WA FORMATTER */}
-        <section className="grid gap-6 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)] dark:bg-[#0a0a0d] p-5 lg:grid-cols-[1.1fr_0.9fr]">
+        <section className="grid gap-6 rounded-lg border border-[var(--v2-border-muted)] bg-[var(--bg-subtle)] p-5 lg:grid-cols-[1.1fr_0.9fr]">
           <div className="space-y-4">
             <h3 className="text-base font-semibold">Smart Quote, Material &amp; Bundle Engine</h3>
             <div className="flex flex-wrap gap-1.5">
@@ -294,7 +294,7 @@ export function AdminCoreEnginePage() {
             </div>
           </div>
 
-          <div className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
+          <div className="flex flex-col justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4">
             <div className="space-y-2">
               <p className="font-mono text-[10px] uppercase text-[var(--text-muted)]">Draft Penawaran WhatsApp</p>
               <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[var(--text-secondary)]">

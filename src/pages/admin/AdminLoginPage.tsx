@@ -173,7 +173,7 @@ export function AdminLoginPage() {
                         title={ROLE_DESCRIPTIONS[role]}
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
                           active
-                            ? 'border-[var(--brand)] bg-[var(--brand)]/10 text-[var(--brand)]'
+                            ? 'border-[var(--v2-border-focus)] bg-[var(--v2-bg-accent)]/15 text-[var(--v2-text-accent)]'
                             : 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >

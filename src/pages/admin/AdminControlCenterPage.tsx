@@ -400,16 +400,16 @@ export function AdminControlCenterPage() {
     >
       <div className="space-y-5">
         {/* Executive Header & Summary Band */}
-        <section className="relative overflow-hidden rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d]">
+        <section className="relative overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/80 to-transparent"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top_left,rgba(249,115,22,0.10),transparent_65%)]"
+            className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(ellipse_at_top_left,rgba(255,255,255,0.06),transparent_65%)]"
           />
-          <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] dark:border-white/[0.08] p-5 sm:p-6">
+          <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] p-5 sm:p-6">
             <div>
               <p className="inline-flex items-center gap-2 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--text-muted)]">
                 <ShieldCheck className="size-3.5 text-[var(--accent)]" aria-hidden="true" />
@@ -423,7 +423,7 @@ export function AdminControlCenterPage() {
               </p>
             </div>
             {data && (
-              <span className="rounded-lg rounded-bl-none border border-[var(--border)] dark:border-white/[0.1] bg-[var(--bg-subtle)] dark:bg-[#050506] px-3 py-2 font-mono text-[11px] text-[var(--text-muted)]">
+              <span className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-2 font-mono text-[11px] text-[var(--text-muted)]">
                 Sinkronisasi #{data.cacheEpoch}
               </span>
             )}
@@ -437,7 +437,7 @@ export function AdminControlCenterPage() {
                 setOnlyDrafts(false);
                 setSelectedDomain('all');
               }}
-              className="cursor-pointer rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--surface)] dark:bg-[#08080b] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
+              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
             >
               <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">Total Kebijakan</p>
               <p className="mt-1.5 font-display text-2xl font-semibold tabular-nums">{stats.totalDefs}</p>
@@ -450,10 +450,10 @@ export function AdminControlCenterPage() {
                 setMainTab('policies');
                 setOnlyDrafts(true);
               }}
-              className={`cursor-pointer rounded-xl rounded-bl-none border p-4 text-left transition-colors hover:border-[var(--border-strong)] ${
+              className={`cursor-pointer rounded-lg border p-4 text-left transition-colors hover:border-[var(--border-strong)] ${
                 stats.draftCount > 0
                   ? 'border-[var(--warning)]/40 bg-[var(--warning)]/[0.06]'
-                  : 'border-[var(--border)] dark:border-white/[0.08] bg-[var(--surface)] dark:bg-[#08080b]'
+                  : 'border-[var(--border)] bg-[var(--surface)] '
               }`}
             >
               <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
@@ -475,7 +475,7 @@ export function AdminControlCenterPage() {
                 setOnlyDrafts(false);
                 setSelectedDomain('security');
               }}
-              className="cursor-pointer rounded-xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--surface)] dark:bg-[#08080b] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
+              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--border-strong)]"
             >
               <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 Dikunci Sistem
@@ -488,10 +488,10 @@ export function AdminControlCenterPage() {
             <button
               type="button"
               onClick={() => setMainTab('umk')}
-              className={`cursor-pointer rounded-xl rounded-bl-none border p-4 text-left transition-colors hover:border-[var(--border-strong)] ${
+              className={`cursor-pointer rounded-lg border p-4 text-left transition-colors hover:border-[var(--border-strong)] ${
                 stats.unverifiedUmk > 0
                   ? 'border-[var(--warning)]/40 bg-[var(--warning)]/[0.06]'
-                  : 'border-[var(--border)] dark:border-white/[0.08] bg-[var(--surface)] dark:bg-[#08080b]'
+                  : 'border-[var(--border)] bg-[var(--surface)] '
               }`}
             >
               <p className="flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
@@ -514,7 +514,7 @@ export function AdminControlCenterPage() {
         <div
           role="tablist"
           aria-label="Bagian Pusat Kebijakan"
-          className="flex flex-wrap gap-1.5 rounded-xl border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-1.5"
+          className="flex flex-wrap gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1.5"
         >
           {(
             [
@@ -532,7 +532,7 @@ export function AdminControlCenterPage() {
               onClick={() => setMainTab(item.id)}
               className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3.5 text-xs font-medium transition-colors ${
                 mainTab === item.id
-                  ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-sm'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)] shadow-[var(--v2-elevation-raised)]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -553,13 +553,13 @@ export function AdminControlCenterPage() {
         </div>
 
         {notice && (
-          <p role="status" className="flex items-center gap-2 rounded-xl border border-[var(--success)]/40 bg-[var(--success)]/10 px-4 py-3 text-xs text-[var(--success-fg)]">
+          <p role="status" className="flex items-center gap-2 rounded-lg border border-[var(--success)]/40 bg-[var(--success)]/10 px-4 py-3 text-xs text-[var(--success-fg)]">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{notice}</span>
           </p>
         )}
         {error && (
-          <p role="alert" className="flex items-center gap-2 rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-4 py-3 text-xs text-[var(--danger-fg)]">
+          <p role="alert" className="flex items-center gap-2 rounded-lg border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-4 py-3 text-xs text-[var(--danger-fg)]">
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </p>
@@ -570,7 +570,7 @@ export function AdminControlCenterPage() {
           <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]">
             {/* Category Sidebar (Desktop) */}
             <aside className="hidden lg:block">
-              <div className="sticky top-20 space-y-1 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-2.5">
+              <div className="sticky top-20 space-y-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2.5">
                 <p className="px-2.5 pb-1 pt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
                   Kategori
                 </p>
@@ -662,11 +662,11 @@ export function AdminControlCenterPage() {
               {loading && !data ? (
                 <div className="space-y-2">
                   {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className="h-24 animate-pulse rounded-xl border border-[var(--border)] bg-[var(--bg)]" />
+                    <div key={i} className="h-24 animate-pulse rounded-lg border border-[var(--border)] bg-[var(--bg)]" />
                   ))}
                 </div>
               ) : filteredDefs.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-10 text-center text-xs text-[var(--text-muted)]">
+                <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg)] p-10 text-center text-xs text-[var(--text-muted)]">
                   Tidak ada kebijakan yang cocok dengan filter saat ini.
                 </div>
               ) : (
@@ -682,12 +682,12 @@ export function AdminControlCenterPage() {
                     return (
                       <article
                         key={def.key}
-                        className={`overflow-hidden rounded-2xl rounded-bl-none border transition-colors ${
+                        className={`overflow-hidden rounded-lg border transition-colors ${
                           isOpen
-                            ? 'border-[var(--accent)]/50 bg-[var(--surface)] dark:bg-[#0c0c10]'
+                            ? 'border-[var(--accent)]/50 bg-[var(--surface)] '
                             : hasDraft
-                              ? 'border-[var(--warning)]/40 bg-[var(--bg)] dark:bg-[#0a0a0d]'
-                              : 'border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] hover:border-[var(--border-strong)]'
+                              ? 'border-[var(--warning)]/40 bg-[var(--bg)] '
+                              : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--border-strong)]'
                         }`}
                       >
                         <div className="flex flex-wrap items-center gap-3 p-4">
@@ -743,7 +743,7 @@ export function AdminControlCenterPage() {
                         </div>
 
                         {isOpen && (
-                          <div className="space-y-4 border-t border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg-subtle)]/70 dark:bg-white/[0.02] p-4">
+                          <div className="space-y-4 border-t border-[var(--border)] bg-[var(--bg-subtle)]/70 p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
                               <span>
                                 Kunci sistem: <code className="font-mono text-[var(--text-secondary)]">{def.key}</code>
@@ -896,7 +896,7 @@ export function AdminControlCenterPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               {stats.unverifiedUmk > 0 ? (
-                <p className="flex items-center gap-2 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-2.5 text-xs text-[var(--warning-fg)]">
+                <p className="flex items-center gap-2 rounded-lg border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-4 py-2.5 text-xs text-[var(--warning-fg)]">
                   <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
                   <span>
                     <strong>{stats.unverifiedUmk} wilayah</strong> masih berstatus draf — cocokkan nominal dengan SK Gubernur asli sebelum memverifikasi.
@@ -927,7 +927,7 @@ export function AdminControlCenterPage() {
             {showUmkForm && (
               <form
                 onSubmit={saveUmk}
-                className="grid gap-3 rounded-2xl rounded-bl-none border border-[var(--accent)]/40 bg-[var(--surface)] dark:bg-[#0c0c10] p-5 sm:grid-cols-2 lg:grid-cols-4"
+                className="grid gap-3 rounded-lg border border-[var(--accent)]/40 bg-[var(--surface)] p-5 sm:grid-cols-2 lg:grid-cols-4"
               >
                 <h3 className="text-sm font-semibold sm:col-span-2 lg:col-span-4">
                   {umkId ? `Perbarui & Verifikasi SK — ${umkRegName}` : 'Tambah Aturan UMK / UMP Daerah'}
@@ -1009,7 +1009,7 @@ export function AdminControlCenterPage() {
                 return (
                   <article
                     key={r.id}
-                    className="flex flex-col justify-between gap-3 rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d] p-4 transition-colors hover:border-[var(--border-strong)]"
+                    className="flex flex-col justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 transition-colors hover:border-[var(--border-strong)]"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
@@ -1053,7 +1053,7 @@ export function AdminControlCenterPage() {
 
         {/* TAB 3: RIWAYAT AUDIT */}
         {mainTab === 'audit' && (
-          <div className="overflow-x-auto rounded-2xl rounded-bl-none border border-[var(--border)] dark:border-white/[0.08] bg-[var(--bg)] dark:bg-[#0a0a0d]">
+          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--bg)] ">
             <table className="w-full min-w-[680px] text-left text-xs">
               <thead className="border-b border-[var(--border)] font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--text-muted)]">
                 <tr>
@@ -1099,7 +1099,7 @@ export function AdminControlCenterPage() {
             {(data?.unsupportedCapabilities ?? []).map((cap) => (
               <article
                 key={cap.id}
-                className="rounded-2xl rounded-bl-none border border-dashed border-[var(--border-strong)]/60 bg-[var(--bg)] dark:bg-[#0a0a0d] p-5 text-xs"
+                className="rounded-lg border border-dashed border-[var(--border-strong)]/60 bg-[var(--bg)] p-5 text-xs"
               >
                 <span className="inline-block rounded-md border border-[var(--warning)]/40 bg-[var(--warning)]/10 px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--warning-fg)]">
                   Perlu pengembangan

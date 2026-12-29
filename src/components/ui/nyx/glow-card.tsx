@@ -28,7 +28,7 @@ export function GlowCard({
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-2 -z-10 rounded-[calc(var(--radius-lg)+8px)] opacity-0 blur-2xl transition-opacity duration-500 group-hover/glow:opacity-100"
+        className="pointer-events-none absolute -inset-2 -z-10 rounded-lg opacity-0 blur-2xl transition-opacity duration-500 group-hover/glow:opacity-100"
         style={{
           background:
             'radial-gradient(60% 60% at 50% 100%, color-mix(in oklab, ' +

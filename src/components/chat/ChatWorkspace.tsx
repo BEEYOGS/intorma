@@ -815,10 +815,10 @@ export function ChatWorkspace({
                                   className={`flex ${own ? 'justify-end' : 'justify-start'}`}
                                 >
                                   <div
-                                    className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 sm:max-w-[72%] ${
+                                    className={`max-w-[85%] rounded-lg px-3.5 py-2.5 sm:max-w-[72%] ${
                                       own
-                                        ? 'rounded-br-md bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
-                                        : 'rounded-bl-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
+                                        ? 'rounded-md bg-[image:var(--gradient-brand)] text-[var(--on-accent)]'
+                                        : 'rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-primary)]'
                                     }`}
                                   >
                                     {!own && mode === 'admin' && (

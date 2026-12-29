@@ -48,7 +48,7 @@ export default function PenawaranPage() {
           </button>
         </div>
 
-        <article className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 print:rounded-none print:border-0 print:bg-white print:p-2 print:text-black">
+        <article className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 print:rounded-none print:border-0 print:bg-white print:p-2 print:text-black">
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-5 print:border-zinc-300">
             <div>
               <h2 className="text-2xl font-bold tracking-tight">in.torma</h2>

@@ -214,7 +214,7 @@ export function DatePicker({
                 ? { top: position.top, left: position.left, width: position.width }
                 : { top: 0, left: 0, width: PANEL_WIDTH, visibility: 'hidden' }
             }
-            className="fixed z-[80] space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.45)]"
+            className="fixed z-[80] space-y-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 shadow-[var(--v2-elevation-floating)]"
           >
             <div className="flex items-center justify-between gap-2">
               <button

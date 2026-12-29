@@ -12,13 +12,11 @@ import {
   Menu,
   MessageSquare,
   Minus,
-  Moon,
   PackageSearch,
   Plus,
   PlusSquare,
   ShoppingBag,
   Star,
-  Sun,
   Trash2,
   X,
 } from '../ui/d2-icons';
@@ -100,8 +98,6 @@ export function Header() {
     removeFromCart,
     clearCart,
     favorites,
-    theme,
-    toggleTheme,
   } = useApp();
   const [scrolled, setScrolled] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -153,11 +149,11 @@ export function Header() {
     >
       <header
         className={cx(
-          'no-print sticky top-0 z-50 border-b border-[var(--border)] dark:border-white/[0.08] transition-colors duration-200',
-        scrolled ? 'bg-[var(--bg)]/85 dark:bg-[#050506]/85 backdrop-blur-xl' : 'bg-[var(--bg)] dark:bg-[#050506]',
-      )}
-    >
-      <div className="shell flex h-16 items-center justify-between gap-3 lg:h-[var(--header-h)]">
+          'no-print sticky top-0 z-50 border-b border-[var(--v2-border-muted)] transition-colors duration-150',
+          scrolled ? 'bg-[#080808]/90 backdrop-blur-xl' : 'bg-[#080808]',
+        )}
+      >
+      <div className="shell flex h-12 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <DialogTrigger asChild>
             <button
@@ -213,20 +209,6 @@ export function Header() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
-            title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
-            className="comfort-target hidden size-10 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] cursor-pointer sm:inline-flex"
-          >
-            {theme === 'dark' ? (
-              <Sun aria-hidden="true" className="size-[18px]" />
-            ) : (
-              <Moon aria-hidden="true" className="size-[18px]" />
-            )}
-          </button>
-
           {customer?.wa && (
             <InboxButtons
               mode="customer"
@@ -249,7 +231,7 @@ export function Header() {
             {favorites.length > 0 && (
               <span
                 key={favorites.length}
-                className="badge-pop absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-warm)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--on-accent)] shadow-[0_2px_8px_-2px_rgba(219,39,119,0.7)]"
+                className="badge-pop absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[image:var(--gradient-warm)] px-1 font-mono text-[9px] font-semibold leading-none text-[var(--on-accent)] shadow-[var(--v2-elevation-raised)]"
               >
                 {favorites.length > 99 ? '99+' : favorites.length}
               </span>
@@ -355,7 +337,7 @@ export function Header() {
                                 type="button"
                                 onClick={() => updateCartItemQty(service.id, item.qty - 1)}
                                 aria-label={'Kurangi jumlah ' + service.name}
-                                className="comfort-target inline-flex size-7 items-center justify-center rounded-l-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                                className="comfort-target inline-flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer"
                               >
                                 <Minus aria-hidden="true" className="size-3" />
                               </button>
@@ -370,7 +352,7 @@ export function Header() {
                                 onClick={() => updateCartItemQty(service.id, item.qty + 1)}
                                 disabled={item.qty >= CART_MAX_QTY}
                                 aria-label={'Tambah jumlah ' + service.name}
-                                className="comfort-target inline-flex size-7 items-center justify-center rounded-r-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                                className="comfort-target inline-flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                               >
                                 <Plus aria-hidden="true" className="size-3" />
                               </button>
@@ -429,7 +411,7 @@ export function Header() {
           event.preventDefault();
           (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('a[href]')?.focus();
         }}
-        className="fixed inset-x-0 top-16 bottom-0 z-[90] overflow-y-auto overscroll-contain border-t border-[var(--border)] bg-[var(--bg)] lg:hidden"
+        className="fixed inset-x-0 top-12 bottom-0 z-[90] overflow-y-auto overscroll-contain border-t border-[var(--v2-border-muted)] bg-[#080808] lg:hidden"
       >
         <DialogTitle className="sr-only">Menu navigasi</DialogTitle>
         <DialogDescription className="sr-only">
@@ -578,18 +560,6 @@ export function Header() {
             </AppLink>
 
             <div className="mt-auto flex flex-col gap-3 pt-8">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="btn btn-ghost justify-start px-0 text-[var(--text-secondary)]"
-              >
-                {theme === 'dark' ? (
-                  <Sun aria-hidden="true" className="size-4" />
-                ) : (
-                  <Moon aria-hidden="true" className="size-4" />
-                )}
-                {theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
-              </button>
               <p className="text-xs text-[var(--text-muted)]">
                 Butuh bantuan?{' '}
                 <a

@@ -77,7 +77,7 @@ export function StudioModal({
     >
       <div
         ref={dialogRef}
-        className={`max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-t-2xl border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-2xl sm:max-h-[90dvh] sm:rounded-lg sm:p-6`}
+        className={`max-h-[92dvh] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-t-lg border border-[var(--border)] bg-[var(--bg)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-[var(--v2-elevation-floating)] sm:max-h-[90dvh] sm:rounded-lg sm:p-6`}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-strong)]/60 sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4">

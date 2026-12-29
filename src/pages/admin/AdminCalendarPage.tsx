@@ -30,9 +30,9 @@ const cx = (...values: Array<string | false | null | undefined>) => values.filte
 function campaignBrief(event: NationalEvent): string {
   return [
     'BRIEF KAMPANYE — IN.TORMA',
-    'Acara     : ' + event.name,
-    'Tanggal   : ' + formatEventDate(event),
-    'Tipe      : ' + EVENT_TYPE_META[event.type].label,
+    'Acara : ' + event.name,
+    'Tanggal : ' + formatEventDate(event),
+    'Tipe : ' + EVENT_TYPE_META[event.type].label,
     'Mulai siap: ' + eventCampaignStart(event).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' (H-' + event.lead_days + ')',
     '',
     'SUDUT KAMPANYE',
@@ -94,7 +94,7 @@ export function AdminCalendarPage() {
       }
     >
       <div className="space-y-5">
-        <section className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
+        <section className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-4 sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">

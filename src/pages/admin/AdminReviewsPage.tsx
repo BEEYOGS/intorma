@@ -145,7 +145,7 @@ export function AdminReviewsPage() {
 
                   {rev.reply && replyTarget !== rev.id && (
                     <div className="rounded-md border border-[var(--accent)]/25 bg-[image:var(--gradient-brand)]/[0.05] p-3.5 space-y-1">
-                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] dark:text-[var(--accent)]">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)] ">
                         Balasan studio
                       </p>
                       <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">

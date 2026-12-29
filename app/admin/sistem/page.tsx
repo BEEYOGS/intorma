@@ -192,7 +192,7 @@ export default function AdminSistemPage() {
           </div>
           {driveProbe && (
             <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3 text-xs space-y-1">
-              <p className={driveProbe.ok ? 'font-semibold text-emerald-400' : 'font-semibold text-amber-400'}>
+              <p className={driveProbe.ok ? 'font-semibold text-[var(--success-fg)]' : 'font-semibold text-[var(--warning-fg)]'}>
                 {driveProbe.ok ? 'Terhubung & aman' : 'Perlu perhatian'} · {driveProbe.authMode.toUpperCase()} ({driveProbe.latencyMs} ms)
               </p>
               {driveProbe.folderName && (

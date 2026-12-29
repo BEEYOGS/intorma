@@ -33,7 +33,7 @@ export default async function NotaPage(props: {
           <PrintNotaButton />
         </div>
 
-        <article className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 print:rounded-none print:border-0 print:bg-white print:p-4">
+        <article className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8 print:rounded-none print:border-0 print:bg-white print:p-4">
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-5 print:border-zinc-300">
             <div>
               <p className="font-mono text-xs uppercase tracking-[0.16em] text-[var(--text-muted)] print:text-zinc-500">

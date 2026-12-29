@@ -199,7 +199,7 @@ export function AdminImageToolPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--text-muted)]">Studio</p>
-            <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text)]">Alat Gambar</p>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text-primary)]">Alat Gambar</p>
             <p className="mt-2 max-w-2xl text-sm text-[var(--text-muted)]">
               Hapus latar, tingkatkan, dan buat mockup — langsung di browser, tanpa kirim berkas ke server.
               Hapus latar bekerja dengan potong-dari-tepi (cocok untuk latar polos).
@@ -219,8 +219,8 @@ export function AdminImageToolPage() {
 
         <div className="grid gap-6 lg:grid-cols-[360px_minmax(0,1fr)]">
           <div className="space-y-4">
-            <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+            <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
                 <ImagePlus className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
                 Sumber gambar
               </div>
@@ -238,7 +238,7 @@ export function AdminImageToolPage() {
                 onClick={() => inputRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={onDrop}
-                className="mt-3 flex min-h-[96px] w-full flex-col items-center justify-center gap-2 rounded-[var(--radius)] border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-5 text-center text-sm text-[var(--text-muted)] transition hover:border-[var(--text-muted)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className="mt-3 flex min-h-[96px] w-full flex-col items-center justify-center gap-2 rounded-[var(--radius-md)] border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-5 text-center text-sm text-[var(--text-muted)] transition hover:border-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--v2-border-focus)]"
                 aria-label="Unggah gambar. Bisa juga tarik dan lepas berkas ke sini."
               >
                 <ImagePlus className="h-5 w-5" aria-hidden="true" />
@@ -246,23 +246,23 @@ export function AdminImageToolPage() {
               </button>
               {ringkas && (
                 <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[var(--text-muted)]">
-                  <div><dt className="inline">Ukuran </dt><dd className="inline text-[var(--text)]">{ringkas.lebar}×{ringkas.tinggi}</dd></div>
-                  <div><dt className="inline">Tembus </dt><dd className="inline text-[var(--text)]">{ringkas.persenTembus}%</dd></div>
+                  <div><dt className="inline">Ukuran </dt><dd className="inline text-[var(--text-primary)]">{ringkas.lebar}×{ringkas.tinggi}</dd></div>
+                  <div><dt className="inline">Tembus </dt><dd className="inline text-[var(--text-primary)]">{ringkas.persenTembus}%</dd></div>
                 </dl>
               )}
             </section>
 
-            <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+            <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
                 <Eraser className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
                 Hapus latar
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">Potong dari tepi. Cocok untuk latar polos (putih/warna rata).</p>
               <label className="mt-3 block text-xs text-[var(--text-muted)]">
-                Toleransi warna: <span className="text-[var(--text)]">{toleransi}%</span>
+                Toleransi warna: <span className="text-[var(--text-primary)]">{toleransi}%</span>
                 <input type="range" min={2} max={60} value={toleransi} onChange={(e) => setToleransi(Number(e.target.value))} className="mt-1 w-full" />
               </label>
-              <label className="mt-3 flex min-h-[44px] items-center gap-2 text-sm text-[var(--text)]">
+              <label className="mt-3 flex min-h-[44px] items-center gap-2 text-sm text-[var(--text-primary)]">
                 <input type="checkbox" checked={tepiLunak} onChange={(e) => setTepiLunak(e.target.checked)} className="h-4 w-4" />
                 Tepi lunak (anti-gerigi)
               </label>
@@ -272,18 +272,18 @@ export function AdminImageToolPage() {
               </Button>
             </section>
 
-            <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+            <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
                 <Sparkles className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
                 Tingkatkan
               </div>
               <p className="mt-1 text-xs text-[var(--text-muted)]">Auto-level kontras + ketajaman. Tidak mengubah warna secara agresif.</p>
               <label className="mt-3 block text-xs text-[var(--text-muted)]">
-                Kekuatan auto-level: <span className="text-[var(--text)]">{kekuatan}%</span>
+                Kekuatan auto-level: <span className="text-[var(--text-primary)]">{kekuatan}%</span>
                 <input type="range" min={0} max={100} value={kekuatan} onChange={(e) => setKekuatan(Number(e.target.value))} className="mt-1 w-full" />
               </label>
               <label className="mt-3 block text-xs text-[var(--text-muted)]">
-                Ketajaman: <span className="text-[var(--text)]">{tajam}%</span>
+                Ketajaman: <span className="text-[var(--text-primary)]">{tajam}%</span>
                 <input type="range" min={0} max={100} value={tajam} onChange={(e) => setTajam(Number(e.target.value))} className="mt-1 w-full" />
               </label>
               <Button variant="secondary" className="mt-2 w-full" onClick={terapkanTingkatkan} disabled={!hasil}>
@@ -292,8 +292,8 @@ export function AdminImageToolPage() {
               </Button>
             </section>
 
-            <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text)]">
+            <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
+              <div className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
                 <SquareDashedBottom className="h-4 w-4 text-[var(--text-muted)]" aria-hidden="true" />
                 Mockup otomatis
               </div>
@@ -311,7 +311,7 @@ export function AdminImageToolPage() {
                 </Select>
               </div>
               <label className="mt-3 block text-xs text-[var(--text-muted)]">
-                Margin: <span className="text-[var(--text)]">{marginMockup}%</span>
+                Margin: <span className="text-[var(--text-primary)]">{marginMockup}%</span>
                 <input type="range" min={2} max={30} value={marginMockup} onChange={(e) => setMarginMockup(Number(e.target.value))} className="mt-1 w-full" />
               </label>
               <Button variant="secondary" className="mt-2 w-full" onClick={terapkanMockup} disabled={!hasil}>
@@ -321,17 +321,17 @@ export function AdminImageToolPage() {
             </section>
           </div>
 
-          <section className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-4">
+          <section className="rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-medium text-[var(--text)]">Pratinjau</h2>
+                <h2 className="text-sm font-medium text-[var(--text-primary)]">Pratinjau</h2>
                 <p className="mt-1 text-xs text-[var(--text-muted)]">
                   {hasil ? `${hasil.width}×${hasil.height} px` : 'Belum ada gambar.'}
                 </p>
               </div>
             </div>
             <div
-              className="mt-4 flex min-h-[320px] items-center justify-center overflow-auto rounded-[var(--radius)] border border-[var(--border)] p-4"
+              className="mt-4 flex min-h-[320px] items-center justify-center overflow-auto rounded-[var(--radius-md)] border border-[var(--border)] p-4"
               style={{
                 backgroundImage:
                   'linear-gradient(45deg, #d4d4d4 25%, transparent 25%), linear-gradient(-45deg, #d4d4d4 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d4d4d4 75%), linear-gradient(-45deg, transparent 75%, #d4d4d4 75%)',
@@ -344,7 +344,7 @@ export function AdminImageToolPage() {
                 <img
                   src={pratinjau}
                   alt={namaAsli ? `Pratinjau ${namaAsli}` : 'Pratinjau gambar'}
-                  className="max-h-[70vh] w-auto max-w-full rounded-[2px] shadow-sm"
+                  className="max-h-[70vh] w-auto max-w-full rounded-xs shadow-[var(--v2-elevation-raised)]"
                   style={{ imageRendering: 'auto' }}
                 />
               ) : (

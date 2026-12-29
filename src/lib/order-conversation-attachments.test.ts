@@ -104,7 +104,7 @@ test('unggahan yang selesai setelah pindah pesanan tidak menempel ke percakapan 
 test('bubble memakai token kontras tema untuk pesan sendiri', () => {
   assert.match(
     source,
-    /rounded-br-md bg-\[image:var\(--gradient-brand\)\] text-\[var\(--on-accent\)\]/,
+    /rounded-md bg-\[image:var\(--gradient-brand\)\] text-\[var\(--on-accent\)\]/,
     'bubble milik sendiri wajib memakai --on-accent di atas --gradient-brand',
   );
 });
