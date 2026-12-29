@@ -270,7 +270,7 @@ export function DatePicker({
                   const cellCls = cell.isDisabled
                     ? 'cursor-not-allowed text-[var(--text-muted)] opacity-40'
                     : isSelected
-                      ? 'bg-[image:var(--gradient-brand)] font-semibold text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
+                      ? 'bg-[var(--v2-bg-accent)] font-semibold text-[#fafafa]'
                       : cell.isToday
                         ? 'border border-[var(--border-strong)] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer'
                         : cell.inMonth

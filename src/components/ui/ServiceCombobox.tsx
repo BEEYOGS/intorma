@@ -245,7 +245,7 @@ export function ServiceCombobox({
             <div className="relative flex items-center">
               <Search
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 size-3.5 text-[var(--v2-text-faint)]"
+                className="pointer-events-none absolute left-3 z-10 size-3.5 text-[var(--v2-text-muted)]"
               />
               <input
                 ref={searchRef}

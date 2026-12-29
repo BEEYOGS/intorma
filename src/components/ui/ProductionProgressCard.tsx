@@ -53,10 +53,10 @@ export function ProductionProgressCard({ order, className = '' }: ProductionProg
         aria-label={`Progres produksi ${progress.percent}%`}
       >
         <div
-          className={`h-full rounded-full transition-[width] duration-700 ease-out ${
+          className={`h-full rounded-[2px] transition-[width] duration-700 ease-out ${
             progress.complete
-              ? 'bg-[var(--success)]'
-              : 'bg-[image:var(--gradient-brand)] '
+              ? 'bg-[var(--v2-success-fg)]'
+              : 'bg-[var(--v2-bg-accent)]'
           }`}
           style={{ width: `${progress.percent}%` }}
         />

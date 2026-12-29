@@ -162,7 +162,7 @@ export function PublicTrackTokenPage({ token }: { token: string }) {
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <p className="text-sm font-medium text-[var(--text-primary)]">{step.label}</p>
                             {isActive && (
-                              <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--on-accent)]">
+                              <span className="rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--v2-text-accent)]">
                                 Berjalan
                               </span>
                             )}

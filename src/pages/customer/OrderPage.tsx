@@ -979,7 +979,7 @@ export function OrderPage() {
                       </label>
                       <div className="flex gap-2">
                         <div className="relative flex-1 min-w-0">
-                          <Tag className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-[var(--v2-text-faint)]" />
+                          <Tag aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 z-10 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" />
                           <input
                             id="order-promo"
                             type="text"

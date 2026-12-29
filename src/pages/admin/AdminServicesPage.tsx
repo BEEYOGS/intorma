@@ -284,10 +284,10 @@ export function AdminServicesPage() {
                     className="flex w-full flex-wrap items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] cursor-pointer"
                   >
                     <span
-                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                      className={`shrink-0 rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${
                         warning.level === 'error'
-                          ? 'bg-[var(--danger)]/15 text-[var(--danger-fg)]'
-                          : 'bg-[var(--warning)]/20 text-[var(--warning-fg)]'
+                          ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
+                          : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
                       }`}
                     >
                       {warning.level === 'error' ? 'Error' : 'Catatan'}

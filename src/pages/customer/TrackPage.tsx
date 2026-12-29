@@ -526,7 +526,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                     </label>
                     <Search
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--v2-text-faint)]"
+                      className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-[var(--v2-text-muted)]"
                     />
                     <input
                       id="track-query"
@@ -549,7 +549,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
 
                 {knownCustomer && (
                   <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[var(--text-secondary)]">
+                    <span className="inline-flex max-w-full items-center gap-2 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1 text-[var(--v2-text-muted)]">
                       <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
                       <span className="truncate">
                         Lanjutkan sebagai
@@ -599,7 +599,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                       'Nota PDF siap diunduh',
                     ].map((item) => (
                       <li key={item} className="flex items-start gap-2.5">
-                        <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-[image:var(--gradient-brand)] text-[var(--on-accent)]">
+                        <span className="mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]">
                           <Check aria-hidden="true" className="size-2.5" strokeWidth={3} />
                         </span>
                         <span>{item}</span>
@@ -652,7 +652,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
  <div className="min-w-0">
  <div className="flex flex-wrap items-center gap-2">
  <span className="font-mono text-sm font-semibold tabular-nums">{m.code}</span>
- <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
+ <span className="inline-flex max-w-[12rem] items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2 py-0.5 text-[11px] font-medium text-[var(--v2-text-base)]">
  <UserRound className="size-3 shrink-0" aria-hidden="true" />
  <span className="truncate">{m.customer_name}</span>
  </span>
@@ -778,12 +778,12 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         <StatusBadge status={order.status} />
  <span
  title={`${customer?.name || order.name}${customer?.wa ? ` · ${formatWaDisplay(customer.wa)}` : ''}`}
- className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent)]"
+ className="inline-flex max-w-[16rem] items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-2.5 py-1 text-xs font-medium text-[var(--v2-text-base)]"
  >
  <UserRound className="size-3.5 shrink-0" aria-hidden="true" />
  <span className="truncate">{customer?.name || order.name}</span>
  {customer && customer.orders > 1 && (
- <span className="rounded-full bg-[image:var(--gradient-brand)] px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-[var(--on-accent)]">
+ <span className="rounded-[4px] border-[0.5px] border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] px-1.5 py-px font-mono text-[10px] font-semibold tabular-nums text-[var(--v2-text-accent)]">
  {customer.orders}×
  </span>
  )}
@@ -823,7 +823,7 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md bg-[image:var(--gradient-brand)] px-3.5 py-2 text-xs font-semibold text-[var(--on-accent)] shadow-[var(--shadow-brand)] transition-transform hover:-translate-y-0.5"
+                        className="oc-btn oc-btn-primary comfort-target inline-flex items-center gap-2 whitespace-nowrap shrink-0 px-3.5 py-2 text-xs font-semibold"
                       >
                         <span>Tanya via WhatsApp</span>
                         <ExternalLink className="size-3.5" />

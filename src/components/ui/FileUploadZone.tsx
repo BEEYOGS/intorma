@@ -544,7 +544,7 @@ export function FileUploadZone({
         <div className="relative flex items-center">
           <Link2
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 size-3.5 text-[var(--text-muted)]"
+            className="pointer-events-none absolute left-3 z-10 size-3.5 text-[var(--v2-text-muted)]"
           />
           <Input
             id={linkInputId}

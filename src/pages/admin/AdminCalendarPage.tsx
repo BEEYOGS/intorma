@@ -88,7 +88,7 @@ export function AdminCalendarPage() {
       active="calendar"
       title="Kalender Kampanye"
       actions={
-        <span className="rounded-full border border-[var(--border)] px-2.5 py-1 font-mono text-[10px] text-[var(--text-muted)]">
+        <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-2.5 py-1 font-mono text-[10px] text-[var(--v2-text-muted)]">
           {NATIONAL_EVENTS_2026.length} momen 2026
         </span>
       }
@@ -141,7 +141,7 @@ export function AdminCalendarPage() {
             <h2 className="text-[13px] font-semibold">{EVENT_MONTHS[month]} 2026</h2>
             <span className="oc-tag tabular-nums">{filtered.length}</span>
             <div className="relative ml-auto min-w-0 sm:w-56">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 z-10 size-3.5 -translate-y-1/2 text-[var(--v2-text-muted)]" />
               <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari acara…" className="pl-8" aria-label="Cari acara" />
             </div>
             <Select
@@ -169,7 +169,7 @@ export function AdminCalendarPage() {
                   <article key={event.id} className={cx('rounded-lg border bg-[var(--bg-subtle)] p-3.5', close ? 'border-[var(--warning)]/40' : 'border-[var(--border)]')}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className={cx('inline-flex rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold', meta.className)}>{meta.label}</span>
+                        <span className={cx('inline-flex rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold', meta.className)}>{meta.label}</span>
                         <h3 className="mt-1.5 text-sm font-semibold">{event.name}</h3>
                         <p className="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">{formatEventDate(event)}</p>
                       </div>

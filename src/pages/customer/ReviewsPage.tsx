@@ -231,7 +231,7 @@ export function ReviewsPage() {
                                 aria-hidden="true"
                                 className="size-3 [&_path]:fill-current text-[var(--star)]"
                               />
-                              <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
+                              <span className="h-1 flex-1 overflow-hidden rounded-full bg-[var(--v2-bg-layer-03)]">
                                 <span
                                   aria-hidden="true"
                                   className="block h-full rounded-full bg-[var(--star)]"
@@ -337,7 +337,7 @@ export function ReviewsPage() {
                               <div className="flex items-center justify-between gap-2">
                                 <StarRow rating={review.rating} />
                                 {review.order_code && (
-                                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+                                  <span className="inline-flex items-center gap-1 rounded-[4px] border-[0.5px] border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] text-[var(--v2-success-fg)]">
                                     <ShieldCheck aria-hidden="true" className="size-3" />
                                     <span>Terverifikasi</span>
                                   </span>

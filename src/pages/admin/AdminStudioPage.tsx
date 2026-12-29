@@ -68,7 +68,7 @@ function StageBadge({ stage }: { stage: DesignStage }) {
     tidak_wajib: 'border-[var(--border)] bg-transparent text-[var(--text-muted)]',
   };
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${tone[stage]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold ${tone[stage]}`}>
       <PenTool aria-hidden="true" className="size-3" />
       {designStageLabel(stage)}
     </span>
@@ -118,7 +118,7 @@ const RISK_LABEL: Record<SpkTingkatRisiko, string> = {
 function RiskPill({ tingkat, risiko }: { tingkat: SpkTingkatRisiko; risiko: number }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${RISK_TONE[tingkat]}`}
+      className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold ${RISK_TONE[tingkat]}`}
       title={`Skor risiko ${risiko} dari 100`}
     >
       <BrainCircuit aria-hidden="true" className="size-3" />
@@ -449,7 +449,7 @@ export function AdminStudioPage() {
             <div className="flex items-center gap-2">
               <AlertTriangle aria-hidden="true" className="size-4 text-[var(--warning-fg)]" />
               <h2 className="text-sm font-semibold text-[var(--warning-fg)]">Peringatan sebelum produksi</h2>
-              <span className="rounded-full bg-[var(--warning)]/15 px-1.5 py-0.5 font-mono text-[10px] text-[var(--warning)]">{alerts.length}</span>
+              <span className="rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--v2-warning-fg)]">{alerts.length}</span>
             </div>
             <ul className="mt-2 grid gap-1 sm:grid-cols-2">
               {alerts.slice(0, 6).map((alert) => (
@@ -521,10 +521,10 @@ export function AdminStudioPage() {
                   key={name}
                   type="button"
                   onClick={() => setDesignerFilter(name)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 font-mono text-[10px] ${
+                  className={`inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] px-2 py-1 font-mono text-[10px] cursor-pointer ${
                     designerFilter === name
-                      ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)] '
-                      : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]'
+                      : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                   }`}
                 >
                   <UsersRound aria-hidden="true" className="size-3" />
@@ -565,10 +565,10 @@ export function AdminStudioPage() {
                             <RiskPill tingkat={insight.tingkat} risiko={insight.risiko} />
                           )}
                           {deadline && (
-                            <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
+                            <span className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] ${
                               deadline.tone === 'overdue'
-                                ? 'bg-[var(--danger)]/10 text-[var(--danger-fg)]'
-                                : 'bg-[var(--warning)]/10 text-[var(--warning-fg)]'
+                                ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]'
+                                : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
                             }`}>
                               <Clock3 aria-hidden="true" className="size-3" />
                               {deadline.label}

@@ -62,9 +62,9 @@ export function ArtworkChecklistModal({ open, onClose }: ArtworkChecklistModalPr
               {progress.percent}%
             </span>
           </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+          <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
             <div
-              className="h-full rounded-full bg-[image:var(--gradient-brand)] transition-all duration-300"
+              className="h-full rounded-[2px] bg-[var(--v2-bg-accent)] transition-all duration-300"
               style={{ width: `${progress.percent}%` }}
             />
           </div>

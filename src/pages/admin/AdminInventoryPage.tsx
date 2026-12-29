@@ -315,7 +315,7 @@ export function AdminInventoryPage() {
                 <p className="mt-1 text-xs text-[var(--text-secondary)]">{lowStockItems.length} bahan berada di atau di bawah batas minimum.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {lowStockItems.slice(0, 8).map((item) => (
-                    <button key={item.id} type="button" onClick={() => openMovement(item, 'in')} className="rounded-full border border-[var(--warning)]/30 bg-[var(--bg)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--warning)]/10">
+                    <button key={item.id} type="button" onClick={() => openMovement(item, 'in')} className="rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-bg-base)] px-2.5 py-1.5 font-mono text-[11px] font-medium text-[var(--v2-warning-fg)] hover:bg-[var(--v2-warning-bg)] cursor-pointer">
                       {item.name} · {formatStock(item.quantity)} {item.unit}
                     </button>
                   ))}

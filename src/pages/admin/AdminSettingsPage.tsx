@@ -272,10 +272,10 @@ function AdminUserRolesCard() {
                       type="button"
                       disabled={savingUser === user.username}
                       onClick={() => void toggleRole(user.username, role, user.roles)}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      className={`rounded-[4px] border-[0.5px] px-2.5 py-1 font-mono text-[11px] font-medium transition-colors cursor-pointer ${
                         active
-                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-on-soft)]'
-                          : 'border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                          ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]'
+                          : 'border-[var(--v2-border-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                       }`}
                     >
                       {role}

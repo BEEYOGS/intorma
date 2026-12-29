@@ -422,9 +422,9 @@ export function AdminPhysicsPage() {
             {ink ? (
               <>
                 <div className="space-y-1.5">
-                  <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-hover)]">
+                  <div className="h-2 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
                     <div
-                      className="h-full rounded-full bg-[var(--text-primary)] transition-[width] duration-200"
+                      className="h-full rounded-[2px] bg-[var(--v2-text-base)] transition-[width] duration-200"
                       style={{ width: `${Math.min(100, numberValue(inkCoverage))}%` }}
                     />
                   </div>

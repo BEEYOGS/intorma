@@ -127,7 +127,7 @@ export function AdminCoreEnginePage() {
                 <h3 className="text-base font-semibold">Color Science &amp; Print Gamut (culori)</h3>
               </div>
               <span
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                className={`rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
                   gamut.risk === 'Aman'
                     ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
                     : gamut.risk === 'Geser Ringan'
@@ -217,7 +217,7 @@ export function AdminCoreEnginePage() {
               </label>
             </div>
 
-            <div className="h-3 w-full overflow-hidden rounded-full bg-[var(--bg)]">
+            <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
               <div
                 className="h-full transition-all duration-300"
                 style={{
@@ -287,7 +287,7 @@ export function AdminCoreEnginePage() {
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="font-mono uppercase text-[var(--text-muted)]">Saran Upsell:</span>
               {quote.bundleSuggestions.map((b) => (
-                <span key={b} className="rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[var(--text-secondary)]">
+                <span key={b} className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[10px] text-[var(--v2-text-muted)]">
                   + {b}
                 </span>
               ))}

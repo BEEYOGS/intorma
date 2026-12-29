@@ -248,7 +248,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
         </div>
         <p className="mt-0.5 text-xs font-medium">{SPK_STAGE_LABEL[mesin.tahap]}</p>
         <div
-          className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--surface-hover)]"
+          className="mt-1.5 h-1 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]"
           role="progressbar"
           aria-label="Progres tahap SPK"
           aria-valuemin={0}
@@ -256,7 +256,7 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
           aria-valuenow={mesin.progres}
         >
           <div
-            className="h-full rounded-full bg-[image:var(--gradient-brand)]"
+            className="h-full rounded-[2px] bg-[var(--v2-bg-accent)]"
             style={{ width: `${mesin.progres}%` }}
           />
         </div>
@@ -265,10 +265,10 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
             <li
               key={gate.kode}
               title={gate.pesan}
-              className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 font-mono text-[10px] ${
+              className={`inline-flex items-center gap-1 rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] ${
                 gate.lolos
-                  ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success-fg)]'
-                  : 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning-fg)]'
+                  ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]'
+                  : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'
               }`}
             >
               {gate.lolos ? (
@@ -297,10 +297,10 @@ export function WorkflowPanel({ order, latestProofStatus, onOrderChange }: Workf
               disabled={locked}
               aria-pressed={active}
               onClick={() => setStage(entry.value)}
-              className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors disabled:opacity-50 ${
+              className={`rounded-[4px] border-[0.5px] px-2.5 py-1 font-mono text-[10px] font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
                 active
-                  ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] shadow-[var(--shadow-brand)]'
-                  : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)]'
+                  : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
               }`}
             >
               {entry.label}

@@ -172,7 +172,7 @@ export function AdminReviewsPage() {
                             type="button"
                             disabled={replySaving}
                             onClick={() => setReplyDraft(template.text)}
-                            className="comfort-target rounded-full border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="comfort-target rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] px-2.5 py-1 text-[11px] font-medium text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             {template.label}
                           </button>

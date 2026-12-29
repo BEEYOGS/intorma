@@ -292,14 +292,14 @@ export function AdminSystemPage() {
                         {capacity.backlogDays} hari antrean
                       </p>
                     </div>
-                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-hover)]">
+                    <div className="mt-2 h-2 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
                       <div
-                        className={`h-full rounded-full ${
+                        className={`h-full rounded-[2px] ${
                           capacity.tone === 'padat'
-                            ? 'bg-[var(--danger)]'
+                            ? 'bg-[var(--v2-danger-fg)]'
                             : capacity.tone === 'seimbang'
-                              ? 'bg-[var(--warning)]'
-                              : 'bg-[var(--success)]'
+                              ? 'bg-[var(--v2-warning-fg)]'
+                              : 'bg-[var(--v2-success-fg)]'
                         }`}
                         style={{ width: `${Math.min(100, capacity.loadPercent)}%` }}
                       />

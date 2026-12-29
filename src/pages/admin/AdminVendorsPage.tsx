@@ -178,7 +178,7 @@ export function AdminVendorsPage() {
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {restock.slice(0, 8).map((entry) => (
-                  <span key={entry.item.id} className="rounded-full border border-[var(--warning)]/30 bg-[var(--bg)] px-2 py-0.5 font-mono text-[10px]">
+                  <span key={entry.item.id} className="rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-bg-base)] px-2 py-0.5 font-mono text-[10px] text-[var(--v2-warning-fg)]">
                     {entry.item.name} · saran {entry.suggested_quantity} {entry.item.unit}
                   </span>
                 ))}
@@ -217,7 +217,7 @@ export function AdminVendorsPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <h2 className="truncate text-sm font-semibold">{supplier.name}</h2>
-                          {!supplier.active && <span className="rounded-full bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--text-muted)]">NONAKTIF</span>}
+                          {!supplier.active && <span className="rounded-[4px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-02)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--v2-text-muted)]">NONAKTIF</span>}
                         </div>
                         <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa kontak'} · lead {supplier.lead_days} hari</p>
                       </div>

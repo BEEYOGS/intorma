@@ -553,11 +553,11 @@ function PurchaseOrderDetail({
       {order && progress && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>
+            <span className={`inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium ${PO_STATUS_CLASS[order.status]}`}>
               {purchaseOrderStatusLabel(order.status)}
             </span>
             {progress.partial && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--warning)]/30 bg-[var(--warning)]/10 px-2.5 py-1 text-[11px] font-medium text-[var(--warning)]">
+              <span className="inline-flex items-center gap-1.5 rounded-[4px] border-[0.5px] border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--v2-warning-fg)]">
                 Diterima sebagian
               </span>
             )}
@@ -584,8 +584,8 @@ function PurchaseOrderDetail({
             <div>
               <p className="text-[var(--text-muted)]">Progres penerimaan</p>
               <p className="mt-1 text-[var(--text-primary)]"><span className="font-mono font-semibold tabular-nums">{progress.lines_complete}</span> / {progress.lines_total} baris selesai</p>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
-                <div className="h-full rounded-full bg-[var(--success)] transition-[width]" style={{ width: `${progress.percent}%` }} />
+              <div className="mt-2 h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
+                <div className="h-full rounded-[2px] bg-[var(--v2-success-fg)] transition-[width]" style={{ width: `${progress.percent}%` }} />
               </div>
               <p className="mt-1 text-[var(--text-muted)]">{rupiah(calculateReceivedPurchaseOrderTotal(order.lines))} sudah masuk stok</p>
             </div>
@@ -790,8 +790,8 @@ function ReceivePurchaseOrderDialog({
               <span className="text-[var(--text-secondary)]">Progres setelah penerimaan ini</span>
               <span className="font-medium text-[var(--text-primary)]">{projected.lines_complete} / {projected.lines_total} baris · {projected.percent}%</span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--border)]">
-              <div className="h-full rounded-full bg-[var(--success)] transition-[width]" style={{ width: `${projected.percent}%` }} />
+            <div className="mt-2 h-1.5 overflow-hidden rounded-[2px] bg-[var(--v2-bg-layer-03)]">
+              <div className="h-full rounded-[2px] bg-[var(--v2-success-fg)] transition-[width]" style={{ width: `${projected.percent}%` }} />
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-[var(--text-muted)]">
               <span>Tambahan nilai stok</span>
@@ -1129,7 +1129,7 @@ export function AdminProcurementPage() {
                           <p className="font-mono text-xs text-[var(--text-muted)]">{order.code}</p>
                           <p className="mt-0.5 truncate text-sm font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
                         </div>
-                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span>
+                        <span className={`shrink-0 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span>
                       </div>
                       <div className="flex items-end justify-between gap-3 border-t border-[var(--border)] pt-2.5">
                         <div>
@@ -1161,7 +1161,7 @@ export function AdminProcurementPage() {
                             <p className="font-mono text-xs text-[var(--text-muted)]">{order.code}</p>
                             <p className="mt-0.5 font-medium text-[var(--text-primary)]">{order.supplier_name}</p>
                           </td>
-                          <td className="px-4 py-3"><span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span></td>
+                          <td className="px-4 py-3"><span className={`inline-flex rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium ${PO_STATUS_CLASS[order.status]}`}>{purchaseOrderStatusLabel(order.status)}</span></td>
                           <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
                             {order.lines.length} bahan
                             {orderReceiptHint(order) && <p className="mt-0.5 text-[11px] font-medium text-[var(--warning-fg)]">{orderReceiptHint(order)}</p>}
@@ -1202,7 +1202,7 @@ export function AdminProcurementPage() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-medium text-[var(--text-primary)]">{entry.item.name}</p>
-                            <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${entry.urgency === 'kritis' ? 'border-[var(--danger)]/30 bg-[var(--danger)]/10 text-[var(--danger)]' : 'border-[var(--warning)]/30 bg-[var(--warning)]/10 text-[var(--warning)]'}`}>{entry.urgency === 'kritis' ? 'Kritis' : 'Menipis'}</span>
+                            <span className={`rounded-[4px] border-[0.5px] px-1.5 py-0.5 font-mono text-[10px] font-medium ${entry.urgency === 'kritis' ? 'border-[var(--v2-danger-border)] bg-[var(--v2-danger-bg)] text-[var(--v2-danger-fg)]' : 'border-[var(--v2-warning-border)] bg-[var(--v2-warning-bg)] text-[var(--v2-warning-fg)]'}`}>{entry.urgency === 'kritis' ? 'Kritis' : 'Menipis'}</span>
                           </div>
                           <p className="mt-1 text-xs text-[var(--text-secondary)]">Stok {formatQtyUnit(entry.item.quantity, entry.item.unit)} · minimum {formatQtyUnit(entry.item.minimum_quantity, entry.item.unit)}{entry.incoming_quantity > 0 ? ` · ${formatQty(entry.incoming_quantity)} ${entry.item.unit} dalam PO` : ''}</p>
                           <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{CATEGORY_LABELS[entry.item.category] ?? entry.item.category} · target {formatQtyUnit(entry.target_quantity, entry.item.unit)}{estimated > 0 ? ` · estimasi ${rupiah(estimated)}` : ''}</p>
@@ -1247,7 +1247,7 @@ export function AdminProcurementPage() {
                             <p className="truncate text-xs text-[var(--text-muted)]">{supplier.contact_name || 'Tanpa nama kontak'}</p>
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium ${supplier.active ? 'border-[var(--success)]/30 bg-[var(--success)]/10 text-[var(--success)]' : 'border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--text-muted)]'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
+                        <span className={`shrink-0 rounded-[4px] border-[0.5px] px-2 py-0.5 font-mono text-[10px] font-medium ${supplier.active ? 'border-[var(--v2-success-border)] bg-[var(--v2-success-bg)] text-[var(--v2-success-fg)]' : 'border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-muted)]'}`}>{supplier.active ? 'Aktif' : 'Arsip'}</span>
                       </div>
                       <dl className="mt-4 flex-1 space-y-1.5 text-xs">
                         <div className="flex justify-between gap-3"><dt className="text-[var(--text-muted)]">WhatsApp</dt><dd className="truncate text-right text-[var(--text-secondary)]">{supplier.wa || '-'}</dd></div>

@@ -131,26 +131,26 @@ export function GeistCalendar({
       {
         label: 'Kilat · Besok',
         days: 1,
-        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
-        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+        activeClass: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)] font-medium',
+        idleClass: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]',
       },
       {
         label: `Estimasi (±${recommendedDays} hari)`,
         days: recommendedDays,
-        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
-        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+        activeClass: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)] font-medium',
+        idleClass: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]',
       },
       {
         label: '7 Hari',
         days: 7,
-        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
-        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+        activeClass: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)] font-medium',
+        idleClass: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]',
       },
       {
         label: '14 Hari',
         days: 14,
-        activeClass: 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]',
-        idleClass: 'border-[var(--border)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)]',
+        activeClass: 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)] font-medium',
+        idleClass: 'border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]',
       },
     ],
     [recommendedDays],
@@ -178,25 +178,25 @@ export function GeistCalendar({
   return (
     <div
       data-testid="geist-calendar"
-      className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)]"
+      className="overflow-hidden rounded-[6px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-base)]"
     >
       {/* Selected Summary Header */}
-      <div className="flex flex-col gap-3.5 border-b border-[var(--border)] bg-[var(--bg)] px-4 py-3.5">
+      <div className="flex flex-col gap-3 border-b-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <CalendarHeaderSvg />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--v2-text-faint)]">
                 <span>Target selesai</span>
                 <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                  {value <= tomorrowIso && <Zap aria-hidden="true" className="size-3 text-[var(--accent)]" />}
+                <span className="inline-flex items-center gap-1 text-[var(--v2-text-muted)]">
+                  {value <= tomorrowIso && <Zap aria-hidden="true" className="size-3 text-[var(--v2-text-accent)]" />}
                   {scheduleTone.label}
                 </span>
               </div>
               <p
                 data-testid="geist-calendar-selected-label"
-                className="mt-0.5 text-sm font-semibold leading-snug text-[var(--text-primary)] tabular-nums sm:text-base"
+                className="mt-0.5 text-sm font-semibold leading-snug text-[var(--v2-text-base)] tabular-nums sm:text-base"
               >
                 {formatIndonesianDate(value)} ·{' '}
                 <span className="font-mono font-semibold">
@@ -217,7 +217,7 @@ export function GeistCalendar({
                 key={`${preset.label}-${preset.days}`}
                 type="button"
                 onClick={() => onChange(targetIso)}
-                className={`rounded-md border px-2.5 py-1 text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
+                className={`rounded-[4px] border-[0.5px] px-2.5 py-1 text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
                   active ? preset.activeClass : preset.idleClass
                 }`}
               >
@@ -229,9 +229,9 @@ export function GeistCalendar({
       </div>
 
       {/* Main Split: Geist Calendar Grid + 24h WIB Time Picker */}
-      <div className="grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[var(--border)]">
+      <div className="grid grid-cols-1 divide-y divide-[var(--v2-border-muted)] md:grid-cols-12 md:divide-x md:divide-y-0">
         {/* Left: Geist Calendar Month Grid */}
-        <div className="md:col-span-7 p-4 space-y-3 bg-[var(--bg)]">
+        <div className="space-y-3 bg-[var(--v2-bg-base)] p-4 md:col-span-7">
           {/* Month / Year Navigation Bar */}
           {/*
             * Di 320px baris ini hanya punya 98px untuk dua dropdown: nama bulan
@@ -321,16 +321,16 @@ export function GeistCalendar({
                   aria-label={formatIndonesianDate(cell.iso)}
                   aria-pressed={isSelected}
                   data-date={cell.iso}
-                  className={`relative flex h-9 w-full items-center justify-center rounded-md font-mono text-xs tabular-nums transition-colors ${
+                  className={`relative flex h-9 w-full items-center justify-center rounded-[4px] font-mono text-xs tabular-nums transition-colors ${
                     cell.isDisabled
-                      ? 'cursor-not-allowed text-[var(--border-strong)]'
+                      ? 'cursor-not-allowed text-[var(--v2-bg-layer-03)]'
                       : isSelected
-                        ? 'bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold cursor-pointer shadow-[var(--shadow-brand)]'
+                        ? 'bg-[var(--v2-bg-accent)] text-white font-semibold cursor-pointer'
                         : isRecommended
-                          ? 'border border-[var(--border-strong)] bg-[var(--surface-hover)] text-[var(--text-primary)] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-on-soft)] cursor-pointer'
+                          ? 'border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] text-[var(--v2-text-base)] font-medium hover:border-[var(--v2-info-border)] hover:bg-[var(--v2-info-bg)] hover:text-[var(--v2-text-accent)] cursor-pointer'
                           : cell.inMonth
-                            ? 'text-[var(--text-primary)] hover:bg-[var(--surface-hover)] cursor-pointer'
-                            : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer'
+                            ? 'text-[var(--v2-text-base)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer'
+                            : 'text-[var(--v2-text-faint)] hover:bg-[var(--v2-bg-layer-02)] cursor-pointer'
                   }`}
                 >
                   <span>{cell.day}</span>
@@ -338,7 +338,7 @@ export function GeistCalendar({
                     <span
                       aria-hidden="true"
                       className={`absolute bottom-1 h-[2px] w-3 ${
-                        isSelected ? 'bg-[var(--on-accent)]' : 'bg-[image:var(--gradient-brand)]'
+                        isSelected ? 'bg-[var(--v2-text-base)]' : 'bg-[var(--v2-bg-accent)]'
                       }`}
                     />
                   )}
@@ -348,27 +348,27 @@ export function GeistCalendar({
           </div>
 
           {/* Legend */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--text-muted)]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t-[0.5px] border-[var(--v2-border-muted)] pt-2.5 text-[11px] text-[var(--v2-text-faint)]">
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="h-[2px] w-3 bg-[image:var(--gradient-brand)]" />
+              <span aria-hidden="true" className="h-[2px] w-3 bg-[var(--v2-bg-accent)]" />
               Hari ini
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className="size-2.5 rounded-xs border border-[var(--border-strong)] bg-[var(--surface-hover)]"
+                className="size-2.5 rounded-[2px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)]"
               />
               Estimasi (±{recommendedDays} hari)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden="true" className="size-2.5 rounded-xs bg-[image:var(--gradient-brand)]" />
+              <span aria-hidden="true" className="size-2.5 rounded-[2px] bg-[var(--v2-bg-accent)]" />
               Dipilih
             </span>
           </div>
         </div>
 
         {/* Right: 24-Hour WIB Time Selection Column */}
-        <div className="md:col-span-5 p-4 flex flex-col justify-between gap-4 bg-[var(--bg-subtle)]">
+        <div className="flex flex-col justify-between gap-4 bg-[var(--v2-bg-layer-01)]/50 p-4 md:col-span-5">
           <div className="space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
@@ -394,10 +394,10 @@ export function GeistCalendar({
                           key={slot}
                           type="button"
                           onClick={() => onTimeChange(slot)}
-                          className={`rounded-md border px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
+                          className={`rounded-[4px] border-[0.5px] px-2.5 py-1.5 font-mono text-xs tabular-nums transition-colors cursor-pointer ${
                             active
-                              ? 'border-[var(--accent)] bg-[image:var(--gradient-brand)] text-[var(--on-accent)] font-semibold shadow-[var(--shadow-brand)]'
-                              : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                              ? 'border-[var(--v2-info-border)] bg-[var(--v2-info-bg)] text-[var(--v2-text-accent)] font-semibold'
+                              : 'border-[var(--v2-border-base)] bg-[var(--v2-bg-base)] text-[var(--v2-text-muted)] hover:border-[var(--v2-border-strong)] hover:text-[var(--v2-text-base)]'
                           }`}
                         >
                           {slot}

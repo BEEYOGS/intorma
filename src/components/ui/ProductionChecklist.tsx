@@ -152,8 +152,8 @@ export function ProductionChecklist({ order, onOrderChange }: ProductionChecklis
           aria-label={`Progres checklist: ${progress.percent}%`}
         >
           <div
-            className={`h-full rounded-full transition-[width] duration-500 ${
-              progress.complete ? 'bg-[var(--success)]' : 'bg-[image:var(--gradient-brand)]'
+            className={`h-full rounded-[2px] transition-[width] duration-500 ${
+              progress.complete ? 'bg-[var(--v2-success-fg)]' : 'bg-[var(--v2-bg-accent)]'
             }`}
             style={{ width: `${progress.percent}%` }}
           />
