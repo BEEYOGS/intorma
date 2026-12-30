@@ -7,6 +7,26 @@ benar-benar dijalankan dan hasilnya tercatat di sini.
 
 ---
 
+## Ekspor Obrolan ke Berkas Teks ala WhatsApp (2026-12-30, lanjutan 2)
+
+- **Helper murni (`src/lib/chat-inbox.ts`):**
+  - `formatChatExportTime(value)` → stempel lokal `DD/MM/YYYY HH.mm.ss` (tanggal tidak valid → string kosong).
+  - `chatExportFilename(conversation, mode, now)` → `obrolan-intorma-<slug-nama>-<digit-wa>-YYYY-MM-DD.txt`; slug dinormalkan NFKC, karakter non-huruf/angka jadi `-`, tanpa `..`, garis miring, atau karakter terlarang sistem berkas; fallback `obrolan`/`wa`.
+  - `buildChatExport({ conversation, messages, mode, exportedAt, truncated })` → teks arsip UTF-8 (dipisah `\n`): judul, `Dengan: nama (+62 …)` khusus admin, tanggal ekspor, jumlah pesan, catatan jujur bila ada pesan lebih lama yang tidak ikut, lalu baris `[DD/MM/YYYY HH.mm.ss] Pengirim: isi`. Pesan diurutkan kronologis; pesan terhapus diganti `Pesan ini telah dihapus` tanpa membocorkan isi; lampiran dicatat `[Lampiran: nama (mime, ukuran)]`; pengirim kosong memakai fallback `Studio in.torma`/`Anda`/`Pelanggan`; tanpa pesan → `Belum ada pesan.`.
+- **UI `ChatWorkspace.tsx`:** tombol `Ekspor obrolan (.txt)` (`min-h-11`, ikon Download, spinner Loader2, disabled saat kosong/mengekspor) di tab Info panel detail percakapan. Handler `exportActiveConversation()` menarik halaman pesan lama via kursor `api.chatMessages(id, { before, limit: 60 })` sampai habis atau batas aman 40 halaman (2.400 pesan), membatalkan bila pengguna berpindah percakapan, mengabaikan pesan lokal optimistic `local-`, lalu mengunduh `text/plain;charset=utf-8` dengan BOM lewat `unduhBlob` (`src/lib/sticker/zip.ts`). Toast melaporkan jumlah pesan atau bahwa ekspor dipotong.
+- **Tes baru (+3, total 1.528):** 2 tes unit di `src/lib/chat-inbox.test.ts` (stempel waktu/filename aman; isi ekspor, urutan, lampiran, pesan terhapus tidak bocor, catatan pemotongan, mode pelanggan, kosong); 1 penjaga sumber di `src/lib/chat-inbox-ui.test.ts` (helper, kursor/limit, pembatalan pindah percakapan, Blob UTF-8, `unduhBlob` + nama berkas, tombol disabled/min-h-11/status).
+- **Uji mutasi (M429–M433, semuanya menggigit, `restore-mutations --check` bersih):** M429 detik stempel tanpa padding nol; M430 `deleted_at` diabaikan sehingga isi pesan terhapus ikut terekspor; M431 kursor halaman diubah `before: null`; M432 MIME Blob diubah `application/octet-stream`; M433 tombol ekspor tidak lagi `disabled` saat kosong/sibuk.
+- **Verifikasi penuh:** `npm run lint` exit 0; `npm test` **1.528/1.528 lulus, 0 gagal**; `npm run build` exit 0 (`api/index.js` 1.019,27 kB); `npm run next:build` exit 0. Commit fitur `e913cae`, metadata build `a1d6fb9` (`build.commit:"e913caef"` di `api/index.js`).
+- **Deploy:** commit fitur + build + dokumen ini akan di-push ke `main`; verifikasi produksi hanya `GET https://in-torma.vercel.app/api/health` (hasil dicatat di addendum setelah push).
+- **Belum terbukti / batasan jujur:**
+  - Tombol, unduhan nyata, dan tampilan berkas **belum dibuka di browser nyata**; verifikasi baru tes unit murni, penjaga sumber, build, dan mutasi.
+  - Ekspor dibatasi 2.400 pesan terbaru (40 halaman × 60); bila percakapan lebih panjang, berkas memuat catatan pemotongan dan toast menyebut batasnya. Ekspor tidak menyertakan berkas media (hanya nama/mime/ukuran di baris lampiran) — setara arsip "tanpa media" ala WhatsApp.
+  - Pesan yang dikirim/diterima saat proses ekspor berlangsung mungkin tidak ikut tersalin; ekspor memakai snapshot pesan yang dimuat plus halaman lama yang ditarik.
+  - Baris ekspor mempertahankan penanda format WhatsApp mentah (`*tebal*`, `_miring_`) dan kutipan balasan `> ...` apa adanya; tidak ada format ulang.
+  - Ekspor hanya membaca pesan (`GET`), tanpa mutasi data server. Paritas WhatsApp Web tetap belum 100%: blokir/laporkan kontak, grup/channel/komunitas/broadcast, mention, disappearing, lihat sekali belum ada.
+
+---
+
 ## Pemisah Pesan Belum Dibaca ala WhatsApp Web (2026-12-30, lanjutan)
 
 - **Helper murni:** `findUnreadDivider(messages, unreadCount, ownSender)` di `src/lib/chat-inbox.ts` menghitung pesan lawan bicara pertama yang belum terbaca dari jendela pesan yang dimuat; meniru hitungan server (mengabaikan pesan sendiri dan pesan sistem `ord-`), mengurutkan kronologis, dan bila jumlah belum dibaca melebihi pesan lawan bicara yang termuat, pemisah diletakkan sebelum pesan lawan bicara paling awal di jendela (tidak pernah menunjuk pesan sendiri). Mengembalikan `null` untuk hitungan 0/negatif atau tanpa pesan masuk.
