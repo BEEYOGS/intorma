@@ -1519,9 +1519,9 @@ function mapChatConversationRow(row: Record<string, unknown>): ChatConversationR
     customer_name: String(row.customer_name ?? ''),
     subject: String(row.subject ?? ''),
     status: row.status === 'closed' ? 'closed' : 'open',
-    last_message_at: new Date(String(row.last_message_at ?? Date.now())).toISOString(),
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-    updated_at: new Date(String(row.updated_at ?? Date.now()).replace(' ', 'T')).toISOString(),
+    last_message_at: safeIso(row.last_message_at),
+    created_at: safeIso(row.created_at),
+    updated_at: safeIso(row.updated_at),
   };
 }
 
@@ -1534,7 +1534,7 @@ function mapChatMessageRow(row: Record<string, unknown>): ChatMessageRecord {
     sender_name: String(row.sender_name ?? ''),
     body: String(row.body ?? ''),
     client_message_id: row.client_message_id ? String(row.client_message_id) : null,
-    created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+    created_at: safeIso(row.created_at),
     attachment: attachmentCode
       ? {
           code: attachmentCode,
@@ -1691,8 +1691,31 @@ function makeLocalOrderCode(store: LocalStoreState): string {
   return `INT-${dayKey}${String(nextSeq).padStart(3, '0')}`;
 }
 
+export function safeIso(value: unknown): string {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? new Date().toISOString() : value.toISOString();
+  }
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return new Date().toISOString();
+    const candidate = /^\d{4}-\d{2}-\d{2} /.test(trimmed)
+      ? trimmed.replace(' ', 'T')
+      : /^\d+$/.test(trimmed)
+        ? Number(trimmed)
+        : trimmed;
+    const d = new Date(candidate);
+    return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+  return new Date().toISOString();
+}
+
 function isoOrNull(value: unknown): string | null {
  if (!value) return null;
+ if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
  const date = new Date(String(value));
  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }

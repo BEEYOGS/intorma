@@ -10017,6 +10017,7 @@ var store_exports = /* @__PURE__ */ __exportAll({
 	ensureNeonSchema: () => ensureNeonSchema,
 	getPgSql: () => getPgSql,
 	getReadyPgSql: () => getReadyPgSql,
+	safeIso: () => safeIso,
 	storeRepo: () => storeRepo
 });
 function createPgSql(databaseUrl) {
@@ -11007,9 +11008,9 @@ function mapChatConversationRow(row) {
 		customer_name: String(row.customer_name ?? ""),
 		subject: String(row.subject ?? ""),
 		status: row.status === "closed" ? "closed" : "open",
-		last_message_at: new Date(String(row.last_message_at ?? Date.now())).toISOString(),
-		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
-		updated_at: new Date(String(row.updated_at ?? Date.now()).replace(" ", "T")).toISOString()
+		last_message_at: safeIso(row.last_message_at),
+		created_at: safeIso(row.created_at),
+		updated_at: safeIso(row.updated_at)
 	};
 }
 function mapChatMessageRow(row) {
@@ -11021,7 +11022,7 @@ function mapChatMessageRow(row) {
 		sender_name: String(row.sender_name ?? ""),
 		body: String(row.body ?? ""),
 		client_message_id: row.client_message_id ? String(row.client_message_id) : null,
-		created_at: new Date(String(row.created_at ?? Date.now())).toISOString(),
+		created_at: safeIso(row.created_at),
 		attachment: attachmentCode ? {
 			code: attachmentCode,
 			name: String(row.attachment_name ?? "lampiran"),
@@ -11155,8 +11156,24 @@ function makeLocalOrderCode(store) {
 	store.dailyCounters[dayKey] = nextSeq;
 	return `INT-${dayKey}${String(nextSeq).padStart(3, "0")}`;
 }
+function safeIso(value) {
+	if (value instanceof Date) return Number.isNaN(value.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : value.toISOString();
+	if (typeof value === "number") {
+		const d = new Date(value);
+		return Number.isNaN(d.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : d.toISOString();
+	}
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		if (!trimmed) return (/* @__PURE__ */ new Date()).toISOString();
+		const candidate = /^\d{4}-\d{2}-\d{2} /.test(trimmed) ? trimmed.replace(" ", "T") : /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
+		const d = new Date(candidate);
+		return Number.isNaN(d.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : d.toISOString();
+	}
+	return (/* @__PURE__ */ new Date()).toISOString();
+}
 function isoOrNull(value) {
 	if (!value) return null;
+	if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
 	const date = new Date(String(value));
 	return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
@@ -15686,8 +15703,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "37b52cd9",
-		builtAt: "2026-12-30T04:16:12.797Z",
+		commit: "6c54f8c5",
+		builtAt: "2026-12-30T04:23:52.049Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())

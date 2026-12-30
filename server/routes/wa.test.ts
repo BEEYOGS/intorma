@@ -155,3 +155,15 @@ test('webhook GoWA bertanda tangan HMAC menyimpan pesan ke inbox admin & portal 
   assert.equal(customerData.conversations.length, 1);
   assert.equal(customerData.conversations[0]?.last_message, 'Halo studio, pesan dari WhatsApp nih!');
 });
+
+test('safeIso menangani objek Date dari Postgres, teks timestamp, epoch, dan nilai kosong', async () => {
+  const { safeIso } = await import('../store');
+  const d = new Date('2026-12-30T04:21:46.000Z');
+  assert.equal(safeIso(d), '2026-12-30T04:21:46.000Z');
+  assert.equal(safeIso('2026-12-30 04:21:46.000Z'), '2026-12-30T04:21:46.000Z');
+  assert.equal(safeIso(String(d.getTime())), '2026-12-30T04:21:46.000Z');
+  assert.equal(safeIso(d.getTime()), '2026-12-30T04:21:46.000Z');
+  assert.doesNotThrow(() => safeIso(undefined));
+  assert.doesNotThrow(() => safeIso(null));
+  assert.doesNotThrow(() => safeIso('bukan-tanggal'));
+});
