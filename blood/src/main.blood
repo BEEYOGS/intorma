@@ -161,6 +161,54 @@ pub fn main() fails { std.sys.IoError, std.Malformed } {
                 stale_over_3_days: false,
             })
             "Native: overdue=${std.text.show(overdue)} | area=${format_rupiah(area)} | pct=${std.text.show(pct)} | sheets=${std.text.show(sheets)} | rfm=${std.text.show(rfm)} | thr=${format_rupiah(thr)} | spk=${std.text.show(spk_s)}\n"
+        } else if cmd == "analytics" {
+            let rows = Vec.new<OrderAnalyticsRow>()
+            rows.push(OrderAnalyticsRow { service_id: "spanduk-flexi", service_label: "Spanduk Flexi", status: OrderStatus.Selesai, has_price: true, price: 75000, paid: true })
+            rows.push(OrderAnalyticsRow { service_id: "logo", service_label: "Desain Logo", status: OrderStatus.Selesai, has_price: true, price: 900000, paid: true })
+            rows.push(OrderAnalyticsRow { service_id: "spanduk-flexi", service_label: "Spanduk Flexi", status: OrderStatus.Dikerjakan, has_price: true, price: 150000, paid: false })
+            rows.push(OrderAnalyticsRow { service_id: "stiker-label", service_label: "Stiker Label", status: OrderStatus.Menunggu, has_price: true, price: 95000, paid: false })
+            rows.push(OrderAnalyticsRow { service_id: "logo", service_label: "Desain Logo", status: OrderStatus.Batal, has_price: true, price: 300000, paid: false })
+            rows.push(OrderAnalyticsRow { service_id: "kaos-dtf", service_label: "Kaos DTF", status: OrderStatus.Revisi, has_price: true, price: 200000, paid: true })
+            rows.push(OrderAnalyticsRow { service_id: "spanduk-flexi", service_label: "Spanduk Flexi", status: OrderStatus.Menunggu, has_price: false, price: 0, paid: false })
+            let m = compute_order_metrics(rows)
+            let sc = build_status_counts(rows)
+            let br = build_service_breakdown(rows)
+            let top = if br.len() > 0 { "${br[0].service_name} (${format_rupiah(br[0].revenue)})" } else { "-" }
+            let ch = predict_customer_churn(95, 30, 3, 0)
+            let rw = compute_cashflow_runway(15000000, 15000000, 10000000)
+            let fc_in = Vec.new<i64>()
+            fc_in.push(4)
+            fc_in.push(7)
+            fc_in.push(6)
+            fc_in.push(9)
+            fc_in.push(5)
+            fc_in.push(3)
+            let fc = forecast_weekly_capacity(fc_in, 6)
+            "Analytics: total=${std.text.show(m.total)} rev=${format_rupiah(m.revenue)} unpaid=${format_rupiah(m.unpaid_amount)} avg=${format_rupiah(m.avg_price)} done_pct=${std.text.show(m.completion_rate)}% | status=m${std.text.show(sc.menunggu)}/d${std.text.show(sc.dikerjakan)}/r${std.text.show(sc.revisi)}/s${std.text.show(sc.selesai)}/b${std.text.show(sc.batal)} | top=${top} | churn=${std.text.show(ch.risk_score)} (${churn_band_label(ch.band)}: ${churn_action(ch.band)}) | runway=${std.text.show(rw.runway_months_x10 / 10)}.${std.text.show(rw.runway_months_x10 % 10)}bln (${runway_status_label(rw.status)}) | peak=${fc.peak_day} ${std.text.show(fc.peak_utilization)}% ot=${std.text.show(fc.overtime_days_count)}\n"
+        } else if cmd == "gateway" {
+            let parsed_wa = parse_wa_webhook_event(WaWebhookInput {
+                provider: WaProvider.Gowa,
+                event: "message",
+                from_jid: "628123456789:12@s.whatsapp.net",
+                chat_id: "628123456789@s.whatsapp.net",
+                sender_name: "Sinta",
+                text: "Halo kak, cek INT-301226001 ya",
+                message_id: "GOWA_MSG_001",
+                media_kind: WaMediaKind.None,
+                media_filename: "",
+                is_from_me: false,
+            })
+            let wa_summary = match parsed_wa {
+                .Some(p) => "${wa_provider_label(p.provider)}:${p.wa}:${p.client_message_id}:${extract_order_code_from_text(p.text)}",
+                .None => "ignored",
+            }
+            let act = midtrans_charge_decision(false, "402", "Payment channel is not activated.")
+            let hint = diagnose_midtrans_error("402", "Payment channel is not activated.")
+            let snap_ok = is_safe_midtrans_redirect_url("https://app.midtrans.com/snap/v2/vtweb/abc")
+            let settled = is_midtrans_settled("capture", "accept")
+            let failed = is_midtrans_failed("expire")
+            let inv_ok = matches_midtrans_invoice("INT-301226001-P1", "INT-301226001-P1", 75000, 75000, 75000, 75000)
+            "Gateway: wa=${wa_summary} | midtrans=${midtrans_action_label(act)} snap_ok=${std.text.show(snap_ok)} settled=${std.text.show(settled)} failed=${std.text.show(failed)} inv_ok=${std.text.show(inv_ok)} hint=${hint}\n"
         } else {
             let sp = build_spanduk_flexi_service()
             let sp_empty = Vec.new<SelectionEntry>()

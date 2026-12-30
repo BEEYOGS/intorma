@@ -1,0 +1,373 @@
+namespace intorma_core
+
+// Exact integer-rupiah parity ports of:
+// - src/lib/analytics.ts
+// - src/lib/churn-predictor.ts
+// - src/lib/cashflow-runway.ts
+// - src/lib/capacity-forecast.ts
+
+pub struct OrderAnalyticsRow {
+    service_id: str,
+    service_label: str,
+    status: OrderStatus,
+    has_price: bool,
+    price: i64,
+    paid: bool,
+}
+
+@derive(Eq, std.Json)
+pub struct OrderMetrics {
+    total: i64,
+    paid_count: i64,
+    revenue: i64,
+    unpaid_count: i64,
+    unpaid_amount: i64,
+    done_count: i64,
+    cancelled_count: i64,
+    waiting_count: i64,
+    active_count: i64,
+    avg_price: i64,
+    completion_rate: i64,
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct StatusCounts {
+    menunggu: i64,
+    dikerjakan: i64,
+    revisi: i64,
+    selesai: i64,
+    batal: i64,
+}
+
+@derive(std.Json)
+pub struct ServicePerformance {
+    service_id: str,
+    service_name: str,
+    orders: i64,
+    revenue: i64,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum ChurnBand {
+    Sehat,
+    Perhatian,
+    Berisiko,
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct ChurnResult {
+    risk_score: i64,
+    band: ChurnBand,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum RunwayStatus {
+    Aman,
+    Waspada,
+    Kritis,
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct RunwayResult {
+    net_monthly_burn: i64,
+    has_runway: bool,
+    runway_months_x10: i64,
+    status: RunwayStatus,
+}
+
+@derive(std.Json)
+pub struct ForecastDay {
+    day: str,
+    projected_orders: i64,
+    capacity: i64,
+    utilization_percent: i64,
+    needs_overtime: bool,
+}
+
+@derive(std.Json)
+pub struct WeeklyForecast {
+    days: Vec<ForecastDay>,
+    has_peak: bool,
+    peak_day: str,
+    peak_utilization: i64,
+    overtime_days_count: i64,
+}
+
+priv fn round_div_nonneg(num: i64, den: i64) -> i64 {
+    if den <= 0 || num <= 0 {
+        0
+    } else {
+        (num + den / 2) / den
+    }
+}
+
+pub fn compute_order_metrics(orders: view Vec<OrderAnalyticsRow>) -> OrderMetrics {
+    let paid_count: i64 = 0
+    let revenue: i64 = 0
+    let unpaid_count: i64 = 0
+    let unpaid_amount: i64 = 0
+    let done_count: i64 = 0
+    let cancelled_count: i64 = 0
+    let waiting_count: i64 = 0
+    let active_count: i64 = 0
+    let priced_sum: i64 = 0
+    let priced_count: i64 = 0
+
+    let i: u64 = 0
+    let n = orders.len()
+    while i < n {
+        let o = orders[i]
+        if o.status == OrderStatus.Selesai { done_count = done_count + 1 }
+        if o.status == OrderStatus.Batal { cancelled_count = cancelled_count + 1 }
+        if o.status == OrderStatus.Menunggu { waiting_count = waiting_count + 1 }
+        if o.status == OrderStatus.Dikerjakan || o.status == OrderStatus.Revisi {
+            active_count = active_count + 1
+        }
+        if o.has_price {
+            priced_sum = priced_sum + o.price
+            priced_count = priced_count + 1
+            if o.paid {
+                paid_count = paid_count + 1
+                revenue = revenue + o.price
+            } else if o.status != OrderStatus.Batal {
+                unpaid_count = unpaid_count + 1
+                unpaid_amount = unpaid_amount + o.price
+            }
+        }
+        i = i + 1
+    }
+
+    let total = n.to_i64()
+    let non_cancelled = total - cancelled_count
+    let completion_rate = if non_cancelled > 0 {
+        round_div_nonneg(done_count * 100, non_cancelled)
+    } else {
+        0
+    }
+    let avg_price = if priced_count > 0 {
+        round_div_nonneg(priced_sum, priced_count)
+    } else {
+        0
+    }
+
+    OrderMetrics {
+        total: total,
+        paid_count: paid_count,
+        revenue: revenue,
+        unpaid_count: unpaid_count,
+        unpaid_amount: unpaid_amount,
+        done_count: done_count,
+        cancelled_count: cancelled_count,
+        waiting_count: waiting_count,
+        active_count: active_count,
+        avg_price: avg_price,
+        completion_rate: completion_rate,
+    }
+}
+
+pub fn build_status_counts(orders: view Vec<OrderAnalyticsRow>) -> StatusCounts {
+    let menunggu: i64 = 0
+    let dikerjakan: i64 = 0
+    let revisi: i64 = 0
+    let selesai: i64 = 0
+    let batal: i64 = 0
+    let i: u64 = 0
+    let n = orders.len()
+    while i < n {
+        match orders[i].status {
+            OrderStatus.Menunggu => { menunggu = menunggu + 1 },
+            OrderStatus.Dikerjakan => { dikerjakan = dikerjakan + 1 },
+            OrderStatus.Revisi => { revisi = revisi + 1 },
+            OrderStatus.Selesai => { selesai = selesai + 1 },
+            OrderStatus.Batal => { batal = batal + 1 },
+        }
+        i = i + 1
+    }
+    StatusCounts { menunggu: menunggu, dikerjakan: dikerjakan, revisi: revisi, selesai: selesai, batal: batal }
+}
+
+pub fn build_service_breakdown(orders: view Vec<OrderAnalyticsRow>) -> Vec<ServicePerformance> {
+    let items = Vec.new<ServicePerformance>()
+    let i: u64 = 0
+    let n = orders.len()
+    while i < n {
+        let o = orders[i]
+        if o.status != OrderStatus.Batal {
+            let key = if o.service_id != "" { o.service_id.clone() } else { o.service_label.clone() }
+            let label = if o.service_label != "" { o.service_label.clone() } else { "Layanan Custom" }
+            let found_idx: i64 = -1
+            let j: u64 = 0
+            while j < items.len() {
+                if items[j].service_id == key {
+                    found_idx = j.to_i64()
+                    j = items.len()
+                } else {
+                    j = j + 1
+                }
+            }
+            let add_rev: i64 = if o.has_price && o.paid { o.price } else { 0 }
+            if found_idx >= 0 {
+                let idx = found_idx.to_u64()
+                items[idx].orders = items[idx].orders + 1
+                items[idx].revenue = items[idx].revenue + add_rev
+            } else {
+                items.push(ServicePerformance {
+                    service_id: key,
+                    service_name: label,
+                    orders: 1,
+                    revenue: add_rev,
+                })
+            }
+        }
+        i = i + 1
+    }
+
+    // Insertion sort by revenue desc, then orders desc.
+    let a: u64 = 1
+    while a < items.len() {
+        let cur_id = items[a].service_id.clone()
+        let cur_name = items[a].service_name.clone()
+        let cur_orders = items[a].orders
+        let cur_rev = items[a].revenue
+        let pos = a
+        while pos > 0 {
+            let prev = pos - 1
+            let swap = items[prev].revenue < cur_rev || (items[prev].revenue == cur_rev && items[prev].orders < cur_orders)
+            if swap {
+                items[pos].service_id = items[prev].service_id.clone()
+                items[pos].service_name = items[prev].service_name.clone()
+                items[pos].orders = items[prev].orders
+                items[pos].revenue = items[prev].revenue
+                pos = prev
+            } else {
+                break
+            }
+        }
+        items[pos].service_id = cur_id
+        items[pos].service_name = cur_name
+        items[pos].orders = cur_orders
+        items[pos].revenue = cur_rev
+        a = a + 1
+    }
+    items
+}
+
+pub fn churn_band_label(b: ChurnBand) -> str {
+    match b {
+        ChurnBand.Sehat => "SEHAT",
+        ChurnBand.Perhatian => "PERHATIAN",
+        ChurnBand.Berisiko => "BERISIKO",
+    }
+}
+
+pub fn churn_action(b: ChurnBand) -> str {
+    match b {
+        ChurnBand.Berisiko => "Kirim pesan WA personal + voucher comeback 10%.",
+        ChurnBand.Perhatian => "Kirim follow-up katalog promo musiman terbaru.",
+        ChurnBand.Sehat => "Pertahankan layanan cepat & program poin loyalitas.",
+    }
+}
+
+pub fn predict_customer_churn(days_since_last_order: i64, avg_cycle_days: i64, order_count: i64, unresolved_complaints: i64) -> ChurnResult {
+    let days = if days_since_last_order < 0 { 0 } else { days_since_last_order }
+    let raw_cycle = if avg_cycle_days == 0 { 30 } else { avg_cycle_days }
+    let cycle = if raw_cycle < 7 { 7 } else { raw_cycle }
+    let score: i64 = 0
+    if days >= cycle * 3 {
+        score = score + 65
+    } else if days >= cycle * 2 {
+        score = score + 45
+    } else if days * 10 >= cycle * 12 {
+        score = score + 25
+    }
+    if unresolved_complaints > 0 {
+        score = score + 25
+    }
+    if order_count <= 1 && days > 45 {
+        score = score + 15
+    }
+    let risk_score = if score > 100 { 100 } else { score }
+    let band = if risk_score >= 60 {
+        ChurnBand.Berisiko
+    } else if risk_score >= 30 {
+        ChurnBand.Perhatian
+    } else {
+        ChurnBand.Sehat
+    }
+    ChurnResult { risk_score: risk_score, band: band }
+}
+
+pub fn runway_status_label(s: RunwayStatus) -> str {
+    match s {
+        RunwayStatus.Aman => "AMAN",
+        RunwayStatus.Waspada => "WASPADA",
+        RunwayStatus.Kritis => "KRITIS",
+    }
+}
+
+pub fn compute_cashflow_runway(cash_reserve: i64, monthly_burn: i64, expected_monthly_revenue: i64) -> RunwayResult {
+    let reserve = if cash_reserve < 0 { 0 } else { cash_reserve }
+    let burn = if monthly_burn < 0 { 0 } else { monthly_burn }
+    let rev = if expected_monthly_revenue < 0 { 0 } else { expected_monthly_revenue }
+    let net_monthly_burn = burn - rev
+    if net_monthly_burn <= 0 {
+        return RunwayResult {
+            net_monthly_burn: net_monthly_burn,
+            has_runway: false,
+            runway_months_x10: 0,
+            status: RunwayStatus.Aman,
+        }
+    }
+    let runway_x10 = round_div_nonneg(reserve * 10, net_monthly_burn)
+    let status = if runway_x10 >= 60 {
+        RunwayStatus.Aman
+    } else if runway_x10 >= 30 {
+        RunwayStatus.Waspada
+    } else {
+        RunwayStatus.Kritis
+    }
+    RunwayResult {
+        net_monthly_burn: net_monthly_burn,
+        has_runway: true,
+        runway_months_x10: runway_x10,
+        status: status,
+    }
+}
+
+pub fn forecast_weekly_capacity(daily_orders: view Vec<i64>, daily_capacity: i64) -> WeeklyForecast {
+    let cap = if daily_capacity < 1 { 6 } else { daily_capacity }
+    let labels = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+    let days = Vec.new<ForecastDay>()
+    let peak_day = ""
+    let peak_util: i64 = -1
+    let overtime_count: i64 = 0
+
+    let i: u64 = 0
+    while i < 6 {
+        let raw_proj = if i < daily_orders.len() { daily_orders[i] } else { 0 }
+        let proj = if raw_proj < 0 { 0 } else { raw_proj }
+        let util = round_div_nonneg(proj * 100, cap)
+        let needs_ot = proj > cap
+        if needs_ot { overtime_count = overtime_count + 1 }
+        if util > peak_util {
+            peak_util = util
+            peak_day = labels[i].clone()
+        }
+        days.push(ForecastDay {
+            day: labels[i].clone(),
+            projected_orders: proj,
+            capacity: cap,
+            utilization_percent: util,
+            needs_overtime: needs_ot,
+        })
+        i = i + 1
+    }
+
+    WeeklyForecast {
+        days: move days,
+        has_peak: peak_util >= 0,
+        peak_day: peak_day,
+        peak_utilization: if peak_util < 0 { 0 } else { peak_util },
+        overtime_days_count: overtime_count,
+    }
+}

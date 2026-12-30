@@ -1,0 +1,141 @@
+namespace intorma_core
+
+// Exact parity port of src/lib/midtrans-diag.ts, invoice matching (gateway-config.ts),
+// and Core API -> Snap fallback safety logic (server/gateways/midtrans.ts).
+
+@derive(Copy, Eq, std.Json)
+pub enum MidtransChargeAction {
+    CoreApiOk,
+    FallbackToSnap,
+    Rejected,
+}
+
+fn midtrans_lower(s: str) -> str {
+    let out = ""
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == 65u8 { out.push("a") }
+        else if b == 66u8 { out.push("b") }
+        else if b == 67u8 { out.push("c") }
+        else if b == 68u8 { out.push("d") }
+        else if b == 69u8 { out.push("e") }
+        else if b == 70u8 { out.push("f") }
+        else if b == 71u8 { out.push("g") }
+        else if b == 72u8 { out.push("h") }
+        else if b == 73u8 { out.push("i") }
+        else if b == 74u8 { out.push("j") }
+        else if b == 75u8 { out.push("k") }
+        else if b == 76u8 { out.push("l") }
+        else if b == 77u8 { out.push("m") }
+        else if b == 78u8 { out.push("n") }
+        else if b == 79u8 { out.push("o") }
+        else if b == 80u8 { out.push("p") }
+        else if b == 81u8 { out.push("q") }
+        else if b == 82u8 { out.push("r") }
+        else if b == 83u8 { out.push("s") }
+        else if b == 84u8 { out.push("t") }
+        else if b == 85u8 { out.push("u") }
+        else if b == 86u8 { out.push("v") }
+        else if b == 87u8 { out.push("w") }
+        else if b == 88u8 { out.push("x") }
+        else if b == 89u8 { out.push("y") }
+        else if b == 90u8 { out.push("z") }
+        else { out.push(s[i..i + 1]) }
+        i = i + 1
+    }
+    out
+}
+
+pub fn is_channel_not_activated(status_code: str, message: str) -> bool {
+    let code = status_code.trim()
+    let msg = midtrans_lower(message)
+    code == "402"
+        || msg.contains("payment channel is not activated")
+        || msg.contains("merchant doesn't have access for this payment type")
+        || msg.contains("merchant does not have access for this payment type")
+}
+
+pub fn diagnose_midtrans_error(status_code: str, message: str) -> str {
+    let code = status_code.trim()
+    let msg = midtrans_lower(message)
+    if code == "401" || msg.contains("access denied") || msg.contains("unauthorized") {
+        return "Periksa kecocokan MIDTRANS_SERVER_KEY dengan MIDTRANS_IS_PRODUCTION (Production vs Sandbox)."
+    }
+    if is_channel_not_activated(code, msg) {
+        return "Channel pembayaran (QRIS/VA) belum diaktifkan di Dashboard Midtrans."
+    }
+    if code == "406" || msg.contains("duplicate") {
+        return "Order ID duplikat di Midtrans; coba buat ulang tagihan baru."
+    }
+    if code == "400" && msg.contains("phone") {
+        return "Format nomor telepon pelanggan tidak valid."
+    }
+    if code == "500" || code == "503" {
+        return "Layanan Midtrans sedang mengalami gangguan sementara; coba lagi sebentar."
+    }
+    ""
+}
+
+pub fn midtrans_charge_decision(http_ok: bool, status_code: str, message: str) -> MidtransChargeAction {
+    if http_ok {
+        MidtransChargeAction.CoreApiOk
+    } else if is_channel_not_activated(status_code, message) {
+        MidtransChargeAction.FallbackToSnap
+    } else {
+        MidtransChargeAction.Rejected
+    }
+}
+
+pub fn midtrans_action_label(a: MidtransChargeAction) -> str {
+    match a {
+        MidtransChargeAction.CoreApiOk => "core_api_ok",
+        MidtransChargeAction.FallbackToSnap => "fallback_snap",
+        MidtransChargeAction.Rejected => "rejected",
+    }
+}
+
+// Strict HTTPS host allowlist for Midtrans Snap redirect URLs (prevents open redirects & userinfo spoofing).
+pub fn is_safe_midtrans_redirect_url(raw: str) -> bool {
+    let url = raw.trim()
+    let prefix_len: u64 = if url.starts_with("https://app.midtrans.com/") {
+        25u64
+    } else if url.starts_with("https://app.sandbox.midtrans.com/") {
+        33u64
+    } else if url == "https://app.midtrans.com" || url == "https://app.sandbox.midtrans.com" {
+        return true
+    } else {
+        return false
+    }
+    url.len() >= prefix_len && !url.contains("@") && !url.contains(" ")
+}
+
+pub fn is_midtrans_settled(status: str, fraud_status: str) -> bool {
+    if status == "settlement" {
+        true
+    } else if status == "capture" {
+        fraud_status.is_empty() || fraud_status == "accept"
+    } else {
+        false
+    }
+}
+
+pub fn is_midtrans_failed(status: str) -> bool {
+    status == "deny" || status == "cancel" || status == "expire" || status == "failure"
+}
+
+pub fn matches_midtrans_invoice(
+    received_order_id: str,
+    expected_order_id: str,
+    notification_amount: i64,
+    transaction_amount: i64,
+    invoice_amount: i64,
+    order_amount: i64,
+) -> bool {
+    !received_order_id.is_empty()
+        && received_order_id == expected_order_id
+        && invoice_amount > 0
+        && notification_amount == invoice_amount
+        && transaction_amount == invoice_amount
+        && invoice_amount == order_amount
+}

@@ -511,3 +511,170 @@ test "parity: payroll overtime (173 divisor), THR prorata, take-home pay, and lo
     assert slip.take_home_pay == 3826977
     assert slip.employer_total_cost == 4176977
 }
+
+test "parity: analytics metrics, status counts, and service breakdown" {
+    let rows = Vec.new<OrderAnalyticsRow>()
+    rows.push(OrderAnalyticsRow { service_id: "spanduk-flexi", service_label: "Spanduk Flexi", status: OrderStatus.Selesai, has_price: true, price: 75000, paid: true })
+    rows.push(OrderAnalyticsRow { service_id: "logo", service_label: "Desain Logo", status: OrderStatus.Selesai, has_price: true, price: 900000, paid: true })
+    rows.push(OrderAnalyticsRow { service_id: "spanduk-flexi", service_label: "Spanduk Flexi", status: OrderStatus.Dikerjakan, has_price: true, price: 150000, paid: false })
+    rows.push(OrderAnalyticsRow { service_id: "stiker-label", service_label: "Stiker Label", status: OrderStatus.Menunggu, has_price: true, price: 95000, paid: false })
+    rows.push(OrderAnalyticsRow { service_id: "logo", service_label: "Desain Logo", status: OrderStatus.Batal, has_price: true, price: 300000, paid: false })
+    rows.push(OrderAnalyticsRow { service_id: "kaos-dtf", service_label: "Kaos DTF", status: OrderStatus.Revisi, has_price: true, price: 200000, paid: true })
+    rows.push(OrderAnalyticsRow { service_id: "spanduk-flexi", service_label: "Spanduk Flexi", status: OrderStatus.Menunggu, has_price: false, price: 0, paid: false })
+
+    let m = compute_order_metrics(rows)
+    assert m.total == 7
+    assert m.paid_count == 3
+    assert m.revenue == 1175000
+    assert m.unpaid_count == 2
+    assert m.unpaid_amount == 245000
+    assert m.done_count == 2
+    assert m.cancelled_count == 1
+    assert m.waiting_count == 2
+    assert m.active_count == 2
+    assert m.avg_price == 286667
+    assert m.completion_rate == 33
+
+    let sc = build_status_counts(rows)
+    assert sc == StatusCounts { menunggu: 2, dikerjakan: 1, revisi: 1, selesai: 2, batal: 1 }
+
+    let br = build_service_breakdown(rows)
+    assert br.len() == 4u64
+    assert br[0].service_id == "logo" && br[0].orders == 1 && br[0].revenue == 900000
+    assert br[1].service_id == "kaos-dtf" && br[1].orders == 1 && br[1].revenue == 200000
+    assert br[2].service_id == "spanduk-flexi" && br[2].orders == 3 && br[2].revenue == 75000
+    assert br[3].service_id == "stiker-label" && br[3].orders == 1 && br[3].revenue == 0
+}
+
+test "parity: churn predictor, cashflow runway, and weekly capacity forecast" {
+    let ch_r = predict_customer_churn(95, 30, 3, 0)
+    assert ch_r == ChurnResult { risk_score: 65, band: ChurnBand.Berisiko }
+    assert churn_band_label(ch_r.band) == "BERISIKO"
+
+    let ch_w = predict_customer_churn(50, 30, 1, 0)
+    assert ch_w == ChurnResult { risk_score: 40, band: ChurnBand.Perhatian }
+
+    let ch_ok = predict_customer_churn(10, 30, 5, 0)
+    assert ch_ok == ChurnResult { risk_score: 0, band: ChurnBand.Sehat }
+
+    let rw_s = compute_cashflow_runway(25000000, 12000000, 15000000)
+    assert !rw_s.has_runway && rw_s.net_monthly_burn == -3000000 && rw_s.status == RunwayStatus.Aman
+
+    let rw_a = compute_cashflow_runway(30000000, 15000000, 10000000)
+    assert rw_a.has_runway && rw_a.runway_months_x10 == 60 && rw_a.status == RunwayStatus.Aman
+
+    let rw_w = compute_cashflow_runway(15000000, 15000000, 10000000)
+    assert rw_w.has_runway && rw_w.runway_months_x10 == 30 && rw_w.status == RunwayStatus.Waspada
+
+    let rw_k = compute_cashflow_runway(8000000, 15000000, 10000000)
+    assert rw_k.has_runway && rw_k.runway_months_x10 == 16 && rw_k.status == RunwayStatus.Kritis
+
+    let daily = Vec.new<i64>()
+    daily.push(4)
+    daily.push(7)
+    daily.push(6)
+    daily.push(9)
+    daily.push(5)
+    daily.push(3)
+    let fc = forecast_weekly_capacity(daily, 6)
+    assert fc.days.len() == 6u64
+    assert fc.peak_day == "Kam"
+    assert fc.peak_utilization == 150
+    assert fc.overtime_days_count == 2
+    assert fc.days[0].utilization_percent == 67 && !fc.days[0].needs_overtime
+    assert fc.days[1].utilization_percent == 117 && fc.days[1].needs_overtime
+}
+
+test "parity: WA webhook parser (GoWA v10, groups, ack, media, order code)" {
+    let gowa = parse_wa_webhook_event(WaWebhookInput {
+        provider: WaProvider.Gowa,
+        event: "message",
+        from_jid: "628123456789:12@s.whatsapp.net",
+        chat_id: "628123456789@s.whatsapp.net",
+        sender_name: "Budi",
+        text: "Halo kak cek int-301226001 ya",
+        message_id: "3EB0C127D7BACC83D6A1",
+        media_kind: WaMediaKind.None,
+        media_filename: "",
+        is_from_me: false,
+    })
+    let .Some(msg) = gowa else {
+        assert false
+        return
+    }
+    assert msg.wa == "628123456789"
+    assert msg.client_message_id == "wa-3EB0C127D7BACC83D6A1"
+    assert extract_order_code_from_text(msg.text) == "INT-301226001"
+    assert wa_provider_label(msg.provider) == "gowa"
+
+    // Outbound from studio phone maps peer from chat_id.
+    let outbound = parse_wa_webhook_event(WaWebhookInput {
+        provider: WaProvider.Gowa,
+        event: "message",
+        from_jid: "628999999999@s.whatsapp.net",
+        chat_id: "628123456789@s.whatsapp.net",
+        sender_name: "",
+        text: "",
+        message_id: "OUT001",
+        media_kind: WaMediaKind.Document,
+        media_filename: "proof.pdf",
+        is_from_me: true,
+    })
+    let .Some(omsg) = outbound else {
+        assert false
+        return
+    }
+    assert omsg.wa == "628123456789" && omsg.is_from_me
+    assert omsg.text == "[Dokumen WhatsApp: proof.pdf]"
+
+    // Group and non-message events are skipped.
+    assert parse_wa_webhook_event(WaWebhookInput {
+        provider: WaProvider.Gowa,
+        event: "message",
+        from_jid: "120363001@g.us",
+        chat_id: "120363001@g.us",
+        sender_name: "Grup",
+        text: "halo",
+        message_id: "GRP1",
+        media_kind: WaMediaKind.None,
+        media_filename: "",
+        is_from_me: false,
+    }).is_none()
+    assert parse_wa_webhook_event(WaWebhookInput {
+        provider: WaProvider.Gowa,
+        event: "message.ack",
+        from_jid: "628123456789@s.whatsapp.net",
+        chat_id: "628123456789@s.whatsapp.net",
+        sender_name: "",
+        text: "ok",
+        message_id: "ACK1",
+        media_kind: WaMediaKind.None,
+        media_filename: "",
+        is_from_me: false,
+    }).is_none()
+}
+
+test "parity: Midtrans 402 fallback, safe redirect URL, settlement, and invoice match" {
+    assert is_channel_not_activated("402", "Payment channel is not activated.")
+    assert is_channel_not_activated("400", "Merchant doesn't have access for this payment type")
+    assert !is_channel_not_activated("401", "Access denied")
+    assert midtrans_charge_decision(false, "402", "Payment channel is not activated.") == MidtransChargeAction.FallbackToSnap
+    assert midtrans_charge_decision(false, "401", "Access denied") == MidtransChargeAction.Rejected
+    assert midtrans_charge_decision(true, "201", "ok") == MidtransChargeAction.CoreApiOk
+    assert diagnose_midtrans_error("402", "Payment channel is not activated.").contains("Dashboard Midtrans")
+
+    assert is_safe_midtrans_redirect_url("https://app.midtrans.com/snap/v2/vtweb/tok123")
+    assert is_safe_midtrans_redirect_url("https://app.sandbox.midtrans.com/snap/v2/vtweb/tok123")
+    assert !is_safe_midtrans_redirect_url("https://app.midtrans.com@evil.example/snap")
+    assert !is_safe_midtrans_redirect_url("http://app.midtrans.com/snap/v2/vtweb/tok123")
+    assert !is_safe_midtrans_redirect_url("javascript:alert(1)")
+
+    assert is_midtrans_settled("settlement", "")
+    assert is_midtrans_settled("capture", "accept")
+    assert !is_midtrans_settled("capture", "challenge")
+    assert is_midtrans_failed("expire")
+    assert !is_midtrans_failed("pending")
+    assert matches_midtrans_invoice("INT-301226001-P1", "INT-301226001-P1", 75000, 75000, 75000, 75000)
+    assert !matches_midtrans_invoice("INT-301226001-P1", "INT-301226001-P2", 75000, 75000, 75000, 75000)
+    assert !matches_midtrans_invoice("INT-301226001-P1", "INT-301226001-P1", 74000, 75000, 75000, 75000)
+}

@@ -1,0 +1,233 @@
+namespace intorma_core
+
+// Exact parity port of server/routes/wa.ts incoming webhook parsing & filtering
+// across GoWA v10, Meta WhatsApp Cloud, Fonnte, and OpenWA.
+
+@derive(Copy, Eq, std.Json)
+pub enum WaProvider {
+    Gowa,
+    Cloud,
+    Fonnte,
+    Openwa,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum WaMediaKind {
+    None,
+    Image,
+    Document,
+    Video,
+    Audio,
+    Sticker,
+    Other,
+}
+
+pub struct WaWebhookInput {
+    provider: WaProvider,
+    event: str,
+    from_jid: str,
+    chat_id: str,
+    sender_name: str,
+    text: str,
+    message_id: str,
+    media_kind: WaMediaKind,
+    media_filename: str,
+    is_from_me: bool,
+}
+
+pub struct ParsedWaMessage {
+    wa: str,
+    sender_name: str,
+    text: str,
+    client_message_id: str,
+    is_from_me: bool,
+    provider: WaProvider,
+}
+
+fn ascii_lower_byte(b: u8) -> u8 {
+    if b >= 65u8 && b <= 90u8 { b + 32u8 } else { b }
+}
+
+fn ascii_lower_str(s: str) -> str {
+    let out = ""
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == 65u8 { out.push("a") }
+        else if b == 66u8 { out.push("b") }
+        else if b == 67u8 { out.push("c") }
+        else if b == 68u8 { out.push("d") }
+        else if b == 69u8 { out.push("e") }
+        else if b == 70u8 { out.push("f") }
+        else if b == 71u8 { out.push("g") }
+        else if b == 72u8 { out.push("h") }
+        else if b == 73u8 { out.push("i") }
+        else if b == 74u8 { out.push("j") }
+        else if b == 75u8 { out.push("k") }
+        else if b == 76u8 { out.push("l") }
+        else if b == 77u8 { out.push("m") }
+        else if b == 78u8 { out.push("n") }
+        else if b == 79u8 { out.push("o") }
+        else if b == 80u8 { out.push("p") }
+        else if b == 81u8 { out.push("q") }
+        else if b == 82u8 { out.push("r") }
+        else if b == 83u8 { out.push("s") }
+        else if b == 84u8 { out.push("t") }
+        else if b == 85u8 { out.push("u") }
+        else if b == 86u8 { out.push("v") }
+        else if b == 87u8 { out.push("w") }
+        else if b == 88u8 { out.push("x") }
+        else if b == 89u8 { out.push("y") }
+        else if b == 90u8 { out.push("z") }
+        else { out.push(s[i..i + 1]) }
+        i = i + 1
+    }
+    out
+}
+
+fn is_wa_id_char(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8) || (b >= 97u8 && b <= 122u8) || (b >= 48u8 && b <= 57u8) || b == 95u8 || b == 45u8
+}
+
+pub fn wa_provider_label(p: WaProvider) -> str {
+    match p {
+        WaProvider.Gowa => "gowa",
+        WaProvider.Cloud => "cloud",
+        WaProvider.Fonnte => "fonnte",
+        WaProvider.Openwa => "openwa",
+    }
+}
+
+pub fn is_allowed_wa_event(raw_event: str) -> bool {
+    let ev = ascii_lower_str(raw_event.trim())
+    ev.is_empty() || ev == "message" || ev == "messages.upsert" || ev == "message.created"
+}
+
+// Strips `@s.whatsapp.net`, `@c.us`, and `:device` suffixes; rejects groups, newsletters, and broadcasts.
+pub fn normalize_wa_jid(raw: str) -> str {
+    let trimmed = raw.trim()
+    if trimmed.is_empty() {
+        return ""
+    }
+    let lower = ascii_lower_str(trimmed)
+    if lower.ends_with("@g.us") || lower.ends_with("@newsletter") || lower == "status@broadcast" {
+        return ""
+    }
+    let end_user = trimmed.len()
+    let i: u64 = 0
+    while i < trimmed.len() {
+        if trimmed.byte(i) == 64u8 {
+            end_user = i
+            break
+        }
+        i = i + 1
+    }
+    let user = trimmed[0u64..end_user]
+    let end_dev = user.len()
+    let j: u64 = 0
+    while j < user.len() {
+        if user.byte(j) == 58u8 {
+            end_dev = j
+            break
+        }
+        j = j + 1
+    }
+    normalize_wa(user[0u64..end_dev])
+}
+
+pub fn wa_media_fallback_label(kind: WaMediaKind, filename: str) -> str {
+    let clean_name = filename.trim()
+    match kind {
+        WaMediaKind.None => "",
+        WaMediaKind.Image => "[Gambar WhatsApp]",
+        WaMediaKind.Document => {
+            if clean_name.is_empty() {
+                "[Dokumen WhatsApp]"
+            } else {
+                let capped = std.text.floor_char_boundary(clean_name, 80u64)
+                "[Dokumen WhatsApp: ${clean_name[0u64..capped]}]"
+            }
+        },
+        WaMediaKind.Video => "[Video WhatsApp]",
+        WaMediaKind.Audio => "[Pesan suara WhatsApp]",
+        WaMediaKind.Sticker => "[Stiker WhatsApp]",
+        WaMediaKind.Other => "[Media WhatsApp]",
+    }
+}
+
+pub fn wa_client_message_id(raw_id: str) -> str {
+    let clean = raw_id.trim()
+    if clean.is_empty() {
+        return ""
+    }
+    let out = "wa-"
+    let i: u64 = 0
+    while i < clean.len() && out.len() < 75u64 {
+        if is_wa_id_char(clean.byte(i)) {
+            out.push(clean[i..i + 1])
+        }
+        i = i + 1
+    }
+    if out.len() >= 8u64 { out } else { "" }
+}
+
+pub fn parse_wa_webhook_event(inp: view WaWebhookInput) -> Option<ParsedWaMessage> {
+    if inp.provider != WaProvider.Cloud && !is_allowed_wa_event(inp.event) {
+        return .None
+    }
+    let peer_raw = if inp.is_from_me {
+        if inp.chat_id.trim().is_empty() { inp.from_jid.clone() } else { inp.chat_id.clone() }
+    } else {
+        if inp.from_jid.trim().is_empty() { inp.chat_id.clone() } else { inp.from_jid.clone() }
+    }
+    let wa = normalize_wa_jid(peer_raw)
+    if wa.is_empty() {
+        return .None
+    }
+    let trimmed_text = inp.text.trim()
+    let text = if trimmed_text.is_empty() {
+        wa_media_fallback_label(inp.media_kind, inp.media_filename)
+    } else {
+        trimmed_text.clone()
+    }
+    if text.is_empty() {
+        return .None
+    }
+    let name_trim = inp.sender_name.trim()
+    let name_cap = std.text.floor_char_boundary(name_trim, 80u64)
+    .Some(ParsedWaMessage {
+        wa: wa,
+        sender_name: name_trim[0u64..name_cap].clone(),
+        text: text,
+        client_message_id: wa_client_message_id(inp.message_id),
+        is_from_me: inp.is_from_me,
+        provider: inp.provider,
+    })
+}
+
+// Extracts the first canonical `INT-\d{9,12}` order code from incoming WA text.
+pub fn extract_order_code_from_text(text: str) -> str {
+    let n = text.len()
+    let i: u64 = 0
+    while i + 13u64 <= n {
+        let b0 = ascii_lower_byte(text.byte(i))
+        let b1 = ascii_lower_byte(text.byte(i + 1u64))
+        let b2 = ascii_lower_byte(text.byte(i + 2u64))
+        let b3 = text.byte(i + 3u64)
+        let left_ok = i == 0u64 || !is_wa_id_char(text.byte(i - 1u64))
+        if left_ok && b0 == 105u8 && b1 == 110u8 && b2 == 116u8 && b3 == 45u8 {
+            let j = i + 4u64
+            let digits: u64 = 0
+            while j + digits < n && text.byte(j + digits) >= 48u8 && text.byte(j + digits) <= 57u8 {
+                digits = digits + 1u64
+            }
+            let right_pos = j + digits
+            let right_ok = right_pos >= n || !is_wa_id_char(text.byte(right_pos))
+            if digits >= 9u64 && digits <= 12u64 && right_ok {
+                return "INT-${text[j..right_pos]}"
+            }
+        }
+        i = i + 1u64
+    }
+    ""
+}

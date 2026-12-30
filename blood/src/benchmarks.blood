@@ -1,57 +1,101 @@
 namespace intorma_core
 
-// Statistical benchmark harness for `blood bench` (requires native Clang/MSVC or WSL Ubuntu).
+// Statistical benchmark harness for `blood bench` (`-O3`).
+// Uses varying per-iteration inputs + `black_box()` to defeat constant-folding/hoisting.
 
 pub fn bench_impose_sheet(mut b: std.perf.Bencher) -> u64 {
     let acc: u64 = 0u64
+    let step: i64 = 0
     while b.step() {
-        let r = try { impose_sheet(320, 480, 90, 55, 2, 2, 100)? } catch { std.Malformed { .. } => ImpositionResult { cols: 0, rows: 0, per_sheet: 0, sheets_needed: 0, rotated: false } }
+        let s = step.black_box()
+        let item_w = 60 + (s % 50)
+        let item_h = 40 + ((s * 3) % 40)
+        let qty = 50 + (s % 250)
+        let r = try { impose_sheet(320, 480, item_w, item_h, 2, 2, qty)? } catch { std.Malformed { .. } => ImpositionResult { cols: 0, rows: 0, per_sheet: 0, sheets_needed: 0, rotated: false } }
         acc = acc.wrapping_add(r.sheets_needed.to_u64())
+        step = step + 1
     }
-    acc
+    acc.black_box()
 }
 
 pub fn bench_rfm_score(mut b: std.perf.Bencher) -> u64 {
     let acc: u64 = 0u64
+    let step: i64 = 0
     while b.step() {
-        let s = compute_rfm_score(14, 8, 5500000)
-        acc = acc.wrapping_add(s.total.to_u64())
+        let s = step.black_box()
+        let days = s % 220
+        let count = 1 + (s % 15)
+        let spent = (s % 40) * 350000
+        let rfm = compute_rfm_score(days, count, spent)
+        acc = acc.wrapping_add(rfm.total.to_u64())
+        step = step + 1
     }
-    acc
+    acc.black_box()
 }
 
 pub fn bench_thr_allowance(mut b: std.perf.Bencher) -> u64 {
     let acc: u64 = 0u64
+    let step: i64 = 0
     while b.step() {
-        let t = calculate_thr_allowance(7, 3563682)
-        acc = acc.wrapping_add(t.to_u64())
+        let s = step.black_box()
+        let months = s % 24
+        let wage = 2500000 + (s % 12) * 350000
+        acc = acc.wrapping_add(calculate_thr_allowance(months, wage).to_u64())
+        step = step + 1
     }
-    acc
+    acc.black_box()
 }
 
 pub fn bench_spk_risk(mut b: std.perf.Bencher) -> u64 {
-    let inp = SpkRiskInput {
-        status: OrderStatus.Dikerjakan,
-        design_stage: DesignStage.Revisi,
-        has_deadline: true,
-        hours_left: 5,
-        has_designer: true,
-        has_folder: true,
-        has_preflight: false,
-        urgent: true,
-        paid_confirmed: false,
-        has_proof: true,
-        proof_status: ProofStatus.Menunggu,
-        qc_status: QcStatus.Belum,
-        qc_rework_count: 1,
-        field_enabled: true,
-        field_done: false,
-        field_overdue: false,
-        stale_over_3_days: false,
-    }
     let acc: u64 = 0u64
+    let step: i64 = 0
     while b.step() {
+        let s = step.black_box()
+        let inp = SpkRiskInput {
+            status: OrderStatus.Dikerjakan,
+            design_stage: if s % 2 == 0 { DesignStage.Revisi } else { DesignStage.Siap },
+            has_deadline: true,
+            hours_left: (s % 96) - 24,
+            has_designer: (s % 3) != 0,
+            has_folder: true,
+            has_preflight: (s % 4) == 0,
+            urgent: (s % 5) == 0,
+            paid_confirmed: (s % 2) == 1,
+            has_proof: true,
+            proof_status: ProofStatus.Menunggu,
+            qc_status: QcStatus.Belum,
+            qc_rework_count: s % 4,
+            field_enabled: (s % 3) == 1,
+            field_done: false,
+            field_overdue: (s % 7) == 0,
+            stale_over_3_days: (s % 6) == 0,
+        }
         acc = acc.wrapping_add(score_spk_risk(inp).score.to_u64())
+        step = step + 1
     }
-    acc
+    acc.black_box()
+}
+
+pub fn bench_churn_risk(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    let step: i64 = 0
+    while b.step() {
+        let s = step.black_box()
+        let r = predict_customer_churn(s % 150, 14 + (s % 30), 1 + (s % 10), s % 2)
+        acc = acc.wrapping_add(r.risk_score.to_u64())
+        step = step + 1
+    }
+    acc.black_box()
+}
+
+pub fn bench_cashflow_runway(mut b: std.perf.Bencher) -> u64 {
+    let acc: u64 = 0u64
+    let step: i64 = 0
+    while b.step() {
+        let s = step.black_box()
+        let r = compute_cashflow_runway(10000000 + (s % 40) * 1000000, 15000000, 7000000 + (s % 12) * 1000000)
+        acc = acc.wrapping_add(r.runway_months_x10.to_u64())
+        step = step + 1
+    }
+    acc.black_box()
 }

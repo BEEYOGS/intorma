@@ -1,4 +1,16 @@
 Package {
     name: "intorma_core",
     entry: "intorma_core.main",
+    ffi: Ffi {
+        symbols: [
+            "intorma_spanduk_area_total",
+            "intorma_impose_sheets",
+            "intorma_rfm_total",
+            "intorma_thr_allowance",
+            "intorma_churn_score",
+            "intorma_runway_tenths",
+            "intorma_midtrans_402_fallback",
+            "intorma_matches_invoice_amt",
+        ],
+    },
 }

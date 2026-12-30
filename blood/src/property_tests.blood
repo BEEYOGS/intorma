@@ -179,3 +179,62 @@ test "contracts & zero-alloc @budget proofs hold on hot paths" {
     }
     assert zero_alloc_spk_score(risk_in) == 100
 }
+
+test "property: predict_customer_churn stays in 0..100 and matches exact band thresholds" (seed: u64, mut t: std.Tape) {
+    let days = t.pick(365u64).to_i64()
+    let cycle = t.pick(90u64).to_i64()
+    let orders = t.pick(20u64).to_i64()
+    let complaints = t.pick(3u64).to_i64()
+    let r = predict_customer_churn(days, cycle, orders, complaints)
+    assert r.risk_score >= 0 && r.risk_score <= 100
+    if r.risk_score >= 60 {
+        assert r.band == ChurnBand.Berisiko
+    } else if r.risk_score >= 30 {
+        assert r.band == ChurnBand.Perhatian
+    } else {
+        assert r.band == ChurnBand.Sehat
+    }
+}
+
+test "property: compute_cashflow_runway respects surplus, burn, and status thresholds" (seed: u64, mut t: std.Tape) {
+    let reserve = t.pick(100000u64).to_i64() * 1000
+    let burn = t.pick(30000u64).to_i64() * 1000
+    let rev = t.pick(35000u64).to_i64() * 1000
+    let r = compute_cashflow_runway(reserve, burn, rev)
+    assert r.net_monthly_burn == burn - rev
+    if r.net_monthly_burn <= 0 {
+        assert !r.has_runway && r.status == RunwayStatus.Aman
+    } else {
+        assert r.has_runway && r.runway_months_x10 >= 0
+        if r.runway_months_x10 >= 60 {
+            assert r.status == RunwayStatus.Aman
+        } else if r.runway_months_x10 >= 30 {
+            assert r.status == RunwayStatus.Waspada
+        } else {
+            assert r.status == RunwayStatus.Kritis
+        }
+    }
+}
+
+test "property: normalize_wa_jid strips device suffix and rejects groups/newsletters" (seed: u64, mut t: std.Tape) {
+    let d1 = t.pick(9000u64) + 1000u64
+    let d2 = t.pick(9000u64) + 1000u64
+    let dev = t.pick(99u64)
+    let jid = "62812${std.text.show(d1)}${std.text.show(d2)}:${std.text.show(dev)}@s.whatsapp.net"
+    let clean = normalize_wa_jid(jid)
+    assert clean.starts_with("62812")
+    assert !clean.contains("@") && !clean.contains(":")
+    assert normalize_wa_jid(clean) == clean
+    assert normalize_wa_jid("120363${std.text.show(d1)}@g.us").is_empty()
+    assert normalize_wa_jid("120363${std.text.show(d1)}@newsletter").is_empty()
+}
+
+test "property: is_safe_midtrans_redirect_url rejects userinfo and untrusted hosts" (seed: u64, mut t: std.Tape) {
+    let id = t.pick(999999u64) + 1000u64
+    let prod = "https://app.midtrans.com/snap/v2/vtweb/${std.text.show(id)}"
+    let sbx = "https://app.sandbox.midtrans.com/snap/v2/vtweb/${std.text.show(id)}"
+    assert is_safe_midtrans_redirect_url(prod)
+    assert is_safe_midtrans_redirect_url(sbx)
+    assert !is_safe_midtrans_redirect_url("https://app.midtrans.com@evil.example/${std.text.show(id)}")
+    assert !is_safe_midtrans_redirect_url("http://app.midtrans.com/snap/v2/vtweb/${std.text.show(id)}")
+}
