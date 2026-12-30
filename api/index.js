@@ -15862,8 +15862,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "af711820",
-		builtAt: "2026-12-30T04:32:28.317Z",
+		commit: "eb5e6479",
+		builtAt: "2026-12-30T04:58:04.196Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -18199,6 +18199,63 @@ async function qrDataUrlFromString(qrString) {
 		}
 	});
 }
+async function fetchQrActionDataUrl(actions) {
+	const action = actions?.find((item) => item.name === "generate-qr-code-v2") ?? actions?.find((item) => item.name === "generate-qr-code");
+	if (!action?.url) return void 0;
+	const qrRes = await fetch(action.url, {
+		headers: { authorization: midtransAuthHeader() },
+		signal: AbortSignal.timeout(12e3)
+	}).catch(() => null);
+	if (!qrRes?.ok) return void 0;
+	const buf = Buffer.from(await qrRes.arrayBuffer());
+	return `data:${qrRes.headers.get("content-type") ?? "image/png"};base64,${buf.toString("base64")}`;
+}
+async function tryCoreApiGopayQr(order, attempt) {
+	const gopayOrderId = makeUniqueMidtransOrderId(order.code, "qris", order.price, attempt + 100);
+	const safeName = (order.name || "Pelanggan").trim().slice(0, 50) || "Pelanggan";
+	const safePhone = normalizeWA(order.wa || "");
+	const res = await fetch(`${midtransBaseUrl()}/v2/charge`, {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			accept: "application/json",
+			authorization: midtransAuthHeader(),
+			"Idempotency-Key": gopayOrderId
+		},
+		body: JSON.stringify({
+			payment_type: "gopay",
+			transaction_details: {
+				order_id: gopayOrderId,
+				gross_amount: Math.round(order.price)
+			},
+			customer_details: {
+				first_name: safeName,
+				...safePhone ? { phone: safePhone } : {}
+			},
+			custom_expiry: {
+				expiry_duration: EXPIRY_MINUTES,
+				unit: "minute"
+			}
+		}),
+		signal: AbortSignal.timeout(2e4)
+	}).catch(() => null);
+	if (!res?.ok) return null;
+	const data = await res.json().catch(() => null);
+	if (!data?.transaction_id || !data.transaction_status) return null;
+	const qrString = data.qr_string;
+	const qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : await fetchQrActionDataUrl(data.actions);
+	if (!qrDataUrl) return null;
+	return {
+		method: "qris",
+		transactionId: data.transaction_id,
+		orderIdUsed: data.order_id ?? gopayOrderId,
+		status: data.transaction_status,
+		expiresAt: parseMidtransExpiry(data.expiry_time),
+		qrString,
+		qrDataUrl,
+		viaSnap: false
+	};
+}
 async function createMidtransCharge(order, method, attempt = 1) {
 	const env = getEnv();
 	if (!env.midtrans.enabled) throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi.");
@@ -18241,6 +18298,10 @@ async function createMidtransCharge(order, method, attempt = 1) {
 		const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
 		const notActivated = isChannelNotActivatedError(data?.status_code, detail);
 		if (notActivated) {
+			if (method === "qris") {
+				const gopayQr = await tryCoreApiGopayQr(order, attempt);
+				if (gopayQr) return gopayQr;
+			}
 			const snap = await createMidtransSnapFallback(order, method, attempt, orderIdUsed);
 			if (snap) return snap;
 		}
@@ -18249,19 +18310,7 @@ async function createMidtransCharge(order, method, attempt = 1) {
 	}
 	const qrString = data.qr_string;
 	let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : void 0;
-	if (!qrDataUrl && method === "qris") {
-		const action = data.actions?.find((item) => item.name === "generate-qr-code-v2") ?? data.actions?.find((item) => item.name === "generate-qr-code");
-		if (action?.url) {
-			const qrRes = await fetch(action.url, {
-				headers: { authorization: midtransAuthHeader() },
-				signal: AbortSignal.timeout(12e3)
-			}).catch(() => null);
-			if (qrRes?.ok) {
-				const buf = Buffer.from(await qrRes.arrayBuffer());
-				qrDataUrl = `data:${qrRes.headers.get("content-type") ?? "image/png"};base64,${buf.toString("base64")}`;
-			}
-		}
-	}
+	if (!qrDataUrl && method === "qris") qrDataUrl = await fetchQrActionDataUrl(data.actions);
 	const va = data.va_numbers?.[0];
 	const expiresAt = parseMidtransExpiry(data.expiry_time);
 	return {

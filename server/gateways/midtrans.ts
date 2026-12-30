@@ -175,6 +175,83 @@ export async function qrDataUrlFromString(qrString: string): Promise<string> {
   });
 }
 
+async function fetchQrActionDataUrl(
+  actions: Array<{ name: string; url: string }> | undefined,
+): Promise<string | undefined> {
+  const action =
+    actions?.find((item) => item.name === 'generate-qr-code-v2') ??
+    actions?.find((item) => item.name === 'generate-qr-code');
+  if (!action?.url) return undefined;
+  const qrRes = await fetch(action.url, {
+    headers: { authorization: midtransAuthHeader() },
+    signal: AbortSignal.timeout(12_000),
+  }).catch(() => null);
+  if (!qrRes?.ok) return undefined;
+  const buf = Buffer.from(await qrRes.arrayBuffer());
+  const contentType = qrRes.headers.get('content-type') ?? 'image/png';
+  return `data:${contentType};base64,${buf.toString('base64')}`;
+}
+
+async function tryCoreApiGopayQr(
+  order: { code: string; price: number; name: string; wa: string },
+  attempt: number,
+): Promise<MidtransChargeOutput | null> {
+  const gopayOrderId = makeUniqueMidtransOrderId(order.code, 'qris', order.price, attempt + 100);
+  const safeName = (order.name || 'Pelanggan').trim().slice(0, 50) || 'Pelanggan';
+  const safePhone = normalizeWA(order.wa || '');
+  const res = await fetch(`${midtransBaseUrl()}/v2/charge`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json',
+      authorization: midtransAuthHeader(),
+      'Idempotency-Key': gopayOrderId,
+    },
+    body: JSON.stringify({
+      payment_type: 'gopay',
+      transaction_details: {
+        order_id: gopayOrderId,
+        gross_amount: Math.round(order.price),
+      },
+      customer_details: {
+        first_name: safeName,
+        ...(safePhone ? { phone: safePhone } : {}),
+      },
+      custom_expiry: {
+        expiry_duration: EXPIRY_MINUTES,
+        unit: 'minute',
+      },
+    }),
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+
+  if (!res?.ok) return null;
+  const data = (await res.json().catch(() => null)) as {
+    transaction_id?: string;
+    order_id?: string;
+    transaction_status?: string;
+    expiry_time?: string;
+    qr_string?: string;
+    actions?: Array<{ name: string; url: string }>;
+  } | null;
+  if (!data?.transaction_id || !data.transaction_status) return null;
+  const qrString = data.qr_string;
+  const qrDataUrl = qrString
+    ? await qrDataUrlFromString(qrString)
+    : await fetchQrActionDataUrl(data.actions);
+  if (!qrDataUrl) return null;
+  return {
+    method: 'qris',
+    transactionId: data.transaction_id,
+    orderIdUsed: data.order_id ?? gopayOrderId,
+    status: data.transaction_status,
+    expiresAt: parseMidtransExpiry(data.expiry_time),
+    qrString,
+    qrDataUrl,
+    viaSnap: false,
+  };
+}
+
 export async function createMidtransCharge(
   order: { code: string; price: number; name: string; wa: string },
   method: GatewayPaymentMethod,
@@ -249,8 +326,13 @@ export async function createMidtransCharge(
     const detail = data?.status_message || data?.status_code || `HTTP ${response.status}`;
     const notActivated = isChannelNotActivatedError(data?.status_code, detail);
     if (notActivated) {
-      // Banyak akun Midtrans Production aktif untuk Snap meski channel Core API /v2/charge
-      // belum diaktifkan per-kanal; fallback ke halaman resmi Midtrans Snap agar pelanggan tetap bisa bayar.
+      // Bila kanal `qris` Core API mengembalikan 402, coba `payment_type: 'gopay'`
+      // dulu agar pelanggan tetap mendapat UI QRIS 100% custom in-app tanpa iframe Snap.
+      if (method === 'qris') {
+        const gopayQr = await tryCoreApiGopayQr(order, attempt);
+        if (gopayQr) return gopayQr;
+      }
+      // Fallback terakhir ke halaman resmi Midtrans Snap agar pelanggan tetap bisa bayar.
       const snap = await createMidtransSnapFallback(order, method, attempt, orderIdUsed);
       if (snap) return snap;
     }
@@ -266,20 +348,7 @@ export async function createMidtransCharge(
   let qrDataUrl = qrString ? await qrDataUrlFromString(qrString) : undefined;
 
   if (!qrDataUrl && method === 'qris') {
-    const action =
-      data.actions?.find((item) => item.name === 'generate-qr-code-v2') ??
-      data.actions?.find((item) => item.name === 'generate-qr-code');
-    if (action?.url) {
-      const qrRes = await fetch(action.url, {
-        headers: { authorization: midtransAuthHeader() },
-        signal: AbortSignal.timeout(12_000),
-      }).catch(() => null);
-      if (qrRes?.ok) {
-        const buf = Buffer.from(await qrRes.arrayBuffer());
-        const contentType = qrRes.headers.get('content-type') ?? 'image/png';
-        qrDataUrl = `data:${contentType};base64,${buf.toString('base64')}`;
-      }
-    }
+    qrDataUrl = await fetchQrActionDataUrl(data.actions);
   }
 
   const va = data.va_numbers?.[0];

@@ -105,6 +105,49 @@ test('createMidtransCharge fallback otomatis ke Snap saat Core API mengembalikan
     assert.equal(out.viaSnap, true);
     assert.equal(out.snapToken, 'snap-tok-123');
     assert.equal(out.redirectUrl, 'https://app.sandbox.midtrans.com/snap/v2/vtweb/snap-tok-123');
+    assert.equal(calls.length, 3);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('createMidtransCharge mencoba Core API GoPay QR saat QRIS 402 sebelum fallback Snap', async () => {
+  process.env.MIDTRANS_SERVER_KEY = 'SB-Mid-server-TEST';
+  process.env.MIDTRANS_IS_PRODUCTION = 'false';
+  const origFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: URL | RequestInfo, init?: RequestInit) => {
+    const url = String(input);
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+    calls.push(`${url}:${body.payment_type || ''}`);
+    if (url.includes('/v2/charge') && body.payment_type === 'qris') {
+      return new Response(
+        JSON.stringify({ status_code: '402', status_message: 'Payment channel is not activated.' }),
+        { status: 402, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (url.includes('/v2/charge') && body.payment_type === 'gopay') {
+      return new Response(
+        JSON.stringify({
+          transaction_id: 'gp-123',
+          order_id: body.transaction_details.order_id,
+          transaction_status: 'pending',
+          qr_string: '00020101021226300014ID.GOPAY.WWW',
+        }),
+        { status: 201, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    throw new Error(`Unexpected call: ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const out = await createMidtransCharge(
+      { code: 'INT-301226001', price: 30000, name: 'Yogi', wa: '081234567890' },
+      'qris',
+      1,
+    );
+    assert.equal(out.viaSnap, false);
+    assert.ok(out.qrDataUrl?.startsWith('data:image/png;base64,'));
     assert.equal(calls.length, 2);
   } finally {
     globalThis.fetch = origFetch;

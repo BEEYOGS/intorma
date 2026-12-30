@@ -202,7 +202,11 @@ export function MidtransCheckoutPanel({
                     {m.kind === 'qris' ? 'QRIS Instant' : `${m.bank} Virtual Account`}
                   </span>
                   <span className="block truncate font-mono text-[10px] text-[var(--text-muted)]">
-                    {m.kind === 'qris' ? 'GoPay · OVO · DANA · Bank' : 'Cek otomatis'}
+                    {m.kind === 'qris'
+                      ? 'GoPay · OVO · DANA · Bank'
+                      : m.id === 'bca_va'
+                        ? 'Via Snap / Belum aktif langsung'
+                        : 'Cek otomatis'}
                   </span>
                 </span>
                 <span
