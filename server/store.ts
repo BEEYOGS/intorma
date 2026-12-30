@@ -193,6 +193,29 @@ export interface WaMessageMetaStoreRecord {
   updated_at: string;
 }
 
+export interface WaStatusViewerRecord {
+  wa: string;
+  name: string;
+  viewed_at: string;
+}
+
+export interface WaStatusStoreRecord {
+  id: string;
+  author_wa: string;
+  author_name: string;
+  is_own: boolean;
+  media_kind: 'text' | 'image' | 'video' | 'audio';
+  body: string;
+  bg_color: string;
+  text_color: string;
+  media_url: string;
+  media_mime: string;
+  media_data: string | null;
+  viewers: WaStatusViewerRecord[];
+  created_at: string;
+  expires_at: string;
+}
+
 export interface ChatConversationRecord {
   id: string;
   customer_wa: string;
@@ -286,6 +309,7 @@ interface LocalStoreState {
   chatMessages: ChatMessageRecord[];
   waContacts?: WaContactStoreRecord[];
   waMessageMeta?: WaMessageMetaStoreRecord[];
+  waStatuses?: WaStatusStoreRecord[];
   notifications: NotificationRecord[];
   notificationPreferences: Array<
     NotificationPreferences & {
@@ -1275,6 +1299,60 @@ async function ensureWaContactsSchema(sql: PgCompatSql): Promise<void> {
   await sql.query(`create index if not exists wa_message_meta_wa_id_idx
     on wa_message_meta (wa_message_id)
     where wa_message_id <> ''`);
+  await sql.query(`create table if not exists wa_statuses (
+    id text primary key,
+    author_wa text not null default '',
+    author_name text not null default '',
+    is_own boolean not null default false,
+    media_kind text not null default 'text',
+    body text not null default '',
+    bg_color text not null default '#111b21',
+    text_color text not null default '#ffffff',
+    media_url text not null default '',
+    media_mime text not null default '',
+    media_data text,
+    viewers_json jsonb not null default '[]'::jsonb,
+    created_at timestamptz not null default now(),
+    expires_at timestamptz not null
+  )`);
+  await sql.query(`create index if not exists wa_statuses_expires_idx
+    on wa_statuses (expires_at desc)`);
+}
+
+function mapWaStatusRow(row: Record<string, unknown>): WaStatusStoreRecord {
+  const rawViewers = Array.isArray(row.viewers_json) ? row.viewers_json : [];
+  const viewers: WaStatusViewerRecord[] = rawViewers
+    .map((v) => {
+      if (!v || typeof v !== 'object') return null;
+      const item = v as Record<string, unknown>;
+      const wa = normalizeWA(String(item.wa ?? ''));
+      if (!wa) return null;
+      return {
+        wa,
+        name: String(item.name ?? '').trim().slice(0, 80),
+        viewed_at: safeIso(item.viewed_at ?? new Date().toISOString()),
+      };
+    })
+    .filter((v): v is WaStatusViewerRecord => Boolean(v));
+  const rawKind = String(row.media_kind ?? 'text');
+  const media_kind: 'text' | 'image' | 'video' | 'audio' =
+    rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' ? rawKind : 'text';
+  return {
+    id: String(row.id ?? ''),
+    author_wa: normalizeWA(String(row.author_wa ?? '')) || String(row.author_wa ?? ''),
+    author_name: String(row.author_name ?? '').trim(),
+    is_own: Boolean(row.is_own),
+    media_kind,
+    body: String(row.body ?? ''),
+    bg_color: String(row.bg_color ?? '#111b21') || '#111b21',
+    text_color: String(row.text_color ?? '#ffffff') || '#ffffff',
+    media_url: String(row.media_url ?? ''),
+    media_mime: String(row.media_mime ?? ''),
+    media_data: typeof row.media_data === 'string' && row.media_data ? row.media_data : null,
+    viewers,
+    created_at: safeIso(row.created_at ?? new Date().toISOString()),
+    expires_at: safeIso(row.expires_at ?? new Date(Date.now() + 86_400_000).toISOString()),
+  };
 }
 
 function receiptRank(status: '' | 'sent' | 'delivered' | 'read' | string): number {
@@ -1441,6 +1519,7 @@ function createInitialLocalState(): LocalStoreState {
     chatMessages: [],
     waContacts: [],
     waMessageMeta: [],
+    waStatuses: [],
     notifications: [],
     notificationPreferences: [],
     quietPushQueue: [],
@@ -1503,6 +1582,7 @@ function readLocalStore(): LocalStoreState {
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
       waContacts: Array.isArray(parsed.waContacts) ? parsed.waContacts : [],
       waMessageMeta: Array.isArray(parsed.waMessageMeta) ? parsed.waMessageMeta : [],
+      waStatuses: Array.isArray(parsed.waStatuses) ? parsed.waStatuses : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
       notificationPreferences: Array.isArray(parsed.notificationPreferences)
         ? parsed.notificationPreferences
@@ -5793,6 +5873,183 @@ export const storeRepo = {
       await this.updateWaPresence(wa, '', ts);
     }
     return updated;
+  },
+
+  async upsertWaStatus(input: {
+    id: string;
+    authorWa: string;
+    authorName: string;
+    isOwn: boolean;
+    mediaKind: 'text' | 'image' | 'video' | 'audio';
+    body: string;
+    bgColor?: string;
+    textColor?: string;
+    mediaUrl?: string;
+    mediaMime?: string;
+    mediaData?: string | null;
+    createdAt?: string | null;
+    expiresAt?: string | null;
+  }): Promise<WaStatusStoreRecord> {
+    const id = String(input.id ?? '').trim().slice(0, 120);
+    const createdAt = input.createdAt ? safeIso(input.createdAt) : new Date().toISOString();
+    const expiresAt = input.expiresAt
+      ? safeIso(input.expiresAt)
+      : new Date(new Date(createdAt).getTime() + 86_400_000).toISOString();
+    const record: WaStatusStoreRecord = {
+      id,
+      author_wa: normalizeWA(input.authorWa) || String(input.authorWa ?? '').trim(),
+      author_name: String(input.authorName ?? '').trim().slice(0, 80),
+      is_own: Boolean(input.isOwn),
+      media_kind: input.mediaKind,
+      body: String(input.body ?? '').slice(0, 2000),
+      bg_color: /^#[0-9a-fA-F]{6}$/.test(input.bgColor ?? '') ? input.bgColor! : '#111b21',
+      text_color: /^#[0-9a-fA-F]{6}$/.test(input.textColor ?? '') ? input.textColor! : '#ffffff',
+      media_url: String(input.mediaUrl ?? '').slice(0, 500),
+      media_mime: String(input.mediaMime ?? '').slice(0, 120),
+      media_data: input.mediaData ?? null,
+      viewers: [],
+      created_at: createdAt,
+      expires_at: expiresAt,
+    };
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const list = Array.isArray(store.waStatuses) ? [...store.waStatuses] : [];
+      const idx = list.findIndex((s) => s.id === id);
+      if (idx >= 0) {
+        record.viewers = list[idx].viewers ?? [];
+        list[idx] = record;
+      } else {
+        list.unshift(record);
+      }
+      store.waStatuses = list.slice(0, 200);
+      writeLocalStore(store);
+      return record;
+    }
+    const rows = (await sql.query(
+      `insert into wa_statuses
+         (id, author_wa, author_name, is_own, media_kind, body, bg_color, text_color, media_url, media_mime, media_data, created_at, expires_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz)
+       on conflict (id) do update set
+         author_name = case when excluded.author_name <> '' then excluded.author_name else wa_statuses.author_name end,
+         body = excluded.body,
+         bg_color = excluded.bg_color,
+         text_color = excluded.text_color,
+         media_url = case when excluded.media_url <> '' then excluded.media_url else wa_statuses.media_url end,
+         media_mime = case when excluded.media_mime <> '' then excluded.media_mime else wa_statuses.media_mime end,
+         media_data = coalesce(excluded.media_data, wa_statuses.media_data)
+       returning *`,
+      [
+        record.id,
+        record.author_wa,
+        record.author_name,
+        record.is_own,
+        record.media_kind,
+        record.body,
+        record.bg_color,
+        record.text_color,
+        record.media_url,
+        record.media_mime,
+        record.media_data,
+        record.created_at,
+        record.expires_at,
+      ],
+    )) as Array<Record<string, unknown>>;
+    return mapWaStatusRow(rows[0] ?? {});
+  },
+
+  async listWaStatuses(): Promise<WaStatusStoreRecord[]> {
+    const nowIso = new Date().toISOString();
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      return (store.waStatuses ?? [])
+        .filter((s) => s.expires_at > nowIso)
+        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    }
+    const rows = (await sql.query(
+      `select * from wa_statuses
+       where expires_at > now()
+       order by created_at desc
+       limit 200`,
+    )) as Array<Record<string, unknown>>;
+    return rows.map(mapWaStatusRow);
+  },
+
+  async getWaStatus(id: string): Promise<WaStatusStoreRecord | null> {
+    const cleanId = String(id ?? '').trim();
+    if (!cleanId) return null;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      return (store.waStatuses ?? []).find((s) => s.id === cleanId) ?? null;
+    }
+    const rows = (await sql.query(
+      'select * from wa_statuses where id = $1 limit 1',
+      [cleanId],
+    )) as Array<Record<string, unknown>>;
+    return rows[0] ? mapWaStatusRow(rows[0]) : null;
+  },
+
+  async deleteWaStatus(id: string): Promise<boolean> {
+    const cleanId = String(id ?? '').trim();
+    if (!cleanId) return false;
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const before = (store.waStatuses ?? []).length;
+      store.waStatuses = (store.waStatuses ?? []).filter((s) => s.id !== cleanId);
+      writeLocalStore(store);
+      return store.waStatuses.length < before;
+    }
+    const rows = (await sql.query(
+      'delete from wa_statuses where id = $1 returning id',
+      [cleanId],
+    )) as Array<Record<string, unknown>>;
+    return rows.length > 0;
+  },
+
+  async recordWaStatusView(
+    statusId: string,
+    viewer: { wa: string; name?: string; viewedAt?: string | null },
+  ): Promise<boolean> {
+    const cleanId = String(statusId ?? '').trim();
+    const wa = normalizeWA(viewer.wa);
+    if (!cleanId || !wa) return false;
+    const viewedAt = viewer.viewedAt ? safeIso(viewer.viewedAt) : new Date().toISOString();
+    const name = String(viewer.name ?? '').trim().slice(0, 80);
+    const sql = await getReadySql();
+    if (!sql) {
+      const store = readLocalStore();
+      const target = (store.waStatuses ?? []).find((s) => s.id === cleanId);
+      if (!target) return false;
+      const viewers = Array.isArray(target.viewers) ? [...target.viewers] : [];
+      const existing = viewers.find((v) => v.wa === wa);
+      if (existing) {
+        if (name && !existing.name) existing.name = name;
+        existing.viewed_at = viewedAt;
+      } else {
+        viewers.push({ wa, name, viewed_at: viewedAt });
+      }
+      target.viewers = viewers;
+      writeLocalStore(store);
+      return true;
+    }
+    const current = await this.getWaStatus(cleanId);
+    if (!current) return false;
+    const viewers = [...current.viewers];
+    const existing = viewers.find((v) => v.wa === wa);
+    if (existing) {
+      if (name && !existing.name) existing.name = name;
+      existing.viewed_at = viewedAt;
+    } else {
+      viewers.push({ wa, name, viewed_at: viewedAt });
+    }
+    await sql.query(
+      'update wa_statuses set viewers_json = $2::jsonb where id = $1',
+      [cleanId, JSON.stringify(viewers)],
+    );
+    return true;
   },
 
   async editChatMessage(

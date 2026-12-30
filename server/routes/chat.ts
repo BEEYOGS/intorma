@@ -28,16 +28,19 @@ import {
   pinGowaMessage,
   reactGowaMessage,
   revokeGowaMessage,
+  revokeGowaStatus,
   sendGowaChatPresence,
   sendGowaContact,
   sendGowaLocation,
   sendGowaMediaBuffer,
   sendGowaPoll,
+  sendGowaTextStatus,
   sendWhatsAppMessage,
   starGowaMessage,
   subscribeGowaPresence,
   verifyWaAvatarAccessToken,
   verifyWaMediaAccessToken,
+  verifyWaStatusMediaAccessToken,
   waAvatarAccessToken,
   waMediaAccessToken,
 } from '../gateways/whatsapp';
@@ -247,12 +250,14 @@ export function mountChatRoutes(app: express.Express): void {
   });
 
   // Proxy foto profil WhatsApp same-origin agar CSP `img-src 'self'` tetap ketat.
+  // Tambah `?full=1` untuk resolusi penuh (lightbox profil).
   app.get('/api/chat/wa/avatar/:wa', async (req, res) => {
     const wa = normalizeWA(String(req.params.wa ?? ''));
     if (!wa || !verifyWaAvatarAccessToken(wa, req.query.t)) {
       return res.status(403).end();
     }
-    const avatar = await fetchGowaAvatarImage(wa);
+    const full = req.query.full === '1' || req.query.full === 'true';
+    const avatar = await fetchGowaAvatarImage(wa, full);
     if (!avatar.ok || !avatar.body) {
       res.set('cache-control', 'private, max-age=300');
       return res.status(404).end();
@@ -260,6 +265,176 @@ export function mountChatRoutes(app: express.Express): void {
     res.set('content-type', avatar.contentType || 'image/jpeg');
     res.set('cache-control', 'private, max-age=3600');
     return res.status(200).send(avatar.body);
+  });
+
+  // Proxy media Snap / Status WA (`status@broadcast`) same-origin bertanda tangan.
+  app.get('/api/chat/wa/status-media/:waMessageId', async (req, res) => {
+    const waMessageId = String(req.params.waMessageId ?? '').trim();
+    if (!waMessageId || !verifyWaStatusMediaAccessToken(waMessageId, req.query.t)) {
+      return res.status(403).end();
+    }
+    const media = await fetchGowaMessageMedia('status@broadcast', waMessageId);
+    if (!media.ok || !media.body) {
+      res.set('cache-control', 'private, max-age=60');
+      return res.status(media.status === 404 ? 404 : 502).end();
+    }
+    res.set('content-type', media.contentType || 'application/octet-stream');
+    res.set('cache-control', 'private, max-age=3600');
+    return res.status(200).send(media.body);
+  });
+
+  // Daftar Snap / Status WhatsApp aktif (24 jam terakhir).
+  app.get('/api/chat/wa/statuses', async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat melihat Snap WhatsApp.');
+    }
+    const [statuses, contacts] = await Promise.all([
+      storeRepo.listWaStatuses(),
+      storeRepo.listWaContacts('', 1000).catch(() => []),
+    ]);
+    const contactMap = new Map(contacts.map((c) => [c.wa, c] as const));
+    res.set('cache-control', 'no-store');
+    res.json({
+      statuses: statuses.map((s) => {
+        const contact = s.author_wa ? contactMap.get(normalizeWA(s.author_wa)) : undefined;
+        const resolvedName = s.is_own
+          ? s.author_name || 'Studio in.torma'
+          : cleanWaDisplayName(contact?.display_name) || s.author_name || (s.author_wa ? `+${s.author_wa}` : 'Kontak WA');
+        return {
+          id: s.id,
+          author_wa: s.author_wa,
+          author_name: resolvedName,
+          ...(s.author_wa && !s.is_own ? { author_avatar_url: waAvatarProxyUrl(s.author_wa) } : {}),
+          is_own: s.is_own,
+          media_kind: s.media_kind,
+          body: s.body,
+          bg_color: s.bg_color,
+          text_color: s.text_color,
+          media_url: s.media_data || s.media_url,
+          media_mime: s.media_mime,
+          viewers: s.viewers.map((v) => {
+            const vc = contactMap.get(normalizeWA(v.wa));
+            return {
+              wa: v.wa,
+              name: cleanWaDisplayName(vc?.display_name) || v.name || `+${v.wa}`,
+              ...(waAvatarProxyUrl(v.wa) ? { avatar_url: waAvatarProxyUrl(v.wa) } : {}),
+              viewed_at: v.viewed_at,
+            };
+          }),
+          created_at: s.created_at,
+          expires_at: s.expires_at,
+        };
+      }),
+    });
+  });
+
+  // Terbitkan Snap / Status WhatsApp (teks berwarna atau foto/video/audio) ke status@broadcast.
+  app.post('/api/chat/wa/statuses', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat membuat Snap WhatsApp.');
+    }
+    const kind = String(req.body?.kind ?? 'text').trim() as 'text' | 'image' | 'video' | 'audio';
+    if (!['text', 'image', 'video', 'audio'].includes(kind)) {
+      return badRequest(res, 'Jenis Snap tidak valid.');
+    }
+    let statusId = `st-${Date.now()}`;
+    let bodyText = '';
+    let bgColor = '#111b21';
+    let textColor = '#ffffff';
+    let mediaMime = '';
+    let mediaData: string | null = null;
+
+    if (kind === 'text') {
+      bodyText = String(req.body?.text ?? '').trim().slice(0, 700);
+      if (!bodyText) return badRequest(res, 'Teks Snap wajib diisi.');
+      bgColor = /^#[0-9a-fA-F]{6}$/.test(req.body?.backgroundColor ?? '')
+        ? String(req.body.backgroundColor)
+        : '#111b21';
+      textColor = /^#[0-9a-fA-F]{6}$/.test(req.body?.textColor ?? '')
+        ? String(req.body.textColor)
+        : '#ffffff';
+      const sent = await sendGowaTextStatus({
+        text: bodyText,
+        backgroundColor: bgColor,
+        textColor,
+      });
+      if (!sent.ok) return res.status(422).json({ ok: false, error: sent.error });
+      if (sent.messageId) statusId = sent.messageId;
+    } else {
+      const rawBase64 = String(req.body?.base64 ?? '').trim();
+      const filename = String(req.body?.filename ?? 'snap').trim().slice(0, 140) || 'snap';
+      mediaMime = String(req.body?.mime ?? 'application/octet-stream').trim().slice(0, 120);
+      bodyText = String(req.body?.caption ?? '').trim().slice(0, 700);
+      if (!rawBase64) return badRequest(res, 'Berkas Snap tidak ditemukan.');
+      const cleanB64 = rawBase64.includes(',') ? rawBase64.slice(rawBase64.indexOf(',') + 1) : rawBase64;
+      const buffer = Buffer.from(cleanB64, 'base64');
+      if (buffer.length === 0 || buffer.length > 3.5 * 1024 * 1024) {
+        return badRequest(res, 'Ukuran media Snap maksimal 3,5 MB.');
+      }
+      const sent = await sendGowaMediaBuffer({
+        to: 'status@broadcast',
+        kind,
+        buffer,
+        filename,
+        mime: mediaMime,
+        caption: bodyText,
+      });
+      if (!sent.ok) return res.status(422).json({ ok: false, error: sent.error });
+      if (sent.messageId) statusId = sent.messageId;
+      // Simpan data URL untuk gambar/audio/video kecil agar pratinjau Snap sendiri selalu instan.
+      if (buffer.length <= 2.2 * 1024 * 1024) {
+        mediaData = `data:${mediaMime || 'application/octet-stream'};base64,${cleanB64}`;
+      }
+    }
+
+    const saved = await storeRepo.upsertWaStatus({
+      id: statusId,
+      authorWa: '',
+      authorName: 'Studio in.torma',
+      isOwn: true,
+      mediaKind: kind,
+      body: bodyText,
+      bgColor,
+      textColor,
+      mediaMime,
+      mediaData,
+    });
+    res.status(201).json({
+      ok: true,
+      status: {
+        id: saved.id,
+        author_wa: saved.author_wa,
+        author_name: saved.author_name,
+        is_own: saved.is_own,
+        media_kind: saved.media_kind,
+        body: saved.body,
+        bg_color: saved.bg_color,
+        text_color: saved.text_color,
+        media_url: saved.media_data || saved.media_url,
+        media_mime: saved.media_mime,
+        viewers: [],
+        created_at: saved.created_at,
+        expires_at: saved.expires_at,
+      },
+    });
+  });
+
+  // Hapus / tarik Snap WhatsApp milik studio.
+  app.delete('/api/chat/wa/statuses/:id', writeLimiter(), async (req, res) => {
+    const caller = resolveChatCaller(req);
+    if (!caller || caller.role !== 'admin') {
+      return unauthorized(res, 'Hanya admin studio yang dapat menghapus Snap WhatsApp.');
+    }
+    const id = String(req.params.id ?? '').trim();
+    const existing = await storeRepo.getWaStatus(id);
+    if (!existing) return notFound(res, 'Snap tidak ditemukan.');
+    if (existing.is_own) {
+      await revokeGowaStatus(id).catch(() => undefined);
+    }
+    await storeRepo.deleteWaStatus(id);
+    res.json({ ok: true });
   });
 
   // Proxy media pesan WhatsApp (gambar/video/audio/dokumen) same-origin bertanda tangan.

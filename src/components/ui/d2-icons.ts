@@ -185,4 +185,7 @@ export {
 export {
   FlipHorizontalLinear as FlipHorizontal2,
   HeadphonesRoundLinear as Headphones,
+  PauseLinear as Pause,
+  PlayLinear as Play,
+  RecordCircleLinear as StatusRing,
 } from '@icons-d2/react';

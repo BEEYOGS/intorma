@@ -29,6 +29,7 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
   FileText,
   Headphones,
   History,
@@ -40,11 +41,14 @@ import {
   MessageSquare,
   MessageSquareQuote,
   Paperclip,
+  Pause,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
   Search,
   Star,
+  StatusRing,
   Sticker,
   Trash2,
   UserRound,
@@ -66,6 +70,7 @@ import type {
   ChatMessageAttachment,
   ChatSender,
   WaContact,
+  WaStatus,
 } from '../../lib/types';
 import {
   CHAT_FILTERS,
@@ -158,6 +163,30 @@ interface WaMediaDraft {
   previewUrl: string;
   caption: string;
   asSticker?: boolean;
+}
+
+interface StatusMediaDraft {
+  file: File;
+  base64: string;
+  name: string;
+  mime: string;
+  kind: 'image' | 'video' | 'audio';
+  previewUrl: string;
+  caption: string;
+}
+
+const SNAP_BG_PRESETS = [
+  '#111b21',
+  '#065f46',
+  '#1e3a8a',
+  '#7f1d1d',
+  '#78350f',
+  '#4c1d95',
+] as const;
+
+function fullAvatarUrl(url?: string): string {
+  if (!url) return '';
+  return url.includes('full=') ? url : `${url}${url.includes('?') ? '&' : '?'}full=1`;
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -540,7 +569,7 @@ export function ChatWorkspace({
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncFailed, setSyncFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [sidebarTab, setSidebarTab] = useState<'chats' | 'contacts'>('chats');
+  const [sidebarTab, setSidebarTab] = useState<'chats' | 'contacts' | 'status'>('chats');
   const [waContacts, setWaContacts] = useState<WaContact[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [syncingWa, setSyncingWa] = useState(false);
@@ -584,6 +613,34 @@ export function ChatWorkspace({
   const [eventDate, setEventDate] = useState('');
   const [eventLocation, setEventLocation] = useState('');
   const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [profilePhoto, setProfilePhoto] = useState<{
+    name: string;
+    wa: string;
+    avatarUrl?: string;
+    conversationId?: string;
+  } | null>(null);
+  const [profilePhotoZoom, setProfilePhotoZoom] = useState(1);
+  const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
+  const [waStatuses, setWaStatuses] = useState<WaStatus[]>([]);
+  const [loadingStatuses, setLoadingStatuses] = useState(false);
+  const [statusViewer, setStatusViewer] = useState<{
+    items: WaStatus[];
+    index: number;
+    paused: boolean;
+    showViewers: boolean;
+  } | null>(null);
+  const [statusProgress, setStatusProgress] = useState(0);
+  const [statusReplyDraft, setStatusReplyDraft] = useState('');
+  const [sendingStatusReply, setSendingStatusReply] = useState(false);
+  const [createStatusOpen, setCreateStatusOpen] = useState(false);
+  const [createStatusTab, setCreateStatusTab] = useState<'text' | 'media'>('text');
+  const [statusText, setStatusText] = useState('');
+  const [statusBg, setStatusBg] = useState<string>(SNAP_BG_PRESETS[0]);
+  const [statusMediaDraft, setStatusMediaDraft] = useState<StatusMediaDraft | null>(null);
+  const [publishingStatus, setPublishingStatus] = useState(false);
+  const [deletingStatusId, setDeletingStatusId] = useState<string | null>(null);
+  const statusFileInputRef = useRef<HTMLInputElement>(null);
+  const statusLoadedAtRef = useRef(0);
   const mediaFileInputRef = useRef<HTMLInputElement>(null);
   const audioFileInputRef = useRef<HTMLInputElement>(null);
   const stickerFileInputRef = useRef<HTMLInputElement>(null);
@@ -1633,6 +1690,173 @@ export function ChatWorkspace({
     }
   };
 
+  const ownStatuses = useMemo(() => waStatuses.filter((s) => s.is_own), [waStatuses]);
+  const contactStatusGroups = useMemo(() => {
+    const map = new Map<string, { authorWa: string; authorName: string; avatarUrl?: string; items: WaStatus[] }>();
+    for (const s of waStatuses) {
+      if (s.is_own) continue;
+      const key = s.author_wa || s.author_name || s.id;
+      const existing = map.get(key);
+      if (existing) {
+        existing.items.push(s);
+      } else {
+        map.set(key, {
+          authorWa: s.author_wa,
+          authorName: s.author_name || (s.author_wa ? formatWaDisplay(s.author_wa) : 'Kontak WA'),
+          avatarUrl: s.author_avatar_url,
+          items: [s],
+        });
+      }
+    }
+    return [...map.values()].map((g) => ({
+      ...g,
+      items: [...g.items].sort((a, b) => (a.created_at > b.created_at ? 1 : -1)),
+    }));
+  }, [waStatuses]);
+
+  const openProfilePhoto = useCallback(
+    (target: { name: string; wa: string; avatarUrl?: string; conversationId?: string }) => {
+      setProfilePhotoFailed(false);
+      setProfilePhotoZoom(1);
+      setProfilePhoto(target);
+    },
+    [],
+  );
+
+  const loadWaStatuses = useCallback(async (force = false) => {
+    if (mode !== 'admin') return;
+    if (!force && statusLoadedAtRef.current > 0 && Date.now() - statusLoadedAtRef.current < 30_000) {
+      return;
+    }
+    setLoadingStatuses(true);
+    try {
+      const res = await api.chatWaStatuses();
+      setWaStatuses(res.statuses ?? []);
+      statusLoadedAtRef.current = Date.now();
+    } catch {
+      // Abaikan error sementara agar tab lain tidak terganggu.
+    } finally {
+      setLoadingStatuses(false);
+    }
+  }, [mode]);
+
+  const clearStatusMediaDraft = useCallback(() => {
+    setStatusMediaDraft((prev) => {
+      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+  }, []);
+
+  const handleStatusFileSelect = async (file: File | null) => {
+    if (!file) return;
+    if (file.size > 3.2 * 1024 * 1024) {
+      showToast('Ukuran media Snap maksimal 3,2 MB.', 'error');
+      return;
+    }
+    const kind: 'image' | 'video' | 'audio' = file.type.startsWith('video/')
+      ? 'video'
+      : file.type.startsWith('audio/')
+        ? 'audio'
+        : 'image';
+    try {
+      const base64 = await readFileAsBase64(file);
+      clearStatusMediaDraft();
+      setStatusMediaDraft({
+        file,
+        base64,
+        name: file.name,
+        mime: file.type || 'application/octet-stream',
+        kind,
+        previewUrl: URL.createObjectURL(file),
+        caption: '',
+      });
+      setCreateStatusTab('media');
+    } catch {
+      showToast('Gagal membaca berkas Snap.', 'error');
+    }
+  };
+
+  const handlePublishStatus = async (event: FormEvent) => {
+    event.preventDefault();
+    if (publishingStatus) return;
+    setPublishingStatus(true);
+    try {
+      if (createStatusTab === 'text') {
+        if (!statusText.trim()) return;
+        const res = await api.chatCreateWaStatus({
+          kind: 'text',
+          text: statusText.trim(),
+          backgroundColor: statusBg,
+          textColor: '#ffffff',
+        });
+        setWaStatuses((prev) => [res.status, ...prev.filter((s) => s.id !== res.status.id)]);
+        setStatusText('');
+      } else {
+        if (!statusMediaDraft) return;
+        const res = await api.chatCreateWaStatus({
+          kind: statusMediaDraft.kind,
+          base64: statusMediaDraft.base64,
+          filename: statusMediaDraft.name,
+          mime: statusMediaDraft.mime,
+          caption: statusMediaDraft.caption.trim(),
+        });
+        setWaStatuses((prev) => [res.status, ...prev.filter((s) => s.id !== res.status.id)]);
+        clearStatusMediaDraft();
+      }
+      setCreateStatusOpen(false);
+      showToast('Snap berhasil diterbitkan ke WhatsApp!', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal menerbitkan Snap.', 'error');
+    } finally {
+      setPublishingStatus(false);
+    }
+  };
+
+  const handleDeleteStatus = async (status: WaStatus) => {
+    if (deletingStatusId) return;
+    setDeletingStatusId(status.id);
+    try {
+      await api.chatDeleteWaStatus(status.id);
+      setWaStatuses((prev) => prev.filter((s) => s.id !== status.id));
+      setStatusViewer((prev) => {
+        if (!prev) return null;
+        const nextItems = prev.items.filter((i) => i.id !== status.id);
+        if (nextItems.length === 0) return null;
+        return { ...prev, items: nextItems, index: Math.min(prev.index, nextItems.length - 1) };
+      });
+      showToast('Snap dihapus dari WhatsApp.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal menghapus Snap.', 'error');
+    } finally {
+      setDeletingStatusId(null);
+    }
+  };
+
+  const handleReplyToStatus = async (event: FormEvent, status: WaStatus) => {
+    event.preventDefault();
+    const text = statusReplyDraft.trim();
+    if (!text || !status.author_wa || sendingStatusReply) return;
+    setSendingStatusReply(true);
+    try {
+      const opened = await api.chatOpen({ adminTargetWa: status.author_wa });
+      const quote = formatReplyQuote(
+        { author: status.author_name, text: status.body || `[Snap ${status.media_kind}]` },
+        text,
+      );
+      await api.chatSend(opened.conversation.id, quote, crypto.randomUUID(), undefined, null);
+      setStatusReplyDraft('');
+      setStatusViewer(null);
+      setSidebarTab('chats');
+      await loadConversations();
+      await openConversation(opened.conversation.id);
+      showToast('Balasan Snap terkirim.', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Gagal membalas Snap.', 'error');
+    } finally {
+      setSendingStatusReply(false);
+    }
+  };
+
   const stopCamera = useCallback(() => {
     if (cameraStreamRef.current) {
       for (const t of cameraStreamRef.current.getTracks()) t.stop();
@@ -1942,6 +2166,35 @@ export function ChatWorkspace({
   }, [mode, sidebarTab, loadWaContacts]);
 
   useEffect(() => {
+    if (mode !== 'admin') return;
+    void loadWaStatuses(sidebarTab === 'status');
+  }, [mode, sidebarTab, loadWaStatuses]);
+
+  useEffect(() => {
+    if (!statusViewer || statusViewer.paused || statusViewer.showViewers) return;
+    const current = statusViewer.items[statusViewer.index];
+    if (!current || current.media_kind === 'video') return;
+    setStatusProgress(0);
+    const stepMs = 100;
+    const durationMs = 5000;
+    let elapsed = 0;
+    const timer = window.setInterval(() => {
+      elapsed += stepMs;
+      const pct = Math.min(100, (elapsed / durationMs) * 100);
+      setStatusProgress(pct);
+      if (elapsed >= durationMs) {
+        window.clearInterval(timer);
+        setStatusViewer((prev) => {
+          if (!prev) return null;
+          if (prev.index + 1 >= prev.items.length) return null;
+          return { ...prev, index: prev.index + 1, showViewers: false };
+        });
+      }
+    }, stepMs);
+    return () => window.clearInterval(timer);
+  }, [statusViewer?.items, statusViewer?.index, statusViewer?.paused, statusViewer?.showViewers]);
+
+  useEffect(() => {
     setEditingName(false);
     setDraftName(activeConversation ? displayConversationName(activeConversation, mode) : '');
   }, [activeConversation?.id, mode]);
@@ -2207,6 +2460,19 @@ export function ChatWorkspace({
           setLightboxZoom(1);
           return;
         }
+        if (profilePhoto) {
+          setProfilePhoto(null);
+          setProfilePhotoZoom(1);
+          return;
+        }
+        if (statusViewer) {
+          setStatusViewer(null);
+          return;
+        }
+        if (createStatusOpen) {
+          setCreateStatusOpen(false);
+          return;
+        }
         if (waMediaDraft) {
           clearWaMediaDraft();
           return;
@@ -2297,6 +2563,19 @@ export function ChatWorkspace({
         }
         return;
       }
+      if (statusViewer && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        event.preventDefault();
+        setStatusProgress(0);
+        setStatusViewer((prev) => {
+          if (!prev) return null;
+          const nextIdx =
+            event.key === 'ArrowRight'
+              ? Math.min(prev.items.length - 1, prev.index + 1)
+              : Math.max(0, prev.index - 1);
+          return { ...prev, index: nextIdx, showViewers: false };
+        });
+        return;
+      }
       if (lightboxMessageId && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
         event.preventDefault();
         if (mediaItems.length > 0 && lightboxIndex >= 0) {
@@ -2344,6 +2623,9 @@ export function ChatWorkspace({
     pollModalOpen,
     eventModalOpen,
     attachMenuOpen,
+    profilePhoto,
+    statusViewer,
+    createStatusOpen,
     lightboxMessageId,
     lightboxIndex,
     mediaItems,
@@ -2406,6 +2688,29 @@ export function ChatWorkspace({
                   <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--v2-success-fg)] px-1 font-mono text-[9px] font-bold text-[#080808]">
                     {filterCounts.unread > 99 ? '99+' : filterCounts.unread}
                   </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarTab('status');
+                  setPinnedOnly(false);
+                  void loadWaStatuses(true);
+                }}
+                aria-label="Status / Snap WhatsApp"
+                title="Status / Snap WhatsApp"
+                className={`relative grid size-10 place-items-center rounded-full transition-colors ${
+                  sidebarTab === 'status'
+                    ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <StatusRing aria-hidden="true" className="size-5" />
+                {waStatuses.length > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-2 top-2 size-2 rounded-full bg-[var(--v2-success-fg)]"
+                  />
                 )}
               </button>
               <button
@@ -2491,7 +2796,9 @@ export function ChatWorkspace({
                   {mode === 'admin'
                     ? sidebarTab === 'contacts'
                       ? 'Kontak WA'
-                      : 'Inbox Studio'
+                      : sidebarTab === 'status'
+                        ? 'Status / Snap'
+                        : 'Inbox Studio'
                     : 'Pesan'}
                 </h2>
                 {mode === 'admin' && (
@@ -2649,14 +2956,14 @@ export function ChatWorkspace({
               <div
                 role="tablist"
                 aria-label="Mode daftar inbox"
-                className="grid grid-cols-2 border-b-[0.5px] border-[var(--v2-border-muted)] px-3"
+                className="grid grid-cols-3 border-b-[0.5px] border-[var(--v2-border-muted)] px-3"
               >
                 <button
                   type="button"
                   role="tab"
                   aria-selected={sidebarTab === 'chats'}
                   onClick={() => setSidebarTab('chats')}
-                  className={`inline-flex h-9 items-center justify-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex h-9 items-center justify-center gap-1 border-b-2 text-[11.5px] font-medium transition-colors ${
                     sidebarTab === 'chats'
                       ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
                       : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
@@ -2664,25 +2971,47 @@ export function ChatWorkspace({
                 >
                   <MessageCircle aria-hidden="true" className="size-3.5" />
                   Obrolan
-                  <span className="font-mono text-[10px] text-[var(--v2-text-faint)]">
+                  <span className="font-mono text-[9px] text-[var(--v2-text-faint)]">
                     {conversations.length}
                   </span>
                 </button>
                 <button
                   type="button"
                   role="tab"
+                  aria-selected={sidebarTab === 'status'}
+                  onClick={() => {
+                    setSidebarTab('status');
+                    void loadWaStatuses(true);
+                  }}
+                  className={`inline-flex h-9 items-center justify-center gap-1 border-b-2 text-[11.5px] font-medium transition-colors ${
+                    sidebarTab === 'status'
+                      ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
+                      : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
+                  }`}
+                >
+                  <StatusRing aria-hidden="true" className="size-3.5" />
+                  Snap
+                  {waStatuses.length > 0 && (
+                    <span className="font-mono text-[9px] text-[var(--v2-success-fg)]">
+                      {waStatuses.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
                   aria-selected={sidebarTab === 'contacts'}
                   onClick={() => setSidebarTab('contacts')}
-                  className={`inline-flex h-9 items-center justify-center gap-1.5 border-b-2 text-[12px] font-medium transition-colors ${
+                  className={`inline-flex h-9 items-center justify-center gap-1 border-b-2 text-[11.5px] font-medium transition-colors ${
                     sidebarTab === 'contacts'
                       ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
                       : 'border-transparent text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)]'
                   }`}
                 >
                   <Users aria-hidden="true" className="size-3.5" />
-                  Kontak WA
+                  Kontak
                   {waContacts.length > 0 && (
-                    <span className="font-mono text-[10px] text-[var(--v2-text-faint)]">
+                    <span className="font-mono text-[9px] text-[var(--v2-text-faint)]">
                       {waContacts.length}
                     </span>
                   )}
@@ -2727,7 +3056,133 @@ export function ChatWorkspace({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {mode === 'admin' && sidebarTab === 'contacts' ? (
+            {mode === 'admin' && sidebarTab === 'status' ? (
+              <div className="space-y-3 p-3">
+                <div className="flex items-center gap-2 rounded-[12px] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-layer-01)] p-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (ownStatuses.length > 0) {
+                        setStatusProgress(0);
+                        setStatusViewer({
+                          items: [...ownStatuses].reverse(),
+                          index: 0,
+                          paused: false,
+                          showViewers: false,
+                        });
+                      } else {
+                        setCreateStatusOpen(true);
+                      }
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <span
+                      className={`relative grid size-11 shrink-0 place-items-center rounded-full p-[2px] ${
+                        ownStatuses.length > 0
+                          ? 'ring-2 ring-[var(--v2-success-fg)]'
+                          : 'ring-1 ring-[var(--v2-border-base)]'
+                      }`}
+                    >
+                      <WaAvatar name="Studio in.torma" sizeClass="size-10" textClass="text-[10px]" highlighted />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-0.5 -right-0.5 grid size-4 place-items-center rounded-full bg-[var(--v2-success-fg)] text-[#080808]"
+                      >
+                        <Plus className="size-2.5" />
+                      </span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-[var(--v2-text-base)]">
+                        Status saya
+                      </span>
+                      <span className="block truncate text-[11px] text-[var(--v2-text-muted)]">
+                        {ownStatuses.length > 0
+                          ? `${ownStatuses.length} Snap aktif · klik untuk lihat`
+                          : 'Klik untuk buat Snap WhatsApp'}
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreateStatusOpen(true)}
+                    aria-label="Buat Snap baru"
+                    title="Buat Snap baru"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--v2-bg-button-contrast)] text-[var(--v2-text-inverse)] hover:bg-[var(--v2-bg-button-contrast-hover)]"
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between px-1">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--v2-text-faint)]">
+                    Pembaruan terbaru
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadWaStatuses(true)}
+                    disabled={loadingStatuses}
+                    className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--v2-text-muted)] hover:text-[var(--v2-text-base)] disabled:opacity-50"
+                  >
+                    <RefreshCw aria-hidden="true" className={`size-3 ${loadingStatuses ? 'animate-spin' : ''}`} />
+                    Segarkan
+                  </button>
+                </div>
+
+                {loadingStatuses && waStatuses.length === 0 ? (
+                  <LoadingSkeleton rows={3} />
+                ) : contactStatusGroups.length > 0 ? (
+                  <ul className="divide-y divide-[var(--v2-border-muted)]/60 overflow-hidden rounded-[12px] border-[0.5px] border-[var(--v2-border-muted)]">
+                    {contactStatusGroups.map((group) => {
+                      const latest = group.items[group.items.length - 1];
+                      return (
+                        <li key={group.authorWa || group.authorName}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStatusProgress(0);
+                              setStatusViewer({
+                                items: group.items,
+                                index: 0,
+                                paused: false,
+                                showViewers: false,
+                              });
+                            }}
+                            className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-[var(--v2-row-hover)]"
+                          >
+                            <span className="rounded-full p-[2px] ring-2 ring-[var(--v2-success-fg)]">
+                              <WaAvatar
+                                name={group.authorName}
+                                src={group.avatarUrl}
+                                sizeClass="size-10"
+                                textClass="text-[10px]"
+                              />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13px] font-semibold text-[var(--v2-text-base)]">
+                                {group.authorName}
+                              </span>
+                              <span className="block truncate font-mono text-[10px] text-[var(--v2-text-faint)]">
+                                {relativeTimeLabel(latest.created_at)} · {group.items.length} Snap
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div className="rounded-[12px] border-[0.5px] border-dashed border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)]/60 p-4 text-center">
+                    <StatusRing aria-hidden="true" className="mx-auto size-6 text-[var(--v2-text-faint)]" />
+                    <p className="mt-2 text-xs font-medium text-[var(--v2-text-base)]">
+                      Belum ada Snap masuk dari kontak
+                    </p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-[var(--v2-text-muted)]">
+                      Server GoWA standar belum menyediakan endpoint tarik daftar story lama (`GET /status/list`). Snap Anda yang terbit dari sini, daftar penonton (`message.ack`), serta Snap kontak yang diteruskan webhook GoWA akan tampil otomatis di sini selama 24 jam.
+                    </p>
+                  </div>
+                )}
+              </div>
+            ) : mode === 'admin' && sidebarTab === 'contacts' ? (
               loadingContacts ? (
                 <div className="p-3">
                   <LoadingSkeleton rows={5} />
@@ -3008,18 +3463,33 @@ export function ChatWorkspace({
                   >
                     <ArrowLeft aria-hidden="true" className="size-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setDetailsOpen((open) => !open)}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius-md)] px-1 py-1 text-left transition-colors hover:bg-[var(--v2-row-hover)]"
-                  >
-                    <WaAvatar
-                      name={displayConversationName(activeConversation, mode)}
-                      src={mode === 'admin' ? activeConversation.avatar_url : undefined}
-                      sizeClass="size-9"
-                      textClass="text-[10px]"
-                    />
-                    <span className="min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openProfilePhoto({
+                          name: displayConversationName(activeConversation, mode),
+                          wa: activeConversation.customer_wa,
+                          avatarUrl: mode === 'admin' ? activeConversation.avatar_url : undefined,
+                          conversationId: activeConversation.id,
+                        })
+                      }
+                      aria-label="Lihat foto profil"
+                      title="Lihat foto profil penuh"
+                      className="shrink-0 rounded-full transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--v2-border-focus)]"
+                    >
+                      <WaAvatar
+                        name={displayConversationName(activeConversation, mode)}
+                        src={mode === 'admin' ? activeConversation.avatar_url : undefined}
+                        sizeClass="size-9"
+                        textClass="text-[10px]"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsOpen((open) => !open)}
+                      className="min-w-0 flex-1 rounded-[var(--radius-md)] px-1 py-1 text-left transition-colors hover:bg-[var(--v2-row-hover)]"
+                    >
                       <span className="block truncate text-[14px] font-semibold tracking-[-0.015em] text-[var(--v2-text-base)]">
                         {displayConversationName(activeConversation, mode)}
                       </span>
@@ -3064,8 +3534,8 @@ export function ChatWorkspace({
                           </>
                         )}
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                  </div>
                   <span className="hidden shrink-0 items-center gap-1.5 rounded-full border-[0.5px] border-[var(--v2-border-base)] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[var(--v2-text-muted)] md:inline-flex">
                     <span
                       aria-hidden="true"
@@ -4405,13 +4875,28 @@ export function ChatWorkspace({
                       ) : (
                       <>
                       <div className="flex flex-col items-center text-center">
-                        <WaAvatar
-                          name={displayConversationName(activeConversation, mode)}
-                          src={mode === 'admin' ? activeConversation.avatar_url : undefined}
-                          sizeClass="size-16"
-                          textClass="text-base"
-                          highlighted
-                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openProfilePhoto({
+                              name: displayConversationName(activeConversation, mode),
+                              wa: activeConversation.customer_wa,
+                              avatarUrl: mode === 'admin' ? activeConversation.avatar_url : undefined,
+                              conversationId: activeConversation.id,
+                            })
+                          }
+                          aria-label="Perbesar foto profil"
+                          title="Klik untuk melihat foto profil penuh"
+                          className="rounded-full transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--v2-border-focus)]"
+                        >
+                          <WaAvatar
+                            name={displayConversationName(activeConversation, mode)}
+                            src={mode === 'admin' ? activeConversation.avatar_url : undefined}
+                            sizeClass="size-16"
+                            textClass="text-base"
+                            highlighted
+                          />
+                        </button>
                         {mode === 'admin' && editingName ? (
                           <form
                             onSubmit={(event) => void saveContactName(event)}
@@ -5116,6 +5601,504 @@ export function ChatWorkspace({
           </form>
         </div>
       )}
+
+      {profilePhoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Foto profil"
+          onClick={() => {
+            setProfilePhoto(null);
+            setProfilePhotoZoom(1);
+          }}
+          className="fixed inset-0 z-[70] flex flex-col bg-black/95 text-white"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="flex items-center justify-between border-b border-white/10 px-4 py-3"
+          >
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{profilePhoto.name}</p>
+              {profilePhoto.wa && (
+                <p className="truncate font-mono text-[11px] text-white/60">
+                  {formatWaDisplay(profilePhoto.wa)}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              {profilePhoto.avatarUrl && !profilePhotoFailed && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setProfilePhotoZoom((z) => Math.max(1, Number((z - 0.25).toFixed(2))))}
+                    aria-label="Perkecil foto profil"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                  >
+                    <ZoomOut aria-hidden="true" className="size-4" />
+                  </button>
+                  <span className="w-11 text-center font-mono text-[11px] tabular-nums text-white/75">
+                    {Math.round(profilePhotoZoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setProfilePhotoZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
+                    aria-label="Perbesar foto profil"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                  >
+                    <ZoomIn aria-hidden="true" className="size-4" />
+                  </button>
+                  <a
+                    href={fullAvatarUrl(profilePhoto.avatarUrl)}
+                    download={`profil-${profilePhoto.wa || 'kontak'}.jpg`}
+                    aria-label="Unduh foto profil"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                  >
+                    <Download aria-hidden="true" className="size-4" />
+                  </a>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setProfilePhoto(null);
+                  setProfilePhotoZoom(1);
+                }}
+                aria-label="Tutup foto profil"
+                className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+              >
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+          </div>
+          <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6">
+            {profilePhoto.avatarUrl && !profilePhotoFailed ? (
+              <img
+                src={fullAvatarUrl(profilePhoto.avatarUrl)}
+                alt={`Foto profil ${profilePhoto.name}`}
+                onClick={(event) => event.stopPropagation()}
+                onError={() => setProfilePhotoFailed(true)}
+                style={{ transform: `scale(${profilePhotoZoom})` }}
+                className="max-h-full max-w-full rounded-[12px] object-contain shadow-2xl transition-transform"
+              />
+            ) : (
+              <div
+                onClick={(event) => event.stopPropagation()}
+                className="flex flex-col items-center gap-4 text-center"
+              >
+                <span
+                  className={`grid size-44 place-items-center rounded-full border text-5xl font-mono font-semibold ${avatarToneClass(profilePhoto.name)}`}
+                >
+                  {initials(profilePhoto.name)}
+                </span>
+                <p className="max-w-xs text-xs leading-relaxed text-white/65">
+                  Foto profil tidak tersedia atau disembunyikan oleh pengaturan privasi kontak ini.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {createStatusOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Buat Snap WhatsApp"
+          onClick={() => setCreateStatusOpen(false)}
+          className="fixed inset-0 z-[65] grid place-items-center bg-black/70 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={(event) => void handlePublishStatus(event)}
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-md overflow-hidden rounded-[16px] border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-base)] shadow-[var(--v2-elevation-floating)]"
+          >
+            <div className="flex items-center justify-between border-b-[0.5px] border-[var(--v2-border-muted)] px-4 py-3">
+              <h3 className="text-sm font-semibold text-[var(--v2-text-base)]">
+                Buat Snap WhatsApp (24 jam)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCreateStatusOpen(false)}
+                aria-label="Tutup"
+                className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 border-b-[0.5px] border-[var(--v2-border-muted)]">
+              <button
+                type="button"
+                onClick={() => setCreateStatusTab('text')}
+                className={`h-9 border-b-2 text-xs font-medium ${
+                  createStatusTab === 'text'
+                    ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
+                    : 'border-transparent text-[var(--v2-text-muted)]'
+                }`}
+              >
+                Snap Teks
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreateStatusTab('media')}
+                className={`h-9 border-b-2 text-xs font-medium ${
+                  createStatusTab === 'media'
+                    ? 'border-[var(--v2-text-base)] text-[var(--v2-text-base)]'
+                    : 'border-transparent text-[var(--v2-text-muted)]'
+                }`}
+              >
+                Foto / Video
+              </button>
+            </div>
+            <div className="p-4">
+              {createStatusTab === 'text' ? (
+                <>
+                  <div
+                    style={{ backgroundColor: statusBg }}
+                    className="grid min-h-[210px] place-items-center rounded-[12px] p-5"
+                  >
+                    <textarea
+                      value={statusText}
+                      onChange={(event) => setStatusText(event.target.value.slice(0, 700))}
+                      placeholder="Tulis update status studio…"
+                      rows={4}
+                      className="w-full resize-none bg-transparent text-center text-lg font-semibold leading-snug text-white placeholder:text-white/50 focus:outline-none"
+                    />
+                  </div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--v2-text-faint)]">
+                      Warna
+                    </span>
+                    {SNAP_BG_PRESETS.map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        aria-label={`Pilih warna ${hex}`}
+                        onClick={() => setStatusBg(hex)}
+                        style={{ backgroundColor: hex }}
+                        className={`size-6 rounded-full border transition-transform ${
+                          statusBg === hex ? 'scale-110 border-white ring-1 ring-white/60' : 'border-white/25'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <input
+                    ref={statusFileInputRef}
+                    type="file"
+                    accept="image/*,video/*,audio/*"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      event.target.value = '';
+                      void handleStatusFileSelect(file);
+                    }}
+                  />
+                  {statusMediaDraft ? (
+                    <div className="space-y-3">
+                      <div className="relative overflow-hidden rounded-[12px] bg-black">
+                        {statusMediaDraft.kind === 'video' ? (
+                          <video src={statusMediaDraft.previewUrl} controls className="max-h-56 w-full object-contain" />
+                        ) : statusMediaDraft.kind === 'audio' ? (
+                          <div className="p-6 text-center">
+                            <audio src={statusMediaDraft.previewUrl} controls className="mx-auto w-full" />
+                          </div>
+                        ) : (
+                          <img src={statusMediaDraft.previewUrl} alt="Pratinjau Snap" className="max-h-56 w-full object-contain" />
+                        )}
+                        <button
+                          type="button"
+                          onClick={clearStatusMediaDraft}
+                          aria-label="Hapus media Snap"
+                          className="absolute right-2 top-2 grid size-7 place-items-center rounded-full bg-black/70 text-white"
+                        >
+                          <X aria-hidden="true" className="size-3.5" />
+                        </button>
+                      </div>
+                      <input
+                        type="text"
+                        value={statusMediaDraft.caption}
+                        onChange={(event) =>
+                          setStatusMediaDraft((prev) =>
+                            prev ? { ...prev, caption: event.target.value.slice(0, 700) } : null,
+                          )
+                        }
+                        placeholder="Tambah caption (opsional)…"
+                        className="h-9 w-full rounded-[8px] border-[0.5px] border-[var(--v2-border-base)] bg-[var(--v2-bg-layer-01)] px-3 text-xs text-[var(--v2-text-base)] focus:outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => statusFileInputRef.current?.click()}
+                      className="flex min-h-[180px] w-full flex-col items-center justify-center gap-2 rounded-[12px] border border-dashed border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-01)] text-xs text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)]"
+                    >
+                      <ImageIcon aria-hidden="true" className="size-7 text-[var(--v2-text-faint)]" />
+                      <span>Pilih foto, video, atau audio (maks. 3,2 MB)</span>
+                    </button>
+                  )}
+                </>
+              )}
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateStatusOpen(false)}
+                  className="inline-flex h-9 items-center rounded-[var(--radius-md)] border-[0.5px] border-[var(--v2-border-base)] px-3 text-xs text-[var(--v2-text-muted)]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    publishingStatus ||
+                    (createStatusTab === 'text' ? !statusText.trim() : !statusMediaDraft)
+                  }
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--v2-bg-button-contrast)] px-4 text-xs font-semibold text-[var(--v2-text-inverse)] disabled:opacity-40"
+                >
+                  {publishingStatus && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
+                  Terbitkan Snap
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {statusViewer && statusViewer.items[statusViewer.index] && (() => {
+        const currentSnap = statusViewer.items[statusViewer.index];
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Penampil Snap WhatsApp"
+            className="fixed inset-0 z-[68] flex flex-col bg-[#0a0f12] text-white"
+          >
+            <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-4 pt-3">
+              <div className="flex gap-1">
+                {statusViewer.items.map((item, idx) => (
+                  <span key={item.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
+                    <span
+                      style={{
+                        width:
+                          idx < statusViewer.index
+                            ? '100%'
+                            : idx === statusViewer.index
+                              ? `${currentSnap.media_kind === 'video' ? 100 : statusProgress}%`
+                              : '0%',
+                      }}
+                      className="block h-full bg-white transition-[width] duration-100"
+                    />
+                  </span>
+                ))}
+              </div>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!currentSnap.is_own) {
+                      openProfilePhoto({
+                        name: currentSnap.author_name,
+                        wa: currentSnap.author_wa,
+                        avatarUrl: currentSnap.author_avatar_url,
+                      });
+                    }
+                  }}
+                  className="shrink-0 rounded-full"
+                >
+                  <WaAvatar
+                    name={currentSnap.author_name}
+                    src={currentSnap.author_avatar_url}
+                    sizeClass="size-9"
+                    textClass="text-[10px]"
+                  />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{currentSnap.author_name}</p>
+                  <p className="truncate font-mono text-[10px] text-white/60">
+                    {relativeTimeLabel(currentSnap.created_at)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusViewer((prev) => (prev ? { ...prev, paused: !prev.paused } : null))
+                  }
+                  aria-label={statusViewer.paused ? 'Putar Snap' : 'Jeda Snap'}
+                  className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
+                >
+                  {statusViewer.paused ? <Play aria-hidden="true" className="size-4" /> : <Pause aria-hidden="true" className="size-4" />}
+                </button>
+                {currentSnap.is_own && (
+                  <button
+                    type="button"
+                    disabled={deletingStatusId === currentSnap.id}
+                    onClick={() => void handleDeleteStatus(currentSnap)}
+                    aria-label="Hapus Snap"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-rose-300 hover:bg-white/10 disabled:opacity-40"
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setStatusViewer(null)}
+                  aria-label="Tutup penampil Snap"
+                  className="inline-flex size-9 items-center justify-center rounded-full text-white/80 hover:bg-white/10"
+                >
+                  <X aria-hidden="true" className="size-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="relative flex min-h-0 flex-1 items-center justify-center p-4">
+              {statusViewer.index > 0 && (
+                <button
+                  type="button"
+                  aria-label="Snap sebelumnya"
+                  onClick={() => {
+                    setStatusProgress(0);
+                    setStatusViewer((prev) =>
+                      prev ? { ...prev, index: Math.max(0, prev.index - 1), showViewers: false } : null,
+                    );
+                  }}
+                  className="absolute left-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                >
+                  <ChevronLeft aria-hidden="true" className="size-5" />
+                </button>
+              )}
+              {statusViewer.index + 1 < statusViewer.items.length && (
+                <button
+                  type="button"
+                  aria-label="Snap berikutnya"
+                  onClick={() => {
+                    setStatusProgress(0);
+                    setStatusViewer((prev) =>
+                      prev
+                        ? { ...prev, index: Math.min(prev.items.length - 1, prev.index + 1), showViewers: false }
+                        : null,
+                    );
+                  }}
+                  className="absolute right-3 top-1/2 z-10 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
+                >
+                  <ChevronRight aria-hidden="true" className="size-5" />
+                </button>
+              )}
+
+              {currentSnap.media_kind === 'text' ? (
+                <div
+                  style={{ backgroundColor: currentSnap.bg_color, color: currentSnap.text_color }}
+                  className="grid h-full max-h-[68vh] w-full max-w-md place-items-center rounded-[18px] p-8 text-center shadow-2xl"
+                >
+                  <p className="whitespace-pre-wrap break-words text-2xl font-semibold leading-snug">
+                    {currentSnap.body}
+                  </p>
+                </div>
+              ) : currentSnap.media_kind === 'video' ? (
+                <div className="flex max-h-full w-full max-w-lg flex-col items-center gap-3">
+                  {currentSnap.media_url ? (
+                    <video
+                      src={currentSnap.media_url}
+                      controls
+                      autoPlay
+                      onEnded={() =>
+                        setStatusViewer((prev) => {
+                          if (!prev) return null;
+                          if (prev.index + 1 >= prev.items.length) return null;
+                          return { ...prev, index: prev.index + 1, showViewers: false };
+                        })
+                      }
+                      className="max-h-[62vh] w-full rounded-[14px] bg-black object-contain"
+                    />
+                  ) : (
+                    <p className="text-xs text-white/65">Pratinjau video Snap tidak tersedia.</p>
+                  )}
+                  {currentSnap.body && <p className="max-w-md text-center text-sm text-white/90">{currentSnap.body}</p>}
+                </div>
+              ) : currentSnap.media_kind === 'audio' ? (
+                <div className="flex w-full max-w-sm flex-col items-center gap-4 rounded-[18px] bg-white/10 p-6">
+                  {currentSnap.media_url ? (
+                    <audio src={currentSnap.media_url} controls className="w-full" />
+                  ) : (
+                    <p className="text-xs text-white/65">Pratinjau audio Snap tidak tersedia.</p>
+                  )}
+                  {currentSnap.body && <p className="text-center text-sm">{currentSnap.body}</p>}
+                </div>
+              ) : (
+                <div className="flex max-h-full w-full max-w-lg flex-col items-center gap-3">
+                  {currentSnap.media_url ? (
+                    <img
+                      src={currentSnap.media_url}
+                      alt={currentSnap.body || 'Snap WhatsApp'}
+                      className="max-h-[64vh] w-full rounded-[14px] object-contain shadow-2xl"
+                    />
+                  ) : (
+                    <p className="text-xs text-white/65">Pratinjau gambar Snap tidak tersedia.</p>
+                  )}
+                  {currentSnap.body && <p className="max-w-md text-center text-sm text-white/90">{currentSnap.body}</p>}
+                </div>
+              )}
+            </div>
+
+            <div className="mx-auto w-full max-w-md px-4 pb-5">
+              {currentSnap.is_own ? (
+                <div className="overflow-hidden rounded-[12px] border border-white/15 bg-white/5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setStatusViewer((prev) => (prev ? { ...prev, showViewers: !prev.showViewers } : null))
+                    }
+                    className="flex w-full items-center justify-center gap-2 px-4 py-2.5 text-xs font-medium text-white/90 hover:bg-white/10"
+                  >
+                    <Eye aria-hidden="true" className="size-4" />
+                    Dilihat oleh {currentSnap.viewers.length} orang
+                  </button>
+                  {statusViewer.showViewers && (
+                    <ul className="max-h-40 divide-y divide-white/10 overflow-y-auto border-t border-white/10 px-3 py-1">
+                      {currentSnap.viewers.length === 0 ? (
+                        <li className="py-3 text-center text-[11px] text-white/55">
+                          Belum ada penonton tercatat dari webhook message.ack GoWA.
+                        </li>
+                      ) : (
+                        currentSnap.viewers.map((v) => (
+                          <li key={v.wa} className="flex items-center gap-2.5 py-2">
+                            <WaAvatar name={v.name} src={v.avatar_url} sizeClass="size-7" textClass="text-[9px]" />
+                            <span className="min-w-0 flex-1 truncate text-xs">{v.name}</span>
+                            <span className="font-mono text-[10px] text-white/55">
+                              {relativeTimeLabel(v.viewed_at)}
+                            </span>
+                          </li>
+                        ))
+                      )}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <form
+                  onSubmit={(event) => void handleReplyToStatus(event, currentSnap)}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    type="text"
+                    value={statusReplyDraft}
+                    onChange={(event) => setStatusReplyDraft(event.target.value)}
+                    placeholder={`Balas Snap ${currentSnap.author_name}…`}
+                    className="h-10 min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-4 text-xs text-white placeholder:text-white/55 focus:border-white/50 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingStatusReply || !statusReplyDraft.trim()}
+                    aria-label="Kirim balasan Snap"
+                    className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--v2-success-fg)] text-[#080808] disabled:opacity-40"
+                  >
+                    <ArrowUp aria-hidden="true" className="size-4" />
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {shortcutsOpen && (
         <div

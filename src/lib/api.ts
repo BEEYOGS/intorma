@@ -1175,6 +1175,39 @@ adminVerifyDriveFile: (payload: {
       body: JSON.stringify({ action }),
     }),
 
+  chatWaStatuses: () =>
+    requestJson<{ statuses: import('./types').WaStatus[] }>('/api/chat/wa/statuses', {
+      headers: adminHeaders(),
+    }),
+
+  chatCreateWaStatus: (payload: {
+    kind: 'text' | 'image' | 'video' | 'audio';
+    text?: string;
+    backgroundColor?: string;
+    textColor?: string;
+    base64?: string;
+    filename?: string;
+    mime?: string;
+    caption?: string;
+  }) =>
+    requestJson<{ ok: boolean; status: import('./types').WaStatus; error?: string }>(
+      '/api/chat/wa/statuses',
+      {
+        method: 'POST',
+        headers: adminHeaders(),
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  chatDeleteWaStatus: (id: string) =>
+    requestJson<{ ok: boolean; error?: string }>(
+      `/api/chat/wa/statuses/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+        headers: adminHeaders(),
+      },
+    ),
+
   notifications: (customerWa?: string, before?: string | null) => {
     const query = before ? `?before=${encodeURIComponent(before)}` : '';
     return requestJson<NotificationPage & { preferences: NotificationPreferences }>(

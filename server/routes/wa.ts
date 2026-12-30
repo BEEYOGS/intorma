@@ -23,6 +23,7 @@ import {
   verifyGowaWebhookSignature,
   verifyMetaSignature,
   verifyWebhookSecret,
+  waStatusMediaAccessToken,
 } from '../gateways/whatsapp';
 import { bloodWaNameUpdateCode } from '../lib/blood-wasm';
 import { webhookLimiter } from '../lib/rate-limit';
@@ -261,6 +262,7 @@ export function mountWaRoutes(app: express.Express): void {
     if (!isCloud && body?.payload && typeof body.payload === 'object') {
       const p = body.payload as Record<string, any>;
       if (rawEvent === 'message.ack' || rawEvent === 'message.receipt') {
+        const rawChatId = String(p.chat_id ?? '').trim().toLowerCase();
         const wa = normalizeWaJid(p.chat_id ?? p.from);
         const status = normalizeWaReceiptType(p.receipt_type ?? p.ack ?? p.status);
         const ids = Array.isArray(p.ids)
@@ -269,12 +271,82 @@ export function mountWaRoutes(app: express.Express): void {
             ? [String(p.id)]
             : [];
         const ts = parseWebhookTimestamp(body.timestamp ?? p.timestamp);
+        if (rawChatId === 'status@broadcast' && ids.length > 0) {
+          const viewerWa = normalizeWaJid(p.from ?? p.participant ?? p.sender);
+          if (viewerWa) {
+            const contact = await storeRepo.getWaContact(viewerWa).catch(() => null);
+            const viewerName = cleanWaDisplayName(contact?.display_name || contact?.push_name);
+            for (const sid of ids) {
+              await storeRepo
+                .recordWaStatusView(sid, { wa: viewerWa, name: viewerName, viewedAt: ts })
+                .catch(logger.swallow(false, { msg: 'recordWaStatusView failed' }));
+            }
+          }
+          return res.json({ ok: true, saved: false, statusAck: true });
+        }
         if (status && (ids.length > 0 || wa)) {
           await storeRepo
             .applyWaReceipt(wa, ids, status, ts)
             .catch(logger.swallow(0, { msg: 'applyWaReceipt failed' }));
         }
         return res.json({ ok: true, saved: false, ack: status || null });
+      }
+      // Tangkap Snap / Status masuk dari status@broadcast jika server GoWA meneruskannya.
+      if (
+        (rawEvent === 'message' || rawEvent === 'messages.upsert' || rawEvent === 'message.created') &&
+        (String(p.chat_id ?? '').trim().toLowerCase() === 'status@broadcast' ||
+          String(p.to ?? '').trim().toLowerCase() === 'status@broadcast')
+      ) {
+        const statusId = String(p.id ?? '').trim().slice(0, 120);
+        const authorWa = normalizeWaJid(p.from ?? p.participant ?? p.sender);
+        const isOwn = Boolean(p.is_from_me ?? p.fromMe ?? p.from_me);
+        if (statusId && (authorWa || isOwn)) {
+          const mediaInfo = p.media_info && typeof p.media_info === 'object' ? (p.media_info as Record<string, any>) : null;
+          const kind: 'text' | 'image' | 'video' | 'audio' = p.image
+            ? 'image'
+            : p.video
+              ? 'video'
+              : p.audio
+                ? 'audio'
+                : typeof mediaInfo?.mime_type === 'string'
+                  ? mediaInfo.mime_type.startsWith('image/')
+                    ? 'image'
+                    : mediaInfo.mime_type.startsWith('video/')
+                      ? 'video'
+                      : mediaInfo.mime_type.startsWith('audio/')
+                        ? 'audio'
+                        : 'text'
+                  : 'text';
+          const text = String(p.body ?? p.caption ?? p.text ?? '').trim();
+          const savedContact = authorWa ? await storeRepo.getWaContact(authorWa).catch(() => null) : null;
+          const authorName =
+            cleanWaDisplayName(savedContact?.display_name) ||
+            cleanWaDisplayName(p.from_name ?? p.push_name ?? p.pushname) ||
+            (isOwn ? 'Studio in.torma' : authorWa ? `+${authorWa}` : 'Kontak WA');
+          const mediaUrl =
+            kind !== 'text'
+              ? `/api/chat/wa/status-media/${encodeURIComponent(statusId)}?t=${waStatusMediaAccessToken(statusId)}`
+              : '';
+          await storeRepo
+            .upsertWaStatus({
+              id: statusId,
+              authorWa: isOwn ? '' : authorWa,
+              authorName,
+              isOwn,
+              mediaKind: kind,
+              body: text,
+              mediaUrl,
+              mediaMime:
+                typeof mediaInfo?.mime_type === 'string' && mediaInfo.mime_type
+                  ? mediaInfo.mime_type
+                  : kind !== 'text'
+                    ? mimeFromWaMediaType(kind, p.filename ?? mediaInfo?.filename)
+                    : '',
+              createdAt: parseWebhookTimestamp(p.timestamp ?? body.timestamp),
+            })
+            .catch(logger.swallow(undefined, { msg: 'upsertWaStatus failed' }));
+          return res.json({ ok: true, saved: true, status: true });
+        }
       }
       if (rawEvent === 'chat_presence' || rawEvent === 'presence') {
         const wa = normalizeWaJid(p.chat_id ?? p.from ?? p.jid);

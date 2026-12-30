@@ -10791,6 +10791,55 @@ async function ensureWaContactsSchema(sql) {
 	await sql.query(`create index if not exists wa_message_meta_wa_id_idx
     on wa_message_meta (wa_message_id)
     where wa_message_id <> ''`);
+	await sql.query(`create table if not exists wa_statuses (
+    id text primary key,
+    author_wa text not null default '',
+    author_name text not null default '',
+    is_own boolean not null default false,
+    media_kind text not null default 'text',
+    body text not null default '',
+    bg_color text not null default '#111b21',
+    text_color text not null default '#ffffff',
+    media_url text not null default '',
+    media_mime text not null default '',
+    media_data text,
+    viewers_json jsonb not null default '[]'::jsonb,
+    created_at timestamptz not null default now(),
+    expires_at timestamptz not null
+  )`);
+	await sql.query(`create index if not exists wa_statuses_expires_idx
+    on wa_statuses (expires_at desc)`);
+}
+function mapWaStatusRow(row) {
+	const viewers = (Array.isArray(row.viewers_json) ? row.viewers_json : []).map((v) => {
+		if (!v || typeof v !== "object") return null;
+		const item = v;
+		const wa = normalizeWA(String(item.wa ?? ""));
+		if (!wa) return null;
+		return {
+			wa,
+			name: String(item.name ?? "").trim().slice(0, 80),
+			viewed_at: safeIso(item.viewed_at ?? (/* @__PURE__ */ new Date()).toISOString())
+		};
+	}).filter((v) => Boolean(v));
+	const rawKind = String(row.media_kind ?? "text");
+	const media_kind = rawKind === "image" || rawKind === "video" || rawKind === "audio" ? rawKind : "text";
+	return {
+		id: String(row.id ?? ""),
+		author_wa: normalizeWA(String(row.author_wa ?? "")) || String(row.author_wa ?? ""),
+		author_name: String(row.author_name ?? "").trim(),
+		is_own: Boolean(row.is_own),
+		media_kind,
+		body: String(row.body ?? ""),
+		bg_color: String(row.bg_color ?? "#111b21") || "#111b21",
+		text_color: String(row.text_color ?? "#ffffff") || "#ffffff",
+		media_url: String(row.media_url ?? ""),
+		media_mime: String(row.media_mime ?? ""),
+		media_data: typeof row.media_data === "string" && row.media_data ? row.media_data : null,
+		viewers,
+		created_at: safeIso(row.created_at ?? (/* @__PURE__ */ new Date()).toISOString()),
+		expires_at: safeIso(row.expires_at ?? new Date(Date.now() + 864e5).toISOString())
+	};
 }
 function receiptRank(status) {
 	if (status === "read") return 3;
@@ -10916,6 +10965,7 @@ function createInitialLocalState() {
 		chatMessages: [],
 		waContacts: [],
 		waMessageMeta: [],
+		waStatuses: [],
 		notifications: [],
 		notificationPreferences: [],
 		quietPushQueue: []
@@ -10971,6 +11021,7 @@ function readLocalStore() {
 			chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : [],
 			waContacts: Array.isArray(parsed.waContacts) ? parsed.waContacts : [],
 			waMessageMeta: Array.isArray(parsed.waMessageMeta) ? parsed.waMessageMeta : [],
+			waStatuses: Array.isArray(parsed.waStatuses) ? parsed.waStatuses : [],
 			notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
 			notificationPreferences: Array.isArray(parsed.notificationPreferences) ? parsed.notificationPreferences : [],
 			quietPushQueue: Array.isArray(parsed.quietPushQueue) ? parsed.quietPushQueue : []
@@ -14568,6 +14619,136 @@ var init_store = __esmMin((() => {
 			}
 			return updated;
 		},
+		async upsertWaStatus(input) {
+			const id = String(input.id ?? "").trim().slice(0, 120);
+			const createdAt = input.createdAt ? safeIso(input.createdAt) : (/* @__PURE__ */ new Date()).toISOString();
+			const expiresAt = input.expiresAt ? safeIso(input.expiresAt) : new Date(new Date(createdAt).getTime() + 864e5).toISOString();
+			const record = {
+				id,
+				author_wa: normalizeWA(input.authorWa) || String(input.authorWa ?? "").trim(),
+				author_name: String(input.authorName ?? "").trim().slice(0, 80),
+				is_own: Boolean(input.isOwn),
+				media_kind: input.mediaKind,
+				body: String(input.body ?? "").slice(0, 2e3),
+				bg_color: /^#[0-9a-fA-F]{6}$/.test(input.bgColor ?? "") ? input.bgColor : "#111b21",
+				text_color: /^#[0-9a-fA-F]{6}$/.test(input.textColor ?? "") ? input.textColor : "#ffffff",
+				media_url: String(input.mediaUrl ?? "").slice(0, 500),
+				media_mime: String(input.mediaMime ?? "").slice(0, 120),
+				media_data: input.mediaData ?? null,
+				viewers: [],
+				created_at: createdAt,
+				expires_at: expiresAt
+			};
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const list = Array.isArray(store.waStatuses) ? [...store.waStatuses] : [];
+				const idx = list.findIndex((s) => s.id === id);
+				if (idx >= 0) {
+					record.viewers = list[idx].viewers ?? [];
+					list[idx] = record;
+				} else list.unshift(record);
+				store.waStatuses = list.slice(0, 200);
+				writeLocalStore(store);
+				return record;
+			}
+			return mapWaStatusRow((await sql.query(`insert into wa_statuses
+         (id, author_wa, author_name, is_own, media_kind, body, bg_color, text_color, media_url, media_mime, media_data, created_at, expires_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz)
+       on conflict (id) do update set
+         author_name = case when excluded.author_name <> '' then excluded.author_name else wa_statuses.author_name end,
+         body = excluded.body,
+         bg_color = excluded.bg_color,
+         text_color = excluded.text_color,
+         media_url = case when excluded.media_url <> '' then excluded.media_url else wa_statuses.media_url end,
+         media_mime = case when excluded.media_mime <> '' then excluded.media_mime else wa_statuses.media_mime end,
+         media_data = coalesce(excluded.media_data, wa_statuses.media_data)
+       returning *`, [
+				record.id,
+				record.author_wa,
+				record.author_name,
+				record.is_own,
+				record.media_kind,
+				record.body,
+				record.bg_color,
+				record.text_color,
+				record.media_url,
+				record.media_mime,
+				record.media_data,
+				record.created_at,
+				record.expires_at
+			]))[0] ?? {});
+		},
+		async listWaStatuses() {
+			const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().waStatuses ?? []).filter((s) => s.expires_at > nowIso).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+			return (await sql.query(`select * from wa_statuses
+       where expires_at > now()
+       order by created_at desc
+       limit 200`)).map(mapWaStatusRow);
+		},
+		async getWaStatus(id) {
+			const cleanId = String(id ?? "").trim();
+			if (!cleanId) return null;
+			const sql = await getReadySql();
+			if (!sql) return (readLocalStore().waStatuses ?? []).find((s) => s.id === cleanId) ?? null;
+			const rows = await sql.query("select * from wa_statuses where id = $1 limit 1", [cleanId]);
+			return rows[0] ? mapWaStatusRow(rows[0]) : null;
+		},
+		async deleteWaStatus(id) {
+			const cleanId = String(id ?? "").trim();
+			if (!cleanId) return false;
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const before = (store.waStatuses ?? []).length;
+				store.waStatuses = (store.waStatuses ?? []).filter((s) => s.id !== cleanId);
+				writeLocalStore(store);
+				return store.waStatuses.length < before;
+			}
+			return (await sql.query("delete from wa_statuses where id = $1 returning id", [cleanId])).length > 0;
+		},
+		async recordWaStatusView(statusId, viewer) {
+			const cleanId = String(statusId ?? "").trim();
+			const wa = normalizeWA(viewer.wa);
+			if (!cleanId || !wa) return false;
+			const viewedAt = viewer.viewedAt ? safeIso(viewer.viewedAt) : (/* @__PURE__ */ new Date()).toISOString();
+			const name = String(viewer.name ?? "").trim().slice(0, 80);
+			const sql = await getReadySql();
+			if (!sql) {
+				const store = readLocalStore();
+				const target = (store.waStatuses ?? []).find((s) => s.id === cleanId);
+				if (!target) return false;
+				const viewers = Array.isArray(target.viewers) ? [...target.viewers] : [];
+				const existing = viewers.find((v) => v.wa === wa);
+				if (existing) {
+					if (name && !existing.name) existing.name = name;
+					existing.viewed_at = viewedAt;
+				} else viewers.push({
+					wa,
+					name,
+					viewed_at: viewedAt
+				});
+				target.viewers = viewers;
+				writeLocalStore(store);
+				return true;
+			}
+			const current = await this.getWaStatus(cleanId);
+			if (!current) return false;
+			const viewers = [...current.viewers];
+			const existing = viewers.find((v) => v.wa === wa);
+			if (existing) {
+				if (name && !existing.name) existing.name = name;
+				existing.viewed_at = viewedAt;
+			} else viewers.push({
+				wa,
+				name,
+				viewed_at: viewedAt
+			});
+			await sql.query("update wa_statuses set viewers_json = $2::jsonb where id = $1", [cleanId, JSON.stringify(viewers)]);
+			return true;
+		},
 		async editChatMessage(conversationId, messageId, body) {
 			const cleanBody = normalizeMessageBody(body).slice(0, MESSAGE_BODY_MAX);
 			const sql = await getReadySql();
@@ -16446,8 +16627,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "c8fd5603",
-		builtAt: "2026-12-30T07:30:15.065Z",
+		commit: "9add84c3",
+		builtAt: "2026-12-30T07:35:32.692Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -16644,6 +16825,21 @@ function verifyWaMediaAccessToken(wa, waMessageId, token) {
 	const given = String(token ?? "").trim();
 	if (!cleanWa || !cleanId || !given) return false;
 	const expected = waMediaAccessToken(cleanWa, cleanId);
+	const a = Buffer.from(given);
+	const b = Buffer.from(expected);
+	return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+/** Token HMAC same-origin untuk proxy media Snap/Status WA (`status@broadcast`). */
+function waStatusMediaAccessToken(waMessageId) {
+	const env = getEnv();
+	const cleanId = String(waMessageId ?? "").trim();
+	return crypto.createHmac("sha256", env.uploadSecret).update(`wa-status-media.${cleanId}`).digest("hex").slice(0, 32);
+}
+function verifyWaStatusMediaAccessToken(waMessageId, token) {
+	const cleanId = String(waMessageId ?? "").trim();
+	const given = String(token ?? "").trim();
+	if (!cleanId || !given) return false;
+	const expected = waStatusMediaAccessToken(cleanId);
 	const a = Buffer.from(given);
 	const b = Buffer.from(expected);
 	return a.length === b.length && crypto.timingSafeEqual(a, b);
@@ -17293,30 +17489,37 @@ async function fetchGowaChatMessages(phoneOrJid, limit = 50, offset = 0) {
 * Ambil byte foto profil WA lewat server agar CSP `img-src 'self'` tetap ketat
 * dan kredensial GoWA tidak pernah bocor ke browser.
 */
-async function fetchGowaAvatarImage(phone) {
+async function fetchGowaAvatarImage(phone, full = false) {
 	const env = getEnv();
 	const jid = toWaJid(phone);
 	if (!isGowaConfigured(env) || !jid) return {
 		ok: false,
 		status: 404
 	};
+	const tryPreviewValues = full ? [false, true] : [true];
 	try {
-		const metaRes = await fetch(`${env.gowaBaseUrl}/user/avatar?phone=${encodeURIComponent(jid)}&is_preview=true`, {
-			method: "GET",
-			headers: buildGowaHeaders(env),
-			signal: AbortSignal.timeout(6e3)
-		});
-		if (!metaRes.ok) return {
+		let avatarUrl = "";
+		let lastStatus = 404;
+		for (const isPreview of tryPreviewValues) {
+			const metaRes = await fetch(`${env.gowaBaseUrl}/user/avatar?phone=${encodeURIComponent(jid)}&is_preview=${isPreview ? "true" : "false"}`, {
+				method: "GET",
+				headers: buildGowaHeaders(env),
+				signal: AbortSignal.timeout(full ? 8e3 : 6e3)
+			});
+			lastStatus = metaRes.status;
+			if (!metaRes.ok) continue;
+			const meta = await metaRes.json().catch(() => null);
+			const url = String(meta?.results?.url ?? "").trim();
+			if (url && /^https:\/\/[a-z0-9.-]*whatsapp\.net\//i.test(url)) {
+				avatarUrl = url;
+				break;
+			}
+		}
+		if (!avatarUrl) return {
 			ok: false,
-			status: metaRes.status
+			status: lastStatus === 403 ? 403 : 404
 		};
-		const meta = await metaRes.json().catch(() => null);
-		const avatarUrl = String(meta?.results?.url ?? "").trim();
-		if (!avatarUrl || !/^https:\/\/[a-z0-9.-]*whatsapp\.net\//i.test(avatarUrl)) return {
-			ok: false,
-			status: 404
-		};
-		const imgRes = await fetch(avatarUrl, { signal: AbortSignal.timeout(6e3) });
+		const imgRes = await fetch(avatarUrl, { signal: AbortSignal.timeout(full ? 8e3 : 6e3) });
 		if (!imgRes.ok) return {
 			ok: false,
 			status: imgRes.status
@@ -17327,7 +17530,8 @@ async function fetchGowaAvatarImage(phone) {
 			status: 415
 		};
 		const body = Buffer.from(await imgRes.arrayBuffer());
-		if (body.length === 0 || body.length > 2097152) return {
+		const maxBytes = full ? 5242880 : 2097152;
+		if (body.length === 0 || body.length > maxBytes) return {
 			ok: false,
 			status: 413
 		};
@@ -17506,7 +17710,7 @@ async function sendGowaChatPresence(phoneOrJid, action) {
 */
 async function fetchGowaMessageMedia(phoneOrJid, waMessageId) {
 	const env = getEnv();
-	const jid = toWaJid(phoneOrJid);
+	const jid = phoneOrJid.trim().toLowerCase() === "status@broadcast" ? "status@broadcast" : toWaJid(phoneOrJid);
 	const cleanId = String(waMessageId ?? "").trim();
 	if (!isGowaConfigured(env) || !jid || !cleanId) return {
 		ok: false,
@@ -17588,7 +17792,7 @@ async function fetchGowaMessageMedia(phoneOrJid, waMessageId) {
 }
 async function sendGowaMediaBuffer(input) {
 	const env = getEnv();
-	const jid = toWaJid(input.to);
+	const jid = input.to.trim().toLowerCase() === "status@broadcast" ? "status@broadcast" : toWaJid(input.to);
 	if (!isGowaConfigured(env) || !jid) return {
 		ok: false,
 		error: "GoWA belum aktif atau nomor tidak valid."
@@ -17692,6 +17896,56 @@ async function sendGowaLocation(to, latitude, longitude, name = "", address = ""
 		name: name.trim().slice(0, 120),
 		address: address.trim().slice(0, 240)
 	});
+}
+/** Kirim Snap / Status teks WhatsApp ke `status@broadcast` via GoWA. */
+async function sendGowaTextStatus(input) {
+	const message = input.text.trim().slice(0, 700);
+	if (!message) return {
+		ok: false,
+		error: "Isi status tidak boleh kosong."
+	};
+	return gowaPostSendJson("/send/message", {
+		phone: "status@broadcast",
+		message,
+		background_color: /^#[0-9a-fA-F]{6}$/.test(input.backgroundColor ?? "") ? input.backgroundColor : "#111b21",
+		text_color: /^#[0-9a-fA-F]{6}$/.test(input.textColor ?? "") ? input.textColor : "#ffffff",
+		font: typeof input.font === "number" ? input.font : 1
+	});
+}
+/** Hapus / tarik kembali Snap / Status WhatsApp milik sendiri via GoWA. */
+async function revokeGowaStatus(messageId) {
+	const cleanId = String(messageId ?? "").trim();
+	if (!cleanId) return {
+		ok: false,
+		error: "ID status kosong."
+	};
+	const env = getEnv();
+	if (!isGowaConfigured(env)) return {
+		ok: false,
+		error: "GoWA belum aktif."
+	};
+	try {
+		const res = await fetch(`${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/revoke`, {
+			method: "POST",
+			headers: {
+				...buildGowaHeaders(env),
+				"content-type": "application/json"
+			},
+			body: JSON.stringify({ phone: "status@broadcast" }),
+			signal: AbortSignal.timeout(1e4)
+		});
+		const data = await res.json().catch(() => null);
+		const ok = res.ok && (!data?.code || data.code.toUpperCase() === "SUCCESS");
+		return {
+			ok,
+			error: ok ? void 0 : data?.message || `GoWA HTTP ${res.status}`
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : "Gagal menghapus status di GoWA."
+		};
+	}
 }
 /**
 * Verifikasi HMAC-SHA256 webhook GoWA (X-Hub-Signature-256).
@@ -20615,16 +20869,62 @@ function mountWaRoutes(app) {
 		if (!isCloud && body?.payload && typeof body.payload === "object") {
 			const p = body.payload;
 			if (rawEvent === "message.ack" || rawEvent === "message.receipt") {
+				const rawChatId = String(p.chat_id ?? "").trim().toLowerCase();
 				const wa = normalizeWaJid(p.chat_id ?? p.from);
 				const status = normalizeWaReceiptType(p.receipt_type ?? p.ack ?? p.status);
 				const ids = Array.isArray(p.ids) ? p.ids.map((x) => String(x ?? "")).filter(Boolean) : p.id ? [String(p.id)] : [];
 				const ts = parseWebhookTimestamp(body.timestamp ?? p.timestamp);
+				if (rawChatId === "status@broadcast" && ids.length > 0) {
+					const viewerWa = normalizeWaJid(p.from ?? p.participant ?? p.sender);
+					if (viewerWa) {
+						const contact = await storeRepo.getWaContact(viewerWa).catch(() => null);
+						const viewerName = cleanWaDisplayName(contact?.display_name || contact?.push_name);
+						for (const sid of ids) await storeRepo.recordWaStatusView(sid, {
+							wa: viewerWa,
+							name: viewerName,
+							viewedAt: ts
+						}).catch(logger.swallow(false, { msg: "recordWaStatusView failed" }));
+					}
+					return res.json({
+						ok: true,
+						saved: false,
+						statusAck: true
+					});
+				}
 				if (status && (ids.length > 0 || wa)) await storeRepo.applyWaReceipt(wa, ids, status, ts).catch(logger.swallow(0, { msg: "applyWaReceipt failed" }));
 				return res.json({
 					ok: true,
 					saved: false,
 					ack: status || null
 				});
+			}
+			if ((rawEvent === "message" || rawEvent === "messages.upsert" || rawEvent === "message.created") && (String(p.chat_id ?? "").trim().toLowerCase() === "status@broadcast" || String(p.to ?? "").trim().toLowerCase() === "status@broadcast")) {
+				const statusId = String(p.id ?? "").trim().slice(0, 120);
+				const authorWa = normalizeWaJid(p.from ?? p.participant ?? p.sender);
+				const isOwn = Boolean(p.is_from_me ?? p.fromMe ?? p.from_me);
+				if (statusId && (authorWa || isOwn)) {
+					const mediaInfo = p.media_info && typeof p.media_info === "object" ? p.media_info : null;
+					const kind = p.image ? "image" : p.video ? "video" : p.audio ? "audio" : typeof mediaInfo?.mime_type === "string" ? mediaInfo.mime_type.startsWith("image/") ? "image" : mediaInfo.mime_type.startsWith("video/") ? "video" : mediaInfo.mime_type.startsWith("audio/") ? "audio" : "text" : "text";
+					const text = String(p.body ?? p.caption ?? p.text ?? "").trim();
+					const authorName = cleanWaDisplayName((authorWa ? await storeRepo.getWaContact(authorWa).catch(() => null) : null)?.display_name) || cleanWaDisplayName(p.from_name ?? p.push_name ?? p.pushname) || (isOwn ? "Studio in.torma" : authorWa ? `+${authorWa}` : "Kontak WA");
+					const mediaUrl = kind !== "text" ? `/api/chat/wa/status-media/${encodeURIComponent(statusId)}?t=${waStatusMediaAccessToken(statusId)}` : "";
+					await storeRepo.upsertWaStatus({
+						id: statusId,
+						authorWa: isOwn ? "" : authorWa,
+						authorName,
+						isOwn,
+						mediaKind: kind,
+						body: text,
+						mediaUrl,
+						mediaMime: typeof mediaInfo?.mime_type === "string" && mediaInfo.mime_type ? mediaInfo.mime_type : kind !== "text" ? mimeFromWaMediaType(kind, p.filename ?? mediaInfo?.filename) : "",
+						createdAt: parseWebhookTimestamp(p.timestamp ?? body.timestamp)
+					}).catch(logger.swallow(void 0, { msg: "upsertWaStatus failed" }));
+					return res.json({
+						ok: true,
+						saved: true,
+						status: true
+					});
+				}
 			}
 			if (rawEvent === "chat_presence" || rawEvent === "presence") {
 				const wa = normalizeWaJid(p.chat_id ?? p.from ?? p.jid);
@@ -23506,7 +23806,7 @@ function mountChatRoutes(app) {
 	app.get("/api/chat/wa/avatar/:wa", async (req, res) => {
 		const wa = normalizeWA(String(req.params.wa ?? ""));
 		if (!wa || !verifyWaAvatarAccessToken(wa, req.query.t)) return res.status(403).end();
-		const avatar = await fetchGowaAvatarImage(wa);
+		const avatar = await fetchGowaAvatarImage(wa, req.query.full === "1" || req.query.full === "true");
 		if (!avatar.ok || !avatar.body) {
 			res.set("cache-control", "private, max-age=300");
 			return res.status(404).end();
@@ -23514,6 +23814,149 @@ function mountChatRoutes(app) {
 		res.set("content-type", avatar.contentType || "image/jpeg");
 		res.set("cache-control", "private, max-age=3600");
 		return res.status(200).send(avatar.body);
+	});
+	app.get("/api/chat/wa/status-media/:waMessageId", async (req, res) => {
+		const waMessageId = String(req.params.waMessageId ?? "").trim();
+		if (!waMessageId || !verifyWaStatusMediaAccessToken(waMessageId, req.query.t)) return res.status(403).end();
+		const media = await fetchGowaMessageMedia("status@broadcast", waMessageId);
+		if (!media.ok || !media.body) {
+			res.set("cache-control", "private, max-age=60");
+			return res.status(media.status === 404 ? 404 : 502).end();
+		}
+		res.set("content-type", media.contentType || "application/octet-stream");
+		res.set("cache-control", "private, max-age=3600");
+		return res.status(200).send(media.body);
+	});
+	app.get("/api/chat/wa/statuses", async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat melihat Snap WhatsApp.");
+		const [statuses, contacts] = await Promise.all([storeRepo.listWaStatuses(), storeRepo.listWaContacts("", 1e3).catch(() => [])]);
+		const contactMap = new Map(contacts.map((c) => [c.wa, c]));
+		res.set("cache-control", "no-store");
+		res.json({ statuses: statuses.map((s) => {
+			const contact = s.author_wa ? contactMap.get(normalizeWA(s.author_wa)) : void 0;
+			const resolvedName = s.is_own ? s.author_name || "Studio in.torma" : cleanWaDisplayName(contact?.display_name) || s.author_name || (s.author_wa ? `+${s.author_wa}` : "Kontak WA");
+			return {
+				id: s.id,
+				author_wa: s.author_wa,
+				author_name: resolvedName,
+				...s.author_wa && !s.is_own ? { author_avatar_url: waAvatarProxyUrl(s.author_wa) } : {},
+				is_own: s.is_own,
+				media_kind: s.media_kind,
+				body: s.body,
+				bg_color: s.bg_color,
+				text_color: s.text_color,
+				media_url: s.media_data || s.media_url,
+				media_mime: s.media_mime,
+				viewers: s.viewers.map((v) => {
+					const vc = contactMap.get(normalizeWA(v.wa));
+					return {
+						wa: v.wa,
+						name: cleanWaDisplayName(vc?.display_name) || v.name || `+${v.wa}`,
+						...waAvatarProxyUrl(v.wa) ? { avatar_url: waAvatarProxyUrl(v.wa) } : {},
+						viewed_at: v.viewed_at
+					};
+				}),
+				created_at: s.created_at,
+				expires_at: s.expires_at
+			};
+		}) });
+	});
+	app.post("/api/chat/wa/statuses", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat membuat Snap WhatsApp.");
+		const kind = String(req.body?.kind ?? "text").trim();
+		if (![
+			"text",
+			"image",
+			"video",
+			"audio"
+		].includes(kind)) return badRequest(res, "Jenis Snap tidak valid.");
+		let statusId = `st-${Date.now()}`;
+		let bodyText = "";
+		let bgColor = "#111b21";
+		let textColor = "#ffffff";
+		let mediaMime = "";
+		let mediaData = null;
+		if (kind === "text") {
+			bodyText = String(req.body?.text ?? "").trim().slice(0, 700);
+			if (!bodyText) return badRequest(res, "Teks Snap wajib diisi.");
+			bgColor = /^#[0-9a-fA-F]{6}$/.test(req.body?.backgroundColor ?? "") ? String(req.body.backgroundColor) : "#111b21";
+			textColor = /^#[0-9a-fA-F]{6}$/.test(req.body?.textColor ?? "") ? String(req.body.textColor) : "#ffffff";
+			const sent = await sendGowaTextStatus({
+				text: bodyText,
+				backgroundColor: bgColor,
+				textColor
+			});
+			if (!sent.ok) return res.status(422).json({
+				ok: false,
+				error: sent.error
+			});
+			if (sent.messageId) statusId = sent.messageId;
+		} else {
+			const rawBase64 = String(req.body?.base64 ?? "").trim();
+			const filename = String(req.body?.filename ?? "snap").trim().slice(0, 140) || "snap";
+			mediaMime = String(req.body?.mime ?? "application/octet-stream").trim().slice(0, 120);
+			bodyText = String(req.body?.caption ?? "").trim().slice(0, 700);
+			if (!rawBase64) return badRequest(res, "Berkas Snap tidak ditemukan.");
+			const cleanB64 = rawBase64.includes(",") ? rawBase64.slice(rawBase64.indexOf(",") + 1) : rawBase64;
+			const buffer = Buffer.from(cleanB64, "base64");
+			if (buffer.length === 0 || buffer.length > 3670016) return badRequest(res, "Ukuran media Snap maksimal 3,5 MB.");
+			const sent = await sendGowaMediaBuffer({
+				to: "status@broadcast",
+				kind,
+				buffer,
+				filename,
+				mime: mediaMime,
+				caption: bodyText
+			});
+			if (!sent.ok) return res.status(422).json({
+				ok: false,
+				error: sent.error
+			});
+			if (sent.messageId) statusId = sent.messageId;
+			if (buffer.length <= 2306867.2) mediaData = `data:${mediaMime || "application/octet-stream"};base64,${cleanB64}`;
+		}
+		const saved = await storeRepo.upsertWaStatus({
+			id: statusId,
+			authorWa: "",
+			authorName: "Studio in.torma",
+			isOwn: true,
+			mediaKind: kind,
+			body: bodyText,
+			bgColor,
+			textColor,
+			mediaMime,
+			mediaData
+		});
+		res.status(201).json({
+			ok: true,
+			status: {
+				id: saved.id,
+				author_wa: saved.author_wa,
+				author_name: saved.author_name,
+				is_own: saved.is_own,
+				media_kind: saved.media_kind,
+				body: saved.body,
+				bg_color: saved.bg_color,
+				text_color: saved.text_color,
+				media_url: saved.media_data || saved.media_url,
+				media_mime: saved.media_mime,
+				viewers: [],
+				created_at: saved.created_at,
+				expires_at: saved.expires_at
+			}
+		});
+	});
+	app.delete("/api/chat/wa/statuses/:id", writeLimiter(), async (req, res) => {
+		const caller = resolveChatCaller(req);
+		if (!caller || caller.role !== "admin") return unauthorized(res, "Hanya admin studio yang dapat menghapus Snap WhatsApp.");
+		const id = String(req.params.id ?? "").trim();
+		const existing = await storeRepo.getWaStatus(id);
+		if (!existing) return notFound(res, "Snap tidak ditemukan.");
+		if (existing.is_own) await revokeGowaStatus(id).catch(() => void 0);
+		await storeRepo.deleteWaStatus(id);
+		res.json({ ok: true });
 	});
 	app.get("/api/chat/wa/media/:wa/:waMessageId", async (req, res) => {
 		const wa = normalizeWA(String(req.params.wa ?? ""));

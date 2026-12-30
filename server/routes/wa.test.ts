@@ -347,3 +347,78 @@ test('media WA: token HMAC, MIME resolver, dan ekstraksi gambar/video dengan cap
   assert.equal(img?.media?.mime, 'image/jpeg');
   assert.equal(img?.media?.size, 12345);
 });
+
+test('Snap/Status WA: webhook status@broadcast masuk, tracking penonton message.ack, dan hapus', async () => {
+  const { waStatusMediaAccessToken, verifyWaStatusMediaAccessToken } = await import(
+    '../gateways/whatsapp'
+  );
+  const stTok = waStatusMediaAccessToken('SNAP_TEST_1');
+  assert.equal(verifyWaStatusMediaAccessToken('SNAP_TEST_1', stTok), true);
+  assert.equal(verifyWaStatusMediaAccessToken('SNAP_OTHER', stTok), false);
+
+  const sendWebhook = async (payloadObj: Record<string, unknown>) => {
+    const raw = JSON.stringify(payloadObj);
+    const sig = `sha256=${crypto.createHmac('sha256', 'gowa-hmac-test-secret').update(raw).digest('hex')}`;
+    const r = await fetch(`${baseUrl}/api/wa/webhook`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
+      body: raw,
+    });
+    assert.equal(r.status, 200);
+    return (await r.json()) as Record<string, unknown>;
+  };
+
+  const created = await sendWebhook({
+    event: 'message',
+    payload: {
+      id: 'SNAP_TEST_1',
+      chat_id: 'status@broadcast',
+      from: '6283853257768@s.whatsapp.net',
+      push_name: 'Abid Samantha',
+      body: 'Halo ini Snap uji coba',
+    },
+  });
+  assert.equal(created.status, true);
+
+  const ack = await sendWebhook({
+    event: 'message.ack',
+    payload: {
+      id: 'SNAP_TEST_1',
+      chat_id: 'status@broadcast',
+      from: '6285512345678@s.whatsapp.net',
+      ack: 3,
+    },
+  });
+  assert.equal(ack.statusAck, true);
+
+  const login = await fetch(`${baseUrl}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password: 'wa-webhook-test-password' }),
+  });
+  const { token } = (await login.json()) as { token: string };
+  const headers = { authorization: `Bearer ${token}` };
+
+  const listRes = await fetch(`${baseUrl}/api/chat/wa/statuses`, { headers });
+  assert.equal(listRes.status, 200);
+  const data = (await listRes.json()) as {
+    statuses: Array<{
+      id: string;
+      body: string;
+      author_wa: string;
+      viewers: Array<{ wa: string }>;
+    }>;
+  };
+  const snap = data.statuses.find((s) => s.id === 'SNAP_TEST_1');
+  assert.ok(snap);
+  assert.equal(snap.body, 'Halo ini Snap uji coba');
+  assert.equal(snap.author_wa, '6283853257768');
+  assert.equal(snap.viewers.length, 1);
+  assert.equal(snap.viewers[0].wa, '6285512345678');
+
+  const delRes = await fetch(`${baseUrl}/api/chat/wa/statuses/SNAP_TEST_1`, {
+    method: 'DELETE',
+    headers,
+  });
+  assert.equal(delRes.status, 200);
+});

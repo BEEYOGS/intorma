@@ -499,6 +499,30 @@ export interface WaContact {
   updated_at: string;
 }
 
+export interface WaStatusViewer {
+  wa: string;
+  name: string;
+  avatar_url?: string;
+  viewed_at: string;
+}
+
+export interface WaStatus {
+  id: string;
+  author_wa: string;
+  author_name: string;
+  author_avatar_url?: string;
+  is_own: boolean;
+  media_kind: 'text' | 'image' | 'video' | 'audio';
+  body: string;
+  bg_color: string;
+  text_color: string;
+  media_url: string;
+  media_mime: string;
+  viewers: WaStatusViewer[];
+  created_at: string;
+  expires_at: string;
+}
+
 export interface WaSyncSummary {
   ok: boolean;
   contactsSynced: number;

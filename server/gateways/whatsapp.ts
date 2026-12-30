@@ -110,6 +110,30 @@ export function verifyWaMediaAccessToken(
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/** Token HMAC same-origin untuk proxy media Snap/Status WA (`status@broadcast`). */
+export function waStatusMediaAccessToken(waMessageId: string): string {
+  const env = getEnv();
+  const cleanId = String(waMessageId ?? '').trim();
+  return crypto
+    .createHmac('sha256', env.uploadSecret)
+    .update(`wa-status-media.${cleanId}`)
+    .digest('hex')
+    .slice(0, 32);
+}
+
+export function verifyWaStatusMediaAccessToken(
+  waMessageId: string,
+  token: unknown,
+): boolean {
+  const cleanId = String(waMessageId ?? '').trim();
+  const given = String(token ?? '').trim();
+  if (!cleanId || !given) return false;
+  const expected = waStatusMediaAccessToken(cleanId);
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 export function mimeFromWaMediaType(mediaType: unknown, filename?: unknown): string {
   const name = String(filename ?? '').toLowerCase();
   if (name.endsWith('.png')) return 'image/png';
@@ -1066,7 +1090,7 @@ export async function fetchGowaChatMessages(
  * Ambil byte foto profil WA lewat server agar CSP `img-src 'self'` tetap ketat
  * dan kredensial GoWA tidak pernah bocor ke browser.
  */
-export async function fetchGowaAvatarImage(phone: string): Promise<{
+export async function fetchGowaAvatarImage(phone: string, full = false): Promise<{
   ok: boolean;
   contentType?: string;
   body?: Buffer;
@@ -1075,29 +1099,40 @@ export async function fetchGowaAvatarImage(phone: string): Promise<{
   const env = getEnv();
   const jid = toWaJid(phone);
   if (!isGowaConfigured(env) || !jid) return { ok: false, status: 404 };
+  const tryPreviewValues = full ? [false, true] : [true];
   try {
-    const metaRes = await fetch(
-      `${env.gowaBaseUrl}/user/avatar?phone=${encodeURIComponent(jid)}&is_preview=true`,
-      {
-        method: 'GET',
-        headers: buildGowaHeaders(env),
-        signal: AbortSignal.timeout(6_000),
-      },
-    );
-    if (!metaRes.ok) return { ok: false, status: metaRes.status };
-    const meta = (await metaRes.json().catch(() => null)) as {
-      results?: { url?: string };
-    } | null;
-    const avatarUrl = String(meta?.results?.url ?? '').trim();
-    if (!avatarUrl || !/^https:\/\/[a-z0-9.-]*whatsapp\.net\//i.test(avatarUrl)) {
-      return { ok: false, status: 404 };
+    let avatarUrl = '';
+    let lastStatus = 404;
+    for (const isPreview of tryPreviewValues) {
+      const metaRes = await fetch(
+        `${env.gowaBaseUrl}/user/avatar?phone=${encodeURIComponent(jid)}&is_preview=${isPreview ? 'true' : 'false'}`,
+        {
+          method: 'GET',
+          headers: buildGowaHeaders(env),
+          signal: AbortSignal.timeout(full ? 8_000 : 6_000),
+        },
+      );
+      lastStatus = metaRes.status;
+      if (!metaRes.ok) continue;
+      const meta = (await metaRes.json().catch(() => null)) as {
+        results?: { url?: string };
+      } | null;
+      const url = String(meta?.results?.url ?? '').trim();
+      if (url && /^https:\/\/[a-z0-9.-]*whatsapp\.net\//i.test(url)) {
+        avatarUrl = url;
+        break;
+      }
     }
-    const imgRes = await fetch(avatarUrl, { signal: AbortSignal.timeout(6_000) });
+    if (!avatarUrl) {
+      return { ok: false, status: lastStatus === 403 ? 403 : 404 };
+    }
+    const imgRes = await fetch(avatarUrl, { signal: AbortSignal.timeout(full ? 8_000 : 6_000) });
     if (!imgRes.ok) return { ok: false, status: imgRes.status };
     const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
     if (!contentType.startsWith('image/')) return { ok: false, status: 415 };
     const body = Buffer.from(await imgRes.arrayBuffer());
-    if (body.length === 0 || body.length > 2 * 1024 * 1024) return { ok: false, status: 413 };
+    const maxBytes = full ? 5 * 1024 * 1024 : 2 * 1024 * 1024;
+    if (body.length === 0 || body.length > maxBytes) return { ok: false, status: 413 };
     return { ok: true, contentType, body, status: 200 };
   } catch {
     return { ok: false, status: 502 };
@@ -1283,7 +1318,10 @@ export async function fetchGowaMessageMedia(
   status: number;
 }> {
   const env = getEnv();
-  const jid = toWaJid(phoneOrJid);
+  const jid =
+    phoneOrJid.trim().toLowerCase() === 'status@broadcast'
+      ? 'status@broadcast'
+      : toWaJid(phoneOrJid);
   const cleanId = String(waMessageId ?? '').trim();
   if (!isGowaConfigured(env) || !jid || !cleanId) return { ok: false, status: 404 };
   try {
@@ -1362,7 +1400,8 @@ export async function sendGowaMediaBuffer(input: {
   replyMessageId?: string;
 }): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const env = getEnv();
-  const jid = toWaJid(input.to);
+  const jid =
+    input.to.trim().toLowerCase() === 'status@broadcast' ? 'status@broadcast' : toWaJid(input.to);
   if (!isGowaConfigured(env) || !jid) {
     return { ok: false, error: 'GoWA belum aktif atau nomor tidak valid.' };
   }
@@ -1512,6 +1551,62 @@ export async function sendGowaLocation(
     name: name.trim().slice(0, 120),
     address: address.trim().slice(0, 240),
   });
+}
+
+/** Kirim Snap / Status teks WhatsApp ke `status@broadcast` via GoWA. */
+export async function sendGowaTextStatus(input: {
+  text: string;
+  backgroundColor?: string;
+  textColor?: string;
+  font?: number;
+}): Promise<{ ok: boolean; messageId?: string; error?: string }> {
+  const message = input.text.trim().slice(0, 700);
+  if (!message) return { ok: false, error: 'Isi status tidak boleh kosong.' };
+  const bg = /^#[0-9a-fA-F]{6}$/.test(input.backgroundColor ?? '')
+    ? input.backgroundColor
+    : '#111b21';
+  const fg = /^#[0-9a-fA-F]{6}$/.test(input.textColor ?? '')
+    ? input.textColor
+    : '#ffffff';
+  return gowaPostSendJson('/send/message', {
+    phone: 'status@broadcast',
+    message,
+    background_color: bg,
+    text_color: fg,
+    font: typeof input.font === 'number' ? input.font : 1,
+  });
+}
+
+/** Hapus / tarik kembali Snap / Status WhatsApp milik sendiri via GoWA. */
+export async function revokeGowaStatus(
+  messageId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const cleanId = String(messageId ?? '').trim();
+  if (!cleanId) return { ok: false, error: 'ID status kosong.' };
+  const env = getEnv();
+  if (!isGowaConfigured(env)) return { ok: false, error: 'GoWA belum aktif.' };
+  try {
+    const res = await fetch(
+      `${env.gowaBaseUrl}/message/${encodeURIComponent(cleanId)}/revoke`,
+      {
+        method: 'POST',
+        headers: { ...buildGowaHeaders(env), 'content-type': 'application/json' },
+        body: JSON.stringify({ phone: 'status@broadcast' }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    const data = (await res.json().catch(() => null)) as {
+      code?: string;
+      message?: string;
+    } | null;
+    const ok = res.ok && (!data?.code || data.code.toUpperCase() === 'SUCCESS');
+    return { ok, error: ok ? undefined : data?.message || `GoWA HTTP ${res.status}` };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Gagal menghapus status di GoWA.',
+    };
+  }
 }
 
 /**
