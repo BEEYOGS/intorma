@@ -27,6 +27,7 @@ import {
   ChevronRight,
   ChevronUp,
   CircleHelp,
+  Columns3,
   Copy,
   Download,
   ExternalLink,
@@ -41,10 +42,13 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  Maximize2,
   MessageCircle,
   MessageSquare,
   MessageSquareQuote,
   Mic,
+  Minimize2,
+  Minus,
   Paperclip,
   Pause,
   Pencil,
@@ -770,6 +774,8 @@ export function ChatWorkspace({
   const [eventDate, setEventDate] = useState('');
   const [eventLocation, setEventLocation] = useState('');
   const [pinnedOnly, setPinnedOnly] = useState(false);
+  const [viewMode, setViewMode] = useState<'normal' | 'maximized' | 'minimized'>('normal');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profilePhoto, setProfilePhoto] = useState<{
     name: string;
     wa: string;
@@ -3190,6 +3196,11 @@ export function ChatWorkspace({
           return;
         }
       }
+      if ((event.metaKey || event.ctrlKey) && event.altKey && key === 'm') {
+        event.preventDefault();
+        setViewMode((prev) => (prev === 'maximized' ? 'normal' : 'maximized'));
+        return;
+      }
       if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey && event.key === '?') {
         event.preventDefault();
         setShortcutsOpen((open) => !open);
@@ -3322,6 +3333,8 @@ export function ChatWorkspace({
           activeIdRef.current = null;
           setActiveId(null);
           setMobileThread(false);
+        } else if (viewMode === 'maximized') {
+          setViewMode('normal');
         }
         return;
       }
@@ -3405,6 +3418,7 @@ export function ChatWorkspace({
     query,
     actionMessageId,
     mobileThread,
+    viewMode,
     visibleConversations,
     openConversation,
     syncAllWa,
@@ -3420,15 +3434,78 @@ export function ChatWorkspace({
   }, []);
 
   return (
+    <>
+    {viewMode === 'minimized' && (
+      <div
+        role="region"
+        aria-label="Dock Inbox Studio diminimalkan"
+        className="fixed bottom-4 right-4 z-[55] flex items-center gap-2 rounded-full border-[0.5px] border-[var(--v2-border-strong)] bg-[var(--v2-bg-layer-02)] py-1.5 pl-3.5 pr-1.5 text-[var(--v2-text-base)] shadow-[var(--v2-elevation-floating)] backdrop-blur-md"
+      >
+        <button
+          type="button"
+          onClick={() => setViewMode('normal')}
+          className="flex items-center gap-2.5 text-left"
+          title="Pulihkan Inbox Studio"
+        >
+          <span
+            aria-hidden="true"
+            className={`size-2 rounded-full ${
+              syncFailed ? 'bg-[var(--v2-warning-fg)]' : 'bg-[var(--v2-success-fg)]'
+            }`}
+          />
+          <span className="text-[12.5px] font-semibold tracking-[-0.01em]">
+            {mode === 'admin' ? 'Inbox Studio' : 'Pesan'}
+          </span>
+          {filterCounts.unread > 0 && (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--v2-success-fg)] px-1.5 font-mono text-[10px] font-bold tabular-nums text-[#080808]">
+              {filterCounts.unread > 99 ? '99+' : filterCounts.unread}
+            </span>
+          )}
+          {mode === 'admin' && filterCounts.unreplied > 0 && filterCounts.unread === 0 && (
+            <span className="rounded-full border-[0.5px] border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[9px] text-amber-300">
+              {filterCounts.unreplied} blm balas
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('normal')}
+          aria-label="Pulihkan ukuran Inbox Studio"
+          title="Pulihkan"
+          className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+        >
+          <Minimize2 aria-hidden="true" className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewMode('maximized')}
+          aria-label="Maksimalkan Inbox Studio layar penuh"
+          title="Maksimalkan (Ctrl+Alt+M)"
+          className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-bg-layer-03)] hover:text-[var(--v2-text-base)]"
+        >
+          <Maximize2 aria-hidden="true" className="size-4" />
+        </button>
+      </div>
+    )}
     <section
       aria-label="Percakapan"
-      className={`relative overflow-hidden rounded-[var(--radius-lg)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ${className}`}
+      className={
+        viewMode === 'minimized'
+          ? 'hidden'
+          : viewMode === 'maximized'
+            ? 'fixed inset-0 z-[55] h-dvh w-screen overflow-hidden rounded-none border-0 bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-2xl'
+            : `relative overflow-hidden rounded-[var(--radius-lg)] border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] text-[var(--v2-text-base)] shadow-[var(--v2-elevation-raised)] ${className}`
+      }
     >
       <div
         className={`grid h-full min-h-0 grid-cols-1 ${
           mode === 'admin'
-            ? 'lg:grid-cols-[56px_340px_minmax(0,1fr)] xl:grid-cols-[56px_360px_minmax(0,1fr)]'
-            : 'lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)]'
+            ? sidebarCollapsed
+              ? 'lg:grid-cols-[56px_minmax(0,1fr)]'
+              : 'lg:grid-cols-[56px_340px_minmax(0,1fr)] xl:grid-cols-[56px_360px_minmax(0,1fr)]'
+            : sidebarCollapsed
+              ? 'lg:grid-cols-[minmax(0,1fr)]'
+              : 'lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[364px_minmax(0,1fr)]'
         }`}
       >
         {mode === 'admin' && (
@@ -3534,7 +3611,47 @@ export function ChatWorkspace({
                 <Star aria-hidden="true" className={`size-5 ${pinnedOnly ? '[&_path]:fill-current' : ''}`} />
               </button>
             </div>
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                aria-label={sidebarCollapsed ? 'Tampilkan daftar obrolan' : 'Lipat daftar obrolan'}
+                title={sidebarCollapsed ? 'Tampilkan daftar obrolan' : 'Lipat daftar obrolan'}
+                className={`grid size-9 place-items-center rounded-full transition-colors ${
+                  sidebarCollapsed
+                    ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                <Columns3 aria-hidden="true" className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('minimized')}
+                aria-label="Minimalkan Inbox Studio"
+                title="Minimalkan ke sudut bawah"
+                className="grid size-9 place-items-center rounded-full text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+              >
+                <Minus aria-hidden="true" className="size-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode((v) => (v === 'maximized' ? 'normal' : 'maximized'))}
+                aria-label={viewMode === 'maximized' ? 'Kembalikan ukuran normal' : 'Maksimalkan layar penuh'}
+                title={viewMode === 'maximized' ? 'Kembalikan (Ctrl+Alt+M)' : 'Maksimalkan (Ctrl+Alt+M)'}
+                className={`grid size-9 place-items-center rounded-full transition-colors ${
+                  viewMode === 'maximized'
+                    ? 'bg-[var(--v2-bg-layer-03)] text-[var(--v2-text-base)]'
+                    : 'text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]'
+                }`}
+              >
+                {viewMode === 'maximized' ? (
+                  <Minimize2 aria-hidden="true" className="size-4" />
+                ) : (
+                  <Maximize2 aria-hidden="true" className="size-4" />
+                )}
+              </button>
+              <div className="my-0.5 h-px w-5 bg-[var(--v2-border-muted)]" />
               <button
                 type="button"
                 onClick={() => void syncAllWa(true, false)}
@@ -3559,9 +3676,9 @@ export function ChatWorkspace({
         )}
         <aside
           aria-label="Daftar percakapan"
-          className={`flex min-h-0 min-w-0 flex-col border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] lg:border-r-[0.5px] ${
-            mobileThread ? 'hidden lg:flex' : 'flex'
-          }`}
+          className={`min-h-0 min-w-0 flex-col border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)] lg:border-r-[0.5px] ${
+            sidebarCollapsed ? 'lg:hidden' : ''
+          } ${mobileThread ? 'hidden lg:flex' : 'flex'}`}
         >
           <div className="shrink-0 bg-[var(--v2-bg-base)]">
             <div className="flex h-14 items-center justify-between gap-2 px-3">
@@ -4765,6 +4882,28 @@ export function ChatWorkspace({
                     }`}
                   >
                     <Info aria-hidden="true" className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('minimized')}
+                    aria-label="Minimalkan jendela chat"
+                    title="Minimalkan"
+                    className="hidden size-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)] sm:inline-flex"
+                  >
+                    <Minus aria-hidden="true" className="size-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode((v) => (v === 'maximized' ? 'normal' : 'maximized'))}
+                    aria-label={viewMode === 'maximized' ? 'Kembalikan ukuran normal' : 'Maksimalkan layar penuh'}
+                    title={viewMode === 'maximized' ? 'Kembalikan (Ctrl+Alt+M)' : 'Maksimalkan (Ctrl+Alt+M)'}
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-md)] text-[var(--v2-text-muted)] transition-colors hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                  >
+                    {viewMode === 'maximized' ? (
+                      <Minimize2 aria-hidden="true" className="size-4" />
+                    ) : (
+                      <Maximize2 aria-hidden="true" className="size-4" />
+                    )}
                   </button>
                 </header>
 
@@ -6435,8 +6574,32 @@ export function ChatWorkspace({
                   'radial-gradient(rgba(255,255,255,0.032) 1px, transparent 1px)',
                 backgroundSize: '18px 18px',
               }}
-              className="flex h-full min-h-80 flex-col items-center justify-center bg-[var(--v2-bg-deep)] px-6 text-center"
+              className="relative flex h-full min-h-80 flex-col items-center justify-center bg-[var(--v2-bg-deep)] px-6 text-center"
             >
+              <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border-[0.5px] border-[var(--v2-border-muted)] bg-[var(--v2-bg-base)]/80 p-1 backdrop-blur-xs">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('minimized')}
+                  aria-label="Minimalkan Inbox Studio"
+                  title="Minimalkan"
+                  className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                >
+                  <Minus aria-hidden="true" className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode((v) => (v === 'maximized' ? 'normal' : 'maximized'))}
+                  aria-label={viewMode === 'maximized' ? 'Kembalikan ukuran normal' : 'Maksimalkan layar penuh'}
+                  title={viewMode === 'maximized' ? 'Kembalikan (Ctrl+Alt+M)' : 'Maksimalkan (Ctrl+Alt+M)'}
+                  className="inline-flex size-8 items-center justify-center rounded-full text-[var(--v2-text-muted)] hover:bg-[var(--v2-row-hover)] hover:text-[var(--v2-text-base)]"
+                >
+                  {viewMode === 'maximized' ? (
+                    <Minimize2 aria-hidden="true" className="size-4" />
+                  ) : (
+                    <Maximize2 aria-hidden="true" className="size-4" />
+                  )}
+                </button>
+              </div>
               <img
                 src="/int.svg"
                 alt="in.torma"
@@ -7715,6 +7878,7 @@ export function ChatWorkspace({
                 ['Ctrl + Alt + I', 'Buka / tutup info kontak'],
                 ['Ctrl + Alt + E', 'Tutup / buka kembali status'],
                 ['Ctrl + Alt + S', 'Sinkron kontak & chat WA'],
+                ['Ctrl + Alt + M', 'Maksimalkan / normal layar'],
                 ['↑ (saat input kosong)', 'Edit pesan terakhir Anda'],
                 ['Enter / Shift + Enter', 'Kirim / baris baru'],
                 ['?', 'Tampilkan daftar pintasan ini'],
@@ -7915,5 +8079,6 @@ export function ChatWorkspace({
         </div>
       )}
     </section>
+    </>
   );
 }
