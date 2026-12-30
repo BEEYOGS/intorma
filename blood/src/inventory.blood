@@ -1,0 +1,74 @@
+namespace intorma_core
+
+// Exact port of src/lib/inventory.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum InventoryCategory {
+    Media,
+    Ink,
+    Paper,
+    Finishing,
+    Other,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum InventoryMovementType {
+    In,
+    Out,
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct InventoryBalance {
+    previous: i64,
+    next: i64,
+}
+
+pub fn is_low_inventory(quantity: i64, minimum_quantity: i64) -> bool {
+    minimum_quantity > 0 && quantity <= minimum_quantity
+}
+
+pub fn calculate_inventory_balance(
+    current: i64,
+    movement: InventoryMovementType,
+    quantity: i64,
+) -> Option<InventoryBalance> {
+    if current < 0 || quantity <= 0 {
+        return .None
+    }
+    let next = match movement {
+        InventoryMovementType.In => current + quantity,
+        InventoryMovementType.Out => current - quantity,
+    }
+    if next < 0 {
+        return .None
+    }
+    .Some(InventoryBalance { previous: current, next: next })
+}
+
+pub fn validate_inventory_order_ref(movement: InventoryMovementType, order_code: str) -> Option<str> {
+    if order_code.is_empty() {
+        return .None
+    }
+    if movement != InventoryMovementType.Out {
+        return .Some("Pesanan hanya dapat ditautkan ke transaksi stok keluar.")
+    }
+    if !is_valid_code(order_code) {
+        return .Some("Kode pesanan terkait tidak valid.")
+    }
+    .None
+}
+
+pub fn validate_inventory_item(name: str, unit: str, minimum_quantity: i64) -> Option<str> {
+    let n = name.trim()
+    if n.is_empty() || n.len() > 100u64 {
+        return .Some("Nama bahan wajib diisi (maksimal 100 karakter).")
+    }
+    let u = unit.trim()
+    if u.is_empty() || u.len() > 20u64 {
+        return .Some("Satuan wajib diisi (maksimal 20 karakter).")
+    }
+    if minimum_quantity < 0 || minimum_quantity > 1000000000 {
+        return .Some("Batas stok minimum harus berupa angka nol atau lebih.")
+    }
+    .None
+}

@@ -1,0 +1,112 @@
+namespace intorma_core
+
+// Deterministic allowlist business rule validator & evaluator (port of src/lib/rule-engine.ts, fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum RuleDomain {
+    Pricing,
+    Order,
+    Billing,
+    Inventory,
+    Attendance,
+    Payroll,
+    Qc,
+    Notification,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum RuleOperator {
+    Eq,
+    Neq,
+    Gt,
+    Gte,
+    Lt,
+    Lte,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum RuleActionType {
+    CreateCollectionTask,
+    QueueNotification,
+    CreatePurchaseDraft,
+    MarkAttendanceLate,
+    FlagHrReview,
+    FlagQcRework,
+    AssignRole,
+    HoldOrderForReview,
+}
+
+pub struct RuleCondition {
+    field: str,
+    op: RuleOperator,
+    num_value: i64,
+}
+
+pub struct BusinessRule {
+    id: str,
+    name: str,
+    domain: RuleDomain,
+    trigger: str,
+    priority: i64,
+    enabled: bool,
+    cooldown_minutes: i64,
+    condition: RuleCondition,
+    action: RuleActionType,
+}
+
+pub fn is_field_allowed(domain: RuleDomain, field: str) -> bool {
+    if field.contains("__proto__") || field.contains("constructor") {
+        return false
+    }
+    match domain {
+        RuleDomain.Pricing => field == "product.category" || field == "order.qty" || field == "order.area_m2" || field == "order.subtotal" || field == "order.express",
+        RuleDomain.Order => field == "order.status" || field == "order.paid" || field == "order.total" || field == "order.hours_to_deadline" || field == "order.proof_approved" || field == "customer.tier",
+        RuleDomain.Billing => field == "invoice.balance_due" || field == "invoice.days_overdue" || field == "invoice.disputed" || field == "customer.reminder_opt_in" || field == "customer.tier",
+        RuleDomain.Inventory => field == "material.available_qty" || field == "material.min_qty" || field == "material.critical",
+        RuleDomain.Attendance => field == "attendance.late_minutes" || field == "attendance.missing_clock_out" || field == "attendance.is_holiday",
+        RuleDomain.Payroll => field == "employee.tenure_months" || field == "employee.grade" || field == "payroll.anomaly_flag",
+        RuleDomain.Qc => field == "qc.defect_count" || field == "qc.status" || field == "product.category",
+        RuleDomain.Notification => field == "event.severity" || field == "recipient.quiet_hours" || field == "recipient.opt_in",
+    }
+}
+
+fn contains_forbidden_pattern(s: str) -> bool {
+    s.contains("<script") || s.contains("javascript:") || s.contains("eval(") || s.contains("new Function") || s.contains("DROP TABLE") || s.contains("drop table") || s.contains("SELECT *") || s.contains("select *")
+}
+
+pub fn validate_rule(rule: BusinessRule) -> Option<str> {
+    if rule.id.is_empty() || rule.name.trim().len() < 3u64 {
+        return .Some("Nama rule minimal 3 karakter.")
+    }
+    if contains_forbidden_pattern(rule.name) || contains_forbidden_pattern(rule.trigger) {
+        return .Some("Rule mengandung pola skrip/SQL terlarang.")
+    }
+    if !is_field_allowed(rule.domain, rule.condition.field) {
+        return .Some("Field kondisi tidak terdaftar pada allowlist domain.")
+    }
+    if rule.cooldown_minutes < 0 || rule.cooldown_minutes > 43200 {
+        return .Some("Cooldown harus antara 0 sampai 43.200 menit.")
+    }
+    .None
+}
+
+pub fn eval_numeric_condition(actual: i64, op: RuleOperator, target: i64) -> bool {
+    match op {
+        RuleOperator.Eq => actual == target,
+        RuleOperator.Neq => actual != target,
+        RuleOperator.Gt => actual > target,
+        RuleOperator.Gte => actual >= target,
+        RuleOperator.Lt => actual < target,
+        RuleOperator.Lte => actual <= target,
+    }
+}
+
+pub fn rule_matches_number(rule: BusinessRule, actual_value: i64) -> bool {
+    if !rule.enabled {
+        return false
+    }
+    if validate_rule(rule).is_some() {
+        return false
+    }
+    eval_numeric_condition(actual_value, rule.condition.op, rule.condition.num_value)
+}

@@ -1,0 +1,159 @@
+namespace intorma_core
+
+// Exact integer-rupiah port of src/lib/payroll-engine.ts (commit fdfae09).
+// Note: Kalbar UMK 2027 figures remain draft (NEEDS_VERIFICATION) pending official SK Gubernur.
+
+@derive(Copy, Eq, std.Json)
+pub enum PayrollPeriodStatus {
+    Draft,
+    Calculated,
+    HrReview,
+    FinanceReview,
+    OwnerApproved,
+    Locked,
+    PaymentProcessing,
+    Paid,
+    ReopenedWithApproval,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum OvertimeStatus {
+    Pending,
+    ApprovedAndVerified,
+    Rejected,
+}
+
+@derive(Copy, std.Json)
+pub struct OvertimeEntry {
+    hours: i64,
+    status: OvertimeStatus,
+}
+
+@derive(Copy, std.Json)
+pub struct OvertimeResult {
+    hourly_rate: i64,
+    eligible_hours: i64,
+    excluded_hours: i64,
+    first_hour_pay: i64,
+    extra_hours_pay: i64,
+    total_overtime_pay: i64,
+}
+
+@derive(std.Json)
+pub struct PayrollItemInput {
+    basic_salary: i64,
+    fixed_allowances: i64,
+    non_fixed_allowances: i64,
+    overtime_pay: i64,
+    approved_commission: i64,
+    approved_bonus: i64,
+    employee_bpjs: i64,
+    income_tax: i64,
+    loan_repayment: i64,
+    employer_bpjs: i64,
+    unpaid_absent_days: i64,
+    working_days: i64,
+}
+
+@derive(Copy, std.Json)
+pub struct PayrollItemResult {
+    gross_pay: i64,
+    employee_deductions: i64,
+    take_home_pay: i64,
+    employer_total_cost: i64,
+    unpaid_absence_deduction: i64,
+}
+
+pub fn singkawang_umk_2027_draft() -> i64 {
+    3563682
+}
+
+pub fn is_payroll_editable(status: PayrollPeriodStatus) -> bool {
+    match status {
+        PayrollPeriodStatus.Locked => false,
+        PayrollPeriodStatus.PaymentProcessing => false,
+        PayrollPeriodStatus.Paid => false,
+        _ => true,
+    }
+}
+
+pub fn calculate_legal_overtime(
+    basic_salary: i64,
+    fixed_allowances: i64,
+    entries: Vec<OvertimeEntry>,
+) -> OvertimeResult {
+    let monthly_fixed = basic_salary + fixed_allowances
+    let safe_fixed = if monthly_fixed > 0 { monthly_fixed } else { 0 }
+    // UU divisor 173, rounded to nearest integer rupiah.
+    let hourly_rate = (safe_fixed + 86) / 173
+
+    let eligible_hours: i64 = 0
+    let excluded_hours: i64 = 0
+    let first_hour_pay: i64 = 0
+    let extra_hours_pay: i64 = 0
+
+    let i: u64 = 0
+    while i < entries.len() {
+        let e = entries[i]
+        let h = if e.hours > 0 { e.hours } else { 0 }
+        if e.status != OvertimeStatus.ApprovedAndVerified {
+            excluded_hours = excluded_hours + h
+        } else {
+            eligible_hours = eligible_hours + h
+            let first = if h > 0 { 1 } else { 0 }
+            let rest = if h > 1 { h - 1 } else { 0 }
+            first_hour_pay = first_hour_pay + (first * hourly_rate * 3 + 1) / 2
+            extra_hours_pay = extra_hours_pay + rest * hourly_rate * 2
+        }
+        i = i + 1
+    }
+
+    OvertimeResult {
+        hourly_rate: hourly_rate,
+        eligible_hours: eligible_hours,
+        excluded_hours: excluded_hours,
+        first_hour_pay: first_hour_pay,
+        extra_hours_pay: extra_hours_pay,
+        total_overtime_pay: first_hour_pay + extra_hours_pay,
+    }
+}
+
+pub fn calculate_thr_allowance(tenure_months: i64, monthly_fixed_wage: i64) -> i64 {
+    let fixed = if monthly_fixed_wage > 0 { monthly_fixed_wage } else { 0 }
+    if tenure_months < 1 {
+        0
+    } else if tenure_months >= 12 {
+        fixed
+    } else {
+        (tenure_months * fixed + 6) / 12
+    }
+}
+
+pub fn calculate_payroll_item(inp: view PayrollItemInput) -> PayrollItemResult {
+    let work_days = if inp.working_days > 0 { inp.working_days } else { 25 }
+    let unpaid_days = if inp.unpaid_absent_days > 0 { inp.unpaid_absent_days } else { 0 }
+    let unpaid_ded = if unpaid_days > 0 {
+        ((inp.basic_salary + inp.fixed_allowances) * unpaid_days + work_days / 2) / work_days
+    } else {
+        0
+    }
+
+    let gross = inp.basic_salary
+        + inp.fixed_allowances
+        + inp.non_fixed_allowances
+        + inp.overtime_pay
+        + inp.approved_commission
+        + inp.approved_bonus
+
+    let emp_ded = inp.employee_bpjs + inp.income_tax + inp.loan_repayment + unpaid_ded
+    let take_home = gross - emp_ded
+    let employer_cost = gross + inp.employer_bpjs
+
+    PayrollItemResult {
+        gross_pay: gross,
+        employee_deductions: emp_ded,
+        take_home_pay: take_home,
+        employer_total_cost: employer_cost,
+        unpaid_absence_deduction: unpaid_ded,
+    }
+}

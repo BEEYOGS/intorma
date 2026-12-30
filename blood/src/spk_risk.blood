@@ -1,0 +1,142 @@
+namespace intorma_core
+
+// Exact deterministic SPK risk scoring & designer load engine (port of src/lib/spk-intelligence.ts, fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum SpkRiskLevel {
+    Kritis,
+    Waspada,
+    Aman,
+}
+
+@derive(Copy, std.Json)
+pub struct SpkRiskResult {
+    score: i64,
+    level: SpkRiskLevel,
+}
+
+@derive(Copy)
+pub struct SpkRiskInput {
+    status: OrderStatus,
+    design_stage: DesignStage,
+    has_deadline: bool,
+    hours_left: i64,
+    has_designer: bool,
+    has_folder: bool,
+    has_preflight: bool,
+    urgent: bool,
+    paid_confirmed: bool,
+    has_proof: bool,
+    proof_status: ProofStatus,
+    qc_status: QcStatus,
+    qc_rework_count: i64,
+    field_enabled: bool,
+    field_done: bool,
+    field_overdue: bool,
+    stale_over_3_days: bool,
+}
+
+fn ceil_hours_to_days(hours_overdue: i64) -> i64 {
+    if hours_overdue <= 0 {
+        return 0
+    }
+    (hours_overdue + 23) / 24
+}
+
+pub fn score_spk_risk(inp: view SpkRiskInput) -> SpkRiskResult {
+    if inp.status == OrderStatus.Selesai || inp.status == OrderStatus.Batal {
+        return SpkRiskResult { score: 0, level: SpkRiskLevel.Aman }
+    }
+
+    let total: i64 = 0
+
+    if inp.has_deadline {
+        if inp.hours_left < 0 {
+            let overdue_h = 0 - inp.hours_left
+            if overdue_h < 24 {
+                total = total + 36
+            } else {
+                let days = ceil_hours_to_days(overdue_h)
+                let bump = 36 + days * 3
+                total = total + (if bump > 52 { 52 } else { bump })
+            }
+        } else if inp.hours_left <= 6 {
+            total = total + 30
+        } else if inp.hours_left <= 24 {
+            total = total + 24
+        } else if inp.hours_left <= 72 {
+            total = total + 12
+        }
+    } else {
+        total = total + 6
+    }
+
+    let stage_w: i64 = match inp.design_stage {
+        DesignStage.Brief => 10,
+        DesignStage.Desain => 4,
+        DesignStage.Verifikasi => 12,
+        DesignStage.Revisi => 18,
+        DesignStage.Siap => 0,
+        DesignStage.TidakWajib => 0,
+    }
+    total = total + stage_w
+
+    if inp.design_stage != DesignStage.TidakWajib && !inp.has_designer {
+        total = total + 12
+    }
+    if (inp.design_stage == DesignStage.Verifikasi || inp.design_stage == DesignStage.Siap) && !inp.has_folder {
+        total = total + 8
+    }
+    if inp.design_stage == DesignStage.Siap && !inp.has_preflight {
+        total = total + 5
+    }
+    if inp.urgent {
+        total = total + 10
+    }
+    if !inp.paid_confirmed {
+        let ready = inp.design_stage == DesignStage.Siap || inp.design_stage == DesignStage.TidakWajib
+        total = total + (if ready { 26 } else { 14 })
+    }
+    if inp.has_proof {
+        if inp.proof_status == ProofStatus.Revisi {
+            total = total + 16
+        } else if inp.proof_status == ProofStatus.Menunggu {
+            total = total + 8
+        }
+    }
+    if inp.qc_status == QcStatus.Rework {
+        let extra = if inp.qc_rework_count > 1 { (inp.qc_rework_count - 1) * 4 } else { 0 }
+        total = total + 18 + (if extra > 12 { 12 } else { extra })
+    } else if inp.qc_rework_count >= 2 {
+        total = total + 8
+    }
+    if inp.field_enabled && !inp.field_done {
+        total = total + (if inp.field_overdue { 14 } else { 8 })
+    }
+    if inp.design_stage != DesignStage.Siap && inp.design_stage != DesignStage.TidakWajib && inp.stale_over_3_days {
+        total = total + 6
+    }
+
+    let capped = if total > 100 { 100 } else { total }
+    let level = if capped >= 70 {
+        SpkRiskLevel.Kritis
+    } else if capped >= 40 {
+        SpkRiskLevel.Waspada
+    } else {
+        SpkRiskLevel.Aman
+    }
+
+    SpkRiskResult { score: capped, level: level }
+}
+
+pub fn spk_risk_label(level: SpkRiskLevel) -> str {
+    match level {
+        SpkRiskLevel.Kritis => "kritis",
+        SpkRiskLevel.Waspada => "waspada",
+        SpkRiskLevel.Aman => "aman",
+    }
+}
+
+pub fn designer_load_score(active: i64, revisi: i64, mepet: i64, terlambat: i64) -> i64 {
+    active + revisi * 2 + mepet + terlambat * 2
+}

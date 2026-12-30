@@ -1,0 +1,73 @@
+namespace intorma_core
+
+// Exact port of src/lib/capacity.ts (fdfae09) using integer-scaled rates (zero float drift).
+
+pub fn studio_capacity(
+    orders: Vec<CapacityOrder>,
+    daily_capacity_in: i64,
+    lookback_days_in: i64,
+) -> StudioCapacity {
+    let daily_capacity = if daily_capacity_in > 0 { daily_capacity_in } else { 6 }
+    let lookback_days = if lookback_days_in > 0 { lookback_days_in } else { 14 }
+
+    let active: i64 = 0
+    let overdue: i64 = 0
+    let due_today: i64 = 0
+    let due_soon: i64 = 0
+    let completed_recent: i64 = 0
+
+    let i: u64 = 0
+    while i < orders.len() {
+        let o = orders[i]
+        let is_active = match o.status {
+            OrderStatus.Menunggu => true,
+            OrderStatus.Dikerjakan => true,
+            OrderStatus.Revisi => true,
+            OrderStatus.Selesai => false,
+            OrderStatus.Batal => false,
+        }
+        if is_active {
+            active = active + 1
+            if o.has_deadline {
+                if o.deadline_hours_from_now < 0 {
+                    overdue = overdue + 1
+                } else if o.deadline_hours_from_now < 24 {
+                    due_today = due_today + 1
+                } else if o.deadline_hours_from_now < 96 {
+                    due_soon = due_soon + 1
+                }
+            }
+        } else if o.status == OrderStatus.Selesai {
+            if o.finished_days_ago >= 0 && o.finished_days_ago <= lookback_days {
+                completed_recent = completed_recent + 1
+            }
+        }
+        i = i + 1
+    }
+
+    let throughput_per_day_x100 = (completed_recent * 100 + lookback_days / 2) / lookback_days
+    let raw_load = (active * 100 + daily_capacity / 2) / daily_capacity
+    let load_percent = if raw_load > 999 { 999 } else { raw_load }
+    let backlog_days_x10 = (active * 10 + daily_capacity / 2) / daily_capacity
+    let tone = if load_percent < 60 {
+        CapacityTone.Tenang
+    } else if load_percent <= 100 {
+        CapacityTone.Seimbang
+    } else {
+        CapacityTone.Padat
+    }
+    let below_plan = completed_recent > 0 && throughput_per_day_x100 < daily_capacity * 60
+
+    StudioCapacity {
+        active: active,
+        overdue: overdue,
+        due_today: due_today,
+        due_soon: due_soon,
+        completed_recent: completed_recent,
+        throughput_per_day_x100: throughput_per_day_x100,
+        backlog_days_x10: backlog_days_x10,
+        load_percent: load_percent,
+        tone: tone,
+        below_plan: below_plan,
+    }
+}

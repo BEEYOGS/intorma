@@ -1,0 +1,189 @@
+namespace intorma_core
+
+// Exact-parity core domain types matching BEEYOGS/intorma (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum ServiceCategory {
+    Design,
+    Print,
+    Other,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum PricingMode {
+    Flat,
+    Area,
+    PerUnit,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum SelectType {
+    Single,
+    Multi,
+    Count,
+    Breakdown,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum DeltaBasis {
+    Order,
+    Unit,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum PromoType {
+    Percent,
+    Fixed,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum OrderStatus {
+    Menunggu,
+    Dikerjakan,
+    Revisi,
+    Selesai,
+    Batal,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum CapacityTone {
+    Tenang,
+    Seimbang,
+    Padat,
+}
+
+@derive(std.Json)
+pub struct ServiceOption {
+    code: str,
+    label: str,
+    price_delta: i64,
+    delta_basis: DeltaBasis,
+    is_default: bool,
+    free_qty: i64,
+    active: bool,
+}
+
+@derive(std.Json)
+pub struct ServiceOptionGroup {
+    code: str,
+    label: str,
+    select_type: SelectType,
+    required: bool,
+    options: Vec<ServiceOption>,
+}
+
+@derive(std.Json)
+pub struct Service {
+    id: str,
+    name: str,
+    category: ServiceCategory,
+    mode: PricingMode,
+    unit: str,
+    price_from: i64,
+    days: i64,
+    min_area_x100: i64,
+    min_qty: i64,
+    max_qty: i64,
+    min_price: i64,
+    round_to: i64,
+    requires_file: bool,
+    active: bool,
+    option_groups: Vec<ServiceOptionGroup>,
+}
+
+@derive(std.Json)
+pub struct Promo {
+    code: str,
+    promo_type: PromoType,
+    value: i64,
+    min_order: i64,
+    max_discount: i64,
+    active: bool,
+}
+
+pub struct SelectionEntry {
+    group_code: str,
+    code: str,
+    count: i64,
+}
+
+pub struct QuoteInput {
+    qty: i64,
+    width_cm: i64,
+    height_cm: i64,
+    selections: Vec<SelectionEntry>,
+    has_breakdown_input: bool,
+}
+
+@derive(Copy, std.Json)
+pub struct QuoteResult {
+    base_amount: i64,
+    options_sum: i64,
+    subtotal: i64,
+    min_adjustment: i64,
+    rounding_adjustment: i64,
+    total: i64,
+    charged_area_x100: i64,
+    qty: i64,
+}
+
+@derive(Copy, std.Json)
+pub struct ImpositionResult {
+    cols: i64,
+    rows: i64,
+    per_sheet: i64,
+    sheets_needed: i64,
+    rotated: bool,
+}
+
+@derive(Copy, std.Json)
+pub struct CapacityOrder {
+    status: OrderStatus,
+    has_deadline: bool,
+    deadline_hours_from_now: i64,
+    finished_days_ago: i64,
+}
+
+@derive(std.Json)
+pub struct StudioCapacity {
+    active: i64,
+    overdue: i64,
+    due_today: i64,
+    due_soon: i64,
+    completed_recent: i64,
+    throughput_per_day_x100: i64,
+    backlog_days_x10: i64,
+    load_percent: i64,
+    tone: CapacityTone,
+    below_plan: bool,
+}
+
+@derive(Copy, std.Json)
+pub struct PaymentSettings {
+    enabled: bool,
+}
+
+pub fn format_rupiah(amount: i64) -> str {
+    let neg = amount < 0
+    let abs_val: i64 = if neg { 0 - amount } else { amount }
+    let digits = std.text.show(abs_val)
+    let n = digits.len()
+    let out = if neg { "-Rp" } else { "Rp" }
+    let i: u64 = 0
+    while i < n {
+        if i > 0 && (n - i) % 3 == 0 {
+            out.push(".")
+        }
+        out.push(digits[i..i + 1])
+        i = i + 1
+    }
+    out
+}
+
+pub fn tone_label(t: CapacityTone) -> str {
+    match t {
+        CapacityTone.Tenang => "tenang",
+        CapacityTone.Seimbang => "seimbang",
+        CapacityTone.Padat => "padat",
+    }
+}

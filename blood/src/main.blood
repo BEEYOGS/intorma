@@ -1,0 +1,163 @@
+namespace intorma_core
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let cmd = if args.len() > 0 { args[0].clone() } else { "demo" }
+        let out = if cmd == "impose" {
+            let r = impose_sheet(320, 480, 90, 55, 2, 2, 100)?
+            "A3+ 320x480mm / Kartu Nama 90x55mm: ${std.text.show(r.cols)}x${std.text.show(r.rows)} = ${std.text.show(r.per_sheet)}/lbr, ${std.text.show(r.sheets_needed)} lbr (rotated=${std.text.show(r.rotated)})\n"
+        } else if cmd == "capacity" {
+            let list = Vec.new<CapacityOrder>()
+            list.push(CapacityOrder { status: OrderStatus.Menunggu, has_deadline: true, deadline_hours_from_now: -4, finished_days_ago: 0 })
+            list.push(CapacityOrder { status: OrderStatus.Dikerjakan, has_deadline: true, deadline_hours_from_now: 6, finished_days_ago: 0 })
+            list.push(CapacityOrder { status: OrderStatus.Revisi, has_deadline: true, deadline_hours_from_now: 48, finished_days_ago: 0 })
+            list.push(CapacityOrder { status: OrderStatus.Selesai, has_deadline: false, deadline_hours_from_now: 0, finished_days_ago: 2 })
+            let cap = studio_capacity(list, 6, 14)
+            "Kapasitas studio: aktif=${std.text.show(cap.active)}, overdue=${std.text.show(cap.overdue)}, due_today=${std.text.show(cap.due_today)}, due_soon=${std.text.show(cap.due_soon)}, load=${std.text.show(cap.load_percent)}% (${tone_label(cap.tone)})\n"
+        } else if cmd == "audit" {
+            let catalog = Vec.new<Service>()
+            catalog.push(build_logo_service())
+            catalog.push(build_spanduk_flexi_service())
+            catalog.push(build_stiker_label_service())
+            catalog.push(build_kaos_dtf_service())
+            let warnings = audit_service_pricing(catalog)
+            let summary = summarize_pricing_audit(warnings, catalog.len().to_i64())
+            "Audit harga: checked=${std.text.show(summary.checked)}, warnings=${std.text.show(summary.warnings_count)}, errors=${std.text.show(summary.errors_count)}\n"
+        } else if cmd == "rules" {
+            let cancel_err = cancel_reason_error("pendek") ?? "ok"
+            let cancel_blk = match cancel_request_blocker(OrderStatus.Selesai, false) {
+                .Some(e) => cancel_blocker_message(e),
+                .None => "ok",
+            }
+            let p_link = proof_link_error("https://drive.google.com/file/d/abc") ?? "ok"
+            let p_note = proof_note_error("Cek warna logo") ?? "ok"
+            let p_fb = proof_feedback_error("Geser ke kanan") ?? "ok"
+            let versions = Vec.new<i64>()
+            versions.push(1)
+            versions.push(2)
+            let next_v = next_proof_version(versions)
+            let pub_wa = format_proof_published_wa("INT-301226001", "Yogi", next_v, "https://drive.google.com/file/d/abc", "Siap ditinjau", "https://in-torma.vercel.app")
+            let dec_wa = format_proof_decision_wa("INT-301226001", "Yogi", next_v, ProofDecision.Approve, "Mantap!", "https://in-torma.vercel.app")
+            let m_err = message_body_error("Halo kak") ?? "ok"
+            let snip = message_snippet("Halo   kak,\nkapan pesanan selesai?", 24u64)
+            let replies = quick_replies_for(MessageViewer.Studio)
+            "Rules check (${proof_status_label(ProofStatus.Disetujui)}): cancel=${cancel_err} | blocker=${cancel_blk} | link=${p_link} | note=${p_note} | fb=${p_fb} | next_v=${std.text.show(next_v)} | msg=${m_err} | snip=${snip} | quick_replies=${std.text.show(replies.len())}\n${pub_wa}\n${dec_wa}\n"
+        } else if cmd == "intel" {
+            let wa = normalize_wa("0062 812-3456-7890")
+            let wa_disp = format_wa_display(wa)
+            let code_ok = is_valid_code("int-301226001")
+            let dur = compact_duration_minutes(252)
+            let rfm = compute_rfm_score(10, 12, 12000000)
+            let rule = BusinessRule {
+                id: "r-inv-low",
+                name: "Stok bahan kritis",
+                domain: RuleDomain.Inventory,
+                trigger: "inventory.updated",
+                priority: 1,
+                enabled: true,
+                cooldown_minutes: 60,
+                condition: RuleCondition { field: "material.available_qty", op: RuleOperator.Lte, num_value: 20 },
+                action: RuleActionType.CreatePurchaseDraft,
+            }
+            let hit = rule_matches_number(rule, 12)
+            "Intel: wa=${wa_disp} | code_ok=${std.text.show(code_ok)} | dur=${dur} | rfm=${rfm_segment_label(rfm.segment)} (${std.text.show(rfm.total)}) | rule_hit=${std.text.show(hit)}\n"
+        } else if cmd == "ops" {
+            let tl = build_tracking_timeline(TimelineInput {
+                status: OrderStatus.Dikerjakan,
+                paid: true,
+                file_ready: true,
+                design_stage: DesignStage.Siap,
+                qc_status: QcStatus.Belum,
+                handed_qty: 0,
+                total_qty: 1,
+                has_proof: true,
+                proof_status: ProofStatus.Disetujui,
+            })
+            let ltv = evaluate_customer_ltv(6, 5500000, 12)
+            let badges = evaluate_customer_badges(6, 5500000, 2)
+            let top_badge = if badges.len() > 0 { customer_badge_label(badges[0]) } else { "-" }
+            let risk = score_spk_risk(SpkRiskInput {
+                status: OrderStatus.Dikerjakan,
+                design_stage: DesignStage.Revisi,
+                has_deadline: true,
+                hours_left: -10,
+                has_designer: false,
+                has_folder: true,
+                has_preflight: false,
+                urgent: true,
+                paid_confirmed: false,
+                has_proof: true,
+                proof_status: ProofStatus.Revisi,
+                qc_status: QcStatus.Belum,
+                qc_rework_count: 0,
+                field_enabled: false,
+                field_done: false,
+                field_overdue: false,
+                stale_over_3_days: false,
+            })
+            let load = designer_load_score(3, 1, 2, 1)
+            "Ops: timeline_stages=${std.text.show(tl.len())} | ltv=${customer_segment_label(ltv.segment)} (${format_rupiah(ltv.avg_order_value)}) | badge=${top_badge} | spk_risk=${std.text.show(risk.score)} (${spk_risk_label(risk.level)}) | load=${std.text.show(load)}\n"
+        } else if cmd == "hr" {
+            let low = is_low_inventory(18, 50)
+            let bal = calculate_inventory_balance(120, InventoryMovementType.Out, 15)
+            let next_stock = match bal { .Some(b) => b.next, .None => 0 }
+            let inv_ref = validate_inventory_order_ref(InventoryMovementType.Out, "INT-301226001") ?? "ok"
+            let inv_chk = validate_inventory_item("Flexi 280", "m", 30) ?? "ok"
+            let qc_blk = qc_completion_blocker(QcStatus.Rework) ?? "ok"
+            let qc_rate = qc_pass_rate(18, 2)
+            let wf_blk = workflow_completion_blocker(WorkflowGateInput { design_stage: DesignStage.Siap, verified: true, field_enabled: true, field_status: FieldStatus.Dijadwalkan }) ?? "ok"
+            let spk = spk_no_for_order("INT-301226001")
+            let ot_list = Vec.new<OvertimeEntry>()
+            ot_list.push(OvertimeEntry { hours: 3, status: OvertimeStatus.ApprovedAndVerified })
+            ot_list.push(OvertimeEntry { hours: 2, status: OvertimeStatus.Pending })
+            let umk = singkawang_umk_2027_draft()
+            let ot = calculate_legal_overtime(umk, 0, ot_list)
+            let thr = calculate_thr_allowance(6, umk)
+            let slip = calculate_payroll_item(PayrollItemInput {
+                basic_salary: umk,
+                fixed_allowances: 0,
+                non_fixed_allowances: 300000,
+                overtime_pay: ot.total_overtime_pay,
+                approved_commission: 0,
+                approved_bonus: 0,
+                employee_bpjs: 100000,
+                income_tax: 0,
+                loan_repayment: 0,
+                employer_bpjs: 200000,
+                unpaid_absent_days: 0,
+                working_days: 25,
+            })
+            "HR/Ops: low=${std.text.show(low)} stock=${std.text.show(next_stock)} ref=${inv_ref} item=${inv_chk} | qc=${qc_status_label(QcStatus.Lolos)} (${std.text.show(qc_rate)}%, ${qc_waste_label(QcWasteUnit.M2)}, blk=${qc_blk}) | wf=${design_stage_label(DesignStage.Siap)}/${field_status_label(FieldStatus.Dijadwalkan)} spk=${spk} blk=${wf_blk} | editable=${std.text.show(is_payroll_editable(PayrollPeriodStatus.Locked))} ot=${format_rupiah(ot.total_overtime_pay)} thr6=${format_rupiah(thr)} thp=${format_rupiah(slip.take_home_pay)}\n"
+        } else {
+            let sp = build_spanduk_flexi_service()
+            let sp_empty = Vec.new<SelectionEntry>()
+            let q_sp = calculate_quote(sp, QuoteInput { qty: 1, width_cm: 300, height_cm: 100, selections: move sp_empty, has_breakdown_input: false })?
+
+            let logo = build_logo_service()
+            let lp = Vec.new<SelectionEntry>()
+            lp.push(sel("paket", "premium", 1))
+            lp.push(sel("tambahan", "rush", 1))
+            let q_logo = calculate_quote(logo, QuoteInput { qty: 1, width_cm: 0, height_cm: 0, selections: move lp, has_breakdown_input: false })?
+
+            let stiker = build_stiker_label_service()
+            let stp = Vec.new<SelectionEntry>()
+            stp.push(sel("bahan", "transparan", 1))
+            stp.push(sel("bentuk", "bundar", 1))
+            let q_stiker = calculate_quote(stiker, QuoteInput { qty: 100, width_cm: 0, height_cm: 0, selections: move stp, has_breakdown_input: false })?
+
+            let kaos = build_kaos_dtf_service()
+            let kp = Vec.new<SelectionEntry>()
+            kp.push(sel("rincian", "m", 2))
+            kp.push(sel("rincian", "xxl", 1))
+            let q_kaos = calculate_quote(kaos, QuoteInput { qty: 1, width_cm: 0, height_cm: 0, selections: move kp, has_breakdown_input: true })?
+
+            let promo = Promo { code: "H10", promo_type: PromoType.Percent, value: 10, min_order: 100000, max_discount: 50000, active: true }
+            let disc = calculate_promo_discount(promo, q_logo.total)?
+
+            "in.torma Core (Blood v0.0.26, parity fdfae09)\nSpanduk Flexi 300x100cm = ${format_rupiah(q_sp.total)}\nLogo Premium+Rush = ${format_rupiah(q_logo.total)} (promo H10: -${format_rupiah(disc)})\nStiker Label 100 lbr = ${format_rupiah(q_stiker.total)}\nKaos DTF (M×2, XXL×1) = ${format_rupiah(q_kaos.total)}\n"
+        }
+        let bytes = std.bytes.of_str(out)
+        std.sys.Stdio.write_out(bytes.view_of())?
+    }
+}

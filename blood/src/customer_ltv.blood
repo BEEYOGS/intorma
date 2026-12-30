@@ -1,0 +1,89 @@
+namespace intorma_core
+
+// Exact port of src/lib/customer-ltv.ts & src/lib/customer-badges.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum CustomerSegment {
+    Vip,
+    Loyal,
+    Baru,
+    Pasif,
+}
+
+@derive(Copy, std.Json)
+pub struct CustomerLtvResult {
+    avg_order_value: i64,
+    segment: CustomerSegment,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum CustomerBadgeId {
+    Perhatian,
+    Vip,
+    Langganan,
+    Baru,
+}
+
+pub fn evaluate_customer_ltv(order_count: i64, total_spent: i64, days_since_last: i64) -> CustomerLtvResult {
+    let count = if order_count < 0 { 0 } else { order_count }
+    let spent = if total_spent < 0 { 0 } else { total_spent }
+    let days = if days_since_last < 0 { 0 } else { days_since_last }
+    let avg = if count > 0 { (spent + count / 2) / count } else { 0 }
+
+    let segment = if days > 90 && count > 0 {
+        CustomerSegment.Pasif
+    } else if spent >= 5000000 || count >= 10 {
+        CustomerSegment.Vip
+    } else if count >= 3 {
+        CustomerSegment.Loyal
+    } else {
+        CustomerSegment.Baru
+    }
+
+    CustomerLtvResult {
+        avg_order_value: avg,
+        segment: segment,
+    }
+}
+
+pub fn customer_segment_label(seg: CustomerSegment) -> str {
+    match seg {
+        CustomerSegment.Vip => "VIP",
+        CustomerSegment.Loyal => "Loyal",
+        CustomerSegment.Baru => "Baru",
+        CustomerSegment.Pasif => "Pasif",
+    }
+}
+
+// Priority order mirrors src/lib/customer-badges.ts: PERHATIAN -> VIP -> LANGGANAN -> BARU.
+pub fn evaluate_customer_badges(order_count: i64, total_spent: i64, cancelled_count: i64) -> Vec<CustomerBadgeId> {
+    let orders = if order_count < 0 { 0 } else { order_count }
+    let spent = if total_spent < 0 { 0 } else { total_spent }
+    let cancelled = if cancelled_count < 0 { 0 } else { cancelled_count }
+    let badges = Vec.new<CustomerBadgeId>()
+
+    // cancelRatio >= 0.30 <=> cancelled * 10 >= orders * 3 (exact integer arithmetic)
+    let high_ratio = orders >= 3 && cancelled * 10 >= orders * 3
+    if cancelled >= 2 || high_ratio {
+        badges.push(CustomerBadgeId.Perhatian)
+    }
+    if spent >= 5000000 {
+        badges.push(CustomerBadgeId.Vip)
+    }
+    if orders >= 5 {
+        badges.push(CustomerBadgeId.Langganan)
+    }
+    if orders <= 1 {
+        badges.push(CustomerBadgeId.Baru)
+    }
+    badges
+}
+
+pub fn customer_badge_label(b: CustomerBadgeId) -> str {
+    match b {
+        CustomerBadgeId.Perhatian => "Perlu perhatian",
+        CustomerBadgeId.Vip => "VIP / Corporate",
+        CustomerBadgeId.Langganan => "Langganan",
+        CustomerBadgeId.Baru => "Pelanggan baru",
+    }
+}

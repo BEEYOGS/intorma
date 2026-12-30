@@ -1,0 +1,129 @@
+namespace intorma_core
+
+// Exact port of src/lib/proofs.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum ProofStatus {
+    Menunggu,
+    Disetujui,
+    Revisi,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum ProofDecision {
+    Approve,
+    Revisi,
+}
+
+pub fn proof_link_error(raw: str) -> Option<str> {
+    let link = raw.trim()
+    if link.is_empty() {
+        return .Some("Tempel link file proof desain (Google Drive atau URL file lainnya).")
+    }
+    if link.len() > 2048u64 {
+        return .Some("Link proof maksimal 2.048 karakter.")
+    }
+    let has_scheme = link.starts_with("https://") || link.starts_with("http://")
+    if !has_scheme {
+        return .Some("Link proof harus diawali http:// atau https://.")
+    }
+    let after_scheme = if link.starts_with("https://") {
+        link[8u64..link.len()]
+    } else {
+        link[7u64..link.len()]
+    }
+    if after_scheme.is_empty() || !after_scheme.contains(".") {
+        return .Some("Alamat link proof tidak valid.")
+    }
+    .None
+}
+
+pub fn proof_note_error(raw: str) -> Option<str> {
+    let note = raw.trim()
+    if note.len() > 1200u64 {
+        return .Some("Catatan proof maksimal 1.200 karakter.")
+    }
+    .None
+}
+
+pub fn proof_feedback_error(raw: str) -> Option<str> {
+    let fb = raw.trim()
+    if fb.len() < 3u64 {
+        return .Some("Tulis alasan revisi minimal 3 karakter agar studio paham.")
+    }
+    if fb.len() > 1000u64 {
+        return .Some("Catatan revisi maksimal 1.000 karakter.")
+    }
+    .None
+}
+
+pub fn next_proof_version(versions: Vec<i64>) -> i64 {
+    let max_v: i64 = 0
+    let i: u64 = 0
+    while i < versions.len() {
+        if versions[i] > max_v {
+            max_v = versions[i]
+        }
+        i = i + 1
+    }
+    max_v + 1
+}
+
+pub fn proof_status_label(status: ProofStatus) -> str {
+    match status {
+        ProofStatus.Menunggu => "Menunggu persetujuan",
+        ProofStatus.Disetujui => "Disetujui",
+        ProofStatus.Revisi => "Minta revisi",
+    }
+}
+
+pub fn format_proof_published_wa(
+    code: str,
+    name: str,
+    version: i64,
+    link: str,
+    note: str,
+    site_url: str,
+) -> str {
+    let out = "Halo ${name}, proof desain v${std.text.show(version)} untuk pesanan ${code} sudah siap ditinjau.\n"
+    let clean_note = note.trim()
+    if !clean_note.is_empty() {
+        let cap = clean_note.floor_char_boundary(240u64)
+        out.push("Catatan studio: ")
+        out.push(clean_note[0u64..cap])
+        out.push("\n")
+    }
+    out.push("File proof: ")
+    out.push(link)
+    out.push("\nSetujui atau minta revisi di ")
+    out.push(site_url)
+    out.push("/lacak/")
+    out.push(code)
+    out
+}
+
+pub fn format_proof_decision_wa(
+    code: str,
+    name: str,
+    version: i64,
+    decision: ProofDecision,
+    feedback: str,
+    site_url: str,
+) -> str {
+    let head = match decision {
+        ProofDecision.Approve => "Proof v${std.text.show(version)} pesanan ${code} DISETUJUI ${name}.",
+        ProofDecision.Revisi => "Pelanggan ${name} meminta revisi proof v${std.text.show(version)} pesanan ${code}.",
+    }
+    let out = "${head}\n"
+    let clean_fb = feedback.trim()
+    if !clean_fb.is_empty() {
+        let cap = clean_fb.floor_char_boundary(400u64)
+        out.push("Catatan pelanggan: ")
+        out.push(clean_fb[0u64..cap])
+        out.push("\n")
+    }
+    out.push("Buka panel admin: ")
+    out.push(site_url)
+    out.push("/admin")
+    out
+}

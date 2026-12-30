@@ -1,0 +1,513 @@
+namespace intorma_core
+
+// Exact Rupiah-for-Rupiah parity tests verified against live src/lib/pricing.ts (commit fdfae09).
+
+test "parity: logo_premium_rush == Rp1.050.000" {
+    let svc = build_logo_service()
+    let picks = Vec.new<SelectionEntry>()
+    picks.push(sel("paket", "premium", 1))
+    picks.push(sel("tambahan", "rush", 1))
+    picks.push(sel("tambahan", "brandguide", 1))
+    let q = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 0, height_cm: 0, selections: move picks, has_breakdown_input: false })?
+    assert q.total == 1050000
+    assert q.subtotal == 1050000
+    assert format_rupiah(q.total) == "Rp1.050.000"
+}
+
+test "parity: spanduk_300x100_default == Rp75.000" {
+    let svc = build_spanduk_flexi_service()
+    let empty = Vec.new<SelectionEntry>()
+    let q = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 300, height_cm: 100, selections: move empty, has_breakdown_input: false })?
+    assert q.charged_area_x100 == 300
+    assert q.total == 75000
+}
+
+test "parity: spanduk_50x50_min_clamp == Rp30.000" {
+    let svc = build_spanduk_flexi_service()
+    let empty = Vec.new<SelectionEntry>()
+    let q = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 50, height_cm: 50, selections: move empty, has_breakdown_input: false })?
+    assert q.charged_area_x100 == 100
+    assert q.subtotal == 25000
+    assert q.min_adjustment == 5000
+    assert q.total == 30000
+}
+
+test "parity: spanduk_200x100_korea_eyelet8 == Rp78.000" {
+    let svc = build_spanduk_flexi_service()
+    let picks = Vec.new<SelectionEntry>()
+    picks.push(sel("bahan", "korea440", 1))
+    picks.push(sel("finishing", "selongsong", 1))
+    picks.push(sel("mata-ayam", "pcs", 8))
+    let q = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 200, height_cm: 100, selections: move picks, has_breakdown_input: false })?
+    assert q.total == 78000
+}
+
+test "parity: spanduk_150x100_eyelet4_free round_to 1000 == Rp38.000" {
+    let svc = build_spanduk_flexi_service()
+    let picks = Vec.new<SelectionEntry>()
+    picks.push(sel("mata-ayam", "pcs", 4))
+    let q = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 150, height_cm: 100, selections: move picks, has_breakdown_input: false })?
+    assert q.subtotal == 37500
+    assert q.rounding_adjustment == 500
+    assert q.total == 38000
+}
+
+test "parity: spanduk_150x100_eyelet10 round_to 1000 == Rp50.000" {
+    let svc = build_spanduk_flexi_service()
+    let picks = Vec.new<SelectionEntry>()
+    picks.push(sel("mata-ayam", "pcs", 10))
+    let q = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 150, height_cm: 100, selections: move picks, has_breakdown_input: false })?
+    assert q.subtotal == 49500
+    assert q.rounding_adjustment == 500
+    assert q.total == 50000
+}
+
+test "parity: stiker_100_bundar_lam == Rp95.000" {
+    let svc = build_stiker_label_service()
+    let picks = Vec.new<SelectionEntry>()
+    picks.push(sel("bahan", "transparan", 1))
+    picks.push(sel("bentuk", "bundar", 1))
+    picks.push(sel("finishing", "laminasi", 1))
+    let q = calculate_quote(svc, QuoteInput { qty: 100, width_cm: 0, height_cm: 0, selections: move picks, has_breakdown_input: false })?
+    assert q.qty == 100
+    assert q.total == 95000
+}
+
+test "parity: kaos_m2_xxl1_oversized_combed24_2titik_lp == Rp335.000" {
+    let svc = build_kaos_dtf_service()
+    let picks = Vec.new<SelectionEntry>()
+    picks.push(sel("jenis", "oversized", 1))
+    picks.push(sel("rincian", "m", 2))
+    picks.push(sel("rincian", "xxl", 1))
+    picks.push(sel("titik", "2", 1))
+    picks.push(sel("bahan", "combed24", 1))
+    picks.push(sel("tambahan", "lengan-panjang", 1))
+    let q = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 0, height_cm: 0, selections: move picks, has_breakdown_input: true })?
+    assert q.qty == 3
+    assert q.total == 335000
+}
+
+test "parity: promo 10% capped at 50000" {
+    let pr = Promo { code: "H10", promo_type: PromoType.Percent, value: 10, min_order: 100000, max_discount: 50000, active: true }
+    assert calculate_promo_discount(pr, 750000)? == 50000
+}
+
+test "parity: spanduk over 2000cm fails with Malformed" {
+    let svc = build_spanduk_flexi_service()
+    let empty = Vec.new<SelectionEntry>()
+    let rejected = try {
+        let _ = calculate_quote(svc, QuoteInput { qty: 1, width_cm: 2500, height_cm: 100, selections: move empty, has_breakdown_input: false })?
+        false
+    } catch {
+        std.Malformed { .. } => true,
+    }
+    assert rejected
+}
+
+test "parity: studio_capacity buckets and load tone" {
+    let list = Vec.new<CapacityOrder>()
+    list.push(CapacityOrder { status: OrderStatus.Menunggu, has_deadline: true, deadline_hours_from_now: -2, finished_days_ago: 0 })
+    list.push(CapacityOrder { status: OrderStatus.Dikerjakan, has_deadline: true, deadline_hours_from_now: 5, finished_days_ago: 0 })
+    list.push(CapacityOrder { status: OrderStatus.Revisi, has_deadline: true, deadline_hours_from_now: 40, finished_days_ago: 0 })
+    list.push(CapacityOrder { status: OrderStatus.Selesai, has_deadline: false, deadline_hours_from_now: 0, finished_days_ago: 3 })
+    list.push(CapacityOrder { status: OrderStatus.Batal, has_deadline: true, deadline_hours_from_now: -10, finished_days_ago: 0 })
+
+    let cap = studio_capacity(list, 6, 14)
+    assert cap.active == 3
+    assert cap.overdue == 1
+    assert cap.due_today == 1
+    assert cap.due_soon == 1
+    assert cap.completed_recent == 1
+    assert cap.load_percent == 50
+    assert cap.tone == CapacityTone.Tenang
+    assert cap.below_plan
+    assert tone_label(cap.tone) == "tenang"
+}
+
+test "imposition: business card 90x55mm on A3+ 320x480mm" {
+    let r = impose_sheet(320, 480, 90, 55, 2, 2, 100)?
+    assert r.per_sheet >= 20
+    assert r.sheets_needed >= 4
+}
+
+test "parity: cancellation reason & blockers" {
+    assert cancel_reason_error("batal").is_some()
+    assert cancel_reason_error("Salah ukuran cetak spanduk").is_none()
+    assert cancel_request_blocker(OrderStatus.Menunggu, false).is_none()
+    assert cancel_request_blocker(OrderStatus.Selesai, false) == .Some(CancelRuleError.AlreadyCompleted)
+    assert cancel_request_blocker(OrderStatus.Batal, false) == .Some(CancelRuleError.AlreadyCancelled)
+    assert cancel_request_blocker(OrderStatus.Dikerjakan, true) == .Some(CancelRuleError.PendingReview)
+    assert cancel_blocker_message(CancelRuleError.AlreadyCompleted).contains("selesai")
+}
+
+test "parity: proofs link, note, feedback, versioning, and WA templates" {
+    assert proof_link_error("").is_some()
+    assert proof_link_error("ftp://files.local/a.pdf").is_some()
+    assert proof_link_error("https://localhost/proof").is_some()
+    assert proof_link_error("https://drive.google.com/file/d/123").is_none()
+    assert proof_note_error("Siap cetak, bleed 3mm").is_none()
+    assert proof_feedback_error("ok").is_some()
+    assert proof_feedback_error("Perbesar logo").is_none()
+
+    let versions = Vec.new<i64>()
+    versions.push(1)
+    versions.push(3)
+    versions.push(2)
+    assert next_proof_version(versions) == 4
+    assert proof_status_label(ProofStatus.Disetujui) == "Disetujui"
+
+    let pub_msg = format_proof_published_wa("INT-301226001", "Yogi", 4, "https://drive.google.com/x", "Cek font", "https://in-torma.vercel.app")
+    assert pub_msg.contains("proof desain v4")
+    assert pub_msg.contains("/lacak/INT-301226001")
+
+    let rev_msg = format_proof_decision_wa("INT-301226001", "Yogi", 4, ProofDecision.Revisi, "Geser judul", "https://in-torma.vercel.app")
+    assert rev_msg.contains("meminta revisi proof v4")
+    assert rev_msg.contains("Geser judul")
+}
+
+test "parity: messages validation, UTF-8 safe snippet, and quick replies" {
+    assert message_body_error("a").is_some()
+    assert message_body_error("Siap kak").is_none()
+    let snip = message_snippet("Halo kak,\napakah spanduk 3x1 meter sudah dicetak hari ini?", 24u64)
+    assert snip.ends_with("…")
+    assert snip.len() <= 27u64
+    assert quick_replies_for(MessageViewer.Studio).len() == 4u64
+    assert quick_replies_for(MessageViewer.Customer).len() == 4u64
+}
+
+test "parity: audit_service_pricing passes live catalog cleanly and flags invalid rules" {
+    let clean = Vec.new<Service>()
+    clean.push(build_logo_service())
+    clean.push(build_spanduk_flexi_service())
+    clean.push(build_stiker_label_service())
+    clean.push(build_kaos_dtf_service())
+    let clean_w = audit_service_pricing(clean)
+    let clean_sum = summarize_pricing_audit(clean_w, 4)
+    assert clean_sum.errors_count == 0
+    assert clean_sum.warnings_count == 0
+
+    let bad_opts = Vec.new<ServiceOption>()
+    let bad_groups = Vec.new<ServiceOptionGroup>()
+    bad_groups.push(ServiceOptionGroup {
+        code: "empty",
+        label: "Empty",
+        select_type: SelectType.Single,
+        required: true,
+        options: move bad_opts,
+    })
+    let bad_svc = Service {
+        id: "bad-svc",
+        name: "Bad",
+        category: ServiceCategory.Print,
+        mode: PricingMode.PerUnit,
+        unit: "pcs",
+        price_from: 10000,
+        days: 1,
+        min_area_x100: 100,
+        min_qty: 10,
+        max_qty: 5,
+        min_price: 5000,
+        round_to: 150,
+        requires_file: false,
+        active: true,
+        option_groups: move bad_groups,
+    }
+    let bad_list = Vec.new<Service>()
+    bad_list.push(move bad_svc)
+    let bw = audit_service_pricing(bad_list)
+    let bsum = summarize_pricing_audit(bw, 1)
+    assert bsum.errors_count == 2
+    assert bsum.warnings_count == 4
+}
+
+test "parity: format WA (+62/62/0062/0/8), order code, and compact duration" {
+    assert normalize_wa("0812-3456-7890") == "6281234567890"
+    assert normalize_wa("+62 812-3456-7890") == "6281234567890"
+    assert normalize_wa("0062 812-3456-7890") == "6281234567890"
+    assert normalize_wa("81234567890") == "6281234567890"
+    assert normalize_wa("123") == ""
+    assert format_wa_display("089617607952") == "+62 896-1760-7952"
+
+    assert normalize_code("  int-301226001 ") == "INT-301226001"
+    assert is_valid_code("INT-301226001")
+    assert !is_valid_code("BAD-123")
+    assert !is_valid_code("INT-12")
+
+    assert compact_duration_minutes(12) == "12 mnt"
+    assert compact_duration_minutes(120) == "2 j"
+    assert compact_duration_minutes(252) == "4 j 12 m"
+    assert compact_duration_minutes(2880) == "2 hr"
+    assert compact_duration_minutes(3120) == "2 hr 4 j"
+}
+
+test "parity: RFM 1-5 scoring and segment thresholds" {
+    let champ = compute_rfm_score(10, 12, 12000000)
+    assert champ.r == 5 && champ.f == 5 && champ.m == 5 && champ.total == 15
+    assert champ.segment == RfmSegment.Champion
+    assert rfm_segment_label(champ.segment) == "CHAMPION"
+
+    let loyal = compute_rfm_score(45, 5, 2000000)
+    assert loyal.r == 3 && loyal.f == 3 && loyal.m == 3
+    assert loyal.segment == RfmSegment.Loyal
+
+    let pot = compute_rfm_score(7, 1, 600000)
+    assert pot.segment == RfmSegment.Potential
+
+    let risk = compute_rfm_score(90, 4, 1000000)
+    assert risk.segment == RfmSegment.AtRisk
+
+    let hib = compute_rfm_score(200, 1, 100000)
+    assert hib.segment == RfmSegment.Hibernating
+}
+
+test "parity: allowlist business rule validator & numeric evaluation" {
+    let valid_rule = BusinessRule {
+        id: "r1",
+        name: "Tandai stok menipis",
+        domain: RuleDomain.Inventory,
+        trigger: "inventory.updated",
+        priority: 1,
+        enabled: true,
+        cooldown_minutes: 30,
+        condition: RuleCondition { field: "material.available_qty", op: RuleOperator.Lte, num_value: 20 },
+        action: RuleActionType.CreatePurchaseDraft,
+    }
+    assert validate_rule(valid_rule).is_none()
+    assert rule_matches_number(valid_rule, 15)
+    assert !rule_matches_number(valid_rule, 25)
+
+    let bad_proto = BusinessRule {
+        id: "r2",
+        name: "Proto exploit",
+        domain: RuleDomain.Order,
+        trigger: "order.created",
+        priority: 1,
+        enabled: true,
+        cooldown_minutes: 0,
+        condition: RuleCondition { field: "__proto__.polluted", op: RuleOperator.Eq, num_value: 1 },
+        action: RuleActionType.HoldOrderForReview,
+    }
+    assert validate_rule(bad_proto).is_some()
+
+    let bad_xss = BusinessRule {
+        id: "r3",
+        name: "<script>alert(1)</script>",
+        domain: RuleDomain.Billing,
+        trigger: "invoice.overdue",
+        priority: 1,
+        enabled: true,
+        cooldown_minutes: 0,
+        condition: RuleCondition { field: "invoice.days_overdue", op: RuleOperator.Gt, num_value: 7 },
+        action: RuleActionType.CreateCollectionTask,
+    }
+    assert validate_rule(bad_xss).is_some()
+}
+
+test "parity: tracking-timeline 8 canonical stages" {
+    let unpaid = TimelineInput {
+        status: OrderStatus.Menunggu,
+        paid: false,
+        file_ready: false,
+        design_stage: DesignStage.Brief,
+        qc_status: QcStatus.Belum,
+        handed_qty: 0,
+        total_qty: 1,
+        has_proof: false,
+        proof_status: ProofStatus.Menunggu,
+    }
+    let tl0 = build_tracking_timeline(unpaid)
+    assert tl0.len() == 8u64
+    assert tl0[0].state == TrackingStageState.Active
+    assert tl0[1].state == TrackingStageState.Pending
+
+    let printing = TimelineInput {
+        status: OrderStatus.Dikerjakan,
+        paid: true,
+        file_ready: true,
+        design_stage: DesignStage.Siap,
+        qc_status: QcStatus.Belum,
+        handed_qty: 0,
+        total_qty: 1,
+        has_proof: true,
+        proof_status: ProofStatus.Disetujui,
+    }
+    assert tracking_active_index(printing) == 4
+    let tl4 = build_tracking_timeline(printing)
+    assert tl4[3].state == TrackingStageState.Done
+    assert tl4[4].state == TrackingStageState.Active
+
+    let cancelled = TimelineInput {
+        status: OrderStatus.Batal,
+        paid: false,
+        file_ready: false,
+        design_stage: DesignStage.Brief,
+        qc_status: QcStatus.Belum,
+        handed_qty: 0,
+        total_qty: 1,
+        has_proof: false,
+        proof_status: ProofStatus.Menunggu,
+    }
+    let tlc = build_tracking_timeline(cancelled)
+    assert tlc[0].state == TrackingStageState.Cancelled
+}
+
+test "parity: customer LTV segment & priority badge order" {
+    let vip = evaluate_customer_ltv(5, 6000000, 10)
+    assert vip.avg_order_value == 1200000
+    assert vip.segment == CustomerSegment.Vip
+    assert customer_segment_label(vip.segment) == "VIP"
+
+    let pasif = evaluate_customer_ltv(4, 1200000, 120)
+    assert pasif.segment == CustomerSegment.Pasif
+
+    let badges = evaluate_customer_badges(6, 5500000, 2)
+    assert badges.len() == 3u64
+    assert badges[0] == CustomerBadgeId.Perhatian
+    assert badges[1] == CustomerBadgeId.Vip
+    assert badges[2] == CustomerBadgeId.Langganan
+    assert customer_badge_label(badges[0]) == "Perlu perhatian"
+
+    let newbie = evaluate_customer_badges(1, 75000, 0)
+    assert newbie.len() == 1u64
+    assert newbie[0] == CustomerBadgeId.Baru
+}
+
+test "parity: SPK risk scoring & designer load formula" {
+    let closed = SpkRiskInput {
+        status: OrderStatus.Selesai,
+        design_stage: DesignStage.Siap,
+        has_deadline: true,
+        hours_left: -48,
+        has_designer: false,
+        has_folder: false,
+        has_preflight: false,
+        urgent: true,
+        paid_confirmed: false,
+        has_proof: false,
+        proof_status: ProofStatus.Menunggu,
+        qc_status: QcStatus.Lolos,
+        qc_rework_count: 0,
+        field_enabled: false,
+        field_done: true,
+        field_overdue: false,
+        stale_over_3_days: true,
+    }
+    assert score_spk_risk(closed).score == 0
+    assert score_spk_risk(closed).level == SpkRiskLevel.Aman
+
+    // overdue <24h (36) + revisi (18) + tanpa PIC (12) + urgent (10) + unpaid not-ready (14) + proof revisi (16) = 106 -> capped 100
+    let crit = SpkRiskInput {
+        status: OrderStatus.Revisi,
+        design_stage: DesignStage.Revisi,
+        has_deadline: true,
+        hours_left: -5,
+        has_designer: false,
+        has_folder: true,
+        has_preflight: false,
+        urgent: true,
+        paid_confirmed: false,
+        has_proof: true,
+        proof_status: ProofStatus.Revisi,
+        qc_status: QcStatus.Belum,
+        qc_rework_count: 0,
+        field_enabled: false,
+        field_done: false,
+        field_overdue: false,
+        stale_over_3_days: false,
+    }
+    let res = score_spk_risk(crit)
+    assert res.score == 100
+    assert res.level == SpkRiskLevel.Kritis
+    assert spk_risk_label(res.level) == "kritis"
+
+    assert designer_load_score(3, 1, 2, 1) == 9
+}
+
+test "parity: inventory balance, low stock, and order ref checks" {
+    assert is_low_inventory(18, 50)
+    assert !is_low_inventory(50, 0)
+    assert !is_low_inventory(60, 50)
+
+    let out_ok = calculate_inventory_balance(120, InventoryMovementType.Out, 20)
+    assert out_ok == .Some(InventoryBalance { previous: 120, next: 100 })
+    assert calculate_inventory_balance(10, InventoryMovementType.Out, 20).is_none()
+    assert calculate_inventory_balance(10, InventoryMovementType.In, 5) == .Some(InventoryBalance { previous: 10, next: 15 })
+
+    assert validate_inventory_order_ref(InventoryMovementType.Out, "INT-301226001").is_none()
+    assert validate_inventory_order_ref(InventoryMovementType.In, "INT-301226001").is_some()
+    assert validate_inventory_order_ref(InventoryMovementType.Out, "BAD").is_some()
+
+    assert validate_inventory_item("Flexi China 280", "m", 30).is_none()
+    assert validate_inventory_item("", "m", 30).is_some()
+    assert validate_inventory_item("Flexi", "", 30).is_some()
+    assert validate_inventory_item("Flexi", "m", -1).is_some()
+}
+
+test "parity: qc gate and pass rate" {
+    assert qc_completion_blocker(QcStatus.Lolos).is_none()
+    assert qc_completion_blocker(QcStatus.TidakWajib).is_none()
+    assert qc_completion_blocker(QcStatus.Belum).is_some()
+    assert qc_completion_blocker(QcStatus.Rework).is_some()
+    assert qc_status_label(QcStatus.Lolos) == "Lolos QC"
+    assert qc_waste_label(QcWasteUnit.M2) == "m²"
+    assert qc_pass_rate(18, 2) == 90
+    assert qc_pass_rate(0, 0) == 0
+}
+
+test "parity: workflow completion gate and SPK numbering" {
+    assert spk_no_for_order("int-301226001") == "SPK-301226001"
+    assert design_stage_label(DesignStage.Siap) == "Siap produksi"
+    assert field_status_label(FieldStatus.Selesai) == "Selesai"
+    assert workflow_completion_blocker(WorkflowGateInput { design_stage: DesignStage.Siap, verified: true, field_enabled: false, field_status: FieldStatus.Belum }).is_none()
+    assert workflow_completion_blocker(WorkflowGateInput { design_stage: DesignStage.Siap, verified: true, field_enabled: true, field_status: FieldStatus.Selesai }).is_none()
+    assert workflow_completion_blocker(WorkflowGateInput { design_stage: DesignStage.Siap, verified: true, field_enabled: true, field_status: FieldStatus.Berangkat }).is_some()
+    assert workflow_completion_blocker(WorkflowGateInput { design_stage: DesignStage.Siap, verified: false, field_enabled: false, field_status: FieldStatus.Belum }).is_some()
+    assert workflow_completion_blocker(WorkflowGateInput { design_stage: DesignStage.Desain, verified: true, field_enabled: false, field_status: FieldStatus.Belum }).is_some()
+    assert workflow_completion_blocker(WorkflowGateInput { design_stage: DesignStage.TidakWajib, verified: false, field_enabled: false, field_status: FieldStatus.Belum }).is_none()
+}
+
+test "parity: payroll overtime (173 divisor), THR prorata, take-home pay, and lock" {
+    assert is_payroll_editable(PayrollPeriodStatus.Draft)
+    assert is_payroll_editable(PayrollPeriodStatus.ReopenedWithApproval)
+    assert !is_payroll_editable(PayrollPeriodStatus.Locked)
+    assert !is_payroll_editable(PayrollPeriodStatus.PaymentProcessing)
+    assert !is_payroll_editable(PayrollPeriodStatus.Paid)
+
+    let umk = singkawang_umk_2027_draft()
+    assert umk == 3563682
+
+    let entries = Vec.new<OvertimeEntry>()
+    entries.push(OvertimeEntry { hours: 3, status: OvertimeStatus.ApprovedAndVerified })
+    entries.push(OvertimeEntry { hours: 4, status: OvertimeStatus.Pending })
+    let ot = calculate_legal_overtime(umk, 0, entries)
+    assert ot.eligible_hours == 3
+    assert ot.excluded_hours == 4
+    // 3563682 / 173 = 20599; first = round(20599 * 1.5) = 30899; extra 2h = 2 * 20599 * 2 = 82396; total = 113295
+    assert ot.hourly_rate == 20599
+    assert ot.first_hour_pay == 30899
+    assert ot.extra_hours_pay == 82396
+    assert ot.total_overtime_pay == 113295
+
+    assert calculate_thr_allowance(0, umk) == 0
+    assert calculate_thr_allowance(6, umk) == 1781841
+    assert calculate_thr_allowance(12, umk) == umk
+
+    let slip = calculate_payroll_item(PayrollItemInput {
+        basic_salary: 3563682,
+        fixed_allowances: 0,
+        non_fixed_allowances: 300000,
+        overtime_pay: 113295,
+        approved_commission: 0,
+        approved_bonus: 0,
+        employee_bpjs: 100000,
+        income_tax: 0,
+        loan_repayment: 50000,
+        employer_bpjs: 200000,
+        unpaid_absent_days: 0,
+        working_days: 25,
+    })
+    assert slip.gross_pay == 3976977
+    assert slip.employee_deductions == 150000
+    assert slip.take_home_pay == 3826977
+    assert slip.employer_total_cost == 4176977
+}

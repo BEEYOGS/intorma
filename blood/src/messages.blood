@@ -1,0 +1,54 @@
+namespace intorma_core
+
+// Exact port of src/lib/messages.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum MessageViewer {
+    Customer,
+    Studio,
+}
+
+pub fn message_body_error(raw: str) -> Option<str> {
+    let body = raw.trim()
+    if body.len() < 2u64 {
+        return .Some("Tulis pesan minimal 2 karakter.")
+    }
+    if body.len() > 2000u64 {
+        return .Some("Pesan maksimal 2.000 karakter.")
+    }
+    .None
+}
+
+// UTF-8 safe single-line snippet truncation using floor_char_boundary.
+pub fn message_snippet(raw: str, max_len: u64) -> str {
+    let cleaned = raw.replace("\r", " ").replace("\n", " ").trim()
+    if cleaned.is_empty() {
+        return ""
+    }
+    if cleaned.len() <= max_len {
+        return cleaned
+    }
+    let target = if max_len > 1u64 { max_len - 1u64 } else { 0u64 }
+    let cut = cleaned.floor_char_boundary(target)
+    let prefix = cleaned[0u64..cut].trim()
+    "${prefix}…"
+}
+
+pub fn quick_replies_for(viewer: MessageViewer) -> Vec<str> {
+    let list = Vec.new<str>()
+    match viewer {
+        MessageViewer.Studio => {
+            list.push("Terima kasih, kami cek dulu ya.")
+            list.push("File final sudah kami siapkan. Mohon dicek.")
+            list.push("Boleh kirim link file atau referensi tambahannya?")
+            list.push("Mohon konfirmasi alamat pengiriman pesanan ini.")
+        }
+        MessageViewer.Customer => {
+            list.push("Kapan estimasi selesainya?")
+            list.push("Bisa kirim update progres desainnya?")
+            list.push("Saya ingin menambahkan catatan revisi.")
+            list.push("Saya sudah transfer, mohon dicek ya.")
+        }
+    }
+    list
+}

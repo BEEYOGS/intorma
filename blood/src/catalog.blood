@@ -1,0 +1,194 @@
+namespace intorma_core
+
+// Real fdfae09 catalog services with exact option_groups synced from live /api/bootstrap.
+
+fn opt(code: str, label: str, delta: i64, basis: DeltaBasis, is_def: bool, free_qty: i64) -> ServiceOption {
+    ServiceOption {
+        code: code.clone(),
+        label: label.clone(),
+        price_delta: delta,
+        delta_basis: basis,
+        is_default: is_def,
+        free_qty: free_qty,
+        active: true,
+    }
+}
+
+fn grp(code: str, label: str, st: SelectType, required: bool, move options: Vec<ServiceOption>) -> ServiceOptionGroup {
+    ServiceOptionGroup {
+        code: code.clone(),
+        label: label.clone(),
+        select_type: st,
+        required: required,
+        options: move options,
+    }
+}
+
+pub fn build_logo_service() -> Service {
+    let paket = Vec.new<ServiceOption>()
+    paket.push(opt("basic", "Basic", 0, DeltaBasis.Order, true, 0))
+    paket.push(opt("standard", "Standard", 200000, DeltaBasis.Order, false, 0))
+    paket.push(opt("premium", "Premium", 550000, DeltaBasis.Order, false, 0))
+
+    let tambahan = Vec.new<ServiceOption>()
+    tambahan.push(opt("rush", "Rush", 100000, DeltaBasis.Order, false, 0))
+    tambahan.push(opt("brandguide", "Brand Guide", 150000, DeltaBasis.Order, false, 0))
+    tambahan.push(opt("sosmed", "Sosmed Kit", 150000, DeltaBasis.Order, false, 0))
+
+    let groups = Vec.new<ServiceOptionGroup>()
+    groups.push(grp("paket", "Paket", SelectType.Single, true, move paket))
+    groups.push(grp("tambahan", "Tambahan", SelectType.Multi, false, move tambahan))
+
+    Service {
+        id: "logo",
+        name: "Logo dan identitas",
+        category: ServiceCategory.Design,
+        mode: PricingMode.Flat,
+        unit: "",
+        price_from: 250000,
+        days: 5,
+        min_area_x100: 100,
+        min_qty: 1,
+        max_qty: 10000,
+        min_price: 250000,
+        round_to: 0,
+        requires_file: false,
+        active: true,
+        option_groups: move groups,
+    }
+}
+
+pub fn build_spanduk_flexi_service() -> Service {
+    let bahan = Vec.new<ServiceOption>()
+    bahan.push(opt("china280", "Flexi China 280gr", 0, DeltaBasis.Unit, true, 0))
+    bahan.push(opt("korea440", "Flexi Korea 440gr", 7000, DeltaBasis.Unit, false, 0))
+
+    let finishing = Vec.new<ServiceOption>()
+    finishing.push(opt("selongsong", "Selongsong", 3000, DeltaBasis.Unit, false, 0))
+    finishing.push(opt("talang", "Talang", 2500, DeltaBasis.Unit, false, 0))
+
+    let mata = Vec.new<ServiceOption>()
+    mata.push(opt("pcs", "Mata ayam", 2000, DeltaBasis.Unit, false, 4))
+
+    let groups = Vec.new<ServiceOptionGroup>()
+    groups.push(grp("bahan", "Bahan", SelectType.Single, true, move bahan))
+    groups.push(grp("finishing", "Finishing", SelectType.Multi, false, move finishing))
+    groups.push(grp("mata-ayam", "Mata ayam", SelectType.Count, false, move mata))
+
+    Service {
+        id: "spanduk-flexi",
+        name: "Spanduk Flexi",
+        category: ServiceCategory.Print,
+        mode: PricingMode.Area,
+        unit: "m²",
+        price_from: 25000,
+        days: 2,
+        min_area_x100: 100,
+        min_qty: 1,
+        max_qty: 10000,
+        min_price: 30000,
+        round_to: 1000,
+        requires_file: true,
+        active: true,
+        option_groups: move groups,
+    }
+}
+
+pub fn build_stiker_label_service() -> Service {
+    let bahan = Vec.new<ServiceOption>()
+    bahan.push(opt("vinyl", "Vinyl", 0, DeltaBasis.Unit, true, 0))
+    bahan.push(opt("kertas", "Kertas", 0, DeltaBasis.Unit, false, 0))
+    bahan.push(opt("transparan", "Transparan", 200, DeltaBasis.Unit, false, 0))
+
+    let bentuk = Vec.new<ServiceOption>()
+    bentuk.push(opt("kotak", "Kotak", 0, DeltaBasis.Unit, true, 0))
+    bentuk.push(opt("bundar", "Bundar", 100, DeltaBasis.Unit, false, 0))
+    bentuk.push(opt("custom", "Custom", 250, DeltaBasis.Unit, false, 0))
+
+    let finishing = Vec.new<ServiceOption>()
+    finishing.push(opt("laminasi", "Laminasi", 150, DeltaBasis.Unit, false, 0))
+
+    let groups = Vec.new<ServiceOptionGroup>()
+    groups.push(grp("bahan", "Bahan", SelectType.Single, true, move bahan))
+    groups.push(grp("bentuk", "Bentuk", SelectType.Single, true, move bentuk))
+    groups.push(grp("finishing", "Finishing", SelectType.Multi, false, move finishing))
+
+    Service {
+        id: "stiker-label",
+        name: "Stiker Label Produk",
+        category: ServiceCategory.Print,
+        mode: PricingMode.PerUnit,
+        unit: "lembar",
+        price_from: 500,
+        days: 2,
+        min_area_x100: 100,
+        min_qty: 100,
+        max_qty: 10000,
+        min_price: 50000,
+        round_to: 0,
+        requires_file: true,
+        active: true,
+        option_groups: move groups,
+    }
+}
+
+pub fn build_kaos_dtf_service() -> Service {
+    let jenis = Vec.new<ServiceOption>()
+    jenis.push(opt("reguler", "Reguler", 0, DeltaBasis.Unit, true, 0))
+    jenis.push(opt("oversized", "Oversized", 10000, DeltaBasis.Unit, false, 0))
+
+    let warna = Vec.new<ServiceOption>()
+    warna.push(opt("putih", "Putih", 0, DeltaBasis.Unit, true, 0))
+    warna.push(opt("hitam", "Hitam", 0, DeltaBasis.Unit, false, 0))
+    warna.push(opt("navy", "Navy", 0, DeltaBasis.Unit, false, 0))
+    warna.push(opt("abu", "Abu", 0, DeltaBasis.Unit, false, 0))
+    warna.push(opt("maroon", "Maroon", 0, DeltaBasis.Unit, false, 0))
+
+    let rincian = Vec.new<ServiceOption>()
+    rincian.push(opt("s", "S", 0, DeltaBasis.Unit, false, 0))
+    rincian.push(opt("m", "M", 0, DeltaBasis.Unit, true, 0))
+    rincian.push(opt("l", "L", 0, DeltaBasis.Unit, false, 0))
+    rincian.push(opt("xl", "XL", 0, DeltaBasis.Unit, false, 0))
+    rincian.push(opt("xxl", "XXL", 5000, DeltaBasis.Unit, false, 0))
+    rincian.push(opt("xxxl", "XXXL", 10000, DeltaBasis.Unit, false, 0))
+
+    let titik = Vec.new<ServiceOption>()
+    titik.push(opt("1", "1 Titik", 0, DeltaBasis.Unit, true, 0))
+    titik.push(opt("2", "2 Titik", 10000, DeltaBasis.Unit, false, 0))
+    titik.push(opt("3", "3 Titik", 20000, DeltaBasis.Unit, false, 0))
+
+    let bahan = Vec.new<ServiceOption>()
+    bahan.push(opt("combed30", "Combed 30s", 0, DeltaBasis.Unit, true, 0))
+    bahan.push(opt("combed24", "Combed 24s", 5000, DeltaBasis.Unit, false, 0))
+    bahan.push(opt("combed40", "Combed 40s", 15000, DeltaBasis.Unit, false, 0))
+
+    let tambahan = Vec.new<ServiceOption>()
+    tambahan.push(opt("lengan-panjang", "Lengan Panjang", 20000, DeltaBasis.Unit, false, 0))
+    tambahan.push(opt("rush", "Rush", 15000, DeltaBasis.Unit, false, 0))
+
+    let groups = Vec.new<ServiceOptionGroup>()
+    groups.push(grp("jenis", "Jenis", SelectType.Single, true, move jenis))
+    groups.push(grp("warna", "Warna", SelectType.Single, true, move warna))
+    groups.push(grp("rincian", "Rincian Ukuran", SelectType.Breakdown, true, move rincian))
+    groups.push(grp("titik", "Titik Sablon", SelectType.Single, true, move titik))
+    groups.push(grp("bahan", "Bahan", SelectType.Single, true, move bahan))
+    groups.push(grp("tambahan", "Tambahan", SelectType.Multi, false, move tambahan))
+
+    Service {
+        id: "kaos-dtf",
+        name: "Kaos Sablon DTF",
+        category: ServiceCategory.Print,
+        mode: PricingMode.PerUnit,
+        unit: "pcs",
+        price_from: 65000,
+        days: 3,
+        min_area_x100: 100,
+        min_qty: 1,
+        max_qty: 10000,
+        min_price: 65000,
+        round_to: 0,
+        requires_file: true,
+        active: true,
+        option_groups: move groups,
+    }
+}

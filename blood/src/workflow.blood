@@ -1,0 +1,72 @@
+namespace intorma_core
+
+// Exact port of core gates & helpers from src/lib/workflow.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum FieldStatus {
+    Belum,
+    Dijadwalkan,
+    Berangkat,
+    Dikerjakan,
+    Selesai,
+    Batal,
+}
+
+pub fn design_stage_label(stage: DesignStage) -> str {
+    match stage {
+        DesignStage.Brief => "Brief masuk",
+        DesignStage.Desain => "Desain",
+        DesignStage.Verifikasi => "Menunggu verifikasi",
+        DesignStage.Revisi => "Revisi desain",
+        DesignStage.Siap => "Siap produksi",
+        DesignStage.TidakWajib => "Tanpa desain",
+    }
+}
+
+pub fn field_status_label(status: FieldStatus) -> str {
+    match status {
+        FieldStatus.Belum => "Belum dijadwalkan",
+        FieldStatus.Dijadwalkan => "Dijadwalkan",
+        FieldStatus.Berangkat => "Berangkat",
+        FieldStatus.Dikerjakan => "Dikerjakan",
+        FieldStatus.Selesai => "Selesai",
+        FieldStatus.Batal => "Batal",
+    }
+}
+
+pub fn spk_no_for_order(code: str) -> str {
+    let norm = normalize_code(code)
+    if norm.starts_with("INT-") {
+        let tail = norm[4u64..norm.len()]
+        "SPK-${tail}"
+    } else {
+        "SPK-${norm}"
+    }
+}
+
+@derive(Copy, std.Json)
+pub struct WorkflowGateInput {
+    design_stage: DesignStage,
+    verified: bool,
+    field_enabled: bool,
+    field_status: FieldStatus,
+}
+
+pub fn workflow_completion_blocker(inp: view WorkflowGateInput) -> Option<str> {
+    if inp.design_stage == DesignStage.TidakWajib {
+        if inp.field_enabled && inp.field_status != FieldStatus.Selesai {
+            return .Some("Tim lapangan belum menyelesaikan pekerjaan.")
+        }
+        return .None
+    }
+    if inp.design_stage != DesignStage.Siap {
+        return .Some("Desain belum siap produksi.")
+    }
+    if !inp.verified {
+        return .Some("Verifikasi desain belum dikunci.")
+    }
+    if inp.field_enabled && inp.field_status != FieldStatus.Selesai {
+        return .Some("Tim lapangan belum menyelesaikan pekerjaan.")
+    }
+    .None
+}

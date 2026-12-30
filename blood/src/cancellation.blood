@@ -1,0 +1,45 @@
+namespace intorma_core
+
+// Exact port of src/lib/cancellation.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum CancelRuleError {
+    TooShort,
+    AlreadyCompleted,
+    AlreadyCancelled,
+    PendingReview,
+}
+
+pub fn cancel_reason_error(reason: str) -> Option<str> {
+    let trimmed = reason.trim()
+    if trimmed.len() < 8u64 {
+        return .Some("Ceritakan alasan pembatalan minimal 8 karakter.")
+    }
+    if trimmed.len() > 500u64 {
+        return .Some("Alasan pembatalan maksimal 500 karakter.")
+    }
+    .None
+}
+
+pub fn cancel_request_blocker(status: OrderStatus, has_cancel_request: bool) -> Option<CancelRuleError> {
+    match status {
+        OrderStatus.Selesai => .Some(CancelRuleError.AlreadyCompleted),
+        OrderStatus.Batal => .Some(CancelRuleError.AlreadyCancelled),
+        _ => {
+            if has_cancel_request {
+                .Some(CancelRuleError.PendingReview)
+            } else {
+                .None
+            }
+        }
+    }
+}
+
+pub fn cancel_blocker_message(err: CancelRuleError) -> str {
+    match err {
+        CancelRuleError.TooShort => "Ceritakan alasan pembatalan minimal 8 karakter.",
+        CancelRuleError.AlreadyCompleted => "Pesanan yang sudah selesai tidak dapat dibatalkan.",
+        CancelRuleError.AlreadyCancelled => "Pesanan ini sudah dibatalkan.",
+        CancelRuleError.PendingReview => "Permintaan pembatalan sedang menunggu tinjauan admin.",
+    }
+}

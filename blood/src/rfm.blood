@@ -1,0 +1,61 @@
+namespace intorma_core
+
+// Exact port of src/lib/rfm-engine.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum RfmSegment {
+    Champion,
+    Loyal,
+    Potential,
+    AtRisk,
+    Hibernating,
+}
+
+@derive(Copy, std.Json)
+pub struct RfmScore {
+    r: i64,
+    f: i64,
+    m: i64,
+    total: i64,
+    segment: RfmSegment,
+}
+
+pub fn compute_rfm_score(days_since_last_order: i64, order_count: i64, total_spent: i64) -> RfmScore {
+    let d = if days_since_last_order < 0 { 0 } else { days_since_last_order }
+    let c = if order_count < 0 { 0 } else { order_count }
+    let s = if total_spent < 0 { 0 } else { total_spent }
+
+    let r: i64 = if d <= 14 { 5 } else if d <= 30 { 4 } else if d <= 60 { 3 } else if d <= 120 { 2 } else { 1 }
+    let f: i64 = if c >= 12 { 5 } else if c >= 7 { 4 } else if c >= 4 { 3 } else if c >= 2 { 2 } else { 1 }
+    let m: i64 = if s >= 10000000 { 5 } else if s >= 4000000 { 4 } else if s >= 1500000 { 3 } else if s >= 500000 { 2 } else { 1 }
+
+    let segment = if r >= 4 && f >= 4 && m >= 4 {
+        RfmSegment.Champion
+    } else if r >= 3 && f >= 3 {
+        RfmSegment.Loyal
+    } else if r >= 4 && f <= 2 {
+        RfmSegment.Potential
+    } else if r <= 2 && f >= 3 {
+        RfmSegment.AtRisk
+    } else {
+        RfmSegment.Hibernating
+    }
+
+    RfmScore {
+        r: r,
+        f: f,
+        m: m,
+        total: r + f + m,
+        segment: segment,
+    }
+}
+
+pub fn rfm_segment_label(seg: RfmSegment) -> str {
+    match seg {
+        RfmSegment.Champion => "CHAMPION",
+        RfmSegment.Loyal => "LOYAL",
+        RfmSegment.Potential => "POTENTIAL",
+        RfmSegment.AtRisk => "AT_RISK",
+        RfmSegment.Hibernating => "HIBERNATING",
+    }
+}

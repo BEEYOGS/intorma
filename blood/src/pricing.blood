@@ -1,0 +1,372 @@
+namespace intorma_core
+
+// Exact port of src/lib/pricing.ts (fdfae09) including single/multi/count/breakdown option groups,
+// min_area_m2, min_qty, max_qty, min_price, round_to ceiling, promo discount, and 2D sheet imposition.
+
+fn ceil_div(num: i64, den: i64) -> i64 {
+    if num <= 0 || den <= 0 {
+        return 0
+    }
+    (num + den - 1) / den
+}
+
+pub fn sel(group_code: str, code: str, count: i64) -> SelectionEntry {
+    SelectionEntry {
+        group_code: group_code.clone(),
+        code: code.clone(),
+        count: count,
+    }
+}
+
+fn find_count_entry(entries: Vec<SelectionEntry>, group_code: str) -> Option<i64> {
+    let i: u64 = 0
+    while i < entries.len() {
+        if entries[i].group_code == group_code {
+            return .Some(entries[i].count)
+        }
+        i = i + 1
+    }
+    .None
+}
+
+fn find_breakdown_count(entries: Vec<SelectionEntry>, group_code: str, opt_code: str) -> i64 {
+    let i: u64 = 0
+    while i < entries.len() {
+        if entries[i].group_code == group_code && entries[i].code == opt_code {
+            return entries[i].count
+        }
+        i = i + 1
+    }
+    0
+}
+
+fn count_selected_in_group(entries: Vec<SelectionEntry>, group_code: str) -> i64 {
+    let count: i64 = 0
+    let i: u64 = 0
+    while i < entries.len() {
+        if entries[i].group_code == group_code {
+            count = count + 1
+        }
+        i = i + 1
+    }
+    count
+}
+
+fn is_code_selected(entries: Vec<SelectionEntry>, group_code: str, opt_code: str) -> bool {
+    let i: u64 = 0
+    while i < entries.len() {
+        if entries[i].group_code == group_code && entries[i].code == opt_code {
+            return true
+        }
+        i = i + 1
+    }
+    false
+}
+
+fn breakdown_total_for_group(group: view ServiceOptionGroup, input: QuoteInput) -> i64 fails { std.Malformed } {
+    if !input.has_breakdown_input {
+        let i: u64 = 0
+        while i < group.options.len() {
+            if group.options[i].active && group.options[i].is_default {
+                return 1
+            }
+            i = i + 1
+        }
+        let j: u64 = 0
+        while j < group.options.len() {
+            if group.options[j].active {
+                return 1
+            }
+            j = j + 1
+        }
+        fail std.Malformed { at: 10 }
+    }
+
+    let sum: i64 = 0
+    let k: u64 = 0
+    while k < input.selections.len() {
+        if input.selections[k].group_code == group.code {
+            let c = input.selections[k].count
+            if c < 0 || c > 10000 {
+                fail std.Malformed { at: 11 }
+            }
+            sum = sum + c
+        }
+        k = k + 1
+    }
+    sum
+}
+
+pub fn calculate_quote(svc: view Service, input: QuoteInput) -> QuoteResult fails { std.Malformed } {
+    if svc.price_from <= 0 {
+        fail std.Malformed { at: 0 }
+    }
+
+    // Check if service has a breakdown group (determines qty automatically)
+    let breakdown_qty: Option<i64> = .None
+    let g_idx: u64 = 0
+    while g_idx < svc.option_groups.len() {
+        if svc.option_groups[g_idx].select_type == SelectType.Breakdown {
+            let gv = svc.option_groups.get_view(g_idx)
+            if gv is .Some(g) {
+                breakdown_qty = .Some(breakdown_total_for_group(g, input)?)
+            }
+        }
+        g_idx = g_idx + 1
+    }
+
+    let mult_x100: i64 = 100
+    let charged_area_x100: i64 = 0
+    let qty_out: i64 = 0
+
+    match svc.mode {
+        PricingMode.Flat => {
+            mult_x100 = 100
+            qty_out = 0
+        }
+        PricingMode.Area => {
+            if input.width_cm <= 0 || input.height_cm <= 0 {
+                fail std.Malformed { at: 1 }
+            }
+            if input.width_cm > 2000 || input.height_cm > 2000 {
+                fail std.Malformed { at: 2 }
+            }
+            let raw_area_x100 = (input.width_cm * input.height_cm + 50) / 100
+            let min_a = if svc.min_area_x100 > 0 { svc.min_area_x100 } else { 100 }
+            charged_area_x100 = if raw_area_x100 < min_a { min_a } else { raw_area_x100 }
+            mult_x100 = charged_area_x100
+            qty_out = charged_area_x100
+        }
+        PricingMode.PerUnit => {
+            let q = match breakdown_qty {
+                .Some(bq) => bq,
+                .None => input.qty,
+            }
+            let min_q = if svc.min_qty > 0 { svc.min_qty } else { 1 }
+            let max_q = if svc.max_qty > 0 { svc.max_qty } else { 10000 }
+            if q < min_q || q > max_q {
+                fail std.Malformed { at: 3 }
+            }
+            mult_x100 = q * 100
+            qty_out = q
+        }
+    }
+
+    let base_amount = (svc.price_from * mult_x100 + 50) / 100
+    let options_sum: i64 = 0
+
+    let gi: u64 = 0
+    while gi < svc.option_groups.len() {
+        let gv = svc.option_groups.get_view(gi)
+        if gv is .Some(group) {
+            match group.select_type {
+                SelectType.Breakdown => {
+                    let oi: u64 = 0
+                    while oi < group.options.len() {
+                        let ov = group.options.get_view(oi)
+                        if ov is .Some(opt) {
+                            if opt.active {
+                                let count = if input.has_breakdown_input {
+                                    find_breakdown_count(input.selections, group.code, opt.code)
+                                } else if opt.is_default {
+                                    1
+                                } else {
+                                    0
+                                }
+                                if count > 0 {
+                                    options_sum = options_sum + count * opt.price_delta
+                                }
+                            }
+                        }
+                        oi = oi + 1
+                    }
+                }
+                SelectType.Count => {
+                    let oi: u64 = 0
+                    let found_opt = false
+                    while oi < group.options.len() && !found_opt {
+                        let ov = group.options.get_view(oi)
+                        if ov is .Some(opt) {
+                            if opt.active {
+                                found_opt = true
+                                let raw_count = match find_count_entry(input.selections, group.code) {
+                                    .Some(c) => c,
+                                    .None => opt.free_qty,
+                                }
+                                if raw_count < 0 || raw_count > 10000 {
+                                    fail std.Malformed { at: 12 }
+                                }
+                                let chargeable = if raw_count > opt.free_qty {
+                                    raw_count - opt.free_qty
+                                } else {
+                                    0
+                                }
+                                options_sum = options_sum + chargeable * opt.price_delta
+                            }
+                        }
+                        oi = oi + 1
+                    }
+                }
+                SelectType.Single => {
+                    let explicit_count = count_selected_in_group(input.selections, group.code)
+                    if explicit_count > 1 {
+                        fail std.Malformed { at: 13 }
+                    }
+                    let matched = false
+                    let oi: u64 = 0
+                    while oi < group.options.len() {
+                        let ov = group.options.get_view(oi)
+                        if ov is .Some(opt) {
+                            if opt.active {
+                                let picked = if explicit_count > 0 {
+                                    is_code_selected(input.selections, group.code, opt.code)
+                                } else {
+                                    opt.is_default
+                                }
+                                if picked {
+                                    matched = true
+                                    let amt = if opt.delta_basis == DeltaBasis.Order || svc.mode == PricingMode.Flat {
+                                        opt.price_delta
+                                    } else {
+                                        (opt.price_delta * mult_x100 + 50) / 100
+                                    }
+                                    options_sum = options_sum + amt
+                                }
+                            }
+                        }
+                        oi = oi + 1
+                    }
+                    if group.required && !matched {
+                        fail std.Malformed { at: 14 }
+                    }
+                }
+                SelectType.Multi => {
+                    let explicit_count = count_selected_in_group(input.selections, group.code)
+                    let oi: u64 = 0
+                    while oi < group.options.len() {
+                        let ov = group.options.get_view(oi)
+                        if ov is .Some(opt) {
+                            if opt.active {
+                                let picked = if explicit_count > 0 {
+                                    is_code_selected(input.selections, group.code, opt.code)
+                                } else {
+                                    opt.is_default
+                                }
+                                if picked {
+                                    let amt = if opt.delta_basis == DeltaBasis.Order || svc.mode == PricingMode.Flat {
+                                        opt.price_delta
+                                    } else {
+                                        (opt.price_delta * mult_x100 + 50) / 100
+                                    }
+                                    options_sum = options_sum + amt
+                                }
+                            }
+                        }
+                        oi = oi + 1
+                    }
+                }
+            }
+        }
+        gi = gi + 1
+    }
+
+    let raw_subtotal = base_amount + options_sum
+    let total = raw_subtotal
+    let min_adjustment: i64 = 0
+    if svc.min_price > 0 && total < svc.min_price {
+        min_adjustment = svc.min_price - total
+        total = svc.min_price
+    }
+
+    let rounding_adjustment: i64 = 0
+    if svc.round_to > 0 {
+        let rounded = ceil_div(total, svc.round_to) * svc.round_to
+        rounding_adjustment = rounded - total
+        total = rounded
+    }
+
+    QuoteResult {
+        base_amount: base_amount,
+        options_sum: options_sum,
+        subtotal: raw_subtotal,
+        min_adjustment: min_adjustment,
+        rounding_adjustment: rounding_adjustment,
+        total: total,
+        charged_area_x100: charged_area_x100,
+        qty: qty_out,
+    }
+}
+
+pub fn calculate_promo_discount(promo: view Promo, subtotal: i64) -> i64 fails { std.Malformed } {
+    if !promo.active || subtotal <= 0 {
+        fail std.Malformed { at: 20 }
+    }
+    if promo.min_order > 0 && subtotal < promo.min_order {
+        fail std.Malformed { at: 21 }
+    }
+    let raw = match promo.promo_type {
+        PromoType.Percent => {
+            let v = if promo.value > 0 { promo.value } else { 0 }
+            (subtotal * v + 50) / 100
+        }
+        PromoType.Fixed => {
+            if promo.value > 0 { promo.value } else { 0 }
+        }
+    }
+    let capped = if promo.promo_type == PromoType.Percent && promo.max_discount > 0 && raw > promo.max_discount {
+        promo.max_discount
+    } else {
+        raw
+    }
+    if capped > subtotal { subtotal } else { capped }
+}
+
+fn fit_axis(sheet_mm: i64, cell_mm: i64, gap_mm: i64) -> i64 {
+    if cell_mm <= 0 || sheet_mm < cell_mm {
+        return 0
+    }
+    (sheet_mm + gap_mm) / (cell_mm + gap_mm)
+}
+
+pub fn impose_sheet(
+    sheet_w_mm: i64,
+    sheet_h_mm: i64,
+    item_w_mm: i64,
+    item_h_mm: i64,
+    bleed_mm: i64,
+    gap_mm: i64,
+    qty: i64,
+) -> ImpositionResult fails { std.Malformed } {
+    if sheet_w_mm <= 0 || sheet_h_mm <= 0 || item_w_mm <= 0 || item_h_mm <= 0 || qty <= 0 {
+        fail std.Malformed { at: 0 }
+    }
+    if bleed_mm < 0 || gap_mm < 0 {
+        fail std.Malformed { at: 1 }
+    }
+
+    let cell_w = item_w_mm + bleed_mm * 2
+    let cell_h = item_h_mm + bleed_mm * 2
+    let norm_cols = fit_axis(sheet_w_mm, cell_w, gap_mm)
+    let norm_rows = fit_axis(sheet_h_mm, cell_h, gap_mm)
+    let norm_total = norm_cols * norm_rows
+
+    let rot_cols = fit_axis(sheet_w_mm, cell_h, gap_mm)
+    let rot_rows = fit_axis(sheet_h_mm, cell_w, gap_mm)
+    let rot_total = rot_cols * rot_rows
+
+    let use_rot = rot_total > norm_total
+    let cols = if use_rot { rot_cols } else { norm_cols }
+    let rows = if use_rot { rot_rows } else { norm_rows }
+    let per_sheet = if use_rot { rot_total } else { norm_total }
+    if per_sheet <= 0 {
+        fail std.Malformed { at: 2 }
+    }
+
+    ImpositionResult {
+        cols: cols,
+        rows: rows,
+        per_sheet: per_sheet,
+        sheets_needed: ceil_div(qty, per_sheet),
+        rotated: use_rot,
+    }
+}

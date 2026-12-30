@@ -1,0 +1,4 @@
+Package {
+    name: "intorma_core",
+    entry: "intorma_core.main",
+}

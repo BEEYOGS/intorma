@@ -1,0 +1,158 @@
+namespace intorma_core
+
+// Exact port of src/lib/format.ts (commit fdfae09).
+
+fn is_ascii_digit(b: u8) -> bool {
+    b >= 48u8 && b <= 57u8
+}
+
+fn is_ascii_upper_alnum(b: u8) -> bool {
+    (b >= 65u8 && b <= 90u8) || (b >= 48u8 && b <= 57u8)
+}
+
+fn ascii_upper_str(b: u8) -> str {
+    if b == 97u8 { "A" }
+    else if b == 98u8 { "B" }
+    else if b == 99u8 { "C" }
+    else if b == 100u8 { "D" }
+    else if b == 101u8 { "E" }
+    else if b == 102u8 { "F" }
+    else if b == 103u8 { "G" }
+    else if b == 104u8 { "H" }
+    else if b == 105u8 { "I" }
+    else if b == 106u8 { "J" }
+    else if b == 107u8 { "K" }
+    else if b == 108u8 { "L" }
+    else if b == 109u8 { "M" }
+    else if b == 110u8 { "N" }
+    else if b == 111u8 { "O" }
+    else if b == 112u8 { "P" }
+    else if b == 113u8 { "Q" }
+    else if b == 114u8 { "R" }
+    else if b == 115u8 { "S" }
+    else if b == 116u8 { "T" }
+    else if b == 117u8 { "U" }
+    else if b == 118u8 { "V" }
+    else if b == 119u8 { "W" }
+    else if b == 120u8 { "X" }
+    else if b == 121u8 { "Y" }
+    else if b == 122u8 { "Z" }
+    else { "" }
+}
+
+fn all_digits(s: str) -> bool {
+    if s.is_empty() {
+        return false
+    }
+    let i: u64 = 0
+    while i < s.len() {
+        if !is_ascii_digit(s.byte(i)) {
+            return false
+        }
+        i = i + 1
+    }
+    true
+}
+
+// Normalizes Indonesian WhatsApp numbers into canonical `62` + 8..13 digits.
+// Handles `+62`, `62`, `0062`, `0`, and `8` prefixes identically to src/lib/format.ts.
+pub fn normalize_wa(input: str) -> str {
+    let trimmed = input.trim()
+    let n = ""
+    let i: u64 = 0
+    while i < trimmed.len() {
+        let b = trimmed.byte(i)
+        if is_ascii_digit(b) || b == 43u8 {
+            n.push(trimmed[i..i + 1])
+        }
+        i = i + 1
+    }
+    if n.starts_with("+") {
+        n = n[1u64..n.len()].clone()
+    }
+    if n.starts_with("0062") {
+        n = n[2u64..n.len()].clone()
+    }
+    if n.starts_with("0") {
+        let tail = n[1u64..n.len()]
+        n = "62${tail}"
+    } else if n.starts_with("8") {
+        n = "62${n}"
+    }
+    if n.starts_with("62") && n.len() >= 10u64 && n.len() <= 15u64 && all_digits(n) {
+        n
+    } else {
+        ""
+    }
+}
+
+pub fn format_wa_display(wa: str) -> str {
+    let norm = normalize_wa(wa)
+    if norm.len() < 10u64 {
+        return wa.clone()
+    }
+    let cc = norm[0u64..2u64]
+    let p1 = norm[2u64..5u64]
+    let p2 = norm[5u64..9u64]
+    let p3 = norm[9u64..norm.len()]
+    "+${cc} ${p1}-${p2}-${p3}"
+}
+
+pub fn normalize_code(raw: str) -> str {
+    let trimmed = raw.trim()
+    let out = ""
+    let i: u64 = 0
+    while i < trimmed.len() {
+        let b = trimmed.byte(i)
+        if b >= 97u8 && b <= 122u8 {
+            out.push(ascii_upper_str(b))
+        } else if is_ascii_upper_alnum(b) || b == 45u8 {
+            out.push(trimmed[i..i + 1])
+        }
+        i = i + 1
+    }
+    out
+}
+
+pub fn is_valid_code(code: str) -> bool {
+    let norm = normalize_code(code)
+    if !norm.starts_with("INT-") {
+        return false
+    }
+    let suffix = norm[4u64..norm.len()]
+    if suffix.len() < 4u64 || suffix.len() > 16u64 {
+        return false
+    }
+    let i: u64 = 0
+    while i < suffix.len() {
+        if !is_ascii_upper_alnum(suffix.byte(i)) {
+            return false
+        }
+        i = i + 1
+    }
+    true
+}
+
+pub fn compact_duration_minutes(total_minutes_in: i64) -> str {
+    let total_minutes = if total_minutes_in < 1 { 1 } else { total_minutes_in }
+    if total_minutes < 60 {
+        return "${std.text.show(total_minutes)} mnt"
+    }
+    let total_hours = total_minutes / 60
+    if total_hours < 24 {
+        let minutes = total_minutes % 60
+        if minutes == 0 {
+            "${std.text.show(total_hours)} j"
+        } else {
+            "${std.text.show(total_hours)} j ${std.text.show(minutes)} m"
+        }
+    } else {
+        let days = total_hours / 24
+        let hours = total_hours % 24
+        if hours == 0 {
+            "${std.text.show(days)} hr"
+        } else {
+            "${std.text.show(days)} hr ${std.text.show(hours)} j"
+        }
+    }
+}

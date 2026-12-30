@@ -1,0 +1,144 @@
+namespace intorma_core
+
+// Exact port of src/lib/tracking-timeline.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum DesignStage {
+    Brief,
+    Desain,
+    Verifikasi,
+    Revisi,
+    Siap,
+    TidakWajib,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum QcStatus {
+    Belum,
+    Lolos,
+    Rework,
+    TidakWajib,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum TrackingStageKey {
+    Payment,
+    FileCheck,
+    Design,
+    Acc,
+    Printing,
+    Qc,
+    Ready,
+    Done,
+}
+
+@derive(Copy, Eq, std.Json)
+pub enum TrackingStageState {
+    Done,
+    Active,
+    Pending,
+    Cancelled,
+}
+
+@derive(Copy, std.Json)
+pub struct TimelineInput {
+    status: OrderStatus,
+    paid: bool,
+    file_ready: bool,
+    design_stage: DesignStage,
+    qc_status: QcStatus,
+    handed_qty: i64,
+    total_qty: i64,
+    has_proof: bool,
+    proof_status: ProofStatus,
+}
+
+@derive(std.Json)
+pub struct TrackingStageItem {
+    key: TrackingStageKey,
+    label: str,
+    state: TrackingStageState,
+}
+
+fn stage_label(key: TrackingStageKey) -> str {
+    match key {
+        TrackingStageKey.Payment => "Menunggu Pembayaran",
+        TrackingStageKey.FileCheck => "Verifikasi File",
+        TrackingStageKey.Design => "Desain",
+        TrackingStageKey.Acc => "Menunggu ACC",
+        TrackingStageKey.Printing => "Cetak",
+        TrackingStageKey.Qc => "QC",
+        TrackingStageKey.Ready => "Siap Ambil",
+        TrackingStageKey.Done => "Selesai",
+    }
+}
+
+pub fn tracking_active_index(input: view TimelineInput) -> i64 {
+    if input.status == OrderStatus.Batal {
+        return -1
+    }
+    let total_qty = if input.total_qty > 0 { input.total_qty } else { 1 }
+    if input.status == OrderStatus.Selesai {
+        8
+    } else if input.handed_qty >= total_qty && input.qc_status == QcStatus.Lolos {
+        7
+    } else if input.qc_status == QcStatus.Lolos {
+        6
+    } else if input.qc_status == QcStatus.TidakWajib && input.status == OrderStatus.Dikerjakan && input.design_stage == DesignStage.Siap {
+        4
+    } else if input.qc_status == QcStatus.Rework {
+        5
+    } else if input.status == OrderStatus.Dikerjakan {
+        if input.design_stage == DesignStage.Siap { 4 } else { 2 }
+    } else if input.status == OrderStatus.Revisi || (input.has_proof && input.proof_status == ProofStatus.Revisi) {
+        3
+    } else if (input.has_proof && input.proof_status == ProofStatus.Menunggu) || input.design_stage == DesignStage.Verifikasi {
+        3
+    } else if !input.paid {
+        0
+    } else if input.design_stage == DesignStage.Desain {
+        2
+    } else if input.design_stage == DesignStage.Siap || input.design_stage == DesignStage.TidakWajib {
+        4
+    } else if input.file_ready {
+        2
+    } else {
+        1
+    }
+}
+
+pub fn build_tracking_timeline(input: view TimelineInput) -> Vec<TrackingStageItem> {
+    let keys = Vec.new<TrackingStageKey>()
+    keys.push(TrackingStageKey.Payment)
+    keys.push(TrackingStageKey.FileCheck)
+    keys.push(TrackingStageKey.Design)
+    keys.push(TrackingStageKey.Acc)
+    keys.push(TrackingStageKey.Printing)
+    keys.push(TrackingStageKey.Qc)
+    keys.push(TrackingStageKey.Ready)
+    keys.push(TrackingStageKey.Done)
+
+    let active_idx = tracking_active_index(input)
+    let out = Vec.new<TrackingStageItem>()
+    let i: u64 = 0
+    while i < keys.len() {
+        let key = keys[i]
+        let idx = i.to_i64()
+        let state = if active_idx < 0 {
+            if idx == 0 { TrackingStageState.Cancelled } else { TrackingStageState.Pending }
+        } else if idx < active_idx {
+            TrackingStageState.Done
+        } else if idx == active_idx {
+            TrackingStageState.Active
+        } else {
+            TrackingStageState.Pending
+        }
+        out.push(TrackingStageItem {
+            key: key,
+            label: stage_label(key),
+            state: state,
+        })
+        i = i + 1
+    }
+    out
+}

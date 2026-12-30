@@ -1,0 +1,135 @@
+namespace intorma_core
+
+// Exact port of auditServicePricing() & summarizePricingAudit() from src/lib/pricing.ts (fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum AuditLevel {
+    Warn,
+    Error,
+}
+
+@derive(std.Json)
+pub struct PricingWarning {
+    service_id: str,
+    level: AuditLevel,
+    code: str,
+    message: str,
+}
+
+@derive(Copy, std.Json)
+pub struct PricingAuditSummary {
+    checked: i64,
+    warnings_count: i64,
+    errors_count: i64,
+}
+
+fn push_warn(mut out: Vec<PricingWarning>, sid: str, level: AuditLevel, code: str, msg: str) {
+    out.push(PricingWarning {
+        service_id: sid.clone(),
+        level: level,
+        code: code.clone(),
+        message: msg.clone(),
+    })
+}
+
+pub fn audit_service_pricing(services: Vec<Service>) -> Vec<PricingWarning> {
+    let warnings = Vec.new<PricingWarning>()
+    let si: u64 = 0
+    while si < services.len() {
+        let sv = services.get_view(si)
+        if sv is .Some(svc) {
+            if svc.mode == PricingMode.PerUnit {
+                if svc.min_qty < 1 {
+                    push_warn(mut warnings, svc.id, AuditLevel.Error, "min_qty_invalid", "Minimum jumlah harus minimal 1.")
+                }
+                if svc.max_qty < 1 || svc.max_qty < svc.min_qty {
+                    push_warn(mut warnings, svc.id, AuditLevel.Error, "max_qty_invalid", "Maksimum jumlah lebih kecil dari minimum.")
+                }
+            }
+            if svc.mode == PricingMode.Area {
+                if svc.min_area_x100 < 1 {
+                    push_warn(mut warnings, svc.id, AuditLevel.Error, "min_area_invalid", "Luas minimum harus lebih besar dari 0 m2.")
+                }
+                if svc.price_from <= 0 {
+                    push_warn(mut warnings, svc.id, AuditLevel.Error, "rate_missing", "Model harga area tanpa tarif per m2 selalu ditolak.")
+                }
+            }
+            if svc.min_price > 0 && svc.price_from > 0 {
+                let lowest = if svc.mode == PricingMode.Area {
+                    let min_a = if svc.min_area_x100 > 1 { svc.min_area_x100 } else { 1 }
+                    (svc.price_from * min_a + 50) / 100
+                } else {
+                    svc.price_from
+                }
+                if svc.min_price < lowest {
+                    push_warn(mut warnings, svc.id, AuditLevel.Warn, "min_price_below_rate", "Harga minimum lebih kecil dari tagihan terendah.")
+                }
+            }
+            if svc.round_to > 0 && svc.round_to % 100 != 0 {
+                push_warn(mut warnings, svc.id, AuditLevel.Warn, "round_to_odd", "Pembulatan bukan kelipatan Rp100.")
+            }
+
+            let seen = Set.new<str>()
+            let gi: u64 = 0
+            while gi < svc.option_groups.len() {
+                let gv = svc.option_groups.get_view(gi)
+                if gv is .Some(g) {
+                    let active_count: i64 = 0
+                    let oi: u64 = 0
+                    while oi < g.options.len() {
+                        let ov = g.options.get_view(oi)
+                        if ov is .Some(o) {
+                            if o.active {
+                                active_count = active_count + 1
+                            }
+                            let key = "${g.code}:${o.code}"
+                            let inserted = seen.insert(move key)
+                            if !inserted {
+                                push_warn(mut warnings, svc.id, AuditLevel.Error, "option_duplicate", "Kode opsi dipakai lebih dari sekali.")
+                            }
+                        }
+                        oi = oi + 1
+                    }
+                    if active_count == 0 {
+                        push_warn(mut warnings, svc.id, AuditLevel.Error, "group_empty", "Grup opsi tidak punya opsi aktif.")
+                    }
+                    if g.select_type == SelectType.Count {
+                        let fi: u64 = 0
+                        let checked_first = false
+                        while fi < g.options.len() && !checked_first {
+                            let fov = g.options.get_view(fi)
+                            if fov is .Some(fo) {
+                                if fo.active {
+                                    checked_first = true
+                                    if fo.price_delta <= 0 && fo.free_qty <= 0 {
+                                        push_warn(mut warnings, svc.id, AuditLevel.Warn, "count_rate_zero", "Grup jumlah tidak menambah biaya apa pun.")
+                                    }
+                                }
+                            }
+                            fi = fi + 1
+                        }
+                    }
+                }
+                gi = gi + 1
+            }
+        }
+        si = si + 1
+    }
+    warnings
+}
+
+pub fn summarize_pricing_audit(warnings: Vec<PricingWarning>, checked: i64) -> PricingAuditSummary {
+    let errors_count: i64 = 0
+    let i: u64 = 0
+    while i < warnings.len() {
+        if warnings[i].level == AuditLevel.Error {
+            errors_count = errors_count + 1
+        }
+        i = i + 1
+    }
+    PricingAuditSummary {
+        checked: checked,
+        warnings_count: warnings.len().to_i64(),
+        errors_count: errors_count,
+    }
+}

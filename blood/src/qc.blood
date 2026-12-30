@@ -1,0 +1,46 @@
+namespace intorma_core
+
+// Exact port of src/lib/qc.ts (commit fdfae09).
+
+@derive(Copy, Eq, std.Json)
+pub enum QcWasteUnit {
+    Lembar,
+    M2,
+    Pcs,
+    Gram,
+}
+
+pub fn qc_status_label(status: QcStatus) -> str {
+    match status {
+        QcStatus.Belum => "Belum di-QC",
+        QcStatus.Lolos => "Lolos QC",
+        QcStatus.Rework => "Rework",
+        QcStatus.TidakWajib => "Tidak wajib (pesanan lama)",
+    }
+}
+
+pub fn qc_waste_label(unit: QcWasteUnit) -> str {
+    match unit {
+        QcWasteUnit.Lembar => "lembar",
+        QcWasteUnit.M2 => "m²",
+        QcWasteUnit.Pcs => "pcs",
+        QcWasteUnit.Gram => "gram",
+    }
+}
+
+pub fn qc_completion_blocker(status: QcStatus) -> Option<str> {
+    match status {
+        QcStatus.Lolos => .None,
+        QcStatus.TidakWajib => .None,
+        QcStatus.Rework => .Some("QC masih berstatus rework. Perbaiki dulu, lalu catat QC lolos sebelum menutup pesanan."),
+        QcStatus.Belum => .Some("Catat hasil QC (lolos) sebelum menandai pesanan selesai."),
+    }
+}
+
+pub fn qc_pass_rate(passed: i64, rework: i64) -> i64 {
+    let checked = passed + rework
+    if checked <= 0 {
+        return 0
+    }
+    (passed * 100 + checked / 2) / checked
+}
