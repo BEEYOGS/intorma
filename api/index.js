@@ -15862,8 +15862,8 @@ function buildMeta() {
 	return {
 		bundler: "vite",
 		version: "1.0.0",
-		commit: "eb5e6479",
-		builtAt: "2026-12-30T04:58:04.196Z",
+		commit: "774c5ef6",
+		builtAt: "2026-12-30T05:04:56.101Z",
 		mode: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
 		node: process.version,
 		uptimeSec: Math.round(process.uptime())
@@ -17167,7 +17167,8 @@ var paymentChargeRequestSchema = z.object({
 		"bni_va",
 		"bri_va",
 		"permata_va"
-	]).optional().default("qris")
+	]).optional().default("qris"),
+	forceNew: z.boolean().optional()
 });
 var providerScalar = z.union([z.string(), z.number().finite()]).transform(String);
 var midtransWebhookRequestSchema = z.object({
@@ -18401,6 +18402,7 @@ function mountPaymentRoutes(app) {
 		const code = normalizeCode(parsedBody.data.code);
 		if (!isValidCode(code)) return res.status(400).json({ error: "Kode pesanan tidak valid." });
 		const method = parsedBody.data.method;
+		const forceNew = Boolean(parsedBody.data.forceNew);
 		const order = await storeRepo.getOrderByCode(code);
 		const isAdmin = verifyAdminHeader(req).ok;
 		if (!order || !isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa)) return res.status(404).json({ error: "Pesanan tidak ditemukan atau akses tidak sesuai." });
@@ -18408,7 +18410,7 @@ function mountPaymentRoutes(app) {
 		if (!order.price || order.price < 1e3) return res.status(400).json({ error: "Nominal pesanan belum ditetapkan admin." });
 		try {
 			const pending = await storeRepo.getPendingMidtransCharge(order);
-			const reusable = pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (pending.redirect_url || (method === "qris" ? pending.qr_string : pending.va_number));
+			const reusable = !forceNew && pending && pending.method === method && pending.amount === order.price && pending.expires_at && Date.parse(pending.expires_at) > Date.now() + 6e4 && (pending.redirect_url || (method === "qris" ? pending.qr_string : pending.va_number));
 			if (pending && reusable) return res.json({
 				method,
 				transactionId: pending.snap_token || pending.order_id_used,

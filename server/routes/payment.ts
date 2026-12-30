@@ -45,6 +45,7 @@ export function mountPaymentRoutes(app: express.Express): void {
     const code = normalizeCode(parsedBody.data.code);
     if (!isValidCode(code)) return res.status(400).json({ error: 'Kode pesanan tidak valid.' });
     const method: GatewayPaymentMethod = parsedBody.data.method;
+    const forceNew = Boolean(parsedBody.data.forceNew);
     const order = await storeRepo.getOrderByCode(code);
     const isAdmin = verifyAdminHeader(req).ok;
     if (!order || (!isAdmin && !isOrderOwnedBy(order, resolveCustomerCaller(req).wa))) {
@@ -59,6 +60,7 @@ export function mountPaymentRoutes(app: express.Express): void {
       // Pakai ulang tagihan pending yang belum kedaluwarsa (misal setelah reload halaman).
       const pending = await storeRepo.getPendingMidtransCharge(order);
       const reusable =
+        !forceNew &&
         pending &&
         pending.method === method &&
         pending.amount === order.price &&

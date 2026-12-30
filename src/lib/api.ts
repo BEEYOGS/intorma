@@ -424,11 +424,12 @@ export const api = {
     code: string,
     method: 'qris' | 'bca_va' | 'bni_va' | 'bri_va' | 'permata_va',
     customerWa: string,
+    forceNew = false,
   ) =>
     requestJson<MidtransChargeResult>('/api/payment/charge', {
       method: 'POST',
       headers: { 'x-customer-wa': customerWa },
-      body: JSON.stringify({ code, method }),
+      body: JSON.stringify({ code, method, ...(forceNew ? { forceNew: true } : {}) }),
     }),
 
   checkMidtransStatus: (code: string, customerWa: string) =>

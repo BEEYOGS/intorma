@@ -443,15 +443,17 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
     }
   };
 
-  const handleCreateMidtransCharge = async () => {
+  const handleCreateMidtransCharge = async (forceNew = false) => {
     if (!order) return;
     setChargeLoading(true);
     setChargeError('');
     try {
-      const result = await api.createMidtransCharge(order.code, gatewayMethod, order.wa);
+      const result = await api.createMidtransCharge(order.code, gatewayMethod, order.wa, forceNew);
       setMidtransCharge(result);
       if (result.redirectUrl) {
         setAutoOpenSnap(true);
+      } else {
+        setAutoOpenSnap(false);
       }
       showToast(
         result.viaSnap
@@ -1063,7 +1065,8 @@ export function TrackPage({ codeParam }: { codeParam?: string }) {
                               checkingPayment={checkingPayment}
                               autoOpenSnap={autoOpenSnap}
                               onSnapAutoOpened={() => setAutoOpenSnap(false)}
-                              onCreateCharge={() => void handleCreateMidtransCharge()}
+                              onCreateCharge={() => void handleCreateMidtransCharge(false)}
+                              onForceRefreshCharge={() => void handleCreateMidtransCharge(true)}
                               onCheckStatus={() => void handleCheckMidtransStatus()}
                               onSwitchManual={() => setPayTab('manual')}
                               logoSrcMap={PAYMENT_LOGO_SRC}

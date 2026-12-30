@@ -32,6 +32,7 @@ interface MidtransCheckoutPanelProps {
   autoOpenSnap: boolean;
   onSnapAutoOpened: () => void;
   onCreateCharge: () => void;
+  onForceRefreshCharge: () => void;
   onCheckStatus: () => void;
   onSwitchManual: () => void;
   logoSrcMap: Record<string, string>;
@@ -81,6 +82,7 @@ export function MidtransCheckoutPanel({
   autoOpenSnap,
   onSnapAutoOpened,
   onCreateCharge,
+  onForceRefreshCharge,
   onCheckStatus,
   onSwitchManual,
   logoSrcMap,
@@ -120,6 +122,13 @@ export function MidtransCheckoutPanel({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [snapModalOpen]);
+
+  // Cegah overlay "Memuat..." macet selamanya bila cross-origin iframe menahan event onLoad.
+  useEffect(() => {
+    if (!snapModalOpen || !frameLoading) return;
+    const timer = window.setTimeout(() => setFrameLoading(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [snapModalOpen, frameLoading]);
 
   const expiresMs = midtransCharge ? Date.parse(midtransCharge.expiresAt) : 0;
   const msLeft = midtransCharge && Number.isFinite(expiresMs) ? expiresMs - nowMs : 0;
@@ -368,18 +377,31 @@ export function MidtransCheckoutPanel({
                   ))}
                 </div>
                 {!expired && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => {
-                      setFrameLoading(true);
-                      setSnapModalOpen(true);
-                    }}
-                    className="w-full"
-                  >
-                    <Lock className="size-3.5" />
-                    <span>Buka Pembayaran In-App ({rupiah(order.price ?? 0)})</span>
-                  </Button>
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setFrameLoading(true);
+                        setSnapModalOpen(true);
+                      }}
+                      className="w-full"
+                    >
+                      <Lock className="size-3.5" />
+                      <span>Buka Pembayaran In-App ({rupiah(order.price ?? 0)})</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      loading={chargeLoading}
+                      onClick={onForceRefreshCharge}
+                      className="w-full"
+                    >
+                      <Zap className="size-3.5" />
+                      <span>Muat Ulang dengan QRIS / VA Custom</span>
+                    </Button>
+                  </div>
                 )}
               </div>
             )}

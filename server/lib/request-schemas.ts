@@ -60,6 +60,7 @@ export const createOrderRequestSchema = z
 export const paymentChargeRequestSchema = z.object({
   code: z.string().trim().min(1, 'Kode pesanan tidak valid.').max(32),
   method: z.enum(['qris', 'bca_va', 'bni_va', 'bri_va', 'permata_va']).optional().default('qris'),
+  forceNew: z.boolean().optional(),
 });
 
 const providerScalar = z.union([z.string(), z.number().finite()]).transform(String);
